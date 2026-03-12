@@ -1,0 +1,26 @@
+.page {
+  min-height: 100vh;
+}
+
+.page.detail-open .topbar,
+.page.detail-open .main,
+.page.detail-open .footer {
+  filter: blur(2px);
+  transition: filter 0.24s ease;
+}
+
+.main {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.sticky-sentinel {
+  height: 1px;
+}
+
+.footer {
+  margin: 1rem 0;
+  color: #6b7280;
+  font-size: 0.84rem;
+  text-align: center;
+}
