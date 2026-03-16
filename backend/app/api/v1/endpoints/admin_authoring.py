@@ -99,6 +99,8 @@ def load_existing_question_draft(year: int, question_id: int, db: Session = Depe
         sync_status = "database-only"
 
     row = markdown_row or database_row
+    if row is markdown_row and database_row and database_row.get("question_uid"):
+        row = {**row, "question_uid": database_row["question_uid"]}
     markdown = markdown_text or build_question_markdown(row)
     loaded_from = "markdown" if markdown_row else "database"
 
@@ -150,7 +152,7 @@ def publish_question_draft(payload: QuestionDraftInput, db: Session = Depends(ge
     try:
         row = validate_and_transform_payload(payload.model_dump())
         file_path, markdown = save_question_markdown(row, overwrite=payload.overwrite)
-        action = upsert_question_row(db, row)
+        action, question = upsert_question_row(db, row)
         db.commit()
     except FileExistsError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
@@ -165,5 +167,5 @@ def publish_question_draft(payload: QuestionDraftInput, db: Session = Depends(ge
         "message": "题目已写入 Markdown 并同步发布到数据库。",
         "savedPath": str(file_path.resolve()),
         "publishAction": action,
-        **serialize_response(row, markdown),
+        **serialize_response(build_question_row_from_model(question), markdown),
     }

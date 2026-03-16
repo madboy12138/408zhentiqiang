@@ -15,6 +15,7 @@ class UserAnswerSubmission(Base):
         index=True,
         nullable=False,
     )
+    question_uid: Mapped[str] = mapped_column(String(64), index=True, nullable=False, default="")
     year: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     question_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     question_type: Mapped[str] = mapped_column(String(32), nullable=False)

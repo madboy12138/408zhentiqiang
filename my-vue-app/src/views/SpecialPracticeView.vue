@@ -4,7 +4,8 @@
  * 专项刷题视图，负责知识点目录筛选与题目矩阵联动。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { getOrderedPointEntriesBySubject, getSyllabusPointName } from '../data/questionBank/syllabus'
+import KnowledgeGuidePanel from '../components/special-practice/KnowledgeGuidePanel.vue'
+import { getSyllabusPointName, getSyllabusTreeBySubject } from '../data/questionBank/syllabus'
 import { getQuestionStatusToneClass, normalizeQuestionStatus } from '../utils/questionStatus'
 
 const props = defineProps({
@@ -30,13 +31,15 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'sync-drawer-list'])
 
 const currentSubject = ref(props.subjectConfig[0]?.key || 'ds')
 const selectedChapterId = ref('all')
 const selectedPointId = ref('all')
 const keyword = ref('')
 const expandedChapterMap = ref({})
+const manualExpandedChapterMap = ref({})
+const contentMode = ref('practice')
 const motionDirection = ref('right')
 const isMobileLayout = ref(false)
 const isSidebarOpen = ref(false)
@@ -52,10 +55,13 @@ const subjectNameMap = {
   cn: '计算机网络'
 }
 
+function countUniqueQuestions(points) {
+  return new Set(points.flatMap((point) => point.questionIds)).size
+}
+
 const currentTree = computed(() => {
   const currentSubjectInfo = props.subjectConfig.find((subject) => subject.key === currentSubject.value)
-  const syllabusOrderedPoints = getOrderedPointEntriesBySubject(subjectNameMap[currentSubject.value] || '')
-  const syllabusOrderMap = new Map(syllabusOrderedPoints.map((point) => [point.id, point.order]))
+  const syllabusTree = getSyllabusTreeBySubject(subjectNameMap[currentSubject.value] || '')
 
   const grouped = subjectQuestions.value.reduce((map, question) => {
     const points = question.pointIds?.length ? question.pointIds : ['UNASSIGNED']
@@ -66,13 +72,29 @@ const currentTree = computed(() => {
     return map
   }, {})
 
-  const points = Object.entries(grouped)
-    .sort((a, b) => {
-      const orderA = syllabusOrderMap.has(a[0]) ? syllabusOrderMap.get(a[0]) : Number.MAX_SAFE_INTEGER
-      const orderB = syllabusOrderMap.has(b[0]) ? syllabusOrderMap.get(b[0]) : Number.MAX_SAFE_INTEGER
-      if (orderA !== orderB) return orderA - orderB
-      return a[0].localeCompare(b[0], 'zh-Hans-CN')
+  const usedPointIds = new Set()
+  const chapters = syllabusTree.chapters
+    .map((chapter) => {
+      const points = chapter.points.map((point) => {
+        usedPointIds.add(point.id)
+        return {
+          ...point,
+          pointId: point.id,
+          questionIds: grouped[point.id] || []
+        }
+      })
+
+      return {
+        ...chapter,
+        points,
+        pointCount: points.length,
+        questionCount: countUniqueQuestions(points)
+      }
     })
+
+  const fallbackPoints = Object.entries(grouped)
+    .filter(([pointId]) => !usedPointIds.has(pointId))
+    .sort((a, b) => a[0].localeCompare(b[0], 'zh-Hans-CN'))
     .map(([pointId, questionIds]) => ({
       id: pointId,
       name: getSyllabusPointName(pointId),
@@ -80,16 +102,21 @@ const currentTree = computed(() => {
       questionIds
     }))
 
+  if (fallbackPoints.length > 0) {
+    chapters.push({
+      id: `${currentSubject.value}-chapter-misc`,
+      name: '未归类章节',
+      chapterNumber: 'misc',
+      points: fallbackPoints,
+      pointCount: fallbackPoints.length,
+      questionCount: countUniqueQuestions(fallbackPoints)
+    })
+  }
+
   return {
     id: currentSubject.value,
     name: currentSubjectInfo?.name || currentSubject.value,
-    chapters: [
-      {
-        id: `${currentSubject.value}-knowledge`,
-        name: '知识点',
-        points
-      }
-    ]
+    chapters
   }
 })
 
@@ -113,13 +140,22 @@ const filteredTree = computed(() => {
       const points = chapter.points.filter((point) => {
         return (
           point.name.toLowerCase().includes(query) ||
+          point.displayLabel?.toLowerCase().includes(query) ||
+          point.pointId.toLowerCase().includes(query) ||
           chapter.name.toLowerCase().includes(query) ||
+          String(chapter.displayName || '').toLowerCase().includes(query) ||
+          String(chapter.focus || '').toLowerCase().includes(query) ||
           currentTree.value.name.toLowerCase().includes(query)
         )
       })
 
       if (points.length === 0) return null
-      return { ...chapter, points }
+      return {
+        ...chapter,
+        points,
+        pointCount: points.length,
+        questionCount: countUniqueQuestions(points)
+      }
     })
     .filter(Boolean)
 
@@ -176,20 +212,90 @@ const selectedQuestions = computed(() => {
   return pool
 })
 
-const groupedSelectedQuestions = computed(() => {
-  const map = selectedQuestions.value.reduce((result, question) => {
-    const year = Number(question.year) || 0
-    if (!result[year]) result[year] = []
-    result[year].push(question)
-    return result
-  }, {})
+const guideChapters = computed(() => filteredTree.value?.chapters || [])
 
-  return Object.entries(map)
-    .map(([year, questions]) => ({
-      year: Number(year),
-      questions: questions.slice().sort((a, b) => a.id - b.id)
+const guideSummaryText = computed(() => {
+  if (contentMode.value === 'practice') {
+    return `当前题目 ${selectedQuestions.value.length}`
+  }
+  if (selectedPoint.value) {
+    return `讲解中 · ${selectedQuestions.value.length} 道关联题目`
+  }
+  if (selectedChapter.value) {
+    return `章节导读 · ${selectedChapter.value.pointCount || selectedChapter.value.points?.length || 0} 个考点`
+  }
+  return `学习导览 · ${guideChapters.value.length} 个章节`
+})
+
+const currentPanelTitle = computed(() => {
+  if (selectedPoint.value?.name) return selectedPoint.value.name
+  if (selectedChapter.value) return `${selectedChapter.value.shortName || selectedChapter.value.name} · 全部考点`
+  return '全部考点'
+})
+
+function compareQuestionOrder(a, b) {
+  const typeRankA = a.type === 'choice' ? 0 : 1
+  const typeRankB = b.type === 'choice' ? 0 : 1
+  if (typeRankA !== typeRankB) return typeRankA - typeRankB
+
+  const yearDiff = Number(a.year || 0) - Number(b.year || 0)
+  if (yearDiff !== 0) return yearDiff
+
+  return Number(a.id || 0) - Number(b.id || 0)
+}
+
+function buildQuestionRangeLabel(questions) {
+  if (!questions.length) return ''
+  const ids = questions
+    .map((question) => Number(question.id || 0))
+    .filter((id) => Number.isFinite(id) && id > 0)
+    .sort((a, b) => a - b)
+  if (!ids.length) return ''
+  const min = ids[0]
+  const max = ids[ids.length - 1]
+  return min === max ? `${min}` : `${min}-${max}`
+}
+
+function pointProgressText(pointId) {
+  const stat = pointStats.value[pointId]
+  if (!stat) return '0 题'
+  if (stat.total === 0) return '讲解待配题'
+  return `${stat.done}/${stat.total}`
+}
+
+const orderedSelectedQuestions = computed(() => {
+  return selectedQuestions.value.slice().sort(compareQuestionOrder)
+})
+
+const groupedSelectedQuestions = computed(() => {
+  const groups = [
+    {
+      key: 'choice',
+      label: '选择题',
+      description: '先快刷客观题，快速建立这一组知识点的答题感觉。',
+      questions: orderedSelectedQuestions.value.filter((question) => question.type === 'choice')
+    },
+    {
+      key: 'subjective',
+      label: '主观题',
+      description: '后做主观题，更适合集中复盘推导、论述和综合表达。',
+      questions: orderedSelectedQuestions.value.filter((question) => question.type === 'subjective')
+    }
+  ]
+
+  return groups
+    .filter((group) => group.questions.length > 0)
+    .map((group) => ({
+      ...group,
+      rangeLabel: buildQuestionRangeLabel(group.questions)
     }))
-    .sort((a, b) => b.year - a.year)
+})
+
+const drawerEntries = computed(() => {
+  return orderedSelectedQuestions.value.map((question) => ({
+    id: question.id,
+    year: question.year
+  }))
 })
 
 const pointStats = computed(() => {
@@ -239,17 +345,29 @@ function pickSubject(subjectKey) {
   selectedChapterId.value = 'all'
   selectedPointId.value = 'all'
   keyword.value = ''
+  manualExpandedChapterMap.value = {}
+  expandedChapterMap.value = {}
+  contentMode.value = 'guide'
   isSidebarOpen.value = false
 }
 
 function toggleChapter(chapterId) {
-  expandedChapterMap.value[chapterId] = !expandedChapterMap.value[chapterId]
+  const nextValue = !(manualExpandedChapterMap.value[chapterId] ?? expandedChapterMap.value[chapterId] ?? true)
+  manualExpandedChapterMap.value = {
+    ...manualExpandedChapterMap.value,
+    [chapterId]: nextValue
+  }
+  expandedChapterMap.value = {
+    ...expandedChapterMap.value,
+    [chapterId]: nextValue
+  }
 }
 
 function chooseChapter(chapterId) {
   motionDirection.value = 'right'
   selectedChapterId.value = chapterId
   selectedPointId.value = 'all'
+  contentMode.value = 'guide'
   if (isMobileLayout.value) {
     isSidebarOpen.value = false
   }
@@ -259,6 +377,7 @@ function choosePoint(chapterId, pointId) {
   motionDirection.value = 'right'
   selectedChapterId.value = chapterId
   selectedPointId.value = pointId
+  contentMode.value = 'guide'
   if (isMobileLayout.value) {
     isSidebarOpen.value = false
   }
@@ -279,15 +398,44 @@ function applyResponsiveLayout() {
   }
 }
 
+function showGuide() {
+  contentMode.value = 'guide'
+}
+
+function showPractice() {
+  contentMode.value = 'practice'
+}
+
+function syncExpandedChapterState(tree) {
+  if (!tree) return
+
+  const queryActive = Boolean(keyword.value.trim())
+  const nextManual = { ...manualExpandedChapterMap.value }
+  const nextExpanded = { ...expandedChapterMap.value }
+
+  tree.chapters.forEach((chapter) => {
+    if (!(chapter.id in nextManual)) {
+      nextManual[chapter.id] = true
+    }
+    nextExpanded[chapter.id] = queryActive ? true : nextManual[chapter.id]
+  })
+
+  manualExpandedChapterMap.value = nextManual
+  expandedChapterMap.value = nextExpanded
+}
+
 watch(
   filteredTree,
   (tree) => {
-    if (!tree) return
-    const next = { ...expandedChapterMap.value }
-    tree.chapters.forEach((chapter) => {
-      if (!(chapter.id in next)) next[chapter.id] = true
-    })
-    expandedChapterMap.value = next
+    syncExpandedChapterState(tree)
+  },
+  { immediate: true }
+)
+
+watch(
+  drawerEntries,
+  (entries) => {
+    emit('sync-drawer-list', entries)
   },
   { immediate: true }
 )
@@ -334,7 +482,7 @@ onBeforeUnmount(() => {
                 <path d="M10.5 10.5L14 14" />
               </svg>
             </span>
-            <input v-model="keyword" type="text" placeholder="搜索章节/考点" />
+            <input v-model="keyword" type="text" placeholder="搜索章节 / 考点 / 编码" />
             <button v-if="keyword.trim()" type="button" class="clear-btn" aria-label="清空搜索" @click="clearKeyword">×</button>
           </div>
 
@@ -344,21 +492,39 @@ onBeforeUnmount(() => {
 
           <div v-if="filteredTree" class="tree-root">
             <div v-for="chapter in filteredTree.chapters" :key="chapter.id" class="chapter-node">
-              <div class="chapter-row" :class="{ active: selectedChapterId === chapter.id && selectedPointId === 'all' }">
-                <button class="chapter-main" @click="chooseChapter(chapter.id)"><span v-html="highlightKeyword(chapter.name)"></span></button>
-                <button class="chapter-toggle" @click="toggleChapter(chapter.id)">{{ expandedChapterMap[chapter.id] ? '▾' : '▸' }}</button>
+              <div
+                class="chapter-row"
+                :class="{
+                  active: selectedChapterId === chapter.id && selectedPointId === 'all',
+                  'path-active': selectedChapterId === chapter.id
+                }"
+              >
+                <button type="button" class="chapter-main" @click="chooseChapter(chapter.id)">
+                  <span class="chapter-copy">
+                    <span class="chapter-name" v-html="highlightKeyword(chapter.displayName || chapter.name)"></span>
+                    <small class="chapter-meta">
+                      {{ chapter.questionCount }} 题 · {{ chapter.pointCount }} 个考点<span v-if="chapter.focus"> · {{ chapter.focus }}</span>
+                    </small>
+                  </span>
+                </button>
+                <button type="button" class="chapter-toggle" @click="toggleChapter(chapter.id)">{{ expandedChapterMap[chapter.id] ? '▾' : '▸' }}</button>
               </div>
 
               <Transition name="tree-fade">
                 <ul v-show="expandedChapterMap[chapter.id]" class="point-list">
                   <li v-for="point in chapter.points" :key="point.id">
-                    <button class="point-item" :class="{ active: selectedPointId === point.id }" @click="choosePoint(chapter.id, point.id)">
+                    <button
+                      type="button"
+                      class="point-item"
+                      :class="{ active: selectedPointId === point.id, 'empty-node': (pointStats[point.id]?.total || 0) === 0 }"
+                      @click="choosePoint(chapter.id, point.id)"
+                    >
                       <div class="point-title">
                         <span class="point-name" v-html="highlightKeyword(point.name)"></span>
                         <small class="point-code">{{ point.pointId }}</small>
                       </div>
                       <div class="point-meta">
-                        <small class="point-progress">{{ pointStats[point.id]?.done || 0 }}/{{ pointStats[point.id]?.total || 0 }}</small>
+                        <small class="point-progress">{{ pointProgressText(point.id) }}</small>
                       </div>
                       <div class="mini-bar">
                         <span :style="{ width: `${pointStats[point.id]?.progress || 0}%` }"></span>
@@ -381,22 +547,49 @@ onBeforeUnmount(() => {
         <header class="matrix-head">
           <div class="matrix-head-left">
             <button v-if="isMobileLayout" type="button" class="catalog-btn" @click="openSidebarDrawer">目录</button>
-            <h3>{{ selectedPoint && selectedPoint.name ? selectedPoint.name : selectedChapter && selectedChapter.name ? `${selectedChapter.name} · 全部考点` : '全部考点' }}</h3>
+            <h3>{{ currentPanelTitle }}</h3>
           </div>
-          <span>题目 {{ selectedQuestions.length }}</span>
+          <div class="matrix-head-right">
+            <span>{{ guideSummaryText }}</span>
+            <div class="content-mode-switch">
+              <button type="button" :class="{ active: contentMode === 'guide' }" @click="showGuide">知识点讲解</button>
+              <button type="button" :class="{ active: contentMode === 'practice' }" @click="showPractice">练题矩阵</button>
+            </div>
+          </div>
         </header>
 
         <div class="matrix-scroll">
           <Transition :name="panelTransitionName" mode="out-in">
-            <div v-if="selectedQuestions.length > 0" :key="`${currentSubject}-${selectedChapterId}-${selectedPointId}`" class="q-grid">
+            <KnowledgeGuidePanel
+              v-if="contentMode === 'guide'"
+              :key="`guide-${currentSubject}-${selectedChapterId}-${selectedPointId}`"
+              :subject-name="subjectNameMap[currentSubject] || currentSubject"
+              :chapters="guideChapters"
+              :chapter="selectedChapter"
+              :point="selectedPoint"
+              :related-questions="selectedQuestions"
+              @open-practice="showPractice"
+              @pick-chapter="chooseChapter"
+              @pick-point="(pointId) => choosePoint(selectedChapter?.id || 'all', pointId)"
+            />
+
+            <div v-else-if="selectedQuestions.length > 0" :key="`${currentSubject}-${selectedChapterId}-${selectedPointId}`" class="q-grid">
               <div
-                v-for="yearGroup in groupedSelectedQuestions"
-                :key="yearGroup.year"
-                class="year-group"
+                v-for="typeGroup in groupedSelectedQuestions"
+                :key="typeGroup.key"
+                class="type-group"
               >
-                <div class="year-split"><span class="year-label">{{ yearGroup.year }} 年</span></div>
+                <div class="type-split">
+                  <div class="type-split-copy">
+                    <span class="type-label">
+                      {{ typeGroup.rangeLabel ? `${typeGroup.label}（${typeGroup.rangeLabel}）` : typeGroup.label }}
+                    </span>
+                    <small>{{ typeGroup.description }}</small>
+                  </div>
+                  <span class="type-count">{{ typeGroup.questions.length }} 题</span>
+                </div>
                 <button
-                  v-for="question in yearGroup.questions"
+                  v-for="question in typeGroup.questions"
                   :key="question.key"
                   class="q-cell"
                   :class="[
@@ -655,6 +848,15 @@ onBeforeUnmount(() => {
   background: #eff6ff;
 }
 
+.chapter-row.path-active {
+  border-color: #bfdbfe;
+  background: #f8fbff;
+}
+
+.chapter-row.path-active .chapter-name {
+  color: #1d4ed8;
+}
+
 .chapter-main,
 .chapter-toggle {
   border: none;
@@ -668,6 +870,20 @@ onBeforeUnmount(() => {
   text-align: left;
   padding: 0.38rem 0.48rem;
   font-size: 0.82rem;
+}
+
+.chapter-copy {
+  display: grid;
+  gap: 0.08rem;
+}
+
+.chapter-name {
+  font-weight: 600;
+}
+
+.chapter-meta {
+  color: #94a3b8;
+  font-size: 0.68rem;
 }
 
 .chapter-toggle {
@@ -701,6 +917,16 @@ onBeforeUnmount(() => {
 
 .point-item:hover {
   background: #f3f8ff;
+}
+
+.point-item.empty-node {
+  background: #fbfcfe;
+}
+
+.point-item.empty-node .point-name,
+.point-item.empty-node .point-code,
+.point-item.empty-node .point-progress {
+  color: #94a3b8;
 }
 
 .point-title {
@@ -826,6 +1052,40 @@ onBeforeUnmount(() => {
   font-size: 0.8rem;
 }
 
+.matrix-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.content-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.18rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 999px;
+  background: #f8fafc;
+}
+
+.content-mode-switch button {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.34rem 0.68rem;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.content-mode-switch button.active {
+  background: #ffffff;
+  color: #2563eb;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
 .matrix-scroll {
   padding: 0.75rem;
   max-height: calc(100vh - 260px);
@@ -837,40 +1097,64 @@ onBeforeUnmount(() => {
   gap: 0.62rem;
 }
 
-.year-group {
+.type-group {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 0.46rem;
   padding-top: 0.2rem;
 }
 
-.year-split {
+.type-split {
   position: sticky;
   top: 0;
   z-index: 6;
   grid-column: 1 / -1;
   display: flex;
-  align-items: center;
-  gap: 0.36rem;
-  font-size: 0.75rem;
-  color: #475569;
-  font-weight: 600;
-  padding: 0.2rem 0.12rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.35rem 0.12rem;
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(3px);
   border-bottom: 1px solid #e7edf6;
 }
 
-.year-split::before {
+.type-split::before {
   content: '';
+  position: absolute;
+  left: 0;
+  top: 0.35rem;
+  bottom: 0.35rem;
   width: 3px;
-  height: 0.95rem;
   border-radius: 999px;
   background: var(--year-accent);
 }
 
-.year-label {
+.type-split-copy {
+  display: grid;
+  gap: 0.14rem;
+  padding-left: 0.5rem;
+}
+
+.type-label {
   letter-spacing: 0.01em;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.type-split-copy small {
+  color: #94a3b8;
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.type-count {
+  flex-shrink: 0;
+  color: #64748b;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding-top: 0.02rem;
 }
 
 .q-cell {
@@ -957,7 +1241,7 @@ onBeforeUnmount(() => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .year-group {
+  .type-group {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
@@ -1009,8 +1293,23 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 560px) {
-  .year-group {
+  .matrix-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .matrix-head-right {
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .type-group {
     grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .type-split {
+    flex-direction: column;
   }
 }
 </style>

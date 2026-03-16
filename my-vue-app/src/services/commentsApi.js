@@ -37,8 +37,13 @@ async function parseResponse(response) {
   return payload
 }
 
-export async function fetchComments(questionId) {
-  const query = new URLSearchParams({ question_id: String(questionId) })
+export async function fetchComments({ questionUid = '', questionId = '' } = {}) {
+  const query = new URLSearchParams()
+  if (questionUid) {
+    query.set('question_uid', String(questionUid))
+  } else if (questionId !== '' && questionId !== null && questionId !== undefined) {
+    query.set('question_id', String(questionId))
+  }
   const response = await fetch(`${API_BASE_URL}/api/v1/comments?${query.toString()}`, {
     headers: withAuthHeaders()
   })
@@ -46,13 +51,14 @@ export async function fetchComments(questionId) {
   return Array.isArray(payload?.items) ? payload.items : []
 }
 
-export async function createComment({ questionId, content, parentId = null }) {
+export async function createComment({ questionUid = '', questionId = '', content, parentId = null }) {
   const response = await fetch(`${API_BASE_URL}/api/v1/comments`, {
     method: 'POST',
     headers: withAuthHeaders({
       'Content-Type': 'application/json'
     }),
     body: JSON.stringify({
+      questionUid,
       questionId,
       content,
       parentId

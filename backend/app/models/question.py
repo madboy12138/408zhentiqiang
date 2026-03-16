@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, Integer, JSON, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.question_identity import generate_question_uid
 from app.db.base import Base
 
 
@@ -13,6 +14,7 @@ class Question(Base):
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    question_uid: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False, default=generate_question_uid)
     year: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     question_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     type: Mapped[str] = mapped_column(String(32), nullable=False)

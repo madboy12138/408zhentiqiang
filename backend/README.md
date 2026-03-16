@@ -21,6 +21,9 @@ pip install -r requirements.txt
 - `HOST`：监听地址（默认 `127.0.0.1`）
 - `PORT`：监听端口（默认 `8000`）
 - `RELOAD`：开发热更新（默认 `true`）
+- `UPLOAD_ROOT`：本地上传资源根目录（默认 `uploads`）
+- `AVATAR_UPLOAD_DIR`：头像上传子目录（默认 `avatars`）
+- `AVATAR_UPLOAD_MAX_BYTES`：头像上传大小限制（默认 `2097152`，约 2MB）
 - `ADMIN_SEED_*`：本地开发默认管理员账号（默认 `admin / admin123456`）
 
 ## 3) 启动开发服务
@@ -38,10 +41,11 @@ python app/main.py
 - 健康检查: `GET http://localhost:8000/api/v1/health`
 - 接口文档: `http://localhost:8000/docs`
 - 管理员登录: `POST http://localhost:8000/api/v1/admin/auth/login`
+- 上传资源静态访问前缀: `http://localhost:8000/uploads/...`
 
 ## 4) 当前已提供的路由
 
-- `auth` 注册 / 登录 / 找回密码 / 头像修改 / 账号注销（`refresh` 仍为 mock）
+- `auth` 注册 / 登录 / 找回密码 / 个人资料更新 / 头像上传 / 账号注销（`refresh` 仍为 mock）
 - `admin-auth` 管理员登录 / 当前管理员信息
 - `questions` 题目列表/详情（已接数据库）
 - `answers` 题目标记、提交作答、读取最新作答记录
@@ -61,12 +65,14 @@ python app/main.py
   - `comments`
   - `comment_likes`
 - SQLite 启动时会开启外键约束，并清理历史孤儿数据
+- 本地上传头像会存放在 `backend/uploads/avatars/`
+- 服务启动时会挂载 `/uploads` 静态目录，供前端直接访问头像
 
 ## 6) 当前业务状态
 
 当前后端已能支撑以下 MVP 能力：
 
-- 用户注册、登录、找回密码、头像修改、账号注销
+- 用户注册、登录、找回密码、昵称修改、头像上传/恢复默认、账号注销
 - 管理员登录与后台鉴权
 - 题目年份、题目列表、题目详情读取
 - 用户题目标记（未做 / 熟练 / 模糊 / 不会）

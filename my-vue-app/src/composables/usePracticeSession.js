@@ -145,6 +145,7 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
       submitAnswerRecord({
         year: Number(question.year || selectedYearRef.value),
         questionId: question.id,
+        questionUid: question.questionUid || '',
         selectedOption: question.type === 'choice' ? choiceAnswers[key] || '' : '',
         subjectiveAnswer: ''
       }).catch(() => {})

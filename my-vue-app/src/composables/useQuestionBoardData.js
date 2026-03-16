@@ -206,9 +206,12 @@ export function useQuestionBoardData({
     }
 
     if (viewMode.value === 'wrong') {
-      return wrongCollectedQuestions.value
-        .filter((question) => question.year === selectedYear.value)
-        .map((question) => question.id)
+      return wrongGroupedBySubject.value.flatMap((group) =>
+        group.questions.map((question) => ({
+          id: question.id,
+          year: question.year
+        }))
+      )
     }
 
     return currentYearQuestions.value.map((question) => question.id)

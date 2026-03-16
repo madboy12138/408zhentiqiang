@@ -79,7 +79,8 @@ def overview_stats(
         question_stmt = question_stmt.where(Question.year == year)
 
     questions = db.scalars(question_stmt.order_by(Question.year.desc(), Question.question_id.asc())).all()
-    question_map = {(item.year, item.question_id): item for item in questions}
+    question_map_by_uid = {str(item.question_uid or "").strip(): item for item in questions if str(item.question_uid or "").strip()}
+    question_map_by_legacy = {(item.year, item.question_id): item for item in questions}
 
     overview = build_stats_bucket(label="累计总览")
     subject_buckets = {code: build_stats_bucket(subject=code, label=label) for code, label in SUBJECT_ITEMS}
@@ -107,8 +108,7 @@ def overview_stats(
     ).all()
 
     for item in tags:
-        key = (item.year, item.question_id)
-        question = question_map.get(key)
+        question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
         if not question:
             continue
 
@@ -125,17 +125,16 @@ def overview_stats(
         subject_buckets[question.subject]["statuses"][status_field] += 1
 
     for item in wrong_items:
-        key = (item.year, item.question_id)
-        question = question_map.get(key)
+        question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
         if not question:
             continue
         overview["wrongCollected"] += 1
         subject_buckets[question.subject]["wrongCollected"] += 1
 
-    latest_by_key: dict[tuple[int, int], UserAnswerSubmission] = {}
+    latest_by_key: dict[str, UserAnswerSubmission] = {}
     for item in submissions:
-        key = (item.year, item.question_id)
-        question = question_map.get(key)
+        key = str(item.question_uid or "").strip() or f"{item.year}-{item.question_id}"
+        question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
         if not question:
             continue
 
@@ -154,7 +153,7 @@ def overview_stats(
             latest_by_key[key] = item
 
     for key, item in latest_by_key.items():
-        question = question_map.get(key)
+        question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
         if not question:
             continue
 

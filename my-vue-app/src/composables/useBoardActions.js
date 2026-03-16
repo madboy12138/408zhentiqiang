@@ -42,7 +42,13 @@ export function useBoardActions({
   }
 
   function navigateQuestionById(id) {
-    selectQuestion(id, resolveTagById)
+    if (typeof id === 'number') {
+      selectQuestion(id, resolveTagById)
+      return
+    }
+    selectQuestionFromAny(id, (nextId) => {
+      selectQuestion(nextId, resolveTagById)
+    })
   }
 
   function selectQuestionFromPayload(payload) {

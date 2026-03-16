@@ -43,6 +43,8 @@ def list_questions(
         "items": [
             {
                 "id": item.id,
+                "dbId": item.id,
+                "questionUid": item.question_uid,
                 "year": item.year,
                 "questionId": item.question_id,
                 "type": item.type,
@@ -78,6 +80,8 @@ def get_question(
 
     return {
         "id": item.id,
+        "dbId": item.id,
+        "questionUid": item.question_uid,
         "year": item.year,
         "questionId": item.question_id,
         "type": item.type,

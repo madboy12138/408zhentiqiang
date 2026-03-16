@@ -45,11 +45,14 @@ export async function fetchWrongBook() {
   return Array.isArray(payload?.items) ? payload.items : []
 }
 
-export async function addWrongBookItem({ year, questionId, count }) {
+export async function addWrongBookItem({ year, questionId, questionUid = '', count }) {
   const query = new URLSearchParams({
     year: String(year),
     count: String(Math.max(1, Number(count) || 1))
   })
+  if (questionUid) {
+    query.set('question_uid', String(questionUid))
+  }
   const response = await fetch(`${API_BASE_URL}/api/v1/wrong-book/${questionId}?${query.toString()}`, {
     method: 'POST',
     headers: withAuthHeaders()
@@ -57,8 +60,11 @@ export async function addWrongBookItem({ year, questionId, count }) {
   await parseResponse(response)
 }
 
-export async function removeWrongBookItem({ year, questionId }) {
+export async function removeWrongBookItem({ year, questionId, questionUid = '' }) {
   const query = new URLSearchParams({ year: String(year) })
+  if (questionUid) {
+    query.set('question_uid', String(questionUid))
+  }
   const response = await fetch(`${API_BASE_URL}/api/v1/wrong-book/${questionId}?${query.toString()}`, {
     method: 'DELETE',
     headers: withAuthHeaders()

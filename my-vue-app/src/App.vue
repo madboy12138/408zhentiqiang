@@ -81,6 +81,7 @@ const years = ref([])
 const questionMode = ref('review')
 const userStats = ref(null)
 const userStatsLoading = ref(false)
+const specialDrawerEntries = ref([])
 let userStatsRefreshTimer = 0
 
 const subjectConfig = [
@@ -150,6 +151,13 @@ const currentSubmitted = computed(() => {
 const currentShowAnalysis = computed(() => {
   if (!selectedQuestionId.value) return false
   return analysisVisibleFor(selectedQuestionId.value)
+})
+
+const currentDrawerNavList = computed(() => {
+  if (viewMode.value === 'special') {
+    return specialDrawerEntries.value
+  }
+  return drawerIdList.value
 })
 
 const {
@@ -288,6 +296,10 @@ async function handleAvatarUpload(file) {
 async function handleDeleteAccount(password) {
   await deleteAccount(password)
 }
+
+function syncSpecialDrawerEntries(entries) {
+  specialDrawerEntries.value = Array.isArray(entries) ? entries : []
+}
 </script>
 
 <template>
@@ -338,6 +350,7 @@ async function handleDeleteAccount(password) {
         :selected-year="selectedYear"
         :empty-text="specialEmptyText"
         @select="selectQuestionFromPayload"
+        @sync-drawer-list="syncSpecialDrawerEntries"
       />
 
       <WrongCollectionView
@@ -372,9 +385,10 @@ async function handleDeleteAccount(password) {
       :is-open="Boolean(selectedQuestion)"
       :mode="questionMode"
       :current-id="selectedQuestionId"
+      :current-year="selectedYear"
       :current-user-name="userName"
       :current-user-avatar="userAvatar"
-      :id-list="drawerIdList"
+      :id-list="currentDrawerNavList"
       :selected-option="selectedOption"
       :submitted="currentSubmitted"
       :show-analysis="currentShowAnalysis"

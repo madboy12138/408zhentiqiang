@@ -16,6 +16,7 @@ ALLOWED_TAGS = {"未做", "熟练", "模糊", "不会"}
 class SubmitAnswerPayload(BaseModel):
     year: int
     question_id: int
+    question_uid: str | None = None
     selected_option: str | None = None
     subjective_answer: str | None = None
 
@@ -31,6 +32,7 @@ def serialize_submission(item: UserAnswerSubmission, attempt_count: int) -> dict
 
     return {
         "id": item.id,
+        "questionUid": item.question_uid,
         "year": item.year,
         "questionId": item.question_id,
         "questionType": item.question_type,
@@ -39,7 +41,14 @@ def serialize_submission(item: UserAnswerSubmission, attempt_count: int) -> dict
         "isCorrect": item.is_correct,
         "attemptCount": attempt_count,
         "submittedAt": int(submitted_at.timestamp() * 1000),
-    }
+}
+
+
+def build_question_identity_key(*, question_uid: str | None, year: int, question_id: int) -> str:
+    normalized_uid = str(question_uid or "").strip()
+    if normalized_uid:
+        return normalized_uid
+    return f"{year}-{question_id}"
 
 
 @router.get("/tags")
@@ -56,6 +65,7 @@ def list_question_tags(
     return {
         "items": [
             {
+                "questionUid": item.question_uid,
                 "year": item.year,
                 "questionId": item.question_id,
                 "tag": item.tag,
@@ -70,6 +80,7 @@ def upsert_question_tag(
     question_id: int,
     payload: UpsertTagPayload,
     year: int = Query(..., ge=2000, le=2100),
+    question_uid: str | None = Query(default=None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -77,40 +88,55 @@ def upsert_question_tag(
     if tag not in ALLOWED_TAGS:
         raise HTTPException(status_code=400, detail="标签不合法")
 
+    question = db.scalar(
+        select(Question).where(
+            Question.question_uid == str(question_uid or "").strip()
+        )
+    ) if question_uid else db.scalar(
+        select(Question).where(
+            Question.year == year,
+            Question.question_id == question_id,
+        )
+    )
+    if not question:
+        raise HTTPException(status_code=404, detail="题目不存在")
+
     if tag == "未做":
         db.execute(
             delete(UserQuestionTag).where(
                 UserQuestionTag.user_id == user.id,
-                UserQuestionTag.year == year,
-                UserQuestionTag.question_id == question_id,
+                UserQuestionTag.question_uid == question.question_uid,
             )
         )
         db.commit()
-        return {"message": "ok", "year": year, "questionId": question_id, "tag": tag}
+        return {"message": "ok", "questionUid": question.question_uid, "year": question.year, "questionId": question.question_id, "tag": tag}
 
     existing = db.scalar(
         select(UserQuestionTag).where(
             UserQuestionTag.user_id == user.id,
-            UserQuestionTag.year == year,
-            UserQuestionTag.question_id == question_id,
+            UserQuestionTag.question_uid == question.question_uid,
         )
     )
 
     if existing:
+        existing.question_uid = question.question_uid
+        existing.year = question.year
+        existing.question_id = question.question_id
         existing.tag = tag
         db.add(existing)
     else:
         db.add(
             UserQuestionTag(
                 user_id=user.id,
-                year=year,
-                question_id=question_id,
+                question_uid=question.question_uid,
+                year=question.year,
+                question_id=question.question_id,
                 tag=tag,
             )
         )
 
     db.commit()
-    return {"message": "ok", "year": year, "questionId": question_id, "tag": tag}
+    return {"message": "ok", "questionUid": question.question_uid, "year": question.year, "questionId": question.question_id, "tag": tag}
 
 
 @router.get("/submissions")
@@ -127,16 +153,19 @@ def list_answer_submissions(
         stmt.order_by(UserAnswerSubmission.submitted_at.desc(), UserAnswerSubmission.id.desc())
     ).all()
 
-    latest_by_key: dict[tuple[int, int], UserAnswerSubmission] = {}
-    attempt_counts: dict[tuple[int, int], int] = {}
+    latest_by_key: dict[str, UserAnswerSubmission] = {}
+    attempt_counts: dict[str, int] = {}
     for item in submissions:
-        key = (item.year, item.question_id)
+        key = build_question_identity_key(question_uid=item.question_uid, year=item.year, question_id=item.question_id)
         attempt_counts[key] = attempt_counts.get(key, 0) + 1
         if key not in latest_by_key:
             latest_by_key[key] = item
 
     items = [
-        serialize_submission(item, attempt_counts[(item.year, item.question_id)])
+        serialize_submission(
+            item,
+            attempt_counts[build_question_identity_key(question_uid=item.question_uid, year=item.year, question_id=item.question_id)],
+        )
         for item in latest_by_key.values()
     ]
     items.sort(key=lambda entry: int(entry["submittedAt"]), reverse=True)
@@ -151,6 +180,8 @@ def submit_answer(
     db: Session = Depends(get_db),
 ) -> dict:
     question = db.scalar(
+        select(Question).where(Question.question_uid == str(payload.question_uid or "").strip())
+    ) if payload.question_uid else db.scalar(
         select(Question).where(
             Question.year == payload.year,
             Question.question_id == payload.question_id,
@@ -182,8 +213,9 @@ def submit_answer(
 
     submission = UserAnswerSubmission(
         user_id=user.id,
-        year=payload.year,
-        question_id=payload.question_id,
+        question_uid=question.question_uid,
+        year=question.year,
+        question_id=question.question_id,
         question_type=question.type,
         selected_option=selected_option,
         subjective_answer=subjective_answer,
@@ -199,8 +231,7 @@ def submit_answer(
         .select_from(UserAnswerSubmission)
         .where(
             UserAnswerSubmission.user_id == user.id,
-            UserAnswerSubmission.year == payload.year,
-            UserAnswerSubmission.question_id == payload.question_id,
+            UserAnswerSubmission.question_uid == question.question_uid,
         )
     ) or 0
 

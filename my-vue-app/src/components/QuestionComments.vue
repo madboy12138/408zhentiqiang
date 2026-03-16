@@ -3,6 +3,10 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { createComment, deleteComment, fetchComments, toggleCommentLike } from '../services/commentsApi'
 
 const props = defineProps({
+  questionUid: {
+    type: String,
+    default: ''
+  },
   questionId: {
     type: [String, Number],
     required: true
@@ -157,6 +161,7 @@ async function sendComment() {
   if (!replyTarget.value) {
     try {
       const created = await createComment({
+        questionUid: props.questionUid,
         questionId: props.questionId,
         content,
         parentId: null
@@ -182,6 +187,7 @@ async function sendComment() {
 
   try {
     const createdReply = await createComment({
+      questionUid: props.questionUid,
       questionId: props.questionId,
       content,
       parentId: parent.id
@@ -200,10 +206,13 @@ async function sendComment() {
   }
 }
 
-async function loadComments(questionId) {
+async function loadComments() {
   loading.value = true
   try {
-    comments.value = await fetchComments(questionId)
+    comments.value = await fetchComments({
+      questionUid: props.questionUid,
+      questionId: props.questionId
+    })
   } catch (error) {
     comments.value = []
     showToast(error?.message || '评论加载失败')
@@ -213,9 +222,9 @@ async function loadComments(questionId) {
 }
 
 watch(
-  () => props.questionId,
-  (nextQuestionId) => {
-    loadComments(nextQuestionId)
+  () => [props.questionUid, props.questionId],
+  () => {
+    loadComments()
     draft.value = ''
     clearReplyTarget()
   },

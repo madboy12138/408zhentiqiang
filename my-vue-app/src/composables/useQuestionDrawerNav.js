@@ -5,9 +5,42 @@
 import { computed, ref, watch } from 'vue'
 
 export function useQuestionDrawerNav(props, emit) {
-  const localCurrentId = ref(props.currentId)
+  const localCurrentKey = ref('')
 
-  const currentIndex = computed(() => props.idList.findIndex((id) => id === localCurrentId.value))
+  function normalizeEntry(entry) {
+    if (entry && typeof entry === 'object') {
+      const id = Number(entry.id)
+      const year = Number(entry.year)
+      return {
+        id,
+        year: Number.isFinite(year) && year > 0 ? year : null,
+        raw: entry
+      }
+    }
+
+    const id = Number(entry)
+    const year = Number(props.currentYear)
+    return {
+      id,
+      year: Number.isFinite(year) && year > 0 ? year : null,
+      raw: entry
+    }
+  }
+
+  function buildEntryKey(entry) {
+    const normalized = normalizeEntry(entry)
+    if (!Number.isFinite(normalized.id)) return ''
+    return normalized.year ? `${normalized.year}-${normalized.id}` : String(normalized.id)
+  }
+
+  function buildCurrentKey() {
+    const id = Number(props.currentId)
+    const year = Number(props.currentYear)
+    if (!Number.isFinite(id)) return ''
+    return Number.isFinite(year) && year > 0 ? `${year}-${id}` : String(id)
+  }
+
+  const currentIndex = computed(() => props.idList.findIndex((entry) => buildEntryKey(entry) === localCurrentKey.value))
   const totalCount = computed(() => props.idList.length)
   const hasPrev = computed(() => currentIndex.value > 0)
   const hasNext = computed(() => currentIndex.value >= 0 && currentIndex.value < totalCount.value - 1)
@@ -31,18 +64,28 @@ export function useQuestionDrawerNav(props, emit) {
   })
 
   watch(
-    () => props.currentId,
-    (next) => {
-      localCurrentId.value = next
+    () => [props.currentId, props.currentYear],
+    () => {
+      localCurrentKey.value = buildCurrentKey()
     },
     { immediate: true }
   )
 
+  function emitNavigateTarget(entry) {
+    const normalized = normalizeEntry(entry)
+    if (!Number.isFinite(normalized.id)) return
+    if (normalized.year) {
+      emit('navigate-id', { id: normalized.id, year: normalized.year })
+      return
+    }
+    emit('navigate-id', normalized.id)
+  }
+
   function handlePrev() {
     if (!hasPrev.value) return
-    const targetId = props.idList[currentIndex.value - 1]
-    localCurrentId.value = targetId
-    emit('navigate-id', targetId)
+    const targetEntry = props.idList[currentIndex.value - 1]
+    localCurrentKey.value = buildEntryKey(targetEntry)
+    emitNavigateTarget(targetEntry)
   }
 
   function handleNext() {
@@ -50,13 +93,13 @@ export function useQuestionDrawerNav(props, emit) {
       emit('close')
       return
     }
-    const targetId = props.idList[currentIndex.value + 1]
-    localCurrentId.value = targetId
-    emit('navigate-id', targetId)
+    const targetEntry = props.idList[currentIndex.value + 1]
+    localCurrentKey.value = buildEntryKey(targetEntry)
+    emitNavigateTarget(targetEntry)
   }
 
   return {
-    localCurrentId,
+    localCurrentKey,
     hasPrev,
     hasNext,
     nextActionText,

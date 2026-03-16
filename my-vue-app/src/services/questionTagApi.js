@@ -8,11 +8,11 @@ export async function fetchQuestionTags() {
   return Array.isArray(payload?.items) ? payload.items : []
 }
 
-export async function upsertQuestionTag({ year, questionId, tag }) {
+export async function upsertQuestionTag({ year, questionId, questionUid = '', tag }) {
   await requestJson(`/api/v1/answers/${questionId}/tag`, {
     method: 'PUT',
     auth: true,
-    query: { year: String(year) },
+    query: questionUid ? { year: String(year), question_uid: String(questionUid) } : { year: String(year) },
     data: { tag },
     defaultErrorMessage: '请求失败，请稍后重试'
   })
@@ -27,13 +27,14 @@ export async function fetchAnswerSubmissions({ year } = {}) {
   return Array.isArray(payload?.items) ? payload.items : []
 }
 
-export async function submitAnswerRecord({ year, questionId, selectedOption = '', subjectiveAnswer = '' }) {
+export async function submitAnswerRecord({ year, questionId, questionUid = '', selectedOption = '', subjectiveAnswer = '' }) {
   return await requestJson('/api/v1/answers/submit', {
     method: 'POST',
     auth: true,
     data: {
       year,
       question_id: questionId,
+      question_uid: questionUid,
       selected_option: selectedOption,
       subjective_answer: subjectiveAnswer
     },

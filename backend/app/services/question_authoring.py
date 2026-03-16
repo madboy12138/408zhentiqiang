@@ -7,6 +7,7 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.question_identity import generate_question_uid
 from app.models import Question
 
 SUBJECT_SET = {"ds", "co", "os", "cn"}
@@ -322,6 +323,7 @@ def get_question_source_path(
 
 def build_question_row_from_model(question: Question) -> dict:
     return {
+        "question_uid": question.question_uid,
         "year": question.year,
         "question_id": question.question_id,
         "type": question.type,
@@ -336,7 +338,7 @@ def build_question_row_from_model(question: Question) -> dict:
     }
 
 
-def upsert_question_row(db: Session, row: dict) -> str:
+def upsert_question_row(db: Session, row: dict) -> tuple[str, Question]:
     stmt = select(Question).where(
         Question.year == row["year"],
         Question.question_id == row["question_id"],
@@ -352,14 +354,19 @@ def upsert_question_row(db: Session, row: dict) -> str:
         existing.options = row["options"]
         existing.answer = row["answer"]
         existing.sub_questions = row["sub_questions"]
-        return "updated"
+        db.add(existing)
+        db.flush()
+        return "updated", existing
 
-    db.add(Question(**row))
-    return "inserted"
+    question = Question(question_uid=generate_question_uid(), **row)
+    db.add(question)
+    db.flush()
+    return "inserted", question
 
 
 def serialize_question_row(row: dict) -> dict:
     return {
+        "questionUid": row.get("question_uid") or row.get("questionUid") or "",
         "year": row["year"],
         "questionId": row["question_id"],
         "type": row["type"],

@@ -29,6 +29,10 @@ const props = defineProps({
     type: Number,
     default: null
   },
+  currentYear: {
+    type: Number,
+    default: null
+  },
   currentUserName: {
     type: String,
     default: ''
@@ -92,7 +96,7 @@ const submitActionText = computed(() => (props.isLoggedIn ? '提交答案' : '�
 let masteredToastTimer = null
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const {
-  localCurrentId,
+  localCurrentKey,
   hasPrev,
   nextActionText,
   progressText,
@@ -245,7 +249,7 @@ watch(
 
     <div class="drawer-body" v-if="question">
       <Transition name="question-switch" mode="out-in">
-        <section :key="localCurrentId" class="question-panel">
+        <section :key="localCurrentKey" class="question-panel">
           <div class="stem markdown-content" v-html="renderMarkdown(question.stem)"></div>
 
           <template v-if="question.type === 'choice'">
@@ -332,6 +336,7 @@ watch(
           <QuestionComments
             v-if="isSubmitted && isLoggedIn"
             class="mt-4"
+            :question-uid="question.questionUid"
             :question-id="question.id"
             :current-user-name="currentUserName"
             :current-user-avatar="currentUserAvatar"

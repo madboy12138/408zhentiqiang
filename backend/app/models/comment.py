@@ -10,6 +10,7 @@ class Comment(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     question_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    question_uid: Mapped[str] = mapped_column(String(64), index=True, nullable=False, default="")
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
     parent_id: Mapped[int] = mapped_column(ForeignKey("comments.id", ondelete="CASCADE"), index=True, nullable=True)
     content: Mapped[str] = mapped_column(String(1000), nullable=False)

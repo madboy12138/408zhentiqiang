@@ -14,6 +14,9 @@ export async function fetchQuestionYears() {
 
 function normalizeQuestion(item) {
   return {
+    dbId: Number(item?.dbId ?? item?.id ?? 0),
+    questionUid: item?.questionUid || '',
+    questionNo: Number(item?.questionId ?? item?.id ?? 0),
     id: Number(item?.questionId ?? item?.id ?? 0),
     year: Number(item?.year ?? 0),
     type: item?.type || 'choice',

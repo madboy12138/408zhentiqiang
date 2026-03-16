@@ -11,8 +11,14 @@ export function useBoardUiState(initialYear = 2026) {
   const viewMode = ref('year')
   const activeFilter = ref('all')
   const filterMode = ref('highlight')
+  const skipNextYearReset = ref(false)
 
   watch(selectedYear, () => {
+    if (skipNextYearReset.value) {
+      skipNextYearReset.value = false
+      return
+    }
+
     selectedQuestionId.value = null
     selectedTag.value = '未做'
     if (viewMode.value === 'year') {
@@ -35,6 +41,7 @@ export function useBoardUiState(initialYear = 2026) {
     if (!payload || typeof payload !== 'object') return
 
     if (payload.year) {
+      skipNextYearReset.value = true
       selectedYear.value = payload.year
     }
     if (typeof payload.id === 'number') {
@@ -55,6 +62,7 @@ export function useBoardUiState(initialYear = 2026) {
   }
 
   function selectWrongQuestion(question, selectQuestionHandler) {
+    skipNextYearReset.value = true
     selectedYear.value = question.year
     selectQuestionHandler(question.id)
   }

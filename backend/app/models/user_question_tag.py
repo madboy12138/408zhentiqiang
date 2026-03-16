@@ -14,6 +14,7 @@ class UserQuestionTag(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    question_uid: Mapped[str] = mapped_column(String(64), index=True, nullable=False, default="")
     year: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     question_id: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     tag: Mapped[str] = mapped_column(String(16), nullable=False)

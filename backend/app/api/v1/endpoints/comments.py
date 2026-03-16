@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -14,9 +14,22 @@ router = APIRouter()
 
 
 class CreateCommentPayload(BaseModel):
-    questionId: str | int
+    questionUid: str | None = None
+    questionId: str | int | None = None
     content: str
     parentId: int | None = None
+
+
+def normalize_comment_thread_key(question_uid: str | None = None, question_id: str | int | None = None) -> str:
+    normalized_uid = str(question_uid or "").strip()
+    if normalized_uid:
+        return normalized_uid
+
+    normalized_id = str(question_id or "").strip()
+    if normalized_id:
+        return normalized_id
+
+    raise HTTPException(status_code=400, detail="question_uid 或 questionId 至少提供一个")
 
 
 def format_relative_time(created_at: datetime) -> str:
@@ -42,17 +55,16 @@ def format_relative_time(created_at: datetime) -> str:
 
 @router.get("")
 def list_comments(
-    question_id: str = Query(..., min_length=1),
+    question_uid: str | None = Query(default=None),
+    question_id: str | None = Query(default=None),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    normalized_question_id = str(question_id).strip()
-    if not normalized_question_id:
-        raise HTTPException(status_code=400, detail="question_id 不能为空")
+    thread_key = normalize_comment_thread_key(question_uid=question_uid, question_id=question_id)
 
     all_comments = db.scalars(
         select(Comment)
-        .where(Comment.question_id == normalized_question_id)
+        .where(or_(Comment.question_uid == thread_key, Comment.question_id == thread_key))
         .order_by(Comment.created_at.asc())
     ).all()
 
@@ -96,6 +108,7 @@ def list_comments(
         return {
             "id": comment.id,
             "questionId": comment.question_id,
+            "questionUid": comment.question_uid,
             "parentId": comment.parent_id,
             "username": user_info["name"],
             "avatar": avatar_url,
@@ -124,11 +137,9 @@ def create_comment(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    question_id = str(payload.questionId).strip()
+    thread_key = normalize_comment_thread_key(question_uid=payload.questionUid, question_id=payload.questionId)
     content = str(payload.content or "").strip()
 
-    if not question_id:
-        raise HTTPException(status_code=400, detail="questionId 不能为空")
     if not content:
         raise HTTPException(status_code=400, detail="请输入评论内容")
     if len(content) > 1000:
@@ -139,7 +150,7 @@ def create_comment(
         parent = db.scalar(
             select(Comment).where(
                 Comment.id == parent_id,
-                Comment.question_id == question_id,
+                or_(Comment.question_uid == thread_key, Comment.question_id == thread_key),
             )
         )
         if not parent:
@@ -148,7 +159,8 @@ def create_comment(
             raise HTTPException(status_code=400, detail="仅支持回复主评论")
 
     comment = Comment(
-        question_id=question_id,
+        question_id=thread_key,
+        question_uid=str(payload.questionUid or "").strip(),
         user_id=user.id,
         parent_id=parent_id,
         content=content,
@@ -161,6 +173,7 @@ def create_comment(
     return {
         "id": comment.id,
         "questionId": comment.question_id,
+        "questionUid": comment.question_uid,
         "parentId": comment.parent_id,
         "username": user.name,
         "avatar": resolve_user_avatar(user.account, user.avatar),
