@@ -27,10 +27,14 @@ const props = defineProps({
   filterMode: {
     type: String,
     default: 'highlight'
+  },
+  isLoggedIn: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['select', 'toggle-wrong'])
+const emit = defineEmits(['select', 'toggle-wrong', 'require-login'])
 
 const hoveredQuestion = ref(null)
 const hoverPosition = ref({ x: 0, y: 0 })
@@ -52,6 +56,10 @@ function selectQuestion(id) {
 }
 
 function toggleWrong(questionId) {
+  if (!props.isLoggedIn) {
+    emit('require-login')
+    return
+  }
   emit('toggle-wrong', questionId)
 }
 
@@ -136,8 +144,8 @@ function onLeaveHover() {
             </button>
             <button
               class="star-btn"
-              :class="{ active: question.isWrongCollected }"
-              title="收录到错题多刷"
+              :class="{ active: question.isWrongCollected, locked: !isLoggedIn }"
+              :title="isLoggedIn ? '收录到错题多刷' : '登录后可加入错题多刷'"
               @click.stop="toggleWrong(question.id)"
             >
               ★
@@ -175,8 +183,8 @@ function onLeaveHover() {
             <div class="essay-right">
               <button
                 class="star-btn"
-                :class="{ active: question.isWrongCollected }"
-                title="收录到错题多刷"
+                :class="{ active: question.isWrongCollected, locked: !isLoggedIn }"
+                :title="isLoggedIn ? '收录到错题多刷' : '登录后可加入错题多刷'"
                 @click.stop="toggleWrong(question.id)"
               >
                 ★
@@ -448,6 +456,10 @@ function onLeaveHover() {
   background: #fff7ed;
   color: #d97706;
   animation: star-pop 0.22s ease-out;
+}
+
+.star-btn.locked {
+  border-style: dashed;
 }
 
 @keyframes star-pop {

@@ -5,7 +5,6 @@ import re
 import sys
 from pathlib import Path
 
-import yaml
 from sqlalchemy import delete, select
 
 backend_root = Path(__file__).resolve().parents[1]
@@ -14,125 +13,7 @@ if str(backend_root) not in sys.path:
 
 from app.db.session import SessionLocal, init_db  # noqa: E402
 from app.models import Question  # noqa: E402
-
-SUBJECT_SET = {"ds", "co", "os", "cn"}
-TYPE_SET = {"choice", "subjective"}
-SECTION_ALIAS = {
-    "题干": "stem",
-    "stem": "stem",
-    "解析": "analysis",
-    "analysis": "analysis",
-}
-
-
-def normalize_line_endings(text: str = "") -> str:
-    return str(text).replace("\r\n", "\n")
-
-
-def parse_front_matter(raw_text: str, file_path: Path) -> tuple[dict, str]:
-    normalized = normalize_line_endings(raw_text)
-    if not normalized.startswith("---\n"):
-        raise ValueError(f"{file_path} 缺少 front matter")
-
-    end_index = normalized.find("\n---\n", 4)
-    if end_index < 0:
-        raise ValueError(f"{file_path} front matter 结束标记缺失")
-
-    yaml_text = normalized[4:end_index]
-    body = normalized[end_index + 5 :]
-    data = yaml.safe_load(yaml_text) or {}
-    if not isinstance(data, dict):
-        raise ValueError(f"{file_path} front matter 必须是对象")
-
-    return data, body
-
-
-def parse_sections(markdown: str) -> dict[str, str]:
-    content = normalize_line_endings(markdown).strip()
-    if not content:
-        return {"stem": "", "analysis": ""}
-
-    heading_re = re.compile(r"^##\s+(.+)$", flags=re.MULTILINE)
-    headings = list(heading_re.finditer(content))
-    if not headings:
-        return {"stem": content, "analysis": ""}
-
-    sections: dict[str, str] = {}
-    for index, current in enumerate(headings):
-        next_heading = headings[index + 1] if index + 1 < len(headings) else None
-        raw_title = (current.group(1) or "").strip()
-        title = SECTION_ALIAS.get(raw_title, raw_title.lower())
-
-        start = current.end()
-        end = next_heading.start() if next_heading else len(content)
-        body = content[start:end].strip()
-        sections[title] = body
-
-    return {
-        "stem": sections.get("stem", ""),
-        "analysis": sections.get("analysis", ""),
-    }
-
-
-def validate_and_transform(file_path: Path, expected_year: int) -> dict:
-    raw_text = file_path.read_text(encoding="utf-8")
-    data, markdown_body = parse_front_matter(raw_text, file_path)
-    sections = parse_sections(markdown_body)
-
-    question_id = int(data.get("id") or 0)
-    year = int(data.get("year") or expected_year)
-    question_type = str(data.get("type") or "").strip()
-    subject = str(data.get("subject") or "").strip()
-    title = str(data.get("title") or "").strip()
-    point_ids = data.get("pointIds") or []
-
-    if question_id <= 0:
-        raise ValueError(f"{file_path} 缺少合法 id")
-    if year <= 0:
-        raise ValueError(f"{file_path} 缺少合法 year")
-    if question_type not in TYPE_SET:
-        raise ValueError(f"{file_path} type 必须是 choice/subjective")
-    if subject not in SUBJECT_SET:
-        raise ValueError(f"{file_path} subject 必须是 ds/co/os/cn")
-    if not title:
-        raise ValueError(f"{file_path} title 不能为空")
-    if not isinstance(point_ids, list) or not point_ids:
-        raise ValueError(f"{file_path} pointIds 不能为空")
-    if not sections["stem"].strip():
-        raise ValueError(f"{file_path} 必须包含 ## 题干")
-
-    options: list = []
-    answer = ""
-    sub_questions: list = []
-
-    if question_type == "choice":
-        options = data.get("options")
-        answer = str(data.get("answer") or "").strip()
-        if not isinstance(options, list) or len(options) < 2:
-            raise ValueError(f"{file_path} 选择题 options 至少 2 项")
-        option_keys = {str(item.get("key") or "").strip() for item in options if isinstance(item, dict)}
-        if answer not in option_keys:
-            raise ValueError(f"{file_path} answer 必须命中 options.key")
-    else:
-        sub_questions = data.get("subQuestions")
-        if sub_questions is None:
-            sub_questions = []
-        if not isinstance(sub_questions, list):
-            raise ValueError(f"{file_path} subjective 题型的 subQuestions 必须是数组")
-
-    return {
-        "year": year,
-        "question_id": question_id,
-        "type": question_type,
-        "subject": subject,
-        "title": title,
-        "stem": sections["stem"],
-        "analysis": str(sections.get("analysis") or data.get("analysis") or "").strip(),
-        "point_ids": point_ids,
-        "options": options,
-        "answer": answer,
-        "sub_questions": sub_questions,
-    }
+from app.services.question_authoring import validate_and_transform_file  # noqa: E402
 
 
 def collect_questions(source_root: Path) -> list[dict]:
@@ -152,7 +33,7 @@ def collect_questions(source_root: Path) -> list[dict]:
         expected_year = int(year_dir.name)
         md_files = sorted([p for p in year_dir.glob("*.md") if p.is_file()], key=lambda p: p.name)
         for file_path in md_files:
-            row = validate_and_transform(file_path, expected_year)
+            row = validate_and_transform_file(file_path, expected_year)
             key = (row["year"], row["question_id"])
             if key in dedupe_keys:
                 raise ValueError(f"发现重复题号: year={row['year']} id={row['question_id']} ({file_path})")

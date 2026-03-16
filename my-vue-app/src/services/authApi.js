@@ -112,14 +112,14 @@ export async function resetPasswordWithCode({ account, code, newPassword }) {
   }
 }
 
-export async function updateProfileAvatar({ avatar, accessToken }) {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/profile/avatar`, {
+export async function updateUserProfile({ name, avatar, accessToken }) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/profile`, {
     method: 'PUT',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${accessToken}`
     },
-    body: JSON.stringify({ avatar })
+    body: JSON.stringify({ name, avatar })
   })
 
   let payload = null
@@ -130,15 +130,48 @@ export async function updateProfileAvatar({ avatar, accessToken }) {
   }
 
   if (!response.ok) {
-    throw new Error(payload?.detail || payload?.message || '更新头像失败，请稍后重试')
+    throw new Error(payload?.detail || payload?.message || '更新个人资料失败，请稍后重试')
   }
 
   if (!payload?.user) {
-    throw new Error('头像更新响应格式异常')
+    throw new Error('个人资料更新响应格式异常')
   }
 
   return {
-    message: payload?.message || '头像已更新',
+    message: payload?.message || '个人资料已更新',
+    user: payload.user
+  }
+}
+
+export async function uploadUserAvatarImage({ file, accessToken }) {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/profile/avatar/upload`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`
+    },
+    body: formData
+  })
+
+  let payload = null
+  try {
+    payload = await response.json()
+  } catch {
+    payload = null
+  }
+
+  if (!response.ok) {
+    throw new Error(payload?.detail || payload?.message || '上传头像失败，请稍后重试')
+  }
+
+  if (!payload?.user) {
+    throw new Error('头像上传响应格式异常')
+  }
+
+  return {
+    message: payload?.message || '头像已上传',
     user: payload.user
   }
 }

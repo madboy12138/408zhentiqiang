@@ -1,56 +1,42 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
-const AUTH_STORAGE_KEY = 'auth.session.v1'
-
-function getAccessToken() {
-  try {
-    const raw = sessionStorage.getItem(AUTH_STORAGE_KEY)
-    if (!raw) return ''
-    const parsed = JSON.parse(raw)
-    return parsed?.accessToken || ''
-  } catch {
-    return ''
-  }
-}
-
-function withAuthHeaders(extraHeaders = {}) {
-  const token = getAccessToken()
-  return {
-    ...extraHeaders,
-    ...(token ? { Authorization: `Bearer ${token}` } : {})
-  }
-}
-
-async function parseResponse(response) {
-  let payload = null
-  try {
-    payload = await response.json()
-  } catch {
-    payload = null
-  }
-
-  if (!response.ok) {
-    throw new Error(payload?.detail || payload?.message || '请求失败，请稍后重试')
-  }
-
-  return payload
-}
+import { requestJson } from './apiClient'
 
 export async function fetchQuestionTags() {
-  const response = await fetch(`${API_BASE_URL}/api/v1/answers/tags`, {
-    headers: withAuthHeaders()
+  const payload = await requestJson('/api/v1/answers/tags', {
+    auth: true,
+    defaultErrorMessage: '请求失败，请稍后重试'
   })
-  const payload = await parseResponse(response)
   return Array.isArray(payload?.items) ? payload.items : []
 }
 
 export async function upsertQuestionTag({ year, questionId, tag }) {
-  const query = new URLSearchParams({ year: String(year) })
-  const response = await fetch(`${API_BASE_URL}/api/v1/answers/${questionId}/tag?${query.toString()}`, {
+  await requestJson(`/api/v1/answers/${questionId}/tag`, {
     method: 'PUT',
-    headers: withAuthHeaders({
-      'Content-Type': 'application/json'
-    }),
-    body: JSON.stringify({ tag })
+    auth: true,
+    query: { year: String(year) },
+    data: { tag },
+    defaultErrorMessage: '请求失败，请稍后重试'
   })
-  await parseResponse(response)
+}
+
+export async function fetchAnswerSubmissions({ year } = {}) {
+  const payload = await requestJson('/api/v1/answers/submissions', {
+    auth: true,
+    query: year ? { year: String(year) } : undefined,
+    defaultErrorMessage: '获取作答记录失败，请稍后重试'
+  })
+  return Array.isArray(payload?.items) ? payload.items : []
+}
+
+export async function submitAnswerRecord({ year, questionId, selectedOption = '', subjectiveAnswer = '' }) {
+  return await requestJson('/api/v1/answers/submit', {
+    method: 'POST',
+    auth: true,
+    data: {
+      year,
+      question_id: questionId,
+      selected_option: selectedOption,
+      subjective_answer: subjectiveAnswer
+    },
+    defaultErrorMessage: '提交答案失败，请稍后重试'
+  })
 }

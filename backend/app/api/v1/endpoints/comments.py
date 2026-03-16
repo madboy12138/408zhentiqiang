@@ -1,41 +1,16 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token_subject
+from app.api.deps import get_current_user
+from app.core.user_utils import resolve_user_avatar
 from app.db.session import get_db
 from app.models import Comment, CommentLike, User
 
 router = APIRouter()
-
-
-def get_current_user(
-    authorization: str | None = Header(default=None),
-    db: Session = Depends(get_db),
-) -> User:
-    if not authorization:
-        raise HTTPException(status_code=401, detail="未登录")
-
-    prefix = "Bearer "
-    if not authorization.startswith(prefix):
-        raise HTTPException(status_code=401, detail="未登录")
-
-    token = authorization[len(prefix) :].strip()
-    if not token:
-        raise HTTPException(status_code=401, detail="未登录")
-
-    try:
-        account = decode_access_token_subject(token)
-    except ValueError:
-        raise HTTPException(status_code=401, detail="登录状态已失效")
-
-    user = db.scalar(select(User).where(User.account == account))
-    if not user:
-        raise HTTPException(status_code=401, detail="用户不存在")
-    return user
 
 
 class CreateCommentPayload(BaseModel):
@@ -63,10 +38,6 @@ def format_relative_time(created_at: datetime) -> str:
 
     days = hours // 24
     return f"{days}天前"
-
-
-def build_avatar_url(account: str) -> str:
-    return f"https://api.dicebear.com/7.x/thumbs/svg?seed={account}"
 
 
 @router.get("")
@@ -121,7 +92,7 @@ def list_comments(
 
     def serialize(comment: Comment) -> dict:
         user_info = users_by_id.get(comment.user_id, {"name": "匿名用户", "account": f"user-{comment.user_id}", "avatar": ""})
-        avatar_url = str(user_info.get("avatar") or "").strip() or build_avatar_url(user_info["account"])
+        avatar_url = resolve_user_avatar(str(user_info["account"]), user_info.get("avatar"))
         return {
             "id": comment.id,
             "questionId": comment.question_id,
@@ -192,7 +163,7 @@ def create_comment(
         "questionId": comment.question_id,
         "parentId": comment.parent_id,
         "username": user.name,
-        "avatar": str(user.avatar or "").strip() or build_avatar_url(user.account),
+        "avatar": resolve_user_avatar(user.account, user.avatar),
         "content": comment.content,
         "time": format_relative_time(comment.created_at),
         "likes": 0,

@@ -1,0 +1,46 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from '@playwright/test'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
+
+export default defineConfig({
+  testDir: './tests',
+  timeout: 120_000,
+  expect: {
+    timeout: 10_000
+  },
+  fullyParallel: false,
+  retries: 0,
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    baseURL: 'http://127.0.0.1:5173',
+    browserName: 'chromium',
+    channel: 'msedge',
+    headless: true,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    video: 'off',
+    viewport: {
+      width: 1440,
+      height: 1000
+    }
+  },
+  webServer: [
+    {
+      command: '.\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000',
+      url: 'http://127.0.0.1:8000/api/v1/health',
+      cwd: path.resolve(__dirname, '../backend'),
+      reuseExistingServer: true,
+      timeout: 120_000
+    },
+    {
+      command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
+      url: 'http://127.0.0.1:5173',
+      cwd: __dirname,
+      reuseExistingServer: true,
+      timeout: 120_000
+    }
+  ]
+})

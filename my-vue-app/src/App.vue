@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import QuestionList from './components/QuestionList.vue'
 import QuestionDrawer from './components/QuestionDrawer.vue'
 import AppTopBar from './components/AppTopBar.vue'
@@ -8,7 +8,9 @@ import LoginDialog from './components/LoginDialog.vue'
 import ForgotPasswordDialog from './components/ForgotPasswordDialog.vue'
 import AvatarDialog from './components/AvatarDialog.vue'
 import StickyStatsBar from './components/StickyStatsBar.vue'
+import LearningStatsPanel from './components/LearningStatsPanel.vue'
 import { fetchQuestionYears } from './services/questionApi'
+import { fetchOverviewStats } from './services/statsApi'
 import { useAuth } from './composables/useAuth'
 import { useBoardActions } from './composables/useBoardActions'
 import { useBoardUiState } from './composables/useBoardUiState'
@@ -40,7 +42,9 @@ const { isStatsStuck, stickySentinel } = useStickySentinel()
 const {
   isLoggedIn,
   userName,
+  userAccount,
   userAvatar,
+  userAvatarValue,
   loginDialogOpen,
   loginLoading,
   loginError,
@@ -52,7 +56,9 @@ const {
   forgotSuccess,
   avatarDialogOpen,
   avatarSaving,
+  avatarUploading,
   avatarError,
+  avatarSuccess,
   accountDeleting,
   accountDeleteError,
   openLoginDialog,
@@ -65,13 +71,17 @@ const {
   submitAuth,
   sendResetCode,
   submitResetPassword,
-  saveAvatar,
+  saveProfile,
+  uploadAvatarFile,
   deleteAccount,
   logout
 } = useAuth()
 
 const years = ref([])
 const questionMode = ref('review')
+const userStats = ref(null)
+const userStatsLoading = ref(false)
+let userStatsRefreshTimer = 0
 
 const subjectConfig = [
   { key: 'ds', name: '数据结构', icon: '🧩', tone: 'ds' },
@@ -94,7 +104,7 @@ const {
   toggleAnalysisFor,
   syncQuestionStatusFromServer,
   resetQuestionStatus
-} = usePracticeSession(selectedYear)
+} = usePracticeSession(selectedYear, isLoggedIn)
 
 const {
   wrongCollection,
@@ -157,6 +167,8 @@ const {
   selectedTag,
   selectedQuestionId,
   selectedQuestion,
+  isLoggedInRef: isLoggedIn,
+  onRequireLogin: openLoginDialog,
   questionStatus,
   questionKey,
   selectQuestion,
@@ -171,6 +183,14 @@ const {
   questionModeRef: questionMode
 })
 
+function handleViewModeChange(mode) {
+  if (mode === 'wrong' && !isLoggedIn.value) {
+    openLoginDialog()
+    return
+  }
+  viewMode.value = mode
+}
+
 async function initQuestionYears() {
   try {
     const remoteYears = await fetchQuestionYears()
@@ -183,8 +203,38 @@ async function initQuestionYears() {
   }
 }
 
+async function syncUserStats() {
+  if (!isLoggedIn.value) {
+    userStats.value = null
+    userStatsLoading.value = false
+    return
+  }
+
+  userStatsLoading.value = true
+  try {
+    userStats.value = await fetchOverviewStats()
+  } catch {
+    userStats.value = null
+  } finally {
+    userStatsLoading.value = false
+  }
+}
+
+function scheduleUserStatsRefresh(delay = 500) {
+  if (!isLoggedIn.value) return
+  window.clearTimeout(userStatsRefreshTimer)
+  userStatsRefreshTimer = window.setTimeout(() => {
+    userStatsRefreshTimer = 0
+    syncUserStats()
+  }, delay)
+}
+
 onMounted(() => {
   initQuestionYears()
+})
+
+onBeforeUnmount(() => {
+  window.clearTimeout(userStatsRefreshTimer)
 })
 
 watch(
@@ -193,12 +243,26 @@ watch(
     if (loggedIn) {
       syncQuestionStatusFromServer()
       syncWrongCollectionFromServer()
+      syncUserStats()
       return
     }
+    if (viewMode.value === 'wrong') {
+      viewMode.value = 'year'
+    }
+    window.clearTimeout(userStatsRefreshTimer)
     resetQuestionStatus()
     resetWrongCollection()
+    userStats.value = null
   },
   { immediate: true }
+)
+
+watch(
+  [questionStatus, submittedMap, wrongCollection],
+  () => {
+    scheduleUserStatsRefresh()
+  },
+  { deep: true }
 )
 
 async function handleLoginSubmit(payload) {
@@ -213,8 +277,12 @@ async function handleResetPassword(payload) {
   await submitResetPassword(payload)
 }
 
-async function handleAvatarSubmit(avatar) {
-  await saveAvatar(avatar)
+async function handleAvatarSubmit(payload) {
+  await saveProfile(payload)
+}
+
+async function handleAvatarUpload(file) {
+  await uploadAvatarFile(file)
 }
 
 async function handleDeleteAccount(password) {
@@ -229,7 +297,7 @@ async function handleDeleteAccount(password) {
       :is-logged-in="isLoggedIn"
       :user-name="userName"
       :user-avatar="userAvatar"
-      @update:view-mode="(mode) => (viewMode = mode)"
+      @update:view-mode="handleViewModeChange"
       @login-click="openLoginDialog"
       @change-avatar-click="openAvatarDialog"
       @logout-click="logout"
@@ -241,6 +309,12 @@ async function handleDeleteAccount(password) {
         :years="years"
         :selected-year="selectedYear"
         @update:selected-year="(nextYear) => (selectedYear = nextYear)"
+      />
+
+      <LearningStatsPanel
+        v-if="isLoggedIn && viewMode === 'wrong'"
+        :loading="userStatsLoading"
+        :stats="userStats"
       />
 
       <div ref="stickySentinel" class="sticky-sentinel" aria-hidden="true"></div>
@@ -282,8 +356,10 @@ async function handleDeleteAccount(password) {
         :filter-mode="filterMode"
         :selected-question-id="selectedQuestionId"
         :empty-text="questionEmptyText"
+        :is-logged-in="isLoggedIn"
         @select="selectQuestionById"
         @toggle-wrong="toggleWrongCollection"
+        @require-login="openLoginDialog"
       />
     </main>
 
@@ -303,6 +379,7 @@ async function handleDeleteAccount(password) {
       :submitted="currentSubmitted"
       :show-analysis="currentShowAnalysis"
       :selected-tag="selectedTag"
+      :is-logged-in="isLoggedIn"
       :is-wrong-collected="selectedQuestion ? Boolean(wrongCollection[questionKey(selectedQuestion.id)]?.collected) : false"
       @close="closeDrawer"
       @navigate-id="navigateQuestionById"
@@ -311,6 +388,7 @@ async function handleDeleteAccount(password) {
       @toggle-analysis="toggleAnalysis"
       @apply-tag="applyTag"
       @toggle-wrong="selectedQuestion && toggleWrongCollection(selectedQuestion.id)"
+      @require-login="openLoginDialog"
     />
 
     <LoginDialog
@@ -338,13 +416,20 @@ async function handleDeleteAccount(password) {
     <AvatarDialog
       :is-open="avatarDialogOpen"
       :user-name="userName"
+      :user-account="userAccount"
       :current-avatar="userAvatar"
+      :current-avatar-value="userAvatarValue"
+      :stats="userStats"
+      :stats-loading="userStatsLoading"
       :loading="avatarSaving"
+      :upload-loading="avatarUploading"
       :error-text="avatarError"
+      :success-text="avatarSuccess"
       :delete-loading="accountDeleting"
       :delete-error-text="accountDeleteError"
       @close="closeAvatarDialog"
       @submit="handleAvatarSubmit"
+      @upload-avatar="handleAvatarUpload"
       @delete-account="handleDeleteAccount"
     />
   </div>

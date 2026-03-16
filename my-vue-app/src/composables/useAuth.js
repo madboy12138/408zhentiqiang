@@ -8,7 +8,8 @@ import {
   registerWithPassword,
   requestPasswordResetCode,
   resetPasswordWithCode,
-  updateProfileAvatar,
+  updateUserProfile,
+  uploadUserAvatarImage,
   deleteCurrentAccount
 } from '../services/authApi'
 
@@ -30,7 +31,9 @@ const forgotDevCode = ref('')
 const forgotSuccess = ref('')
 const avatarDialogOpen = ref(false)
 const avatarSaving = ref(false)
+const avatarUploading = ref(false)
 const avatarError = ref('')
+const avatarSuccess = ref('')
 const accountDeleting = ref(false)
 const accountDeleteError = ref('')
 
@@ -69,6 +72,7 @@ readStoredSession()
 export function useAuth() {
   const isLoggedIn = computed(() => Boolean(authState.user && authState.accessToken))
   const userName = computed(() => authState.user?.name || '')
+  const userAccount = computed(() => authState.user?.account || '')
   const userAvatar = computed(() => {
     const customAvatar = authState.user?.avatar
     if (customAvatar) return customAvatar
@@ -76,6 +80,7 @@ export function useAuth() {
     const seed = authState.user?.account || authState.user?.name || authState.user?.id || 'user'
     return `https://api.dicebear.com/7.x/thumbs/svg?seed=${encodeURIComponent(seed)}`
   })
+  const userAvatarValue = computed(() => authState.user?.avatarValue || '')
 
   function openLoginDialog() {
     loginError.value = ''
@@ -173,6 +178,7 @@ export function useAuth() {
 
   function openAvatarDialog() {
     avatarError.value = ''
+    avatarSuccess.value = ''
     accountDeleteError.value = ''
     avatarDialogOpen.value = true
   }
@@ -180,28 +186,54 @@ export function useAuth() {
   function closeAvatarDialog() {
     avatarDialogOpen.value = false
     avatarError.value = ''
+    avatarSuccess.value = ''
     accountDeleteError.value = ''
   }
 
-  async function saveAvatar(avatar) {
+  async function saveProfile(payload) {
     if (!authState.accessToken || !authState.user) return false
     avatarSaving.value = true
     avatarError.value = ''
+    avatarSuccess.value = ''
 
     try {
-      const result = await updateProfileAvatar({
-        avatar,
+      const result = await updateUserProfile({
+        name: payload?.name,
+        avatar: payload?.avatar,
         accessToken: authState.accessToken
       })
       authState.user = result.user
       persistSession()
-      avatarDialogOpen.value = false
+      avatarSuccess.value = result.message || '个人资料已更新'
       return true
     } catch (error) {
-      avatarError.value = error?.message || '更新头像失败，请稍后重试'
+      avatarError.value = error?.message || '更新个人资料失败，请稍后重试'
       return false
     } finally {
       avatarSaving.value = false
+    }
+  }
+
+  async function uploadAvatarFile(file) {
+    if (!authState.accessToken || !authState.user || !file) return false
+    avatarUploading.value = true
+    avatarError.value = ''
+    avatarSuccess.value = ''
+
+    try {
+      const result = await uploadUserAvatarImage({
+        file,
+        accessToken: authState.accessToken
+      })
+      authState.user = result.user
+      persistSession()
+      avatarSuccess.value = result.message || '头像已上传并保存'
+      return true
+    } catch (error) {
+      avatarError.value = error?.message || '上传头像失败，请稍后重试'
+      return false
+    } finally {
+      avatarUploading.value = false
     }
   }
 
@@ -219,6 +251,7 @@ export function useAuth() {
       authState.accessToken = ''
       persistSession()
       avatarDialogOpen.value = false
+      avatarSuccess.value = ''
       return true
     } catch (error) {
       accountDeleteError.value = error?.message || '注销账号失败，请稍后重试'
@@ -231,7 +264,9 @@ export function useAuth() {
   return {
     isLoggedIn,
     userName,
+    userAccount,
     userAvatar,
+    userAvatarValue,
     loginDialogOpen,
     loginLoading,
     loginError,
@@ -243,7 +278,9 @@ export function useAuth() {
     forgotSuccess,
     avatarDialogOpen,
     avatarSaving,
+    avatarUploading,
     avatarError,
+    avatarSuccess,
     accountDeleting,
     accountDeleteError,
     openLoginDialog,
@@ -256,7 +293,8 @@ export function useAuth() {
     submitAuth,
     sendResetCode,
     submitResetPassword,
-    saveAvatar,
+    saveProfile,
+    uploadAvatarFile,
     deleteAccount,
     logout
   }

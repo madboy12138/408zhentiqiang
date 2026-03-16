@@ -1,6 +1,6 @@
 # FastAPI Backend (MVP)
 
-本目录是给 `my-vue-app` 配套的后端骨架。
+本目录是给 `my-vue-app` 配套的 FastAPI 后端。
 
 ## 1) 安装依赖
 
@@ -21,6 +21,7 @@ pip install -r requirements.txt
 - `HOST`：监听地址（默认 `127.0.0.1`）
 - `PORT`：监听端口（默认 `8000`）
 - `RELOAD`：开发热更新（默认 `true`）
+- `ADMIN_SEED_*`：本地开发默认管理员账号（默认 `admin / admin123456`）
 
 ## 3) 启动开发服务
 
@@ -36,21 +37,65 @@ python app/main.py
 
 - 健康检查: `GET http://localhost:8000/api/v1/health`
 - 接口文档: `http://localhost:8000/docs`
+- 管理员登录: `POST http://localhost:8000/api/v1/admin/auth/login`
 
 ## 4) 当前已提供的路由
 
-- `auth` 注册/登录/刷新（登录已接数据库 users 表）
+- `auth` 注册 / 登录 / 找回密码 / 头像修改 / 账号注销（`refresh` 仍为 mock）
+- `admin-auth` 管理员登录 / 当前管理员信息
 - `questions` 题目列表/详情（已接数据库）
-- `answers` 提交作答（占位）
-- `wrong-book` 错题本增删查（占位）
-- `stats` 统计（占位）
+- `answers` 题目标记、提交作答、读取最新作答记录
+- `comments` 评论、回复、点赞、删除
+- `wrong-book` 错题本增删查
+- `stats` 累计总览与分科统计
 
 ## 5) 数据库说明（当前）
 
 - 使用 `DATABASE_URL` 指定数据库，默认 SQLite：`sqlite:///./backend.db`
-- 服务启动会自动创建 `users`、`questions` 表
+- 服务启动会自动创建这些核心表：
+  - `users`
+  - `questions`
+  - `user_question_tags`
+  - `user_answer_submissions`
+  - `wrong_book_items`
+  - `comments`
+  - `comment_likes`
+- SQLite 启动时会开启外键约束，并清理历史孤儿数据
 
-## 6) 题库导入（前端 Markdown -> 后端数据库）
+## 6) 当前业务状态
+
+当前后端已能支撑以下 MVP 能力：
+
+- 用户注册、登录、找回密码、头像修改、账号注销
+- 管理员登录与后台鉴权
+- 题目年份、题目列表、题目详情读取
+- 用户题目标记（未做 / 熟练 / 模糊 / 不会）
+- 客观题判题与作答记录持久化
+- 主观题文本作答记录持久化（暂不自动判分）
+- 最新作答记录回放（用于前端恢复已提交状态）
+- 错题本增删查
+- 评论、回复、点赞、删除
+- 累计总览与分科统计
+
+当前仍未完成的核心业务闭环：
+
+- 主观题评改闭环
+  - 当前主观题会保存 `subjective_answer`，但仍未定义自评 / rubric / AI 辅助评改。
+- 更完整的统计维度
+  - 当前 `stats.overview` 已支持累计总览与分科统计，但还没有时间趋势、知识点维度和学习报告。
+- 正式 refresh token 机制
+  - 当前登录返回的 refresh token 仍是 mock。
+- 更细粒度的会话状态持久化
+  - 当前已持久化作答记录与标签，但 `是否展开解析` 这类纯前端会话状态仍未落库。
+
+如果后续继续补业务，建议优先顺序如下：
+
+1. 主观题评改与复盘闭环
+2. 统计趋势 / 知识点维度
+3. 正式账号会话体系
+4. 模拟考试 / 套卷模式支持
+
+## 7) 题库导入（前端 Markdown -> 后端数据库）
 
 题库源文件仍位于前端目录：`my-vue-app/content/questions`。
 

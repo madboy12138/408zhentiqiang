@@ -60,10 +60,23 @@ const props = defineProps({
   isWrongCollected: {
     type: Boolean,
     default: false
+  },
+  isLoggedIn: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['close', 'navigate-id', 'select-option', 'submit-answer', 'toggle-analysis', 'apply-tag', 'toggle-wrong'])
+const emit = defineEmits([
+  'close',
+  'navigate-id',
+  'select-option',
+  'submit-answer',
+  'toggle-analysis',
+  'apply-tag',
+  'toggle-wrong',
+  'require-login'
+])
 
 const starPop = ref(false)
 const selectedOption = ref('')
@@ -75,6 +88,7 @@ const isCorrect = computed(() => selectedOption.value === correctAnswer.value)
 const explanationToggleText = computed(() => (showExplanation.value ? '收起解析' : '查看解析'))
 const explanationPanelId = computed(() => `question-analysis-${props.question?.id || 'empty'}`)
 const isPracticeMode = computed(() => props.mode === 'practice')
+const submitActionText = computed(() => (props.isLoggedIn ? '提交答案' : '登录后作答'))
 let masteredToastTimer = null
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const {
@@ -102,18 +116,23 @@ watch(
 )
 
 function chooseOption(optionKey) {
-  if (isSubmitted.value) return
+  if (!props.isLoggedIn || isSubmitted.value) return
   selectedOption.value = optionKey
   emit('select-option', optionKey)
 }
 
 function isSubmitDisabled() {
+  if (!props.isLoggedIn) return false
   if (!props.question || isSubmitted.value) return true
   if (props.question.type === 'choice') return !selectedOption.value
   return false
 }
 
 function handleSubmit() {
+  if (!props.isLoggedIn) {
+    emit('require-login')
+    return
+  }
   if (isSubmitDisabled()) return
   isSubmitted.value = true
   showExplanation.value = true
@@ -217,9 +236,11 @@ watch(
       :selected-tag="selectedTag"
       :is-wrong-collected="isWrongCollected"
       :star-pop="starPop"
+      :is-logged-in="isLoggedIn"
       @close="emit('close')"
       @toggle-wrong="emit('toggle-wrong')"
       @apply-tag="(tag) => emit('apply-tag', tag)"
+      @require-login="emit('require-login')"
     />
 
     <div class="drawer-body" v-if="question">
@@ -233,6 +254,7 @@ watch(
               :selected-option="selectedOption"
               :is-submitted="isSubmitted"
               :correct-answer="correctAnswer"
+              :can-select="isLoggedIn"
               :render-markdown="renderMarkdown"
               @select="chooseOption"
             />
@@ -299,8 +321,16 @@ watch(
             <div class="markdown-content" v-html="renderMarkdown(question.analysis)"></div>
           </div>
 
+          <div v-if="!isLoggedIn" class="guest-lock-card">
+            <div class="guest-lock-copy">
+              <strong>游客模式仅支持浏览题目内容</strong>
+              <p>登录后可作答、查看解析、记录标签、加入错题多刷，并参与题目讨论。</p>
+            </div>
+            <button class="guest-login-btn" @click="emit('require-login')">立即登录</button>
+          </div>
+
           <QuestionComments
-            v-if="isSubmitted"
+            v-if="isSubmitted && isLoggedIn"
             class="mt-4"
             :question-id="question.id"
             :current-user-name="currentUserName"
@@ -316,6 +346,7 @@ watch(
         :is-submitted="isSubmitted"
         :is-submit-disabled="isSubmitDisabled()"
         :next-action-text="nextActionText"
+        :submit-text="submitActionText"
         @prev="handlePrev"
         @submit="handleSubmit"
         @next="handleNext"
@@ -323,7 +354,7 @@ watch(
     </div>
 
     <div class="drawer-body empty" v-else>
-      点击左侧任意题目，可在此查看题干、作答并查看解析。
+      点击左侧任意题目，可在此查看题干；登录后可继续作答、查看解析与记录学习状态。
     </div>
   </aside>
 </template>
@@ -512,6 +543,47 @@ watch(
   font-weight: 700;
 }
 
+.guest-lock-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: 1rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px dashed #bfdbfe;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+}
+
+.guest-lock-copy {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.guest-lock-copy strong {
+  color: #1e3a8a;
+  font-size: 0.9rem;
+}
+
+.guest-lock-copy p {
+  margin: 0;
+  color: #475569;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.guest-login-btn {
+  flex-shrink: 0;
+  border: 1px solid #2563eb;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.42rem 0.82rem;
+  cursor: pointer;
+}
+
 .sub-qa-list {
   margin-top: 0.55rem;
   display: grid;
@@ -563,6 +635,13 @@ watch(
 @media (min-width: 1000px) {
   .drawer {
     width: min(560px, 50vw);
+  }
+}
+
+@media (max-width: 640px) {
+  .guest-lock-card {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 

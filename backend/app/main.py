@@ -3,6 +3,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 if __package__ in (None, ""):
     backend_root = Path(__file__).resolve().parents[1]
@@ -15,6 +16,8 @@ from app.db.session import init_db
 
 
 app = FastAPI(title=settings.app_name)
+uploads_root = (Path(__file__).resolve().parents[1] / settings.upload_root).resolve()
+uploads_root.mkdir(parents=True, exist_ok=True)
 
 origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
 app.add_middleware(
@@ -25,6 +28,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.mount(f"/{settings.upload_root}", StaticFiles(directory=uploads_root), name="uploads")
 app.include_router(api_router, prefix=settings.api_v1_prefix)
 
 

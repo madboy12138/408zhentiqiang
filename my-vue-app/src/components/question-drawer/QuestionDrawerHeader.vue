@@ -19,10 +19,30 @@ const props = defineProps({
   starPop: {
     type: Boolean,
     default: false
+  },
+  isLoggedIn: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['close', 'toggle-wrong', 'apply-tag'])
+const emit = defineEmits(['close', 'toggle-wrong', 'apply-tag', 'require-login'])
+
+function handleToggleWrong() {
+  if (!props.isLoggedIn) {
+    emit('require-login')
+    return
+  }
+  emit('toggle-wrong')
+}
+
+function handleApplyTag(tag) {
+  if (!props.isLoggedIn) {
+    emit('require-login')
+    return
+  }
+  emit('apply-tag', tag)
+}
 </script>
 
 <template>
@@ -32,9 +52,9 @@ const emit = defineEmits(['close', 'toggle-wrong', 'apply-tag'])
       <button
         v-if="question"
         class="collect-star"
-        :class="{ active: isWrongCollected, pop: starPop }"
-        :title="isWrongCollected ? '取消错题收录' : '收录到错题多刷'"
-        @click="emit('toggle-wrong')"
+        :class="{ active: isWrongCollected, pop: starPop, locked: !isLoggedIn }"
+        :title="isLoggedIn ? (isWrongCollected ? '取消错题收录' : '收录到错题多刷') : '登录后可管理错题多刷'"
+        @click="handleToggleWrong"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3.2l2.77 5.62 6.2.9-4.49 4.38 1.06 6.17L12 17.35 6.46 20.27l1.06-6.17L3.03 9.72l6.2-.9L12 3.2z" />
@@ -42,11 +62,11 @@ const emit = defineEmits(['close', 'toggle-wrong', 'apply-tag'])
       </button>
     </div>
     <div class="head-tools" v-if="question">
-      <div class="tag-group compact">
-        <button :class="['tag-btn', 'tone-learned', { active: selectedTag === '熟练' }]" @click="emit('apply-tag', '熟练')">熟练</button>
-        <button :class="['tag-btn', 'tone-fuzzy', { active: selectedTag === '模糊' }]" @click="emit('apply-tag', '模糊')">模糊</button>
-        <button :class="['tag-btn', 'tone-wrong', { active: selectedTag === '不会' }]" @click="emit('apply-tag', '不会')">不会</button>
-        <button :class="['tag-btn', 'tone-unseen', { active: selectedTag === '未做' }]" @click="emit('apply-tag', '未做')">未做</button>
+      <div class="tag-group compact" :class="{ locked: !isLoggedIn }">
+        <button :class="['tag-btn', 'tone-learned', { active: selectedTag === '熟练', locked: !isLoggedIn }]" @click="handleApplyTag('熟练')">熟练</button>
+        <button :class="['tag-btn', 'tone-fuzzy', { active: selectedTag === '模糊', locked: !isLoggedIn }]" @click="handleApplyTag('模糊')">模糊</button>
+        <button :class="['tag-btn', 'tone-wrong', { active: selectedTag === '不会', locked: !isLoggedIn }]" @click="handleApplyTag('不会')">不会</button>
+        <button :class="['tag-btn', 'tone-unseen', { active: selectedTag === '未做', locked: !isLoggedIn }]" @click="handleApplyTag('未做')">未做</button>
       </div>
       <button class="close-btn" @click="emit('close')">关闭</button>
     </div>
@@ -106,6 +126,10 @@ const emit = defineEmits(['close', 'toggle-wrong', 'apply-tag'])
   color: #d97706;
 }
 
+.collect-star.locked {
+  border-style: dashed;
+}
+
 .collect-star.pop {
   animation: star-pop 0.24s ease-out;
 }
@@ -151,6 +175,10 @@ const emit = defineEmits(['close', 'toggle-wrong', 'apply-tag'])
   backdrop-filter: blur(4px);
 }
 
+.tag-group.compact.locked {
+  border-style: dashed;
+}
+
 .tag-btn {
   border: 1px solid #dbe3ee;
   background: rgba(255, 255, 255, 0.72);
@@ -159,6 +187,10 @@ const emit = defineEmits(['close', 'toggle-wrong', 'apply-tag'])
   padding: 0.18rem 0.52rem;
   font-size: 0.76rem;
   transition: all 0.2s ease;
+}
+
+.tag-btn.locked {
+  border-style: dashed;
 }
 
 .tag-btn:hover {

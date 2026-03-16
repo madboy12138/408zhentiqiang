@@ -7,6 +7,8 @@ export function useBoardActions({
   selectedQuestionId,
   selectedQuestion,
   questionModeRef,
+  isLoggedInRef,
+  onRequireLogin,
   questionStatus,
   questionKey,
   selectQuestion,
@@ -21,6 +23,13 @@ export function useBoardActions({
 }) {
   function setQuestionMode(mode) {
     questionModeRef.value = mode === 'practice' ? 'practice' : 'review'
+  }
+
+  function ensureLoggedIn() {
+    if (!isLoggedInRef) return true
+    if (isLoggedInRef.value) return true
+    onRequireLogin?.()
+    return false
   }
 
   function resolveTagById(questionId) {
@@ -51,25 +60,30 @@ export function useBoardActions({
   }
 
   function applyTag(tag) {
+    if (!ensureLoggedIn()) return
     selectedTag.value = tag
     if (!selectedQuestionId.value) return
     setTagFor(selectedQuestionId.value, tag, markWrongCollectionByKey)
   }
 
   function toggleWrongCollection(questionId) {
+    if (!ensureLoggedIn()) return
     toggleWrongByKey(questionKey(questionId))
   }
 
   function toggleWrongCollectionByYear(year, questionId) {
+    if (!ensureLoggedIn()) return
     toggleWrongByKey(`${year}-${questionId}`)
   }
 
   function onSelectOption(optionKey) {
     if (!selectedQuestion.value || selectedQuestion.value.type !== 'choice') return
+    if (!ensureLoggedIn()) return
     setChoiceFor(selectedQuestion.value.id, optionKey)
   }
 
   function submitAnswer() {
+    if (!ensureLoggedIn()) return
     const submitted = submitForQuestion(selectedQuestion.value, markWrongCollectionByKey)
     if (!submitted || !selectedQuestion.value) return
     selectedTag.value = questionStatus[questionKey(selectedQuestion.value.id)] || selectedTag.value

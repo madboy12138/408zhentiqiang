@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     database_url: str = "sqlite:///./backend.db"
+    upload_root: str = "uploads"
+    avatar_upload_dir: str = "avatars"
+    avatar_upload_max_bytes: int = 2 * 1024 * 1024
+    admin_seed_enabled: bool = True
+    admin_seed_account: str = "admin"
+    admin_seed_password: str = "admin123456"
+    admin_seed_name: str = "题库管理员"
 
     model_config = SettingsConfigDict(
         env_file=str(Path(__file__).resolve().parents[2] / ".env"),

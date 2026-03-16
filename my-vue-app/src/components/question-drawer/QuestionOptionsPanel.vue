@@ -20,6 +20,10 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  canSelect: {
+    type: Boolean,
+    default: true
+  },
   renderMarkdown: {
     type: Function,
     required: true
@@ -31,7 +35,8 @@ const emit = defineEmits(['select'])
 function getOptionButtonClass(optionKey) {
   if (!props.isSubmitted) {
     return {
-      'is-active': props.selectedOption === optionKey
+      'is-active': props.selectedOption === optionKey,
+      'is-locked': !props.canSelect
     }
   }
 
@@ -47,7 +52,7 @@ function getOptionButtonClass(optionKey) {
 }
 
 function onSelect(optionKey) {
-  if (props.isSubmitted) return
+  if (props.isSubmitted || !props.canSelect) return
   emit('select', optionKey)
 }
 </script>
@@ -59,7 +64,7 @@ function onSelect(optionKey) {
       :key="option.key"
       class="option-btn"
       :class="getOptionButtonClass(option.key)"
-      :disabled="isSubmitted"
+      :disabled="isSubmitted || !canSelect"
       @click="onSelect(option.key)"
     >
       <span class="option-key">{{ option.key }}</span>
@@ -91,6 +96,10 @@ function onSelect(optionKey) {
 .option-btn:hover {
   border-color: #94a3b8;
   background: #f8fafc;
+}
+
+.option-btn:disabled {
+  cursor: not-allowed;
 }
 
 .option-key {
@@ -168,7 +177,7 @@ function onSelect(optionKey) {
 }
 
 .option-btn.is-locked {
-  pointer-events: none;
-  cursor: not-allowed;
+  border-style: dashed;
+  background: #f8fafc;
 }
 </style>

@@ -4,9 +4,9 @@
  */
 import { reactive } from 'vue'
 import { isUnseenQuestionStatus, isWeakQuestionStatus } from '../utils/questionStatus'
-import { fetchQuestionTags, upsertQuestionTag } from '../services/questionTagApi'
+import { fetchAnswerSubmissions, fetchQuestionTags, submitAnswerRecord, upsertQuestionTag } from '../services/questionTagApi'
 
-export function usePracticeSession(selectedYearRef) {
+export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
   const questionStatus = reactive({})
   const choiceAnswers = reactive({})
   const submittedMap = reactive({})
@@ -36,18 +36,42 @@ export function usePracticeSession(selectedYearRef) {
     Object.keys(questionStatus).forEach((key) => {
       delete questionStatus[key]
     })
+    Object.keys(choiceAnswers).forEach((key) => {
+      delete choiceAnswers[key]
+    })
+    Object.keys(submittedMap).forEach((key) => {
+      delete submittedMap[key]
+    })
+    Object.keys(analysisVisibleMap).forEach((key) => {
+      delete analysisVisibleMap[key]
+    })
   }
 
   async function syncQuestionStatusFromServer() {
     try {
-      const items = await fetchQuestionTags()
+      const [tagItems, submissionItems] = await Promise.all([
+        fetchQuestionTags(),
+        fetchAnswerSubmissions()
+      ])
       resetQuestionStatus()
-      items.forEach((item) => {
+      tagItems.forEach((item) => {
         const year = Number(item?.year)
         const questionId = Number(item?.questionId)
         const tag = String(item?.tag || '').trim()
         if (!Number.isFinite(year) || !Number.isFinite(questionId) || !tag) return
         questionStatus[`${year}-${questionId}`] = tag
+      })
+      submissionItems.forEach((item) => {
+        const year = Number(item?.year)
+        const questionId = Number(item?.questionId)
+        if (!Number.isFinite(year) || !Number.isFinite(questionId)) return
+        const key = `${year}-${questionId}`
+        submittedMap[key] = true
+
+        const selectedOption = String(item?.selectedOption || '').trim()
+        if (selectedOption) {
+          choiceAnswers[key] = selectedOption
+        }
       })
     } catch {
       resetQuestionStatus()
@@ -116,6 +140,16 @@ export function usePracticeSession(selectedYearRef) {
 
     submittedMap[key] = true
     analysisVisibleMap[key] = true
+
+    if (isLoggedInRef?.value) {
+      submitAnswerRecord({
+        year: Number(question.year || selectedYearRef.value),
+        questionId: question.id,
+        selectedOption: question.type === 'choice' ? choiceAnswers[key] || '' : '',
+        subjectiveAnswer: ''
+      }).catch(() => {})
+    }
+
     return true
   }
 

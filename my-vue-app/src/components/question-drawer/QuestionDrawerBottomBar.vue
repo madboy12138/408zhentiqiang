@@ -29,6 +29,10 @@ const props = defineProps({
   nextActionText: {
     type: String,
     default: '下一题'
+  },
+  submitText: {
+    type: String,
+    default: '提交答案'
   }
 })
 
@@ -51,7 +55,7 @@ watch(
     <button class="nav-btn" :class="drawerStatusToneClass" :disabled="!hasPrev" @click="emit('prev')">上一题</button>
     <span class="progress-text">{{ progressText }}</span>
     <div class="right-actions">
-      <button v-if="!isSubmitted" class="primary" :disabled="isSubmitDisabled" @click="emit('submit')">提交答案</button>
+      <button v-if="!isSubmitted" class="primary" :disabled="isSubmitDisabled" @click="emit('submit')">{{ submitText }}</button>
       <button v-else ref="nextActionBtnRef" class="nav-btn" :class="drawerStatusToneClass" @click="emit('next')">{{ nextActionText }}</button>
     </div>
   </div>

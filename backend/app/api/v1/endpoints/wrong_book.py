@@ -1,40 +1,14 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token_subject
+from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models import User, WrongBookItem
 
 router = APIRouter()
-
-
-def get_current_user(
-    authorization: str | None = Header(default=None),
-    db: Session = Depends(get_db),
-) -> User:
-    if not authorization:
-        raise HTTPException(status_code=401, detail="未登录")
-
-    prefix = "Bearer "
-    if not authorization.startswith(prefix):
-        raise HTTPException(status_code=401, detail="未登录")
-
-    token = authorization[len(prefix) :].strip()
-    if not token:
-        raise HTTPException(status_code=401, detail="未登录")
-
-    try:
-        account = decode_access_token_subject(token)
-    except ValueError:
-        raise HTTPException(status_code=401, detail="登录状态已失效")
-
-    user = db.scalar(select(User).where(User.account == account))
-    if not user:
-        raise HTTPException(status_code=401, detail="用户不存在")
-    return user
 
 
 @router.get("")
