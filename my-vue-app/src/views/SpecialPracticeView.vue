@@ -39,7 +39,7 @@ const selectedPointId = ref('all')
 const keyword = ref('')
 const expandedChapterMap = ref({})
 const manualExpandedChapterMap = ref({})
-const contentMode = ref('practice')
+const contentMode = ref('guide')
 const motionDirection = ref('right')
 const isMobileLayout = ref(false)
 const isSidebarOpen = ref(false)
@@ -258,19 +258,6 @@ const selectedQuestions = computed(() => {
 })
 
 const guideChapters = computed(() => filteredTree.value?.chapters || [])
-
-const guideSummaryText = computed(() => {
-  if (contentMode.value === 'practice') {
-    return `当前题目 ${selectedQuestions.value.length}`
-  }
-  if (selectedPoint.value) {
-    return `讲解中 · ${selectedQuestions.value.length} 道关联题目`
-  }
-  if (selectedChapter.value) {
-    return `章节导读 · ${selectedChapter.value.pointCount || selectedChapter.value.points?.length || 0} 个考点`
-  }
-  return `学习导览 · ${guideChapters.value.length} 个章节`
-})
 
 const currentPanelTitle = computed(() => {
   if (selectedPoint.value?.name) return selectedPoint.value.name
@@ -596,7 +583,6 @@ onBeforeUnmount(() => {
             <h3>{{ currentPanelTitle }}</h3>
           </div>
           <div class="matrix-head-right">
-            <span>{{ guideSummaryText }}</span>
             <div class="content-mode-switch">
               <button type="button" :class="{ active: contentMode === 'guide' }" @click="showGuide">知识点讲解</button>
               <button type="button" :class="{ active: contentMode === 'practice' }" @click="showPractice">练题矩阵</button>
@@ -729,6 +715,7 @@ onBeforeUnmount(() => {
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   background: #fff;
+  min-width: 0;
 }
 
 .main-content {
@@ -756,6 +743,7 @@ onBeforeUnmount(() => {
 .sidebar {
   padding: 0.7rem;
   max-height: calc(100vh - 190px);
+  max-height: calc(100dvh - 190px);
   overflow: auto;
 }
 
@@ -772,11 +760,15 @@ onBeforeUnmount(() => {
 
 .sidebar-close {
   border: 1px solid #dbe3ee;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #fff;
   color: #475569;
-  font-size: 0.76rem;
-  padding: 0.18rem 0.52rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  min-height: 2rem;
+  padding: 0.26rem 0.7rem;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .sidebar-content {
@@ -1079,12 +1071,16 @@ onBeforeUnmount(() => {
 
 .catalog-btn {
   border: 1px solid #dbe3ee;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #f8fafc;
   color: #334155;
-  font-size: 0.76rem;
-  padding: 0.22rem 0.52rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  min-height: 2rem;
+  padding: 0.28rem 0.72rem;
+  line-height: 1;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .matrix-head h3 {
@@ -1107,11 +1103,13 @@ onBeforeUnmount(() => {
 .content-mode-switch {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.2rem;
   padding: 0.18rem;
   border: 1px solid #dbe3ee;
   border-radius: 999px;
   background: #f8fafc;
+  max-width: 100%;
 }
 
 .content-mode-switch button {
@@ -1124,6 +1122,7 @@ onBeforeUnmount(() => {
   padding: 0.34rem 0.68rem;
   cursor: pointer;
   transition: all 0.18s ease;
+  white-space: nowrap;
 }
 
 .content-mode-switch button.active {
@@ -1135,6 +1134,7 @@ onBeforeUnmount(() => {
 .matrix-scroll {
   padding: 0.75rem;
   max-height: calc(100vh - 260px);
+  max-height: calc(100dvh - 260px);
   overflow: auto;
 }
 
@@ -1310,6 +1310,8 @@ onBeforeUnmount(() => {
     top: 0;
     left: 0;
     bottom: 0;
+    height: 100vh;
+    height: 100dvh;
     width: min(86vw, 340px);
     padding: 0.62rem;
     border-radius: 0 12px 12px 0;
@@ -1328,13 +1330,21 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
     margin-bottom: 0.5rem;
     padding-bottom: 0.4rem;
     border-bottom: 1px solid #e2e8f0;
   }
 
+  .catalog-btn,
+  .sidebar-close {
+    min-height: 2.25rem;
+    padding: 0.38rem 0.82rem;
+  }
+
   .matrix-scroll {
     max-height: calc(100vh - 240px);
+    max-height: calc(100dvh - 240px);
   }
 }
 
@@ -1342,6 +1352,12 @@ onBeforeUnmount(() => {
   .matrix-head {
     flex-direction: column;
     align-items: flex-start;
+    gap: 0.6rem;
+  }
+
+  .matrix-head-left {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .matrix-head-right {
@@ -1350,12 +1366,87 @@ onBeforeUnmount(() => {
     align-items: flex-start;
   }
 
+  .content-mode-switch {
+    width: 100%;
+  }
+
+  .content-mode-switch button {
+    flex: 1;
+    text-align: center;
+  }
+
   .type-group {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .type-split {
     flex-direction: column;
+  }
+}
+
+@media (max-width: 420px) {
+  .matrix-head {
+    padding: 0.65rem 0.7rem;
+  }
+
+  .matrix-head h3 {
+    font-size: 0.9rem;
+  }
+
+  .catalog-btn,
+  .sidebar-close {
+    min-height: 2.4rem;
+    border-radius: 11px;
+    font-size: 0.82rem;
+    padding: 0.42rem 0.88rem;
+  }
+
+  .content-mode-switch {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem;
+    border-radius: 12px;
+  }
+
+  .content-mode-switch button {
+    width: 100%;
+    padding: 0.42rem 0.38rem;
+    font-size: 0.74rem;
+  }
+
+  .matrix-scroll {
+    padding: 0.65rem;
+  }
+
+  .type-group {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .type-split {
+    padding: 0.32rem 0.1rem;
+  }
+
+  .type-split-copy {
+    padding-left: 0.42rem;
+  }
+
+  .type-split-copy small {
+    font-size: 0.68rem;
+  }
+
+  .q-year {
+    font-size: 0.56rem;
+  }
+
+  .q-id {
+    font-size: 0.88rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .type-group {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 </style>

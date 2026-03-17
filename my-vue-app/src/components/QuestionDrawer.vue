@@ -53,6 +53,18 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  subjectiveDraft: {
+    type: String,
+    default: ''
+  },
+  subjectiveAnswer: {
+    type: String,
+    default: ''
+  },
+  submissionMeta: {
+    type: Object,
+    default: () => null
+  },
   submitted: {
     type: Boolean,
     default: false
@@ -79,6 +91,7 @@ const emit = defineEmits([
   'close',
   'navigate-id',
   'select-option',
+  'update-subjective-draft',
   'submit-answer',
   'toggle-analysis',
   'apply-tag',
@@ -96,11 +109,18 @@ const isCorrect = computed(() => selectedOption.value === correctAnswer.value)
 const explanationToggleText = computed(() => (showExplanation.value ? '收起解析' : '查看解析'))
 const explanationPanelId = computed(() => `question-analysis-${props.question?.questionUid || props.question?.id || 'empty'}`)
 const isPracticeMode = computed(() => props.mode === 'practice')
-const submitActionText = computed(() => (props.isLoggedIn ? '提交答案' : '登录后作答'))
+const isSubjectiveQuestion = computed(() => props.question?.type === 'subjective')
+const submitActionText = computed(() => {
+  if (!props.isLoggedIn) return '登录后作答'
+  return isSubjectiveQuestion.value ? '提交作答' : '提交答案'
+})
 const activeTab = ref('content')
 const canOpenDiscussion = computed(() => props.isLoggedIn && isSubmitted.value)
 const contentPanelId = computed(() => `question-tabpanel-content-${props.question?.questionUid || props.question?.id || 'empty'}`)
 const discussionPanelId = computed(() => `question-tabpanel-discussion-${props.question?.questionUid || props.question?.id || 'empty'}`)
+const subjectiveDraftText = ref('')
+const wrongBookGraduationDismissed = ref(false)
+const SUBJECTIVE_MAX_LENGTH = 5000
 let masteredToastTimer = null
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const {
@@ -112,6 +132,51 @@ const {
   handlePrev,
   handleNext
 } = useQuestionDrawerNav(props, emit)
+
+const normalizedSubjectiveAnswer = computed(() => String(props.subjectiveAnswer || ''))
+const subjectiveCharacterCount = computed(() => subjectiveDraftText.value.length)
+const latestSubmissionAttemptCount = computed(() => Math.max(Number(props.submissionMeta?.attemptCount || 0), 0))
+const latestSubmissionTimeText = computed(() => {
+  const submittedAt = Number(props.submissionMeta?.submittedAt || 0)
+  if (!submittedAt) return ''
+
+  try {
+    return new Intl.DateTimeFormat('zh-CN', {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(submittedAt)
+  } catch {
+    return ''
+  }
+})
+const hasLatestSubjectiveAnswer = computed(() => normalizedSubjectiveAnswer.value.trim().length > 0)
+const hasSubjectiveDraftChanges = computed(() => subjectiveDraftText.value.trim() !== normalizedSubjectiveAnswer.value.trim())
+const subjectiveDraftHint = computed(() => {
+  if (!props.isLoggedIn) return '登录后可记录主观题作答与复盘过程。'
+  if (!hasLatestSubjectiveAnswer.value) return '支持多次提交，系统会保留最近一次作答。'
+  if (hasSubjectiveDraftChanges.value) return '你已修改作答内容，再次提交后会覆盖最近一次提交。'
+  return '当前文本与最近一次提交保持一致。'
+})
+const subjectiveSubmissionSummary = computed(() => {
+  const pieces = []
+  if (latestSubmissionAttemptCount.value > 0) {
+    pieces.push(`第 ${latestSubmissionAttemptCount.value} 次作答`)
+  }
+  if (latestSubmissionTimeText.value) {
+    pieces.push(`最近提交于 ${latestSubmissionTimeText.value}`)
+  }
+  return pieces.join(' · ') || '最近一次主观题作答'
+})
+const canResubmitSubjective = computed(() => {
+  if (!props.isLoggedIn || !isSubjectiveQuestion.value || !isSubmitted.value) return false
+  return subjectiveDraftText.value.trim().length > 0 && hasSubjectiveDraftChanges.value
+})
+const shouldSuggestWrongBookRemoval = computed(() => props.isLoggedIn && props.isWrongCollected && props.selectedTag === '熟练')
+const showWrongBookGraduationPrompt = computed(
+  () => shouldSuggestWrongBookRemoval.value && !wrongBookGraduationDismissed.value
+)
 
 watch(
   () => props.isWrongCollected,
@@ -135,9 +200,10 @@ function chooseOption(optionKey) {
 
 function isSubmitDisabled() {
   if (!props.isLoggedIn) return false
-  if (!props.question || isSubmitted.value) return true
+  if (!props.question) return true
   if (props.question.type === 'choice') return !selectedOption.value
-  return false
+  if (props.question.type === 'subjective') return !subjectiveDraftText.value.trim()
+  return isSubmitted.value
 }
 
 function handleSubmit() {
@@ -158,7 +224,30 @@ function handleSubmit() {
       masteredToastTimer = null
     }, 2200)
   }
-  emit('submit-answer')
+  emit('submit-answer', {
+    subjectiveAnswer: isSubjectiveQuestion.value ? subjectiveDraftText.value.trim() : ''
+  })
+}
+
+function handleSubjectiveInput(event) {
+  if (!props.isLoggedIn) {
+    emit('require-login')
+    return
+  }
+
+  const nextText = String(event?.target?.value || '').slice(0, SUBJECTIVE_MAX_LENGTH)
+  subjectiveDraftText.value = nextText
+  emit('update-subjective-draft', nextText)
+}
+
+function dismissWrongBookGraduationPrompt() {
+  wrongBookGraduationDismissed.value = true
+}
+
+function removeFromWrongBookByMastery() {
+  if (!props.isWrongCollected) return
+  wrongBookGraduationDismissed.value = true
+  emit('toggle-wrong')
 }
 
 function toggleExplanation() {
@@ -181,6 +270,14 @@ function initializeLocalStateByMode() {
     clearTimeout(masteredToastTimer)
     masteredToastTimer = null
   }
+
+  if (isSubjectiveQuestion.value) {
+    const initialSubjectiveText = String(props.subjectiveDraft || props.subjectiveAnswer || '')
+    subjectiveDraftText.value = initialSubjectiveText
+  } else {
+    subjectiveDraftText.value = ''
+  }
+
   if (props.mode === 'practice') {
     selectedOption.value = ''
     isSubmitted.value = false
@@ -204,7 +301,20 @@ watch(
   () => {
     if (!props.question) return
     activeTab.value = 'content'
+    wrongBookGraduationDismissed.value = false
     initializeLocalStateByMode()
+  },
+  { immediate: true }
+)
+
+watch(
+  () => [props.question?.questionUid, props.subjectiveDraft, props.subjectiveAnswer],
+  () => {
+    if (!props.question || props.question.type !== 'subjective') return
+
+    const nextText = String(props.subjectiveDraft || props.subjectiveAnswer || '')
+    if (nextText === subjectiveDraftText.value) return
+    subjectiveDraftText.value = nextText
   },
   { immediate: true }
 )
@@ -253,6 +363,21 @@ watch(
     isSubmitted.value = Boolean(next)
     if (next && !prev) {
       showExplanation.value = true
+    }
+  },
+  { immediate: true }
+)
+
+watch(
+  () => [props.selectedTag, props.isWrongCollected],
+  ([tag, collected], [prevTag, prevCollected] = []) => {
+    if (!collected || tag !== '熟练') {
+      wrongBookGraduationDismissed.value = false
+      return
+    }
+
+    if (tag === '熟练' && (prevTag !== '熟练' || !prevCollected)) {
+      wrongBookGraduationDismissed.value = false
     }
   },
   { immediate: true }
@@ -323,15 +448,61 @@ watch(
 
             <AnswerFeedbackPanel
               :is-submitted="isSubmitted"
-              :show-explanation="showExplanation"
               :is-correct="isCorrect"
               :selected-option="selectedOption"
               :correct-answer="correctAnswer"
-              :is-practice-mode="isPracticeMode"
               :mastered-toast-visible="masteredToastVisible"
-              :is-wrong-collected="isWrongCollected"
-              @remove-wrong="emit('toggle-wrong')"
             />
+          </template>
+          <template v-else>
+            <section v-if="question.subQuestions?.length" class="sub-qa-list">
+              <article v-for="item in question.subQuestions" :key="item.id" class="sub-qa-item">
+                <h4>小问 {{ item.id }}</h4>
+                <p class="sub-stem">{{ item.stem }}</p>
+              </article>
+            </section>
+
+            <section class="subjective-workspace">
+              <div class="subjective-head">
+                <div>
+                  <span class="essay-label">我的作答</span>
+                  <p class="subjective-helper">{{ subjectiveDraftHint }}</p>
+                </div>
+                <span class="subjective-count">{{ subjectiveCharacterCount }}/{{ SUBJECTIVE_MAX_LENGTH }}</span>
+              </div>
+
+              <textarea
+                class="essay-input"
+                :value="subjectiveDraftText"
+                :maxlength="SUBJECTIVE_MAX_LENGTH"
+                :disabled="!isLoggedIn"
+                placeholder="写下你的推导过程、关键结论和作答思路。"
+                @input="handleSubjectiveInput"
+              ></textarea>
+
+              <div class="subjective-actions">
+                <span class="subjective-status">{{ subjectiveSubmissionSummary }}</span>
+                <button
+                  v-if="canResubmitSubjective"
+                  type="button"
+                  class="secondary"
+                  :disabled="isSubmitDisabled()"
+                  @click="handleSubmit"
+                >
+                  再次提交作答
+                </button>
+              </div>
+            </section>
+
+            <section v-if="hasLatestSubjectiveAnswer" class="subjective-latest-card">
+              <div class="subjective-latest-head">
+                <div>
+                  <h3>最近一次提交</h3>
+                  <p>{{ subjectiveSubmissionSummary }}</p>
+                </div>
+              </div>
+              <p class="subjective-answer-text">{{ normalizedSubjectiveAnswer }}</p>
+            </section>
           </template>
 
           <div v-if="isSubmitted" class="action-row">
@@ -421,6 +592,27 @@ watch(
         @submit="handleSubmit"
         @next="handleNext"
       />
+
+      <section
+        v-if="showWrongBookGraduationPrompt"
+        class="wrong-book-graduation-toast"
+        role="alertdialog"
+        aria-live="polite"
+        aria-label="错题本移出确认"
+      >
+        <div class="wrong-book-graduation-copy">
+          <strong>已标记为熟练，要移出错题本吗？</strong>
+          <p>如果已经稳定掌握，可以直接移出；如果还想再回刷几遍，也可以先保留。</p>
+        </div>
+        <div class="wrong-book-graduation-actions">
+          <button type="button" class="secondary graduation-keep-btn" @click="dismissWrongBookGraduationPrompt">
+            先保留
+          </button>
+          <button type="button" class="primary graduation-remove-btn" @click="removeFromWrongBookByMastery">
+            移出错题本
+          </button>
+        </div>
+      </section>
     </div>
 
     <div class="drawer-body empty" v-else>
@@ -543,6 +735,128 @@ watch(
   padding: 0.7rem;
   resize: vertical;
   font-size: 0.9rem;
+  line-height: 1.7;
+  background: #ffffff;
+}
+
+.essay-input:disabled {
+  background: #f8fafc;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.subjective-workspace,
+.subjective-latest-card {
+  border: 1px solid #dbe3ee;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  padding: 0.9rem;
+}
+
+.subjective-workspace {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.subjective-head,
+.subjective-actions,
+.subjective-latest-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.subjective-helper,
+.subjective-latest-head p,
+.subjective-status {
+  margin: 0.2rem 0 0;
+  color: #64748b;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.subjective-count {
+  flex-shrink: 0;
+  border: 1px solid #dbeafe;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 0.28rem 0.62rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.subjective-actions {
+  align-items: center;
+}
+
+.subjective-status {
+  margin: 0;
+}
+
+.subjective-latest-card {
+  margin-top: 0.2rem;
+}
+
+.subjective-latest-head h3 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.92rem;
+}
+
+.subjective-answer-text {
+  margin: 0.75rem 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #334155;
+  font-size: 0.88rem;
+  line-height: 1.75;
+}
+
+.wrong-book-graduation-toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--drawer-bottom-bar-height) + 16px);
+  z-index: 5;
+  border: 1px solid #bfdbfe;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fbff 100%);
+  padding: 0.9rem;
+  display: grid;
+  gap: 0.75rem;
+  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(10px);
+}
+
+.wrong-book-graduation-copy strong {
+  color: #1d4ed8;
+  font-size: 0.92rem;
+}
+
+.wrong-book-graduation-copy p {
+  margin: 0.28rem 0 0;
+  color: #475569;
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+.wrong-book-graduation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.graduation-keep-btn,
+.graduation-remove-btn {
+  white-space: nowrap;
+}
+
+.graduation-remove-btn {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #2563eb;
+  box-shadow: 0 10px 18px rgba(37, 99, 235, 0.16);
 }
 
 .action-row {
@@ -811,6 +1125,20 @@ watch(
   .guest-lock-card {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .subjective-head,
+  .subjective-actions,
+  .subjective-latest-head,
+  .wrong-book-graduation-actions {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .wrong-book-graduation-toast {
+    left: 12px;
+    right: 12px;
+    bottom: calc(var(--drawer-bottom-bar-height) + 12px);
   }
 }
 

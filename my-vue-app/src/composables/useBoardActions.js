@@ -18,6 +18,7 @@ export function useBoardActions({
   markWrongCollectionByKey,
   toggleWrongByKey,
   setChoiceFor,
+  setSubjectiveDraftFor,
   submitForQuestion,
   toggleAnalysisFor
 }) {
@@ -70,12 +71,12 @@ export function useBoardActions({
 
   function toggleWrongCollection(question) {
     if (!ensureLoggedIn()) return
-    toggleWrongByKey(question)
+    return toggleWrongByKey(question)
   }
 
   function toggleWrongCollectionByYear(question) {
     if (!ensureLoggedIn()) return
-    toggleWrongByKey(question)
+    return toggleWrongByKey(question)
   }
 
   function onSelectOption(optionKey) {
@@ -84,9 +85,15 @@ export function useBoardActions({
     setChoiceFor(selectedQuestion.value, optionKey)
   }
 
-  function submitAnswer() {
+  function updateSubjectiveDraft(draftText) {
+    if (!selectedQuestion.value || selectedQuestion.value.type !== 'subjective') return
     if (!ensureLoggedIn()) return
-    const submitted = submitForQuestion(selectedQuestion.value, markWrongCollectionByKey)
+    setSubjectiveDraftFor(selectedQuestion.value, draftText)
+  }
+
+  function submitAnswer(payload = {}) {
+    if (!ensureLoggedIn()) return
+    const submitted = submitForQuestion(selectedQuestion.value, markWrongCollectionByKey, payload)
     if (!submitted || !selectedQuestion.value) return
     selectedTag.value = questionStatus[questionKey(selectedQuestion.value)] || selectedTag.value
   }
@@ -105,6 +112,7 @@ export function useBoardActions({
     toggleWrongCollection,
     toggleWrongCollectionByYear,
     onSelectOption,
+    updateSubjectiveDraft,
     submitAnswer,
     toggleAnalysis
   }

@@ -1,0 +1,163 @@
+import { expect, test } from '@playwright/test'
+
+const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
+
+function createCredentials() {
+  const seed = `${Date.now()}${Math.floor(Math.random() * 1000)}`
+  return {
+    account: `subjective_user_${seed}`,
+    password: `Pw${seed}!`,
+    nickname: `主观题测试员${seed}`
+  }
+}
+
+async function fetchJson(request, url, options = {}) {
+  const response = await request.fetch(url, options)
+  expect(response.ok()).toBeTruthy()
+  return await response.json()
+}
+
+async function fetchAuthedJson(request, token, path, options = {}) {
+  return await fetchJson(request, `${BACKEND_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      Authorization: `Bearer ${token}`
+    }
+  })
+}
+
+async function getSubjectiveFixture(request) {
+  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
+  const years = Array.isArray(yearsPayload?.years) ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0) : []
+  expect(years.length).toBeGreaterThan(0)
+
+  for (const year of years) {
+    const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
+    const items = Array.isArray(listPayload?.items) ? listPayload.items : []
+    const targetQuestion = items.find((item) => item?.type === 'subjective')
+    if (targetQuestion) {
+      return {
+        year,
+        question: targetQuestion
+      }
+    }
+  }
+
+  throw new Error('未找到可用的主观题测试数据')
+}
+
+async function ensureYearSelected(page, year) {
+  const yearTab = page.getByRole('tab', { name: String(year) })
+  if (await yearTab.count()) {
+    await yearTab.click()
+  }
+}
+
+async function openSubjectiveQuestion(page, year, questionId) {
+  await page.goto('/')
+  await ensureYearSelected(page, year)
+  const questionRow = page.locator('.essay-item', { hasText: `第 ${questionId} 题` }).first()
+  await questionRow.waitFor()
+  await questionRow.click()
+  await expect(page.locator('.drawer.open')).toBeVisible()
+}
+
+async function closeDrawer(page) {
+  const closeButton = page.locator('.drawer .close-btn').last()
+  await closeButton.click()
+  await expect(page.locator('.drawer.open')).toBeHidden()
+}
+
+async function registerAccount(page, credentials) {
+  const loginDialog = page.getByRole('dialog', { name: '登录' })
+  await expect(loginDialog).toBeVisible()
+  await loginDialog.getByText('立即注册').click()
+
+  const registerDialog = page.getByRole('dialog', { name: '注册' })
+  await expect(registerDialog).toBeVisible()
+  const inputs = registerDialog.locator('input')
+  await inputs.nth(0).fill(credentials.nickname)
+  await inputs.nth(1).fill(credentials.account)
+  await inputs.nth(2).fill(credentials.password)
+  await inputs.nth(3).fill(credentials.password)
+  await registerDialog.getByRole('button', { name: '注册并登录' }).click()
+
+  await expect(registerDialog).toBeHidden()
+  await expect(page.locator('.user-pill .user-name')).toHaveText(credentials.nickname)
+}
+
+async function getAccessToken(page) {
+  return await page.evaluate(() => {
+    const raw = sessionStorage.getItem('auth.session.v1')
+    if (!raw) return ''
+    const parsed = JSON.parse(raw)
+    return parsed?.accessToken || ''
+  })
+}
+
+test.describe.serial('主观题作答 Edge 测试', () => {
+  test('主观题可提交并在刷新后恢复最近一次作答', async ({ page, request }) => {
+    const credentials = createCredentials()
+    const { year, question } = await getSubjectiveFixture(request)
+    const subjectiveAnswer = `1. 先列出关键步骤。\n2. 再给出结论 ${Date.now()}`
+
+    await openSubjectiveQuestion(page, year, question.questionId)
+    await page.getByRole('button', { name: '立即登录' }).click()
+    await registerAccount(page, credentials)
+
+    await closeDrawer(page)
+    await openSubjectiveQuestion(page, year, question.questionId)
+
+    const answerInput = page.locator('.essay-input')
+    await answerInput.fill(subjectiveAnswer)
+    await expect(page.getByRole('button', { name: '提交作答' })).toBeEnabled()
+    await page.getByRole('button', { name: '提交作答' }).click()
+
+    await expect(page.locator('.subjective-latest-card')).toContainText(subjectiveAnswer)
+    await expect(page.getByRole('tab', { name: '讨论' })).toBeVisible()
+
+    const accessToken = await getAccessToken(page)
+    expect(accessToken).not.toBe('')
+
+    await expect
+      .poll(async () => {
+        const payload = await fetchAuthedJson(request, accessToken, '/api/v1/answers/submissions')
+        const items = Array.isArray(payload?.items) ? payload.items : []
+        const currentItem = items.find((item) => item.questionUid === question.questionUid)
+        return currentItem?.subjectiveAnswer || ''
+      })
+      .toBe(subjectiveAnswer)
+
+    await page.reload()
+    await ensureYearSelected(page, year)
+    await page.locator('.essay-item', { hasText: `第 ${question.questionId} 题` }).first().click()
+
+    await expect(page.locator('.drawer.open')).toBeVisible()
+    await expect(page.locator('.subjective-latest-card')).toContainText(subjectiveAnswer)
+    await expect(page.locator('.essay-input')).toHaveValue(subjectiveAnswer)
+    await expect(page.getByRole('tab', { name: '讨论' })).toBeVisible()
+  })
+
+  test('主观题草稿在刷新后会自动保留', async ({ page, request }) => {
+    const credentials = createCredentials()
+    const { year, question } = await getSubjectiveFixture(request)
+    const draftAnswer = `草稿：先写思路，再补细节 ${Date.now()}`
+
+    await openSubjectiveQuestion(page, year, question.questionId)
+    await page.getByRole('button', { name: '立即登录' }).click()
+    await registerAccount(page, credentials)
+
+    await closeDrawer(page)
+    await openSubjectiveQuestion(page, year, question.questionId)
+
+    await page.locator('.essay-input').fill(draftAnswer)
+    await page.reload()
+    await ensureYearSelected(page, year)
+    await page.locator('.essay-item', { hasText: `第 ${question.questionId} 题` }).first().click()
+
+    await expect(page.locator('.drawer.open')).toBeVisible()
+    await expect(page.locator('.essay-input')).toHaveValue(draftAnswer)
+    await expect(page.locator('.subjective-latest-card')).toHaveCount(0)
+  })
+})

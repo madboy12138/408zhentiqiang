@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import QuestionList from './components/QuestionList.vue'
 import QuestionDrawer from './components/QuestionDrawer.vue'
 import AppTopBar from './components/AppTopBar.vue'
@@ -18,6 +18,8 @@ import { usePracticeSession } from './composables/usePracticeSession'
 import { useQuestionBoardData } from './composables/useQuestionBoardData'
 import { useStickySentinel } from './composables/useStickySentinel'
 import { useWrongCollection } from './composables/useWrongCollection'
+import { buildQuestionNavEntry, getQuestionKey } from './utils/questionIdentity'
+import { subscribeQuestionBankUpdates } from './utils/questionBankSync'
 
 const SpecialPracticeView = defineAsyncComponent(() => import('./views/SpecialPracticeView.vue'))
 const WrongCollectionView = defineAsyncComponent(() => import('./views/WrongCollectionView.vue'))
@@ -84,6 +86,7 @@ const userStats = ref(null)
 const userStatsLoading = ref(false)
 const specialDrawerEntries = ref([])
 let userStatsRefreshTimer = 0
+let unsubscribeQuestionBankUpdates = () => {}
 
 const subjectConfig = [
   { key: 'ds', name: '数据结构', icon: '🧩', tone: 'ds' },
@@ -96,11 +99,16 @@ const {
   questionStatus,
   choiceAnswers,
   submittedMap,
+  submissionMetaMap,
   questionKey,
   selectedOptionFor,
   submittedFor,
   analysisVisibleFor,
+  subjectiveDraftFor,
+  subjectiveAnswerFor,
+  submissionMetaFor,
   setChoiceFor,
+  setSubjectiveDraftFor,
   setTagFor,
   submitForQuestion,
   toggleAnalysisFor,
@@ -127,7 +135,8 @@ const {
   drawerIdList,
   currentYearRequestState,
   currentYearErrorText,
-  retryCurrentYear
+  retryCurrentYear,
+  refreshAffectedYears
 } = useQuestionBoardData({
   years,
   selectedYear,
@@ -157,6 +166,21 @@ const currentShowAnalysis = computed(() => {
   return analysisVisibleFor(selectedQuestion.value)
 })
 
+const currentSubjectiveDraft = computed(() => {
+  if (!selectedQuestion.value) return ''
+  return subjectiveDraftFor(selectedQuestion.value)
+})
+
+const currentSubjectiveAnswer = computed(() => {
+  if (!selectedQuestion.value) return ''
+  return subjectiveAnswerFor(selectedQuestion.value)
+})
+
+const currentSubmissionMeta = computed(() => {
+  if (!selectedQuestion.value) return null
+  return submissionMetaFor(selectedQuestion.value)
+})
+
 const workspaceMode = computed(() => (viewMode.value === 'wrong' ? 'wrongBook' : 'practice'))
 const practiceMode = computed(() => (viewMode.value === 'special' ? 'special' : 'year'))
 
@@ -176,6 +200,7 @@ const {
   toggleWrongCollection,
   toggleWrongCollectionByYear,
   onSelectOption,
+  updateSubjectiveDraft,
   submitAnswer,
   toggleAnalysis
 } = useBoardActions({
@@ -193,6 +218,7 @@ const {
   markWrongCollectionByKey,
   toggleWrongByKey,
   setChoiceFor,
+  setSubjectiveDraftFor,
   submitForQuestion,
   toggleAnalysisFor,
   questionModeRef: questionMode
@@ -214,6 +240,38 @@ function handlePracticeModeChange(mode) {
   const normalizedMode = mode === 'special' ? 'special' : 'year'
   lastPracticeMode.value = normalizedMode
   viewMode.value = normalizedMode
+}
+
+function findAdjacentWrongBookTarget(question) {
+  if (!question || workspaceMode.value !== 'wrongBook') return null
+
+  const currentKey = getQuestionKey(question, selectedYear.value)
+  const normalizedEntries = currentDrawerNavList.value.map((entry) => buildQuestionNavEntry(entry, selectedYear.value))
+  const currentIndex = normalizedEntries.findIndex((entry) => getQuestionKey(entry, selectedYear.value) === currentKey)
+  if (currentIndex < 0) return null
+
+  return normalizedEntries[currentIndex + 1] || normalizedEntries[currentIndex - 1] || null
+}
+
+async function handleDrawerWrongToggle() {
+  if (!selectedQuestion.value) return
+
+  const currentQuestion = selectedQuestion.value
+  const isCurrentlyCollected = Boolean(wrongCollection[questionKey(currentQuestion)]?.collected)
+  const shouldAdvanceAfterRemoval = workspaceMode.value === 'wrongBook' && isCurrentlyCollected
+  const adjacentTarget = shouldAdvanceAfterRemoval ? findAdjacentWrongBookTarget(currentQuestion) : null
+
+  const result = await toggleWrongCollection(currentQuestion)
+
+  if (!shouldAdvanceAfterRemoval || result?.ok === false) return
+
+  nextTick(() => {
+    if (adjacentTarget) {
+      navigateQuestionById(adjacentTarget)
+      return
+    }
+    closeDrawer()
+  })
 }
 
 async function initQuestionYears() {
@@ -261,12 +319,19 @@ function scheduleUserStatsRefresh(delay = 500) {
   }, delay)
 }
 
+function handleQuestionBankUpdate({ affectedYears } = {}) {
+  initQuestionYears()
+  refreshAffectedYears(affectedYears)
+}
+
 onMounted(() => {
   initQuestionYears()
+  unsubscribeQuestionBankUpdates = subscribeQuestionBankUpdates(handleQuestionBankUpdate)
 })
 
 onBeforeUnmount(() => {
   window.clearTimeout(userStatsRefreshTimer)
+  unsubscribeQuestionBankUpdates()
 })
 
 watch(
@@ -300,7 +365,7 @@ watch(
 )
 
 watch(
-  [questionStatus, submittedMap, wrongCollection],
+  [questionStatus, submittedMap, submissionMetaMap, wrongCollection],
   () => {
     scheduleUserStatsRefresh()
   },
@@ -436,16 +501,20 @@ function syncSpecialDrawerEntries(entries) {
       :selected-option="selectedOption"
       :submitted="currentSubmitted"
       :show-analysis="currentShowAnalysis"
+      :subjective-draft="currentSubjectiveDraft"
+      :subjective-answer="currentSubjectiveAnswer"
+      :submission-meta="currentSubmissionMeta"
       :selected-tag="selectedTag"
       :is-logged-in="isLoggedIn"
       :is-wrong-collected="selectedQuestion ? Boolean(wrongCollection[questionKey(selectedQuestion)]?.collected) : false"
       @close="closeDrawer"
       @navigate-id="navigateQuestionById"
       @select-option="onSelectOption"
+      @update-subjective-draft="updateSubjectiveDraft"
       @submit-answer="submitAnswer"
       @toggle-analysis="toggleAnalysis"
       @apply-tag="applyTag"
-      @toggle-wrong="selectedQuestion && toggleWrongCollection(selectedQuestion)"
+      @toggle-wrong="handleDrawerWrongToggle"
       @require-login="openLoginDialog"
     />
 

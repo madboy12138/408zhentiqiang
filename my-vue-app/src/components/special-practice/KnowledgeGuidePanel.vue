@@ -213,6 +213,7 @@ const quickStats = computed(() => {
 .guide-copy {
   display: grid;
   gap: 0.22rem;
+  min-width: 0;
 }
 
 .guide-eyebrow {
@@ -410,6 +411,44 @@ const quickStats = computed(() => {
 
   .guide-stats {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .guide-hero,
+  .guide-content,
+  .guide-related {
+    padding: 0.8rem 0.85rem;
+  }
+
+  .guide-copy h3 {
+    font-size: 0.98rem;
+  }
+
+  .guide-copy p {
+    font-size: 0.82rem;
+  }
+
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .point-card,
+  .chapter-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.45rem;
+  }
+
+  .point-card span,
+  .chapter-card span {
+    align-self: flex-start;
+  }
+
+  .guide-content :deep(p),
+  .guide-content :deep(li) {
+    font-size: 0.84rem;
   }
 }
 </style>

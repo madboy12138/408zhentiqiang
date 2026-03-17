@@ -12,6 +12,8 @@ test.describe.serial('刷题工作区导航 Edge 测试', () => {
     await page.getByRole('tab', { name: '专项刷题' }).click()
     await expect(page.locator('.special-layout')).toBeVisible()
     await expect(page.getByText('知识点目录')).toBeVisible()
+    await expect(page.locator('.guide-panel')).toBeVisible()
+    await expect(page.locator('.content-mode-switch').getByRole('button', { name: '知识点讲解' })).toHaveClass(/active/)
 
     await page.getByRole('tab', { name: '年份真题' }).click()
     await expect(page.locator('.question-panel')).toBeVisible()

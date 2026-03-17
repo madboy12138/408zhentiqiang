@@ -5,6 +5,7 @@ import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { previewQuestionDraft, uploadQuestionImage } from './services/adminAuthoringApi'
 import { getAdminQuestionDetail, listAdminQuestions, updateAdminQuestion } from './services/adminQuestionsApi'
 import { buildLocalPreviewResponse } from './utils/authoringPreview'
+import { emitQuestionBankUpdate } from '../utils/questionBankSync'
 
 const props = defineProps({
   accessToken: {
@@ -288,6 +289,7 @@ async function saveChanges() {
   saving.value = true
   clearFeedback()
   try {
+    const previousYear = Number(originalIdentity.value.year)
     const response = await updateAdminQuestion(selectedQuestionUid.value, buildPayload(), props.accessToken)
     selectedSummary.value = response.question
     sourceSummary.value = response.sourceSummary || null
@@ -296,6 +298,11 @@ async function saveChanges() {
     markdownOutput.value = response.markdown || ''
     targetPath.value = response.targetPath || ''
     preview.value = response
+    emitQuestionBankUpdate({
+      affectedYears: [previousYear, Number(response?.question?.year)],
+      questionUid: response?.question?.questionUid || selectedQuestionUid.value,
+      reason: 'admin-question-update'
+    })
     applyQuestion(response.question)
     setMessage('success', response.message || '题目已保存')
     await loadList({ autoSelect: false, preserveFeedback: true })

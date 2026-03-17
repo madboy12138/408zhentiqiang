@@ -8,10 +8,6 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
-  showExplanation: {
-    type: Boolean,
-    default: false
-  },
   isCorrect: {
     type: Boolean,
     default: false
@@ -24,26 +20,11 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  isPracticeMode: {
-    type: Boolean,
-    default: false
-  },
   masteredToastVisible: {
-    type: Boolean,
-    default: false
-  },
-  isWrongCollected: {
     type: Boolean,
     default: false
   }
 })
-
-const emit = defineEmits(['remove-wrong'])
-
-function removeFromMistakeBook() {
-  if (!props.isWrongCollected) return
-  emit('remove-wrong')
-}
 </script>
 
 <template>
@@ -61,11 +42,6 @@ function removeFromMistakeBook() {
     <div class="feedback-info-row">
       <p class="feedback-info-item"><span>你的答案：</span><strong>{{ selectedOption || '未选择' }}</strong></p>
       <p class="feedback-info-item"><span>参考答案：</span><strong>{{ correctAnswer || '暂无' }}</strong></p>
-    </div>
-    <div v-if="isPracticeMode && isCorrect" class="mastered-action-row">
-      <button class="mastered-btn" :disabled="!isWrongCollected" @click="removeFromMistakeBook">
-        {{ isWrongCollected ? '移出错题本' : '已移出错题本' }}
-      </button>
     </div>
   </div>
 </template>
@@ -145,32 +121,4 @@ function removeFromMistakeBook() {
   font-weight: 600;
 }
 
-.mastered-action-row {
-  margin-top: 0.52rem;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.mastered-btn {
-  border: 1px solid #86efac;
-  background: #dcfce7;
-  color: #166534;
-  border-radius: 8px;
-  padding: 0.28rem 0.58rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.mastered-btn:hover:not(:disabled) {
-  border-color: #4ade80;
-  background: #bbf7d0;
-}
-
-.mastered-btn:disabled {
-  border-color: #d1d5db;
-  background: #f8fafc;
-  color: #94a3b8;
-  cursor: not-allowed;
-}
 </style>

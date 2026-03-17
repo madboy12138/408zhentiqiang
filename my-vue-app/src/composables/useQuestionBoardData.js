@@ -29,6 +29,7 @@ export function useQuestionBoardData({
   const requestStateByYear = reactive({})
   const requestErrorByYear = reactive({})
   const retryTimerByYear = reactive({})
+  const pendingForceReloadByYear = reactive({})
 
   function clearRetry(year) {
     if (!retryTimerByYear[year]) return
@@ -49,11 +50,17 @@ export function useQuestionBoardData({
     const { force = false } = options
     const normalizedYear = Number(year)
     if (!Number.isFinite(normalizedYear) || normalizedYear <= 0) return
-    if (requestStateByYear[normalizedYear] === 'loading') return
+    if (requestStateByYear[normalizedYear] === 'loading') {
+      if (force) {
+        pendingForceReloadByYear[normalizedYear] = true
+      }
+      return
+    }
     if (!force && requestStateByYear[normalizedYear] === 'success') return
 
     if (force) {
       clearRetry(normalizedYear)
+      pendingForceReloadByYear[normalizedYear] = false
     }
 
     requestStateByYear[normalizedYear] = 'loading'
@@ -70,7 +77,17 @@ export function useQuestionBoardData({
       requestStateByYear[normalizedYear] = 'failed'
       requestErrorByYear[normalizedYear] = error?.message || '获取题库失败，请稍后重试'
       scheduleRetry(normalizedYear)
+    } finally {
+      if (pendingForceReloadByYear[normalizedYear]) {
+        pendingForceReloadByYear[normalizedYear] = false
+        ensureRemoteYear(normalizedYear, { force: true })
+      }
     }
+  }
+
+  function normalizeAffectedYears(yearsInput) {
+    const sourceYears = Array.isArray(yearsInput) ? yearsInput : [yearsInput]
+    return [...new Set(sourceYears.map((item) => Number(item)).filter((item) => Number.isFinite(item) && item > 0))]
   }
 
   function getQuestionsFromSource(year) {
@@ -246,6 +263,12 @@ export function useQuestionBoardData({
     return ensureRemoteYear(selectedYear.value, { force: true })
   }
 
+  function refreshAffectedYears(yearsInput = []) {
+    const affectedYears = normalizeAffectedYears(yearsInput)
+    if (!affectedYears.length) return Promise.resolve([])
+    return Promise.allSettled(affectedYears.map((year) => ensureRemoteYear(year, { force: true })))
+  }
+
   return {
     selectedQuestion,
     questionList,
@@ -256,6 +279,7 @@ export function useQuestionBoardData({
     drawerIdList,
     currentYearRequestState,
     currentYearErrorText,
-    retryCurrentYear
+    retryCurrentYear,
+    refreshAffectedYears
   }
 }

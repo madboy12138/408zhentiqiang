@@ -10,6 +10,7 @@ import {
   uploadQuestionImage
 } from './services/adminAuthoringApi'
 import { buildLocalPreviewResponse } from './utils/authoringPreview'
+import { emitQuestionBankUpdate } from '../utils/questionBankSync'
 
 const props = defineProps({
   accessToken: {
@@ -543,6 +544,13 @@ async function runAction(action) {
           : await publishQuestionDraft(payload, props.accessToken)
     preview.value = response
     markPreviewFresh()
+    if (action === 'publish') {
+      emitQuestionBankUpdate({
+        affectedYears: [Number(response?.question?.year || payload.year)],
+        questionUid: response?.question?.questionUid || '',
+        reason: 'admin-authoring-publish'
+      })
+    }
     setMessage('success', response.message || '操作成功')
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {

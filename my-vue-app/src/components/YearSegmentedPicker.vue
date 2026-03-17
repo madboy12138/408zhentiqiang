@@ -45,17 +45,16 @@ function selectYear(year) {
 
 <style scoped>
 .segmented {
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
   gap: 10px;
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 auto;
+  width: 100%;
+  align-items: stretch;
 }
 
 .seg-item {
-  min-width: 80px;
+  width: 100%;
+  min-width: 0;
   border: 1px solid #dbe3ee;
   background: #ffffff;
   border-radius: 999px;
@@ -85,5 +84,25 @@ function selectYear(year) {
 .seg-item:focus-visible {
   outline: 2px solid #60a5fa;
   outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .segmented {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .segmented {
+    grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+    gap: 6px;
+  }
+
+  .seg-item {
+    height: 32px;
+    padding: 0 0.7rem;
+    font-size: 0.8rem;
+  }
 }
 </style>

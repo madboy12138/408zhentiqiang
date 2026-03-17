@@ -27,7 +27,8 @@ export function useWrongCollection() {
     })
   }
 
-  async function syncWrongCollectionFromServer() {
+  async function syncWrongCollectionFromServer(options = {}) {
+    const { preserveOnError = false } = options
     try {
       const items = await fetchWrongBook()
       resetWrongCollection()
@@ -41,7 +42,9 @@ export function useWrongCollection() {
         }
       })
     } catch {
-      resetWrongCollection()
+      if (!preserveOnError) {
+        resetWrongCollection()
+      }
     }
   }
 
@@ -56,43 +59,82 @@ export function useWrongCollection() {
     return wrongCollection[key]
   }
 
+  function cloneWrongMeta(key) {
+    if (!wrongCollection[key]) return null
+    return { ...wrongCollection[key] }
+  }
+
+  function restoreWrongMeta(key, snapshot) {
+    if (!snapshot) {
+      delete wrongCollection[key]
+      return
+    }
+    wrongCollection[key] = { ...snapshot }
+  }
+
+  function removeWrongMeta(key) {
+    delete wrongCollection[key]
+  }
+
+  function queueServerSync() {
+    syncWrongCollectionFromServer({ preserveOnError: true }).catch(() => {})
+  }
+
   function markWrongCollectionByKey(input) {
     const key = getQuestionKey(input)
-    if (!key) return
+    if (!key) return Promise.resolve({ ok: false, action: 'noop' })
+    const snapshot = cloneWrongMeta(key)
     const meta = ensureWrongMeta(key)
     meta.collected = true
     meta.count += 1
     meta.lastTriggeredAt = Date.now()
 
     const identity = resolveIdentity(input)
-    if (!identity) return
-    addWrongBookItem({
+    if (!identity) {
+      return Promise.resolve({ ok: true, action: 'added' })
+    }
+    return addWrongBookItem({
       year: identity.year,
       questionId: identity.questionId,
       questionUid: identity.questionUid,
       count: meta.count
-    }).catch(() => {})
+    })
+      .then(() => {
+        queueServerSync()
+        return { ok: true, action: 'added' }
+      })
+      .catch((error) => {
+        restoreWrongMeta(key, snapshot)
+        return { ok: false, action: 'added', error }
+      })
   }
 
   function toggleWrongByKey(input) {
     const key = getQuestionKey(input)
-    if (!key) return
+    if (!key) return Promise.resolve({ ok: false, action: 'noop' })
     const meta = ensureWrongMeta(key)
     const identity = resolveIdentity(input)
     if (meta.collected) {
-      meta.collected = false
-      if (identity) {
-        removeWrongBookItem({
+      const snapshot = cloneWrongMeta(key)
+      removeWrongMeta(key)
+      if (!identity) {
+        return Promise.resolve({ ok: true, action: 'removed' })
+      }
+      return removeWrongBookItem({
           year: identity.year,
           questionId: identity.questionId,
           questionUid: identity.questionUid
-        }).catch(() => {
-          meta.collected = true
         })
-      }
-      return
+          .then(() => {
+            queueServerSync()
+            return { ok: true, action: 'removed' }
+          })
+          .catch((error) => {
+            restoreWrongMeta(key, snapshot)
+            return { ok: false, action: 'removed', error }
+          })
     }
-    markWrongCollectionByKey(input)
+    return markWrongCollectionByKey(input)
   }
 
   function formatCollectionTime(timestamp) {

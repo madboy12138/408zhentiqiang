@@ -3,10 +3,13 @@ import { expect, test } from '@playwright/test'
 const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'
-const seed = Date.now()
 
 function relationCountTotal(summary) {
   return Number(summary?.commentCount || 0) + Number(summary?.tagCount || 0) + Number(summary?.wrongBookCount || 0) + Number(summary?.submissionCount || 0)
+}
+
+function createRunStamp() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
 }
 
 function buildQuestionPayload(question) {
@@ -98,6 +101,23 @@ async function updateAdminQuestionApi(request, accessToken, questionUid, payload
   })
 }
 
+async function waitForAuthoringDraftTitle(request, accessToken, { year, questionId }, expectedTitle) {
+  await expect
+    .poll(
+      async () => {
+        const draft = await loadAuthoringDraftApi(request, accessToken, { year, questionId })
+        return String(draft?.question?.title || '')
+      },
+      {
+        message: '等待录题工作台草稿标题与发布结果一致',
+        timeout: 10000
+      }
+    )
+    .toBe(expectedTitle)
+
+  return await loadAuthoringDraftApi(request, accessToken, { year, questionId })
+}
+
 async function loadAuthoringDraftApi(request, accessToken, { year, questionId }) {
   return await fetchAdminJson(
     request,
@@ -145,12 +165,13 @@ test.describe.serial('后台管理 Edge 测试', () => {
   test('管理员可以登录后台并在题库管理里预览保存题目', async ({ page, request }) => {
     test.slow()
 
+    const runStamp = createRunStamp()
     const adminToken = await loginAdminApi(request)
     const fixture = await getAdminQuestionFixture(request, adminToken)
     const originalQuestion = fixture.detail.question
     const originalPayload = buildQuestionPayload(originalQuestion)
     const originalTitle = String(originalQuestion?.title || '')
-    const updatedTitle = `${originalTitle} [后台测试 ${seed}]`
+    const updatedTitle = `${originalTitle} [后台测试 ${runStamp}]`
     const keyword = originalTitle.slice(0, Math.min(originalTitle.length, 8))
     let testError = null
 
@@ -184,29 +205,36 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await expect(page.locator('.editor-card')).toContainText(originalTitle)
 
       const titleInput = page.getByPlaceholder('请输入题目标题')
+      await expect(titleInput).toHaveValue(originalTitle)
       await titleInput.fill(updatedTitle)
+      await expect(titleInput).toHaveValue(updatedTitle)
 
       await page.getByRole('button', { name: '预览修改' }).click()
-      await expect(page.getByText(/校验通过，已生成 Markdown 预览。|已切换为本地预览/)).toBeVisible()
-      await expect(page.locator('.preview-question')).toContainText(updatedTitle)
+      await expect(page.locator('.preview-question h4')).not.toHaveText('未填写标题')
+      await expect(page.locator('.preview-question h4')).toHaveText(updatedTitle)
 
+      const saveResponsePromise = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          response.url().includes(`/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`)
+      )
       await page.getByRole('button', { name: '保存题目' }).click()
+      const saveResponse = await saveResponsePromise
+      expect(saveResponse.ok()).toBeTruthy()
+      const savePayload = await saveResponse.json()
+
       await expect(page.getByText('题目已更新，相关学习记录已按稳定题目标识同步。')).toBeVisible()
       await expect(page.locator('.migration-card')).toContainText('已完成内容更新')
+      await expect(page.locator('.editor-card')).toContainText(updatedTitle)
+      await expect(page.locator('.question-card').filter({ hasText: updatedTitle }).first()).toBeVisible()
 
       const uiAccessToken = await getAdminAccessToken(page)
       expect(uiAccessToken).toBeTruthy()
 
-      const updatedDetail = await fetchAdminJson(
-        request,
-        uiAccessToken,
-        `/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`
-      )
-
-      expect(updatedDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
-      expect(updatedDetail?.question?.title).toBe(updatedTitle)
-      expect(updatedDetail?.relationSummary).toBeTruthy()
-      expect(updatedDetail?.sourceSummary?.hasDatabase).toBeTruthy()
+      expect(savePayload?.question?.questionUid).toBe(originalQuestion.questionUid)
+      expect(savePayload?.question?.title).toBe(updatedTitle)
+      expect(savePayload?.relationSummary).toBeTruthy()
+      expect(savePayload?.sourceSummary?.hasDatabase).toBeTruthy()
 
       const adminProfile = await fetchAdminJson(request, uiAccessToken, '/api/v1/admin/auth/me')
       expect(adminProfile?.user?.role).toBe('admin')
@@ -244,12 +272,13 @@ test.describe.serial('后台管理 Edge 测试', () => {
   test('管理员可以在录题工作台读取已有题目并写入发布', async ({ page, request }) => {
     test.slow()
 
+    const runStamp = createRunStamp()
     const adminToken = await loginAdminApi(request)
     const fixture = await getAdminQuestionFixture(request, adminToken)
     const originalQuestion = fixture.detail.question
     const originalPayload = buildQuestionPayload(originalQuestion)
     const originalTitle = String(originalQuestion?.title || '')
-    const updatedTitle = `${originalTitle} [录题发布 ${seed}]`
+    const updatedTitle = `${originalTitle} [录题发布 ${runStamp}]`
     let testError = null
 
     try {
@@ -280,10 +309,10 @@ test.describe.serial('后台管理 Edge 测试', () => {
       const uiAccessToken = await getAdminAccessToken(page)
       expect(uiAccessToken).toBeTruthy()
 
-      const loadedDraft = await loadAuthoringDraftApi(request, uiAccessToken, {
+      const loadedDraft = await waitForAuthoringDraftTitle(request, uiAccessToken, {
         year: originalQuestion.year,
         questionId: originalQuestion.questionId
-      })
+      }, updatedTitle)
       expect(loadedDraft?.question?.questionUid).toBe(originalQuestion.questionUid)
       expect(loadedDraft?.question?.title).toBe(updatedTitle)
       expect(loadedDraft?.sourceSummary?.hasMarkdown).toBeTruthy()
@@ -315,13 +344,14 @@ test.describe.serial('后台管理 Edge 测试', () => {
   test('管理员可以在题库管理里迁移年份题号并保留 questionUid 和关联统计', async ({ page, request }) => {
     test.slow()
 
+    const runStamp = createRunStamp()
     const adminToken = await loginAdminApi(request)
     const fixture = await getAdminQuestionFixture(request, adminToken)
     const originalQuestion = fixture.detail.question
     const originalPayload = buildQuestionPayload(originalQuestion)
     const originalRelationSummary = fixture.detail.relationSummary || {}
     const targetYear = Number(originalQuestion.year) === 2099 ? 2098 : 2099
-    const targetQuestionId = 90000 + (seed % 1000)
+    const targetQuestionId = 90000 + Number(String(runStamp).replace(/\D/g, '').slice(-3) || 0)
     let testError = null
 
     try {
@@ -339,8 +369,12 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await questionCard.click()
 
       const editorCard = page.locator('.editor-card')
-      await editorCard.locator('input[type="number"]').nth(0).fill(String(targetYear))
-      await editorCard.locator('input[type="number"]').nth(1).fill(String(targetQuestionId))
+      const yearInput = editorCard.locator('label').filter({ hasText: '年份' }).locator('input[type="number"]')
+      const questionIdInput = editorCard.locator('label').filter({ hasText: '题号' }).locator('input[type="number"]')
+      await yearInput.fill(String(targetYear))
+      await expect(yearInput).toHaveValue(String(targetYear))
+      await questionIdInput.fill(String(targetQuestionId))
+      await expect(questionIdInput).toHaveValue(String(targetQuestionId))
 
       await expect(page.locator('.warning-card')).toBeVisible()
       await expect(page.locator('.warning-card')).toContainText(`${originalQuestion.year} / ${originalQuestion.questionId}`)

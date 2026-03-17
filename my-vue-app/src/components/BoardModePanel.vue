@@ -252,6 +252,11 @@ function retryYears() {
     align-items: flex-start;
   }
 
+  .year-inline-tip {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .practice-switch {
     width: 100%;
     justify-content: space-between;
@@ -260,6 +265,17 @@ function retryYears() {
   .practice-switch button {
     flex: 1;
     text-align: center;
+  }
+}
+
+@media (max-width: 420px) {
+  .mode-panel,
+  .practice-panel {
+    padding: 0.48rem 0.54rem;
+  }
+
+  .inline-action {
+    align-self: flex-start;
   }
 }
 </style>

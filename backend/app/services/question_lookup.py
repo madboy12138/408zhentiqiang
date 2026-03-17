@@ -10,12 +10,6 @@ def normalize_question_uid(question_uid: str | None = None) -> str:
     return str(question_uid or "").strip()
 
 
-def build_legacy_question_key(*, year: int | None = None, question_id: int | None = None) -> str:
-    if year is None or question_id is None:
-        return ""
-    return f"{int(year)}-{int(question_id)}"
-
-
 def find_question_by_identity(
     db: Session,
     *,
