@@ -68,7 +68,7 @@ function onSelect(optionKey) {
       @click="onSelect(option.key)"
     >
       <span class="option-key">{{ option.key }}</span>
-      <strong class="option-text markdown-content" v-html="renderMarkdown(option.text)"></strong>
+      <div class="option-text markdown-content" v-html="renderMarkdown(option.text)"></div>
     </button>
   </div>
 </template>
@@ -82,7 +82,7 @@ function onSelect(optionKey) {
 .option-btn {
   width: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.55rem;
   text-align: left;
   border: 1px solid #dbe3ee;
@@ -116,15 +116,30 @@ function onSelect(optionKey) {
   font-weight: 700;
 }
 
-.option-btn strong {
+.option-text {
+  display: grid;
+  gap: 0.3rem;
   font-size: 0.88rem;
   color: #334155;
   flex: 1;
+  min-width: 0;
 }
 
 .option-text :deep(p) {
   margin: 0;
   line-height: 1.45;
+}
+
+.option-text :deep(img) {
+  display: block;
+  width: auto;
+  max-width: min(100%, 240px);
+  max-height: 180px;
+  object-fit: contain;
+  margin: 0.1rem 0;
+  border: 1px solid #dbe3ee;
+  border-radius: 10px;
+  background: #ffffff;
 }
 
 .option-text :deep(.katex-display) {
@@ -179,5 +194,12 @@ function onSelect(optionKey) {
 .option-btn.is-locked {
   border-style: dashed;
   background: #f8fafc;
+}
+
+@media (max-width: 640px) {
+  .option-text :deep(img) {
+    max-width: min(100%, 200px);
+    max-height: 150px;
+  }
 }
 </style>

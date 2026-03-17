@@ -20,9 +20,13 @@ const props = defineProps({
     type: String,
     default: 'all'
   },
-  filterMode: {
+  requestState: {
     type: String,
-    default: 'highlight'
+    default: 'idle'
+  },
+  errorText: {
+    type: String,
+    default: ''
   },
   stuck: {
     type: Boolean,
@@ -30,9 +34,10 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['change-filter', 'toggle-filter-mode'])
+const emit = defineEmits(['change-filter', 'retry-load'])
 
 const items = [
+  { key: 'all', label: '全部', field: 'total', tone: 'tone-all' },
   { key: 'learned', label: '熟练', field: 'mastered', tone: 'tone-learned' },
   { key: 'fuzzy', label: '模糊', field: 'fuzzy', tone: 'tone-fuzzy' },
   { key: 'wrong', label: '不会', field: 'unknown', tone: 'tone-wrong' },
@@ -57,16 +62,26 @@ const progress = computed(() => {
   return total === 0 ? 0 : Math.round((finished / total) * 100)
 })
 
-const modeDescription = computed(() => {
-  return props.filterMode === 'filter' ? '纯筛选：仅显示匹配题目。' : '高亮模式：不隐藏题目，仅弱化不匹配项。'
+const activeFilterLabel = computed(() => {
+  return items.find((item) => item.key === props.activeFilter)?.label || '全部'
 })
+
+const filterDescription = computed(() => {
+  if (props.activeFilter === 'all') return '点击下方状态直接筛题。'
+  return `当前只显示“${activeFilterLabel.value}”题目，点击“全部”或再次点击当前状态可恢复。`
+})
+
+const showInitialLoading = computed(() => props.requestState === 'loading' && props.questions.length === 0)
+const showInitialError = computed(() => props.requestState === 'failed' && props.questions.length === 0)
+const showRefreshLoading = computed(() => props.requestState === 'loading' && props.questions.length > 0)
+const showRefreshError = computed(() => props.requestState === 'failed' && props.questions.length > 0)
 
 function changeFilter(key) {
   emit('change-filter', key)
 }
 
-function setFilterMode(mode) {
-  emit('toggle-filter-mode', mode)
+function retryLoad() {
+  emit('retry-load')
 }
 </script>
 
@@ -74,50 +89,58 @@ function setFilterMode(mode) {
   <section class="sticky-stats" :class="{ stuck }">
     <div class="stats-head">
       <h2>{{ year }} 年 · 408</h2>
-      <div class="head-tools">
+      <div v-if="!showInitialLoading && !showInitialError" class="head-tools">
         <span>完成 <AnimatedNumber :value="stats.finished" />/<AnimatedNumber :value="stats.total" />（<AnimatedNumber :value="progress" />%）</span>
-        <div class="mode-switch" role="group" aria-label="筛选模式">
-          <button
-            type="button"
-            :class="{ active: filterMode === 'highlight' }"
-            :aria-pressed="filterMode === 'highlight'"
-            @click="setFilterMode('highlight')"
-          >
-            高亮模式
-          </button>
-          <button
-            type="button"
-            :class="{ active: filterMode === 'filter' }"
-            :aria-pressed="filterMode === 'filter'"
-            @click="setFilterMode('filter')"
-          >
-            纯筛选
-          </button>
-        </div>
       </div>
+      <span v-else class="head-state" :class="showInitialLoading ? 'loading' : 'error'">
+        {{ showInitialLoading ? '载入中' : '加载失败' }}
+      </span>
     </div>
 
-    <p class="mode-desc">{{ modeDescription }}</p>
+    <template v-if="showInitialLoading">
+      <p class="request-copy">正在同步这一年的题目清单和学习状态，题号矩阵马上就会填充出来。</p>
+    </template>
 
-    <div class="progress-track" aria-hidden="true">
-      <div class="progress-fill" :style="{ transform: `scaleX(${progress / 100})` }"></div>
-    </div>
+    <template v-else-if="showInitialError">
+      <div class="request-card error">
+        <p>{{ errorText || '获取题库失败，请稍后重试。' }}</p>
+        <button type="button" class="retry-link" @click="retryLoad">重新加载</button>
+      </div>
+    </template>
 
-    <div class="stats-items">
-      <button
-        v-for="item in items"
-        :key="item.key"
-        class="stat-pill"
-        :class="[item.tone, { active: activeFilter === item.key }]"
-        type="button"
-        @click="changeFilter(item.key)"
-      >
-        <span class="label">{{ item.label }}</span>
-        <strong><AnimatedNumber :value="stats[item.field]" /></strong>
-      </button>
-    </div>
+    <template v-else>
+      <p class="filter-desc">{{ filterDescription }}</p>
 
-    <p v-if="activeFilter !== 'all'" class="filter-tip">已筛选：再次点击当前状态可清除筛选。</p>
+      <div v-if="showRefreshLoading" class="request-inline info">
+        正在同步最新题库，先展示上次加载到的内容。
+      </div>
+      <div v-else-if="showRefreshError" class="request-inline error">
+        <span>{{ errorText || '题库刷新失败，先展示上次加载到的内容。' }}</span>
+        <button type="button" class="retry-inline" @click="retryLoad">重试</button>
+      </div>
+
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" :style="{ transform: `scaleX(${progress / 100})` }"></div>
+      </div>
+
+      <div class="stats-items">
+        <button
+          v-for="item in items"
+          :key="item.key"
+          class="stat-pill"
+          :class="[item.tone, { active: activeFilter === item.key }]"
+          type="button"
+          @click="changeFilter(item.key)"
+        >
+          <span class="label">{{ item.label }}</span>
+          <strong><AnimatedNumber :value="stats[item.field]" /></strong>
+        </button>
+      </div>
+
+      <p class="filter-tip">
+        {{ activeFilter === 'all' ? '默认展示当前年份全部题目。' : '再次点击当前状态也可以清除筛选。' }}
+      </p>
+    </template>
   </section>
 </template>
 
@@ -157,48 +180,79 @@ function setFilterMode(mode) {
   color: #475569;
 }
 
+.head-state {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+.head-state.loading {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.head-state.error {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
 .head-tools {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
 }
 
-.mode-switch {
-  border: 1px solid #cbd5e1;
-  border-radius: 999px;
-  padding: 0.16rem;
-  background: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.16rem;
-}
-
-.mode-switch button {
-  border: none;
-  background: transparent;
-  color: #475569;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  padding: 0.22rem 0.56rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.mode-switch button:hover {
-  color: #1e293b;
-  background: #f1f5f9;
-}
-
-.mode-switch button.active {
-  background: #e8f0ff;
-  color: #1d4ed8;
-  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.24);
-}
-
-.mode-desc {
+.filter-desc {
   margin: 0.45rem 0 0;
   font-size: 0.78rem;
   color: #64748b;
+}
+
+.request-copy,
+.request-inline,
+.request-card {
+  margin-top: 0.5rem;
+  border-radius: 12px;
+}
+
+.request-copy {
+  margin-bottom: 0;
+  padding: 0.72rem 0.82rem;
+  background: #f8fbff;
+  color: #475569;
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.request-card,
+.request-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.62rem 0.78rem;
+  font-size: 0.82rem;
+}
+
+.request-card.error,
+.request-inline.error {
+  border: 1px solid #fecaca;
+  background: #fff7f7;
+  color: #991b1b;
+}
+
+.request-inline.info {
+  border: 1px solid #dbeafe;
+  background: #f8fbff;
+  color: #1e40af;
+}
+
+.request-card p {
+  margin: 0;
+  line-height: 1.55;
 }
 
 .progress-track {
@@ -221,7 +275,7 @@ function setFilterMode(mode) {
 .stats-items {
   margin-top: 0.65rem;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.5rem;
 }
 
@@ -229,6 +283,26 @@ function setFilterMode(mode) {
   margin: 0.5rem 0 0;
   font-size: 0.76rem;
   color: #64748b;
+}
+
+.retry-link,
+.retry-inline {
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #ffffff;
+  color: inherit;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.retry-link {
+  padding: 0.42rem 0.72rem;
+}
+
+.retry-inline {
+  padding: 0.3rem 0.62rem;
 }
 
 .stat-pill {
@@ -258,6 +332,16 @@ function setFilterMode(mode) {
 .stat-pill:hover {
   transform: translateY(-1px) scale(1.015);
   box-shadow: 0 10px 16px rgba(15, 23, 42, 0.1);
+}
+
+.stat-pill.tone-all {
+  background: #eef4fb;
+  box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.18);
+}
+
+.stat-pill.tone-all .label,
+.stat-pill.tone-all strong {
+  color: #1e3a8a;
 }
 
 .stat-pill.tone-learned {
@@ -305,6 +389,11 @@ function setFilterMode(mode) {
   filter: saturate(1.03);
 }
 
+.stat-pill.tone-all.active {
+  background: #dbeafe;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.24);
+}
+
 .stat-pill.tone-learned.active {
   background: var(--status-learned-bg);
   box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.24);
@@ -343,6 +432,12 @@ function setFilterMode(mode) {
 
   .stats-items {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .request-card,
+  .request-inline {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>

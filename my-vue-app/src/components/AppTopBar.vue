@@ -1,12 +1,12 @@
 <script setup>
 /**
  * AppTopBar
- * 顶部导航栏组件，负责模式切换与用户登录区交互。
+ * 顶部导航栏组件，负责工作区切换与用户登录区交互。
  */
 const props = defineProps({
-  viewMode: {
+  workspaceMode: {
     type: String,
-    default: 'year'
+    default: 'practice'
   },
   isLoggedIn: {
     type: Boolean,
@@ -22,10 +22,10 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:viewMode', 'login-click', 'logout-click', 'change-avatar-click'])
+const emit = defineEmits(['update:workspaceMode', 'login-click', 'logout-click', 'change-avatar-click'])
 
 function switchMode(mode) {
-  emit('update:viewMode', mode)
+  emit('update:workspaceMode', mode)
 }
 </script>
 
@@ -42,9 +42,8 @@ function switchMode(mode) {
     </h1>
     <div class="top-actions">
       <nav class="segmented-nav">
-        <button type="button" :class="{ active: viewMode === 'year' }" @click="switchMode('year')">按年份</button>
-        <button type="button" :class="{ active: viewMode === 'special' }" @click="switchMode('special')">专项刷题</button>
-        <button type="button" :class="{ active: viewMode === 'wrong' }" @click="switchMode('wrong')">错题多刷</button>
+        <button type="button" :class="{ active: workspaceMode === 'practice' }" @click="switchMode('practice')">刷题</button>
+        <button type="button" :class="{ active: workspaceMode === 'wrongBook' }" @click="switchMode('wrongBook')">错题本</button>
       </nav>
       <button v-if="!isLoggedIn" type="button" class="login-link" @click="emit('login-click')">登录</button>
       <div v-else class="user-actions">

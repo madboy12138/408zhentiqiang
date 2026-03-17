@@ -54,3 +54,36 @@ export function loadExistingQuestionDraft({ year, questionId }, accessToken = ''
     }
   })
 }
+
+export async function uploadQuestionImage({ year, questionId, file }, accessToken = '') {
+  const headers = {}
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`
+  }
+
+  const body = new FormData()
+  body.append('year', String(year))
+  body.append('questionId', String(questionId))
+  body.append('file', file)
+
+  const response = await fetch(`${API_BASE_URL}/api/v1/admin/authoring/upload-image`, {
+    method: 'POST',
+    headers,
+    body
+  })
+
+  let data = null
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+
+  if (!response.ok) {
+    const error = new Error(data?.detail || data?.message || '题图上传失败，请稍后重试')
+    error.status = response.status
+    throw error
+  }
+
+  return data
+}

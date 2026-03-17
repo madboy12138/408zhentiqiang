@@ -2,13 +2,14 @@
  * useQuestionBoardData
  * 题库数据与展示态派生（题目列表、选中题、错题分组与统计）。
  */
-import { computed, reactive, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, watch } from 'vue'
 import { fetchQuestionsByYear } from '../services/questionApi'
+import { buildQuestionNavEntry, getQuestionKey } from '../utils/questionIdentity'
 
 export function useQuestionBoardData({
   years,
   selectedYear,
-  selectedQuestionId,
+  selectedQuestionUid,
   viewMode,
   subjectConfig,
   questionStatus,
@@ -26,7 +27,14 @@ export function useQuestionBoardData({
 
   const remoteQuestionsByYear = reactive({})
   const requestStateByYear = reactive({})
+  const requestErrorByYear = reactive({})
   const retryTimerByYear = reactive({})
+
+  function clearRetry(year) {
+    if (!retryTimerByYear[year]) return
+    clearTimeout(retryTimerByYear[year])
+    retryTimerByYear[year] = null
+  }
 
   function scheduleRetry(year) {
     if (retryTimerByYear[year]) return
@@ -44,19 +52,23 @@ export function useQuestionBoardData({
     if (requestStateByYear[normalizedYear] === 'loading') return
     if (!force && requestStateByYear[normalizedYear] === 'success') return
 
+    if (force) {
+      clearRetry(normalizedYear)
+    }
+
     requestStateByYear[normalizedYear] = 'loading'
+    requestErrorByYear[normalizedYear] = ''
     try {
       const remoteList = await fetchQuestionsByYear(normalizedYear)
       remoteQuestionsByYear[normalizedYear] = remoteList
       requestStateByYear[normalizedYear] = 'success'
-
-      if (retryTimerByYear[normalizedYear]) {
-        clearTimeout(retryTimerByYear[normalizedYear])
-        retryTimerByYear[normalizedYear] = null
+      clearRetry(normalizedYear)
+    } catch (error) {
+      if (!Array.isArray(remoteQuestionsByYear[normalizedYear])) {
+        remoteQuestionsByYear[normalizedYear] = []
       }
-    } catch {
-      remoteQuestionsByYear[normalizedYear] = []
       requestStateByYear[normalizedYear] = 'failed'
+      requestErrorByYear[normalizedYear] = error?.message || '获取题库失败，请稍后重试'
       scheduleRetry(normalizedYear)
     }
   }
@@ -86,7 +98,25 @@ export function useQuestionBoardData({
     { immediate: true }
   )
 
+  onBeforeUnmount(() => {
+    Object.keys(retryTimerByYear).forEach((year) => {
+      clearRetry(year)
+    })
+  })
+
   const currentYearQuestions = computed(() => getQuestionsFromSource(selectedYear.value))
+  const currentYearRequestState = computed(() => {
+    const normalizedYear = Number(selectedYear.value)
+    if (!Number.isFinite(normalizedYear) || normalizedYear <= 0) return 'idle'
+    if (requestStateByYear[normalizedYear]) return requestStateByYear[normalizedYear]
+    if (Array.isArray(remoteQuestionsByYear[normalizedYear])) return 'success'
+    return 'loading'
+  })
+  const currentYearErrorText = computed(() => {
+    const normalizedYear = Number(selectedYear.value)
+    if (!Number.isFinite(normalizedYear) || normalizedYear <= 0) return ''
+    return requestErrorByYear[normalizedYear] || ''
+  })
 
   const allQuestions = computed(() => {
     return yearList.value.flatMap((year) => {
@@ -94,19 +124,19 @@ export function useQuestionBoardData({
       return list.map((question) => ({
         ...question,
         year: question.year ?? year,
-        key: `${question.year ?? year}-${question.id}`
+        key: getQuestionKey(question, question.year ?? year)
       }))
     })
   })
 
   const selectedQuestion = computed(() => {
-    if (!selectedQuestionId.value) return null
-    return currentYearQuestions.value.find((question) => question.id === selectedQuestionId.value) || null
+    if (!selectedQuestionUid.value) return null
+    return currentYearQuestions.value.find((question) => getQuestionKey(question) === selectedQuestionUid.value) || null
   })
 
   const questionList = computed(() => {
     return currentYearQuestions.value.map((question) => {
-      const key = questionKey(question.id)
+      const key = questionKey(question)
       const selectedAnswer = question.type === 'choice' ? choiceAnswers[key] || null : null
       return {
         ...question,
@@ -124,7 +154,7 @@ export function useQuestionBoardData({
 
   const allQuestionsWithState = computed(() => {
     return allQuestions.value.map((question) => {
-      const key = `${question.year}-${question.id}`
+      const key = questionKey(question)
       const selectedAnswer = question.type === 'choice' ? choiceAnswers[key] || null : null
       return {
         ...question,
@@ -190,7 +220,7 @@ export function useQuestionBoardData({
   })
 
   const questionEmptyText = computed(() => {
-    if (yearList.value.length === 0) return '后端题库暂无年份数据。'
+    if (yearList.value.length === 0) return '暂时还没有可切换的年份目录。'
     if (questionList.value.length === 0) return '该年份暂无题目。'
     return '该年份暂无题目。'
   })
@@ -202,20 +232,19 @@ export function useQuestionBoardData({
 
   const drawerIdList = computed(() => {
     if (viewMode.value === 'year') {
-      return questionList.value.map((question) => question.id)
+      return questionList.value.map((question) => buildQuestionNavEntry(question))
     }
 
     if (viewMode.value === 'wrong') {
-      return wrongGroupedBySubject.value.flatMap((group) =>
-        group.questions.map((question) => ({
-          id: question.id,
-          year: question.year
-        }))
-      )
+      return wrongGroupedBySubject.value.flatMap((group) => group.questions.map((question) => buildQuestionNavEntry(question)))
     }
 
-    return currentYearQuestions.value.map((question) => question.id)
+    return currentYearQuestions.value.map((question) => buildQuestionNavEntry(question))
   })
+
+  function retryCurrentYear() {
+    return ensureRemoteYear(selectedYear.value, { force: true })
+  }
 
   return {
     selectedQuestion,
@@ -224,6 +253,9 @@ export function useQuestionBoardData({
     wrongGroupedBySubject,
     questionEmptyText,
     specialEmptyText,
-    drawerIdList
+    drawerIdList,
+    currentYearRequestState,
+    currentYearErrorText,
+    retryCurrentYear
   }
 }

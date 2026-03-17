@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models import Question, User, WrongBookItem
+from app.models import User, WrongBookItem
+from app.services.question_lookup import find_question_by_identity
 
 router = APIRouter()
 
@@ -45,13 +46,11 @@ def add_wrong_book(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    question = db.scalar(
-        select(Question).where(Question.question_uid == str(question_uid or "").strip())
-    ) if question_uid else db.scalar(
-        select(Question).where(
-            Question.year == year,
-            Question.question_id == question_id,
-        )
+    question = find_question_by_identity(
+        db,
+        question_uid=question_uid,
+        year=year,
+        question_id=question_id,
     )
     if not question:
         raise HTTPException(status_code=404, detail="题目不存在")
@@ -95,11 +94,18 @@ def remove_wrong_book(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    if question_uid:
+    question = find_question_by_identity(
+        db,
+        question_uid=question_uid,
+        year=year,
+        question_id=question_id,
+    )
+
+    if question:
         db.execute(
             delete(WrongBookItem).where(
                 WrongBookItem.user_id == user.id,
-                WrongBookItem.question_uid == str(question_uid or "").strip(),
+                WrongBookItem.question_uid == question.question_uid,
             )
         )
     else:
@@ -111,5 +117,10 @@ def remove_wrong_book(
             )
         )
     db.commit()
-    return {"message": "ok", "questionUid": str(question_uid or ""), "questionId": question_id, "year": year}
+    return {
+        "message": "ok",
+        "questionUid": question.question_uid if question else str(question_uid or ""),
+        "questionId": question.question_id if question else question_id,
+        "year": question.year if question else year,
+    }
 

@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     upload_root: str = "uploads"
     avatar_upload_dir: str = "avatars"
     avatar_upload_max_bytes: int = 2 * 1024 * 1024
+    question_asset_upload_max_bytes: int = 5 * 1024 * 1024
     admin_seed_enabled: bool = True
     admin_seed_account: str = "admin"
     admin_seed_password: str = "admin123456"

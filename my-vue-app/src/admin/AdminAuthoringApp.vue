@@ -1,12 +1,13 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { getOrderedPointEntriesBySubject } from '../data/questionBank/syllabus'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import {
   loadExistingQuestionDraft,
   previewQuestionDraft,
   publishQuestionDraft,
-  saveQuestionMarkdown
+  saveQuestionMarkdown,
+  uploadQuestionImage
 } from './services/adminAuthoringApi'
 import { buildLocalPreviewResponse } from './utils/authoringPreview'
 
@@ -61,6 +62,13 @@ const successText = ref('')
 const copySuccess = ref('')
 const preview = ref(null)
 const lastPreviewSignature = ref('')
+const uploadingImage = ref(false)
+const stemTextareaRef = ref(null)
+const analysisTextareaRef = ref(null)
+const stemImageInputRef = ref(null)
+const stemSelection = ref({ start: 0, end: 0 })
+const analysisSelection = ref({ start: 0, end: 0 })
+const activeBodyField = ref('stem')
 
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 
@@ -300,6 +308,195 @@ function removeOption(index) {
   if (options.length <= 2) return
   const next = options.filter((_, itemIndex) => itemIndex !== index).map((item) => ({ text: item.text }))
   replaceOptions(next, Math.max(next.length, 2))
+}
+
+function rememberStemSelection(event) {
+  const target = event?.target || stemTextareaRef.value
+  if (!target) return
+  activeBodyField.value = 'stem'
+  stemSelection.value = {
+    start: Number.isInteger(target.selectionStart) ? target.selectionStart : String(form.stem || '').length,
+    end: Number.isInteger(target.selectionEnd) ? target.selectionEnd : String(form.stem || '').length
+  }
+}
+
+function rememberAnalysisSelection(event) {
+  const target = event?.target || analysisTextareaRef.value
+  if (!target) return
+  activeBodyField.value = 'analysis'
+  analysisSelection.value = {
+    start: Number.isInteger(target.selectionStart) ? target.selectionStart : String(form.analysis || '').length,
+    end: Number.isInteger(target.selectionEnd) ? target.selectionEnd : String(form.analysis || '').length
+  }
+}
+
+function buildMarkdownInsertion(value, selection, markdown) {
+  const snippet = String(markdown || '').trim()
+  if (!snippet) return null
+
+  const source = String(value || '')
+  const fallbackPosition = source.length
+  const start = Number.isInteger(selection?.start)
+    ? Math.max(0, Math.min(selection.start, source.length))
+    : fallbackPosition
+  const end = Number.isInteger(selection?.end)
+    ? Math.max(start, Math.min(selection.end, source.length))
+    : start
+  const before = source.slice(0, start)
+  const after = source.slice(end)
+  const prefix = before && !before.endsWith('\n') ? '\n\n' : ''
+  const suffix = after && !after.startsWith('\n') ? '\n\n' : ''
+  const insertion = `${prefix}${snippet}${suffix}`
+  const caret = before.length + insertion.length
+
+  return {
+    value: `${before}${insertion}${after}`,
+    caret
+  }
+}
+
+function focusTextareaAtCaret(textarea, caret) {
+  nextTick(() => {
+    if (!textarea) return
+    textarea.focus()
+    textarea.setSelectionRange(caret, caret)
+  })
+}
+
+function insertMarkdownIntoStem(markdown) {
+  const result = buildMarkdownInsertion(form.stem, stemSelection.value, markdown)
+  if (!result) return
+
+  form.stem = result.value
+  stemSelection.value = { start: result.caret, end: result.caret }
+  focusTextareaAtCaret(stemTextareaRef.value, result.caret)
+}
+
+function insertMarkdownIntoAnalysis(markdown) {
+  const result = buildMarkdownInsertion(form.analysis, analysisSelection.value, markdown)
+  if (!result) return
+
+  form.analysis = result.value
+  analysisSelection.value = { start: result.caret, end: result.caret }
+  focusTextareaAtCaret(analysisTextareaRef.value, result.caret)
+}
+
+function insertMarkdownIntoOption(option, selection, markdown, textarea) {
+  const result = buildMarkdownInsertion(option?.text, selection, markdown)
+  if (!result) return
+
+  option.text = result.value
+  focusTextareaAtCaret(textarea, result.caret)
+}
+
+function openStemImagePicker() {
+  if (uploadingImage.value) return
+  stemImageInputRef.value?.click()
+}
+
+async function uploadQuestionImageAndInsert({ file, onSuccess }) {
+  clearFeedback()
+  uploadingImage.value = true
+
+  try {
+    const response = await uploadQuestionImage(
+      {
+        year: Number(form.year),
+        questionId: Number(form.questionId),
+        file
+      },
+      props.accessToken
+    )
+    onSuccess(response.markdown)
+    setMessage('success', response.message || '图片已上传并插入当前输入框')
+  } catch (error) {
+    if (error?.status === 401 || error?.status === 403) {
+      emit('auth-expired')
+      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      return
+    }
+    setMessage('error', error?.message || '图片上传失败，请稍后重试')
+  } finally {
+    uploadingImage.value = false
+  }
+}
+
+async function handleStemImageSelected(event) {
+  const input = event?.target
+  const file = input?.files?.[0]
+  if (!file) return
+
+  await uploadQuestionImageAndInsert({
+    file,
+    onSuccess(markdown) {
+      if (activeBodyField.value === 'analysis') {
+        insertMarkdownIntoAnalysis(markdown)
+        return
+      }
+      insertMarkdownIntoStem(markdown)
+    }
+  })
+
+  if (input) {
+    input.value = ''
+  }
+}
+
+function getClipboardImageFile(event) {
+  const items = Array.from(event?.clipboardData?.items || [])
+  for (const item of items) {
+    if (!String(item?.type || '').toLowerCase().startsWith('image/')) continue
+    const file = item.getAsFile?.()
+    if (file) return file
+  }
+  return null
+}
+
+async function handleStemPaste(event) {
+  const imageFile = getClipboardImageFile(event)
+  if (!imageFile || uploadingImage.value) return
+
+  event.preventDefault()
+  rememberStemSelection(event)
+  await uploadQuestionImageAndInsert({
+    file: imageFile,
+    onSuccess(markdown) {
+      insertMarkdownIntoStem(markdown)
+    }
+  })
+}
+
+async function handleAnalysisPaste(event) {
+  const imageFile = getClipboardImageFile(event)
+  if (!imageFile || uploadingImage.value) return
+
+  event.preventDefault()
+  rememberAnalysisSelection(event)
+  await uploadQuestionImageAndInsert({
+    file: imageFile,
+    onSuccess(markdown) {
+      insertMarkdownIntoAnalysis(markdown)
+    }
+  })
+}
+
+async function handleOptionPaste(option, event) {
+  const imageFile = getClipboardImageFile(event)
+  if (!imageFile || uploadingImage.value) return
+
+  event.preventDefault()
+  const textarea = event?.target
+  const selection = {
+    start: Number.isInteger(textarea?.selectionStart) ? textarea.selectionStart : String(option?.text || '').length,
+    end: Number.isInteger(textarea?.selectionEnd) ? textarea.selectionEnd : String(option?.text || '').length
+  }
+
+  await uploadQuestionImageAndInsert({
+    file: imageFile,
+    onSuccess(markdown) {
+      insertMarkdownIntoOption(option, selection, markdown, textarea)
+    }
+  })
 }
 
 function togglePoint(pointId) {
@@ -542,6 +739,7 @@ onMounted(async () => {
                 </label>
                 <button type="button" class="ghost-btn" :disabled="options.length >= MAX_CHOICE_OPTIONS" @click="addOption">添加选项</button>
               </div>
+              <p class="muted small field-helper">选项输入框也支持直接粘贴图片，会自动上传并插入当前光标位置。</p>
               <div class="option-grid">
                 <article v-for="(option, index) in options" :key="option.key" class="option-card">
                   <div class="row between">
@@ -553,6 +751,7 @@ onMounted(async () => {
                     rows="4"
                     :placeholder="`请输入选项 ${option.key}，支持 Markdown / 公式 / 代码块`"
                     @input="ensureAnswerStillValid"
+                    @paste="handleOptionPaste(option, $event)"
                   ></textarea>
                 </article>
               </div>
@@ -564,9 +763,59 @@ onMounted(async () => {
           </section>
 
           <section class="section">
-            <div class="section-head"><h3>题目正文</h3><span>题干和解析都支持 Markdown、公式、代码块</span></div>
-            <label class="full"><span>题干</span><textarea v-model="form.stem" rows="10" placeholder="支持 Markdown、图片、代码块、公式"></textarea></label>
-            <label class="full"><span>解析</span><textarea v-model="form.analysis" rows="8" placeholder="建议写清楚关键步骤、结论和易错点"></textarea></label>
+            <div class="section-head">
+              <h3>题目正文</h3>
+              <div class="row wrap section-actions">
+                <span>题干和解析都支持 Markdown、公式、代码块、图片</span>
+                <button
+                  type="button"
+                  class="ghost-btn"
+                  :disabled="uploadingImage || Number(form.year) <= 0 || Number(form.questionId) <= 0"
+                  @click="openStemImagePicker"
+                >
+                  {{ uploadingImage ? '上传中...' : '上传图片' }}
+                </button>
+              </div>
+            </div>
+            <input
+              ref="stemImageInputRef"
+              class="sr-only"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              @change="handleStemImageSelected"
+            />
+            <p class="muted small field-helper">
+              题干和解析都支持直接粘贴图片；上面的“上传图片”会插入到当前聚焦的正文输入框。文件会保存到
+              <code>question-assets/{{ form.year }}/{{ form.questionId }}/</code>。
+            </p>
+            <label class="full">
+              <span>题干</span>
+              <textarea
+                ref="stemTextareaRef"
+                v-model="form.stem"
+                rows="10"
+                placeholder="支持 Markdown、图片、代码块、公式"
+                @focus="rememberStemSelection"
+                @click="rememberStemSelection"
+                @keyup="rememberStemSelection"
+                @paste="handleStemPaste"
+                @select="rememberStemSelection"
+              ></textarea>
+            </label>
+            <label class="full">
+              <span>解析</span>
+              <textarea
+                ref="analysisTextareaRef"
+                v-model="form.analysis"
+                rows="8"
+                placeholder="建议写清楚关键步骤、结论和易错点"
+                @focus="rememberAnalysisSelection"
+                @click="rememberAnalysisSelection"
+                @keyup="rememberAnalysisSelection"
+                @paste="handleAnalysisPaste"
+                @select="rememberAnalysisSelection"
+              ></textarea>
+            </label>
           </section>
 
           <div class="toolbar">
@@ -659,6 +908,7 @@ onMounted(async () => {
 label,.answer-select{display:grid;gap:8px}input,select,textarea{width:100%;border:1px solid #dbe3ee;border-radius:16px;background:#fff;color:#0f172a;font:inherit;padding:12px 14px;transition:border-color .2s ease,box-shadow .2s ease}textarea{resize:vertical;min-height:96px}input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 4px rgba(96,165,250,.15)}
 .ghost-btn,.primary-btn,.link-btn,.point-chip{cursor:pointer;transition:all .18s ease}.ghost-btn,.primary-btn{border-radius:999px;padding:10px 16px;font-size:13px;font-weight:800}.ghost-btn{border:1px solid #dbe3ee;background:#fff;color:#334155}.ghost-btn.strong{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}.primary-btn{border:1px solid #2563eb;background:linear-gradient(180deg,#2563eb 0%,#1d4ed8 100%);color:#fff;box-shadow:0 12px 24px rgba(37,99,235,.22)}.ghost-btn:hover,.primary-btn:hover,.point-chip:hover{transform:translateY(-1px)}.ghost-btn:disabled,.primary-btn:disabled,.link-btn:disabled{opacity:.6;cursor:not-allowed;transform:none;box-shadow:none}
 .point-chip{text-align:left;border:1px solid #dbe3ee;border-radius:16px;background:#fff;padding:10px 12px}.point-chip span{display:block;color:#2563eb;font-size:12px;font-weight:800}.point-chip small,.check-item small,.sub-list,.markdown-content :deep(p){line-height:1.7}.point-chip.active{border-color:#60a5fa;background:#eff6ff;box-shadow:0 10px 18px rgba(59,130,246,.12)}.section+.section{margin-top:16px}.section-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.section-actions{justify-content:flex-end}.field-helper{margin:0 0 12px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .check-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}.check-item{display:flex;gap:12px;align-items:flex-start;border:1px solid #e5edf7;border-radius:16px;padding:12px 14px;background:#fcfdff}.check-item.ok{background:#f0fdf4;border-color:#bbf7d0}.check-item.pending{background:#fffbeb;border-color:#fde68a}.dot{width:24px;height:24px;flex-shrink:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:#e2e8f0;color:#334155;font-weight:800}.check-item.ok .dot{background:#16a34a;color:#fff}.check-item.pending .dot{background:#f59e0b;color:#fff}
 .toolbar{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-top:18px}.feedback{margin:14px 0 0;border-radius:14px;padding:12px 14px;font-size:13px}.feedback.error{background:#fef2f2;color:#b91c1c}.feedback.success{background:#f0fdf4;color:#166534}.feedback.info{background:#eff6ff;color:#1d4ed8}.feedback.warn{background:#fffbeb;color:#b45309}
 .fact-grid,.preview-facts{margin-top:14px}.fact.success,.status-chip.success{background:#dcfce7;border-color:#bbf7d0;color:#166534}.fact.warn,.status-chip.warn{background:#ffedd5;border-color:#fdba74;color:#c2410c}.fact.info,.status-chip.info{background:#dbeafe;border-color:#bfdbfe;color:#1d4ed8}.fact.neutral,.status-chip.neutral{background:#f1f5f9;color:#475569}.meta{display:grid;gap:12px;margin-top:16px;padding:16px}.status-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}

@@ -111,7 +111,7 @@ const statHighlights = computed(() => [
 ])
 const summaryLine = computed(() => {
   if (!overview.value) {
-    return '完整累计统计会显示在错题多刷页，这里只保留一个快速摘要。'
+    return '完整累计统计会显示在错题本页，这里只保留一个快速摘要。'
   }
 
   const parts = []
@@ -124,7 +124,7 @@ const summaryLine = computed(() => {
   if (!parts.length) {
     parts.push('继续刷题后，这里会逐渐形成你的学习画像')
   }
-  return `${parts.join('，')}。完整累计统计请到“错题多刷”页查看。`
+  return `${parts.join('，')}。完整累计统计请到“错题本”页查看。`
 })
 const canSubmit = computed(() => {
   if (props.loading) return false
@@ -286,7 +286,7 @@ function toggleDeleteSection() {
       <div class="section-head">
         <div>
           <h4>学习摘要</h4>
-          <p>这里只保留最值得快速扫一眼的几项信息，完整累计统计放在错题多刷页。</p>
+          <p>这里只保留最值得快速扫一眼的几项信息，完整累计统计放在错题本页。</p>
         </div>
       </div>
 

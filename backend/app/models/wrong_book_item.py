@@ -9,7 +9,7 @@ from app.db.base import Base
 class WrongBookItem(Base):
     __tablename__ = "wrong_book_items"
     __table_args__ = (
-        UniqueConstraint("user_id", "year", "question_id", name="uq_wrong_book_user_year_question"),
+        UniqueConstraint("user_id", "question_uid", name="uq_wrong_book_user_question_uid"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)

@@ -17,9 +17,9 @@ const props = defineProps({
     type: Array,
     required: true
   },
-  selectedQuestionId: {
-    type: Number,
-    default: null
+  selectedQuestionUid: {
+    type: String,
+    default: ''
   },
   selectedYear: {
     type: Number,
@@ -55,6 +55,31 @@ const subjectNameMap = {
   cn: '计算机网络'
 }
 
+const subjectPointPrefixMap = {
+  ds: 'DS-',
+  co: 'CO-',
+  os: 'OS-',
+  cn: 'CN-'
+}
+
+function getSpecialPracticePointIds(question, subjectKey) {
+  const pointIds = Array.isArray(question?.pointIds)
+    ? question.pointIds.map((item) => String(item || '').trim()).filter(Boolean)
+    : []
+  if (!pointIds.length) return ['UNASSIGNED']
+
+  const ownSubjectPrefix = subjectPointPrefixMap[subjectKey] || ''
+  const ownSubjectPointIds = ownSubjectPrefix
+    ? pointIds.filter((pointId) => pointId.startsWith(ownSubjectPrefix))
+    : []
+
+  if (ownSubjectPointIds.length > 0) {
+    return ownSubjectPointIds
+  }
+
+  return pointIds
+}
+
 function countUniqueQuestions(points) {
   return new Set(points.flatMap((point) => point.questionIds)).size
 }
@@ -64,7 +89,7 @@ const currentTree = computed(() => {
   const syllabusTree = getSyllabusTreeBySubject(subjectNameMap[currentSubject.value] || '')
 
   const grouped = subjectQuestions.value.reduce((map, question) => {
-    const points = question.pointIds?.length ? question.pointIds : ['UNASSIGNED']
+    const points = getSpecialPracticePointIds(question, currentSubject.value)
     points.forEach((pointId) => {
       if (!map[pointId]) map[pointId] = []
       map[pointId].push(question.key)
@@ -97,19 +122,39 @@ const currentTree = computed(() => {
     .sort((a, b) => a[0].localeCompare(b[0], 'zh-Hans-CN'))
     .map(([pointId, questionIds]) => ({
       id: pointId,
-      name: getSyllabusPointName(pointId),
+      name: pointId === 'UNASSIGNED' ? '待补知识点' : getSyllabusPointName(pointId),
       pointId,
       questionIds
     }))
 
-  if (fallbackPoints.length > 0) {
+  const crossSubjectPoints = fallbackPoints.filter((point) => point.id !== 'UNASSIGNED')
+  const unassignedPoints = fallbackPoints.filter((point) => point.id === 'UNASSIGNED')
+
+  if (crossSubjectPoints.length > 0) {
     chapters.push({
-      id: `${currentSubject.value}-chapter-misc`,
-      name: '未归类章节',
-      chapterNumber: 'misc',
-      points: fallbackPoints,
-      pointCount: fallbackPoints.length,
-      questionCount: countUniqueQuestions(fallbackPoints)
+      id: `${currentSubject.value}-chapter-cross`,
+      name: '跨学科关联题',
+      shortName: '跨学科关联题',
+      displayName: '跨学科关联题',
+      focus: '这些题的原始知识点标签来自其他学科，先单独收纳，避免落入“未归类章节”。',
+      chapterNumber: 'cross',
+      points: crossSubjectPoints,
+      pointCount: crossSubjectPoints.length,
+      questionCount: countUniqueQuestions(crossSubjectPoints)
+    })
+  }
+
+  if (unassignedPoints.length > 0) {
+    chapters.push({
+      id: `${currentSubject.value}-chapter-unassigned`,
+      name: '待补知识点',
+      shortName: '待补知识点',
+      displayName: '待补知识点',
+      focus: '这些题暂时缺少可用于专项刷题的本学科知识点标签，后续可继续补录。',
+      chapterNumber: 'unassigned',
+      points: unassignedPoints,
+      pointCount: unassignedPoints.length,
+      questionCount: countUniqueQuestions(unassignedPoints)
     })
   }
 
@@ -293,6 +338,7 @@ const groupedSelectedQuestions = computed(() => {
 
 const drawerEntries = computed(() => {
   return orderedSelectedQuestions.value.map((question) => ({
+    questionUid: question.questionUid,
     id: question.id,
     year: question.year
   }))
@@ -594,11 +640,11 @@ onBeforeUnmount(() => {
                   class="q-cell"
                   :class="[
                     getQuestionStatusToneClass(question.status, 'tone'),
-                    { chosen: selectedQuestionId === question.id && selectedYear === question.year },
+                    { chosen: selectedQuestionUid === question.questionUid && selectedYear === question.year },
                     Number(question.year) >= 2020 ? 'era-recent' : 'era-old'
                   ]"
                   :title="`${question.year}年真题 · 第 ${question.id} 题`"
-                  @click="emit('select', { id: question.id, year: question.year })"
+                  @click="emit('select', question)"
                 >
                   <small class="q-year">{{ String(question.year).slice(-2) }}</small>
                   <strong class="q-id">{{ question.id }}</strong>

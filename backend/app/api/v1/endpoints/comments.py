@@ -2,13 +2,14 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.user_utils import resolve_user_avatar
 from app.db.session import get_db
 from app.models import Comment, CommentLike, User
+from app.services.question_lookup import find_question_by_identity
 
 router = APIRouter()
 
@@ -60,13 +61,16 @@ def list_comments(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
+    normalized_uid = str(question_uid or "").strip()
     thread_key = normalize_comment_thread_key(question_uid=question_uid, question_id=question_id)
 
-    all_comments = db.scalars(
-        select(Comment)
-        .where(or_(Comment.question_uid == thread_key, Comment.question_id == thread_key))
-        .order_by(Comment.created_at.asc())
-    ).all()
+    stmt = select(Comment).order_by(Comment.created_at.asc())
+    if normalized_uid:
+        stmt = stmt.where(Comment.question_uid == normalized_uid)
+    else:
+        stmt = stmt.where(Comment.question_id == thread_key)
+
+    all_comments = db.scalars(stmt).all()
 
     if not all_comments:
         return {"items": []}
@@ -137,7 +141,16 @@ def create_comment(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    thread_key = normalize_comment_thread_key(question_uid=payload.questionUid, question_id=payload.questionId)
+    question = None
+    if str(payload.questionUid or "").strip():
+        question = find_question_by_identity(db, question_uid=payload.questionUid)
+        if not question:
+            raise HTTPException(status_code=404, detail="题目不存在")
+
+    thread_key = normalize_comment_thread_key(
+        question_uid=payload.questionUid,
+        question_id=payload.questionId,
+    )
     content = str(payload.content or "").strip()
 
     if not content:
@@ -147,20 +160,20 @@ def create_comment(
 
     parent_id = payload.parentId
     if parent_id is not None:
-        parent = db.scalar(
-            select(Comment).where(
-                Comment.id == parent_id,
-                or_(Comment.question_uid == thread_key, Comment.question_id == thread_key),
-            )
-        )
+        parent_stmt = select(Comment).where(Comment.id == parent_id)
+        if question:
+            parent_stmt = parent_stmt.where(Comment.question_uid == question.question_uid)
+        else:
+            parent_stmt = parent_stmt.where(Comment.question_id == thread_key)
+        parent = db.scalar(parent_stmt)
         if not parent:
             raise HTTPException(status_code=404, detail="回复目标不存在")
         if parent.parent_id is not None:
             raise HTTPException(status_code=400, detail="仅支持回复主评论")
 
     comment = Comment(
-        question_id=thread_key,
-        question_uid=str(payload.questionUid or "").strip(),
+        question_id=str(question.question_id) if question else thread_key,
+        question_uid=question.question_uid if question else str(payload.questionUid or "").strip(),
         user_id=user.id,
         parent_id=parent_id,
         content=content,

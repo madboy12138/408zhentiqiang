@@ -1,4 +1,7 @@
 .codex-run/
+/tmp_*
+/temp_*
+/debug_*
 
 # Python
 *.py[cod]

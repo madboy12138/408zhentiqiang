@@ -8,18 +8,17 @@ import {
   fetchWrongBook,
   removeWrongBookItem
 } from '../services/wrongBookApi'
+import { getQuestionIdentity, getQuestionKey } from '../utils/questionIdentity'
 
 export function useWrongCollection() {
   const wrongCollection = reactive({})
 
-  function parseWrongKey(key) {
-    const [yearText, questionIdText] = String(key).split('-')
-    const year = Number(yearText)
-    const questionId = Number(questionIdText)
-    if (!Number.isFinite(year) || !Number.isFinite(questionId) || year <= 0 || questionId <= 0) {
+  function resolveIdentity(input) {
+    const identity = getQuestionIdentity(input)
+    if (!identity.questionUid && (!identity.year || !identity.questionId)) {
       return null
     }
-    return { year, questionId }
+    return identity
   }
 
   function resetWrongCollection() {
@@ -33,10 +32,8 @@ export function useWrongCollection() {
       const items = await fetchWrongBook()
       resetWrongCollection()
       items.forEach((item) => {
-        const year = Number(item?.year)
-        const questionId = Number(item?.questionId)
-        if (!Number.isFinite(year) || !Number.isFinite(questionId)) return
-        const key = `${year}-${questionId}`
+        const key = getQuestionKey(item)
+        if (!key) return
         wrongCollection[key] = {
           collected: true,
           count: Number(item?.count) || 1,
@@ -59,34 +56,43 @@ export function useWrongCollection() {
     return wrongCollection[key]
   }
 
-  function markWrongCollectionByKey(key) {
+  function markWrongCollectionByKey(input) {
+    const key = getQuestionKey(input)
+    if (!key) return
     const meta = ensureWrongMeta(key)
     meta.collected = true
     meta.count += 1
     meta.lastTriggeredAt = Date.now()
 
-    const parsed = parseWrongKey(key)
-    if (!parsed) return
+    const identity = resolveIdentity(input)
+    if (!identity) return
     addWrongBookItem({
-      year: parsed.year,
-      questionId: parsed.questionId,
+      year: identity.year,
+      questionId: identity.questionId,
+      questionUid: identity.questionUid,
       count: meta.count
     }).catch(() => {})
   }
 
-  function toggleWrongByKey(key) {
+  function toggleWrongByKey(input) {
+    const key = getQuestionKey(input)
+    if (!key) return
     const meta = ensureWrongMeta(key)
-    const parsed = parseWrongKey(key)
+    const identity = resolveIdentity(input)
     if (meta.collected) {
       meta.collected = false
-      if (parsed) {
-        removeWrongBookItem({ year: parsed.year, questionId: parsed.questionId }).catch(() => {
+      if (identity) {
+        removeWrongBookItem({
+          year: identity.year,
+          questionId: identity.questionId,
+          questionUid: identity.questionUid
+        }).catch(() => {
           meta.collected = true
         })
       }
       return
     }
-    markWrongCollectionByKey(key)
+    markWrongCollectionByKey(input)
   }
 
   function formatCollectionTime(timestamp) {

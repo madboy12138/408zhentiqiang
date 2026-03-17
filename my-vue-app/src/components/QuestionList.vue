@@ -12,9 +12,9 @@ const props = defineProps({
     type: Array,
     required: true
   },
-  selectedQuestionId: {
-    type: Number,
-    default: null
+  selectedQuestionUid: {
+    type: String,
+    default: ''
   },
   emptyText: {
     type: String,
@@ -24,43 +24,62 @@ const props = defineProps({
     type: String,
     default: 'all'
   },
-  filterMode: {
-    type: String,
-    default: 'highlight'
-  },
   isLoggedIn: {
     type: Boolean,
     default: false
+  },
+  selectedYear: {
+    type: [Number, String],
+    default: ''
+  },
+  requestState: {
+    type: String,
+    default: 'idle'
+  },
+  requestErrorText: {
+    type: String,
+    default: ''
   }
 })
 
-const emit = defineEmits(['select', 'toggle-wrong', 'require-login'])
+const emit = defineEmits(['select', 'toggle-wrong', 'require-login', 'retry-load'])
 
 const hoveredQuestion = ref(null)
 const hoverPosition = ref({ x: 0, y: 0 })
 
 const objectiveQuestions = computed(() => {
   const list = props.questions.filter((question) => question.id <= 40)
-  if (props.filterMode !== 'filter' || props.activeStatusFilter === 'all') return list
+  if (props.activeStatusFilter === 'all') return list
   return list.filter((question) => isStatusMatched(question))
 })
 
 const essayQuestions = computed(() => {
   const list = props.questions.filter((question) => question.id >= 41)
-  if (props.filterMode !== 'filter' || props.activeStatusFilter === 'all') return list
+  if (props.activeStatusFilter === 'all') return list
   return list.filter((question) => isStatusMatched(question))
 })
 
-function selectQuestion(id) {
-  emit('select', id)
+const visibleQuestionCount = computed(() => objectiveQuestions.value.length + essayQuestions.value.length)
+const filterEmptyText = computed(() => {
+  if (props.activeStatusFilter === 'all') return props.emptyText
+  return `当前年份暂无“${getQuestionStatusLabel(props.activeStatusFilter)}”状态的题目。`
+})
+
+const showInitialLoading = computed(() => props.requestState === 'loading' && props.questions.length === 0)
+const showInitialError = computed(() => props.requestState === 'failed' && props.questions.length === 0)
+const showRefreshLoading = computed(() => props.requestState === 'loading' && props.questions.length > 0)
+const showRefreshError = computed(() => props.requestState === 'failed' && props.questions.length > 0)
+
+function selectQuestion(question) {
+  emit('select', question)
 }
 
-function toggleWrong(questionId) {
+function toggleWrong(question) {
   if (!props.isLoggedIn) {
     emit('require-login')
     return
   }
-  emit('toggle-wrong', questionId)
+  emit('toggle-wrong', question)
 }
 
 function isStatusMatched(question) {
@@ -103,99 +122,151 @@ function onMoveHover(event) {
 function onLeaveHover() {
   hoveredQuestion.value = null
 }
+
+function retryLoad() {
+  emit('retry-load')
+}
 </script>
 
 <template>
   <section class="question-panel">
-    <div v-if="questions.length === 0" class="empty-state">
-      {{ emptyText }}
+    <div v-if="showInitialLoading" class="request-state loading">
+      <div class="state-copy">
+        <strong>正在加载 {{ selectedYear }} 年题库...</strong>
+        <p>题号矩阵、完成状态和错题收录会在这批数据返回后一起显示。</p>
+      </div>
+
+      <div class="loading-preview">
+        <section class="group-card skeleton-card">
+          <header class="group-head">
+            <h3>选择题（1-40）</h3>
+            <p>正在准备题号矩阵</p>
+          </header>
+          <div class="objective-grid skeleton-grid">
+            <div v-for="index in 20" :key="`objective-skeleton-${index}`" class="skeleton-cell"></div>
+          </div>
+        </section>
+
+        <section class="group-card skeleton-card">
+          <header class="group-head">
+            <h3>大题（41-47）</h3>
+            <p>正在准备题目列表</p>
+          </header>
+          <div class="essay-skeleton-list">
+            <div v-for="index in 3" :key="`essay-skeleton-${index}`" class="essay-skeleton"></div>
+          </div>
+        </section>
+      </div>
     </div>
 
-    <div v-else class="question-layout">
-      <section class="group-card">
-        <header class="group-head">
-          <h3>选择题（1-40）</h3>
-          <p>悬停可预览题干摘要，点击进入详情</p>
-        </header>
+    <div v-else-if="showInitialError" class="request-state error">
+      <div class="state-copy">
+        <strong>{{ selectedYear }} 年题库加载失败</strong>
+        <p>{{ requestErrorText || '获取题库失败，请稍后重试。系统会自动再试一次，你也可以手动刷新。' }}</p>
+      </div>
+      <button type="button" class="retry-btn" @click="retryLoad">重新加载</button>
+    </div>
 
-        <div class="objective-grid">
-          <div
-            v-for="question in objectiveQuestions"
-            :key="question.id"
-            class="q-cell"
-            :class="[
-              getQuestionStatusToneClass(question.status),
-              subjectTone(question.subject),
-              {
-                chosen: selectedQuestionId === question.id,
-                dimmed: filterMode === 'highlight' && activeStatusFilter !== 'all' && !isStatusMatched(question),
-                matched: filterMode === 'highlight' && activeStatusFilter !== 'all' && isStatusMatched(question)
-              }
-            ]"
-          >
-            <button
-              class="q-main"
-              @click="selectQuestion(question.id)"
-              @mouseenter="onHoverQuestion(question, $event)"
-              @mousemove="onMoveHover"
-              @mouseleave="onLeaveHover"
+    <template v-else>
+      <div v-if="showRefreshLoading" class="inline-request info">
+        正在同步 {{ selectedYear }} 年题库，先展示上次加载到的内容。
+      </div>
+
+      <div v-else-if="showRefreshError" class="inline-request error">
+        <span>{{ requestErrorText || '题库刷新失败，先展示上次加载到的内容。' }}</span>
+        <button type="button" class="inline-action" @click="retryLoad">重试</button>
+      </div>
+
+      <div v-if="questions.length === 0" class="empty-state">
+        {{ emptyText }}
+      </div>
+
+      <div v-else-if="visibleQuestionCount === 0" class="empty-state filter-empty-state">
+        {{ filterEmptyText }}
+      </div>
+
+      <div v-else class="question-layout">
+        <section class="group-card">
+          <header class="group-head">
+            <h3>选择题（1-40）</h3>
+            <p>悬停可预览题干摘要，点击进入详情</p>
+          </header>
+
+          <div class="objective-grid">
+            <div
+              v-for="question in objectiveQuestions"
+              :key="question.id"
+              class="q-cell"
+              :class="[
+                getQuestionStatusToneClass(question.status),
+                subjectTone(question.subject),
+                {
+                  chosen: selectedQuestionUid === question.questionUid
+                }
+              ]"
             >
-              {{ question.id }}
-            </button>
-            <button
-              class="star-btn"
-              :class="{ active: question.isWrongCollected, locked: !isLoggedIn }"
-              :title="isLoggedIn ? '收录到错题多刷' : '登录后可加入错题多刷'"
-              @click.stop="toggleWrong(question.id)"
-            >
-              ★
-            </button>
-            <span class="subject-strip" aria-hidden="true"></span>
-          </div>
-        </div>
-      </section>
-
-      <section class="group-card">
-        <header class="group-head">
-          <h3>大题（41-47）</h3>
-          <p>保持列表阅读体验，便于审题与追踪进度</p>
-        </header>
-
-        <ul class="essay-list">
-          <li
-            v-for="question in essayQuestions"
-            :key="question.id"
-            class="essay-item"
-            :class="{
-              chosen: selectedQuestionId === question.id,
-              dimmed: filterMode === 'highlight' && activeStatusFilter !== 'all' && !isStatusMatched(question),
-              matched: filterMode === 'highlight' && activeStatusFilter !== 'all' && isStatusMatched(question)
-            }"
-            @click="selectQuestion(question.id)"
-          >
-            <div class="essay-left">
-              <span class="essay-id">{{ question.id }}</span>
-              <div>
-                <h4>第 {{ question.id }} 题</h4>
-                <p>{{ question.title }}</p>
-              </div>
-            </div>
-            <div class="essay-right">
+              <button
+                class="q-main"
+                @click="selectQuestion(question)"
+                @mouseenter="onHoverQuestion(question, $event)"
+                @mousemove="onMoveHover"
+                @mouseleave="onLeaveHover"
+              >
+                {{ question.id }}
+              </button>
               <button
                 class="star-btn"
                 :class="{ active: question.isWrongCollected, locked: !isLoggedIn }"
-                :title="isLoggedIn ? '收录到错题多刷' : '登录后可加入错题多刷'"
-                @click.stop="toggleWrong(question.id)"
+                :title="isLoggedIn ? '收录到错题本' : '登录后可加入错题本'"
+                @click.stop="toggleWrong(question)"
               >
                 ★
               </button>
-              <span class="status" :class="getQuestionStatusToneClass(question.status)">{{ getQuestionStatusLabel(question.status) }}</span>
-              <button class="view-btn">查看 →</button>
+              <span class="subject-strip" aria-hidden="true"></span>
             </div>
-          </li>
-        </ul>
-      </section>
-    </div>
+          </div>
+        </section>
+
+        <section class="group-card">
+          <header class="group-head">
+            <h3>大题（41-47）</h3>
+            <p>保持列表阅读体验，便于审题与追踪进度</p>
+          </header>
+
+          <ul class="essay-list">
+            <li
+              v-for="question in essayQuestions"
+              :key="question.id"
+              class="essay-item"
+              :class="{
+                chosen: selectedQuestionUid === question.questionUid
+              }"
+              @click="selectQuestion(question)"
+            >
+              <div class="essay-left">
+                <span class="essay-id">{{ question.id }}</span>
+                <div>
+                  <h4>第 {{ question.id }} 题</h4>
+                  <p>{{ question.title }}</p>
+                </div>
+              </div>
+              <div class="essay-right">
+                <button
+                  class="star-btn"
+                  :class="{ active: question.isWrongCollected, locked: !isLoggedIn }"
+                  :title="isLoggedIn ? '收录到错题本' : '登录后可加入错题本'"
+                  @click.stop="toggleWrong(question)"
+                >
+                  ★
+                </button>
+                <span class="status" :class="getQuestionStatusToneClass(question.status)">{{ getQuestionStatusLabel(question.status) }}</span>
+                <button class="view-btn">查看 →</button>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </template>
 
     <Teleport to="body">
       <div
@@ -217,6 +288,119 @@ function onLeaveHover() {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 0.9rem;
+}
+
+.request-state,
+.inline-request {
+  border-radius: 12px;
+}
+
+.request-state {
+  border: 1px solid #dbe3ee;
+  background: #ffffff;
+  padding: 0.95rem;
+}
+
+.request-state.loading {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+.request-state.error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
+.state-copy strong {
+  color: #0f172a;
+}
+
+.state-copy p {
+  margin: 0.28rem 0 0;
+  color: #64748b;
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.loading-preview {
+  margin-top: 0.9rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.skeleton-card {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.skeleton-grid {
+  pointer-events: none;
+}
+
+.skeleton-cell,
+.essay-skeleton {
+  background: linear-gradient(90deg, #eef2f7 0%, #f8fafc 50%, #eef2f7 100%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.2s linear infinite;
+}
+
+.skeleton-cell {
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+}
+
+.essay-skeleton-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.essay-skeleton {
+  height: 4.15rem;
+  border-radius: 10px;
+}
+
+.inline-request {
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.7rem 0.8rem;
+  font-size: 0.84rem;
+}
+
+.inline-request.info {
+  border: 1px solid #dbeafe;
+  background: #f8fbff;
+  color: #1d4ed8;
+}
+
+.inline-request.error {
+  border: 1px solid #fecaca;
+  background: #fff7f7;
+  color: #991b1b;
+}
+
+.retry-btn,
+.inline-action {
+  border: 1px solid #dbe3ee;
+  background: #ffffff;
+  color: inherit;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.retry-btn {
+  padding: 0.54rem 0.88rem;
+}
+
+.inline-action {
+  padding: 0.34rem 0.68rem;
 }
 
 .empty-state {
@@ -279,15 +463,6 @@ function onLeaveHover() {
   background: #f8fafc;
   cursor: pointer;
   transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-}
-
-.q-cell.dimmed {
-  opacity: 0.45;
-  filter: grayscale(0.2);
-}
-
-.q-cell.matched {
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.16);
 }
 
 .q-main {
@@ -374,15 +549,6 @@ function onLeaveHover() {
 .essay-item.chosen {
   border-color: #60a5fa;
   background: #f8fbff;
-}
-
-.essay-item.dimmed {
-  opacity: 0.55;
-}
-
-.essay-item.matched {
-  border-color: #93c5fd;
-  box-shadow: 0 0 0 2px rgba(147, 197, 253, 0.2);
 }
 
 .essay-left {
@@ -474,6 +640,15 @@ function onLeaveHover() {
   }
 }
 
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
 .status {
   min-width: 2.5rem;
   text-align: center;
@@ -562,6 +737,12 @@ function onLeaveHover() {
 }
 
 @media (max-width: 900px) {
+  .request-state.error,
+  .inline-request {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .objective-grid {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }

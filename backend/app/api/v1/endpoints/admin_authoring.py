@@ -1,11 +1,14 @@
+import re
+import secrets
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_admin_user
+from app.core.config import settings
 from app.db.session import get_db
 from app.models import Question
 from app.services.question_authoring import (
@@ -21,6 +24,15 @@ from app.services.question_authoring import (
 )
 
 router = APIRouter(dependencies=[Depends(get_current_admin_user)])
+backend_root = Path(__file__).resolve().parents[4]
+question_asset_root = (backend_root.parent / "my-vue-app" / "public" / "question-assets").resolve()
+ALLOWED_QUESTION_IMAGE_CONTENT_TYPES = {
+    "image/png": ".png",
+    "image/jpeg": ".jpg",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+ALLOWED_QUESTION_IMAGE_EXTENSIONS = {extension: content_type for content_type, extension in ALLOWED_QUESTION_IMAGE_CONTENT_TYPES.items()}
 
 
 class QuestionOptionInput(BaseModel):
@@ -47,6 +59,109 @@ class QuestionDraftInput(BaseModel):
     analysis: str = Field(default="")
     subQuestions: list[QuestionSubQuestionInput] = Field(default_factory=list)
     overwrite: bool = True
+
+
+def resolve_image_extension(file: UploadFile) -> str:
+    content_type = str(file.content_type or "").lower()
+    extension = ALLOWED_QUESTION_IMAGE_CONTENT_TYPES.get(content_type)
+    if extension:
+        return extension
+
+    raw_suffix = Path(str(file.filename or "")).suffix.lower()
+    if raw_suffix == ".jpeg":
+        raw_suffix = ".jpg"
+    if raw_suffix in ALLOWED_QUESTION_IMAGE_EXTENSIONS:
+        return raw_suffix
+    return ""
+
+
+def is_valid_image_payload(extension: str, content: bytes) -> bool:
+    if extension == ".png":
+        return content.startswith(b"\x89PNG\r\n\x1a\n")
+    if extension in {".jpg", ".jpeg"}:
+        return content.startswith(b"\xff\xd8\xff")
+    if extension == ".gif":
+        return content.startswith((b"GIF87a", b"GIF89a"))
+    if extension == ".webp":
+        return content.startswith(b"RIFF") and content[8:12] == b"WEBP"
+    return False
+
+
+def build_safe_asset_basename(filename: str) -> str:
+    stem = Path(str(filename or "")).stem
+    normalized = re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip("-._")
+    return (normalized or "image")[:48]
+
+
+def build_question_asset_dir(year: int, question_id: int) -> Path:
+    target = (question_asset_root / str(year) / str(question_id)).resolve()
+    try:
+        target.relative_to(question_asset_root)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="题图目录非法") from exc
+    return target
+
+
+def get_next_asset_alt_text(asset_dir: Path) -> str:
+    existing_count = 0
+    if asset_dir.exists():
+        for item in asset_dir.iterdir():
+            if item.is_file() and item.suffix.lower() in ALLOWED_QUESTION_IMAGE_EXTENSIONS:
+                existing_count += 1
+    return f"图{existing_count + 1}"
+
+
+@router.post("/upload-image")
+async def upload_question_image(
+    year: int = Form(...),
+    question_id: int = Form(..., alias="questionId"),
+    file: UploadFile = File(...),
+) -> dict:
+    if year <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="year 必须是正整数")
+    if question_id <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="questionId 必须是正整数")
+
+    extension = resolve_image_extension(file)
+    if not extension:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="仅支持 PNG、JPG、WebP、GIF 图片")
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="上传文件不能为空")
+    if len(content) > settings.question_asset_upload_max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"题图不能超过 {settings.question_asset_upload_max_bytes // (1024 * 1024)}MB",
+        )
+    if not is_valid_image_payload(extension, content):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="上传的文件不是有效图片")
+
+    asset_dir = build_question_asset_dir(year, question_id)
+    asset_dir.mkdir(parents=True, exist_ok=True)
+
+    alt_text = get_next_asset_alt_text(asset_dir)
+    safe_basename = build_safe_asset_basename(str(file.filename or ""))
+    filename = f"{safe_basename}-{secrets.token_hex(4)}{extension}"
+    target = (asset_dir / filename).resolve()
+    try:
+        target.relative_to(question_asset_root)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="题图路径非法") from exc
+
+    target.write_bytes(content)
+    asset_url = f"/question-assets/{year}/{question_id}/{filename}"
+    markdown = f"![{alt_text}]({asset_url})"
+
+    return {
+        "message": "题图已上传并生成 Markdown，可直接插入题干。",
+        "year": year,
+        "questionId": question_id,
+        "assetUrl": asset_url,
+        "altText": alt_text,
+        "markdown": markdown,
+        "savedPath": str(target),
+    }
 
 
 def build_target_path(row: dict, source_root: Path = DEFAULT_QUESTION_SOURCE_ROOT) -> str:

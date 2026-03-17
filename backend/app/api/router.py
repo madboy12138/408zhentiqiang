@@ -1,12 +1,13 @@
 from fastapi import APIRouter
 
-from app.api.v1.endpoints import admin_auth, admin_authoring, answers, auth, comments, health, questions, stats, wrong_book
+from app.api.v1.endpoints import admin_auth, admin_authoring, admin_questions, answers, auth, comments, health, questions, stats, wrong_book
 
 api_router = APIRouter()
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(admin_auth.router, prefix="/admin/auth", tags=["admin-auth"])
 api_router.include_router(admin_authoring.router, prefix="/admin/authoring", tags=["admin-authoring"])
+api_router.include_router(admin_questions.router, prefix="/admin/questions", tags=["admin-questions"])
 api_router.include_router(questions.router, prefix="/questions", tags=["questions"])
 api_router.include_router(answers.router, prefix="/answers", tags=["answers"])
 api_router.include_router(comments.router, prefix="/comments", tags=["comments"])

@@ -4,7 +4,7 @@
  */
 export function useBoardActions({
   selectedTag,
-  selectedQuestionId,
+  selectedQuestionUid,
   selectedQuestion,
   questionModeRef,
   isLoggedInRef,
@@ -32,22 +32,18 @@ export function useBoardActions({
     return false
   }
 
-  function resolveTagById(questionId) {
-    return questionStatus[questionKey(questionId)] || '未做'
+  function resolveTagByQuestion(question) {
+    return questionStatus[questionKey(question)] || '未做'
   }
 
-  function selectQuestionById(id) {
+  function selectQuestionById(question) {
     setQuestionMode('review')
-    selectQuestion(id, resolveTagById)
+    selectQuestion(question, resolveTagByQuestion)
   }
 
-  function navigateQuestionById(id) {
-    if (typeof id === 'number') {
-      selectQuestion(id, resolveTagById)
-      return
-    }
-    selectQuestionFromAny(id, (nextId) => {
-      selectQuestion(nextId, resolveTagById)
+  function navigateQuestionById(question) {
+    selectQuestionFromAny(question, (nextQuestion) => {
+      selectQuestion(nextQuestion, resolveTagByQuestion)
     })
   }
 
@@ -68,36 +64,36 @@ export function useBoardActions({
   function applyTag(tag) {
     if (!ensureLoggedIn()) return
     selectedTag.value = tag
-    if (!selectedQuestionId.value) return
-    setTagFor(selectedQuestionId.value, tag, markWrongCollectionByKey)
+    if (!selectedQuestionUid.value || !selectedQuestion.value) return
+    setTagFor(selectedQuestion.value, tag, markWrongCollectionByKey)
   }
 
-  function toggleWrongCollection(questionId) {
+  function toggleWrongCollection(question) {
     if (!ensureLoggedIn()) return
-    toggleWrongByKey(questionKey(questionId))
+    toggleWrongByKey(question)
   }
 
-  function toggleWrongCollectionByYear(year, questionId) {
+  function toggleWrongCollectionByYear(question) {
     if (!ensureLoggedIn()) return
-    toggleWrongByKey(`${year}-${questionId}`)
+    toggleWrongByKey(question)
   }
 
   function onSelectOption(optionKey) {
     if (!selectedQuestion.value || selectedQuestion.value.type !== 'choice') return
     if (!ensureLoggedIn()) return
-    setChoiceFor(selectedQuestion.value.id, optionKey)
+    setChoiceFor(selectedQuestion.value, optionKey)
   }
 
   function submitAnswer() {
     if (!ensureLoggedIn()) return
     const submitted = submitForQuestion(selectedQuestion.value, markWrongCollectionByKey)
     if (!submitted || !selectedQuestion.value) return
-    selectedTag.value = questionStatus[questionKey(selectedQuestion.value.id)] || selectedTag.value
+    selectedTag.value = questionStatus[questionKey(selectedQuestion.value)] || selectedTag.value
   }
 
   function toggleAnalysis() {
     if (!selectedQuestion.value) return
-    toggleAnalysisFor(selectedQuestion.value.id)
+    toggleAnalysisFor(selectedQuestion.value)
   }
 
   return {

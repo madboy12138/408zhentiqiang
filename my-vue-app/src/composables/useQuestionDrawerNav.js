@@ -3,41 +3,34 @@
  * 抽屉内题目导航管理（上一题/下一题、进度、状态色）。
  */
 import { computed, ref, watch } from 'vue'
+import { buildQuestionNavEntry, getQuestionKey } from '../utils/questionIdentity'
 
 export function useQuestionDrawerNav(props, emit) {
   const localCurrentKey = ref('')
 
   function normalizeEntry(entry) {
-    if (entry && typeof entry === 'object') {
-      const id = Number(entry.id)
-      const year = Number(entry.year)
-      return {
-        id,
-        year: Number.isFinite(year) && year > 0 ? year : null,
-        raw: entry
-      }
-    }
-
-    const id = Number(entry)
-    const year = Number(props.currentYear)
+    const normalized = buildQuestionNavEntry(entry, props.currentYear)
     return {
-      id,
-      year: Number.isFinite(year) && year > 0 ? year : null,
+      questionUid: normalized.questionUid,
+      id: normalized.id,
+      year: normalized.year,
       raw: entry
     }
   }
 
   function buildEntryKey(entry) {
-    const normalized = normalizeEntry(entry)
-    if (!Number.isFinite(normalized.id)) return ''
-    return normalized.year ? `${normalized.year}-${normalized.id}` : String(normalized.id)
+    return getQuestionKey(normalizeEntry(entry), props.currentYear)
   }
 
   function buildCurrentKey() {
-    const id = Number(props.currentId)
-    const year = Number(props.currentYear)
-    if (!Number.isFinite(id)) return ''
-    return Number.isFinite(year) && year > 0 ? `${year}-${id}` : String(id)
+    return getQuestionKey(
+      {
+        questionUid: props.currentQuestionUid,
+        id: props.currentId,
+        year: props.currentYear
+      },
+      props.currentYear
+    )
   }
 
   const currentIndex = computed(() => props.idList.findIndex((entry) => buildEntryKey(entry) === localCurrentKey.value))
@@ -64,7 +57,7 @@ export function useQuestionDrawerNav(props, emit) {
   })
 
   watch(
-    () => [props.currentId, props.currentYear],
+    () => [props.currentQuestionUid, props.currentId, props.currentYear],
     () => {
       localCurrentKey.value = buildCurrentKey()
     },
@@ -73,12 +66,12 @@ export function useQuestionDrawerNav(props, emit) {
 
   function emitNavigateTarget(entry) {
     const normalized = normalizeEntry(entry)
-    if (!Number.isFinite(normalized.id)) return
-    if (normalized.year) {
-      emit('navigate-id', { id: normalized.id, year: normalized.year })
-      return
-    }
-    emit('navigate-id', normalized.id)
+    if (!normalized.questionUid && !Number.isFinite(normalized.id)) return
+    emit('navigate-id', {
+      questionUid: normalized.questionUid,
+      id: normalized.id,
+      year: normalized.year
+    })
   }
 
   function handlePrev() {

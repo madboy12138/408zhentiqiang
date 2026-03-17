@@ -67,6 +67,7 @@ watch(
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 12;
   height: 72px;
   display: flex;
   align-items: center;
@@ -76,6 +77,7 @@ watch(
   background: rgba(255, 255, 255, 0.97);
   border-top: 1px solid #e2e8f0;
   backdrop-filter: blur(4px);
+  box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.08);
 }
 
 .progress-text {

@@ -15,9 +15,9 @@ const props = defineProps({
     type: Number,
     default: null
   },
-  selectedQuestionId: {
-    type: Number,
-    default: null
+  selectedQuestionUid: {
+    type: String,
+    default: ''
   }
 })
 
@@ -32,7 +32,7 @@ function handleSelect(question) {
 }
 
 function handleToggleWrong(question) {
-  emit('toggle-wrong', { year: question.year, id: question.id })
+  emit('toggle-wrong', question)
 }
 
 function wrongLevel(count) {
@@ -60,9 +60,9 @@ function wrongLevel(count) {
       <div v-if="group.questions.length > 0" class="wrong-grid">
         <article
           v-for="question in group.questions"
-          :key="`${question.year}-${question.id}`"
+          :key="question.questionUid"
           class="wrong-cell"
-          :class="{ chosen: selectedYear === question.year && selectedQuestionId === question.id }"
+          :class="{ chosen: selectedYear === question.year && selectedQuestionUid === question.questionUid }"
         >
           <div class="wrong-left">
             <span class="wrong-badge">{{ question.year }} · 第 {{ question.id }} 题</span>

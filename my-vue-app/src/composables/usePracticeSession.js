@@ -4,6 +4,7 @@
  */
 import { reactive } from 'vue'
 import { isUnseenQuestionStatus, isWeakQuestionStatus } from '../utils/questionStatus'
+import { getQuestionIdentity, getQuestionKey } from '../utils/questionIdentity'
 import { fetchAnswerSubmissions, fetchQuestionTags, submitAnswerRecord, upsertQuestionTag } from '../services/questionTagApi'
 
 export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
@@ -12,22 +13,21 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
   const submittedMap = reactive({})
   const analysisVisibleMap = reactive({})
 
-  function parseYearAndQuestionId(key) {
-    const [yearText, questionIdText] = String(key).split('-')
-    const year = Number(yearText)
-    const questionId = Number(questionIdText)
-    if (!Number.isFinite(year) || !Number.isFinite(questionId) || year <= 0 || questionId <= 0) {
+  function resolveIdentity(input) {
+    const identity = getQuestionIdentity(input, selectedYearRef.value)
+    if (!identity.questionUid && (!identity.year || !identity.questionId)) {
       return null
     }
-    return { year, questionId }
+    return identity
   }
 
-  function persistTagByKey(key, tag) {
-    const parsed = parseYearAndQuestionId(key)
-    if (!parsed) return
+  function persistTag(input, tag) {
+    const identity = resolveIdentity(input)
+    if (!identity) return
     upsertQuestionTag({
-      year: parsed.year,
-      questionId: parsed.questionId,
+      year: identity.year,
+      questionId: identity.questionId,
+      questionUid: identity.questionUid,
       tag
     }).catch(() => {})
   }
@@ -55,17 +55,14 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
       ])
       resetQuestionStatus()
       tagItems.forEach((item) => {
-        const year = Number(item?.year)
-        const questionId = Number(item?.questionId)
         const tag = String(item?.tag || '').trim()
-        if (!Number.isFinite(year) || !Number.isFinite(questionId) || !tag) return
-        questionStatus[`${year}-${questionId}`] = tag
+        const key = getQuestionKey(item)
+        if (!key || !tag) return
+        questionStatus[key] = tag
       })
       submissionItems.forEach((item) => {
-        const year = Number(item?.year)
-        const questionId = Number(item?.questionId)
-        if (!Number.isFinite(year) || !Number.isFinite(questionId)) return
-        const key = `${year}-${questionId}`
+        const key = getQuestionKey(item)
+        if (!key) return
         submittedMap[key] = true
 
         const selectedOption = String(item?.selectedOption || '').trim()
@@ -78,39 +75,41 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
     }
   }
 
-  function questionKey(questionId) {
-    return `${selectedYearRef.value}-${questionId}`
+  function questionKey(input) {
+    return getQuestionKey(input, selectedYearRef.value)
   }
 
-  function selectedOptionFor(questionId) {
-    return choiceAnswers[questionKey(questionId)] || ''
+  function selectedOptionFor(input) {
+    return choiceAnswers[questionKey(input)] || ''
   }
 
-  function submittedFor(questionId) {
-    return Boolean(submittedMap[questionKey(questionId)])
+  function submittedFor(input) {
+    return Boolean(submittedMap[questionKey(input)])
   }
 
-  function analysisVisibleFor(questionId) {
-    return Boolean(analysisVisibleMap[questionKey(questionId)])
+  function analysisVisibleFor(input) {
+    return Boolean(analysisVisibleMap[questionKey(input)])
   }
 
-  function setChoiceFor(questionId, optionKey) {
-    choiceAnswers[questionKey(questionId)] = optionKey
+  function setChoiceFor(input, optionKey) {
+    choiceAnswers[questionKey(input)] = optionKey
   }
 
-  function setTagFor(questionId, tag, onMarkWrong) {
-    const key = questionKey(questionId)
+  function setTagFor(question, tag, onMarkWrong) {
+    const key = questionKey(question)
+    if (!key) return
     questionStatus[key] = tag
-    persistTagByKey(key, tag)
+    persistTag(question, tag)
     if (isWeakQuestionStatus(tag)) {
-      onMarkWrong?.(key)
+      onMarkWrong?.(question)
     }
   }
 
   function submitForQuestion(question, onMarkWrong) {
     if (!question) return false
 
-    const key = questionKey(question.id)
+    const key = questionKey(question)
+    if (!key) return false
     const currentStatus = questionStatus[key]
 
     if (question.type === 'choice' && !choiceAnswers[key]) {
@@ -118,7 +117,7 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
     }
 
     if (question.type === 'choice' && choiceAnswers[key] !== question.answer) {
-      onMarkWrong?.(key)
+      onMarkWrong?.(question)
     }
 
     const isUnseenStatus = isUnseenQuestionStatus(currentStatus)
@@ -128,14 +127,14 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
       } else {
         questionStatus[key] = '模糊'
       }
-      persistTagByKey(key, questionStatus[key])
+      persistTag(question, questionStatus[key])
     } else if (
       question.type === 'choice' &&
       choiceAnswers[key] === question.answer &&
       isWeakQuestionStatus(currentStatus)
     ) {
       questionStatus[key] = '熟练'
-      persistTagByKey(key, questionStatus[key])
+      persistTag(question, questionStatus[key])
     }
 
     submittedMap[key] = true
@@ -154,8 +153,9 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
     return true
   }
 
-  function toggleAnalysisFor(questionId) {
-    const key = questionKey(questionId)
+  function toggleAnalysisFor(input) {
+    const key = questionKey(input)
+    if (!key) return
     analysisVisibleMap[key] = !analysisVisibleMap[key]
   }
 

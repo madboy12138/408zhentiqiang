@@ -1,9 +1,11 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AdminAuthoringApp from './AdminAuthoringApp.vue'
+import AdminQuestionManager from './AdminQuestionManager.vue'
 import { fetchAdminProfile, loginAdmin } from './services/adminAuthApi'
 
 const STORAGE_KEY = 'admin.auth.session.v1'
+const VIEW_STORAGE_KEY = 'admin.workspace.view.v1'
 
 const session = reactive({
   user: null,
@@ -18,6 +20,7 @@ const form = reactive({
 const booting = ref(true)
 const submitting = ref(false)
 const errorText = ref('')
+const activeView = ref('authoring')
 const showDevSeedHint =
   typeof window !== 'undefined' && ['127.0.0.1', 'localhost'].includes(window.location.hostname)
 
@@ -97,7 +100,16 @@ function handleAuthExpired() {
   errorText.value = '后台登录已失效，请重新登录'
 }
 
+function switchView(view) {
+  activeView.value = view === 'manager' ? 'manager' : 'authoring'
+  sessionStorage.setItem(VIEW_STORAGE_KEY, activeView.value)
+}
+
 onMounted(() => {
+  const savedView = sessionStorage.getItem(VIEW_STORAGE_KEY)
+  if (savedView === 'manager' || savedView === 'authoring') {
+    activeView.value = savedView
+  }
   restoreSession()
 })
 </script>
@@ -144,13 +156,30 @@ onMounted(() => {
     </section>
   </div>
 
-  <AdminAuthoringApp
-    v-else
-    :access-token="session.accessToken"
-    :admin-user="session.user"
-    @logout="logout"
-    @auth-expired="handleAuthExpired"
-  />
+  <div v-else class="workspace-shell">
+    <header class="workspace-topbar">
+      <nav class="workspace-nav">
+        <button type="button" :class="{ active: activeView === 'authoring' }" @click="switchView('authoring')">录题工作台</button>
+        <button type="button" :class="{ active: activeView === 'manager' }" @click="switchView('manager')">题库管理</button>
+      </nav>
+    </header>
+
+    <AdminAuthoringApp
+      v-if="activeView === 'authoring'"
+      :access-token="session.accessToken"
+      :admin-user="session.user"
+      @logout="logout"
+      @auth-expired="handleAuthExpired"
+    />
+
+    <AdminQuestionManager
+      v-else
+      :access-token="session.accessToken"
+      :admin-user="session.user"
+      @logout="logout"
+      @auth-expired="handleAuthExpired"
+    />
+  </div>
 </template>
 
 <style scoped>
@@ -269,5 +298,46 @@ onMounted(() => {
 .hint-card p {
   margin: 6px 0 0;
   color: #1e3a8a;
+}
+
+.workspace-shell {
+  min-height: 100vh;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top left, rgba(59, 130, 246, 0.12), transparent 22%),
+    radial-gradient(circle at bottom right, rgba(16, 185, 129, 0.12), transparent 22%),
+    linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
+}
+
+.workspace-topbar {
+  margin-bottom: 16px;
+}
+
+.workspace-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #dbe3ee;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
+}
+
+.workspace-nav button {
+  border: none;
+  background: transparent;
+  color: #475569;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.workspace-nav button.active {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.2);
 }
 </style>

@@ -1,0 +1,418 @@
+import { expect, test } from '@playwright/test'
+
+const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
+const ADMIN_ACCOUNT = 'admin'
+const ADMIN_PASSWORD = 'admin123456'
+const seed = Date.now()
+
+function relationCountTotal(summary) {
+  return Number(summary?.commentCount || 0) + Number(summary?.tagCount || 0) + Number(summary?.wrongBookCount || 0) + Number(summary?.submissionCount || 0)
+}
+
+function buildQuestionPayload(question) {
+  return {
+    year: Number(question?.year || 0),
+    questionId: Number(question?.questionId || 0),
+    type: String(question?.type || 'choice'),
+    subject: String(question?.subject || 'ds'),
+    title: String(question?.title || ''),
+    pointIds: Array.isArray(question?.pointIds) ? question.pointIds.map((item) => String(item || '')) : [],
+    options: Array.isArray(question?.options)
+      ? question.options.map((item) => ({
+          key: String(item?.key || ''),
+          text: String(item?.text || '')
+        }))
+      : [],
+    answer: String(question?.answer || ''),
+    stem: String(question?.stem || ''),
+    analysis: String(question?.analysis || ''),
+    subQuestions: Array.isArray(question?.subQuestions)
+      ? question.subQuestions.map((item, index) => ({
+          id: Number(item?.id || index + 1),
+          stem: String(item?.stem || ''),
+          answer: String(item?.answer || '')
+        }))
+      : []
+  }
+}
+
+async function fetchJson(request, url, options = {}) {
+  const response = await request.fetch(url, options)
+  expect(response.ok()).toBeTruthy()
+  return await response.json()
+}
+
+async function loginAdminApi(request) {
+  const payload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/admin/auth/login`, {
+    method: 'POST',
+    data: JSON.stringify({
+      account: ADMIN_ACCOUNT,
+      password: ADMIN_PASSWORD
+    }),
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  })
+
+  expect(payload?.accessToken).toBeTruthy()
+  return String(payload.accessToken)
+}
+
+async function fetchAdminJson(request, accessToken, path, options = {}) {
+  return await fetchJson(request, `${BACKEND_BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      ...(options.headers || {}),
+      Authorization: `Bearer ${accessToken}`
+    }
+  })
+}
+
+async function getAdminQuestionFixture(request, accessToken) {
+  const listPayload = await fetchAdminJson(request, accessToken, '/api/v1/admin/questions?limit=40')
+  const items = Array.isArray(listPayload?.items) ? listPayload.items : []
+  const target =
+    items.find((item) => item?.questionUid && item?.title && relationCountTotal(item?.relationSummary) > 0) ||
+    items.find((item) => item?.questionUid && item?.title)
+  expect(target).toBeTruthy()
+
+  const detailPayload = await fetchAdminJson(
+    request,
+    accessToken,
+    `/api/v1/admin/questions/${encodeURIComponent(target.questionUid)}`
+  )
+
+  return {
+    summary: target,
+    detail: detailPayload
+  }
+}
+
+async function updateAdminQuestionApi(request, accessToken, questionUid, payload) {
+  return await fetchAdminJson(request, accessToken, `/api/v1/admin/questions/${encodeURIComponent(questionUid)}`, {
+    method: 'PUT',
+    data: JSON.stringify(payload),
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  })
+}
+
+async function loadAuthoringDraftApi(request, accessToken, { year, questionId }) {
+  return await fetchAdminJson(
+    request,
+    accessToken,
+    `/api/v1/admin/authoring/load?year=${encodeURIComponent(String(year))}&question_id=${encodeURIComponent(String(questionId))}`
+  )
+}
+
+async function publishAuthoringDraftApi(request, accessToken, payload) {
+  return await fetchAdminJson(request, accessToken, '/api/v1/admin/authoring/publish', {
+    method: 'POST',
+    data: JSON.stringify({
+      ...payload,
+      overwrite: true
+    }),
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  })
+}
+
+async function loginAdminUi(page) {
+  await page.goto('/admin/')
+  await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+
+  const loginForm = page.locator('.login-form')
+  await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
+  await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
+  await loginForm.getByRole('button', { name: '进入后台' }).click()
+
+  await expect(page.locator('.workspace-nav')).toBeVisible()
+  await expect(page.getByRole('button', { name: '录题工作台' })).toHaveClass(/active/)
+}
+
+async function getAdminAccessToken(page) {
+  return await page.evaluate(() => {
+    const raw = sessionStorage.getItem('admin.auth.session.v1')
+    if (!raw) return ''
+    const parsed = JSON.parse(raw)
+    return parsed?.accessToken || ''
+  })
+}
+
+test.describe.serial('后台管理 Edge 测试', () => {
+  test('管理员可以登录后台并在题库管理里预览保存题目', async ({ page, request }) => {
+    test.slow()
+
+    const adminToken = await loginAdminApi(request)
+    const fixture = await getAdminQuestionFixture(request, adminToken)
+    const originalQuestion = fixture.detail.question
+    const originalPayload = buildQuestionPayload(originalQuestion)
+    const originalTitle = String(originalQuestion?.title || '')
+    const updatedTitle = `${originalTitle} [后台测试 ${seed}]`
+    const keyword = originalTitle.slice(0, Math.min(originalTitle.length, 8))
+    let testError = null
+
+    try {
+      await loginAdminUi(page)
+
+      await page.getByRole('button', { name: '载入主观题样例' }).click()
+      await page.getByRole('button', { name: '校验并预览' }).click()
+      await expect(page.getByText('校验通过，已生成 Markdown 预览。')).toBeVisible()
+      await expect(page.locator('.preview-card')).toContainText('示例：银行家算法分析')
+
+      await page.getByRole('button', { name: '题库管理' }).click()
+      await expect(page.locator('h1', { hasText: '题库管理台' })).toBeVisible()
+
+      const filtersCard = page.locator('.filters-card')
+      await filtersCard.locator('label').nth(0).locator('input').fill(String(originalQuestion.year))
+      await filtersCard.locator('label').nth(1).locator('select').selectOption(String(originalQuestion.subject))
+      await filtersCard.locator('label').nth(2).locator('input').fill(keyword)
+      await page.getByRole('button', { name: '刷新题库列表' }).click()
+
+      const questionCard = page
+        .locator('.question-card')
+        .filter({
+          hasText: new RegExp(`${originalQuestion.year}\\s*·\\s*第\\s*${originalQuestion.questionId}\\s*题`)
+        })
+        .first()
+      await expect(questionCard).toBeVisible()
+      await questionCard.click()
+
+      await expect(page.locator('.meta-banner')).toContainText(originalQuestion.questionUid)
+      await expect(page.locator('.editor-card')).toContainText(originalTitle)
+
+      const titleInput = page.getByPlaceholder('请输入题目标题')
+      await titleInput.fill(updatedTitle)
+
+      await page.getByRole('button', { name: '预览修改' }).click()
+      await expect(page.getByText(/校验通过，已生成 Markdown 预览。|已切换为本地预览/)).toBeVisible()
+      await expect(page.locator('.preview-question')).toContainText(updatedTitle)
+
+      await page.getByRole('button', { name: '保存题目' }).click()
+      await expect(page.getByText('题目已更新，相关学习记录已按稳定题目标识同步。')).toBeVisible()
+      await expect(page.locator('.migration-card')).toContainText('已完成内容更新')
+
+      const uiAccessToken = await getAdminAccessToken(page)
+      expect(uiAccessToken).toBeTruthy()
+
+      const updatedDetail = await fetchAdminJson(
+        request,
+        uiAccessToken,
+        `/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`
+      )
+
+      expect(updatedDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
+      expect(updatedDetail?.question?.title).toBe(updatedTitle)
+      expect(updatedDetail?.relationSummary).toBeTruthy()
+      expect(updatedDetail?.sourceSummary?.hasDatabase).toBeTruthy()
+
+      const adminProfile = await fetchAdminJson(request, uiAccessToken, '/api/v1/admin/auth/me')
+      expect(adminProfile?.user?.role).toBe('admin')
+    } catch (error) {
+      testError = error
+      throw error
+    } finally {
+      try {
+        const currentDetail = await fetchAdminJson(
+          request,
+          adminToken,
+          `/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`
+        )
+
+        if (String(currentDetail?.question?.title || '') !== originalTitle) {
+          const restorePayload = buildQuestionPayload({
+            ...currentDetail.question,
+            ...originalPayload
+          })
+
+          const restoredDetail = await updateAdminQuestionApi(request, adminToken, originalQuestion.questionUid, restorePayload)
+
+          expect(restoredDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
+          expect(restoredDetail?.question?.title).toBe(originalTitle)
+        }
+      } catch (restoreError) {
+        if (!testError) {
+          throw restoreError
+        }
+        console.error('admin manager restore failed', restoreError)
+      }
+    }
+  })
+
+  test('管理员可以在录题工作台读取已有题目并写入发布', async ({ page, request }) => {
+    test.slow()
+
+    const adminToken = await loginAdminApi(request)
+    const fixture = await getAdminQuestionFixture(request, adminToken)
+    const originalQuestion = fixture.detail.question
+    const originalPayload = buildQuestionPayload(originalQuestion)
+    const originalTitle = String(originalQuestion?.title || '')
+    const updatedTitle = `${originalTitle} [录题发布 ${seed}]`
+    let testError = null
+
+    try {
+      await loginAdminUi(page)
+
+      const loadCard = page.locator('.utility-grid article').first()
+      await loadCard.locator('input').nth(0).fill(String(originalQuestion.year))
+      await loadCard.locator('input').nth(1).fill(String(originalQuestion.questionId))
+      await page.getByRole('button', { name: '读取已有题目' }).click()
+
+      await expect(page.getByText('已读取现有题目，可继续编辑或重新发布。')).toBeVisible()
+      await expect(page.locator('.preview-card')).toContainText(originalTitle)
+
+      const titleInput = page.getByPlaceholder('例如：AOE 网 / 时间复杂度 / 银行家算法')
+      await titleInput.fill(updatedTitle)
+
+      await page.getByRole('button', { name: '校验并预览' }).click()
+      await expect(page.getByText('校验通过，已生成 Markdown 预览。')).toBeVisible()
+      await expect(page.locator('.preview-card')).toContainText(updatedTitle)
+
+      await page.getByRole('button', { name: '写入题库目录' }).click()
+      await expect(page.getByText('Markdown 已写入题库目录。')).toBeVisible()
+      await expect(page.locator('.preview-card')).toContainText(String(originalQuestion.questionId))
+
+      await page.getByRole('button', { name: '写入并同步发布' }).click()
+      await expect(page.getByText('题目已写入 Markdown 并同步发布到数据库。')).toBeVisible()
+
+      const uiAccessToken = await getAdminAccessToken(page)
+      expect(uiAccessToken).toBeTruthy()
+
+      const loadedDraft = await loadAuthoringDraftApi(request, uiAccessToken, {
+        year: originalQuestion.year,
+        questionId: originalQuestion.questionId
+      })
+      expect(loadedDraft?.question?.questionUid).toBe(originalQuestion.questionUid)
+      expect(loadedDraft?.question?.title).toBe(updatedTitle)
+      expect(loadedDraft?.sourceSummary?.hasMarkdown).toBeTruthy()
+      expect(loadedDraft?.sourceSummary?.hasDatabase).toBeTruthy()
+    } catch (error) {
+      testError = error
+      throw error
+    } finally {
+      try {
+        const currentDraft = await loadAuthoringDraftApi(request, adminToken, {
+          year: originalQuestion.year,
+          questionId: originalQuestion.questionId
+        })
+
+        if (String(currentDraft?.question?.title || '') !== originalTitle) {
+          const restoredDraft = await publishAuthoringDraftApi(request, adminToken, originalPayload)
+          expect(restoredDraft?.question?.questionUid).toBe(originalQuestion.questionUid)
+          expect(restoredDraft?.question?.title).toBe(originalTitle)
+        }
+      } catch (restoreError) {
+        if (!testError) {
+          throw restoreError
+        }
+        console.error('admin authoring restore failed', restoreError)
+      }
+    }
+  })
+
+  test('管理员可以在题库管理里迁移年份题号并保留 questionUid 和关联统计', async ({ page, request }) => {
+    test.slow()
+
+    const adminToken = await loginAdminApi(request)
+    const fixture = await getAdminQuestionFixture(request, adminToken)
+    const originalQuestion = fixture.detail.question
+    const originalPayload = buildQuestionPayload(originalQuestion)
+    const originalRelationSummary = fixture.detail.relationSummary || {}
+    const targetYear = Number(originalQuestion.year) === 2099 ? 2098 : 2099
+    const targetQuestionId = 90000 + (seed % 1000)
+    let testError = null
+
+    try {
+      await loginAdminUi(page)
+      await page.getByRole('button', { name: '题库管理' }).click()
+      await expect(page.locator('h1', { hasText: '题库管理台' })).toBeVisible()
+
+      const questionCard = page
+        .locator('.question-card')
+        .filter({
+          hasText: new RegExp(`${originalQuestion.year}\\s*·\\s*第\\s*${originalQuestion.questionId}\\s*题`)
+        })
+        .first()
+      await expect(questionCard).toBeVisible()
+      await questionCard.click()
+
+      const editorCard = page.locator('.editor-card')
+      await editorCard.locator('input[type="number"]').nth(0).fill(String(targetYear))
+      await editorCard.locator('input[type="number"]').nth(1).fill(String(targetQuestionId))
+
+      await expect(page.locator('.warning-card')).toBeVisible()
+      await expect(page.locator('.warning-card')).toContainText(`${originalQuestion.year} / ${originalQuestion.questionId}`)
+      await expect(page.locator('.warning-card')).toContainText(`${targetYear} / ${targetQuestionId}`)
+
+      await page.getByRole('button', { name: '保存题目' }).click()
+      await expect(page.getByText('题目已更新，相关学习记录已按稳定题目标识同步。')).toBeVisible()
+      await expect(page.locator('.migration-card')).toContainText('已完成迁移保存')
+
+      const migratedDetail = await fetchAdminJson(
+        request,
+        adminToken,
+        `/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`
+      )
+
+      expect(migratedDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
+      expect(Number(migratedDetail?.question?.year || 0)).toBe(targetYear)
+      expect(Number(migratedDetail?.question?.questionId || 0)).toBe(targetQuestionId)
+      expect(Number(migratedDetail?.relationSummary?.commentCount || 0)).toBeGreaterThanOrEqual(
+        Number(originalRelationSummary.commentCount || 0)
+      )
+      expect(Number(migratedDetail?.relationSummary?.tagCount || 0)).toBeGreaterThanOrEqual(
+        Number(originalRelationSummary.tagCount || 0)
+      )
+      expect(Number(migratedDetail?.relationSummary?.wrongBookCount || 0)).toBeGreaterThanOrEqual(
+        Number(originalRelationSummary.wrongBookCount || 0)
+      )
+      expect(Number(migratedDetail?.relationSummary?.submissionCount || 0)).toBeGreaterThanOrEqual(
+        Number(originalRelationSummary.submissionCount || 0)
+      )
+
+      const migratedDraft = await loadAuthoringDraftApi(request, adminToken, {
+        year: targetYear,
+        questionId: targetQuestionId
+      })
+      expect(migratedDraft?.question?.questionUid).toBe(originalQuestion.questionUid)
+    } catch (error) {
+      testError = error
+      throw error
+    } finally {
+      try {
+        const currentDetail = await fetchAdminJson(
+          request,
+          adminToken,
+          `/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`
+        )
+
+        if (
+          Number(currentDetail?.question?.year || 0) !== Number(originalQuestion.year) ||
+          Number(currentDetail?.question?.questionId || 0) !== Number(originalQuestion.questionId)
+        ) {
+          const restoredDetail = await updateAdminQuestionApi(request, adminToken, originalQuestion.questionUid, originalPayload)
+          expect(restoredDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
+          expect(Number(restoredDetail?.question?.year || 0)).toBe(Number(originalQuestion.year))
+          expect(Number(restoredDetail?.question?.questionId || 0)).toBe(Number(originalQuestion.questionId))
+        }
+      } catch (restoreError) {
+        if (!testError) {
+          throw restoreError
+        }
+        console.error('admin migration restore failed', restoreError)
+      }
+    }
+  })
+
+  test('后台录题表单会展示后端校验错误', async ({ page }) => {
+    await loginAdminUi(page)
+
+    await page.getByRole('button', { name: '载入选择题样例' }).click()
+    await page.getByPlaceholder('例如：AOE 网 / 时间复杂度 / 银行家算法').fill('')
+    await page.getByRole('button', { name: '校验并预览' }).click()
+
+    await expect(page.getByText(/title 不能为空|标题不能为空/)).toBeVisible()
+  })
+})

@@ -24,18 +24,17 @@ const WrongCollectionView = defineAsyncComponent(() => import('./views/WrongColl
 
 const {
   selectedYear,
-  selectedQuestionId,
+  selectedQuestionUid,
   selectedTag,
   viewMode,
   activeFilter,
-  filterMode,
   selectQuestion,
   selectQuestionFromAny,
   closeDrawer,
   changeStatsFilter,
-  changeFilterMode,
   selectWrongQuestion
 } = useBoardUiState(2026)
+const lastPracticeMode = ref(viewMode.value === 'special' ? 'special' : 'year')
 
 const { isStatsStuck, stickySentinel } = useStickySentinel()
 
@@ -78,6 +77,8 @@ const {
 } = useAuth()
 
 const years = ref([])
+const yearsLoading = ref(false)
+const yearsError = ref('')
 const questionMode = ref('review')
 const userStats = ref(null)
 const userStatsLoading = ref(false)
@@ -123,11 +124,14 @@ const {
   wrongGroupedBySubject,
   questionEmptyText,
   specialEmptyText,
-  drawerIdList
+  drawerIdList,
+  currentYearRequestState,
+  currentYearErrorText,
+  retryCurrentYear
 } = useQuestionBoardData({
   years,
   selectedYear,
-  selectedQuestionId,
+  selectedQuestionUid,
   viewMode,
   subjectConfig,
   questionStatus,
@@ -139,22 +143,25 @@ const {
 })
 
 const selectedOption = computed(() => {
-  if (!selectedQuestionId.value) return ''
-  return selectedOptionFor(selectedQuestionId.value)
+  if (!selectedQuestion.value) return ''
+  return selectedOptionFor(selectedQuestion.value)
 })
 
 const currentSubmitted = computed(() => {
-  if (!selectedQuestionId.value) return false
-  return submittedFor(selectedQuestionId.value)
+  if (!selectedQuestion.value) return false
+  return submittedFor(selectedQuestion.value)
 })
 
 const currentShowAnalysis = computed(() => {
-  if (!selectedQuestionId.value) return false
-  return analysisVisibleFor(selectedQuestionId.value)
+  if (!selectedQuestion.value) return false
+  return analysisVisibleFor(selectedQuestion.value)
 })
 
+const workspaceMode = computed(() => (viewMode.value === 'wrong' ? 'wrongBook' : 'practice'))
+const practiceMode = computed(() => (viewMode.value === 'special' ? 'special' : 'year'))
+
 const currentDrawerNavList = computed(() => {
-  if (viewMode.value === 'special') {
+  if (workspaceMode.value === 'practice' && practiceMode.value === 'special') {
     return specialDrawerEntries.value
   }
   return drawerIdList.value
@@ -173,7 +180,7 @@ const {
   toggleAnalysis
 } = useBoardActions({
   selectedTag,
-  selectedQuestionId,
+  selectedQuestionUid,
   selectedQuestion,
   isLoggedInRef: isLoggedIn,
   onRequireLogin: openLoginDialog,
@@ -191,23 +198,40 @@ const {
   questionModeRef: questionMode
 })
 
-function handleViewModeChange(mode) {
-  if (mode === 'wrong' && !isLoggedIn.value) {
+function handleWorkspaceModeChange(mode) {
+  if (mode === 'wrongBook' && !isLoggedIn.value) {
     openLoginDialog()
     return
   }
-  viewMode.value = mode
+  if (mode === 'wrongBook') {
+    viewMode.value = 'wrong'
+    return
+  }
+  viewMode.value = lastPracticeMode.value === 'special' ? 'special' : 'year'
+}
+
+function handlePracticeModeChange(mode) {
+  const normalizedMode = mode === 'special' ? 'special' : 'year'
+  lastPracticeMode.value = normalizedMode
+  viewMode.value = normalizedMode
 }
 
 async function initQuestionYears() {
+  yearsLoading.value = true
+  yearsError.value = ''
   try {
     const remoteYears = await fetchQuestionYears()
     years.value = remoteYears
     if (remoteYears.length > 0 && !remoteYears.includes(selectedYear.value)) {
       selectedYear.value = remoteYears[0]
     }
-  } catch {
-    years.value = []
+  } catch (error) {
+    if (!years.value.length) {
+      years.value = []
+    }
+    yearsError.value = error?.message || '获取年份失败，请稍后重试'
+  } finally {
+    yearsLoading.value = false
   }
 }
 
@@ -244,6 +268,16 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.clearTimeout(userStatsRefreshTimer)
 })
+
+watch(
+  () => viewMode.value,
+  (mode) => {
+    if (mode === 'year' || mode === 'special') {
+      lastPracticeMode.value = mode
+    }
+  },
+  { immediate: true }
+)
 
 watch(
   () => isLoggedIn.value,
@@ -305,11 +339,11 @@ function syncSpecialDrawerEntries(entries) {
 <template>
   <div class="page" :class="{ 'detail-open': Boolean(selectedQuestion) }">
     <AppTopBar
-      :view-mode="viewMode"
+      :workspace-mode="workspaceMode"
       :is-logged-in="isLoggedIn"
       :user-name="userName"
       :user-avatar="userAvatar"
-      @update:view-mode="handleViewModeChange"
+      @update:workspace-mode="handleWorkspaceModeChange"
       @login-click="openLoginDialog"
       @change-avatar-click="openAvatarDialog"
       @logout-click="logout"
@@ -317,14 +351,19 @@ function syncSpecialDrawerEntries(entries) {
 
     <main class="main">
       <BoardModePanel
-        :view-mode="viewMode"
+        :workspace-mode="workspaceMode"
+        :practice-mode="practiceMode"
         :years="years"
         :selected-year="selectedYear"
+        :years-loading="yearsLoading"
+        :years-error-text="yearsError"
         @update:selected-year="(nextYear) => (selectedYear = nextYear)"
+        @update:practice-mode="handlePracticeModeChange"
+        @retry-years="initQuestionYears"
       />
 
       <LearningStatsPanel
-        v-if="isLoggedIn && viewMode === 'wrong'"
+        v-if="isLoggedIn && workspaceMode === 'wrongBook'"
         :loading="userStatsLoading"
         :stats="userStats"
       />
@@ -332,21 +371,22 @@ function syncSpecialDrawerEntries(entries) {
       <div ref="stickySentinel" class="sticky-sentinel" aria-hidden="true"></div>
 
       <StickyStatsBar
-        v-if="viewMode === 'year'"
+        v-if="workspaceMode === 'practice' && practiceMode === 'year'"
         :year="selectedYear"
         :questions="questionList"
         :active-filter="activeFilter"
-        :filter-mode="filterMode"
+        :request-state="currentYearRequestState"
+        :error-text="currentYearErrorText"
         :stuck="isStatsStuck"
         @change-filter="changeStatsFilter"
-        @toggle-filter-mode="changeFilterMode"
+        @retry-load="retryCurrentYear"
       />
 
       <SpecialPracticeView
-        v-if="viewMode === 'special'"
+        v-if="workspaceMode === 'practice' && practiceMode === 'special'"
         :subject-config="subjectConfig"
         :questions="allQuestionsWithState"
-        :selected-question-id="selectedQuestionId"
+        :selected-question-uid="selectedQuestionUid"
         :selected-year="selectedYear"
         :empty-text="specialEmptyText"
         @select="selectQuestionFromPayload"
@@ -354,25 +394,28 @@ function syncSpecialDrawerEntries(entries) {
       />
 
       <WrongCollectionView
-        v-else-if="viewMode === 'wrong'"
+        v-else-if="workspaceMode === 'wrongBook'"
         :groups="wrongGroupedBySubject"
         :selected-year="selectedYear"
-        :selected-question-id="selectedQuestionId"
+        :selected-question-uid="selectedQuestionUid"
         @select="selectWrongQuestionItem"
-        @toggle-wrong="({ year, id }) => toggleWrongCollectionByYear(year, id)"
+        @toggle-wrong="toggleWrongCollectionByYear"
       />
 
       <QuestionList
         v-else
         :questions="questionList"
         :active-status-filter="activeFilter"
-        :filter-mode="filterMode"
-        :selected-question-id="selectedQuestionId"
+        :selected-question-uid="selectedQuestionUid"
+        :selected-year="selectedYear"
+        :request-state="currentYearRequestState"
+        :request-error-text="currentYearErrorText"
         :empty-text="questionEmptyText"
         :is-logged-in="isLoggedIn"
         @select="selectQuestionById"
         @toggle-wrong="toggleWrongCollection"
         @require-login="openLoginDialog"
+        @retry-load="retryCurrentYear"
       />
     </main>
 
@@ -384,7 +427,8 @@ function syncSpecialDrawerEntries(entries) {
       :question="selectedQuestion"
       :is-open="Boolean(selectedQuestion)"
       :mode="questionMode"
-      :current-id="selectedQuestionId"
+      :current-id="selectedQuestion?.id || null"
+      :current-question-uid="selectedQuestionUid"
       :current-year="selectedYear"
       :current-user-name="userName"
       :current-user-avatar="userAvatar"
@@ -394,14 +438,14 @@ function syncSpecialDrawerEntries(entries) {
       :show-analysis="currentShowAnalysis"
       :selected-tag="selectedTag"
       :is-logged-in="isLoggedIn"
-      :is-wrong-collected="selectedQuestion ? Boolean(wrongCollection[questionKey(selectedQuestion.id)]?.collected) : false"
+      :is-wrong-collected="selectedQuestion ? Boolean(wrongCollection[questionKey(selectedQuestion)]?.collected) : false"
       @close="closeDrawer"
       @navigate-id="navigateQuestionById"
       @select-option="onSelectOption"
       @submit-answer="submitAnswer"
       @toggle-analysis="toggleAnalysis"
       @apply-tag="applyTag"
-      @toggle-wrong="selectedQuestion && toggleWrongCollection(selectedQuestion.id)"
+      @toggle-wrong="selectedQuestion && toggleWrongCollection(selectedQuestion)"
       @require-login="openLoginDialog"
     />
 

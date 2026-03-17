@@ -53,7 +53,7 @@ function handleApplyTag(tag) {
         v-if="question"
         class="collect-star"
         :class="{ active: isWrongCollected, pop: starPop, locked: !isLoggedIn }"
-        :title="isLoggedIn ? (isWrongCollected ? '取消错题收录' : '收录到错题多刷') : '登录后可管理错题多刷'"
+        :title="isLoggedIn ? (isWrongCollected ? '取消错题收录' : '收录到错题本') : '登录后可管理错题本'"
         @click="handleToggleWrong"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
