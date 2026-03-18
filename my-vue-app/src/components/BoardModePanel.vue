@@ -39,7 +39,8 @@ function updateSelectedYear(nextYear) {
 }
 
 function updatePracticeMode(nextMode) {
-  emit('update:practiceMode', nextMode === 'special' ? 'special' : 'year')
+  const normalizedMode = nextMode === 'special' || nextMode === 'mockExam' ? nextMode : 'year'
+  emit('update:practiceMode', normalizedMode)
 }
 
 function retryYears() {
@@ -69,6 +70,15 @@ function retryYears() {
         >
           专项刷题
         </button>
+        <button
+          type="button"
+          :class="{ active: practiceMode === 'mockExam' }"
+          role="tab"
+          :aria-selected="practiceMode === 'mockExam'"
+          @click="updatePracticeMode('mockExam')"
+        >
+          模拟考试
+        </button>
       </div>
 
       <section v-if="practiceMode === 'year'" class="year-panel">
@@ -95,8 +105,12 @@ function retryYears() {
         </template>
       </section>
 
-      <section v-else class="knowledge-tip">
+      <section v-else-if="practiceMode === 'special'" class="knowledge-tip">
         <p>专项刷题：学科选择、知识点目录与题目矩阵联动。</p>
+      </section>
+
+      <section v-else class="knowledge-tip">
+        <p>模拟考试：按年份整卷限时作答，支持恢复进度、自动保存和交卷后查看报告。</p>
       </section>
     </section>
 

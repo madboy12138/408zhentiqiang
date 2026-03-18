@@ -29,6 +29,25 @@ async function parsePayload(response) {
   }
 }
 
+function resolveErrorMessage(payload, fallback) {
+  const detail = payload?.detail
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail
+  }
+  if (detail && typeof detail === 'object') {
+    if (typeof detail.message === 'string' && detail.message.trim()) {
+      return detail.message
+    }
+    if (typeof detail.detail === 'string' && detail.detail.trim()) {
+      return detail.detail
+    }
+  }
+  if (typeof payload?.message === 'string' && payload.message.trim()) {
+    return payload.message
+  }
+  return fallback
+}
+
 export async function requestJson(path, options = {}) {
   const {
     method = 'GET',
@@ -51,8 +70,10 @@ export async function requestJson(path, options = {}) {
 
   const payload = await parsePayload(response)
   if (!response.ok) {
-    const error = new Error(payload?.detail || payload?.message || defaultErrorMessage)
+    const error = new Error(resolveErrorMessage(payload, defaultErrorMessage))
     error.status = response.status
+    error.payload = payload
+    error.detail = payload?.detail
     throw error
   }
 
