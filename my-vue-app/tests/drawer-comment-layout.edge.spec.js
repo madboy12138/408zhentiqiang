@@ -5,6 +5,12 @@ const seed = Date.now()
 const account = `drawer_layout_${seed}`
 const password = `Pw${seed}!`
 const nickname = `布局测试员${seed}`
+const SUBJECT_LABEL_MAP = {
+  ds: '数据结构',
+  co: '计算机组成原理',
+  os: '操作系统',
+  cn: '计算机网络'
+}
 
 async function fetchJson(request, url, options = {}) {
   const response = await request.fetch(url, options)
@@ -31,22 +37,21 @@ async function getChoiceQuestionFixture(request) {
   }
 }
 
-function questionButton(page, questionId) {
-  return page.locator('.objective-grid .q-main').filter({ hasText: new RegExp(`^${questionId}$`) }).first()
-}
+async function ensurePracticeMatrix(page, subject) {
+  const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+  await practiceButton.click()
+  await expect(practiceButton).toHaveClass(/active/)
 
-async function ensureYearSelected(page, year) {
-  const targetTab = page.getByRole('tab', { name: String(year) })
-  if (await targetTab.count()) {
-    await targetTab.click()
+  const subjectLabel = SUBJECT_LABEL_MAP[subject]
+  if (subjectLabel) {
+    await page.locator('.subject-switcher').getByRole('button', { name: subjectLabel, exact: true }).click()
   }
 }
 
-async function openQuestion(page, year, questionId) {
+async function openQuestion(page, year, questionId, subject) {
   await page.goto('/')
-  await page.locator('.objective-grid .q-main').first().waitFor()
-  await ensureYearSelected(page, year)
-  await questionButton(page, questionId).click()
+  await ensurePracticeMatrix(page, subject)
+  await page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first().click()
   await expect(page.locator('.drawer.open')).toBeVisible()
 }
 
@@ -95,11 +100,11 @@ test.describe.serial('题目抽屉评论布局 Edge 测试', () => {
     const selectedOption = optionKeys.find(Boolean) || ''
     expect(selectedOption).not.toBe('')
 
-    await openQuestion(page, year, question.questionId)
+    await openQuestion(page, year, question.questionId, question.subject)
     await registerAccount(page)
 
     await closeDrawer(page)
-    await openQuestion(page, year, question.questionId)
+    await openQuestion(page, year, question.questionId, question.subject)
 
     await page
       .locator('.option-btn', {

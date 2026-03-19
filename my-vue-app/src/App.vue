@@ -2,25 +2,22 @@
 // 引入Vue 组合式 API 常用工具
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 // 引入子组件
-import QuestionList from './components/QuestionList.vue'
 import QuestionDrawer from './components/QuestionDrawer.vue'
 import AppTopBar from './components/AppTopBar.vue'
-import BoardModePanel from './components/BoardModePanel.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import ForgotPasswordDialog from './components/ForgotPasswordDialog.vue'
 import AvatarDialog from './components/AvatarDialog.vue'
-import StickyStatsBar from './components/StickyStatsBar.vue'
 import LearningStatsPanel from './components/LearningStatsPanel.vue'
 // 引入 API 请求函数，这是和后端交互的函数
 import { fetchQuestionYears } from './services/questionApi'
 import { fetchOverviewStats } from './services/statsApi'
+import { fetchExamYearlyStats } from './services/examApi'
 
 import { useAuth } from './composables/useAuth'
 import { useBoardActions } from './composables/useBoardActions'
 import { useBoardUiState } from './composables/useBoardUiState'
 import { usePracticeSession } from './composables/usePracticeSession'
 import { useQuestionBoardData } from './composables/useQuestionBoardData'
-import { useStickySentinel } from './composables/useStickySentinel'
 import { useWrongCollection } from './composables/useWrongCollection'
 import { buildQuestionNavEntry, getQuestionKey } from './utils/questionIdentity'
 import { subscribeQuestionBankUpdates } from './utils/questionBankSync'
@@ -36,16 +33,11 @@ const {
   selectedQuestionUid,
   selectedTag,
   viewMode,
-  activeFilter,
   selectQuestion,
   selectQuestionFromAny,
   closeDrawer,
-  changeStatsFilter,
   selectWrongQuestion
 } = useBoardUiState(2026)
-const lastPracticeMode = ref(viewMode.value === 'special' || viewMode.value === 'mockExam' ? viewMode.value : 'year')
-
-const { isStatsStuck, stickySentinel } = useStickySentinel()
 
 // 认证相关状态和弹窗动作集中放在 useAuth，App.vue 只做总装配。
 const {
@@ -87,11 +79,11 @@ const {
 } = useAuth()
 
 const years = ref([])
-const yearsLoading = ref(false)
-const yearsError = ref('')
 const questionMode = ref('review')
 const userStats = ref(null)
 const userStatsLoading = ref(false)
+const examStats = ref(null)
+const examStatsLoading = ref(false)
 const specialDrawerEntries = ref([])
 let userStatsRefreshTimer = 0
 let unsubscribeQuestionBankUpdates = () => {}
@@ -139,15 +131,10 @@ const {
 // 题库数据层负责远程拉题、按年份缓存、派生当前列表与抽屉导航数据。
 const {
   selectedQuestion,
-  questionList,
   allQuestionsWithState,
   wrongGroupedBySubject,
-  questionEmptyText,
   specialEmptyText,
   drawerIdList,
-  currentYearRequestState,
-  currentYearErrorText,
-  retryCurrentYear,
   refreshAffectedYears
 } = useQuestionBoardData({
   years,
@@ -193,17 +180,16 @@ const currentSubmissionMeta = computed(() => {
   return submissionMetaFor(selectedQuestion.value)
 })
 
-const workspaceMode = computed(() => (viewMode.value === 'wrong' ? 'wrongBook' : 'practice'))
-const practiceMode = computed(() => {
-  if (viewMode.value === 'special') return 'special'
+const workspaceMode = computed(() => {
+  if (viewMode.value === 'wrong') return 'wrongBook'
   if (viewMode.value === 'mockExam') return 'mockExam'
-  return 'year'
+  return 'practice'
 })
 
 // 抽屉上一题/下一题的导航来源会随上下文切换：
-// 年份刷题走当前年份题序，专项刷题走当前筛选结果，错题本走错题列表。
+// 题库工作区走专项筛选结果，错题本走错题列表。
 const currentDrawerNavList = computed(() => {
-  if (workspaceMode.value === 'practice' && practiceMode.value === 'special') {
+  if (workspaceMode.value === 'practice') {
     return specialDrawerEntries.value
   }
   return drawerIdList.value
@@ -211,7 +197,6 @@ const currentDrawerNavList = computed(() => {
 
 // 把题目交互动作收口，组件层只发事件，不直接碰复杂业务状态。
 const {
-  selectQuestionById,
   navigateQuestionById,
   selectQuestionFromPayload,
   selectWrongQuestionItem,
@@ -244,8 +229,8 @@ const {
 })
 
 function handleWorkspaceModeChange(mode) {
-  // 错题本必须登录后才能进入；从错题本返回时尽量回到上次使用的练题模式。
-  if (mode === 'wrongBook' && !isLoggedIn.value) {
+  // 整卷模拟和错题本都需要登录；题库暂时直接落到专项视图。
+  if ((mode === 'wrongBook' || mode === 'mockExam') && !isLoggedIn.value) {
     openLoginDialog()
     return
   }
@@ -253,24 +238,12 @@ function handleWorkspaceModeChange(mode) {
     viewMode.value = 'wrong'
     return
   }
-  if (lastPracticeMode.value === 'mockExam' && !isLoggedIn.value) {
-    viewMode.value = 'year'
-    return
-  }
-  viewMode.value = lastPracticeMode.value === 'special' || lastPracticeMode.value === 'mockExam' ? lastPracticeMode.value : 'year'
-}
-
-function handlePracticeModeChange(mode) {
-  const normalizedMode = mode === 'special' || mode === 'mockExam' ? mode : 'year'
-  if (normalizedMode === 'mockExam' && !isLoggedIn.value) {
-    openLoginDialog()
-    return
-  }
-  lastPracticeMode.value = normalizedMode
-  viewMode.value = normalizedMode
-  if (normalizedMode === 'mockExam') {
+  if (mode === 'mockExam') {
+    viewMode.value = 'mockExam'
     closeDrawer()
+    return
   }
+  viewMode.value = 'special'
 }
 
 function findAdjacentWrongBookTarget(question) {
@@ -307,9 +280,7 @@ async function handleDrawerWrongToggle() {
 }
 
 async function initQuestionYears() {
-  // 年份目录是学习端第一层入口；先拿到年份，再由 useQuestionBoardData 按需加载题目。
-  yearsLoading.value = true
-  yearsError.value = ''
+  // 题库和整卷模拟都依赖年份目录，先拉取可用年份，再交给数据层按年缓存题目。
   try {
     const remoteYears = await fetchQuestionYears()
     years.value = remoteYears
@@ -320,9 +291,6 @@ async function initQuestionYears() {
     if (!years.value.length) {
       years.value = []
     }
-    yearsError.value = error?.message || '获取年份失败，请稍后重试'
-  } finally {
-    yearsLoading.value = false
   }
 }
 
@@ -341,6 +309,23 @@ async function syncUserStats() {
     userStats.value = null
   } finally {
     userStatsLoading.value = false
+  }
+}
+
+async function syncExamStats() {
+  if (!isLoggedIn.value) {
+    examStats.value = null
+    examStatsLoading.value = false
+    return
+  }
+
+  examStatsLoading.value = true
+  try {
+    examStats.value = await fetchExamYearlyStats()
+  } catch {
+    examStats.value = null
+  } finally {
+    examStatsLoading.value = false
   }
 }
 
@@ -371,16 +356,6 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => viewMode.value,
-  (mode) => {
-    if (mode === 'year' || mode === 'special' || mode === 'mockExam') {
-      lastPracticeMode.value = mode
-    }
-  },
-  { immediate: true }
-)
-
-watch(
   () => isLoggedIn.value,
   (loggedIn) => {
     if (loggedIn) {
@@ -388,18 +363,29 @@ watch(
       syncQuestionStatusFromServer()
       syncWrongCollectionFromServer()
       syncUserStats()
+      syncExamStats()
       return
     }
     // 退出登录时回收用户专属状态；如果当前停留在错题本，退回普通练题页。
     if (viewMode.value === 'wrong' || viewMode.value === 'mockExam') {
-      viewMode.value = 'year'
+      viewMode.value = 'special'
     }
     window.clearTimeout(userStatsRefreshTimer)
     resetQuestionStatus()
     resetWrongCollection()
     userStats.value = null
+    examStats.value = null
   },
   { immediate: true }
+)
+
+watch(
+  () => avatarDialogOpen.value,
+  (isOpen) => {
+    if (isOpen && isLoggedIn.value) {
+      syncExamStats()
+    }
+  }
 )
 
 watch(
@@ -453,19 +439,6 @@ function syncSpecialDrawerEntries(entries) {
     />
 
     <main class="main">
-      <!-- 顶部模式栏统一承载“刷题/错题本”和“年份/专项”两层切换。 -->
-      <BoardModePanel
-        :workspace-mode="workspaceMode"
-        :practice-mode="practiceMode"
-        :years="years"
-        :selected-year="selectedYear"
-        :years-loading="yearsLoading"
-        :years-error-text="yearsError"
-        @update:selected-year="(nextYear) => (selectedYear = nextYear)"
-        @update:practice-mode="handlePracticeModeChange"
-        @retry-years="initQuestionYears"
-      />
-
       <!-- 累计学习概览只在错题本工作区展示，作为复盘页的顶部摘要。 -->
       <LearningStatsPanel
         v-if="isLoggedIn && workspaceMode === 'wrongBook'"
@@ -473,24 +446,9 @@ function syncSpecialDrawerEntries(entries) {
         :stats="userStats"
       />
 
-      <div ref="stickySentinel" class="sticky-sentinel" aria-hidden="true"></div>
-
-      <!-- 年份刷题模式下显示吸顶统计栏，专项刷题和错题本不复用这套布局。 -->
-      <StickyStatsBar
-        v-if="workspaceMode === 'practice' && practiceMode === 'year'"
-        :year="selectedYear"
-        :questions="questionList"
-        :active-filter="activeFilter"
-        :request-state="currentYearRequestState"
-        :error-text="currentYearErrorText"
-        :stuck="isStatsStuck"
-        @change-filter="changeStatsFilter"
-        @retry-load="retryCurrentYear"
-      />
-
-      <!-- 专项刷题和错题本是两套独立主视图，普通年份刷题则回落到 QuestionList。 -->
+      <!-- 题库、整卷模拟和错题本是三套主视图；题库暂时直接落到专项视图。 -->
       <SpecialPracticeView
-        v-if="workspaceMode === 'practice' && practiceMode === 'special'"
+        v-if="workspaceMode === 'practice'"
         :subject-config="subjectConfig"
         :questions="allQuestionsWithState"
         :selected-question-uid="selectedQuestionUid"
@@ -501,7 +459,7 @@ function syncSpecialDrawerEntries(entries) {
       />
 
       <MockExamView
-        v-else-if="workspaceMode === 'practice' && practiceMode === 'mockExam'"
+        v-else-if="workspaceMode === 'mockExam'"
         :years="years"
         :selected-year="selectedYear"
         :is-logged-in="isLoggedIn"
@@ -517,22 +475,6 @@ function syncSpecialDrawerEntries(entries) {
         @select="selectWrongQuestionItem"
         @toggle-wrong="toggleWrongCollectionByYear"
       />
-
-      <QuestionList
-        v-else
-        :questions="questionList"
-        :active-status-filter="activeFilter"
-        :selected-question-uid="selectedQuestionUid"
-        :selected-year="selectedYear"
-        :request-state="currentYearRequestState"
-        :request-error-text="currentYearErrorText"
-        :empty-text="questionEmptyText"
-        :is-logged-in="isLoggedIn"
-        @select="selectQuestionById"
-        @toggle-wrong="toggleWrongCollection"
-        @require-login="openLoginDialog"
-        @retry-load="retryCurrentYear"
-      />
     </main>
 
     <footer class="footer">
@@ -542,7 +484,7 @@ function syncSpecialDrawerEntries(entries) {
     <!-- 抽屉复用同一套组件承载“查看题目 / 作答 / 解析 / 讨论 / 上下题导航”。 -->
     <QuestionDrawer
       :question="selectedQuestion"
-      :is-open="practiceMode !== 'mockExam' && Boolean(selectedQuestion)"
+      :is-open="workspaceMode === 'practice' && Boolean(selectedQuestion)"
       :mode="questionMode"
       :current-id="selectedQuestion?.id || null"
       :current-question-uid="selectedQuestionUid"
@@ -600,6 +542,8 @@ function syncSpecialDrawerEntries(entries) {
       :current-avatar-value="userAvatarValue"
       :stats="userStats"
       :stats-loading="userStatsLoading"
+      :exam-stats="examStats"
+      :exam-stats-loading="examStatsLoading"
       :loading="avatarSaving"
       :upload-loading="avatarUploading"
       :error-text="avatarError"

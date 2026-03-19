@@ -1,0 +1,24 @@
+{
+  "viewport": {
+    "width": 430,
+    "height": 932
+  },
+  "list": {
+    "width": 390,
+    "height": 5722
+  },
+  "workspace": {
+    "width": 390,
+    "height": 1255
+  },
+  "scroll": {
+    "clientHeight": 997,
+    "scrollHeight": 997
+  },
+  "actions": {
+    "height": 122
+  },
+  "summary": {
+    "height": 403
+  }
+}

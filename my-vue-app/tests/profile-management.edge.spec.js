@@ -31,12 +31,12 @@ test.describe.serial('个人资料 Edge 测试', () => {
     expect(wrongOption).not.toBe('')
 
     try {
-      await openChoiceQuestion(page, year, question.questionId)
+      await openChoiceQuestion(page, year, question.questionId, question.subject)
       await page.getByRole('button', { name: '立即登录' }).click()
       await registerAccount(page, credentials)
 
       await closeDrawer(page)
-      await openChoiceQuestion(page, year, question.questionId)
+      await openChoiceQuestion(page, year, question.questionId, question.subject)
       await optionButton(page, wrongOption).click()
       await page.getByRole('button', { name: '提交答案' }).click()
       await closeDrawer(page)

@@ -8,11 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question, User
+from app.models import ExamReviewItem, ExamSession, ExamSessionAnswer, ExamSessionItem, Question, User
+from app.services.exam_stats import build_exam_stats_payload, build_session_metric_map, calculate_used_minutes
 
 router = APIRouter()
 
 ALLOWED_EXAM_MODES = {"year_full"}
+ALLOWED_REVIEW_STATUSES = {"pending", "understood", "weak"}
 SUBJECT_LABELS = {
     "ds": "数据结构",
     "co": "计算机组成原理",
@@ -33,6 +35,10 @@ class SaveExamAnswerPayload(BaseModel):
     isMarked: bool = Field(default=False)
 
 
+class UpdateExamReviewPayload(BaseModel):
+    reviewStatus: str = Field(default="pending")
+
+
 def now_utc() -> datetime:
     return datetime.now(UTC)
 
@@ -45,7 +51,21 @@ def as_utc(dt: datetime | None) -> datetime | None:
     return dt.astimezone(UTC)
 
 
-def serialize_exam_session(session: ExamSession) -> dict:
+def serialize_exam_session(
+    session: ExamSession,
+    *,
+    used_minutes: int | None = None,
+    subjective_answered_count: int | None = None,
+    subjective_total_count: int | None = None,
+) -> dict:
+    resolved_used_minutes = used_minutes
+    if resolved_used_minutes is None:
+        finished_at = session.submitted_at if session.status != "in_progress" else now_utc()
+        resolved_used_minutes = calculate_used_minutes(
+            session.started_at,
+            finished_at,
+            session.duration_minutes if session.status == "expired" else 0,
+        )
     return {
         "id": session.id,
         "mode": session.mode,
@@ -57,6 +77,9 @@ def serialize_exam_session(session: ExamSession) -> dict:
         "submittedAt": as_utc(session.submitted_at),
         "objectiveScore": session.objective_score,
         "objectiveTotalScore": session.objective_total_score,
+        "usedMinutes": int(resolved_used_minutes or 0),
+        "subjectiveAnsweredCount": int(subjective_answered_count or 0),
+        "subjectiveTotalCount": int(subjective_total_count or 0),
     }
 
 
@@ -109,6 +132,43 @@ def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
     }
 
 
+def serialize_exam_review_item(review_item: ExamReviewItem | None, question: Question, answer: ExamSessionAnswer | None) -> dict:
+    normalized_selected_option = answer.selected_option if answer else ""
+    normalized_review_status = review_item.review_status if review_item else "pending"
+    normalized_subjective_answer = answer.subjective_answer if answer else ""
+    reference_answer = str(question.answer or "").strip()
+    if not reference_answer and isinstance(question.sub_questions, list):
+        reference_bits = []
+        for index, sub_question in enumerate(question.sub_questions, start=1):
+            if not isinstance(sub_question, dict):
+                continue
+            sub_answer = str(sub_question.get("answer") or "").strip()
+            if not sub_answer:
+                continue
+            label = sub_question.get("id") or index
+            reference_bits.append(f"{label}. {sub_answer}")
+        reference_answer = "\n".join(reference_bits).strip()
+    return {
+        "questionUid": question.question_uid,
+        "year": question.year,
+        "questionId": question.question_id,
+        "subject": question.subject,
+        "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+        "title": question.title,
+        "type": question.type,
+        "stem": question.stem,
+        "analysis": question.analysis,
+        "options": question.options,
+        "correctAnswer": question.answer,
+        "selectedOption": normalized_selected_option,
+        "subjectiveAnswer": normalized_subjective_answer,
+        "referenceAnswer": reference_answer,
+        "subQuestions": question.sub_questions,
+        "reviewStatus": normalized_review_status,
+        "reviewedAt": as_utc(review_item.reviewed_at) if review_item else None,
+    }
+
+
 def resolve_session_or_404(db: Session, session_id: int, user: User) -> ExamSession:
     session = db.scalar(select(ExamSession).where(ExamSession.id == session_id, ExamSession.user_id == user.id))
     if not session:
@@ -132,6 +192,50 @@ def resolve_session_item_or_404(db: Session, session: ExamSession, question_uid:
         raise HTTPException(status_code=404, detail="题目不存在")
 
     return item, question
+
+
+def get_reviewable_exam_items(
+    db: Session,
+    session: ExamSession,
+) -> tuple[list[dict], dict]:
+    items = db.scalars(
+        select(ExamSessionItem).where(ExamSessionItem.session_id == session.id).order_by(ExamSessionItem.order_no.asc())
+    ).all()
+    answers = db.scalars(select(ExamSessionAnswer).where(ExamSessionAnswer.session_id == session.id)).all()
+    review_items = db.scalars(select(ExamReviewItem).where(ExamReviewItem.session_id == session.id)).all()
+    questions = db.scalars(
+        select(Question).where(Question.question_uid.in_([item.question_uid for item in items]))
+    ).all()
+
+    answer_map = {answer.question_uid: answer for answer in answers}
+    review_item_map = {review_item.question_uid: review_item for review_item in review_items}
+    question_map = {question.question_uid: question for question in questions}
+
+    payload_items: list[dict] = []
+    for item in items:
+        question = question_map.get(item.question_uid)
+        if not question:
+            continue
+
+        answer = answer_map.get(item.question_uid)
+        if question.type == "choice":
+            if answer and answer.is_correct:
+                continue
+        else:
+            pass
+
+        payload_items.append(
+            serialize_exam_review_item(review_item_map.get(item.question_uid), question, answer)
+        )
+
+    summary = {
+        "totalReviewItems": len(payload_items),
+        "understoodCount": sum(1 for item in payload_items if item["reviewStatus"] == "understood"),
+        "weakCount": sum(1 for item in payload_items if item["reviewStatus"] == "weak"),
+        "pendingCount": sum(1 for item in payload_items if item["reviewStatus"] == "pending"),
+    }
+
+    return payload_items, summary
 
 
 def normalize_choice_option_keys(question: Question) -> set[str]:
@@ -401,6 +505,7 @@ def get_exam_session_result(
         lambda: {"subject": "", "label": "", "correct": 0, "submitted": 0, "total": 0}
     )
     wrong_items: list[dict] = []
+    subjective_items: list[dict] = []
     subjective_pending_count = 0
     objective_count = 0
     correct_count = 0
@@ -439,10 +544,21 @@ def get_exam_session_result(
         if answer and answer.subjective_answer:
             bucket["submitted"] += 1
         subjective_pending_count += 1
+        subjective_items.append(
+            {
+                "questionUid": item.question_uid,
+                "year": item.year,
+                "questionId": item.question_id,
+                "subject": question.subject,
+                "title": question.title,
+                "subjectiveAnswer": answer.subjective_answer if answer else "",
+            }
+        )
 
     summary = {
         "objectiveAccuracy": round((correct_count / objective_count) * 100, 1) if objective_count else 0,
         "subjectivePendingCount": subjective_pending_count,
+        "reviewableCount": len(wrong_items) + len(subjective_items),
     }
 
     return {
@@ -450,6 +566,72 @@ def get_exam_session_result(
         "summary": summary,
         "subjects": list(subject_summary.values()),
         "wrongItems": wrong_items,
+        "subjectiveItems": subjective_items,
+    }
+
+
+@router.get("/sessions/{session_id}/review")
+def get_exam_session_review(
+    session_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    session = resolve_session_or_404(db, session_id, user)
+    if session.status == "in_progress":
+        raise HTTPException(status_code=409, detail="考试尚未交卷，暂不能复盘")
+
+    items, summary = get_reviewable_exam_items(db, session)
+    return {
+        "session": serialize_exam_session(session),
+        "summary": summary,
+        "items": items,
+    }
+
+
+@router.put("/sessions/{session_id}/review/{question_uid}")
+def update_exam_review_item(
+    session_id: int,
+    question_uid: str,
+    payload: UpdateExamReviewPayload,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    session = resolve_session_or_404(db, session_id, user)
+    if session.status == "in_progress":
+        raise HTTPException(status_code=409, detail="考试尚未交卷，暂不能更新复盘状态")
+
+    review_status = str(payload.reviewStatus or "").strip() or "pending"
+    if review_status not in ALLOWED_REVIEW_STATUSES:
+        raise HTTPException(status_code=400, detail="复盘状态无效")
+
+    items, _summary = get_reviewable_exam_items(db, session)
+    target_item = next((item for item in items if item["questionUid"] == question_uid), None)
+    if not target_item:
+        raise HTTPException(status_code=404, detail="复盘题目不存在")
+
+    review_item = db.scalar(
+        select(ExamReviewItem).where(
+            ExamReviewItem.session_id == session.id,
+            ExamReviewItem.question_uid == question_uid,
+        )
+    )
+    if not review_item:
+        review_item = ExamReviewItem(session_id=session.id, question_uid=question_uid)
+
+    review_item.review_status = review_status
+    review_item.reviewed_at = now_utc() if review_status != "pending" else None
+    db.add(review_item)
+    db.commit()
+
+    items, summary = get_reviewable_exam_items(db, session)
+    updated_item = next((item for item in items if item["questionUid"] == question_uid), None)
+    if not updated_item:
+        raise HTTPException(status_code=404, detail="复盘题目不存在")
+
+    return {
+        "message": "ok",
+        "item": updated_item,
+        "summary": summary,
     }
 
 
@@ -461,4 +643,23 @@ def list_exam_history(
     sessions = db.scalars(
         select(ExamSession).where(ExamSession.user_id == user.id).order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
     ).all()
-    return {"items": [serialize_exam_session(session) for session in sessions]}
+    metric_map = build_session_metric_map(db, sessions)
+    return {
+        "items": [
+            serialize_exam_session(
+                session,
+                used_minutes=None if session.status == "in_progress" else metric_map.get(session.id, {}).get("usedMinutes"),
+                subjective_answered_count=metric_map.get(session.id, {}).get("subjectiveAnsweredCount"),
+                subjective_total_count=metric_map.get(session.id, {}).get("subjectiveTotalCount"),
+            )
+            for session in sessions
+        ]
+    }
+
+
+@router.get("/stats/yearly")
+def get_exam_yearly_stats(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    return build_exam_stats_payload(db, user.id)

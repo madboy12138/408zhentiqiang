@@ -11,7 +11,7 @@ import {
 test.describe.serial('Edge 模拟考试', () => {
   test('游客点击模拟考试会触发登录', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('tab', { name: '模拟考试' }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
     await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
   })
 
@@ -23,14 +23,14 @@ test.describe.serial('Edge 模拟考试', () => {
     await page.getByRole('button', { name: '登录' }).click()
     await registerAccount(page, credentials)
 
-    await page.getByRole('tab', { name: '模拟考试' }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
 
     const targetYearChip = page.locator('.year-chip', { hasText: String(year) }).first()
     await expect(targetYearChip).toBeVisible()
     await targetYearChip.click()
 
-    await page.getByRole('button', { name: new RegExp(`开始 ${year} 年模拟`) }).click()
+    await page.getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
 
     await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
@@ -43,6 +43,10 @@ test.describe.serial('Edge 模拟考试', () => {
     const targetOption = page.locator('.exam-option-btn').nth(optionIndex)
     await targetOption.click()
     await expect(page.locator('.meta-chip.save')).toContainText('已自动保存')
+    const answeredCard = page.getByRole('button', { name: new RegExp(`第 ${question.questionId} 题.*已作答`) })
+    await expect(answeredCard).toBeVisible()
+    await expect(answeredCard).toHaveClass(/answered/)
+    await expect(page.locator('.answer-card-legend')).toContainText('已作答')
 
     const token = await getAccessToken(page)
     expect(token).toBeTruthy()
@@ -57,7 +61,7 @@ test.describe.serial('Edge 模拟考试', () => {
       : null
     expect(savedAnswer?.selectedOption).toBe(String(question.answer || '').toUpperCase())
 
-    await page.getByRole('button', { name: '返回模拟考试首页' }).click()
+    await page.locator('.exam-shell').getByRole('button', { name: '返回模拟考试首页' }).click()
     await expect(page.getByText('继续考试')).toBeVisible()
 
     await page.getByRole('button', { name: '继续考试' }).click()
@@ -75,7 +79,8 @@ test.describe.serial('Edge 模拟考试', () => {
     const resultPayload = await fetchAuthedJson(request, token, `/api/v1/exams/sessions/${sessionId}/result`)
     expect(resultPayload?.session?.status).toBe('submitted')
 
-    await page.getByRole('button', { name: '返回模拟考试首页' }).click()
+    await page.locator('.result-actions').getByRole('button', { name: '返回模拟考试首页' }).click()
+    await page.getByRole('button', { name: '历史记录' }).click()
     await expect(page.locator('.history-item').first()).toContainText(String(year))
 
     const historyPayload = await fetchAuthedJson(request, token, '/api/v1/exams/history')

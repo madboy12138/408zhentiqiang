@@ -205,12 +205,18 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(result["session"]["objectiveScore"], 2)
         self.assertEqual(result["session"]["objectiveTotalScore"], 4)
         self.assertEqual(result["summary"]["subjectivePendingCount"], 1)
+        self.assertEqual(result["summary"]["reviewableCount"], 2)
         self.assertEqual(len(result["wrongItems"]), 1)
         self.assertEqual(result["wrongItems"][0]["questionUid"], "q_exam_choice_2")
+        self.assertEqual(len(result["subjectiveItems"]), 1)
+        self.assertEqual(result["subjectiveItems"][0]["questionUid"], "q_exam_subjective_41")
 
         history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
         self.assertEqual(history_response.status_code, 200)
         self.assertEqual(len(history_response.json()["items"]), 1)
+        self.assertGreaterEqual(history_response.json()["items"][0]["usedMinutes"], 0)
+        self.assertEqual(history_response.json()["items"][0]["subjectiveAnsweredCount"], 1)
+        self.assertEqual(history_response.json()["items"][0]["subjectiveTotalCount"], 1)
 
 
 if __name__ == "__main__":

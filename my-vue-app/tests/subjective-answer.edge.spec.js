@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
+const SUBJECT_LABEL_MAP = {
+  ds: '数据结构',
+  co: '计算机组成原理',
+  os: '操作系统',
+  cn: '计算机网络'
+}
 
 function createCredentials() {
   const seed = `${Date.now()}${Math.floor(Math.random() * 1000)}`
@@ -47,19 +53,23 @@ async function getSubjectiveFixture(request) {
   throw new Error('未找到可用的主观题测试数据')
 }
 
-async function ensureYearSelected(page, year) {
-  const yearTab = page.getByRole('tab', { name: String(year) })
-  if (await yearTab.count()) {
-    await yearTab.click()
+async function ensurePracticeMatrix(page, subject) {
+  const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+  await practiceButton.click()
+  await expect(practiceButton).toHaveClass(/active/)
+
+  const subjectLabel = SUBJECT_LABEL_MAP[subject]
+  if (subjectLabel) {
+    await page.locator('.subject-switcher').getByRole('button', { name: subjectLabel, exact: true }).click()
   }
 }
 
-async function openSubjectiveQuestion(page, year, questionId) {
+async function openSubjectiveQuestion(page, year, questionId, subject) {
   await page.goto('/')
-  await ensureYearSelected(page, year)
-  const questionRow = page.locator('.essay-item', { hasText: `第 ${questionId} 题` }).first()
-  await questionRow.waitFor()
-  await questionRow.click()
+  await ensurePracticeMatrix(page, subject)
+  const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
+  await questionButton.waitFor()
+  await questionButton.click()
   await expect(page.locator('.drawer.open')).toBeVisible()
 }
 
@@ -102,12 +112,12 @@ test.describe.serial('主观题作答 Edge 测试', () => {
     const { year, question } = await getSubjectiveFixture(request)
     const subjectiveAnswer = `1. 先列出关键步骤。\n2. 再给出结论 ${Date.now()}`
 
-    await openSubjectiveQuestion(page, year, question.questionId)
+    await openSubjectiveQuestion(page, year, question.questionId, question.subject)
     await page.getByRole('button', { name: '立即登录' }).click()
     await registerAccount(page, credentials)
 
     await closeDrawer(page)
-    await openSubjectiveQuestion(page, year, question.questionId)
+    await openSubjectiveQuestion(page, year, question.questionId, question.subject)
 
     const answerInput = page.locator('.essay-input')
     await answerInput.fill(subjectiveAnswer)
@@ -130,8 +140,8 @@ test.describe.serial('主观题作答 Edge 测试', () => {
       .toBe(subjectiveAnswer)
 
     await page.reload()
-    await ensureYearSelected(page, year)
-    await page.locator('.essay-item', { hasText: `第 ${question.questionId} 题` }).first().click()
+    await ensurePracticeMatrix(page, question.subject)
+    await page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${question.questionId}$`) }).first().click()
 
     await expect(page.locator('.drawer.open')).toBeVisible()
     await expect(page.locator('.subjective-latest-card')).toContainText(subjectiveAnswer)
@@ -144,17 +154,17 @@ test.describe.serial('主观题作答 Edge 测试', () => {
     const { year, question } = await getSubjectiveFixture(request)
     const draftAnswer = `草稿：先写思路，再补细节 ${Date.now()}`
 
-    await openSubjectiveQuestion(page, year, question.questionId)
+    await openSubjectiveQuestion(page, year, question.questionId, question.subject)
     await page.getByRole('button', { name: '立即登录' }).click()
     await registerAccount(page, credentials)
 
     await closeDrawer(page)
-    await openSubjectiveQuestion(page, year, question.questionId)
+    await openSubjectiveQuestion(page, year, question.questionId, question.subject)
 
     await page.locator('.essay-input').fill(draftAnswer)
     await page.reload()
-    await ensureYearSelected(page, year)
-    await page.locator('.essay-item', { hasText: `第 ${question.questionId} 题` }).first().click()
+    await ensurePracticeMatrix(page, question.subject)
+    await page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${question.questionId}$`) }).first().click()
 
     await expect(page.locator('.drawer.open')).toBeVisible()
     await expect(page.locator('.essay-input')).toHaveValue(draftAnswer)

@@ -9,7 +9,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['back'])
+const emit = defineEmits(['back', 'start-review'])
 
 const loading = ref(false)
 const errorText = ref('')
@@ -57,6 +57,18 @@ watch(
     </div>
 
     <template v-else-if="result?.session">
+      <section class="result-actions">
+        <button
+          v-if="result.summary.reviewableCount > 0"
+          type="button"
+          class="primary-btn"
+          @click="emit('start-review', result.session.id)"
+        >
+          开始考试复盘
+        </button>
+        <button type="button" class="secondary-btn" @click="emit('back')">返回模拟考试首页</button>
+      </section>
+
       <section class="result-summary-grid">
         <article class="summary-card primary">
           <small>客观题得分</small>
@@ -106,6 +118,25 @@ watch(
           </article>
         </div>
         <div v-else class="empty-tip">这场考试的客观题全部答对了，继续保持。</div>
+      </section>
+
+      <section class="result-section">
+        <div class="section-head">
+          <h3>主观题待复盘</h3>
+          <span>{{ result.subjectiveItems.length }} 道</span>
+        </div>
+        <div v-if="result.subjectiveItems.length" class="wrong-list">
+          <article v-for="item in result.subjectiveItems" :key="item.questionUid" class="wrong-item subjective-item">
+            <div>
+              <strong>{{ item.year }} 年第 {{ item.questionId }} 题</strong>
+              <p>{{ item.title || '主观题标题待补充' }}</p>
+            </div>
+            <div class="wrong-answer-meta subjective-meta">
+              <span>{{ item.subjectiveAnswer ? '已填写作答' : '未填写作答' }}</span>
+            </div>
+          </article>
+        </div>
+        <div v-else class="empty-tip">这场考试没有主观题需要额外复盘。</div>
       </section>
     </template>
   </section>
@@ -187,6 +218,33 @@ watch(
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.9rem;
+}
+
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.primary-btn,
+.secondary-btn {
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.56rem 0.92rem;
+}
+
+.primary-btn {
+  border: 1px solid #2563eb;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+}
+
+.secondary-btn {
+  border: 1px solid #dbe3ee;
+  background: #ffffff;
+  color: #334155;
 }
 
 .summary-card {
@@ -291,6 +349,14 @@ watch(
   color: #64748b;
   font-size: 0.78rem;
   text-align: right;
+}
+
+.subjective-item {
+  align-items: center;
+}
+
+.subjective-meta {
+  align-self: center;
 }
 
 @media (max-width: 800px) {

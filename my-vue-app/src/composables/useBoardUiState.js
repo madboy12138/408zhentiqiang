@@ -8,8 +8,7 @@ export function useBoardUiState(initialYear = 2026) {
   const selectedYear = ref(initialYear)
   const selectedQuestionUid = ref('')
   const selectedTag = ref('未做')
-  const viewMode = ref('year')
-  const activeFilter = ref('all')
+  const viewMode = ref('special')
   const skipNextYearReset = ref(false)
 
   watch(selectedYear, () => {
@@ -20,9 +19,6 @@ export function useBoardUiState(initialYear = 2026) {
 
     selectedQuestionUid.value = ''
     selectedTag.value = '未做'
-    if (viewMode.value === 'year') {
-      activeFilter.value = 'all'
-    }
   })
 
   function selectQuestion(question, resolveTagByQuestion) {
@@ -45,10 +41,6 @@ export function useBoardUiState(initialYear = 2026) {
     selectedQuestionUid.value = ''
   }
 
-  function changeStatsFilter(nextFilter) {
-    activeFilter.value = activeFilter.value === nextFilter ? 'all' : nextFilter
-  }
-
   function selectWrongQuestion(question, selectQuestionHandler) {
     skipNextYearReset.value = true
     selectedYear.value = question.year
@@ -60,11 +52,9 @@ export function useBoardUiState(initialYear = 2026) {
     selectedQuestionUid,
     selectedTag,
     viewMode,
-    activeFilter,
     selectQuestion,
     selectQuestionFromAny,
     closeDrawer,
-    changeStatsFilter,
     selectWrongQuestion
   }
 }

@@ -37,18 +37,18 @@ test.describe.serial('错题本累计学习概览 Edge 测试', () => {
     expect(wrongOption).not.toBe('')
 
     try {
-      await openChoiceQuestion(page, choiceYear, choiceQuestion.questionId)
+      await openChoiceQuestion(page, choiceYear, choiceQuestion.questionId, choiceQuestion.subject)
       await page.getByRole('button', { name: '立即登录' }).click()
       await registerAccount(page, credentials)
 
       await closeDrawer(page)
-      await openChoiceQuestion(page, choiceYear, choiceQuestion.questionId)
+      await openChoiceQuestion(page, choiceYear, choiceQuestion.questionId, choiceQuestion.subject)
       await optionButton(page, wrongOption).click()
       await page.getByRole('button', { name: '提交答案' }).click()
       await expect(page.locator('.collect-star')).toHaveClass(/active/)
 
       await closeDrawer(page)
-      await openSubjectiveQuestion(page, subjectiveYear, subjectiveQuestion.questionId)
+      await openSubjectiveQuestion(page, subjectiveYear, subjectiveQuestion.questionId, subjectiveQuestion.subject)
       await page.locator('.essay-input').fill(subjectiveAnswer)
       await page.getByRole('button', { name: '提交作答' }).click()
       await expect(page.locator('.subjective-latest-card')).toContainText(subjectiveAnswer)

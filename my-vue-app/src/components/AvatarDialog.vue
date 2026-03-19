@@ -30,6 +30,14 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  examStats: {
+    type: Object,
+    default: null
+  },
+  examStatsLoading: {
+    type: Boolean,
+    default: false
+  },
   loading: {
     type: Boolean,
     default: false
@@ -68,6 +76,7 @@ const fileInputRef = ref(null)
 const pendingUploadSync = ref(false)
 
 const overview = computed(() => props.stats?.overview || null)
+const examOverview = computed(() => props.examStats?.overall || null)
 const subjectItems = computed(() => {
   const items = Array.isArray(props.stats?.subjects) ? props.stats.subjects : []
   return items.filter((item) => Number(item?.totalQuestions || 0) > 0)
@@ -125,6 +134,47 @@ const summaryLine = computed(() => {
     parts.push('继续刷题后，这里会逐渐形成你的学习画像')
   }
   return `${parts.join('，')}。完整累计统计请到“错题本”页查看。`
+})
+const examHighlights = computed(() => [
+  {
+    label: '最近一次',
+    value: examOverview.value?.latestYear
+      ? `${Number(examOverview.value.latestObjectiveScore || 0)} / ${Number(examOverview.value.latestObjectiveTotalScore || 0)}`
+      : '--',
+    hint: examOverview.value?.latestYear ? `${Number(examOverview.value.latestYear)} 年整卷` : '还没有完整模考'
+  },
+  {
+    label: '全部均分',
+    value: examOverview.value?.endedSessionCount ? `${Number(examOverview.value.averageObjectiveScore || 0)}` : '--',
+    hint: examOverview.value?.endedSessionCount
+      ? `已结束试卷 ${Number(examOverview.value.endedSessionCount || 0)} 场`
+      : '完成首场后开始累计'
+  },
+  {
+    label: '平均耗时',
+    value: examOverview.value?.averageDurationMinutes ? formatMinutesCompact(examOverview.value.averageDurationMinutes) : '--',
+    hint: examOverview.value?.averageDurationMinutes ? formatMinutesLong(examOverview.value.averageDurationMinutes) : '暂无模考耗时'
+  },
+  {
+    label: '最佳成绩',
+    value: examOverview.value?.bestObjectiveTotalScore
+      ? `${Number(examOverview.value.bestObjectiveScore || 0)} / ${Number(examOverview.value.bestObjectiveTotalScore || 0)}`
+      : '--',
+    hint: examOverview.value?.bestYear ? `${Number(examOverview.value.bestYear)} 年最佳表现` : '完成首场后生成'
+  }
+])
+const examSummaryLine = computed(() => {
+  if (!examOverview.value?.endedSessionCount) {
+    return '模考整体水平会沉淀在这里，首页只保留开始、继续和年份决策。'
+  }
+  const trend = Number(examOverview.value.recentTrendDelta || 0)
+  if (trend >= 5) {
+    return `最近几场客观题正在回升，近阶段趋势 ${trend > 0 ? '+' : ''}${trend}。`
+  }
+  if (trend <= -5) {
+    return `最近几场客观题有回落，近阶段趋势 ${trend}，建议优先看模考页的推荐年份。`
+  }
+  return '当前模考整体比较稳定，建议继续按推荐年份补薄弱卷。'
 })
 const canSubmit = computed(() => {
   if (props.loading) return false
@@ -187,6 +237,21 @@ function formatPercent(value) {
   const normalized = Number(value || 0)
   if (!Number.isFinite(normalized)) return '0'
   return Number.isInteger(normalized) ? String(normalized) : normalized.toFixed(1)
+}
+
+function formatMinutesCompact(value) {
+  const minutes = Number(value || 0)
+  if (!minutes) return '--'
+  return `${Math.floor(minutes / 60)}:${String(Math.round(minutes % 60)).padStart(2, '0')}`
+}
+
+function formatMinutesLong(value) {
+  const minutes = Number(value || 0)
+  if (!minutes) return '暂无数据'
+  const hour = Math.floor(minutes / 60)
+  const minute = Math.round(minutes % 60)
+  if (!hour) return `${minute} 分钟`
+  return minute ? `${hour} 小时 ${minute} 分` : `${hour} 小时`
 }
 
 function pickRandomAvatar() {
@@ -303,6 +368,29 @@ function toggleDeleteSection() {
         <p class="stats-note">{{ summaryLine }}</p>
       </template>
       <div v-else class="stats-placeholder">还没有可展示的学习概览，先去做几道题吧。</div>
+    </section>
+
+    <section class="stats-panel exam-panel">
+      <div class="section-head">
+        <div>
+          <h4>模考概览</h4>
+          <p>整体水平统一放在这里，模拟考试首页只负责下一步行动。</p>
+        </div>
+      </div>
+
+      <div v-if="examStatsLoading" class="stats-placeholder">正在汇总你的模考整体表现...</div>
+      <template v-else-if="examOverview">
+        <div class="stats-grid exam-stats-grid">
+          <article v-for="item in examHighlights" :key="item.label" class="stats-card exam-card">
+            <span>{{ item.label }}</span>
+            <strong>{{ item.value }}</strong>
+            <p>{{ item.hint }}</p>
+          </article>
+        </div>
+
+        <p class="stats-note exam-note">{{ examSummaryLine }}</p>
+      </template>
+      <div v-else class="stats-placeholder">还没有模考整体水平数据，先去完成一场整卷模拟。</div>
     </section>
 
     <div class="danger-zone">
@@ -611,6 +699,24 @@ input:disabled {
   font-size: 0.88rem;
 }
 
+.exam-panel {
+  background:
+    radial-gradient(circle at top right, rgba(37, 99, 235, 0.08), transparent 30%),
+    rgba(255, 255, 255, 0.9);
+}
+
+.exam-stats-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.exam-card strong {
+  color: #1d4ed8;
+}
+
+.exam-note {
+  border-color: #bfdbfe;
+}
+
 .danger-zone {
   margin-top: 18px;
   padding-top: 14px;
@@ -669,7 +775,8 @@ input:disabled {
   }
 
   .form-grid,
-  .stats-grid {
+  .stats-grid,
+  .exam-stats-grid {
     grid-template-columns: 1fr;
   }
 }

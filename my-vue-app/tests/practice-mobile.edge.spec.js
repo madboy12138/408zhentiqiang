@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('刷题工作区移动端适配 Edge 测试', () => {
+test.describe('题库工作区移动端适配 Edge 测试', () => {
   test.use({
     viewport: {
       width: 390,
@@ -8,18 +8,16 @@ test.describe('刷题工作区移动端适配 Edge 测试', () => {
     }
   })
 
-  test('年份面板与专项刷题在手机宽度下保持可用', async ({ page }) => {
+  test('题库在手机宽度下会直接进入专项视图且保持可用', async ({ page }) => {
     await page.goto('/')
 
-    await expect(page.locator('.practice-panel')).toBeVisible()
+    await expect(page.locator('.special-layout')).toBeVisible()
 
-    const yearModeFitsViewport = await page.evaluate(() => {
+    const specialModeFitsViewport = await page.evaluate(() => {
       const doc = document.documentElement
       return doc.scrollWidth <= doc.clientWidth
     })
-    expect(yearModeFitsViewport).toBeTruthy()
-
-    await page.getByRole('tab', { name: '专项刷题' }).click()
+    expect(specialModeFitsViewport).toBeTruthy()
 
     await expect(page.locator('.special-layout')).toBeVisible()
     await expect(page.locator('.guide-panel')).toBeVisible()
@@ -48,10 +46,10 @@ test.describe('刷题工作区移动端适配 Edge 测试', () => {
     await page.mouse.click(maskBox.x + maskBox.width - 12, maskBox.y + 12)
     await expect(page.locator('.sidebar.mobile')).not.toHaveClass(/open/)
 
-    const specialModeFitsViewport = await page.evaluate(() => {
+    const endViewportFit = await page.evaluate(() => {
       const doc = document.documentElement
       return doc.scrollWidth <= doc.clientWidth
     })
-    expect(specialModeFitsViewport).toBeTruthy()
+    expect(endViewportFit).toBeTruthy()
   })
 })

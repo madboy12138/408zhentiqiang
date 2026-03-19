@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
+const SUBJECT_LABEL_MAP = {
+  ds: '数据结构',
+  co: '计算机组成原理',
+  os: '操作系统',
+  cn: '计算机网络'
+}
 
 function createCredentials() {
   const seed = `${Date.now()}${Math.floor(Math.random() * 1000)}`
@@ -37,18 +43,21 @@ async function getChoiceFixture(request) {
   throw new Error('未找到可用的选择题测试数据')
 }
 
-async function ensureYearSelected(page, year) {
-  const yearTab = page.getByRole('tab', { name: String(year) })
-  if (await yearTab.count()) {
-    await yearTab.click()
+async function ensurePracticeMatrix(page, subject) {
+  const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+  await practiceButton.click()
+  await expect(practiceButton).toHaveClass(/active/)
+
+  const subjectLabel = SUBJECT_LABEL_MAP[subject]
+  if (subjectLabel) {
+    await page.locator('.subject-switcher').getByRole('button', { name: subjectLabel, exact: true }).click()
   }
 }
 
-async function openQuestion(page, year, questionId) {
+async function openQuestion(page, year, questionId, subject) {
   await page.goto('/')
-  await page.locator('.objective-grid .q-main').first().waitFor()
-  await ensureYearSelected(page, year)
-  const questionButton = page.locator('.objective-grid .q-main').filter({ hasText: new RegExp(`^${questionId}$`) }).first()
+  await ensurePracticeMatrix(page, subject)
+  const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
   await questionButton.waitFor()
   await questionButton.click()
   await expect(page.locator('.drawer.open')).toBeVisible()
@@ -97,12 +106,12 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
     expect(correctOption).not.toBe('')
     expect(wrongOption).not.toBe('')
 
-    await openQuestion(page, year, question.questionId)
+    await openQuestion(page, year, question.questionId, question.subject)
     await page.getByRole('button', { name: '立即登录' }).click()
     await registerAccount(page, credentials)
 
     await closeDrawer(page)
-    await openQuestion(page, year, question.questionId)
+    await openQuestion(page, year, question.questionId, question.subject)
 
     await optionButton(page, wrongOption).click()
     await page.getByRole('button', { name: '提交答案' }).click()

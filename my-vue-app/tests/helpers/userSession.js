@@ -1,6 +1,12 @@
 import { expect } from '@playwright/test'
 
 export const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
+const SUBJECT_LABEL_MAP = {
+  ds: '数据结构',
+  co: '计算机组成原理',
+  os: '操作系统',
+  cn: '计算机网络'
+}
 
 export function createCredentials(prefix = 'edge_user', nicknamePrefix = '测试员') {
   const seed = `${Date.now()}${Math.floor(Math.random() * 1000)}`
@@ -64,29 +70,34 @@ export async function getSubjectiveFixture(request) {
   return await getQuestionFixtureByType(request, 'subjective')
 }
 
-export async function ensureYearSelected(page, year) {
-  const yearTab = page.getByRole('tab', { name: String(year) })
-  if (await yearTab.count()) {
-    await yearTab.click()
+async function ensurePracticeMatrixReady(page, subject) {
+  await expect(page.locator('.special-layout')).toBeVisible()
+
+  const subjectLabel = SUBJECT_LABEL_MAP[subject]
+  if (subjectLabel) {
+    await page.locator('.subject-switcher').getByRole('button', { name: subjectLabel, exact: true }).click()
   }
+
+  const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+  await practiceButton.click()
+  await expect(practiceButton).toHaveClass(/active/)
 }
 
-export async function openChoiceQuestion(page, year, questionId) {
+export async function openChoiceQuestion(page, year, questionId, subject = 'ds') {
   await page.goto('/')
-  await page.locator('.objective-grid .q-main').first().waitFor()
-  await ensureYearSelected(page, year)
-  const questionButton = page.locator('.objective-grid .q-main').filter({ hasText: new RegExp(`^${questionId}$`) }).first()
+  await ensurePracticeMatrixReady(page, subject)
+  const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
   await questionButton.waitFor()
   await questionButton.click()
   await expect(page.locator('.drawer.open')).toBeVisible()
 }
 
-export async function openSubjectiveQuestion(page, year, questionId) {
+export async function openSubjectiveQuestion(page, year, questionId, subject = 'ds') {
   await page.goto('/')
-  await ensureYearSelected(page, year)
-  const questionRow = page.locator('.essay-item', { hasText: `第 ${questionId} 题` }).first()
-  await questionRow.waitFor()
-  await questionRow.click()
+  await ensurePracticeMatrixReady(page, subject)
+  const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
+  await questionButton.waitFor()
+  await questionButton.click()
   await expect(page.locator('.drawer.open')).toBeVisible()
 }
 

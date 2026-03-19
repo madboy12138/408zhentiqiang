@@ -5,6 +5,7 @@ const account = `edge_user_${seed}`
 const password = `Pw${seed}!`
 const nickname = `Edge测试员${seed}`
 const commentText = `Edge 自动化评论 ${seed}`
+const SUBJECT_LABELS = ['数据结构', '计算机组成原理', '操作系统', '计算机网络']
 
 function topNav(page) {
   return page.locator('.segmented-nav')
@@ -12,8 +13,22 @@ function topNav(page) {
 
 async function openFirstQuestion(page) {
   await page.goto('/')
-  await page.locator('.objective-grid .q-main').first().waitFor()
-  await page.locator('.objective-grid .q-main').first().click()
+  const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+  await practiceButton.click()
+  await expect(practiceButton).toHaveClass(/active/)
+
+  for (const label of SUBJECT_LABELS) {
+    const chip = page.locator('.subject-switcher').getByRole('button', { name: label, exact: true })
+    if (await chip.count()) {
+      await chip.click()
+    }
+    if (await page.locator('.q-cell').count()) {
+      break
+    }
+  }
+
+  await page.locator('.q-cell').first().waitFor()
+  await page.locator('.q-cell').first().click()
   await expect(page.locator('.drawer.open')).toBeVisible()
 }
 

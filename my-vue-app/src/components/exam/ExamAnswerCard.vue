@@ -28,6 +28,14 @@ function isAnswered(question) {
 function isMarked(question) {
   return Boolean(props.answersByUid[question.questionUid]?.isMarked)
 }
+
+function answerCardAriaLabel(question) {
+  const states = []
+  if (props.currentQuestionUid === question.questionUid) states.push('当前题')
+  if (isAnswered(question)) states.push('已作答')
+  if (isMarked(question)) states.push('已标记')
+  return `第 ${question.id} 题${states.length ? `，${states.join('，')}` : ''}`
+}
 </script>
 
 <template>
@@ -35,6 +43,12 @@ function isMarked(question) {
     <div class="answer-card-head">
       <h3>答题卡</h3>
       <p>点击题号可快速跳转。</p>
+    </div>
+
+    <div class="answer-card-legend" aria-label="答题卡图例">
+      <span class="legend-item current">当前题</span>
+      <span class="legend-item answered">已作答</span>
+      <span class="legend-item marked">已标记</span>
     </div>
 
     <div class="answer-card-grid">
@@ -48,9 +62,10 @@ function isMarked(question) {
           answered: isAnswered(question),
           marked: isMarked(question)
         }"
-        :aria-label="`第 ${question.id} 题`"
+        :aria-label="answerCardAriaLabel(question)"
         @click="emit('select', question.questionUid)"
       >
+        <span v-if="isAnswered(question)" class="answered-badge" aria-hidden="true">✓</span>
         <span class="answer-card-no">{{ question.id }}</span>
         <small class="answer-card-type">{{ question.type === 'subjective' ? '主' : '客' }}</small>
       </button>
@@ -81,6 +96,43 @@ function isMarked(question) {
   line-height: 1.5;
 }
 
+.answer-card-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.28rem 0.58rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid #dbe3ee;
+  color: #475569;
+  background: #ffffff;
+}
+
+.legend-item.current {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.legend-item.answered {
+  border-color: #16a34a;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.legend-item.marked {
+  border-color: #fdba74;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
 .answer-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
@@ -88,6 +140,7 @@ function isMarked(question) {
 }
 
 .answer-card-item {
+  position: relative;
   min-height: 56px;
   border: 1px solid #dbe3ee;
   border-radius: 12px;
@@ -113,8 +166,10 @@ function isMarked(question) {
 }
 
 .answer-card-item.answered {
-  border-color: #86efac;
-  background: #f0fdf4;
+  border-color: #16a34a;
+  background: linear-gradient(180deg, #dcfce7 0%, #f0fdf4 100%);
+  color: #166534;
+  box-shadow: inset 0 0 0 1px rgba(22, 163, 74, 0.08);
 }
 
 .answer-card-item.marked {
@@ -135,6 +190,29 @@ function isMarked(question) {
 .answer-card-item.current.answered {
   background: #2563eb;
   color: #ffffff;
+}
+
+.answered-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #15803d;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.64rem;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 4px 10px rgba(21, 128, 61, 0.2);
+}
+
+.answer-card-item.current .answered-badge {
+  background: #ffffff;
+  color: #1d4ed8;
 }
 
 .answer-card-no {
