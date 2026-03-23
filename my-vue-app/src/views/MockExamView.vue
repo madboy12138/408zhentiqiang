@@ -11,7 +11,7 @@ const props = defineProps({
   isLoggedIn: { type: Boolean, default: false }
 })
 
-const emit = defineEmits(['update:selectedYear', 'require-login'])
+const emit = defineEmits(['update:selectedYear', 'require-login', 'wrong-book-updated'])
 
 const currentSessionLoading = ref(false)
 const historyLoading = ref(false)
@@ -550,7 +550,13 @@ watch(() => props.selectedYear, () => {
 <template>
   <section class="mock-exam-view">
     <ExamSessionView v-if="activeSessionId > 0" :session-id="activeSessionId" @back="handleBackToLanding" @submitted="handleSessionSubmitted" />
-    <ExamReviewView v-else-if="reviewSessionId > 0" :session-id="reviewSessionId" :scope="reviewScope" @back="reviewSessionId = 0" />
+    <ExamReviewView
+      v-else-if="reviewSessionId > 0"
+      :session-id="reviewSessionId"
+      :scope="reviewScope"
+      @back="reviewSessionId = 0"
+      @wrong-book-updated="emit('wrong-book-updated', $event)"
+    />
     <ExamResultView v-else-if="resultSessionId > 0" :session-id="resultSessionId" @back="handleResultBack" @start-review="handleStartReview" />
 
     <template v-else>

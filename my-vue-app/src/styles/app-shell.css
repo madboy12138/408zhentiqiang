@@ -10,6 +10,11 @@
   transition: filter 0.24s ease;
 }
 
+.topbar {
+  position: relative;
+  z-index: 30;
+}
+
 .main {
   display: grid;
   gap: 0.8rem;

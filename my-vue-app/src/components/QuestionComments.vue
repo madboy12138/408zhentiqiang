@@ -235,19 +235,7 @@ watch(
 <template>
   <section class="comments-card">
     <header class="comments-header">
-      <h3 class="comments-title">
-        <svg viewBox="0 0 24 24" class="comments-title-icon" fill="none" aria-hidden="true">
-          <path
-            d="M5 6.5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-4.4 3.3c-.7.5-1.6 0-1.6-.9V17.5H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-          <path d="M8.2 11.2h7.6M8.2 14h5.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-        </svg>
-        <span>讨论区 ({{ comments.length }})</span>
-      </h3>
+      <h3 class="comments-title">讨论 ({{ comments.length }})</h3>
     </header>
 
     <div class="comments-scroll-area">
@@ -397,10 +385,10 @@ watch(
 .comments-card {
   width: 100%;
   margin-top: 1.05rem;
-  border: 1px solid #d9f2e5;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #ffffff 0%, #fcfefc 100%);
-  box-shadow: 0 10px 22px rgba(22, 163, 74, 0.08);
+  border-top: 1px solid #f1f5f9;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   max-height: 62vh;
@@ -409,33 +397,24 @@ watch(
 }
 
 .comments-header {
-  padding: 0.86rem 0.95rem 0.74rem;
-  border-bottom: 1px solid #e6f6ee;
-  background: #f3fbf7;
+  padding: 0.9rem 0 0.75rem;
+  border-bottom: 1px solid #f1f5f9;
+  background: transparent;
 }
 
 .comments-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
   margin: 0;
-  color: #166534;
-  font-size: 0.95rem;
+  color: #334155;
+  font-size: 0.92rem;
   font-weight: 700;
   letter-spacing: 0.01em;
-}
-
-.comments-title-icon {
-  width: 16px;
-  height: 16px;
-  color: #10b981;
 }
 
 .comments-scroll-area {
   flex: 1;
   overflow-y: auto;
-  padding: 0.9rem 0.95rem 0.95rem;
-  background: #f9fcfb;
+  padding: 0.2rem 0 1rem;
+  background: transparent;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
@@ -482,36 +461,35 @@ watch(
 
 .comment-list {
   display: grid;
-  gap: 1rem;
+  gap: 0;
 }
 
 .comment-item {
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
-  border: 1px solid #e7edf5;
-  border-radius: 12px;
-  background: #ffffff;
-  padding: 0.9rem;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  border-bottom: 1px solid #f1f5f9;
+  background: transparent;
+  padding: 0.95rem 0;
+  transition: background-color 0.2s ease;
 }
 
 .delete-btn {
   border: none;
   background: transparent;
-  color: #ef4444;
+  color: #64748b;
   font-size: 0.77rem;
   padding: 0;
   cursor: pointer;
+  transition: color 0.2s ease;
 }
 
 .delete-btn:hover {
-  color: #dc2626;
+  color: #ef4444;
 }
 
 .comment-item:hover {
-  background: #f8fafc;
-  border-color: #d9e2ef;
+  background: rgba(248, 250, 252, 0.58);
 }
 
 .comment-main,
@@ -536,49 +514,49 @@ watch(
   display: flex;
   align-items: center;
   gap: 0.36rem;
-  margin-bottom: 0.18rem;
+  margin-bottom: 0.3rem;
 }
 
 .user-name {
-  color: #374151;
+  color: #334155;
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .meta-dot {
-  color: #9ca3af;
+  color: #cbd5e1;
 }
 
 .meta-time {
-  color: #6b7280;
-  font-size: 0.77rem;
+  color: #94a3b8;
+  font-size: 12px;
 }
 
 .comment-content {
-  margin: 0 0 0.36rem;
+  margin: 0;
+  padding: 0 0 0.6rem;
   white-space: pre-wrap;
   font-size: 0.86rem;
-  line-height: 1.6;
-  color: #1f2937;
+  line-height: 1.5;
+  color: #475569;
 }
 
 .action-row {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 1rem;
   flex-wrap: wrap;
 }
 
 .like-btn,
 .reply-btn {
-  border: 1px solid #dbe3ee;
-  background: #ffffff;
-  border-radius: 999px;
+  border: none;
+  background: transparent;
   color: #64748b;
   font-size: 0.78rem;
-  padding: 0.2rem 0.52rem;
+  padding: 0;
   cursor: pointer;
-  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+  transition: color 0.2s ease;
 }
 
 .like-btn {
@@ -590,9 +568,7 @@ watch(
 .like-btn:hover,
 .like-btn.liked,
 .reply-btn:hover {
-  color: #2563eb;
-  border-color: #bfdbfe;
-  background: #eff6ff;
+  color: #3b82f6;
 }
 
 .like-icon {
@@ -605,22 +581,22 @@ watch(
 }
 
 .reply-wrap {
-  margin-top: 0.65rem;
-  background: #f9fafb;
-  border-radius: 10px;
-  padding: 0.65rem;
+  margin-top: 0.8rem;
+  padding-left: 0.85rem;
+  border-left: 2px solid #f1f5f9;
 }
 
 .reply-list {
   display: grid;
-  gap: 0.55rem;
+  gap: 0;
 }
 
 .reply-item {
   display: flex;
   align-items: flex-start;
   gap: 0.55rem;
-  padding-left: 0.28rem;
+  padding: 0.8rem 0 0.2rem 0.2rem;
+  border-bottom: 1px solid #f8fafc;
 }
 
 .reply-avatar {
@@ -629,7 +605,7 @@ watch(
 }
 
 .reply-content {
-  margin-bottom: 0.28rem;
+  padding-bottom: 0.5rem;
 }
 
 .comment-footer {
@@ -637,8 +613,8 @@ watch(
   bottom: 0;
   z-index: 5;
   background: #ffffff;
-  border-top: 1px solid #e6f6ee;
-  padding: 0.62rem 0.95rem 0.75rem;
+  border-top: 1px solid #f1f5f9;
+  padding: 0.78rem 0 0;
 }
 
 .reply-tag {
@@ -669,6 +645,9 @@ watch(
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
+  padding: 0.78rem;
+  border-radius: 14px;
+  background: #f8fafc;
 }
 
 .footer-avatar {
@@ -679,15 +658,15 @@ watch(
 .footer-compose {
   flex: 1;
   min-width: 0;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  background: #fafafa;
-  padding: 0.35rem;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  padding: 0.22rem;
+  transition: box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .footer-compose.expanded {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.52);
 }
 
 .footer-input {
@@ -696,15 +675,16 @@ watch(
   min-height: 40px;
   max-height: 130px;
   border: none;
-  border-radius: 6px;
+  border-radius: 12px;
   background: transparent;
   color: #1e293b;
   font-size: 0.86rem;
   line-height: 1.55;
-  padding: 0.35rem 0.45rem;
+  padding: 0.5rem 0.6rem;
   resize: vertical;
   outline: none;
-  transition: min-height 0.2s ease;
+  box-shadow: none;
+  transition: min-height 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .footer-input.expanded {
@@ -712,36 +692,44 @@ watch(
 }
 
 .footer-compose:focus-within {
-  border-color: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.16);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.footer-compose:focus-within .footer-input {
   background: #ffffff;
 }
 
 .footer-actions {
-  margin-top: 0.25rem;
+  margin-top: 0.4rem;
   display: flex;
   justify-content: flex-end;
 }
 
 .send-btn {
   border: none;
-  border-radius: 4px;
-  padding: 0.3rem 0.62rem;
+  border-radius: 10px;
+  padding: 0.42rem 0.82rem;
   color: #ffffff;
-  background: #16a34a;
+  background: #3b82f6;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  box-shadow: 0 10px 18px rgba(59, 130, 246, 0.18);
+  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .send-btn:hover {
-  background: #15803d;
+  background: #2563eb;
+  box-shadow: 0 12px 22px rgba(37, 99, 235, 0.24);
+  transform: translateY(-1px);
 }
 
 .send-btn:disabled {
   cursor: not-allowed;
   background: #d1d5db;
+  box-shadow: none;
+  transform: none;
 }
 
 .toast {
@@ -870,11 +858,11 @@ watch(
 
 @media (min-width: 768px) {
   .comment-list {
-    gap: 1.25rem;
+    gap: 0;
   }
 
   .comment-item {
-    padding: 1rem;
+    padding: 1rem 0;
   }
 }
 </style>

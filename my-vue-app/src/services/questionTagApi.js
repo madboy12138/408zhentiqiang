@@ -1,23 +1,5 @@
 import { requestJson } from './apiClient'
 
-export async function fetchQuestionTags() {
-  const payload = await requestJson('/api/v1/answers/tags', {
-    auth: true,
-    defaultErrorMessage: '请求失败，请稍后重试'
-  })
-  return Array.isArray(payload?.items) ? payload.items : []
-}
-
-export async function upsertQuestionTag({ year, questionId, questionUid = '', tag }) {
-  await requestJson(`/api/v1/answers/${questionId}/tag`, {
-    method: 'PUT',
-    auth: true,
-    query: questionUid ? { year: String(year), question_uid: String(questionUid) } : { year: String(year) },
-    data: { tag },
-    defaultErrorMessage: '请求失败，请稍后重试'
-  })
-}
-
 export async function fetchAnswerSubmissions({ year } = {}) {
   const payload = await requestJson('/api/v1/answers/submissions', {
     auth: true,

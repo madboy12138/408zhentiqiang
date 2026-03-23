@@ -187,9 +187,7 @@ function normalizeReviewItem(item) {
     selectedOption: String(item?.selectedOption || ''),
     subjectiveAnswer: String(item?.subjectiveAnswer || ''),
     referenceAnswer: String(item?.referenceAnswer || ''),
-    subQuestions: Array.isArray(item?.subQuestions) ? item.subQuestions : [],
-    reviewStatus: item?.reviewStatus || 'pending',
-    reviewedAt: item?.reviewedAt || ''
+    subQuestions: Array.isArray(item?.subQuestions) ? item.subQuestions : []
   }
 }
 
@@ -197,10 +195,7 @@ function normalizeReviewPayload(payload) {
   return {
     session: normalizeSession(payload?.session),
     summary: {
-      totalReviewItems: Number(payload?.summary?.totalReviewItems ?? 0),
-      understoodCount: Number(payload?.summary?.understoodCount ?? 0),
-      weakCount: Number(payload?.summary?.weakCount ?? 0),
-      pendingCount: Number(payload?.summary?.pendingCount ?? 0)
+      totalReviewItems: Number(payload?.summary?.totalReviewItems ?? 0)
     },
     items: Array.isArray(payload?.items) ? payload.items.map(normalizeReviewItem) : []
   }
@@ -312,27 +307,4 @@ export async function fetchExamSessionReview(sessionId, scope = 'reviewable') {
     defaultErrorMessage: '获取考试复盘失败，请稍后重试'
   })
   return normalizeReviewPayload(payload)
-}
-
-export async function updateExamReviewItem(sessionId, questionUid, { reviewStatus }, scope = 'reviewable') {
-  const reviewScope = String(scope || 'reviewable')
-  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/review/${questionUid}?scope=${encodeURIComponent(reviewScope)}`, {
-    method: 'PUT',
-    auth: true,
-    data: {
-      reviewStatus: reviewStatus || 'pending'
-    },
-    defaultErrorMessage: '更新复盘状态失败，请稍后重试'
-  })
-
-  return {
-    message: payload?.message || '',
-    item: normalizeReviewItem(payload?.item),
-    summary: {
-      totalReviewItems: Number(payload?.summary?.totalReviewItems ?? 0),
-      understoodCount: Number(payload?.summary?.understoodCount ?? 0),
-      weakCount: Number(payload?.summary?.weakCount ?? 0),
-      pendingCount: Number(payload?.summary?.pendingCount ?? 0)
-    }
-  }
 }

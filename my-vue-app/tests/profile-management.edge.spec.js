@@ -18,7 +18,7 @@ function optionButton(page, optionKey) {
 }
 
 test.describe.serial('个人资料 Edge 测试', () => {
-  test('登录后可以更新昵称，并在资料弹窗里看到学习摘要', async ({ page, request }) => {
+  test('登录后可以更新昵称，资料弹窗不再展示旧学习摘要', async ({ page, request }) => {
     const credentials = createCredentials('profile_user', '资料测试员')
     const { year, question } = await getChoiceFixture(request)
     const optionKeys = Array.isArray(question.options) ? question.options.map((item) => String(item?.key || '').trim()) : []
@@ -47,10 +47,10 @@ test.describe.serial('个人资料 Edge 测试', () => {
       await page.locator('.user-pill').click()
       const avatarDialog = page.getByRole('dialog', { name: '个人资料' })
       await expect(avatarDialog).toBeVisible()
-      await expect(avatarDialog).toContainText('学习摘要')
-      await expect(avatarDialog).toContainText('累计覆盖')
-      await expect(avatarDialog).toContainText('错题本')
-      await expect(avatarDialog).toContainText('当前短板')
+      await expect(avatarDialog).not.toContainText('学习摘要')
+      await expect(avatarDialog).not.toContainText('累计覆盖')
+      await expect(avatarDialog).toContainText('模考概览')
+      await expect(avatarDialog).toContainText('模考整体水平会沉淀在这里')
 
       const nicknameInput = avatarDialog.getByPlaceholder('请输入昵称')
       await nicknameInput.fill(updatedNickname)

@@ -68,6 +68,7 @@ python app/main.py
   - `comments`
   - `comment_likes`
 - SQLite 启动时会开启外键约束，并清理历史孤儿数据
+- SQLite 启动时也会自动移除已废弃的 `exam_review_items` 旧表
 - 本地上传头像会存放在 `backend/uploads/avatars/`
 - 服务启动时会挂载 `/uploads` 静态目录，供前端直接访问头像
 - 服务启动时会挂载 `/question-assets` 静态目录，供前端直接访问题图
@@ -125,3 +126,14 @@ python scripts/import_questions.py --source ../my-vue-app/content/questions --re
 
 - `--source`：题库根目录
 - `--replace`：清空 `questions` 表后重导
+
+## 8) 清理已废弃的考试复盘旧表
+
+如果本地数据库里还残留旧的 `exam_review_items` 表，可以单独执行：
+
+```bash
+cd backend
+python scripts/cleanup_legacy_exam_review_items.py
+```
+
+正常情况下，开发服务启动时也会自动做这一步。

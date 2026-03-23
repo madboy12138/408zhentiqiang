@@ -76,7 +76,7 @@ const props = defineProps({
   },
   selectedTag: {
     type: String,
-    default: '未做'
+    default: 'unanswered'
   },
   isWrongCollected: {
     type: Boolean,
@@ -95,7 +95,6 @@ const emit = defineEmits([
   'update-subjective-draft',
   'submit-answer',
   'toggle-analysis',
-  'apply-tag',
   'toggle-wrong',
   'require-login'
 ])
@@ -106,7 +105,6 @@ const {
   hasPrev,
   nextActionText,
   progressText,
-  drawerStatusToneClass,
   handlePrev,
   handleNext
 } = useQuestionDrawerNav(props, emit)
@@ -134,13 +132,10 @@ const {
   subjectiveDraftHint,
   subjectiveSubmissionSummary,
   canResubmitSubjective,
-  showWrongBookGraduationPrompt,
   submitDisabled,
   chooseOption,
   handleSubmit,
   handleSubjectiveInput,
-  dismissWrongBookGraduationPrompt,
-  removeFromWrongBookByMastery,
   toggleExplanation,
   switchTab
 } = useQuestionDrawerState(props, emit, { ensureMarkdownRuntime })
@@ -157,7 +152,6 @@ const {
       :is-logged-in="isLoggedIn"
       @close="emit('close')"
       @toggle-wrong="emit('toggle-wrong')"
-      @apply-tag="(tag) => emit('apply-tag', tag)"
       @require-login="emit('require-login')"
     />
 
@@ -286,7 +280,7 @@ const {
           <div v-if="!isLoggedIn" class="guest-lock-card">
             <div class="guest-lock-copy">
               <strong>游客模式仅支持浏览题目内容</strong>
-              <p>登录后可作答、查看解析、记录标签、加入错题本，并参与题目讨论。</p>
+              <p>登录后可作答、查看解析、加入错题本，并参与题目讨论。</p>
             </div>
             <button class="guest-login-btn" @click="emit('require-login')">立即登录</button>
           </div>
@@ -311,7 +305,6 @@ const {
 
       <QuestionDrawerBottomBar
         :has-prev="hasPrev"
-        :drawer-status-tone-class="drawerStatusToneClass"
         :progress-text="progressText"
         :is-submitted="isSubmitted"
         :is-submit-disabled="submitDisabled"
@@ -321,31 +314,10 @@ const {
         @submit="handleSubmit"
         @next="handleNext"
       />
-
-      <section
-        v-if="showWrongBookGraduationPrompt"
-        class="wrong-book-graduation-toast"
-        role="alertdialog"
-        aria-live="polite"
-        aria-label="错题本移出确认"
-      >
-        <div class="wrong-book-graduation-copy">
-          <strong>已标记为熟练，要移出错题本吗？</strong>
-          <p>如果已经稳定掌握，可以直接移出；如果还想再回刷几遍，也可以先保留。</p>
-        </div>
-        <div class="wrong-book-graduation-actions">
-          <button type="button" class="secondary graduation-keep-btn" @click="dismissWrongBookGraduationPrompt">
-            先保留
-          </button>
-          <button type="button" class="primary graduation-remove-btn" @click="removeFromWrongBookByMastery">
-            移出错题本
-          </button>
-        </div>
-      </section>
     </div>
 
     <div class="drawer-body empty" v-else>
-      点击左侧任意题目，可在此查看题干；登录后可继续作答、查看解析与记录学习状态。
+      点击左侧任意题目，可在此查看题干；登录后可继续作答、查看解析与加入错题本。
     </div>
   </aside>
 </template>
@@ -355,7 +327,7 @@ const {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.25);
-  z-index: 20;
+  z-index: 25;
 }
 
 .drawer {
@@ -370,7 +342,7 @@ const {
   border-left: 1px solid #e2e8f0;
   transform: translateX(100%);
   transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-  z-index: 21;
+  z-index: 35;
   display: flex;
   flex-direction: column;
 }
@@ -394,7 +366,7 @@ const {
   display: inline-flex;
   gap: 0.45rem;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 72%, rgba(255, 255, 255, 0.88) 100%);
-  border-bottom: 1px solid #eef2f7;
+  border-bottom: none;
   backdrop-filter: blur(8px);
 }
 
@@ -449,51 +421,6 @@ const {
   font-weight: 600;
 }
 
-.wrong-book-graduation-toast {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: calc(var(--drawer-bottom-bar-height) + 16px);
-  z-index: 5;
-  border: 1px solid #bfdbfe;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #eff6ff 0%, #f8fbff 100%);
-  padding: 0.9rem;
-  display: grid;
-  gap: 0.75rem;
-  box-shadow: 0 18px 36px rgba(15, 23, 42, 0.14);
-  backdrop-filter: blur(10px);
-}
-
-.wrong-book-graduation-copy strong {
-  color: #1d4ed8;
-  font-size: 0.92rem;
-}
-
-.wrong-book-graduation-copy p {
-  margin: 0.28rem 0 0;
-  color: #475569;
-  font-size: 0.84rem;
-  line-height: 1.65;
-}
-
-.wrong-book-graduation-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-.graduation-keep-btn,
-.graduation-remove-btn {
-  white-space: nowrap;
-}
-
-.graduation-remove-btn {
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-  border-color: #2563eb;
-  box-shadow: 0 10px 18px rgba(37, 99, 235, 0.16);
-}
-
 .action-row {
   display: flex;
   justify-content: center;
@@ -531,19 +458,23 @@ const {
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  border: 1px solid #10b981;
-  background: transparent;
-  color: #10b981;
+  border: none;
+  background: #dcfce7;
+  color: #16a34a;
   border-radius: 9999px;
-  padding: 6px 20px;
+  padding: 0.45rem 0.98rem;
   font-size: 14px;
+  font-weight: 600;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .analysis-toggle-btn:hover {
-  background: #ecfdf5;
+  background: #bbf7d0;
+  color: #15803d;
+  box-shadow: 0 10px 20px rgba(34, 197, 94, 0.12);
+  transform: translateY(-1px);
 }
 
 .analysis-toggle-icon {
@@ -552,25 +483,38 @@ const {
 }
 
 .analysis {
+  position: relative;
   margin-top: 1rem;
-  border: 1px solid #dbeafe;
-  border-left: 4px solid #60a5fa;
-  border-radius: 10px;
-  padding: 0.78rem 0.82rem;
-  background: #ffffff;
+  border: none;
+  border-radius: 14px;
+  padding: 0.92rem 0.96rem 0.92rem 1.08rem;
+  background: #f8fafc;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.analysis::before {
+  content: '';
+  position: absolute;
+  left: 0.7rem;
+  top: 0.9rem;
+  bottom: 0.9rem;
+  width: 3px;
+  border-radius: 999px;
+  background: #60a5fa;
 }
 
 .analysis p {
   margin: 0.25rem 0;
   color: #334155;
   font-size: 0.88rem;
+  line-height: 1.75;
 }
 
 .markdown-content :deep(p) {
   margin: 0.25rem 0;
   color: #334155;
   font-size: 0.88rem;
-  line-height: 1.65;
+  line-height: 1.72;
 }
 
 .markdown-content :deep(pre) {
@@ -646,10 +590,16 @@ const {
 }
 
 .analysis h3 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.55rem;
   font-size: 0.9rem;
   color: #1d4ed8;
   font-weight: 700;
+  line-height: 1.3;
+}
+
+.analysis :deep(p),
+.analysis :deep(li) {
+  line-height: 1.78;
 }
 
 .guest-lock-card {
@@ -732,17 +682,6 @@ const {
   .guest-lock-card {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .wrong-book-graduation-actions {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .wrong-book-graduation-toast {
-    left: 12px;
-    right: 12px;
-    bottom: calc(var(--drawer-bottom-bar-height) + 12px);
   }
 }
 

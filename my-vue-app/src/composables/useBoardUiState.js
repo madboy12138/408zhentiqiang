@@ -7,8 +7,10 @@ import { ref, watch } from 'vue'
 export function useBoardUiState(initialYear = 2026) {
   const selectedYear = ref(initialYear)
   const selectedQuestionUid = ref('')
-  const selectedTag = ref('未做')
+  const selectedQuestionYear = ref(null)
+  const selectedTag = ref('unanswered')
   const viewMode = ref('special')
+  const drawerSourceWorkspace = ref('')
   const skipNextYearReset = ref(false)
 
   watch(selectedYear, () => {
@@ -17,41 +19,52 @@ export function useBoardUiState(initialYear = 2026) {
       return
     }
 
-    selectedQuestionUid.value = ''
-    selectedTag.value = '未做'
+    closeDrawer()
   })
 
-  function selectQuestion(question, resolveTagByQuestion) {
+  function selectQuestion(question, resolveTagByQuestion, options = {}) {
     if (!question || typeof question !== 'object') return
+    const { sourceWorkspace = drawerSourceWorkspace.value || 'practice' } = options
+    const nextYear = Number(question.year ?? selectedYear.value ?? 0)
     selectedQuestionUid.value = String(question.questionUid || '').trim()
-    selectedTag.value = resolveTagByQuestion?.(question) || '未做'
+    selectedQuestionYear.value = Number.isFinite(nextYear) && nextYear > 0 ? nextYear : null
+    selectedTag.value = resolveTagByQuestion?.(question) || 'unanswered'
+    drawerSourceWorkspace.value = sourceWorkspace
   }
 
-  function selectQuestionFromAny(payload, selectQuestionHandler) {
+  function selectQuestionFromAny(payload, selectQuestionHandler, options = {}) {
     if (!payload || typeof payload !== 'object') return
+    const { syncSelectedYear = true } = options
 
-    if (payload.year) {
+    if (syncSelectedYear && payload.year) {
       skipNextYearReset.value = true
       selectedYear.value = payload.year
     }
-    selectQuestionHandler(payload)
+    selectQuestionHandler(payload, options)
   }
 
   function closeDrawer() {
     selectedQuestionUid.value = ''
+    selectedQuestionYear.value = null
+    selectedTag.value = 'unanswered'
+    drawerSourceWorkspace.value = ''
   }
 
-  function selectWrongQuestion(question, selectQuestionHandler) {
-    skipNextYearReset.value = true
-    selectedYear.value = question.year
-    selectQuestionHandler(question)
+  function selectWrongQuestion(question, selectQuestionHandler, options = {}) {
+    selectQuestionHandler(question, {
+      sourceWorkspace: 'wrongBook',
+      syncSelectedYear: false,
+      ...options
+    })
   }
 
   return {
     selectedYear,
     selectedQuestionUid,
+    selectedQuestionYear,
     selectedTag,
     viewMode,
+    drawerSourceWorkspace,
     selectQuestion,
     selectQuestionFromAny,
     closeDrawer,

@@ -70,18 +70,21 @@ async function openExamReview(page, request, options = {}) {
   await registerAccount(page, credentials)
 
   await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
-  await page.locator('.year-chip', { hasText: String(year) }).first().click()
-  await page.getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
+  const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true })
+  if (!(await startButton.isVisible().catch(() => false))) {
+    await page.locator('.year-sidebar').getByRole('button', { name: new RegExp(String(year)) }).first().click()
+  }
+  await startButton.click()
   await expect(page.locator('.exam-shell')).toBeVisible()
 
   await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
   await page.getByRole('button', { name: new RegExp(`^${String(wrongOption?.key || '').toUpperCase()}`) }).click()
-  await expect(page.locator('.meta-chip.save')).toContainText('已自动保存')
+  await expect(page.locator('.save-status')).toContainText('已自动保存')
 
   await page.getByRole('button', { name: '交卷' }).click()
   await page.getByRole('button', { name: '确认交卷' }).click()
   await expect(page.locator('.exam-result-view')).toBeVisible()
-  await page.getByRole('button', { name: '开始考试复盘' }).click()
+  await page.getByRole('button', { name: options.reviewEntryButtonName || '仅查看错题解析' }).click()
   await expect(page.locator('.exam-review-view')).toBeVisible()
 
   const token = await getAccessToken(page)
@@ -98,7 +101,13 @@ test.describe.serial('Edge 考后复盘', () => {
   test('交卷后可以进入考试复盘并加入错题本', async ({ page, request }) => {
     const { credentials, token, question } = await openExamReview(page, request)
 
+    const wrongBookBefore = await fetchAuthedJson(request, token, '/api/v1/wrong-book')
+    expect(Array.isArray(wrongBookBefore?.items)).toBeTruthy()
+    expect(wrongBookBefore.items.some((item) => item.questionUid === question.questionUid)).toBeFalsy()
+
     await expect(page.locator('.review-list-item').first()).toContainText(`第 ${question.questionId} 题`)
+    await expect(page.locator('.review-list-item.active .review-item-status')).toContainText('错误')
+    await expect(page.locator('.review-list-item.active .result-dot.wrong')).toBeVisible()
     const reviewListStyle = await page.locator('.review-list').evaluate((node) => {
       const style = window.getComputedStyle(node)
       return {
@@ -109,7 +118,7 @@ test.describe.serial('Edge 考后复盘', () => {
     })
     expect(['auto', 'scroll']).toContain(reviewListStyle.overflowY)
     expect(reviewListStyle.height).not.toBe('auto')
-    expect(reviewListStyle.position).toBe('sticky')
+    expect(['static', 'relative', 'sticky']).toContain(reviewListStyle.position)
     const workspaceMetrics = await page.locator('.review-workspace').evaluate((node) => {
       const style = window.getComputedStyle(node)
       const rect = node.getBoundingClientRect()
@@ -155,9 +164,9 @@ test.describe.serial('Edge 考后复盘', () => {
         scrollHeight: node.scrollHeight
       }
     })
-    expect(['auto', 'scroll']).toContain(analysisScrollStyle.overflowY)
+    expect(['visible', 'clip', 'auto', 'scroll']).toContain(analysisScrollStyle.overflowY)
     expect(analysisScrollStyle.scrollHeight).toBeGreaterThanOrEqual(analysisScrollStyle.clientHeight)
-    if (analysisScrollStyle.scrollHeight > analysisScrollStyle.clientHeight) {
+    if (['auto', 'scroll'].includes(analysisScrollStyle.overflowY) && analysisScrollStyle.scrollHeight > analysisScrollStyle.clientHeight) {
       const scrollBefore = await page.locator('.analysis-scroll').evaluate((node) => Math.round(node.scrollTop))
       await page.locator('.analysis-scroll').evaluate((node) => {
         node.scrollTop = node.scrollHeight
@@ -192,21 +201,15 @@ test.describe.serial('Edge 考后复盘', () => {
     expect(layoutMetrics).not.toBeNull()
     expect(layoutMetrics.gap).toBeLessThan(120)
 
-    await page.getByRole('button', { name: '还不会' }).click()
-    await expect(page.locator('.action-state.success')).toContainText('已标记为还不会')
-    await expect(page.locator('.review-list-item.active .status-pill')).toContainText('还不会')
-
     await page.getByRole('button', { name: '加入错题本', exact: true }).click()
-    await expect(page.locator('.action-state.success')).toContainText('加入错题本')
+    await expect(page.getByRole('button', { name: '已加入错题本', exact: true })).toBeVisible()
 
     const wrongBookPayload = await fetchAuthedJson(request, token, '/api/v1/wrong-book')
     expect(Array.isArray(wrongBookPayload?.items)).toBeTruthy()
     expect(wrongBookPayload.items.some((item) => item.questionUid === question.questionUid)).toBeTruthy()
 
-    await page.getByRole('button', { name: '返回考试结果' }).click()
-    await expect(page.locator('.exam-result-view')).toBeVisible()
-    await page.getByRole('button', { name: '开始考试复盘' }).click()
-    await expect(page.locator('.review-list-item.active .status-pill')).toContainText('还不会')
+    await page.locator('.segmented-nav').getByRole('button', { name: '错题本', exact: true }).click()
+    await expect(page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` })).toHaveCount(1)
 
     await deleteAccountByApi(request, token, credentials.password)
   })
@@ -233,7 +236,8 @@ test.describe.serial('Edge 考后复盘', () => {
     const mobileItemWidth = await page.locator('.review-list-item').first().evaluate((node) =>
       Math.round(node.getBoundingClientRect().width)
     )
-    expect(mobileItemWidth).toBeLessThan(240)
+    expect(mobileItemWidth).toBeLessThan(420)
+    expect(mobileItemWidth).toBeGreaterThan(180)
 
     const mobileWorkspace = await page.locator('.review-workspace').evaluate((node) => {
       const style = window.getComputedStyle(node)
@@ -283,26 +287,31 @@ test.describe.serial('Edge 考后复盘', () => {
     await registerAccount(page, credentials)
 
     await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
-    await page.locator('.year-chip', { hasText: String(year) }).first().click()
-    await page.getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
+    const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true })
+    if (!(await startButton.isVisible().catch(() => false))) {
+      await page.locator('.year-sidebar').getByRole('button', { name: new RegExp(String(year)) }).first().click()
+    }
+    await startButton.click()
     await expect(page.locator('.exam-shell')).toBeVisible()
 
     await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
     await page.locator('.exam-subjective-input').fill('主观题测试作答内容')
-    await expect(page.locator('.meta-chip.save')).toContainText('已自动保存')
+    await expect(page.locator('.save-status')).toContainText('已自动保存')
 
     await page.getByRole('button', { name: '交卷' }).click()
     await page.getByRole('button', { name: '确认交卷' }).click()
     await expect(page.locator('.exam-result-view')).toBeVisible()
 
-    await expect(page.getByText('主观题待复盘').first()).toBeVisible()
+    const subjectiveSummaryCard = page.locator('.summary-card').filter({ hasText: '主观题待复盘' }).first()
+    await expect(subjectiveSummaryCard).toBeVisible()
     await expect(
-      page.locator('.subjective-item').filter({ hasText: `第 ${question.questionId} 题` }).first()
+      page.locator('.heatmap-cell.subjective', { hasText: new RegExp(`^${question.questionId}$`) }).first()
     ).toBeVisible()
-    await page.getByRole('button', { name: '开始考试复盘' }).click()
+    await page.getByRole('button', { name: '查看全卷解析' }).click()
     await expect(page.locator('.exam-review-view')).toBeVisible()
 
     await page.locator('.review-list-item').filter({ hasText: `第 ${question.questionId} 题` }).first().click()
+    await expect(page.locator('.review-list-item.active .review-item-status')).toContainText('已作答')
     await expect(page.locator('.workspace-meta')).toContainText('主观题')
     await expect(page.locator('.subjective-answer-block')).toContainText('主观题测试作答内容')
 

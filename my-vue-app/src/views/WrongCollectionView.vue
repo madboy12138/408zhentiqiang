@@ -11,7 +11,7 @@ const props = defineProps({
     type: Array,
     required: true
   },
-  selectedYear: {
+  activeQuestionYear: {
     type: Number,
     default: null
   },
@@ -62,7 +62,7 @@ function wrongLevel(count) {
           v-for="question in group.questions"
           :key="question.questionUid"
           class="wrong-cell"
-          :class="{ chosen: selectedYear === question.year && selectedQuestionUid === question.questionUid }"
+          :class="{ chosen: activeQuestionYear === question.year && selectedQuestionUid === question.questionUid }"
         >
           <div class="wrong-left">
             <span class="wrong-badge">{{ question.year }} · 第 {{ question.id }} 题</span>
@@ -139,22 +139,21 @@ function wrongLevel(count) {
 
 .head-count {
   margin: 0;
-}
-
-.head-count {
   font-size: 0.86rem;
-  color: #334155;
+  color: #64748b;
+  line-height: 1.7;
 }
 
 .head-count strong {
   color: #0f172a;
+  font-size: 1rem;
 }
 
 .clear-btn {
-  border: 1px solid #fca5a5;
-  background: #fff1f2;
-  color: #be123c;
-  border-radius: 8px;
+  border: none;
+  background: #fef2f2;
+  color: #dc2626;
+  border-radius: 999px;
   padding: 0.38rem 0.68rem;
   font-size: 0.82rem;
   cursor: pointer;
@@ -162,59 +161,72 @@ function wrongLevel(count) {
 
 .wrong-group-wrap {
   display: grid;
-  gap: 0.75rem;
+  gap: 1rem;
 }
 
 .wrong-group-card {
   background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 0.8rem;
+  border: none;
+  border-radius: 16px;
+  padding: 1rem 1.04rem;
+  box-shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.02);
 }
 
 .wrong-group-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.7rem;
 }
 
 .wrong-group-head h3 {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 1rem;
   color: #0f172a;
+  font-weight: 700;
 }
 
 .wrong-group-head span {
-  font-size: 0.8rem;
-  color: #64748b;
+  font-size: 0.86rem;
+  color: #334155;
+  font-weight: 700;
 }
 
 .wrong-grid {
   display: grid;
-  gap: 0.58rem;
+  gap: 0;
+  background: transparent;
 }
 
 .wrong-cell {
   position: relative;
   width: 100%;
   min-height: 4.2rem;
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  border-radius: 10px;
-  background: #fffbf6;
-  color: #7c2d12;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 0;
+  background: #ffffff;
+  color: #334155;
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  padding: 0.58rem 0.64rem;
-  transition: transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+  padding: 0.9rem 0.2rem;
+  transition: background-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.wrong-cell:first-child {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+.wrong-cell:last-child {
+  border-bottom: none;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
 }
 
 .wrong-cell:hover {
-  background: #ffffff;
-  transform: translateY(-2px);
-  border-color: #fdba74;
-  box-shadow: 0 14px 24px rgba(249, 115, 22, 0.16);
+  background: #f8fafc;
 }
 
 .wrong-left {
@@ -229,8 +241,8 @@ function wrongLevel(count) {
   width: 100%;
   border-radius: 999px;
   padding: 0.34rem 0.62rem;
-  background: #ffedd5;
-  color: #9a3412;
+  background: #f8fafc;
+  color: #64748b;
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
@@ -247,12 +259,12 @@ function wrongLevel(count) {
 }
 
 .wrong-cell.chosen {
-  border-color: #f97316;
-  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.2);
+  background: #eff6ff;
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.14);
 }
 
 .wrong-title {
-  color: #7c2d12;
+  color: #0f172a;
   font-size: 0.84rem;
   line-height: 1.4;
   display: -webkit-box;
@@ -266,40 +278,46 @@ function wrongLevel(count) {
   width: 10rem;
   flex-shrink: 0;
   display: grid;
-  gap: 0.2rem;
+  gap: 0.32rem;
 }
 
 .meta-main-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.35rem;
+  gap: 0.45rem;
 }
 
 .wrong-meta {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.26rem;
   color: #64748b;
   font-size: 0.72rem;
   line-height: 1.25;
 }
 
 .wrong-meta.strong {
-  color: #7c2d12;
+  border-radius: 999px;
+  padding: 0.18rem 0.46rem;
+  background: #fef2f2;
+  color: #ef4444;
   font-weight: 600;
 }
 
 .wrong-meta.strong.level-low {
-  color: #c2410c;
+  background: #fef2f2;
+  color: #ef4444;
 }
 
 .wrong-meta.strong.level-mid {
-  color: #9a3412;
+  background: #fff1f2;
+  color: #dc2626;
 }
 
 .wrong-meta.strong.level-high {
-  color: #b91c1c;
+  background: #fee2e2;
+  color: #dc2626;
 }
 
 .wrong-meta.subtle {
@@ -317,14 +335,6 @@ function wrongLevel(count) {
 }
 
 .wrong-meta.strong .meta-icon {
-  color: #ea580c;
-}
-
-.wrong-meta.strong.level-mid .meta-icon {
-  color: #ea580c;
-}
-
-.wrong-meta.strong.level-high .meta-icon {
   color: #dc2626;
 }
 
@@ -341,110 +351,113 @@ function wrongLevel(count) {
 .status-chip {
   font-size: 0.68rem;
   border-radius: 999px;
-  padding: 0.12rem 0.42rem;
-  border: 1px solid transparent;
+  padding: 0.16rem 0.46rem;
   line-height: 1.1;
   white-space: nowrap;
+  border: none;
 }
 
-.status-chip.status-unseen {
-  background: #eef2f7;
+.status-chip.status-unanswered {
+  background: #f1f5f9;
   color: #64748b;
-  border-color: #d5dde9;
 }
 
-.status-chip.status-learned {
-  background: var(--status-learned-bg);
-  color: var(--status-learned-text);
-  border-color: #86efac;
+.status-chip.status-answered {
+  background: #eff6ff;
+  color: #1d4ed8;
 }
 
-.status-chip.status-fuzzy {
-  background: var(--status-fuzzy-bg);
-  color: var(--status-fuzzy-text);
-  border-color: #fdba74;
+.status-chip.status-correct {
+  background: #ecfdf5;
+  color: #16a34a;
 }
 
 .status-chip.status-wrong {
-  background: var(--status-wrong-bg);
-  color: var(--status-wrong-text);
-  border-color: #fca5a5;
+  background: #f1f5f9;
+  color: #64748b;
 }
 
 .wrong-actions {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 0.36rem;
+  gap: 0.44rem;
 }
 
 .wrong-view-btn {
-  border: 1px solid #ea580c;
-  border-radius: 8px;
-  background: #ea580c;
-  color: #fff;
+  border: none;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #3b82f6;
   font-weight: 600;
   font-size: 0.76rem;
-  padding: 0.34rem 0.66rem;
+  padding: 0.42rem 0.74rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
 }
 
 .wrong-view-btn:hover {
-  border-color: #c2410c;
-  background: #c2410c;
-  box-shadow: 0 8px 14px rgba(194, 65, 12, 0.24);
+  background: #dbeafe;
+  color: #1d4ed8;
+  transform: translateY(-1px);
 }
 
 .wrong-cell .star-btn {
   width: 1.32rem;
   height: 1.32rem;
-  border: 1px solid #fdba74;
+  border: none;
   border-radius: 999px;
-  background: #fff;
-  color: #d97706;
+  background: #f8fafc;
+  color: #94a3b8;
   font-size: 0.7rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
 }
 
 .wrong-cell .star-btn:hover {
   transform: scale(1.14);
-  box-shadow: 0 6px 12px rgba(245, 158, 11, 0.28);
+  background: #fee2e2;
+  color: #ef4444;
 }
 
 .wrong-empty {
-  min-height: 120px;
-  border: 1px dashed #dbe3ee;
-  border-radius: 10px;
-  background: #f8fafc;
+  min-height: 148px;
+  border: none;
+  border-radius: 16px;
+  background: #ffffff;
   display: grid;
   place-items: center;
-  gap: 0.32rem;
+  gap: 0.62rem;
   text-align: center;
-  padding: 0.65rem;
+  padding: 2.25rem 0;
 }
 
 .wrong-empty p {
   margin: 0;
-  font-size: 0.83rem;
-  color: #64748b;
+  font-size: 0.875rem;
+  color: #94a3b8;
+  line-height: 1.75;
 }
 
 .empty-illustration {
-  width: 2.5rem;
-  height: 2.5rem;
-  color: rgba(148, 163, 184, 0.45);
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .empty-illustration svg {
-  width: 100%;
-  height: 100%;
+  width: 1.7rem;
+  height: 1.7rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.3;
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

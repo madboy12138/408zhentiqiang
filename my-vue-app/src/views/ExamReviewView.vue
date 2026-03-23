@@ -16,7 +16,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['back'])
+const emit = defineEmits(['back', 'wrong-book-updated'])
 
 const loading = ref(false)
 const errorText = ref('')
@@ -31,10 +31,7 @@ const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const summary = computed(() => {
   return (
     reviewPayload.value?.summary || {
-      totalReviewItems: 0,
-      understoodCount: 0,
-      weakCount: 0,
-      pendingCount: 0
+      totalReviewItems: 0
     }
   )
 })
@@ -207,6 +204,12 @@ async function addSingleToWrongBook(item) {
         [item.questionUid]: true
       }
     }
+    emit('wrong-book-updated', {
+      action: wasInWrongBook ? 'removed' : 'added',
+      questionUid: item.questionUid,
+      year: item.year,
+      questionId: item.questionId
+    })
   } catch (error) {
     actionErrorText.value = error?.message || (wasInWrongBook ? '取消加入错题本失败，请稍后重试' : '加入错题本失败，请稍后重试')
   } finally {

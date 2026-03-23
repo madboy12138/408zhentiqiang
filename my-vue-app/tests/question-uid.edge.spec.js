@@ -130,13 +130,11 @@ test.describe.serial('questionUid 全链路 Edge 测试', () => {
     await page.getByRole('button', { name: '提交答案' }).click()
 
     await expect(page.locator('.analysis')).toBeVisible()
+    await expect(page.locator('.status-badge')).toHaveText('已做做错')
+    await expect(page.locator('.feedback-title')).toContainText('回答错误')
     await expect(page.getByRole('tab', { name: '讨论' })).toBeVisible()
     await page.getByRole('tab', { name: '讨论' }).click()
     await expect(page.locator('.comments-card')).toBeVisible()
-
-    const fuzzyTagButton = page.locator('.tag-btn', { hasText: /^模糊$/ }).first()
-    await fuzzyTagButton.click()
-    await expect(fuzzyTagButton).toHaveClass(/active/)
 
     const collectStar = page.locator('.collect-star').first()
     if (!(await collectStar.evaluate((node) => node.classList.contains('active')))) {
@@ -154,29 +152,20 @@ test.describe.serial('questionUid 全链路 Edge 测试', () => {
 
     await page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` }).getByRole('button', { name: '去练习' }).click()
     await expect(page.locator('.drawer.open')).toBeVisible()
+    await expect(page.locator('.wrong-group-wrap')).toBeVisible()
+    await expect(page.locator('.special-layout')).toHaveCount(0)
+    await expect(page.locator('.collect-star')).toHaveText('移出错题本')
 
     const accessToken = await getAccessToken(page)
     expect(accessToken).not.toBe('')
 
     await expect
       .poll(async () => {
-        const payload = await fetchAuthedJson(request, accessToken, '/api/v1/answers/tags')
+        const payload = await fetchAuthedJson(request, accessToken, '/api/v1/answers/submissions')
         const items = Array.isArray(payload?.items) ? payload.items : []
-        return items.find((item) => item.questionUid === question.questionUid)?.tag || ''
+        return items.find((item) => item.questionUid === question.questionUid)?.selectedOption || ''
       })
-      .toBe('模糊')
-
-    const tagUpsertResponse = await fetchAuthedJson(
-      request,
-      accessToken,
-      `/api/v1/answers/${question.questionId}/tag?year=${year}&question_uid=${encodeURIComponent(question.questionUid)}`,
-      {
-        method: 'PUT',
-        data: JSON.stringify({ tag: '不会' }),
-        headers: { 'Content-Type': 'application/json' }
-      }
-    )
-    expect(tagUpsertResponse.questionUid).toBe(question.questionUid)
+      .toBe(wrongOption)
 
     const submissionReplay = await fetchAuthedJson(request, accessToken, '/api/v1/answers/submit', {
       method: 'POST',
@@ -199,12 +188,6 @@ test.describe.serial('questionUid 全链路 Edge 测试', () => {
       }
     )
     expect(wrongBookReplay.questionUid).toBe(question.questionUid)
-
-    const tagPayload = await fetchAuthedJson(request, accessToken, '/api/v1/answers/tags')
-    const tagItems = Array.isArray(tagPayload?.items) ? tagPayload.items : []
-    const questionTags = tagItems.filter((item) => item.questionUid === question.questionUid)
-    expect(questionTags).toHaveLength(1)
-    expect(questionTags[0].tag).toBe('不会')
 
     const submissionsPayload = await fetchAuthedJson(request, accessToken, '/api/v1/answers/submissions')
     const submissions = Array.isArray(submissionsPayload?.items) ? submissionsPayload.items : []

@@ -162,23 +162,8 @@ class ExamReviewApiTestCase(unittest.TestCase):
         )
         self.assertEqual(payload["items"][0]["selectedOption"], "C")
         self.assertEqual(payload["items"][1]["type"], "subjective")
-
-    def test_review_status_update_persists(self) -> None:
-        headers = self._register_and_get_auth_headers("review_user_two")
-        session_id = self._create_submitted_session(headers)
-
-        update_response = self.client.put(
-            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review/q_review_choice_wrong",
-            json={"reviewStatus": "weak"},
-            headers=headers,
-        )
-        self.assertEqual(update_response.status_code, 200)
-        self.assertEqual(update_response.json()["item"]["reviewStatus"], "weak")
-        self.assertEqual(update_response.json()["summary"]["weakCount"], 1)
-
-        review_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review", headers=headers)
-        self.assertEqual(review_response.status_code, 200)
-        self.assertEqual(review_response.json()["items"][0]["reviewStatus"], "weak")
+        self.assertNotIn("reviewStatus", payload["items"][0])
+        self.assertEqual(payload["summary"], {"totalReviewItems": 2})
 
     def test_in_progress_session_cannot_open_review(self) -> None:
         headers = self._register_and_get_auth_headers("review_user_three")

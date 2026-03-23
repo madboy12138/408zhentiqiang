@@ -3,9 +3,9 @@
  * 作答会话状态管理（选项、提交状态、解析显隐与题目状态更新）。
  */
 import { reactive } from 'vue'
-import { isUnseenQuestionStatus, isWeakQuestionStatus } from '../utils/questionStatus'
-import { getQuestionIdentity, getQuestionKey } from '../utils/questionIdentity'
-import { fetchAnswerSubmissions, fetchQuestionTags, submitAnswerRecord, upsertQuestionTag } from '../services/questionTagApi'
+import { resolveSubmissionStatus } from '../utils/questionStatus'
+import { getQuestionKey } from '../utils/questionIdentity'
+import { fetchAnswerSubmissions, submitAnswerRecord } from '../services/questionTagApi'
 
 const SUBJECTIVE_DRAFT_STORAGE_KEY = 'question.subjective-drafts.v1'
 
@@ -63,25 +63,6 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
     }
   }
 
-  function resolveIdentity(input) {
-    const identity = getQuestionIdentity(input, selectedYearRef.value)
-    if (!identity.questionUid && (!identity.year || !identity.questionId)) {
-      return null
-    }
-    return identity
-  }
-
-  function persistTag(input, tag) {
-    const identity = resolveIdentity(input)
-    if (!identity) return
-    upsertQuestionTag({
-      year: identity.year,
-      questionId: identity.questionId,
-      questionUid: identity.questionUid,
-      tag
-    }).catch(() => {})
-  }
-
   function clearRemotePracticeState() {
     clearReactiveMap(questionStatus)
     clearReactiveMap(choiceAnswers)
@@ -119,6 +100,13 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
 
     const subjectiveAnswer = String(item?.subjectiveAnswer || '')
     const questionType = String(item?.questionType || '').trim()
+    questionStatus[key] = resolveSubmissionStatus({
+      questionType,
+      isCorrect: typeof item?.isCorrect === 'boolean' ? item.isCorrect : null,
+      selectedOption,
+      subjectiveAnswer
+    })
+
     if (questionType === 'subjective' || subjectiveAnswer.length > 0) {
       subjectiveAnswerMap[key] = subjectiveAnswer
     } else if (subjectiveAnswerMap[key]) {
@@ -134,17 +122,8 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
 
   async function syncQuestionStatusFromServer() {
     try {
-      const [tagItems, submissionItems] = await Promise.all([
-        fetchQuestionTags(),
-        fetchAnswerSubmissions()
-      ])
+      const submissionItems = await fetchAnswerSubmissions()
       clearRemotePracticeState()
-      tagItems.forEach((item) => {
-        const tag = String(item?.tag || '').trim()
-        const key = getQuestionKey(item)
-        if (!key || !tag) return
-        questionStatus[key] = tag
-      })
       submissionItems.forEach((item) => {
         applySubmissionRecord(item)
       })
@@ -199,22 +178,11 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
     persistSubjectiveDrafts()
   }
 
-  function setTagFor(question, tag, onMarkWrong) {
-    const key = questionKey(question)
-    if (!key) return
-    questionStatus[key] = tag
-    persistTag(question, tag)
-    if (isWeakQuestionStatus(tag)) {
-      onMarkWrong?.(question)
-    }
-  }
-
   function submitForQuestion(question, onMarkWrong, options = {}) {
     if (!question) return false
 
     const key = questionKey(question)
     if (!key) return false
-    const currentStatus = questionStatus[key]
     const subjectiveAnswer = question.type === 'subjective' ? String(options?.subjectiveAnswer ?? subjectiveDraftMap[key] ?? '').trim() : ''
 
     if (question.type === 'choice' && !choiceAnswers[key]) {
@@ -228,22 +196,12 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
       onMarkWrong?.(question)
     }
 
-    const isUnseenStatus = isUnseenQuestionStatus(currentStatus)
-    if (isUnseenStatus) {
-      if (question.type === 'choice') {
-        questionStatus[key] = choiceAnswers[key] === question.answer ? '熟练' : '不会'
-      } else {
-        questionStatus[key] = '模糊'
-      }
-      persistTag(question, questionStatus[key])
-    } else if (
-      question.type === 'choice' &&
-      choiceAnswers[key] === question.answer &&
-      isWeakQuestionStatus(currentStatus)
-    ) {
-      questionStatus[key] = '熟练'
-      persistTag(question, questionStatus[key])
-    }
+    questionStatus[key] = resolveSubmissionStatus({
+      questionType: question.type,
+      isCorrect: question.type === 'choice' ? choiceAnswers[key] === question.answer : null,
+      selectedOption: question.type === 'choice' ? choiceAnswers[key] || '' : '',
+      subjectiveAnswer
+    })
 
     submittedMap[key] = true
     analysisVisibleMap[key] = true
@@ -298,7 +256,6 @@ export function usePracticeSession(selectedYearRef, isLoggedInRef = null) {
     submissionMetaFor,
     setChoiceFor,
     setSubjectiveDraftFor,
-    setTagFor,
     submitForQuestion,
     toggleAnalysisFor,
     syncQuestionStatusFromServer,

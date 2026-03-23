@@ -7,10 +7,8 @@ import AppTopBar from './components/AppTopBar.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import ForgotPasswordDialog from './components/ForgotPasswordDialog.vue'
 import AvatarDialog from './components/AvatarDialog.vue'
-import LearningStatsPanel from './components/LearningStatsPanel.vue'
 // 引入 API 请求函数，这是和后端交互的函数
 import { fetchQuestionYears } from './services/questionApi'
-import { fetchOverviewStats } from './services/statsApi'
 import { fetchExamYearlyStats } from './services/examApi'
 
 import { useAuth } from './composables/useAuth'
@@ -31,8 +29,10 @@ const MockExamView = defineAsyncComponent(() => import('./views/MockExamView.vue
 const {
   selectedYear,
   selectedQuestionUid,
+  selectedQuestionYear,
   selectedTag,
   viewMode,
+  drawerSourceWorkspace,
   selectQuestion,
   selectQuestionFromAny,
   closeDrawer,
@@ -80,13 +80,9 @@ const {
 
 const years = ref([])
 const questionMode = ref('review')
-const userStats = ref(null)
-const userStatsLoading = ref(false)
 const examStats = ref(null)
 const examStatsLoading = ref(false)
 const specialDrawerEntries = ref([])
-const practiceOpenedFromWrongBook = ref(false)
-let userStatsRefreshTimer = 0
 let unsubscribeQuestionBankUpdates = () => {}
 
 // 前端目前按四科组织练题、错题分组和专项刷题入口。
@@ -97,7 +93,7 @@ const subjectConfig = [
   { key: 'cn', name: '计算机网络', icon: '🌐', tone: 'cn' }
 ]
 
-// 做题会话态：标签、已选答案、已提交状态、主观题草稿与提交记录恢复。
+// 做题会话态：结果状态、已选答案、已提交状态、主观题草稿与提交记录恢复。
 const {
   questionStatus,
   choiceAnswers,
@@ -112,7 +108,6 @@ const {
   submissionMetaFor,
   setChoiceFor,
   setSubjectiveDraftFor,
-  setTagFor,
   submitForQuestion,
   toggleAnalysisFor,
   syncQuestionStatusFromServer,
@@ -141,7 +136,7 @@ const {
   years,
   selectedYear,
   selectedQuestionUid,
-  viewMode,
+  selectedQuestionYear,
   subjectConfig,
   questionStatus,
   choiceAnswers,
@@ -190,7 +185,7 @@ const workspaceMode = computed(() => {
 // 抽屉上一题/下一题的导航来源会随上下文切换：
 // 题库工作区走专项筛选结果，错题本走错题列表。
 const currentDrawerNavList = computed(() => {
-  if (workspaceMode.value === 'practice') {
+  if (drawerSourceWorkspace.value === 'practice') {
     return specialDrawerEntries.value
   }
   return drawerIdList.value
@@ -201,7 +196,6 @@ const {
   navigateQuestionById,
   selectQuestionFromPayload,
   selectWrongQuestionItem,
-  applyTag,
   toggleWrongCollection,
   toggleWrongCollectionByYear,
   onSelectOption,
@@ -212,6 +206,7 @@ const {
   selectedTag,
   selectedQuestionUid,
   selectedQuestion,
+  drawerSourceWorkspaceRef: drawerSourceWorkspace,
   isLoggedInRef: isLoggedIn,
   onRequireLogin: openLoginDialog,
   questionStatus,
@@ -219,7 +214,6 @@ const {
   selectQuestion,
   selectQuestionFromAny,
   selectWrongQuestion,
-  setTagFor,
   markWrongCollectionByKey,
   toggleWrongByKey,
   setChoiceFor,
@@ -235,34 +229,40 @@ function handleWorkspaceModeChange(mode) {
     openLoginDialog()
     return
   }
+  closeDrawer()
   if (mode === 'wrongBook') {
-    practiceOpenedFromWrongBook.value = false
     viewMode.value = 'wrong'
     return
   }
   if (mode === 'mockExam') {
-    practiceOpenedFromWrongBook.value = false
     viewMode.value = 'mockExam'
-    closeDrawer()
     return
   }
-  practiceOpenedFromWrongBook.value = false
   viewMode.value = 'special'
 }
 
+function handleMockExamSelectedYearUpdate(nextYear) {
+  selectedYear.value = nextYear
+}
+
+function handleWrongBookUpdated() {
+  if (!isLoggedIn.value) return
+  syncWrongCollectionFromServer({ preserveOnError: true })
+}
+
 function handleWrongBookPracticeSelect(question) {
-  // 错题本里的“去练习”需要先切回题库工作区，抽屉才能真正以练题模式展开。
-  practiceOpenedFromWrongBook.value = true
-  viewMode.value = 'special'
+  // 错题本里的“去练习”直接复用全局抽屉，背景保持在错题本。
   selectWrongQuestionItem(question)
 }
 
 function findAdjacentWrongBookTarget(question) {
-  if (!question || workspaceMode.value !== 'wrongBook') return null
+  if (!question || drawerSourceWorkspace.value !== 'wrongBook') return null
 
-  const currentKey = getQuestionKey(question, selectedYear.value)
-  const normalizedEntries = currentDrawerNavList.value.map((entry) => buildQuestionNavEntry(entry, selectedYear.value))
-  const currentIndex = normalizedEntries.findIndex((entry) => getQuestionKey(entry, selectedYear.value) === currentKey)
+  const currentKey = getQuestionKey(question, selectedQuestionYear.value || selectedYear.value)
+  const normalizedEntries = currentDrawerNavList.value.map((entry) => buildQuestionNavEntry(entry, selectedQuestionYear.value || selectedYear.value))
+  const currentIndex = normalizedEntries.findIndex(
+    (entry) => getQuestionKey(entry, selectedQuestionYear.value || selectedYear.value) === currentKey
+  )
   if (currentIndex < 0) return null
 
   return normalizedEntries[currentIndex + 1] || normalizedEntries[currentIndex - 1] || null
@@ -274,8 +274,7 @@ async function handleDrawerWrongToggle() {
   // 在错题本场景里取消收录后，抽屉尽量自动跳到相邻题，避免用户被直接踢回空白态。
   const currentQuestion = selectedQuestion.value
   const isCurrentlyCollected = Boolean(wrongCollection[questionKey(currentQuestion)]?.collected)
-  const shouldAdvanceAfterRemoval = workspaceMode.value === 'wrongBook' && isCurrentlyCollected
-  const shouldReturnToWrongBook = workspaceMode.value === 'practice' && practiceOpenedFromWrongBook.value && isCurrentlyCollected
+  const shouldAdvanceAfterRemoval = drawerSourceWorkspace.value === 'wrongBook' && isCurrentlyCollected
   const adjacentTarget = shouldAdvanceAfterRemoval ? findAdjacentWrongBookTarget(currentQuestion) : null
 
   const result = await toggleWrongCollection(currentQuestion)
@@ -283,12 +282,6 @@ async function handleDrawerWrongToggle() {
   if (result?.ok === false) return
 
   nextTick(() => {
-    if (shouldReturnToWrongBook) {
-      practiceOpenedFromWrongBook.value = false
-      closeDrawer()
-      viewMode.value = 'wrong'
-      return
-    }
     if (!shouldAdvanceAfterRemoval) return
     if (adjacentTarget) {
       navigateQuestionById(adjacentTarget)
@@ -313,24 +306,6 @@ async function initQuestionYears() {
   }
 }
 
-async function syncUserStats() {
-  // 累计统计只在登录后拉取，未登录时保持空态，避免出现“游客统计”错觉。
-  if (!isLoggedIn.value) {
-    userStats.value = null
-    userStatsLoading.value = false
-    return
-  }
-
-  userStatsLoading.value = true
-  try {
-    userStats.value = await fetchOverviewStats()
-  } catch {
-    userStats.value = null
-  } finally {
-    userStatsLoading.value = false
-  }
-}
-
 async function syncExamStats() {
   if (!isLoggedIn.value) {
     examStats.value = null
@@ -348,16 +323,6 @@ async function syncExamStats() {
   }
 }
 
-function scheduleUserStatsRefresh(delay = 500) {
-  // 作答、标签、错题本会在短时间内频繁变化，这里做一个轻量防抖。
-  if (!isLoggedIn.value) return
-  window.clearTimeout(userStatsRefreshTimer)
-  userStatsRefreshTimer = window.setTimeout(() => {
-    userStatsRefreshTimer = 0
-    syncUserStats()
-  }, delay)
-}
-
 function handleQuestionBankUpdate({ affectedYears } = {}) {
   initQuestionYears()
   refreshAffectedYears(affectedYears)
@@ -370,7 +335,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.clearTimeout(userStatsRefreshTimer)
   unsubscribeQuestionBankUpdates()
 })
 
@@ -381,7 +345,6 @@ watch(
       // 登录后统一补齐用户态数据，避免各组件各自拉取造成重复请求和时序混乱。
       syncQuestionStatusFromServer()
       syncWrongCollectionFromServer()
-      syncUserStats()
       syncExamStats()
       return
     }
@@ -389,10 +352,9 @@ watch(
     if (viewMode.value === 'wrong' || viewMode.value === 'mockExam') {
       viewMode.value = 'special'
     }
-    window.clearTimeout(userStatsRefreshTimer)
+    closeDrawer()
     resetQuestionStatus()
     resetWrongCollection()
-    userStats.value = null
     examStats.value = null
   },
   { immediate: true }
@@ -405,14 +367,6 @@ watch(
       syncExamStats()
     }
   }
-)
-
-watch(
-  [questionStatus, submittedMap, submissionMetaMap, wrongCollection],
-  () => {
-    scheduleUserStatsRefresh()
-  },
-  { deep: true }
 )
 
 async function handleLoginSubmit(payload) {
@@ -458,20 +412,13 @@ function syncSpecialDrawerEntries(entries) {
     />
 
     <main class="main">
-      <!-- 累计学习概览只在错题本工作区展示，作为复盘页的顶部摘要。 -->
-      <LearningStatsPanel
-        v-if="isLoggedIn && workspaceMode === 'wrongBook'"
-        :loading="userStatsLoading"
-        :stats="userStats"
-      />
-
       <!-- 题库、整卷模拟和错题本是三套主视图；题库暂时直接落到专项视图。 -->
       <SpecialPracticeView
         v-if="workspaceMode === 'practice'"
         :subject-config="subjectConfig"
         :questions="allQuestionsWithState"
         :selected-question-uid="selectedQuestionUid"
-        :selected-year="selectedYear"
+        :active-question-year="selectedQuestionYear"
         :empty-text="specialEmptyText"
         @select="selectQuestionFromPayload"
         @sync-drawer-list="syncSpecialDrawerEntries"
@@ -482,14 +429,15 @@ function syncSpecialDrawerEntries(entries) {
         :years="years"
         :selected-year="selectedYear"
         :is-logged-in="isLoggedIn"
-        @update:selected-year="(nextYear) => (selectedYear = nextYear)"
+        @update:selected-year="handleMockExamSelectedYearUpdate"
+        @wrong-book-updated="handleWrongBookUpdated"
         @require-login="openLoginDialog"
       />
 
       <WrongCollectionView
         v-else-if="workspaceMode === 'wrongBook'"
         :groups="wrongGroupedBySubject"
-        :selected-year="selectedYear"
+        :active-question-year="selectedQuestionYear"
         :selected-question-uid="selectedQuestionUid"
         @select="handleWrongBookPracticeSelect"
         @toggle-wrong="toggleWrongCollectionByYear"
@@ -503,11 +451,11 @@ function syncSpecialDrawerEntries(entries) {
     <!-- 抽屉复用同一套组件承载“查看题目 / 作答 / 解析 / 讨论 / 上下题导航”。 -->
     <QuestionDrawer
       :question="selectedQuestion"
-      :is-open="workspaceMode === 'practice' && Boolean(selectedQuestion)"
+      :is-open="Boolean(selectedQuestion)"
       :mode="questionMode"
       :current-id="selectedQuestion?.id || null"
       :current-question-uid="selectedQuestionUid"
-      :current-year="selectedYear"
+      :current-year="selectedQuestionYear"
       :current-user-name="userName"
       :current-user-avatar="userAvatar"
       :id-list="currentDrawerNavList"
@@ -526,7 +474,6 @@ function syncSpecialDrawerEntries(entries) {
       @update-subjective-draft="updateSubjectiveDraft"
       @submit-answer="submitAnswer"
       @toggle-analysis="toggleAnalysis"
-      @apply-tag="applyTag"
       @toggle-wrong="handleDrawerWrongToggle"
       @require-login="openLoginDialog"
     />
@@ -559,8 +506,6 @@ function syncSpecialDrawerEntries(entries) {
       :user-account="userAccount"
       :current-avatar="userAvatar"
       :current-avatar-value="userAvatarValue"
-      :stats="userStats"
-      :stats-loading="userStatsLoading"
       :exam-stats="examStats"
       :exam-stats-loading="examStatsLoading"
       :loading="avatarSaving"

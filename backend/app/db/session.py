@@ -8,7 +8,7 @@ from app.core.config import settings
 from app.core.question_identity import generate_question_uid
 from app.core.security import hash_password
 from app.db.base import Base
-from app.models import Comment, ExamReviewItem, ExamSession, ExamSessionAnswer, ExamSessionItem, Question, User, UserAnswerSubmission, UserQuestionTag, WrongBookItem
+from app.models import Comment, ExamSession, ExamSessionAnswer, ExamSessionItem, Question, User, UserAnswerSubmission, UserQuestionTag, WrongBookItem
 
 backend_root = Path(__file__).resolve().parents[2]
 
@@ -55,6 +55,10 @@ def sqlite_ensure_column(connection, table_name: str, column_name: str, ddl: str
     if sqlite_has_column(connection, table_name, column_name):
         return
     connection.execute(text(ddl))
+
+
+def sqlite_drop_table_if_exists(connection, table_name: str) -> None:
+    connection.execute(text(f"DROP TABLE IF EXISTS {table_name}"))
 
 
 def sqlite_has_unique_index(connection, table_name: str, columns: tuple[str, ...]) -> bool:
@@ -326,12 +330,14 @@ def backfill_question_identity() -> None:
 
 
 def init_db() -> None:
-    from app.models import comment, exam_review_item, exam_session, question, user, user_answer_submission, user_question_tag, wrong_book_item  # noqa: F401
+    from app.models import comment, exam_session, question, user, user_answer_submission, user_question_tag, wrong_book_item  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 
     if is_sqlite:
         with engine.begin() as connection:
+            # `exam_review_items` served a removed reviewStatus workflow and is safe to drop now.
+            sqlite_drop_table_if_exists(connection, "exam_review_items")
             sqlite_ensure_column(
                 connection,
                 "users",

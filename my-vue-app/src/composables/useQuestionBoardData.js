@@ -10,7 +10,7 @@ export function useQuestionBoardData({
   years,
   selectedYear,
   selectedQuestionUid,
-  viewMode,
+  selectedQuestionYear,
   subjectConfig,
   questionStatus,
   choiceAnswers,
@@ -135,7 +135,16 @@ export function useQuestionBoardData({
 
   const selectedQuestion = computed(() => {
     if (!selectedQuestionUid.value) return null
-    return currentYearQuestions.value.find((question) => getQuestionKey(question) === selectedQuestionUid.value) || null
+    return (
+      allQuestions.value.find((question) => {
+        const sameUid = getQuestionKey(question) === selectedQuestionUid.value
+        if (!sameUid) return false
+
+        const activeYear = Number(selectedQuestionYear?.value || 0)
+        if (!Number.isFinite(activeYear) || activeYear <= 0) return true
+        return Number(question.year || 0) === activeYear
+      }) || null
+    )
   })
 
   const allQuestionsWithState = computed(() => {
@@ -144,7 +153,7 @@ export function useQuestionBoardData({
       const selectedAnswer = question.type === 'choice' ? choiceAnswers[key] || null : null
       return {
         ...question,
-        status: questionStatus[key] || '未做',
+        status: questionStatus[key] || 'unanswered',
         isDone: Boolean(submittedMap[key]),
         isCorrect: selectedAnswer ? selectedAnswer === question.answer : null,
         isWrongCollected: Boolean(wrongCollection[key]?.collected),
@@ -172,7 +181,7 @@ export function useQuestionBoardData({
       const question = allQuestionMap.value.get(key)
       if (!question) return
 
-      const status = questionStatus[key] || '未做'
+      const status = questionStatus[key] || 'unanswered'
 
       list.push({
         ...question,
@@ -211,11 +220,7 @@ export function useQuestionBoardData({
   })
 
   const drawerIdList = computed(() => {
-    if (viewMode.value === 'wrong') {
-      return wrongGroupedBySubject.value.flatMap((group) => group.questions.map((question) => buildQuestionNavEntry(question)))
-    }
-
-    return currentYearQuestions.value.map((question) => buildQuestionNavEntry(question))
+    return wrongGroupedBySubject.value.flatMap((group) => group.questions.map((question) => buildQuestionNavEntry(question)))
   })
 
   function refreshAffectedYears(yearsInput = []) {

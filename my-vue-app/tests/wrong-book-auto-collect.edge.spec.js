@@ -42,7 +42,9 @@ test.describe.serial('错题自动收录 Edge 测试', () => {
       await page.getByRole('button', { name: '提交答案' }).click()
 
       await expect(page.locator('.collect-star')).toHaveClass(/active/)
-      await expect(page.locator('.tag-btn', { hasText: /^不会$/ }).first()).toHaveClass(/active/)
+      await expect(page.locator('.collect-star')).toHaveText('移出错题本')
+      await expect(page.locator('.status-badge')).toHaveText('已做做错')
+      await expect(page.locator('.feedback-title')).toContainText('回答错误')
 
       accessToken = await getAccessToken(page)
       expect(accessToken).not.toBe('')

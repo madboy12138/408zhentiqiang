@@ -8,7 +8,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const masteredToastVisible = ref(false)
   const activeTab = ref('content')
   const subjectiveDraftText = ref('')
-  const wrongBookGraduationDismissed = ref(false)
   const SUBJECTIVE_MAX_LENGTH = 5000
   let masteredToastTimer = null
 
@@ -65,10 +64,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     if (!props.isLoggedIn || !isSubjectiveQuestion.value || !isSubmitted.value) return false
     return subjectiveDraftText.value.trim().length > 0 && hasSubjectiveDraftChanges.value
   })
-  const shouldSuggestWrongBookRemoval = computed(() => props.isLoggedIn && props.isWrongCollected && props.selectedTag === '熟练')
-  const showWrongBookGraduationPrompt = computed(
-    () => shouldSuggestWrongBookRemoval.value && !wrongBookGraduationDismissed.value
-  )
   const submitDisabled = computed(() => {
     if (!props.isLoggedIn) return false
     if (!props.question) return true
@@ -140,16 +135,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     emit('update-subjective-draft', nextText)
   }
 
-  function dismissWrongBookGraduationPrompt() {
-    wrongBookGraduationDismissed.value = true
-  }
-
-  function removeFromWrongBookByMastery() {
-    if (!props.isWrongCollected) return
-    wrongBookGraduationDismissed.value = true
-    emit('toggle-wrong')
-  }
-
   function toggleExplanation() {
     if (!isSubmitted.value) return
     showExplanation.value = !showExplanation.value
@@ -202,7 +187,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     () => {
       if (!props.question) return
       activeTab.value = 'content'
-      wrongBookGraduationDismissed.value = false
       initializeLocalStateByMode()
     },
     { immediate: true }
@@ -269,21 +253,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     { immediate: true }
   )
 
-  watch(
-    () => [props.selectedTag, props.isWrongCollected],
-    ([tag, collected], [prevTag, prevCollected] = []) => {
-      if (!collected || tag !== '熟练') {
-        wrongBookGraduationDismissed.value = false
-        return
-      }
-
-      if (tag === '熟练' && (prevTag !== '熟练' || !prevCollected)) {
-        wrongBookGraduationDismissed.value = false
-      }
-    },
-    { immediate: true }
-  )
-
   return {
     SUBJECTIVE_MAX_LENGTH,
     starPop,
@@ -308,13 +277,10 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     subjectiveDraftHint,
     subjectiveSubmissionSummary,
     canResubmitSubjective,
-    showWrongBookGraduationPrompt,
     submitDisabled,
     chooseOption,
     handleSubmit,
     handleSubjectiveInput,
-    dismissWrongBookGraduationPrompt,
-    removeFromWrongBookByMastery,
     toggleExplanation,
     switchTab
   }

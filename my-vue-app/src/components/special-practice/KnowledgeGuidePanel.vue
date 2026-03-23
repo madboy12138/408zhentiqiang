@@ -215,7 +215,7 @@ const quickStats = computed(() => {
 <style scoped>
 .guide-panel {
   display: grid;
-  gap: 0.9rem;
+  gap: 1rem;
   width: 100%;
   max-width: 56rem;
   margin-inline: auto;
@@ -226,12 +226,12 @@ const quickStats = computed(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.8rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid #dbe7f3;
-  border-radius: 14px;
+  padding: 1.2rem 1.3rem;
+  border: none;
+  border-radius: 20px;
   background:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.7), transparent 34%),
-    linear-gradient(135deg, #f8fbff 0%, #ffffff 70%);
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.5), transparent 34%),
+    linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
 }
 
 .guide-copy {
@@ -261,7 +261,7 @@ const quickStats = computed(() => {
 
 .practice-cta {
   flex-shrink: 0;
-  border: 1px solid #2563eb;
+  border: none;
   border-radius: 999px;
   background: #2563eb;
   color: #fff;
@@ -284,18 +284,27 @@ const quickStats = computed(() => {
   gap: 0.6rem;
   width: 100%;
   max-width: 48rem;
+  padding: 0.48rem;
+  border-radius: 20px;
+  background: #f8fafc;
 }
 
 .guide-stat-card {
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #ffffff;
+  border: none;
+  border-radius: 16px;
+  background: #f8fafc;
   padding: 0.82rem 0.86rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.85rem;
   min-height: 6.1rem;
+  transition: all 0.2s ease;
+}
+
+.guide-stat-card:hover {
+  background: #ffffff;
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.06);
 }
 
 .guide-stat-copy {
@@ -324,8 +333,18 @@ const quickStats = computed(() => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: linear-gradient(135deg, rgba(241, 245, 249, 0.95), rgba(226, 232, 240, 0.72));
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.95), rgba(226, 232, 240, 0.72));
   color: rgba(100, 116, 139, 0.72);
+}
+
+.guide-stat-card:nth-child(2) .guide-stat-icon {
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.95), rgba(219, 234, 254, 0.8));
+  color: rgba(37, 99, 235, 0.7);
+}
+
+.guide-stat-card:nth-child(3) .guide-stat-icon {
+  background: linear-gradient(135deg, rgba(255, 247, 237, 0.95), rgba(254, 215, 170, 0.72));
+  color: rgba(234, 88, 12, 0.7);
 }
 
 .guide-stat-icon svg {
@@ -339,10 +358,10 @@ const quickStats = computed(() => {
 }
 
 .guide-content {
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  border: none;
+  border-radius: 20px;
   background: #ffffff;
-  padding: 1rem 1.05rem;
+  padding: 1.5rem;
 }
 
 .guide-content :deep(h2) {
@@ -366,10 +385,10 @@ const quickStats = computed(() => {
 }
 
 .guide-related {
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  border: none;
+  border-radius: 20px;
   background: #fff;
-  padding: 0.9rem 1rem;
+  padding: 1.1rem 1.2rem;
   display: grid;
   gap: 0.7rem;
 }
@@ -399,7 +418,7 @@ const quickStats = computed(() => {
 }
 
 .question-chip {
-  border: 1px solid #dbe3ee;
+  border: none;
   border-radius: 999px;
   background: #f8fafc;
   color: #475569;
@@ -417,10 +436,11 @@ const quickStats = computed(() => {
 
 .point-card,
 .chapter-card {
-  border: 1px solid #dbe3ee;
-  border-radius: 12px;
-  background: #f8fafc;
-  padding: 0.72rem 0.78rem;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 0;
+  background: transparent;
+  padding: 1rem 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -432,9 +452,9 @@ const quickStats = computed(() => {
 
 .point-card:hover,
 .chapter-card:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 14px 26px rgba(15, 23, 42, 0.08);
-  transform: translateY(-2px);
+  background: #f8fafc;
+  box-shadow: none;
+  transform: none;
 }
 
 .point-card-copy,
@@ -513,7 +533,7 @@ const quickStats = computed(() => {
   .guide-hero,
   .guide-content,
   .guide-related {
-    padding: 0.8rem 0.85rem;
+    padding: 1rem;
   }
 
   .guide-copy h3 {

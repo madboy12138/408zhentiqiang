@@ -1,6 +1,6 @@
 /**
  * useQuestionDrawerNav
- * 抽屉内题目导航管理（上一题/下一题、进度、状态色）。
+ * 抽屉内题目导航管理（上一题/下一题与进度）。
  */
 import { computed, ref, watch } from 'vue'
 import { buildQuestionNavEntry, getQuestionKey } from '../utils/questionIdentity'
@@ -44,18 +44,6 @@ export function useQuestionDrawerNav(props, emit) {
     return `${currentIndex.value + 1}/${totalCount.value}`
   })
 
-  const drawerStatusToneClass = computed(() => {
-    const map = {
-      熟练: 'tone-learned',
-      learned: 'tone-learned',
-      模糊: 'tone-fuzzy',
-      fuzzy: 'tone-fuzzy',
-      不会: 'tone-wrong',
-      wrong: 'tone-wrong'
-    }
-    return map[props.selectedTag] || 'tone-unseen'
-  })
-
   watch(
     () => [props.currentQuestionUid, props.currentId, props.currentYear],
     () => {
@@ -97,7 +85,6 @@ export function useQuestionDrawerNav(props, emit) {
     hasNext,
     nextActionText,
     progressText,
-    drawerStatusToneClass,
     handlePrev,
     handleNext
   }

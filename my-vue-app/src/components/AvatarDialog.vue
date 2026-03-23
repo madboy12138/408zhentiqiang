@@ -22,14 +22,6 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  stats: {
-    type: Object,
-    default: null
-  },
-  statsLoading: {
-    type: Boolean,
-    default: false
-  },
   examStats: {
     type: Object,
     default: null
@@ -75,66 +67,7 @@ const deleteSectionExpanded = ref(false)
 const fileInputRef = ref(null)
 const pendingUploadSync = ref(false)
 
-const overview = computed(() => props.stats?.overview || null)
 const examOverview = computed(() => props.examStats?.overall || null)
-const subjectItems = computed(() => {
-  const items = Array.isArray(props.stats?.subjects) ? props.stats.subjects : []
-  return items.filter((item) => Number(item?.totalQuestions || 0) > 0)
-})
-const activeSubject = computed(() => {
-  const list = [...subjectItems.value]
-    .filter((item) => Number(item?.submittedQuestions || 0) > 0)
-    .sort((a, b) => Number(b?.submittedQuestions || 0) - Number(a?.submittedQuestions || 0))
-  return list[0] || null
-})
-const weakestSubject = computed(() => {
-  const list = [...subjectItems.value]
-    .filter((item) => Number(item?.objectiveSubmittedQuestions || 0) > 0)
-    .sort((a, b) => Number(b?.objectiveErrorRate || 0) - Number(a?.objectiveErrorRate || 0))
-  return list[0] || null
-})
-const strongestSubject = computed(() => {
-  const list = [...subjectItems.value]
-    .filter((item) => Number(item?.objectiveSubmittedQuestions || 0) > 0)
-    .sort((a, b) => Number(b?.objectiveAccuracy || 0) - Number(a?.objectiveAccuracy || 0))
-  return list[0] || null
-})
-const statHighlights = computed(() => [
-  {
-    label: '累计覆盖',
-    value: overview.value ? `${Number(overview.value.submittedQuestions || 0)} / ${Number(overview.value.totalQuestions || 0)}` : '--',
-    hint: overview.value ? `${formatPercent(overview.value.coverageRate)}% 的题目已有作答记录` : '先开始做题，系统才会形成累计记录'
-  },
-  {
-    label: '错题本',
-    value: overview.value ? `${Number(overview.value.wrongCollected || 0)}` : '--',
-    hint: overview.value ? '这里保留你需要反复回刷的题目' : '先做题后再沉淀错题'
-  },
-  {
-    label: '当前短板',
-    value: weakestSubject.value?.label || '暂无',
-    hint: weakestSubject.value
-      ? `客观题错误率 ${formatPercent(weakestSubject.value.objectiveErrorRate)}%`
-      : '暂时还没有足够数据判断'
-  }
-])
-const summaryLine = computed(() => {
-  if (!overview.value) {
-    return '完整累计统计会显示在错题本页，这里只保留一个快速摘要。'
-  }
-
-  const parts = []
-  if (activeSubject.value) {
-    parts.push(`最常练科目是 ${activeSubject.value.label}`)
-  }
-  if (strongestSubject.value) {
-    parts.push(`目前最稳的是 ${strongestSubject.value.label}`)
-  }
-  if (!parts.length) {
-    parts.push('继续刷题后，这里会逐渐形成你的学习画像')
-  }
-  return `${parts.join('，')}。完整累计统计请到“错题本”页查看。`
-})
 const examHighlights = computed(() => [
   {
     label: '最近一次',
@@ -233,12 +166,6 @@ function buildDefaultAvatar(seed) {
   return `https://api.dicebear.com/7.x/thumbs/svg?seed=${encodeURIComponent(seed || 'user')}`
 }
 
-function formatPercent(value) {
-  const normalized = Number(value || 0)
-  if (!Number.isFinite(normalized)) return '0'
-  return Number.isInteger(normalized) ? String(normalized) : normalized.toFixed(1)
-}
-
 function formatMinutesCompact(value) {
   const minutes = Number(value || 0)
   if (!minutes) return '--'
@@ -309,94 +236,70 @@ function toggleDeleteSection() {
       <button type="button" class="close-btn" @click="emit('close')" aria-label="关闭">×</button>
     </header>
 
-    <div class="profile-hero">
-      <img :src="previewAvatar" :alt="`${nextName || '用户'}头像`" class="avatar-preview" />
-      <div class="profile-copy">
-        <strong>{{ nextName || userName || '未命名用户' }}</strong>
-        <span>{{ userAccount }}</span>
-        <p>这里同时管理账户资料和你的学习概览，不只是改头像。</p>
-      </div>
-    </div>
-
-    <div class="form-grid">
-      <label>
-        <span>昵称</span>
-        <input v-model="nextName" type="text" maxlength="32" placeholder="请输入昵称" :disabled="loading" />
-      </label>
-    </div>
-
-    <div class="action-row">
-      <input
-        ref="fileInputRef"
-        class="hidden-file-input"
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/gif"
-        @change="onFileChange"
-      />
-      <button type="button" class="ghost-btn" :disabled="loading || uploadLoading" @click="pickRandomAvatar">随机头像</button>
-      <button type="button" class="ghost-btn" :disabled="loading || uploadLoading" @click="openUploadPicker">
-        {{ uploadLoading ? '上传中...' : '上传图片' }}
-      </button>
-      <button type="button" class="ghost-btn" :disabled="loading || uploadLoading" @click="resetToDefault">恢复默认</button>
-      <button type="button" class="primary-btn" :disabled="!canSubmit" @click="submitProfile">
-        {{ loading ? '保存中...' : '保存资料' }}
-      </button>
-    </div>
-    <p class="avatar-helper">支持 PNG / JPG / WebP / GIF，大小不超过 2MB。上传图片会立即保存头像；随机头像和恢复默认需要点击“保存资料”。</p>
-
-    <p v-if="errorText" class="feedback error">{{ errorText }}</p>
-    <p v-if="successText" class="feedback success">{{ successText }}</p>
-
-    <section class="stats-panel">
-      <div class="section-head">
-        <div>
-          <h4>学习摘要</h4>
-          <p>这里只保留最值得快速扫一眼的几项信息，完整累计统计放在错题本页。</p>
+    <div class="dialog-body">
+      <div class="profile-hero">
+        <img :src="previewAvatar" :alt="`${nextName || '用户'}头像`" class="avatar-preview" />
+        <div class="profile-copy">
+          <strong>{{ nextName || userName || '未命名用户' }}</strong>
+          <input
+            ref="fileInputRef"
+            class="hidden-file-input"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            @change="onFileChange"
+          />
+          <div class="avatar-action-row">
+            <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="pickRandomAvatar">
+              随机头像
+            </button>
+            <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="openUploadPicker">
+              {{ uploadLoading ? '上传中...' : '上传图片' }}
+            </button>
+            <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="resetToDefault">
+              恢复默认
+            </button>
+          </div>
+          <p class="avatar-helper">支持 PNG / JPG / WebP / GIF，大小不超过 2MB</p>
         </div>
       </div>
 
-      <div v-if="statsLoading" class="stats-placeholder">正在汇总你的学习数据...</div>
-      <template v-else-if="overview">
-        <div class="stats-grid">
-          <article v-for="item in statHighlights" :key="item.label" class="stats-card">
-            <span>{{ item.label }}</span>
-            <strong>{{ item.value }}</strong>
-            <p>{{ item.hint }}</p>
-          </article>
+      <div class="form-section">
+        <div class="form-grid">
+          <label>
+            <span>昵称</span>
+            <input v-model="nextName" type="text" maxlength="32" placeholder="请输入昵称" :disabled="loading" />
+          </label>
         </div>
 
-        <p class="stats-note">{{ summaryLine }}</p>
-      </template>
-      <div v-else class="stats-placeholder">还没有可展示的学习概览，先去做几道题吧。</div>
-    </section>
-
-    <section class="stats-panel exam-panel">
-      <div class="section-head">
-        <div>
-          <h4>模考概览</h4>
-          <p>整体水平统一放在这里，模拟考试首页只负责下一步行动。</p>
-        </div>
+        <p v-if="errorText" class="feedback error">{{ errorText }}</p>
+        <p v-if="successText" class="feedback success">{{ successText }}</p>
       </div>
 
-      <div v-if="examStatsLoading" class="stats-placeholder">正在汇总你的模考整体表现...</div>
-      <template v-else-if="examOverview">
-        <div class="stats-grid exam-stats-grid">
-          <article v-for="item in examHighlights" :key="item.label" class="stats-card exam-card">
-            <span>{{ item.label }}</span>
-            <strong>{{ item.value }}</strong>
-            <p>{{ item.hint }}</p>
-          </article>
+      <div class="section-divider" aria-hidden="true"></div>
+
+      <section class="stats-panel exam-panel">
+        <div class="section-head">
+          <div>
+            <h4>模考概览</h4>
+            <p>整体水平统一放在这里，模拟考试首页只负责下一步行动。</p>
+          </div>
         </div>
 
-        <p class="stats-note exam-note">{{ examSummaryLine }}</p>
-      </template>
-      <div v-else class="stats-placeholder">还没有模考整体水平数据，先去完成一场整卷模拟。</div>
-    </section>
+        <div v-if="examStatsLoading" class="stats-placeholder">正在汇总你的模考整体表现...</div>
+        <template v-else-if="examOverview">
+          <div class="stats-grid exam-stats-grid">
+            <article v-for="item in examHighlights" :key="item.label" class="stats-card exam-card">
+              <span>{{ item.label }}</span>
+              <strong>{{ item.value }}</strong>
+              <p>{{ item.hint }}</p>
+            </article>
+          </div>
 
-    <div class="danger-zone">
-      <button type="button" class="danger-link" @click="toggleDeleteSection">
-        {{ deleteSectionExpanded ? '收起账号注销' : '注销账号' }}
-      </button>
+          <p class="stats-note exam-note">{{ examSummaryLine }}</p>
+        </template>
+        <div v-else class="stats-placeholder">还没有模考整体水平数据，先去完成一场整卷模拟。</div>
+      </section>
+
       <div v-if="deleteSectionExpanded" class="danger-panel">
         <p>请输入密码确认。注销后你的账号数据将被清除且无法恢复。</p>
         <input
@@ -417,6 +320,18 @@ function toggleDeleteSection() {
         </button>
       </div>
     </div>
+
+    <footer class="dialog-footer">
+      <button type="button" class="danger-link" @click="toggleDeleteSection">
+        {{ deleteSectionExpanded ? '收起账号注销' : '注销账号' }}
+      </button>
+      <div class="footer-actions">
+        <button type="button" class="ghost-btn footer-ghost-btn" @click="emit('close')">取消</button>
+        <button type="button" class="primary-btn footer-primary-btn" :disabled="!canSubmit" @click="submitProfile">
+          {{ loading ? '保存中...' : '保存资料' }}
+        </button>
+      </div>
+    </footer>
   </section>
 </template>
 
@@ -437,14 +352,23 @@ function toggleDeleteSection() {
   transform: translate(-50%, -50%);
   width: min(92vw, 760px);
   max-height: min(88vh, 860px);
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   border-radius: 24px;
-  border: 1px solid #dbe3ee;
+  border: none;
   background:
     radial-gradient(circle at top right, rgba(59, 130, 246, 0.1), transparent 28%),
     linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   box-shadow: 0 24px 56px rgba(15, 23, 42, 0.22);
-  padding: 22px;
+}
+
+.dialog-body {
+  padding: 18px 22px 22px;
+  overflow: auto;
+  min-height: 0;
+  display: grid;
+  gap: 18px;
 }
 
 .dialog-header {
@@ -452,6 +376,8 @@ function toggleDeleteSection() {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+  padding: 22px 22px 0;
+  flex-shrink: 0;
 }
 
 .kicker {
@@ -484,50 +410,53 @@ function toggleDeleteSection() {
 }
 
 .profile-hero {
-  margin-top: 16px;
   display: flex;
   gap: 16px;
   align-items: center;
-  padding: 16px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.14);
+  padding: 18px;
+  border-radius: 16px;
+  background: #f8fafc;
+  box-shadow: none;
 }
 
 .avatar-preview {
-  width: 92px;
-  height: 92px;
+  width: 104px;
+  height: 104px;
   border-radius: 999px;
-  border: 1px solid #dbe3ee;
+  border: none;
   background: #e2e8f0;
   flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+
+.profile-copy {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
 }
 
 .profile-copy strong {
   display: block;
   color: #0f172a;
-  font-size: 1.08rem;
+  font-size: 1.24rem;
+  line-height: 1.2;
 }
 
-.profile-copy span {
-  display: block;
-  margin-top: 4px;
-  color: #2563eb;
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.profile-copy p {
-  margin: 8px 0 0;
-  color: #64748b;
-  line-height: 1.65;
+.avatar-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .form-grid {
-  margin-top: 16px;
   display: grid;
   grid-template-columns: 1fr;
   gap: 14px;
+}
+
+.form-section {
+  display: grid;
+  gap: 12px;
 }
 
 label {
@@ -544,29 +473,23 @@ label span,
 
 input {
   width: 100%;
-  border: 1px solid #dbe3ee;
-  border-radius: 16px;
-  background: #ffffff;
+  border: none;
+  border-radius: 10px;
+  background: #f1f5f9;
   color: #0f172a;
   font: inherit;
   padding: 12px 14px;
+  transition: box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 input:focus {
   outline: none;
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.15);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
 }
 
 input:disabled {
   background: #f8fafc;
-}
-
-.action-row {
-  margin-top: 14px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
 }
 
 .hidden-file-input {
@@ -581,19 +504,37 @@ input:disabled {
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .ghost-btn {
-  border: 1px solid #dbe3ee;
-  background: #ffffff;
+  border: none;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+}
+
+.ghost-btn:hover:not(:disabled) {
+  background: #e2e8f0;
   color: #334155;
 }
 
+.ghost-btn-sm {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .primary-btn {
-  border: 1px solid #2563eb;
+  border: none;
   background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
-  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.22);
+  box-shadow: 0 4px 14px rgba(59, 130, 246, 0.3);
+}
+
+.primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.24);
 }
 
 .ghost-btn:disabled,
@@ -605,7 +546,7 @@ input:disabled {
 }
 
 .feedback {
-  margin: 14px 0 0;
+  margin: 0;
   border-radius: 14px;
   padding: 12px 14px;
   font-size: 13px;
@@ -626,18 +567,22 @@ input:disabled {
 }
 
 .avatar-helper {
-  margin: 10px 0 0;
-  color: #64748b;
-  line-height: 1.6;
-  font-size: 0.82rem;
+  margin: 0;
+  color: #94a3b8;
+  line-height: 1.5;
+  font-size: 0.76rem;
+}
+
+.section-divider {
+  border-top: 1px solid #f1f5f9;
+  margin: 2px 0;
 }
 
 .stats-panel {
-  margin-top: 18px;
   padding: 16px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  background: rgba(248, 250, 252, 0.92);
+  box-shadow: none;
 }
 
 .section-head h4 {
@@ -671,14 +616,16 @@ input:disabled {
   padding: 14px;
   border-radius: 16px;
   background: #ffffff;
-  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.16);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.02);
 }
 
 .stats-card strong {
   display: block;
   margin-top: 8px;
   color: #0f172a;
-  font-size: 1.15rem;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .stats-card p {
@@ -692,9 +639,9 @@ input:disabled {
   margin: 12px 0 0;
   padding: 12px 14px;
   border-radius: 16px;
-  background: #f8fbff;
-  border: 1px solid #dbeafe;
-  color: #64748b;
+  background: #eff6ff;
+  border: none;
+  color: #2563eb;
   line-height: 1.6;
   font-size: 0.88rem;
 }
@@ -710,35 +657,33 @@ input:disabled {
 }
 
 .exam-card strong {
-  color: #1d4ed8;
-}
-
-.exam-note {
-  border-color: #bfdbfe;
-}
-
-.danger-zone {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid #e5e7eb;
+  color: #1e3a8a;
 }
 
 .danger-link {
   border: none;
-  background: transparent;
-  padding: 0;
+  background: #fef2f2;
+  padding: 0.52rem 0.82rem;
+  border-radius: 999px;
   color: #dc2626;
   font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
+  opacity: 0.82;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.danger-link:hover {
+  background: #fee2e2;
+  opacity: 1;
 }
 
 .danger-panel {
-  margin-top: 10px;
+  margin-top: 0;
   padding: 14px;
   border-radius: 16px;
   background: #fff7f7;
-  border: 1px solid #fecaca;
+  border: none;
 }
 
 .danger-panel p {
@@ -749,27 +694,65 @@ input:disabled {
 
 .danger-input {
   margin-top: 12px;
-  border-color: #fecaca;
-  background: #ffffff;
+  background: #fff1f2;
   color: #7f1d1d;
+}
+
+.danger-input:focus {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
 }
 
 .danger-btn {
   margin-top: 12px;
   width: 100%;
-  border: 1px solid #ef4444;
+  border: none;
   background: #ef4444;
   color: #ffffff;
+}
+
+.dialog-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 22px 18px;
+  border-top: 1px solid #f1f5f9;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+}
+
+.footer-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.footer-ghost-btn {
+  background: #f1f5f9;
+}
+
+.footer-primary-btn {
+  min-width: 104px;
 }
 
 @media (max-width: 760px) {
   .profile-dialog {
     width: min(96vw, 760px);
+  }
+
+  .dialog-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dialog-body {
     padding: 16px;
   }
 
-  .profile-hero,
-  .dialog-header {
+  .profile-hero {
     flex-direction: column;
     align-items: flex-start;
   }
@@ -778,6 +761,25 @@ input:disabled {
   .stats-grid,
   .exam-stats-grid {
     grid-template-columns: 1fr;
+  }
+
+  .dialog-footer,
+  .footer-actions {
+    width: 100%;
+  }
+
+  .dialog-footer {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px 16px 16px;
+  }
+
+  .footer-actions {
+    justify-content: stretch;
+  }
+
+  .footer-actions > * {
+    flex: 1;
   }
 }
 </style>

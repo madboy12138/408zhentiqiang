@@ -7,6 +7,7 @@ export function useBoardActions({
   selectedQuestionUid,
   selectedQuestion,
   questionModeRef,
+  drawerSourceWorkspaceRef,
   isLoggedInRef,
   onRequireLogin,
   questionStatus,
@@ -14,7 +15,6 @@ export function useBoardActions({
   selectQuestion,
   selectQuestionFromAny,
   selectWrongQuestion,
-  setTagFor,
   markWrongCollectionByKey,
   toggleWrongByKey,
   setChoiceFor,
@@ -34,18 +34,38 @@ export function useBoardActions({
   }
 
   function resolveTagByQuestion(question) {
-    return questionStatus[questionKey(question)] || '未做'
+    return questionStatus[questionKey(question)] || 'unanswered'
   }
 
-  function selectQuestionById(question) {
-    setQuestionMode('review')
-    selectQuestion(question, resolveTagByQuestion)
-  }
-
-  function navigateQuestionById(question) {
-    selectQuestionFromAny(question, (nextQuestion) => {
-      selectQuestion(nextQuestion, resolveTagByQuestion)
+  function selectQuestionById(question, options = {}) {
+    const { sourceWorkspace = 'practice', mode = 'review', syncSelectedYear = false } = options
+    setQuestionMode(mode)
+    selectQuestion(question, resolveTagByQuestion, {
+      sourceWorkspace,
+      syncSelectedYear
     })
+  }
+
+  function navigateQuestionById(question, options = {}) {
+    if (!question || typeof question !== 'object') return
+
+    const sourceWorkspace = options.sourceWorkspace || question.sourceWorkspace || drawerSourceWorkspaceRef?.value || 'practice'
+    const mode = options.mode || question.mode || questionModeRef.value || 'review'
+    const syncSelectedYear = options.syncSelectedYear ?? sourceWorkspace === 'practice'
+
+    setQuestionMode(mode)
+    selectQuestionFromAny(
+      question,
+      (nextQuestion, nextOptions = {}) => {
+        selectQuestion(nextQuestion, resolveTagByQuestion, {
+          sourceWorkspace: nextOptions.sourceWorkspace || sourceWorkspace
+        })
+      },
+      {
+        sourceWorkspace,
+        syncSelectedYear
+      }
+    )
   }
 
   function selectQuestionFromPayload(payload) {
@@ -53,20 +73,21 @@ export function useBoardActions({
       selectQuestionById(payload)
       return
     }
-    setQuestionMode(payload?.mode === 'practice' ? 'practice' : 'review')
-    selectQuestionFromAny(payload, navigateQuestionById)
+    const sourceWorkspace = payload?.sourceWorkspace === 'wrongBook' ? 'wrongBook' : 'practice'
+    const mode = payload?.mode === 'practice' ? 'practice' : 'review'
+    navigateQuestionById(payload, {
+      sourceWorkspace,
+      mode,
+      syncSelectedYear: sourceWorkspace === 'practice'
+    })
   }
 
   function selectWrongQuestionItem(question) {
-    setQuestionMode('practice')
-    selectWrongQuestion(question, navigateQuestionById)
-  }
-
-  function applyTag(tag) {
-    if (!ensureLoggedIn()) return
-    selectedTag.value = tag
-    if (!selectedQuestionUid.value || !selectedQuestion.value) return
-    setTagFor(selectedQuestion.value, tag, markWrongCollectionByKey)
+    selectWrongQuestion(question, navigateQuestionById, {
+      sourceWorkspace: 'wrongBook',
+      mode: 'practice',
+      syncSelectedYear: false
+    })
   }
 
   function toggleWrongCollection(question) {
@@ -108,7 +129,6 @@ export function useBoardActions({
     navigateQuestionById,
     selectQuestionFromPayload,
     selectWrongQuestionItem,
-    applyTag,
     toggleWrongCollection,
     toggleWrongCollectionByYear,
     onSelectOption,

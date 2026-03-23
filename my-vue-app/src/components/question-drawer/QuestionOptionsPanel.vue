@@ -85,17 +85,18 @@ function onSelect(optionKey) {
   align-items: flex-start;
   gap: 0.55rem;
   text-align: left;
-  border: 1px solid #dbe3ee;
-  border-radius: 10px;
-  padding: 0.6rem 0.65rem;
-  background: #fff;
+  border: none;
+  border-radius: 14px;
+  padding: 0.72rem 0.76rem;
+  background: #f8fafc;
   cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+  transition: all 0.2s ease;
 }
 
 .option-btn:hover {
-  border-color: #94a3b8;
-  background: #f8fafc;
+  background: #f1f5f9;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.05);
 }
 
 .option-btn:disabled {
@@ -107,13 +108,14 @@ function onSelect(optionKey) {
   height: 1.7rem;
   flex-shrink: 0;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #0f172a;
+  background: #ffffff;
+  color: #334155;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 0.78rem;
   font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), inset 0 0 0 1px rgba(226, 232, 240, 0.55);
 }
 
 .option-text {
@@ -147,44 +149,45 @@ function onSelect(optionKey) {
 }
 
 .option-btn.is-active {
-  border-color: #60a5fa;
   background: #eff6ff;
-  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.12);
+  box-shadow: 0 12px 24px rgba(59, 130, 246, 0.08);
 }
 
 .option-btn.is-active .option-key {
   background: #2563eb;
   color: #fff;
+  box-shadow: none;
 }
 
 .option-btn.is-correct {
-  border-color: #86efac;
   background: #f0fdf4;
+  box-shadow: 0 12px 24px rgba(34, 197, 94, 0.08);
 }
 
 .option-btn.is-correct .option-key {
   background: #22c55e;
   color: #fff;
+  box-shadow: none;
 }
 
 .option-btn.is-wrong-selected {
-  border-color: #fca5a5;
   background: #fef2f2;
+  box-shadow: 0 12px 24px rgba(239, 68, 68, 0.08);
 }
 
 .option-btn.is-wrong-selected .option-key {
   background: #ef4444;
   color: #fff;
+  box-shadow: none;
 }
 
 .option-btn.is-muted {
-  border-color: #e2e8f0;
   background: #f8fafc;
 }
 
 .option-btn.is-muted .option-key {
-  background: #e2e8f0;
-  color: #64748b;
+  background: #ffffff;
+  color: #6b7280;
 }
 
 .option-btn.is-muted .option-text {
@@ -192,8 +195,7 @@ function onSelect(optionKey) {
 }
 
 .option-btn.is-locked {
-  border-style: dashed;
-  background: #f8fafc;
+  box-shadow: none;
 }
 
 @media (max-width: 640px) {

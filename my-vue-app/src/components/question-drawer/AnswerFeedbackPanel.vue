@@ -1,7 +1,7 @@
 <script setup>
 /**
  * AnswerFeedbackPanel
- * 抽屉答案反馈区，负责正误反馈、掌握提示与错题移除操作。
+ * 抽屉答案反馈区，负责正误反馈与轻量提示。
  */
 const props = defineProps({
   isSubmitted: {
@@ -34,7 +34,7 @@ const props = defineProps({
     :class="isCorrect ? 'feedback-correct' : 'feedback-wrong'"
   >
     <div v-if="masteredToastVisible" class="mastered-toast" role="status" aria-live="polite">
-      🎉 恭喜，该错题已掌握！
+      这道题本次回答正确，可以继续下一题。
     </div>
     <p class="feedback-title" :class="isCorrect ? 'text-correct' : 'text-wrong'">
       {{ isCorrect ? '✅ 回答正确' : '❌ 回答错误' }}
@@ -49,9 +49,8 @@ const props = defineProps({
 <style scoped>
 .feedback {
   margin-top: 0.9rem;
-  border: 1px solid #e2e8f0;
   border-radius: 10px;
-  padding: 0.7rem;
+  padding: 0.82rem 0.86rem;
   background: #f8fafc;
 }
 
@@ -62,13 +61,11 @@ const props = defineProps({
 }
 
 .feedback-correct {
-  background: #f0f9eb;
-  border-color: #e1f3d8;
+  background: #f0fdf4;
 }
 
 .feedback-wrong {
-  background: #fef0f0;
-  border-color: #fde2e2;
+  background: #fef2f2;
 }
 
 .feedback-title {
@@ -102,8 +99,13 @@ const props = defineProps({
   font-size: 0.87rem;
 }
 
+.feedback-info-item span {
+  color: #64748b;
+}
+
 .feedback-info-item strong {
-  font-size: 0.89rem;
+  font-size: 0.9rem;
+  font-weight: 700;
   color: #0f172a;
 }
 

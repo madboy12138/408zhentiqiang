@@ -8,13 +8,12 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models import ExamReviewItem, ExamSession, ExamSessionAnswer, ExamSessionItem, Question, User
+from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question, User
 from app.services.exam_stats import build_exam_stats_payload, build_session_metric_map, calculate_used_minutes
 
 router = APIRouter()
 
 ALLOWED_EXAM_MODES = {"year_full"}
-ALLOWED_REVIEW_STATUSES = {"pending", "understood", "weak"}
 ALLOWED_REVIEW_SCOPES = {"reviewable", "all", "wrong_only"}
 SUBJECT_LABELS = {
     "ds": "数据结构",
@@ -34,10 +33,6 @@ class SaveExamAnswerPayload(BaseModel):
     selectedOption: str = Field(default="")
     subjectiveAnswer: str = Field(default="")
     isMarked: bool = Field(default=False)
-
-
-class UpdateExamReviewPayload(BaseModel):
-    reviewStatus: str = Field(default="pending")
 
 
 def now_utc() -> datetime:
@@ -133,14 +128,8 @@ def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
     }
 
 
-def serialize_exam_review_item(
-    review_item: ExamReviewItem | None,
-    question: Question,
-    answer: ExamSessionAnswer | None,
-    default_review_status: str = "pending",
-) -> dict:
+def serialize_exam_review_item(question: Question, answer: ExamSessionAnswer | None) -> dict:
     normalized_selected_option = answer.selected_option if answer else ""
-    normalized_review_status = review_item.review_status if review_item else default_review_status
     normalized_subjective_answer = answer.subjective_answer if answer else ""
     reference_answer = str(question.answer or "").strip()
     if not reference_answer and isinstance(question.sub_questions, list):
@@ -171,8 +160,6 @@ def serialize_exam_review_item(
         "subjectiveAnswer": normalized_subjective_answer,
         "referenceAnswer": reference_answer,
         "subQuestions": question.sub_questions,
-        "reviewStatus": normalized_review_status,
-        "reviewedAt": as_utc(review_item.reviewed_at) if review_item else None,
     }
 
 
@@ -218,13 +205,11 @@ def get_reviewable_exam_items(
         select(ExamSessionItem).where(ExamSessionItem.session_id == session.id).order_by(ExamSessionItem.order_no.asc())
     ).all()
     answers = db.scalars(select(ExamSessionAnswer).where(ExamSessionAnswer.session_id == session.id)).all()
-    review_items = db.scalars(select(ExamReviewItem).where(ExamReviewItem.session_id == session.id)).all()
     questions = db.scalars(
         select(Question).where(Question.question_uid.in_([item.question_uid for item in items]))
     ).all()
 
     answer_map = {answer.question_uid: answer for answer in answers}
-    review_item_map = {review_item.question_uid: review_item for review_item in review_items}
     question_map = {question.question_uid: question for question in questions}
 
     payload_items: list[dict] = []
@@ -234,9 +219,7 @@ def get_reviewable_exam_items(
             continue
 
         answer = answer_map.get(item.question_uid)
-        review_item = review_item_map.get(item.question_uid)
         include_item = True
-        default_review_status = "pending"
 
         if question.type == "choice":
             is_correct = bool(answer and answer.is_correct)
@@ -244,10 +227,6 @@ def get_reviewable_exam_items(
                 include_item = not is_correct
             elif normalized_scope == "reviewable":
                 include_item = not is_correct
-            else:
-                include_item = True
-                if is_correct and not review_item:
-                    default_review_status = "understood"
         else:
             if normalized_scope == "wrong_only":
                 include_item = False
@@ -255,15 +234,10 @@ def get_reviewable_exam_items(
         if not include_item:
             continue
 
-        payload_items.append(
-            serialize_exam_review_item(review_item, question, answer, default_review_status=default_review_status)
-        )
+        payload_items.append(serialize_exam_review_item(question, answer))
 
     summary = {
         "totalReviewItems": len(payload_items),
-        "understoodCount": sum(1 for item in payload_items if item["reviewStatus"] == "understood"),
-        "weakCount": sum(1 for item in payload_items if item["reviewStatus"] == "weak"),
-        "pendingCount": sum(1 for item in payload_items if item["reviewStatus"] == "pending"),
     }
 
     return payload_items, summary
@@ -634,54 +608,6 @@ def get_exam_session_review(
         "session": serialize_exam_session(session),
         "summary": summary,
         "items": items,
-    }
-
-
-@router.put("/sessions/{session_id}/review/{question_uid}")
-def update_exam_review_item(
-    session_id: int,
-    question_uid: str,
-    payload: UpdateExamReviewPayload,
-    scope: str = Query(default="reviewable"),
-    user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> dict:
-    session = resolve_session_or_404(db, session_id, user)
-    if session.status == "in_progress":
-        raise HTTPException(status_code=409, detail="考试尚未交卷，暂不能更新复盘状态")
-
-    review_status = str(payload.reviewStatus or "").strip() or "pending"
-    if review_status not in ALLOWED_REVIEW_STATUSES:
-        raise HTTPException(status_code=400, detail="复盘状态无效")
-
-    items, _summary = get_reviewable_exam_items(db, session, scope=scope)
-    target_item = next((item for item in items if item["questionUid"] == question_uid), None)
-    if not target_item:
-        raise HTTPException(status_code=404, detail="复盘题目不存在")
-
-    review_item = db.scalar(
-        select(ExamReviewItem).where(
-            ExamReviewItem.session_id == session.id,
-            ExamReviewItem.question_uid == question_uid,
-        )
-    )
-    if not review_item:
-        review_item = ExamReviewItem(session_id=session.id, question_uid=question_uid)
-
-    review_item.review_status = review_status
-    review_item.reviewed_at = now_utc() if review_status != "pending" else None
-    db.add(review_item)
-    db.commit()
-
-    items, summary = get_reviewable_exam_items(db, session, scope=scope)
-    updated_item = next((item for item in items if item["questionUid"] == question_uid), None)
-    if not updated_item:
-        raise HTTPException(status_code=404, detail="复盘题目不存在")
-
-    return {
-        "message": "ok",
-        "item": updated_item,
-        "summary": summary,
     }
 
 
