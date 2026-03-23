@@ -52,4 +52,22 @@ test.describe('题库工作区移动端适配 Edge 测试', () => {
     })
     expect(endViewportFit).toBeTruthy()
   })
+
+  test('移动端在练题矩阵里点目录后会保持矩阵模式并自动收起目录', async ({ page }) => {
+    await page.goto('/')
+
+    const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+    await practiceButton.click()
+    await expect(practiceButton).toHaveClass(/active/)
+    await expect(page.locator('.q-grid, .empty-tip').first()).toBeVisible()
+
+    await page.getByRole('button', { name: '目录' }).click()
+    await expect(page.locator('.sidebar.mobile')).toHaveClass(/open/)
+
+    await page.locator('.sidebar .chapter-main').first().click()
+    await expect(page.locator('.sidebar.mobile')).not.toHaveClass(/open/)
+    await expect(practiceButton).toHaveClass(/active/)
+    await expect(page.locator('.guide-panel')).toHaveCount(0)
+    await expect(page.locator('.q-grid, .empty-tip').first()).toBeVisible()
+  })
 })

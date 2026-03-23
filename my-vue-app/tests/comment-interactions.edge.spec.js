@@ -1,0 +1,134 @@
+import { expect, test } from '@playwright/test'
+import {
+  createCredentials,
+  deleteAccountByApi,
+  getAccessToken,
+  getChoiceFixture,
+  openChoiceQuestion,
+  registerAccount
+} from './helpers/userSession'
+
+function extractLikeCount(text) {
+  const matches = String(text || '').match(/\d+/g)
+  return matches?.length ? Number(matches[matches.length - 1]) : 0
+}
+
+async function readLikeCount(likeButton) {
+  return extractLikeCount(await likeButton.textContent())
+}
+
+async function openDiscussionTab(page, request, credentials) {
+  const { year, question } = await getChoiceFixture(request)
+
+  await openChoiceQuestion(page, year, question.questionId, question.subject)
+  await page.getByRole('button', { name: '立即登录' }).click()
+  await registerAccount(page, credentials)
+
+  await page.locator('.drawer .close-btn').last().click()
+  await expect(page.locator('.drawer.open')).toBeHidden()
+
+  await openChoiceQuestion(page, year, question.questionId, question.subject)
+  await page.locator('.option-grid .option-btn').first().click()
+  await page.getByRole('button', { name: '提交答案' }).click()
+  await page.getByRole('tab', { name: '讨论' }).click()
+  await expect(page.locator('.comments-card')).toBeVisible()
+}
+
+test.describe.serial('评论深层交互 Edge 测试', () => {
+  test('支持回复、点赞失败回滚、删除确认与失败提示', async ({ page, request }) => {
+    const credentials = createCredentials('edge_comment_flow', '评论测试员')
+    const rootCommentText = `顶层评论 ${Date.now()}`
+    const replyText = `回复内容 ${Date.now()}`
+    let accessToken = ''
+    let failLikeOnce = true
+    let failDeleteOnce = true
+
+    try {
+      await page.route('**/api/v1/comments/**', async (route) => {
+        const url = route.request().url()
+        const method = route.request().method()
+
+        if (method === 'POST' && /\/api\/v1\/comments\/\d+\/like$/.test(url) && failLikeOnce) {
+          failLikeOnce = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ detail: '点赞服务暂时不可用' })
+          })
+          return
+        }
+
+        if (method === 'DELETE' && /\/api\/v1\/comments\/\d+$/.test(url) && failDeleteOnce) {
+          failDeleteOnce = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ detail: '删除服务暂时不可用' })
+          })
+          return
+        }
+
+        await route.continue()
+      })
+
+      await openDiscussionTab(page, request, credentials)
+      accessToken = await getAccessToken(page)
+      expect(accessToken).not.toBe('')
+
+      const footerInput = page.locator('.comment-footer .footer-input')
+      await footerInput.fill(rootCommentText)
+      await page.getByRole('button', { name: '发送' }).click()
+
+      const commentItem = page.locator('.comment-item').filter({ hasText: rootCommentText }).first()
+      await expect(commentItem).toBeVisible()
+      await expect(page.locator('.toast')).toContainText('评论已发布')
+
+      await commentItem.getByRole('button', { name: '回复' }).click()
+      await expect(page.locator('.reply-tag')).toContainText(`正在回复：@${credentials.nickname}`)
+      await expect(footerInput).toHaveAttribute('placeholder', `回复 @${credentials.nickname}...`)
+
+      await footerInput.fill(replyText)
+      await page.getByRole('button', { name: '发送' }).click()
+
+      const replyItem = commentItem.locator('.reply-item').filter({ hasText: replyText }).first()
+      await expect(replyItem).toBeVisible()
+      await expect(page.locator('.toast')).toContainText('回复已发送')
+      await expect(page.locator('.reply-tag')).toHaveCount(0)
+
+      const topLikeButton = commentItem.locator('.like-btn').first()
+      await expect(await readLikeCount(topLikeButton)).toBe(0)
+
+      await topLikeButton.click()
+      await expect(page.locator('.toast')).toContainText('点赞服务暂时不可用')
+      await expect.poll(async () => await readLikeCount(topLikeButton)).toBe(0)
+      await expect(topLikeButton).not.toHaveClass(/liked/)
+
+      await topLikeButton.click()
+      await expect.poll(async () => await readLikeCount(topLikeButton)).toBe(1)
+      await expect(topLikeButton).toHaveClass(/liked/)
+
+      const replyDeleteButton = replyItem.getByRole('button', { name: '删除' })
+      await replyDeleteButton.click()
+      const deleteDialog = page.getByRole('dialog', { name: '删除评论确认' })
+      await expect(deleteDialog).toBeVisible()
+      await deleteDialog.getByRole('button', { name: '取消' }).click()
+      await expect(deleteDialog).toBeHidden()
+      await expect(replyItem).toBeVisible()
+
+      await replyDeleteButton.click()
+      await deleteDialog.getByRole('button', { name: '确认删除' }).click()
+      await expect(page.locator('.toast')).toContainText('删除服务暂时不可用')
+      await expect(deleteDialog).toBeVisible()
+      await expect(replyItem).toBeVisible()
+
+      await deleteDialog.getByRole('button', { name: '确认删除' }).click()
+      await expect(deleteDialog).toBeHidden()
+      await expect(replyItem).toHaveCount(0)
+      await expect(page.locator('.toast')).toContainText('评论已删除')
+    } finally {
+      if (accessToken) {
+        await deleteAccountByApi(request, accessToken, credentials.password).catch(() => {})
+      }
+    }
+  })
+})

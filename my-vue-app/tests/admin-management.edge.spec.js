@@ -194,7 +194,11 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await filtersCard.locator('label').nth(0).locator('input').fill(String(originalQuestion.year))
       await filtersCard.locator('label').nth(1).locator('select').selectOption(String(originalQuestion.subject))
       await filtersCard.locator('label').nth(2).locator('input').fill(keyword)
+      const queryResponsePromise = page.waitForResponse(
+        (response) => response.request().method() === 'GET' && response.url().includes('/api/v1/admin/questions?')
+      )
       await page.getByRole('button', { name: '查询题目' }).click()
+      await queryResponsePromise
 
       const questionCard = page
         .locator('.question-card')
@@ -203,7 +207,13 @@ test.describe.serial('后台管理 Edge 测试', () => {
         })
         .first()
       await expect(questionCard).toBeVisible()
+      const detailResponsePromise = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          response.url().includes(`/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`)
+      )
       await questionCard.click()
+      await detailResponsePromise
 
       await expect(page.locator('.meta-banner')).toContainText(originalQuestion.questionUid)
       await expect(page.locator('.editor-card')).toContainText(originalTitle)
@@ -374,7 +384,13 @@ test.describe.serial('后台管理 Edge 测试', () => {
         })
         .first()
       await expect(questionCard).toBeVisible()
+      const detailResponsePromise = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          response.url().includes(`/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`)
+      )
       await questionCard.click()
+      await detailResponsePromise
 
       const editorCard = page.locator('.editor-card')
       const yearInput = editorCard.locator('label').filter({ hasText: '年份' }).locator('input[type="number"]')
@@ -462,5 +478,65 @@ test.describe.serial('后台管理 Edge 测试', () => {
     expect(previewResponse.status()).toBe(422)
 
     await expect(page.getByText(/title 不能为空|标题不能为空/)).toBeVisible()
+  })
+
+  test('管理端请求返回 401 时会清空会话并退回登录页', async ({ page }) => {
+    await loginAdminUi(page)
+
+    let authoringExpiredOnce = false
+    await page.route('**/api/v1/admin/authoring/preview', async (route) => {
+      if (authoringExpiredOnce) {
+        await route.continue()
+        return
+      }
+      authoringExpiredOnce = true
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: '登录已过期，请重新进入管理台' })
+      })
+    })
+
+    const authoringExpiredResponse = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
+    )
+    await page.getByRole('button', { name: '生成预览' }).click()
+    await authoringExpiredResponse
+
+    await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+    await expect(page.locator('.feedback.error')).toContainText('登录已过期，请重新进入管理台')
+    await expect(page.locator('.workspace-nav')).toHaveCount(0)
+    await expect
+      .poll(() => page.evaluate(() => sessionStorage.getItem('admin.auth.session.v1')))
+      .toBeNull()
+
+    await loginAdminUi(page)
+
+    let managerExpiredOnce = false
+    await page.route('**/api/v1/admin/questions?*', async (route) => {
+      if (managerExpiredOnce) {
+        await route.continue()
+        return
+      }
+      managerExpiredOnce = true
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: '登录已过期，请重新进入管理台' })
+      })
+    })
+
+    const managerExpiredResponse = page.waitForResponse(
+      (response) => response.request().method() === 'GET' && response.url().includes('/api/v1/admin/questions?')
+    )
+    await page.getByRole('button', { name: '题库管理' }).click()
+    await managerExpiredResponse
+
+    await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+    await expect(page.locator('.feedback.error')).toContainText('登录已过期，请重新进入管理台')
+    await expect(page.locator('.workspace-nav')).toHaveCount(0)
+    await expect
+      .poll(() => page.evaluate(() => sessionStorage.getItem('admin.auth.session.v1')))
+      .toBeNull()
   })
 })

@@ -1,0 +1,146 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
+from app.services.exam_stats import calculate_used_minutes
+
+
+SUBJECT_LABELS = {
+    "ds": "数据结构",
+    "co": "计算机组成原理",
+    "os": "操作系统",
+    "cn": "计算机网络",
+}
+
+
+def now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+def as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def serialize_exam_session(
+    session: ExamSession,
+    *,
+    used_minutes: int | None = None,
+    subjective_answered_count: int | None = None,
+    subjective_total_count: int | None = None,
+) -> dict:
+    resolved_used_minutes = used_minutes
+    if resolved_used_minutes is None:
+        finished_at = session.submitted_at if session.status != "in_progress" else now_utc()
+        resolved_used_minutes = calculate_used_minutes(
+            session.started_at,
+            finished_at,
+            session.duration_minutes if session.status == "expired" else 0,
+        )
+
+    return {
+        "id": session.id,
+        "mode": session.mode,
+        "year": session.year,
+        "status": session.status,
+        "durationMinutes": session.duration_minutes,
+        "startedAt": as_utc(session.started_at),
+        "expiresAt": as_utc(session.expires_at),
+        "submittedAt": as_utc(session.submitted_at),
+        "objectiveScore": session.objective_score,
+        "objectiveTotalScore": session.objective_total_score,
+        "usedMinutes": int(resolved_used_minutes or 0),
+        "subjectiveAnsweredCount": int(subjective_answered_count or 0),
+        "subjectiveTotalCount": int(subjective_total_count or 0),
+    }
+
+
+def serialize_question(question: Question) -> dict:
+    return {
+        "id": question.id,
+        "dbId": question.id,
+        "questionUid": question.question_uid,
+        "year": question.year,
+        "questionId": question.question_id,
+        "type": question.type,
+        "subject": question.subject,
+        "title": question.title,
+        "stem": question.stem,
+        "analysis": question.analysis,
+        "pointIds": question.point_ids,
+        "options": question.options,
+        "answer": question.answer,
+        "subQuestions": question.sub_questions,
+    }
+
+
+def serialize_exam_item(item: ExamSessionItem, question: Question | None) -> dict:
+    payload = {
+        "questionUid": item.question_uid,
+        "year": item.year,
+        "questionId": item.question_id,
+        "orderNo": item.order_no,
+        "subject": item.subject,
+        "subjectLabel": SUBJECT_LABELS.get(item.subject, item.subject.upper()),
+        "type": item.question_type,
+        "score": item.score,
+    }
+    if question:
+        payload.update(serialize_question(question))
+        payload["orderNo"] = item.order_no
+        payload["score"] = item.score
+    return payload
+
+
+def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
+    return {
+        "questionUid": answer.question_uid,
+        "selectedOption": answer.selected_option,
+        "subjectiveAnswer": answer.subjective_answer,
+        "isMarked": answer.is_marked,
+        "savedAt": as_utc(answer.saved_at),
+        "isCorrect": answer.is_correct,
+        "scoreAwarded": answer.score_awarded,
+    }
+
+
+def build_reference_answer(question: Question) -> str:
+    reference_answer = str(question.answer or "").strip()
+    if reference_answer or not isinstance(question.sub_questions, list):
+        return reference_answer
+
+    reference_bits: list[str] = []
+    for index, sub_question in enumerate(question.sub_questions, start=1):
+        if not isinstance(sub_question, dict):
+            continue
+        sub_answer = str(sub_question.get("answer") or "").strip()
+        if not sub_answer:
+            continue
+        label = sub_question.get("id") or index
+        reference_bits.append(f"{label}. {sub_answer}")
+    return "\n".join(reference_bits).strip()
+
+
+def serialize_exam_review_item(question: Question, answer: ExamSessionAnswer | None) -> dict:
+    return {
+        "questionUid": question.question_uid,
+        "year": question.year,
+        "questionId": question.question_id,
+        "subject": question.subject,
+        "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+        "pointIds": question.point_ids,
+        "title": question.title,
+        "type": question.type,
+        "stem": question.stem,
+        "analysis": question.analysis,
+        "options": question.options,
+        "correctAnswer": question.answer,
+        "selectedOption": answer.selected_option if answer else "",
+        "subjectiveAnswer": answer.subjective_answer if answer else "",
+        "referenceAnswer": build_reference_answer(question),
+        "subQuestions": question.sub_questions,
+    }

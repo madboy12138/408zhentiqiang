@@ -1,0 +1,133 @@
+import { expect, test } from '@playwright/test'
+import { expireExamSessionInBackend } from './helpers/examSession'
+import {
+  createCredentials,
+  deleteAccountByApi,
+  fetchAuthedJson,
+  getAccessToken,
+  getChoiceFixture,
+  registerAccount
+} from './helpers/userSession'
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms)
+  })
+}
+
+test.describe.serial('Edge 模拟考试超时体验', () => {
+  test('考试到时后会自动保存并交卷', async ({ page, request }) => {
+    const credentials = createCredentials('edge_exam_timeout_user', '超时员')
+    const { year, question } = await getChoiceFixture(request)
+    let accessToken = ''
+
+    try {
+      await page.goto('/')
+      await page.getByRole('button', { name: '登录' }).click()
+      await registerAccount(page, credentials)
+
+      accessToken = await getAccessToken(page)
+      expect(accessToken).not.toBe('')
+
+      await page.clock.install({ time: Date.now() })
+      await page.route(/\/api\/v1\/exams\/sessions\/\d+\/submit$/, async (route) => {
+        await delay(400)
+        await route.continue()
+      })
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+
+      const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
+      await targetYearNavItem.click()
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+
+      await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
+      const optionIndex = Array.isArray(question.options)
+        ? Math.max(
+            question.options.findIndex((item) => String(item?.key || '').toUpperCase() === String(question.answer || '').toUpperCase()),
+            0
+          )
+        : 0
+      await page.locator('.exam-option-btn').nth(optionIndex).click()
+      await page.clock.fastForward('00:01')
+      await expect(page.locator('.save-status')).toContainText('已自动保存')
+
+      await page.clock.fastForward('03:00:05')
+      await expect(page.locator('.exam-auto-submit-tip')).toBeVisible()
+      await expect(page.locator('.exam-result-view')).toBeVisible({ timeout: 15_000 })
+
+      const currentSessionPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/sessions/current')
+      expect(currentSessionPayload?.session).toBeFalsy()
+
+      await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
+      await expect(page.getByText(`${year} 年时间线`).first()).toBeVisible()
+      await expect(page.getByText('当前没有未完成考试')).toBeVisible()
+    } finally {
+      if (accessToken) {
+        await deleteAccountByApi(request, accessToken, credentials.password).catch(() => {})
+      }
+    }
+  })
+
+  test('超时结束后的首页会显示 expired 状态而不是继续考试入口', async ({ page, request }) => {
+    const credentials = createCredentials('edge_exam_expired_user', '过期员')
+    const { year, question } = await getChoiceFixture(request)
+    let accessToken = ''
+
+    try {
+      await page.goto('/')
+      await page.getByRole('button', { name: '登录' }).click()
+      await registerAccount(page, credentials)
+
+      accessToken = await getAccessToken(page)
+      expect(accessToken).not.toBe('')
+
+      const createPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/sessions', {
+        method: 'POST',
+        data: JSON.stringify({
+          mode: 'year_full',
+          year,
+          durationMinutes: 180
+        }),
+        headers: { 'Content-Type': 'application/json' }
+      })
+      const sessionId = Number(createPayload?.session?.id || 0)
+      expect(sessionId).toBeGreaterThan(0)
+
+      await fetchAuthedJson(request, accessToken, `/api/v1/exams/sessions/${sessionId}/answers/${question.questionUid}`, {
+        method: 'PUT',
+        data: JSON.stringify({
+          selectedOption: String(question.answer || '').toUpperCase(),
+          subjectiveAnswer: '',
+          isMarked: true
+        }),
+        headers: { 'Content-Type': 'application/json' }
+      })
+
+      expireExamSessionInBackend(sessionId, 180)
+      const currentSessionPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/sessions/current')
+      expect(currentSessionPayload?.session).toBeFalsy()
+
+      await page.goto('/')
+      await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+
+      const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
+      await targetYearNavItem.click()
+
+      await expect(page.getByText('当前没有未完成考试')).toBeVisible()
+      await expect(page.locator('.timeline-item').filter({ hasText: `${year} 年整卷模拟` }).first()).toContainText('超时')
+      await expect(page.locator('.dashboard-grid')).toContainText('超时交卷')
+
+      const statsPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/stats/yearly')
+      expect(Number(statsPayload?.overall?.expiredSessionCount || 0)).toBeGreaterThanOrEqual(1)
+      expect(statsPayload?.years?.some((item) => Number(item?.year || 0) === year && item?.latestStatus === 'expired')).toBeTruthy()
+    } finally {
+      if (accessToken) {
+        await deleteAccountByApi(request, accessToken, credentials.password).catch(() => {})
+      }
+    }
+  })
+})

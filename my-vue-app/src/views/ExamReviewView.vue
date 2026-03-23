@@ -1,9 +1,16 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, toRef, watch } from 'vue'
+import { useExamReviewData } from '../composables/useExamReviewData'
+import { useExamReviewWrongBook } from '../composables/useExamReviewWrongBook'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
-import { getSyllabusPointName } from '../data/questionBank/syllabus'
-import { fetchExamSessionReview } from '../services/examApi'
-import { addWrongBookItem, fetchWrongBook, removeWrongBookItem } from '../services/wrongBookApi'
+import {
+  optionState as resolveOptionState,
+  optionStateIcon as resolveOptionStateIcon,
+  reviewResultLabel,
+  reviewResultTone,
+  reviewSecondaryLine,
+  shouldUseCompactOptionLayout
+} from '../utils/examReviewPresentation'
 
 const props = defineProps({
   sessionId: {
@@ -13,216 +20,65 @@ const props = defineProps({
   scope: {
     type: String,
     default: 'reviewable'
+  },
+  backLabel: {
+    type: String,
+    default: '返回考试结果'
   }
 })
 
 const emit = defineEmits(['back', 'wrong-book-updated'])
 
-const loading = ref(false)
-const errorText = ref('')
-const actionErrorText = ref('')
-const reviewPayload = ref(null)
-const selectedQuestionUid = ref('')
-const savingWrongBookByUid = ref({})
-const wrongBookByUid = ref({})
-
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 
-const summary = computed(() => {
-  return (
-    reviewPayload.value?.summary || {
-      totalReviewItems: 0
-    }
-  )
-})
-
-const reviewItems = computed(() => reviewPayload.value?.items || [])
-const reviewScopeLabel = computed(() => {
-  if (props.scope === 'all') return '全卷解析'
-  if (props.scope === 'wrong_only') return '仅错题解析'
-  return '待复盘题'
-})
-
-const selectedItem = computed(() => {
-  if (!reviewItems.value.length) return null
-  return reviewItems.value.find((item) => item.questionUid === selectedQuestionUid.value) || reviewItems.value[0]
-})
-
-function reviewResultTone(item) {
-  if (item?.type === 'choice') {
-    if (!item?.selectedOption) return 'unanswered'
-    return item.selectedOption === item.correctAnswer ? 'correct' : 'wrong'
+const {
+  actionErrorText,
+  clearActionError,
+  isSavingWrongBook,
+  isInWrongBook,
+  wrongBookButtonLabel,
+  syncWrongBookState,
+  addSingleToWrongBook
+} = useExamReviewWrongBook({
+  onUpdated(payload) {
+    emit('wrong-book-updated', payload)
   }
-  return item?.subjectiveAnswer ? 'correct' : 'unanswered'
-}
+})
 
-function reviewPointLine(item) {
-  const pointId = Array.isArray(item?.pointIds) ? item.pointIds.find(Boolean) : ''
-  return pointId ? getSyllabusPointName(pointId) : '未标注知识点'
-}
-
-function reviewSubjectLine(item) {
-  return item?.subjectLabel || item?.subject || '未分类'
-}
-
-function reviewResultLabel(item) {
-  if (item?.type === 'choice') {
-    if (!item?.selectedOption) return '未答'
-    return item.selectedOption === item.correctAnswer ? '正确' : '错误'
-  }
-  return item?.subjectiveAnswer ? '已作答' : '未作答'
-}
-
-function reviewSecondaryLine(item) {
-  const subject = reviewSubjectLine(item)
-  const point = reviewPointLine(item)
-  if (subject && point && point !== '未标注知识点') return `${subject} · ${point}`
-  if (subject) return subject
-  if (point) return point
-  return '未分类'
-}
-
-function stripMarkdownText(value) {
-  return String(value || '')
-    .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
-    .replace(/[`*_>#~-]/g, ' ')
-    .replace(/\$+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function shouldUseCompactOptionLayout(item) {
-  const options = Array.isArray(item?.options) ? item.options : []
-  if (options.length < 2 || options.length > 4) return false
-
-  return options.every((option) => {
-    const raw = String(option?.text || '')
-    const plainText = stripMarkdownText(raw)
-    if (!plainText) return false
-    if (raw.includes('\n') || raw.includes('$$') || raw.includes('```') || raw.includes('<br')) {
-      return false
-    }
-    return plainText.length <= 18
-  })
-}
+const {
+  loading,
+  errorText,
+  summary,
+  reviewItems,
+  reviewScopeLabel,
+  selectedItem,
+  loadReview,
+  selectItem
+} = useExamReviewData({
+  sessionId: toRef(props, 'sessionId'),
+  scope: toRef(props, 'scope'),
+  onLoad: syncWrongBookState
+})
 
 const useCompactOptionsLayout = computed(() => shouldUseCompactOptionLayout(selectedItem.value))
-
 const selectedItemHasReferenceAnswer = computed(() => Boolean(String(selectedItem.value?.referenceAnswer || '').trim()))
 
 function optionState(optionKey) {
-  if (!selectedItem.value) return 'default'
-  if (selectedItem.value.correctAnswer === optionKey) return 'correct'
-  if (selectedItem.value.selectedOption === optionKey && selectedItem.value.selectedOption !== selectedItem.value.correctAnswer) return 'wrong'
-  return 'default'
+  return resolveOptionState(selectedItem.value, optionKey)
 }
 
 function optionStateIcon(optionKey) {
-  const state = optionState(optionKey)
-  if (state === 'correct') return '✓'
-  if (state === 'wrong') return '✗'
-  return ''
+  return resolveOptionStateIcon(selectedItem.value, optionKey)
 }
 
-function isSavingWrongBook(questionUid) {
-  return Boolean(savingWrongBookByUid.value[questionUid])
+async function loadReviewWorkspace() {
+  clearActionError()
+  await loadReview()
 }
 
-function isInWrongBook(questionUid) {
-  return Boolean(questionUid && wrongBookByUid.value[questionUid])
-}
-
-function wrongBookButtonLabel(item) {
-  if (!item?.questionUid) return '加入错题本'
-  if (isSavingWrongBook(item.questionUid)) {
-    return isInWrongBook(item.questionUid) ? '正在移出错题本...' : '正在加入错题本...'
-  }
-  return isInWrongBook(item.questionUid) ? '已加入错题本' : '加入错题本'
-}
-
-async function syncWrongBookState() {
-  try {
-    const items = await fetchWrongBook()
-    wrongBookByUid.value = items.reduce((map, item) => {
-      if (item?.questionUid) map[item.questionUid] = true
-      return map
-    }, {})
-  } catch {
-    wrongBookByUid.value = wrongBookByUid.value || {}
-  }
-}
-
-async function loadReview() {
-  if (!props.sessionId) return
-  loading.value = true
-  errorText.value = ''
-  actionErrorText.value = ''
-  try {
-    const [reviewResult] = await Promise.all([fetchExamSessionReview(props.sessionId, props.scope), syncWrongBookState()])
-    reviewPayload.value = reviewResult
-    const nextSelectedUid = selectedQuestionUid.value
-    const hasSelected = reviewPayload.value.items.some((item) => item.questionUid === nextSelectedUid)
-    selectedQuestionUid.value = hasSelected ? nextSelectedUid : reviewPayload.value.items[0]?.questionUid || ''
-  } catch (error) {
-    errorText.value = error?.message || '加载考试复盘失败，请稍后重试'
-    reviewPayload.value = null
-    selectedQuestionUid.value = ''
-  } finally {
-    loading.value = false
-  }
-}
-
-async function addSingleToWrongBook(item) {
-  if (!item?.questionUid || isSavingWrongBook(item.questionUid)) return
-  const wasInWrongBook = isInWrongBook(item.questionUid)
-  savingWrongBookByUid.value = {
-    ...savingWrongBookByUid.value,
-    [item.questionUid]: true
-  }
-  actionErrorText.value = ''
-
-  try {
-    if (wasInWrongBook) {
-      await removeWrongBookItem({
-        year: item.year,
-        questionId: item.questionId,
-        questionUid: item.questionUid
-      })
-      const nextWrongBookByUid = { ...wrongBookByUid.value }
-      delete nextWrongBookByUid[item.questionUid]
-      wrongBookByUid.value = nextWrongBookByUid
-    } else {
-      await addWrongBookItem({
-        year: item.year,
-        questionId: item.questionId,
-        questionUid: item.questionUid,
-        count: 1
-      })
-      wrongBookByUid.value = {
-        ...wrongBookByUid.value,
-        [item.questionUid]: true
-      }
-    }
-    emit('wrong-book-updated', {
-      action: wasInWrongBook ? 'removed' : 'added',
-      questionUid: item.questionUid,
-      year: item.year,
-      questionId: item.questionId
-    })
-  } catch (error) {
-    actionErrorText.value = error?.message || (wasInWrongBook ? '取消加入错题本失败，请稍后重试' : '加入错题本失败，请稍后重试')
-  } finally {
-    savingWrongBookByUid.value = {
-      ...savingWrongBookByUid.value,
-      [item.questionUid]: false
-    }
-  }
-}
-
-function selectItem(questionUid) {
-  selectedQuestionUid.value = questionUid
-  actionErrorText.value = ''
+function handleSelectItem(questionUid) {
+  selectItem(questionUid)
+  clearActionError()
 }
 
 onMounted(() => {
@@ -232,7 +88,7 @@ onMounted(() => {
 watch(
   () => [props.sessionId, props.scope],
   () => {
-    loadReview()
+    loadReviewWorkspace()
   },
   { immediate: true }
 )
@@ -249,7 +105,7 @@ watch(
   <section class="exam-review-view">
     <div class="review-toolbar">
       <div class="review-toolbar-main">
-        <button type="button" class="back-link" @click="emit('back')">返回考试结果</button>
+        <button type="button" class="back-link" @click="emit('back')">{{ backLabel }}</button>
         <div class="review-toolbar-facts">
           <span>{{ reviewScopeLabel }}</span>
           <span>当前题量 {{ summary.totalReviewItems }}</span>
@@ -261,7 +117,7 @@ watch(
     <div v-else-if="errorText" class="review-state error">
       <strong>考试复盘加载失败</strong>
       <p>{{ errorText }}</p>
-      <button type="button" class="retry-btn" @click="loadReview">重新获取</button>
+      <button type="button" class="retry-btn" @click="loadReviewWorkspace">重新获取</button>
     </div>
 
     <template v-else>
@@ -277,7 +133,7 @@ watch(
             :class="{
               active: selectedItem?.questionUid === item.questionUid
             }"
-            @click="selectItem(item.questionUid)"
+            @click="handleSelectItem(item.questionUid)"
           >
             <div class="review-item-top">
               <div class="review-item-title-line">

@@ -105,6 +105,7 @@ test.describe.serial('Edge 考后复盘', () => {
     expect(Array.isArray(wrongBookBefore?.items)).toBeTruthy()
     expect(wrongBookBefore.items.some((item) => item.questionUid === question.questionUid)).toBeFalsy()
 
+    await expect(page.getByRole('button', { name: '返回考试结果' })).toBeVisible()
     await expect(page.locator('.review-list-item').first()).toContainText(`第 ${question.questionId} 题`)
     await expect(page.locator('.review-list-item.active .review-item-status')).toContainText('错误')
     await expect(page.locator('.review-list-item.active .result-dot.wrong')).toBeVisible()

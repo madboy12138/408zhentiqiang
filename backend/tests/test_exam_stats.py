@@ -68,6 +68,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
 
     def _seed_sessions(self, user_id: int) -> None:
         base_time = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
+        active_time = datetime.now(UTC)
         with self.SessionLocal() as db:
             db.add_all(
                 [
@@ -113,13 +114,32 @@ class ExamStatsApiTestCase(unittest.TestCase):
                         year=2023,
                         status="in_progress",
                         duration_minutes=180,
-                        started_at=base_time + timedelta(days=3),
-                        expires_at=base_time + timedelta(days=3, minutes=180),
+                        started_at=active_time,
+                        expires_at=active_time + timedelta(minutes=180),
                         submitted_at=None,
                         objective_score=1,
                         objective_total_score=4,
                     ),
                 ]
+            )
+            db.commit()
+
+    def _seed_stale_in_progress_session(self, user_id: int, year: int = 2023) -> None:
+        stale_started_at = datetime.now(UTC) - timedelta(hours=4)
+        with self.SessionLocal() as db:
+            db.add(
+                ExamSession(
+                    user_id=user_id,
+                    mode="year_full",
+                    year=year,
+                    status="in_progress",
+                    duration_minutes=180,
+                    started_at=stale_started_at,
+                    expires_at=stale_started_at + timedelta(minutes=180),
+                    submitted_at=None,
+                    objective_score=0,
+                    objective_total_score=4,
+                )
             )
             db.commit()
 
@@ -185,6 +205,21 @@ class ExamStatsApiTestCase(unittest.TestCase):
         self.assertEqual(trend[0]["usedMinutes"], 100)
         self.assertEqual(trend[1]["year"], 2025)
         self.assertEqual(trend[1]["status"], "expired")
+
+    def test_yearly_stats_auto_expires_stale_in_progress_session(self) -> None:
+        headers, user_id = self._register_and_get_auth_headers("exam_stats_stale_user")
+        self._seed_stale_in_progress_session(user_id, year=2022)
+
+        response = self.client.get(f"{settings.api_v1_prefix}/exams/stats/yearly", headers=headers)
+        self.assertEqual(response.status_code, 200)
+
+        payload = response.json()
+        self.assertEqual(payload["overall"]["endedSessionCount"], 1)
+        self.assertEqual(payload["overall"]["expiredSessionCount"], 1)
+        self.assertEqual(payload["overall"]["submittedSessionCount"], 0)
+        self.assertEqual(payload["years"][0]["year"], 2022)
+        self.assertEqual(payload["years"][0]["latestStatus"], "expired")
+        self.assertEqual(payload["trend"][0]["status"], "expired")
 
 
 if __name__ == "__main__":

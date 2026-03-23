@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -12,7 +13,7 @@ from app.api.router import api_router
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
-from app.models import Question
+from app.models import ExamSession, Question
 
 
 class ExamsApiTestCase(unittest.TestCase):
@@ -235,6 +236,35 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertGreaterEqual(history_response.json()["items"][0]["usedMinutes"], 0)
         self.assertEqual(history_response.json()["items"][0]["subjectiveAnsweredCount"], 1)
         self.assertEqual(history_response.json()["items"][0]["subjectiveTotalCount"], 1)
+
+    def test_expired_session_is_closed_before_current_and_history_are_returned(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        with self.SessionLocal() as db:
+            session = db.get(ExamSession, session_id)
+            self.assertIsNotNone(session)
+            session.expires_at = datetime.now(UTC) - timedelta(minutes=5)
+            db.add(session)
+            db.commit()
+
+        current_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/current", headers=headers)
+        self.assertEqual(current_response.status_code, 200)
+        self.assertIsNone(current_response.json()["session"])
+
+        history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
+        self.assertEqual(history_response.status_code, 200)
+        history_items = history_response.json()["items"]
+        self.assertEqual(len(history_items), 1)
+        self.assertEqual(history_items[0]["id"], session_id)
+        self.assertEqual(history_items[0]["status"], "expired")
 
 
 if __name__ == "__main__":

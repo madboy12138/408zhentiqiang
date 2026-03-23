@@ -1,0 +1,141 @@
+from __future__ import annotations
+
+from collections import defaultdict
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from app.models import ExamSession
+from app.services.exam_serializers import SUBJECT_LABELS, serialize_exam_review_item, serialize_exam_session
+from app.services.exam_session_service import load_session_bundle
+
+
+ALLOWED_REVIEW_SCOPES = {"reviewable", "all", "wrong_only"}
+
+
+def normalize_review_scope(scope: str | None) -> str:
+    normalized_scope = str(scope or "").strip() or "reviewable"
+    if normalized_scope not in ALLOWED_REVIEW_SCOPES:
+        raise HTTPException(status_code=400, detail="复盘视图无效")
+    return normalized_scope
+
+
+def get_reviewable_exam_items(
+    db: Session,
+    session: ExamSession,
+    scope: str = "reviewable",
+) -> tuple[list[dict], dict]:
+    normalized_scope = normalize_review_scope(scope)
+    bundle = load_session_bundle(db, session)
+
+    payload_items: list[dict] = []
+    for item in bundle.items:
+        question = bundle.question_map.get(item.question_uid)
+        if not question:
+            continue
+
+        answer = bundle.answer_map.get(item.question_uid)
+        include_item = True
+
+        if question.type == "choice":
+            is_correct = bool(answer and answer.is_correct)
+            if normalized_scope in {"wrong_only", "reviewable"}:
+                include_item = not is_correct
+        elif normalized_scope == "wrong_only":
+            include_item = False
+
+        if include_item:
+            payload_items.append(serialize_exam_review_item(question, answer))
+
+    return payload_items, {"totalReviewItems": len(payload_items)}
+
+
+def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
+    bundle = load_session_bundle(db, session)
+    subject_summary: dict[str, dict] = defaultdict(
+        lambda: {"subject": "", "label": "", "correct": 0, "submitted": 0, "total": 0}
+    )
+    objective_items: list[dict] = []
+    wrong_items: list[dict] = []
+    subjective_items: list[dict] = []
+    subjective_pending_count = 0
+    objective_count = 0
+    correct_count = 0
+
+    for item in bundle.items:
+        question = bundle.question_map.get(item.question_uid)
+        if not question:
+            continue
+
+        answer = bundle.answer_map.get(item.question_uid)
+        bucket = subject_summary[question.subject]
+        bucket["subject"] = question.subject
+        bucket["label"] = SUBJECT_LABELS.get(question.subject, question.subject.upper())
+        bucket["total"] += 1
+
+        if question.type == "choice":
+            objective_count += 1
+            if answer and answer.selected_option:
+                bucket["submitted"] += 1
+
+            status = "correct" if answer and answer.is_correct else ("wrong" if answer and answer.selected_option else "unanswered")
+            objective_items.append(
+                {
+                    "questionUid": item.question_uid,
+                    "year": item.year,
+                    "questionId": item.question_id,
+                    "subject": question.subject,
+                    "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+                    "title": question.title,
+                    "selectedOption": answer.selected_option if answer else "",
+                    "correctAnswer": question.answer,
+                    "status": status,
+                }
+            )
+
+            if answer and answer.is_correct:
+                bucket["correct"] += 1
+                correct_count += 1
+            else:
+                wrong_items.append(
+                    {
+                        "questionUid": item.question_uid,
+                        "year": item.year,
+                        "questionId": item.question_id,
+                        "subject": question.subject,
+                        "title": question.title,
+                        "selectedOption": answer.selected_option if answer else "",
+                        "correctAnswer": question.answer,
+                    }
+                )
+            continue
+
+        if answer and answer.subjective_answer:
+            bucket["submitted"] += 1
+        subjective_pending_count += 1
+        subjective_items.append(
+            {
+                "questionUid": item.question_uid,
+                "year": item.year,
+                "questionId": item.question_id,
+                "subject": question.subject,
+                "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+                "title": question.title,
+                "subjectiveAnswer": answer.subjective_answer if answer else "",
+            }
+        )
+
+    summary = {
+        "objectiveAccuracy": round((correct_count / objective_count) * 100, 1) if objective_count else 0,
+        "subjectivePendingCount": subjective_pending_count,
+        "reviewableCount": len(wrong_items) + len(subjective_items),
+    }
+
+    return {
+        "session": serialize_exam_session(session),
+        "summary": summary,
+        "subjects": list(subject_summary.values()),
+        "objectiveItems": objective_items,
+        "wrongItems": wrong_items,
+        "subjectiveItems": subjective_items,
+    }
