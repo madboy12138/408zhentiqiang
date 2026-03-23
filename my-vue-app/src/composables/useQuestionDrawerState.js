@@ -21,7 +21,12 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     if (!props.isLoggedIn) return '登录后作答'
     return isSubjectiveQuestion.value ? '提交作答' : '提交答案'
   })
-  const canOpenDiscussion = computed(() => props.isLoggedIn && isSubmitted.value)
+  const canOpenDiscussion = computed(() => {
+    if (!props.isLoggedIn) return false
+    if (isSubmitted.value || props.submitted) return true
+    if (Number(props.submissionMeta?.attemptCount || 0) > 0) return true
+    return String(props.subjectiveAnswer || '').trim().length > 0
+  })
   const contentPanelId = computed(() => `question-tabpanel-content-${props.question?.questionUid || props.question?.id || 'empty'}`)
   const discussionPanelId = computed(() => `question-tabpanel-discussion-${props.question?.questionUid || props.question?.id || 'empty'}`)
   const normalizedSubjectiveAnswer = computed(() => String(props.subjectiveAnswer || ''))

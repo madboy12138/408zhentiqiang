@@ -240,7 +240,15 @@ function toggleDeleteSection() {
       <div class="profile-hero">
         <img :src="previewAvatar" :alt="`${nextName || '用户'}头像`" class="avatar-preview" />
         <div class="profile-copy">
-          <strong>{{ nextName || userName || '未命名用户' }}</strong>
+          <input
+            v-model="nextName"
+            type="text"
+            maxlength="32"
+            aria-label="昵称"
+            placeholder="请输入昵称"
+            :disabled="loading"
+            class="profile-name-input"
+          />
           <input
             ref="fileInputRef"
             class="hidden-file-input"
@@ -260,19 +268,9 @@ function toggleDeleteSection() {
             </button>
           </div>
           <p class="avatar-helper">支持 PNG / JPG / WebP / GIF，大小不超过 2MB</p>
+          <p v-if="errorText" class="feedback error">{{ errorText }}</p>
+          <p v-if="successText" class="feedback success">{{ successText }}</p>
         </div>
-      </div>
-
-      <div class="form-section">
-        <div class="form-grid">
-          <label>
-            <span>昵称</span>
-            <input v-model="nextName" type="text" maxlength="32" placeholder="请输入昵称" :disabled="loading" />
-          </label>
-        </div>
-
-        <p v-if="errorText" class="feedback error">{{ errorText }}</p>
-        <p v-if="successText" class="feedback success">{{ successText }}</p>
       </div>
 
       <div class="section-divider" aria-hidden="true"></div>
@@ -368,7 +366,7 @@ function toggleDeleteSection() {
   overflow: auto;
   min-height: 0;
   display: grid;
-  gap: 18px;
+  gap: 24px;
 }
 
 .dialog-header {
@@ -431,15 +429,21 @@ function toggleDeleteSection() {
 
 .profile-copy {
   min-width: 0;
+  flex: 1;
   display: grid;
   gap: 10px;
+  align-content: center;
 }
 
-.profile-copy strong {
-  display: block;
+.profile-name-input {
+  font-size: 1.12rem;
+  font-weight: 700;
   color: #0f172a;
-  font-size: 1.24rem;
-  line-height: 1.2;
+  background: rgba(241, 245, 249, 0.96);
+}
+
+.profile-name-input::placeholder {
+  color: #94a3b8;
 }
 
 .avatar-action-row {
@@ -448,23 +452,6 @@ function toggleDeleteSection() {
   gap: 8px;
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
-}
-
-.form-section {
-  display: grid;
-  gap: 12px;
-}
-
-label {
-  display: grid;
-  gap: 8px;
-}
-
-label span,
 .stats-card span {
   color: #334155;
   font-size: 13px;
@@ -568,14 +555,14 @@ input:disabled {
 
 .avatar-helper {
   margin: 0;
-  color: #94a3b8;
+  color: #9ca3af;
   line-height: 1.5;
   font-size: 0.76rem;
 }
 
 .section-divider {
   border-top: 1px solid #f1f5f9;
-  margin: 2px 0;
+  margin: 0;
 }
 
 .stats-panel {
@@ -717,7 +704,7 @@ input:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 14px 22px 18px;
+  padding: 18px 22px 18px;
   border-top: 1px solid #f1f5f9;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
@@ -771,7 +758,7 @@ input:disabled {
   .dialog-footer {
     flex-direction: column;
     align-items: stretch;
-    padding: 14px 16px 16px;
+    padding: 18px 16px 16px;
   }
 
   .footer-actions {

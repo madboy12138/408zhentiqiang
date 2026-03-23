@@ -54,12 +54,12 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
 
     await page.goto('/')
     await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+    await page.locator('.year-nav-item', { hasText: String(year) }).first().click()
 
-    await expect(page.locator('.current-session-card')).toContainText(`${year} 年整卷模拟`)
-    await expect(page.locator('.current-session-card')).toContainText('继续考试')
-    await expect(page.getByText('下一步建议').first()).toBeVisible()
+    await expect(page.locator('.featured-task')).toContainText(`${year} 年整卷模拟`)
+    await expect(page.locator('.featured-task')).toContainText('继续考试')
     await expect(page.getByText('年份主线暂时不可用').first()).toBeVisible()
-    await expect(page.locator('.history-item').first()).toContainText(`${year} 年整卷模拟`)
+    await expect(page.locator('.timeline-item').first()).toContainText(`${year} 年整卷模拟`)
 
     await deleteAccountByApi(request, token, credentials.password)
   })

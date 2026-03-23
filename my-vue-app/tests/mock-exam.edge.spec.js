@@ -26,11 +26,11 @@ test.describe.serial('Edge 模拟考试', () => {
     await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
 
-    const targetYearChip = page.locator('.year-chip', { hasText: String(year) }).first()
-    await expect(targetYearChip).toBeVisible()
-    await targetYearChip.click()
+    const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
+    await expect(targetYearNavItem).toBeVisible()
+    await targetYearNavItem.click()
 
-    await page.getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
+    await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
 
     await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
@@ -42,7 +42,7 @@ test.describe.serial('Edge 模拟考试', () => {
       : 0
     const targetOption = page.locator('.exam-option-btn').nth(optionIndex)
     await targetOption.click()
-    await expect(page.locator('.meta-chip.save')).toContainText('已自动保存')
+    await expect(page.locator('.save-status')).toContainText('已自动保存')
     const answeredCard = page.getByRole('button', { name: new RegExp(`第 ${question.questionId} 题.*已作答`) })
     await expect(answeredCard).toBeVisible()
     await expect(answeredCard).toHaveClass(/answered/)
@@ -79,9 +79,9 @@ test.describe.serial('Edge 模拟考试', () => {
     const resultPayload = await fetchAuthedJson(request, token, `/api/v1/exams/sessions/${sessionId}/result`)
     expect(resultPayload?.session?.status).toBe('submitted')
 
-    await page.locator('.result-actions').getByRole('button', { name: '返回模拟考试首页' }).click()
+    await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
     await expect(page.getByText(`${year} 年时间线`).first()).toBeVisible()
-    await expect(page.locator('.history-item').first()).toContainText(String(year))
+    await expect(page.locator('.timeline-item').first()).toContainText(String(year))
 
     const historyPayload = await fetchAuthedJson(request, token, '/api/v1/exams/history')
     expect(Array.isArray(historyPayload?.items)).toBeTruthy()

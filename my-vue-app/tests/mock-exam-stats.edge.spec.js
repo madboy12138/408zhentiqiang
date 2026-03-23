@@ -20,13 +20,13 @@ test.describe.serial('Edge 模拟考试统计', () => {
     await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
     await expect(page.getByText('年份主线').first()).toBeVisible()
-    await expect(page.getByText('当前年份').first()).toBeVisible()
+    await expect(page.getByText('当前状态').first()).toBeVisible()
 
-    const yearCardBefore = page.locator('.year-card', { hasText: String(year) }).first()
+    const yearCardBefore = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await expect(yearCardBefore).toContainText('未开始')
 
-    await page.locator('.year-chip', { hasText: String(year) }).first().click()
-    await page.getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
+    await yearCardBefore.click()
+    await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
 
     await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
@@ -37,20 +37,20 @@ test.describe.serial('Edge 模拟考试统计', () => {
         )
       : 0
     await page.locator('.exam-option-btn').nth(optionIndex).click()
-    await expect(page.locator('.meta-chip.save')).toContainText('已自动保存')
+    await expect(page.locator('.save-status')).toContainText('已自动保存')
 
     await page.getByRole('button', { name: '交卷' }).click()
     await page.getByRole('button', { name: '确认交卷' }).click()
     await expect(page.locator('.exam-result-view')).toBeVisible()
-    await page.locator('.result-actions').getByRole('button', { name: '返回模拟考试首页' }).click()
+    await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
 
-    await expect(page.locator('.year-rail').getByText('按年份推进整卷复习')).toBeVisible()
-    const yearCardAfter = page.locator('.year-card', { hasText: String(year) }).first()
-    await expect(yearCardAfter).toContainText('首轮')
-    await expect(yearCardAfter).toContainText('平均')
-    await expect(yearCardAfter).toContainText('最高')
+    await expect(page.getByText('按年份推进整卷').first()).toBeVisible()
+    const yearCardAfter = page.locator('.year-nav-item', { hasText: String(year) }).first()
+    await expect(yearCardAfter).toContainText('首轮完成')
     await expect(yearCardAfter).not.toContainText('未开始')
-    await expect(page.locator('.history-item').first()).toContainText(String(year))
+    await expect(page.locator('.hero-focus-grid')).toContainText('年份均分')
+    await expect(page.locator('.dashboard-grid')).toContainText('最近成绩')
+    await expect(page.locator('.timeline-item').first()).toContainText(String(year))
 
     await page.locator('.user-pill').click()
     const avatarDialog = page.getByRole('dialog', { name: '个人资料' })
