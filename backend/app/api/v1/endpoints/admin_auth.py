@@ -34,7 +34,7 @@ def admin_login(payload: AdminLoginPayload, db: Session = Depends(get_db)) -> di
     if not user or not verify_password(password, user.password_hash):
         raise HTTPException(status_code=401, detail="账号或密码错误")
     if str(user.role) != "admin":
-        raise HTTPException(status_code=403, detail="当前账号没有后台权限")
+        raise HTTPException(status_code=403, detail="当前账号无管理台权限")
 
     return {
         "accessToken": create_access_token(subject=user.account),

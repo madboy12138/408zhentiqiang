@@ -80,7 +80,7 @@ test.describe.serial('Edge 模拟考试', () => {
     expect(resultPayload?.session?.status).toBe('submitted')
 
     await page.locator('.result-actions').getByRole('button', { name: '返回模拟考试首页' }).click()
-    await page.getByRole('button', { name: '历史记录' }).click()
+    await expect(page.getByText(`${year} 年时间线`).first()).toBeVisible()
     await expect(page.locator('.history-item').first()).toContainText(String(year))
 
     const historyPayload = await fetchAuthedJson(request, token, '/api/v1/exams/history')

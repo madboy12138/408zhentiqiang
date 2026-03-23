@@ -23,7 +23,7 @@ async function request(path, { method = 'GET', payload, accessToken } = {}) {
   }
 
   if (!response.ok) {
-    const error = new Error(data?.detail || data?.message || '后台登录失败，请稍后重试')
+    const error = new Error(data?.detail || data?.message || '管理台登录失败，请稍后重试')
     error.status = response.status
     throw error
   }

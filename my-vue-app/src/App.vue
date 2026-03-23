@@ -85,6 +85,7 @@ const userStatsLoading = ref(false)
 const examStats = ref(null)
 const examStatsLoading = ref(false)
 const specialDrawerEntries = ref([])
+const practiceOpenedFromWrongBook = ref(false)
 let userStatsRefreshTimer = 0
 let unsubscribeQuestionBankUpdates = () => {}
 
@@ -235,15 +236,25 @@ function handleWorkspaceModeChange(mode) {
     return
   }
   if (mode === 'wrongBook') {
+    practiceOpenedFromWrongBook.value = false
     viewMode.value = 'wrong'
     return
   }
   if (mode === 'mockExam') {
+    practiceOpenedFromWrongBook.value = false
     viewMode.value = 'mockExam'
     closeDrawer()
     return
   }
+  practiceOpenedFromWrongBook.value = false
   viewMode.value = 'special'
+}
+
+function handleWrongBookPracticeSelect(question) {
+  // 错题本里的“去练习”需要先切回题库工作区，抽屉才能真正以练题模式展开。
+  practiceOpenedFromWrongBook.value = true
+  viewMode.value = 'special'
+  selectWrongQuestionItem(question)
 }
 
 function findAdjacentWrongBookTarget(question) {
@@ -264,13 +275,21 @@ async function handleDrawerWrongToggle() {
   const currentQuestion = selectedQuestion.value
   const isCurrentlyCollected = Boolean(wrongCollection[questionKey(currentQuestion)]?.collected)
   const shouldAdvanceAfterRemoval = workspaceMode.value === 'wrongBook' && isCurrentlyCollected
+  const shouldReturnToWrongBook = workspaceMode.value === 'practice' && practiceOpenedFromWrongBook.value && isCurrentlyCollected
   const adjacentTarget = shouldAdvanceAfterRemoval ? findAdjacentWrongBookTarget(currentQuestion) : null
 
   const result = await toggleWrongCollection(currentQuestion)
 
-  if (!shouldAdvanceAfterRemoval || result?.ok === false) return
+  if (result?.ok === false) return
 
   nextTick(() => {
+    if (shouldReturnToWrongBook) {
+      practiceOpenedFromWrongBook.value = false
+      closeDrawer()
+      viewMode.value = 'wrong'
+      return
+    }
+    if (!shouldAdvanceAfterRemoval) return
     if (adjacentTarget) {
       navigateQuestionById(adjacentTarget)
       return
@@ -472,7 +491,7 @@ function syncSpecialDrawerEntries(entries) {
         :groups="wrongGroupedBySubject"
         :selected-year="selectedYear"
         :selected-question-uid="selectedQuestionUid"
-        @select="selectWrongQuestionItem"
+        @select="handleWrongBookPracticeSelect"
         @toggle-wrong="toggleWrongCollectionByYear"
       />
     </main>

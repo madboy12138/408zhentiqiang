@@ -104,18 +104,18 @@ const previewDirty = computed(
 )
 const previewModeLabel = computed(() => {
   if (!preview.value) return '未生成'
-  return preview.value.previewMode === 'local' ? '本地兜底预览' : '后端校验预览'
+  return preview.value.previewMode === 'local' ? '快速预览' : '完整预览'
 })
 const readinessChecklist = computed(() => [
   {
-    label: '基础元数据',
+    label: '基本信息',
     ok: Number(form.year) > 0 && Number(form.questionId) > 0 && Boolean(form.title.trim()),
-    detail: `${form.year || '-'} / ${form.questionId || '-'} / ${form.title.trim() ? '标题已填' : '缺少标题'}`
+    detail: `${form.year || '-'} / ${form.questionId || '-'} / ${form.title.trim() ? '已填写标题' : '待填写标题'}`
   },
   {
     label: '知识点',
     ok: pointIds.value.length > 0,
-    detail: pointIds.value.length ? `${pointIds.value.length} 个 pointIds` : '至少填写 1 个知识点'
+    detail: pointIds.value.length ? `${pointIds.value.length} 个知识点` : '至少填写 1 个知识点'
   },
   {
     label: '题干',
@@ -134,25 +134,25 @@ const readinessChecklist = computed(() => [
     : {
         label: '主观题结构',
         ok: subQuestions.value.length > 0 || Boolean(form.analysis.trim()),
-        detail: subQuestions.value.length ? `${subQuestions.value.length} 条小问` : '建议补充小问或解析'
+        detail: subQuestions.value.length ? `${subQuestions.value.length} 个小问` : '可补充小问或解析'
       },
   {
     label: '解析',
     ok: Boolean(form.analysis.trim()),
-    detail: form.analysis.trim() ? `${form.analysis.trim().length} 字解析` : '解析为空，但允许保存'
+    detail: form.analysis.trim() ? `${form.analysis.trim().length} 字解析` : '可稍后补充解析'
   }
 ])
 const heroMetrics = computed(() => [
-  { label: '工作流', value: '读取 -> 校验 -> 写库 -> 发布' },
-  { label: '当前题型', value: isChoice.value ? '选择题' : '主观题' },
-  { label: '准备度', value: `${readinessChecklist.value.filter((item) => item.ok).length}/${readinessChecklist.value.length}` }
+  { label: '流程', value: '录入 -> 预览 -> 保存 -> 发布' },
+  { label: '题型', value: isChoice.value ? '选择题' : '主观题' },
+  { label: '完成度', value: `${readinessChecklist.value.filter((item) => item.ok).length}/${readinessChecklist.value.length}` }
 ])
 const operationFacts = computed(() => [
-  { label: '预览模式', value: previewModeLabel.value, tone: preview.value?.previewMode === 'local' ? 'warn' : 'info' },
-  { label: '输出目标', value: targetPath.value || '尚未生成', tone: targetPath.value ? 'success' : 'neutral' },
+  { label: '预览方式', value: previewModeLabel.value, tone: preview.value?.previewMode === 'local' ? 'warn' : 'info' },
+  { label: '保存位置', value: targetPath.value || '未生成', tone: targetPath.value ? 'success' : 'neutral' },
   {
-    label: '同步状态',
-    value: sourceSummary.value ? formatSyncStatus(sourceSummary.value.syncStatus) : preview.value?.publishAction || '待发布',
+    label: '发布状态',
+    value: sourceSummary.value ? formatSyncStatus(sourceSummary.value.syncStatus) : preview.value?.publishAction || '未发布',
     tone: sourceSummary.value ? syncStatusTone(sourceSummary.value.syncStatus) : preview.value?.publishAction ? 'success' : 'neutral'
   }
 ])
@@ -184,17 +184,25 @@ function syncStatusTone(status) {
 }
 
 function formatSyncStatus(status) {
-  if (status === 'synced') return 'Markdown / 数据库已对齐'
-  if (status === 'mismatch') return 'Markdown 与数据库内容不一致'
-  if (status === 'markdown-only') return '仅发现 Markdown'
-  if (status === 'database-only') return '仅数据库存在'
-  return '待检查'
+  if (status === 'synced') return '源文件与已发布内容一致'
+  if (status === 'mismatch') return '源文件已更新，待发布'
+  if (status === 'markdown-only') return '仅保存了源文件'
+  if (status === 'database-only') return '仅存在已发布内容'
+  return '待确认'
 }
 
 function formatLoadedFrom(loadedFrom) {
-  if (loadedFrom === 'markdown') return '优先读取 Markdown 源文件'
-  if (loadedFrom === 'database') return '从数据库回填'
-  return '草稿编辑'
+  if (loadedFrom === 'markdown') return '源文件'
+  if (loadedFrom === 'database') return '已发布内容'
+  return '当前内容'
+}
+
+function questionTypeLabel(type) {
+  return type === 'subjective' ? '主观题' : '选择题'
+}
+
+function subjectLabel(subject) {
+  return subjectNameMap[subject] || subject
 }
 
 function replaceOptions(nextOptions, minimumCount = 4) {
@@ -413,7 +421,7 @@ async function uploadQuestionImageAndInsert({ file, onSuccess }) {
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {
       emit('auth-expired')
-      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
       return
     }
     setMessage('error', error?.message || '图片上传失败，请稍后重试')
@@ -518,11 +526,11 @@ async function loadExisting() {
     applyQuestionToForm(response.question)
     preview.value = response
     markPreviewFresh()
-    setMessage('success', response.message || '题目已读取到编辑器')
+    setMessage('success', response.message || '题目已载入')
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {
       emit('auth-expired')
-      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
       return
     }
     setMessage('error', error?.message || '读取题目失败，请稍后重试')
@@ -555,7 +563,7 @@ async function runAction(action) {
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {
       emit('auth-expired')
-      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
       return
     }
     if (action === 'preview' && isMissingAdminRoute(error)) {
@@ -568,12 +576,12 @@ async function runAction(action) {
       } catch (localError) {
         preview.value = null
         lastPreviewSignature.value = ''
-        setMessage('error', localError?.message || '本地预览生成失败，请检查题目内容')
+        setMessage('error', localError?.message || '快速预览生成失败，请检查题目内容')
         return
       }
     }
     if (action !== 'preview' && isMissingAdminRoute(error)) {
-      setMessage('error', '当前后端还没加载后台录题接口，请重启 backend 服务后再执行写入或发布。')
+      setMessage('error', '当前环境暂不支持保存或发布，请确认管理服务已启动。')
       return
     }
     setMessage('error', error?.message || '录题操作失败，请稍后重试')
@@ -586,7 +594,7 @@ async function copyMarkdown() {
   if (!markdownOutput.value) return
   try {
     await navigator.clipboard.writeText(markdownOutput.value)
-    copySuccess.value = 'Markdown 已复制到剪贴板'
+    copySuccess.value = '导出内容已复制到剪贴板'
   } catch {
     copySuccess.value = '当前环境不支持自动复制'
   }
@@ -606,20 +614,20 @@ onMounted(async () => {
         <h1 class="brand">
           <span class="decor">&lt;</span><span class="brand-number">408</span><span>录题工作台</span><span class="decor">/&gt;</span><span class="caret"></span>
         </h1>
-        <p class="muted">固定地址直达的后台 demo，先把“读取现有题目、校验预览、写库、发布”做顺手。</p>
+        <p class="muted">从题目内容到发布结果，都可以在这里完成。</p>
       </div>
       <div class="pill-row">
-        <span class="pill">入口 <code>/admin/</code></span>
-        <span class="pill">角色 {{ props.adminUser?.role || 'admin' }}</span>
-        <button type="button" class="ghost-btn logout-btn" @click="emit('logout')">退出后台</button>
+        <span class="pill">工作区 录题</span>
+        <span class="pill">当前角色 {{ props.adminUser?.role || 'admin' }}</span>
+        <button type="button" class="ghost-btn logout-btn" @click="emit('logout')">退出管理台</button>
       </div>
     </header>
 
     <section class="panel hero">
       <div>
         <p class="kicker">Authoring Flow</p>
-        <h2>基于现有录题逻辑的后台工作台</h2>
-        <p class="muted">后台继续复用 Markdown 结构、导题校验和数据库发布链路，不会再形成“脚本一套、后台一套”的双轨标准。</p>
+        <h2>录入新题</h2>
+        <p class="muted">填写基础信息、题干和答案后，可随时预览、保存并发布。</p>
       </div>
       <div class="metric-grid">
         <article v-for="metric in heroMetrics" :key="metric.label" class="metric">
@@ -636,24 +644,24 @@ onMounted(async () => {
             <div class="row between">
               <div>
                 <p class="kicker">Load Existing</p>
-                <h2>读取已有题目</h2>
+                <h2>继续编辑已有题目</h2>
               </div>
-              <button type="button" class="ghost-btn" @click="syncLoaderWithCurrentForm">使用当前编号</button>
+              <button type="button" class="ghost-btn" @click="syncLoaderWithCurrentForm">带入当前编号</button>
             </div>
-            <p class="muted small">优先从 Markdown 源文件读取；如果文件不存在，再从数据库回填。</p>
+            <p class="muted small">会优先带入已保存的源文件；若未找到，再尝试读取已发布内容。</p>
             <div class="grid2">
               <label><span>年份</span><input v-model.number="loadForm.year" type="number" min="2000" max="2100" /></label>
               <label><span>题号</span><input v-model.number="loadForm.questionId" type="number" min="1" /></label>
             </div>
             <div class="row wrap">
               <button type="button" class="ghost-btn strong" :disabled="loadingExisting" @click="loadExisting">
-                {{ loadingExisting ? '读取中...' : '读取已有题目' }}
+                {{ loadingExisting ? '加载中...' : '读取题目' }}
               </button>
               <button type="button" class="ghost-btn" @click="resetForm">清空重置</button>
             </div>
             <div class="fact-grid">
-              <div class="fact"><span>当前来源</span><strong>{{ sourceSummary ? formatLoadedFrom(sourceSummary.loadedFrom) : '尚未读取现有题目' }}</strong></div>
-              <div class="fact"><span>同步状态</span><strong>{{ sourceSummary ? formatSyncStatus(sourceSummary.syncStatus) : '待检查' }}</strong></div>
+              <div class="fact"><span>内容来源</span><strong>{{ sourceSummary ? formatLoadedFrom(sourceSummary.loadedFrom) : '尚未读取' }}</strong></div>
+              <div class="fact"><span>发布状态</span><strong>{{ sourceSummary ? formatSyncStatus(sourceSummary.syncStatus) : '待确认' }}</strong></div>
             </div>
           </article>
 
@@ -661,7 +669,7 @@ onMounted(async () => {
             <div class="row between">
               <div>
                 <p class="kicker">Readiness</p>
-                <h2>录题检查</h2>
+                <h2>发布前检查</h2>
               </div>
               <span class="pill">{{ readinessChecklist.filter((item) => item.ok).length }}/{{ readinessChecklist.length }}</span>
             </div>
@@ -678,8 +686,8 @@ onMounted(async () => {
           <div class="row between">
             <div>
               <p class="kicker">Editor</p>
-              <h2>题目录入</h2>
-              <p class="muted small">左侧维护元数据、题干与答案结构，右侧同步查看导出结果。</p>
+              <h2>编辑内容</h2>
+              <p class="muted small">左侧填写内容，右侧查看预览与输出结果。</p>
             </div>
             <div class="row wrap">
               <button type="button" class="ghost-btn" @click="fillChoiceSample">载入选择题样例</button>
@@ -688,36 +696,36 @@ onMounted(async () => {
           </div>
 
           <section class="section">
-            <div class="section-head"><h3>基础信息</h3><span>year / questionId / type / subject</span></div>
+            <div class="section-head"><h3>基本信息</h3><span>年份 / 题号 / 题型 / 学科</span></div>
             <div class="form-grid">
               <label><span>年份</span><input v-model.number="form.year" type="number" min="2000" max="2100" /></label>
               <label><span>题号</span><input v-model.number="form.questionId" type="number" min="1" /></label>
               <label>
                 <span>题型</span>
                 <select v-model="form.type">
-                  <option value="choice">choice / 选择题</option>
-                  <option value="subjective">subjective / 主观题</option>
+                  <option value="choice">选择题</option>
+                  <option value="subjective">主观题</option>
                 </select>
               </label>
               <label>
                 <span>学科</span>
                 <select v-model="form.subject">
-                  <option value="ds">ds / 数据结构</option>
-                  <option value="co">co / 组成原理</option>
-                  <option value="os">os / 操作系统</option>
-                  <option value="cn">cn / 计算机网络</option>
+                  <option value="ds">数据结构</option>
+                  <option value="co">组成原理</option>
+                  <option value="os">操作系统</option>
+                  <option value="cn">计算机网络</option>
                 </select>
               </label>
-              <label class="full"><span>标题</span><input v-model="form.title" type="text" placeholder="例如：AOE 网 / 时间复杂度 / 银行家算法" /></label>
+              <label class="full"><span>标题</span><input v-model="form.title" type="text" placeholder="例如：时间复杂度 / 银行家算法 / AOE 网" /></label>
               <label class="full">
-                <span>知识点 ID</span>
-                <textarea v-model="form.pointIdsText" rows="2" placeholder="支持逗号、空格或换行分隔，例如：DS-1-1, DS-5-5"></textarea>
+                <span>知识点编号</span>
+                <textarea v-model="form.pointIdsText" rows="2" placeholder="例如：DS-1-1, DS-5-5"></textarea>
               </label>
             </div>
           </section>
 
           <section class="section">
-            <div class="section-head"><h3>知识点快捷插入</h3><span>点击即可追加或移除 pointIds</span></div>
+            <div class="section-head"><h3>快捷选择知识点</h3><span>点击即可添加或取消</span></div>
             <div class="point-grid">
               <button
                 v-for="point in pointSuggestions"
@@ -735,7 +743,7 @@ onMounted(async () => {
           <section class="section">
             <div class="section-head">
               <h3>{{ isChoice ? '选项与答案' : '主观题结构' }}</h3>
-              <span>{{ isChoice ? '支持动态增减选项' : '每行一条小问，便于拆分评分点' }}</span>
+              <span>{{ isChoice ? '可自由增减选项' : '每行输入一个小问' }}</span>
             </div>
             <template v-if="isChoice">
               <div class="row between">
@@ -747,7 +755,7 @@ onMounted(async () => {
                 </label>
                 <button type="button" class="ghost-btn" :disabled="options.length >= MAX_CHOICE_OPTIONS" @click="addOption">添加选项</button>
               </div>
-              <p class="muted small field-helper">选项输入框也支持直接粘贴图片，会自动上传并插入当前光标位置。</p>
+              <p class="muted small field-helper">选项支持直接粘贴图片，系统会自动上传并插入。</p>
               <div class="option-grid">
                 <article v-for="(option, index) in options" :key="option.key" class="option-card">
                   <div class="row between">
@@ -757,7 +765,7 @@ onMounted(async () => {
                   <textarea
                     v-model="option.text"
                     rows="4"
-                    :placeholder="`请输入选项 ${option.key}，支持 Markdown / 公式 / 代码块`"
+                    :placeholder="`请输入选项 ${option.key}`"
                     @input="ensureAnswerStillValid"
                     @paste="handleOptionPaste(option, $event)"
                   ></textarea>
@@ -772,9 +780,9 @@ onMounted(async () => {
 
           <section class="section">
             <div class="section-head">
-              <h3>题目正文</h3>
+              <h3>题干与解析</h3>
               <div class="row wrap section-actions">
-                <span>题干和解析都支持 Markdown、公式、代码块、图片</span>
+                <span>支持格式化文本、公式、代码块和图片</span>
                 <button
                   type="button"
                   class="ghost-btn"
@@ -793,7 +801,7 @@ onMounted(async () => {
               @change="handleStemImageSelected"
             />
             <p class="muted small field-helper">
-              题干和解析都支持直接粘贴图片；上面的“上传图片”会插入到当前聚焦的正文输入框。文件会保存到
+              可直接粘贴图片，也可手动上传并插入到当前输入位置。素材会保存到对应题目的资源目录：
               <code>question-assets/{{ form.year }}/{{ form.questionId }}/</code>。
             </p>
             <label class="full">
@@ -802,7 +810,7 @@ onMounted(async () => {
                 ref="stemTextareaRef"
                 v-model="form.stem"
                 rows="10"
-                placeholder="支持 Markdown、图片、代码块、公式"
+                placeholder="请输入题干"
                 @focus="rememberStemSelection"
                 @click="rememberStemSelection"
                 @keyup="rememberStemSelection"
@@ -816,7 +824,7 @@ onMounted(async () => {
                 ref="analysisTextareaRef"
                 v-model="form.analysis"
                 rows="8"
-                placeholder="建议写清楚关键步骤、结论和易错点"
+                placeholder="请输入解析内容"
                 @focus="rememberAnalysisSelection"
                 @click="rememberAnalysisSelection"
                 @keyup="rememberAnalysisSelection"
@@ -827,11 +835,11 @@ onMounted(async () => {
           </section>
 
           <div class="toolbar">
-            <label class="row"><input v-model="form.overwrite" type="checkbox" /><span>覆盖同路径已有 Markdown 文件</span></label>
+            <label class="row"><input v-model="form.overwrite" type="checkbox" /><span>覆盖同名源文件</span></label>
             <div class="row wrap">
-              <button type="button" class="ghost-btn" :disabled="loadingAction !== ''" @click="runAction('preview')">{{ loadingAction === 'preview' ? '校验中...' : '校验并预览' }}</button>
-              <button type="button" class="ghost-btn strong" :disabled="loadingAction !== ''" @click="runAction('save')">{{ loadingAction === 'save' ? '写入中...' : '写入题库目录' }}</button>
-              <button type="button" class="primary-btn" :disabled="loadingAction !== ''" @click="runAction('publish')">{{ loadingAction === 'publish' ? '发布中...' : '写入并同步发布' }}</button>
+              <button type="button" class="ghost-btn" :disabled="loadingAction !== ''" @click="runAction('preview')">{{ loadingAction === 'preview' ? '生成中...' : '生成预览' }}</button>
+              <button type="button" class="ghost-btn strong" :disabled="loadingAction !== ''" @click="runAction('save')">{{ loadingAction === 'save' ? '保存中...' : '保存源文件' }}</button>
+              <button type="button" class="primary-btn" :disabled="loadingAction !== ''" @click="runAction('publish')">{{ loadingAction === 'publish' ? '发布中...' : '发布到题库' }}</button>
             </div>
           </div>
 
@@ -844,28 +852,28 @@ onMounted(async () => {
         <div class="row between">
           <div>
             <p class="kicker">Preview</p>
-            <h2>导出预览</h2>
-            <p class="muted small">展示当前题目的渲染效果、来源状态和生成后的 Markdown 文本。</p>
+            <h2>预览与导出</h2>
+            <p class="muted small">查看展示效果、保存位置和导出内容。</p>
           </div>
-          <button type="button" class="ghost-btn" :disabled="!markdownOutput" @click="copyMarkdown">复制 Markdown</button>
+          <button type="button" class="ghost-btn" :disabled="!markdownOutput" @click="copyMarkdown">复制导出内容</button>
         </div>
 
         <p v-if="copySuccess" class="feedback info">{{ copySuccess }}</p>
-        <p v-if="previewDirty" class="feedback warn">表单内容已发生变化，右侧预览还是上一次生成结果，建议重新执行“校验并预览”。</p>
+        <p v-if="previewDirty" class="feedback warn">内容已更新，右侧预览尚未刷新，请重新生成预览。</p>
 
         <div class="preview-facts">
           <article v-for="fact in operationFacts" :key="fact.label" class="fact" :class="fact.tone"><span>{{ fact.label }}</span><strong>{{ fact.value }}</strong></article>
         </div>
 
         <div class="meta">
-          <div><span>目标文件</span><strong>{{ targetPath || '尚未生成' }}</strong></div>
-          <div v-if="savedPath"><span>最近写入</span><strong>{{ savedPath }}</strong></div>
-          <div v-if="previewQuestion"><span>题目标识</span><strong>{{ previewQuestion.year }} / {{ previewQuestion.questionId }} / {{ previewQuestion.subject }}</strong></div>
+          <div><span>保存位置</span><strong>{{ targetPath || '未生成' }}</strong></div>
+          <div v-if="savedPath"><span>最近保存</span><strong>{{ savedPath }}</strong></div>
+          <div v-if="previewQuestion"><span>题目编号</span><strong>{{ previewQuestion.year }} / {{ previewQuestion.questionId }} / {{ subjectLabel(previewQuestion.subject) }}</strong></div>
         </div>
 
         <div v-if="sourceSummary" class="status-row">
-          <span class="status-chip" :class="sourceSummary.hasMarkdown ? 'success' : 'neutral'">{{ sourceSummary.hasMarkdown ? '已找到 Markdown' : '未找到 Markdown' }}</span>
-          <span class="status-chip" :class="sourceSummary.hasDatabase ? 'success' : 'neutral'">{{ sourceSummary.hasDatabase ? '已同步数据库' : '数据库暂无此题' }}</span>
+          <span class="status-chip" :class="sourceSummary.hasMarkdown ? 'success' : 'neutral'">{{ sourceSummary.hasMarkdown ? '已找到源文件' : '暂无源文件' }}</span>
+          <span class="status-chip" :class="sourceSummary.hasDatabase ? 'success' : 'neutral'">{{ sourceSummary.hasDatabase ? '已发布' : '暂未发布' }}</span>
           <span class="status-chip" :class="syncStatusTone(sourceSummary.syncStatus)">{{ formatSyncStatus(sourceSummary.syncStatus) }}</span>
         </div>
 
@@ -873,7 +881,7 @@ onMounted(async () => {
           <div class="panel preview-block">
             <div class="row between">
               <div><h3>{{ previewQuestion.title }}</h3><p class="muted small">知识点：{{ previewQuestion.pointIds.join(' / ') }}</p></div>
-              <span class="type-badge">{{ previewQuestion.type }}</span>
+              <span class="type-badge">{{ questionTypeLabel(previewQuestion.type) }}</span>
             </div>
             <section class="preview-section"><h4>题干</h4><div class="markdown-content" v-html="renderMarkdown(previewQuestion.stem)"></div></section>
             <section v-if="previewQuestion.type === 'choice'" class="preview-section">
@@ -894,12 +902,12 @@ onMounted(async () => {
           </div>
 
           <div class="panel preview-block">
-            <div class="row between"><h3>生成的 Markdown</h3><span class="muted small">与现有导题脚本兼容</span></div>
+            <div class="row between"><h3>导出内容</h3><span class="muted small">可直接保存到题库目录或用于发布</span></div>
             <pre>{{ markdownOutput }}</pre>
           </div>
         </template>
 
-        <div v-else class="empty">先在左侧填写题目并点击“校验并预览”，这里会展示后端生成结果。</div>
+        <div v-else class="empty">填写左侧内容后，点击“生成预览”查看效果。</div>
       </section>
     </main>
   </div>

@@ -44,14 +44,18 @@ async function getChoiceFixture(request) {
 }
 
 async function ensurePracticeMatrix(page, subject) {
+  const subjectLabel = SUBJECT_LABEL_MAP[subject]
+  if (subjectLabel) {
+    await page
+      .locator('.subject-switcher .subject-chip')
+      .filter({ hasText: subjectLabel })
+      .first()
+      .click()
+  }
+
   const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
   await practiceButton.click()
   await expect(practiceButton).toHaveClass(/active/)
-
-  const subjectLabel = SUBJECT_LABEL_MAP[subject]
-  if (subjectLabel) {
-    await page.locator('.subject-switcher').getByRole('button', { name: subjectLabel, exact: true }).click()
-  }
 }
 
 async function openQuestion(page, year, questionId, subject) {

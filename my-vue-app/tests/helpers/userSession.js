@@ -75,7 +75,11 @@ async function ensurePracticeMatrixReady(page, subject) {
 
   const subjectLabel = SUBJECT_LABEL_MAP[subject]
   if (subjectLabel) {
-    await page.locator('.subject-switcher').getByRole('button', { name: subjectLabel, exact: true }).click()
+    await page
+      .locator('.subject-switcher .subject-chip')
+      .filter({ hasText: subjectLabel })
+      .first()
+      .click()
   }
 
   const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })

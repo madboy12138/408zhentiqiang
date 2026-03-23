@@ -57,10 +57,8 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
 
     await expect(page.locator('.current-session-card')).toContainText(`${year} 年整卷模拟`)
     await expect(page.locator('.current-session-card')).toContainText('继续考试')
-    await expect(page.getByText('推荐行动').first()).toBeVisible()
-    await page.getByRole('button', { name: '年份表现' }).click()
-    await expect(page.getByText('年份成绩墙暂时不可用').first()).toBeVisible()
-    await page.getByRole('button', { name: '历史记录' }).click()
+    await expect(page.getByText('下一步建议').first()).toBeVisible()
+    await expect(page.getByText('年份主线暂时不可用').first()).toBeVisible()
     await expect(page.locator('.history-item').first()).toContainText(`${year} 年整卷模拟`)
 
     await deleteAccountByApi(request, token, credentials.password)

@@ -24,7 +24,6 @@ const creating = ref(false)
 const currentSession = ref(null)
 const historyItems = ref([])
 const statsPayload = ref(null)
-const detailTab = ref('years')
 const activeSessionId = ref(0)
 const resultSessionId = ref(0)
 const reviewSessionId = ref(0)
@@ -45,14 +44,20 @@ const emptyOverall = {
   recentTrendDelta: 0
 }
 
+const sortedYears = computed(() =>
+  [...props.years]
+    .map((item) => Number(item))
+    .filter((item) => Number.isFinite(item) && item > 0)
+    .sort((a, b) => b - a)
+)
 const overall = computed(() => statsPayload.value?.overall || emptyOverall)
 const yearStatsMap = computed(() => {
   const map = new Map()
   for (const item of statsPayload.value?.years || []) map.set(Number(item.year), item)
   return map
 })
-const historyRows = computed(() => historyItems.value.slice(0, 8))
 const analyticsReady = computed(() => Boolean(statsPayload.value))
+const historyRows = computed(() => historyItems.value.slice(0, 8))
 
 function formatScore(score, total) {
   const s = Number(score || 0)
@@ -94,29 +99,33 @@ function trendTone(value) {
   return 'flat'
 }
 
-function statusForYear(stats) {
+function statusForYear(year, stats) {
+  if (currentSession.value?.id && Number(currentSession.value.year) === Number(year)) {
+    return { label: '进行中', tone: 'active' }
+  }
   if (!stats) return { label: '未开始', tone: 'idle' }
   if (stats.attemptCount === 1) return { label: '首轮完成', tone: 'fresh' }
   if (stats.averageObjectiveScore <= overall.value.averageObjectiveScore - 5) return { label: '待提升', tone: 'warning' }
   if (stats.trendDelta >= 5) return { label: '进步明显', tone: 'good' }
   if (stats.trendDelta <= -5) return { label: '最近回落', tone: 'alert' }
-  return { label: '稳定', tone: 'stable' }
+  return { label: '稳定推进', tone: 'stable' }
 }
 
 const yearCards = computed(() =>
-  props.years.map((year) => {
+  sortedYears.value.map((year) => {
     const stats = yearStatsMap.value.get(Number(year)) || null
-    const practiceLevel = !stats ? 'unstarted' : stats.attemptCount >= 2 ? 'multi' : 'single'
+    const status = statusForYear(year, stats)
     return {
       year,
       stats,
-      status: statusForYear(stats),
-      practiceLevel,
+      status,
+      attemptText: stats ? `${stats.attemptCount} 场模拟` : '尚未建立基线',
       mainScore: stats ? formatScore(stats.latestObjectiveScore, stats.latestObjectiveTotalScore) : '--',
       averageScore: stats ? `${stats.averageObjectiveScore}` : '--',
       bestScore: stats ? formatScore(stats.bestObjectiveScore, stats.bestObjectiveTotalScore) : '--',
-      trendText: stats ? formatDelta(stats.trendDelta) : '—',
-      trendClass: trendTone(stats?.trendDelta)
+      trendText: stats ? formatDelta(stats.trendDelta) : '未记录',
+      trendClass: stats ? trendTone(stats.trendDelta) : 'flat',
+      latestTimeText: stats?.latestSubmittedAt ? formatDateTime(stats.latestSubmittedAt) : '暂无记录'
     }
   })
 )
@@ -138,8 +147,8 @@ const fastestYear = computed(() => {
 const recommendation = computed(() => {
   if (currentSession.value?.id) {
     return {
-      title: `优先继续 ${currentSession.value.year} 年模拟`,
-      reason: '这场考试还没结束，先完成它，数据和复盘链路才会完整。',
+      title: `优先完成 ${currentSession.value.year} 年这场考试`,
+      reason: '这场考试仍在进行中，先收口这一年，再看新的节奏安排。',
       action: 'resume',
       actionLabel: '继续当前模考',
       year: currentSession.value.year
@@ -148,8 +157,8 @@ const recommendation = computed(() => {
   if (weakestYear.value?.stats) {
     const gap = Math.max(overall.value.averageObjectiveScore - weakestYear.value.stats.averageObjectiveScore, 0).toFixed(1)
     return {
-      title: `下一步建议刷 ${weakestYear.value.year} 年真题`,
-      reason: `${weakestYear.value.year} 年客观均分 ${weakestYear.value.stats.averageObjectiveScore}，比整体均分低 ${gap} 分。`,
+      title: `${weakestYear.value.year} 年是当前优先补强点`,
+      reason: `${weakestYear.value.year} 年均分比整体均分低 ${gap} 分，适合先集中补这一年。`,
       action: 'start',
       actionLabel: `按推荐开始 ${weakestYear.value.year} 年模拟`,
       year: weakestYear.value.year
@@ -158,49 +167,110 @@ const recommendation = computed(() => {
   const unstarted = yearCards.value.find((item) => !item.stats)
   if (unstarted) {
     return {
-      title: `补上 ${unstarted.year} 年首轮模拟`,
-      reason: '这一年还没有完整模考记录，先建立基线，后续趋势才看得准。',
+      title: `先建立 ${unstarted.year} 年基线`,
+      reason: '这一年还没有完整记录，先做首轮，后面年份节奏才更清楚。',
       action: 'start',
       actionLabel: `按推荐开始 ${unstarted.year} 年模拟`,
       year: unstarted.year
     }
   }
   return {
-    title: `继续 ${props.selectedYear} 年的整卷节奏`,
-    reason: '当前没有未完成考试，也没有明显掉队的年份，可以按计划继续练。',
+    title: `继续推进 ${props.selectedYear} 年主线`,
+    reason: '当前没有未完成考试，也没有明显掉队年份，可以按当前主线继续整卷练习。',
     action: 'start',
     actionLabel: `按推荐开始 ${props.selectedYear} 年模拟`,
     year: props.selectedYear
   }
 })
 
-const recommendedYearCard = computed(() => {
-  const targetYear = Number(recommendation.value?.year || 0)
-  return yearCards.value.find((item) => item.year === targetYear) || null
+const selectedYearCard = computed(() => {
+  const exact = yearCards.value.find((item) => Number(item.year) === Number(props.selectedYear))
+  return exact || yearCards.value[0] || null
 })
-
-const spotlightCards = computed(() => {
-  const ordered = []
-  const seen = new Set()
-  const pushCard = (key, item, badge, title) => {
-    if (!item || seen.has(item.year)) return
-    seen.add(item.year)
-    ordered.push({ key, item, badge, title })
-  }
-  pushCard('recommended', recommendedYearCard.value, '推荐优先', '下一步优先处理')
-  pushCard('weakest', weakestYear.value, '最弱年份', '当前最需要补的年份')
-  if ((fastestYear.value?.stats?.trendDelta || 0) > 0) {
-    pushCard('fastest', fastestYear.value, '进步最快', '当前提升最明显')
-  }
-  return ordered
-})
-
-const spotlightYearSet = computed(() => new Set(spotlightCards.value.map((entry) => entry.item.year)))
-const repeatedYearCards = computed(() =>
-  yearCards.value.filter((item) => item.practiceLevel === 'multi' && !spotlightYearSet.value.has(item.year))
+const selectedYearStats = computed(() => selectedYearCard.value?.stats || null)
+const selectedYearHistoryRows = computed(() =>
+  historyItems.value.filter((item) => Number(item.year) === Number(props.selectedYear)).slice(0, 6)
 )
-const singleYearCards = computed(() => yearCards.value.filter((item) => item.practiceLevel === 'single'))
-const unstartedYearCards = computed(() => yearCards.value.filter((item) => item.practiceLevel === 'unstarted'))
+const recentOtherHistoryRows = computed(() =>
+  historyRows.value.filter((item) => Number(item.year) !== Number(props.selectedYear)).slice(0, 6)
+)
+
+const selectedYearSummary = computed(() => {
+  const year = selectedYearCard.value?.year || props.selectedYear
+  if (currentSession.value?.id && Number(currentSession.value.year) === Number(year)) {
+    return `这条主线有一场未完成考试，已作答 ${formatMinutesLong(currentSession.value.usedMinutes)}，建议先接着做完。`
+  }
+  if (!selectedYearStats.value) {
+    return `${year} 年还没有整卷记录，先完成第一场模拟，后续才能看出这一年的稳定性和波动。`
+  }
+  if (weakestYear.value?.year === year) {
+    return `${year} 年是当前最需要补的年份，建议优先回到这一年做整卷强化。`
+  }
+  if (fastestYear.value?.year === year && Number(fastestYear.value?.stats?.trendDelta || 0) > 0) {
+    return `${year} 年最近提升最明显，可以趁着状态连做一到两场，把进步固化下来。`
+  }
+  return `${year} 年已经有 ${selectedYearStats.value.attemptCount} 场记录，可以继续围绕这一年追稳定、看趋势。`
+})
+
+const overviewFacts = computed(() => [
+  {
+    label: '全部均分',
+    value: overall.value.endedSessionCount ? `${overall.value.averageObjectiveScore}` : '--',
+    detail: overall.value.endedSessionCount ? `已完成 ${overall.value.endedSessionCount} 场` : '还没有完整模考记录'
+  },
+  {
+    label: '最佳年份',
+    value: overall.value.bestYear ? `${overall.value.bestYear} 年` : '--',
+    detail: overall.value.bestYear ? `最高 ${formatScore(overall.value.bestObjectiveScore, overall.value.bestObjectiveTotalScore)}` : '等待首场成绩'
+  },
+  {
+    label: '最近一次',
+    value: overall.value.latestYear ? `${overall.value.latestYear} 年` : '--',
+    detail: overall.value.latestYear
+      ? `${formatScore(overall.value.latestObjectiveScore, overall.value.latestObjectiveTotalScore)} · ${formatDateTime(overall.value.latestSubmittedAt)}`
+      : '暂无记录'
+  }
+])
+
+const selectedYearMetrics = computed(() => {
+  if (!selectedYearStats.value) {
+    return [
+      { label: '最近成绩', value: '--', detail: '先完成首轮模拟' },
+      { label: '平均成绩', value: '--', detail: '建立这一年基线' },
+      { label: '最佳成绩', value: '--', detail: '后续会自动累积' },
+      { label: '趋势 / 耗时', value: '--', detail: '完成考试后开始追踪' }
+    ]
+  }
+  return [
+    {
+      label: '最近成绩',
+      value: formatScore(selectedYearStats.value.latestObjectiveScore, selectedYearStats.value.latestObjectiveTotalScore),
+      detail: `${selectedYearStats.value.latestStatus === 'expired' ? '超时交卷' : '正常交卷'} · ${selectedYearCard.value.latestTimeText}`
+    },
+    {
+      label: '平均成绩',
+      value: `${selectedYearStats.value.averageObjectiveScore}`,
+      detail: `正确率 ${selectedYearStats.value.averageObjectiveAccuracy}%`
+    },
+    {
+      label: '最佳成绩',
+      value: formatScore(selectedYearStats.value.bestObjectiveScore, selectedYearStats.value.bestObjectiveTotalScore),
+      detail: `${selectedYearStats.value.attemptCount} 场累计记录`
+    },
+    {
+      label: '趋势 / 耗时',
+      value: selectedYearCard.value.trendText,
+      detail: `平均耗时 ${formatMinutesLong(selectedYearStats.value.averageDurationMinutes)}`
+    }
+  ]
+})
+
+const primaryActionLabel = computed(() => {
+  if (currentSession.value?.id && Number(currentSession.value.year) === Number(props.selectedYear)) {
+    return '继续当前考试'
+  }
+  return `开始 ${props.selectedYear} 年模拟`
+})
 
 async function loadCurrentSession() {
   currentSessionLoading.value = true
@@ -284,6 +354,14 @@ function continueCurrentExam() {
   if (currentSession.value?.id) activeSessionId.value = currentSession.value.id
 }
 
+function handlePrimaryAction() {
+  if (currentSession.value?.id && Number(currentSession.value.year) === Number(props.selectedYear)) {
+    continueCurrentExam()
+    return
+  }
+  startExam(props.selectedYear)
+}
+
 function handleRecommendation() {
   if (recommendation.value.action === 'resume') {
     continueCurrentExam()
@@ -338,205 +416,168 @@ watch(() => props.isLoggedIn, () => loadLandingData(), { immediate: true })
 
     <template v-else>
       <header class="hero panel">
-        <span class="eyebrow">模拟考试 Dashboard</span>
-        <h2>用整卷真题管理整个复习周期，而不是只看单场结果</h2>
-        <p>这里优先告诉你下一步该刷哪一年、哪场该继续。整体水平已经挪到个人资料里的模考概览。</p>
+        <div class="hero-copy">
+          <span class="eyebrow">整卷作战地图</span>
+          <h2>把年份当作主线推进，先决定现在该打哪一年，再进入下一场</h2>
+          <p>左侧是年份主线，右侧展开当前年份的整卷详情，底部再看这一年的记录和全部历史。</p>
+        </div>
+        <div class="hero-facts">
+          <article v-for="fact in overviewFacts" :key="fact.label" class="overview-card">
+            <span>{{ fact.label }}</span>
+            <strong>{{ fact.value }}</strong>
+            <p>{{ fact.detail }}</p>
+          </article>
+        </div>
       </header>
 
       <section v-if="!isLoggedIn" class="panel login-tip">
-        <strong>登录后才能生成完整的模考档案</strong>
-        <p>登录后会保存你的历次模考、答题进度、报告和复盘记录，这个 dashboard 才会开始累积。</p>
+        <strong>登录后才能生成完整的模考主线</strong>
+        <p>登录后会保存你的整卷进度、历史记录、结果报告和复盘状态，年份主线也会从这里开始累积。</p>
         <button type="button" class="btn secondary" @click="emit('require-login')">立即登录</button>
       </section>
 
       <template v-else>
-        <section class="dashboard-row">
-          <article class="panel">
-            <div class="head">
-              <div>
-                <span class="eyebrow soft">推荐行动</span>
-                <h3>{{ recommendation.title }}</h3>
-              </div>
-              <div class="inline-tags">
-                <span v-if="weakestYear" class="pill orange">最弱 {{ weakestYear.year }}</span>
-                <span v-if="fastestYear?.stats?.trendDelta > 0" class="pill green">提升最快 {{ fastestYear.year }}</span>
-              </div>
+        <section class="campaign-layout">
+          <aside class="panel year-rail">
+            <div class="section-copy">
+              <span class="eyebrow soft">年份主线</span>
+              <h3>按年份推进整卷复习</h3>
+              <p>先选年份，再在右侧看这一年的状态、建议和进入入口。</p>
             </div>
-            <p class="key-text">{{ recommendation.reason }}</p>
-            <div class="actions">
-              <button type="button" class="btn primary" :disabled="creating" @click="handleRecommendation">{{ creating ? '正在创建考试...' : recommendation.actionLabel }}</button>
-              <button type="button" class="btn secondary" @click="emit('update:selectedYear', recommendation.year)">切到推荐年份</button>
-            </div>
-            <p v-if="actionErrorText" class="error-text">{{ actionErrorText }}</p>
-          </article>
 
-          <article class="panel">
-            <div class="head"><div><span class="eyebrow soft">快速开始</span><h3>切换年份并进入下一场</h3></div></div>
-            <div class="year-chip-group">
-              <button v-for="year in years" :key="year" type="button" class="year-chip" :class="{ active: year === selectedYear }" @click="emit('update:selectedYear', year)">{{ year }}</button>
+            <div class="year-rail-list">
+              <button
+                v-for="item in yearCards"
+                :key="item.year"
+                type="button"
+                class="year-card year-chip"
+                :class="[item.status.tone, { selected: item.year === selectedYear }]"
+                @click="emit('update:selectedYear', item.year)"
+              >
+                <div class="year-card-head">
+                  <div>
+                    <strong>{{ item.year }}</strong>
+                    <p>{{ item.attemptText }}</p>
+                  </div>
+                  <span class="pill" :class="item.status.tone">{{ item.status.label }}</span>
+                </div>
+
+                <div class="year-card-score">{{ item.mainScore }}</div>
+
+                <div class="year-card-meta">
+                  <span>平均 {{ item.averageScore }}</span>
+                  <span>最高 {{ item.bestScore }}</span>
+                </div>
+
+                <div class="year-card-footer">
+                  <span>趋势</span>
+                  <strong :class="`trend-${item.trendClass}`">{{ item.trendText }}</strong>
+                </div>
+              </button>
             </div>
-            <div class="actions">
-              <button type="button" class="btn primary" :disabled="creating || !years.length" @click="startExam(selectedYear)">{{ creating ? '正在创建考试...' : `开始 ${selectedYear} 年模拟` }}</button>
-              <button v-if="currentSession?.id" type="button" class="btn secondary" @click="continueCurrentExam">继续未完成考试</button>
+          </aside>
+
+          <section class="panel year-focus">
+            <div class="focus-top">
+              <div class="focus-copy">
+                <span class="eyebrow soft">当前年份</span>
+                <h3>{{ selectedYear }} 年整卷主线</h3>
+                <p>{{ selectedYearSummary }}</p>
+              </div>
+              <div class="focus-tags">
+                <span v-if="recommendation.year === selectedYear" class="pill blue">当前推荐</span>
+                <span v-if="weakestYear?.year === selectedYear" class="pill orange">当前最弱</span>
+                <span v-if="fastestYear?.year === selectedYear && fastestYear?.stats?.trendDelta > 0" class="pill green">提升最快</span>
+              </div>
             </div>
+
+            <article class="recommendation-card">
+              <div>
+                <span class="eyebrow soft">下一步建议</span>
+                <h4>{{ recommendation.title }}</h4>
+                <p>{{ recommendation.reason }}</p>
+              </div>
+              <div class="actions">
+                <button type="button" class="btn primary" :disabled="creating" @click="handleRecommendation">
+                  {{ creating ? '正在创建考试...' : recommendation.actionLabel }}
+                </button>
+                <button
+                  v-if="recommendation.year !== selectedYear"
+                  type="button"
+                  class="btn secondary"
+                  @click="emit('update:selectedYear', recommendation.year)"
+                >
+                  切到推荐年份
+                </button>
+              </div>
+            </article>
+
             <div v-if="currentSessionLoading" class="state slim">正在检查未完成考试...</div>
             <div v-else-if="currentSessionErrorText" class="state error slim"><strong>继续作答入口暂时不可用</strong><p>{{ currentSessionErrorText }}</p></div>
-            <div v-else-if="currentSession?.id" class="current-session-card">
-              <strong>{{ currentSession.year }} 年整卷模拟</strong>
-              <p>已作答 {{ formatMinutesLong(currentSession.usedMinutes) }}，继续进入会恢复答题卡和剩余时间。</p>
-              <button type="button" class="btn secondary" @click="continueCurrentExam">继续考试</button>
-            </div>
-            <div v-else class="state slim">当前没有未完成考试，可以直接开始下一场。</div>
-          </article>
-        </section>
-
-        <section class="panel detail-panel">
-          <div class="head">
-            <div><span class="eyebrow soft">详情区</span><h3>需要时再展开看年份表现和历史记录</h3></div>
-          </div>
-
-          <div class="detail-tabs" role="tablist" aria-label="模拟考试详情切换">
-            <button type="button" class="detail-tab" :class="{ active: detailTab === 'years' }" @click="detailTab = 'years'">年份表现</button>
-            <button type="button" class="detail-tab" :class="{ active: detailTab === 'history' }" @click="detailTab = 'history'">历史记录</button>
-          </div>
-
-          <section v-if="detailTab === 'years'" class="detail-section">
-            <div class="section-subhead">
-              <div><strong>年份成绩墙</strong><p>一眼看出哪一年最弱、哪一年提升最快</p></div>
-              <div class="inline-tags">
-                <span v-if="weakestYear" class="pill orange">最弱 {{ weakestYear.year }}</span>
-                <span v-if="fastestYear?.stats?.trendDelta > 0" class="pill green">提升最快 {{ fastestYear.year }}</span>
+            <article v-else-if="currentSession?.id" class="current-session-card">
+              <div>
+                <strong>{{ currentSession.year }} 年整卷模拟</strong>
+                <p>已作答 {{ formatMinutesLong(currentSession.usedMinutes) }}，继续进入会恢复答题卡和剩余时间。</p>
               </div>
+              <div class="actions compact">
+                <button type="button" class="btn secondary" @click="continueCurrentExam">继续考试</button>
+                <button
+                  v-if="currentSession.year !== selectedYear"
+                  type="button"
+                  class="btn ghost"
+                  @click="emit('update:selectedYear', currentSession.year)"
+                >
+                  切到 {{ currentSession.year }} 年
+                </button>
+              </div>
+            </article>
+
+            <div class="focus-actions">
+              <button type="button" class="btn primary" :disabled="creating || !selectedYearCard" @click="handlePrimaryAction">
+                {{ creating ? '正在创建考试...' : primaryActionLabel }}
+              </button>
+              <button
+                v-if="currentSession?.id && currentSession.year !== selectedYear"
+                type="button"
+                class="btn secondary"
+                @click="continueCurrentExam"
+              >
+                继续未完成考试
+              </button>
             </div>
-            <div v-if="statsLoading && !analyticsReady" class="state">正在生成年份成绩墙...</div>
-            <div v-else-if="statsErrorText && !analyticsReady" class="state error"><strong>年份成绩墙暂时不可用</strong><p>{{ statsErrorText }}</p></div>
-            <div v-else class="year-wall-stack">
-              <section v-if="spotlightCards.length" class="year-group spotlight-group">
-                <div class="group-head">
-                  <strong>重点年份</strong>
-                  <span>先看推荐优先、最弱和进步最快</span>
-                </div>
-                <div class="spotlight-grid">
-                  <article v-for="entry in spotlightCards" :key="entry.key" class="year-card spotlight" :class="[entry.item.status.tone, { selected: entry.item.year === selectedYear }]">
-                    <div class="year-head">
-                      <div>
-                        <span class="spotlight-label">{{ entry.badge }}</span>
-                        <strong>{{ entry.item.year }}</strong>
-                        <p>{{ entry.title }}</p>
-                      </div>
-                      <span class="pill" :class="entry.item.status.tone">{{ entry.item.status.label }}</span>
-                    </div>
-                    <div class="main-score">{{ entry.item.mainScore }}</div>
-                    <div class="secondary-line">
-                      <span>平均 {{ entry.item.averageScore }}</span>
-                      <span>最高 {{ entry.item.bestScore }}</span>
-                    </div>
-                    <div class="trend-line">
-                      <span>趋势</span>
-                      <strong :class="`trend-${entry.item.trendClass}`">{{ entry.item.trendText }}</strong>
-                    </div>
-                    <div class="actions compact">
-                      <button type="button" class="btn secondary small" @click="emit('update:selectedYear', entry.item.year)">切到此年份</button>
-                      <button type="button" class="btn ghost small" @click="startExam(entry.item.year)">开始练习</button>
-                    </div>
-                  </article>
-                </div>
-              </section>
 
-              <section v-if="repeatedYearCards.length" class="year-group">
-                <div class="group-head">
-                  <strong>已多次练习（重点）</strong>
-                  <span>信息最完整，适合比较稳定性和短期变化</span>
-                </div>
-                <div class="year-wall repeated">
-                  <article v-for="item in repeatedYearCards" :key="item.year" class="year-card" :class="[item.status.tone, { selected: item.year === selectedYear }]">
-                    <div class="year-head">
-                      <div><strong>{{ item.year }}</strong><p>{{ item.stats.attemptCount }} 次模拟</p></div>
-                      <span class="pill" :class="item.status.tone">{{ item.status.label }}</span>
-                    </div>
-                    <div class="main-score">{{ item.mainScore }}</div>
-                    <div class="secondary-line">
-                      <span>平均 {{ item.averageScore }}</span>
-                      <span>最高 {{ item.bestScore }}</span>
-                    </div>
-                    <div class="trend-line">
-                      <span>趋势</span>
-                      <strong :class="`trend-${item.trendClass}`">{{ item.trendText }}</strong>
-                    </div>
-                    <div class="actions compact">
-                      <button type="button" class="btn secondary small" @click="emit('update:selectedYear', item.year)">切到此年份</button>
-                      <button type="button" class="btn ghost small" @click="startExam(item.year)">再做一场</button>
-                    </div>
-                  </article>
-                </div>
-              </section>
+            <p v-if="actionErrorText" class="error-text">{{ actionErrorText }}</p>
 
-              <section v-if="singleYearCards.length" class="year-group">
-                <div class="group-head">
-                  <strong>少量练习（次重点）</strong>
-                  <span>先看首轮结果，再决定是否继续强化</span>
-                </div>
-                <div class="year-wall single">
-                  <article v-for="item in singleYearCards" :key="item.year" class="year-card single" :class="[item.status.tone, { selected: item.year === selectedYear }]">
-                    <div class="year-head">
-                      <div><strong>{{ item.year }}</strong><p>首轮成绩</p></div>
-                      <span class="pill" :class="item.status.tone">{{ item.status.label }}</span>
-                    </div>
-                    <div class="main-score">{{ item.mainScore }}</div>
-                    <div class="secondary-line">
-                      <span>平均 {{ item.averageScore }}</span>
-                      <span>最高 {{ item.bestScore }}</span>
-                    </div>
-                    <div class="trend-line">
-                      <span>趋势</span>
-                      <strong class="trend-flat">待观察</strong>
-                    </div>
-                    <div class="actions compact">
-                      <button type="button" class="btn secondary small" @click="emit('update:selectedYear', item.year)">切到此年份</button>
-                      <button type="button" class="btn ghost small" @click="startExam(item.year)">再做一场</button>
-                    </div>
-                  </article>
-                </div>
-              </section>
-
-              <section v-if="unstartedYearCards.length" class="year-group">
-                <div class="group-head">
-                  <strong>未开始（极简）</strong>
-                  <span>极简展示，优先补基线</span>
-                </div>
-                <div class="year-wall unstarted">
-                  <article v-for="item in unstartedYearCards" :key="item.year" class="year-card unstarted" :class="{ selected: item.year === selectedYear }">
-                    <div class="year-head">
-                      <div><strong>{{ item.year }}</strong><p>尚未建立基线</p></div>
-                      <span class="pill idle">未开始</span>
-                    </div>
-                    <div class="main-score muted">--</div>
-                    <div class="secondary-line">
-                      <span>平均 --</span>
-                      <span>最高 --</span>
-                    </div>
-                    <div class="trend-line">
-                      <span>趋势</span>
-                      <strong class="trend-flat">未记录</strong>
-                    </div>
-                    <div class="actions compact">
-                      <button type="button" class="btn ghost small" @click="startExam(item.year)">开始首轮</button>
-                    </div>
-                  </article>
-                </div>
-              </section>
+            <div v-if="statsLoading && !analyticsReady" class="state">正在整理年份主线数据...</div>
+            <div v-else-if="statsErrorText && !analyticsReady" class="state error">
+              <strong>年份主线暂时不可用</strong>
+              <p>{{ statsErrorText }}</p>
+            </div>
+            <div v-else class="focus-metrics">
+              <article v-for="item in selectedYearMetrics" :key="item.label" class="metric-card">
+                <span>{{ item.label }}</span>
+                <strong>{{ item.value }}</strong>
+                <p>{{ item.detail }}</p>
+              </article>
             </div>
           </section>
-
-          <section v-else class="detail-section">
-            <div class="section-subhead">
-              <div><strong>历史考试记录</strong><p>查看报告、复盘或继续作答</p></div>
-              <span class="pill">{{ historyRows.length }} 条</span>
+        </section>
+        <section class="history-layout">
+          <article class="panel history-panel">
+            <div class="section-copy">
+              <span class="eyebrow soft">年份记录</span>
+              <h3>{{ selectedYear }} 年时间线</h3>
+              <p>按时间回看这一年的整卷记录，适合复盘同一年里分数和状态的变化。</p>
             </div>
-            <div v-if="historyLoading" class="state">正在加载历史记录...</div>
-            <div v-else-if="historyErrorText" class="state error"><strong>历史记录暂时不可用</strong><p>{{ historyErrorText }}</p><button type="button" class="btn secondary" @click="loadHistory">重新获取</button></div>
-            <div v-else-if="historyRows.length" class="history-list">
-              <article v-for="item in historyRows" :key="item.id" class="history-item">
+
+            <div v-if="historyLoading" class="state">正在加载年份记录...</div>
+            <div v-else-if="historyErrorText" class="state error">
+              <strong>年份记录暂时不可用</strong>
+              <p>{{ historyErrorText }}</p>
+              <button type="button" class="btn secondary" @click="loadHistory">重新获取</button>
+            </div>
+            <div v-else-if="selectedYearHistoryRows.length" class="history-list">
+              <article v-for="item in selectedYearHistoryRows" :key="item.id" class="history-item">
                 <div><strong>{{ item.year }} 年整卷模拟</strong><p>{{ formatDateTime(item.submittedAt || item.startedAt) }}</p></div>
                 <div><span>状态</span><strong>{{ item.status === 'in_progress' ? '进行中' : item.status === 'expired' ? '超时' : '已完成' }}</strong></div>
                 <div><span>客观题</span><strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong></div>
@@ -551,8 +592,38 @@ watch(() => props.isLoggedIn, () => loadLandingData(), { immediate: true })
                 </div>
               </article>
             </div>
+            <div v-else class="state">这一年还没有模考记录，先完成第一场整卷模拟。</div>
+          </article>
+
+          <article class="panel history-panel secondary-history">
+            <div class="section-copy">
+              <span class="eyebrow soft">全部记录</span>
+              <h3>最近整卷记录</h3>
+              <p>把其他年份的最近记录收在这里，方便横向对照当前主线。</p>
+            </div>
+
+            <div v-if="historyLoading" class="state">正在加载全部记录...</div>
+            <div v-else-if="historyErrorText" class="state error">
+              <strong>历史记录暂时不可用</strong>
+              <p>{{ historyErrorText }}</p>
+              <button type="button" class="btn secondary" @click="loadHistory">重新获取</button>
+            </div>
+            <div v-else-if="historyRows.length" class="history-list compact-list">
+              <article v-for="item in recentOtherHistoryRows.length ? recentOtherHistoryRows : historyRows" :key="item.id" class="history-item compact-history-item">
+                <div><strong>{{ item.year }} 年整卷模拟</strong><p>{{ formatDateTime(item.submittedAt || item.startedAt) }}</p></div>
+                <div><span>客观题</span><strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong></div>
+                <div><span>耗时</span><strong>{{ formatMinutesCompact(item.usedMinutes) }}</strong></div>
+                <div class="actions compact">
+                  <button v-if="item.status === 'in_progress'" type="button" class="btn primary small" @click="openHistoryResult(item)">继续作答</button>
+                  <template v-else>
+                    <button type="button" class="btn secondary small" @click="openHistoryResult(item)">查看报告</button>
+                    <button type="button" class="btn ghost small" @click="openHistoryReview(item)">进入复盘</button>
+                  </template>
+                </div>
+              </article>
+            </div>
             <div v-else class="state">还没有模考记录，先开始第一场整卷模拟。</div>
-          </section>
+          </article>
         </section>
       </template>
     </template>
@@ -560,286 +631,451 @@ watch(() => props.isLoggedIn, () => loadLandingData(), { immediate: true })
 </template>
 
 <style scoped>
-.mock-exam-view { display: grid; gap: 1rem; }
-.panel, .card, .year-card, .history-item, .state, .current-session-card {
+.mock-exam-view {
+  display: grid;
+  gap: 1rem;
+}
+
+.panel,
+.year-card,
+.state,
+.current-session-card,
+.history-item,
+.overview-card,
+.metric-card,
+.recommendation-card {
   border: 1px solid #dbe3ee;
-  border-radius: 22px;
-  background: #fff;
+  border-radius: 24px;
+  background: #ffffff;
 }
-.panel { padding: 1rem 1.05rem; display: grid; gap: .9rem; }
+
+.panel {
+  padding: 1rem 1.05rem;
+  display: grid;
+  gap: 0.95rem;
+}
+
 .hero {
+  grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
+  gap: 1rem;
   background:
-    radial-gradient(circle at top left, rgba(37, 99, 235, .11), transparent 34%),
-    linear-gradient(180deg, #fff 0%, #f8fbff 100%);
+    radial-gradient(circle at top left, rgba(15, 118, 110, 0.12), transparent 34%),
+    radial-gradient(circle at right center, rgba(37, 99, 235, 0.1), transparent 28%),
+    linear-gradient(180deg, #fffef8 0%, #f8fbff 100%);
 }
-.eyebrow, .pill {
+
+.hero-copy h2,
+.section-copy h3,
+.focus-copy h3 {
+  margin: 0.42rem 0 0;
+  color: #0f172a;
+}
+
+.hero-copy p,
+.section-copy p,
+.focus-copy p,
+.recommendation-card p,
+.state p,
+.history-item p,
+.metric-card p,
+.overview-card p,
+.year-card p,
+.login-tip p {
+  margin: 0.34rem 0 0;
+  color: #475569;
+  line-height: 1.68;
+}
+
+.eyebrow,
+.pill {
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  font-size: .74rem;
+  font-size: 0.74rem;
   font-weight: 800;
 }
-.eyebrow { padding: .26rem .56rem; background: #eff6ff; color: #1d4ed8; }
-.eyebrow.soft { background: #f8fafc; color: #475569; }
-.hero h2, .head h3 { margin: .4rem 0 0; color: #0f172a; }
-.hero p, .state p, .login-tip p, .key-text, .year-head p, .history-item p {
-  margin: .32rem 0 0;
+
+.eyebrow {
+  padding: 0.28rem 0.58rem;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.eyebrow.soft {
+  background: #f8fafc;
   color: #475569;
-  line-height: 1.6;
 }
-.head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: .8rem;
-}
+
 .pill {
-  padding: .28rem .62rem;
+  padding: 0.28rem 0.62rem;
   border: 1px solid #dbe3ee;
   background: #f8fafc;
   color: #64748b;
 }
-.pill.blue { border-color: #bfdbfe; background: #eff6ff; color: #1d4ed8; }
-.pill.orange, .year-card.warning .pill { border-color: #fed7aa; background: #fff7ed; color: #c2410c; }
-.pill.green, .year-card.good .pill { border-color: #bbf7d0; background: #f0fdf4; color: #15803d; }
-.year-card.alert .pill { border-color: #fecaca; background: #fff7f7; color: #b91c1c; }
-.year-card.fresh .pill { border-color: #c7d2fe; background: #eef2ff; color: #4338ca; }
-.year-card.stable .pill { border-color: #dbeafe; background: #f8fbff; color: #2563eb; }
-.year-card.idle .pill { border-color: #e2e8f0; background: #f8fafc; color: #64748b; }
 
-.overview-grid { display: grid; gap: .8rem; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.card {
-  padding: .95rem 1rem;
-  display: grid;
-  gap: .25rem;
-  background: linear-gradient(180deg, #fff 0%, #f8fbff 100%);
+.pill.blue {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
 }
-.card.accent { border-color: #bfdbfe; background: linear-gradient(180deg, #eff6ff 0%, #fff 100%); }
-.card small, .history-item span {
+
+.pill.orange,
+.year-card.warning .pill {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.pill.green,
+.year-card.good .pill {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.year-card.alert .pill {
+  border-color: #fecaca;
+  background: #fff7f7;
+  color: #b91c1c;
+}
+
+.year-card.fresh .pill {
+  border-color: #c7d2fe;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.year-card.stable .pill {
+  border-color: #dbeafe;
+  background: #f8fbff;
+  color: #2563eb;
+}
+
+.year-card.active .pill {
+  border-color: #99f6e4;
+  background: #f0fdfa;
+  color: #0f766e;
+}
+
+.year-card.idle .pill {
+  border-color: #e2e8f0;
+  background: #f8fafc;
   color: #64748b;
-  font-size: .74rem;
+}
+
+.hero-facts,
+.focus-metrics {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.overview-card,
+.metric-card {
+  padding: 0.95rem 1rem;
+  display: grid;
+  gap: 0.24rem;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+}
+
+.overview-card span,
+.metric-card span,
+.history-item span {
+  color: #64748b;
+  font-size: 0.75rem;
   font-weight: 700;
 }
-.card strong { color: #0f172a; font-size: 1.48rem; line-height: 1.05; }
-.card p { margin: 0; color: #475569; font-size: .82rem; line-height: 1.55; }
 
-.dashboard-row { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(320px, .92fr); gap: 1rem; }
-.detail-panel { gap: 1rem; }
-.detail-tabs { display: flex; flex-wrap: wrap; gap: .55rem; }
-.detail-tab {
-  border: 1px solid #dbe3ee;
-  border-radius: 999px;
-  background: #fff;
-  color: #475569;
-  padding: .48rem .82rem;
-  font-size: .82rem;
-  font-weight: 800;
-  cursor: pointer;
+.overview-card strong,
+.metric-card strong {
+  color: #0f172a;
+  font-size: 1.5rem;
+  line-height: 1.04;
 }
-.detail-tab.active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
-.detail-section { display: grid; gap: .9rem; }
-.section-subhead {
+
+.campaign-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.year-rail {
+  position: sticky;
+  top: 0.4rem;
+}
+
+.year-rail-list {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.year-card {
+  padding: 0.95rem;
+  display: grid;
+  gap: 0.72rem;
+  text-align: left;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.03);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.year-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 24px rgba(15, 23, 42, 0.07);
+}
+
+.year-card.selected {
+  border-color: #0f766e;
+  box-shadow: 0 16px 28px rgba(15, 118, 110, 0.12);
+  background:
+    radial-gradient(circle at top left, rgba(20, 184, 166, 0.08), transparent 42%),
+    linear-gradient(180deg, #f8fffe 0%, #ffffff 100%);
+}
+
+.year-card.warning {
+  border-color: #fdba74;
+}
+
+.year-card.good {
+  border-color: #86efac;
+}
+
+.year-card.alert {
+  border-color: #fca5a5;
+}
+
+.year-card.fresh {
+  border-color: #c7d2fe;
+}
+
+.year-card.stable {
+  border-color: #bfdbfe;
+}
+
+.year-card.active {
+  border-color: #5eead4;
+}
+
+.year-card.idle {
+  background: linear-gradient(180deg, #fcfcfd 0%, #f8fafc 100%);
+  border-style: dashed;
+}
+
+.year-card-head,
+.focus-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: .8rem;
+  gap: 0.8rem;
 }
-.section-subhead strong { color: #0f172a; font-size: 1rem; }
-.section-subhead p { margin: .24rem 0 0; color: #64748b; font-size: .82rem; }
-.inline-tags, .actions, .year-chip-group {
+
+.year-card-head strong {
+  color: #0f172a;
+  font-size: 1.22rem;
+  line-height: 1;
+}
+
+.year-card-score {
+  color: #0f172a;
+  font-size: clamp(2rem, 2.2vw, 2.6rem);
+  line-height: 0.94;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.year-card-meta,
+.year-card-footer,
+.focus-actions,
+.actions,
+.focus-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: .55rem;
+  gap: 0.55rem;
+}
+
+.year-card-meta,
+.year-card-footer {
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.72rem;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.year-card-footer strong {
+  font-weight: 800;
+}
+
+.year-focus {
+  gap: 1rem;
+}
+
+.recommendation-card {
+  padding: 1rem 1.05rem;
+  display: grid;
+  gap: 0.85rem;
+  background:
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.35), transparent 32%),
+    linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+}
+
+.recommendation-card h4 {
+  margin: 0.38rem 0 0;
+  color: #0f172a;
+  font-size: 1.1rem;
+}
+
+.current-session-card,
+.state {
+  padding: 0.9rem 0.95rem;
+  background: #f8fafc;
+}
+
+.current-session-card {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.state.error,
+.error-text {
+  color: #b91c1c;
+}
+
+.error-text {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.history-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
+  gap: 1rem;
+}
+
+.history-list {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.history-item {
+  padding: 0.86rem 0.92rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) repeat(4, minmax(82px, auto)) auto;
+  gap: 0.72rem;
+  align-items: center;
+  background: #f8fafc;
+}
+
+.compact-list .history-item {
+  grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(82px, auto)) auto;
 }
 
 .btn {
   border-radius: 999px;
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 800;
   cursor: pointer;
-  padding: .56rem .9rem;
+  padding: 0.56rem 0.9rem;
 }
-.btn.primary { border: 1px solid #2563eb; background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%); color: #fff; }
-.btn.secondary { border: 1px solid #dbe3ee; background: #fff; color: #0f172a; }
-.btn.ghost { border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; }
-.btn.small { padding: .42rem .75rem; font-size: .76rem; }
-.btn:disabled { opacity: .55; cursor: not-allowed; }
 
-.year-chip {
+.btn.primary {
+  border: 1px solid #0f766e;
+  background: linear-gradient(180deg, #0f766e 0%, #0b5f59 100%);
+  color: #fff;
+  box-shadow: 0 10px 18px rgba(15, 118, 110, 0.16);
+}
+
+.btn.secondary {
   border: 1px solid #dbe3ee;
-  border-radius: 999px;
   background: #fff;
-  color: #334155;
-  padding: .44rem .78rem;
-  font-size: .82rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.year-chip.active { border-color: #2563eb; background: #eff6ff; color: #1d4ed8; }
-
-.state, .current-session-card { padding: .85rem .92rem; background: #f8fafc; }
-.state.slim { padding: .75rem .82rem; }
-.state.error, .error-text { color: #b91c1c; }
-.current-session-card { display: grid; gap: .65rem; }
-
-.year-wall-stack { display: grid; gap: 1rem; }
-.year-group {
-  display: grid;
-  gap: .8rem;
-  padding: .95rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 24px;
-  background: linear-gradient(180deg, #fcfdff 0%, #f8fbff 100%);
-}
-.spotlight-group {
-  border-color: #bfdbfe;
-  background:
-    radial-gradient(circle at top left, rgba(59, 130, 246, .08), transparent 36%),
-    linear-gradient(180deg, #f8fbff 0%, #eff6ff 100%);
-}
-.group-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: .7rem;
-}
-.group-head strong { color: #0f172a; font-size: 1rem; }
-.group-head span { color: #64748b; font-size: .8rem; }
-
-.spotlight-grid,
-.year-wall { display: grid; gap: .85rem; }
-.spotlight-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.year-wall.repeated { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.year-wall.single { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
-.year-wall.unstarted { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
-
-.year-card {
-  padding: .95rem;
-  display: grid;
-  gap: .72rem;
-  background: linear-gradient(180deg, #fff 0%, #f8fbff 100%);
-  box-shadow: 0 8px 18px rgba(15, 23, 42, .03);
-}
-.year-card.selected {
-  border-color: #93c5fd;
-  box-shadow: 0 14px 28px rgba(37, 99, 235, .11);
-}
-.year-card.spotlight {
-  padding: 1rem;
-  border-color: #bfdbfe;
-  background:
-    linear-gradient(180deg, rgba(239, 246, 255, .9) 0%, rgba(255, 255, 255, .98) 100%);
-}
-.year-card.single {
-  background: linear-gradient(180deg, #fff 0%, #fbfcff 100%);
-}
-.year-card.unstarted {
-  background: linear-gradient(180deg, #fcfcfd 0%, #f8fafc 100%);
-  border-style: dashed;
-}
-.year-card.warning { border-color: #fdba74; }
-.year-card.good { border-color: #86efac; }
-.year-card.alert { border-color: #fca5a5; }
-.year-card.fresh { border-color: #c7d2fe; }
-.year-card.stable { border-color: #bfdbfe; }
-
-.year-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: .7rem;
-}
-.year-head strong { color: #0f172a; font-size: 1.18rem; line-height: 1; }
-.year-head p { font-size: .8rem; color: #64748b; }
-
-.spotlight-label {
-  display: inline-flex;
-  align-items: center;
-  margin-bottom: .42rem;
-  padding: .22rem .48rem;
-  border-radius: 999px;
-  background: #dbeafe;
-  color: #1d4ed8;
-  font-size: .72rem;
-  font-weight: 800;
-}
-
-.main-score {
   color: #0f172a;
-  font-size: clamp(2rem, 2.1vw, 2.55rem);
-  line-height: .95;
-  font-weight: 900;
-  letter-spacing: -.03em;
 }
-.main-score.muted { color: #94a3b8; }
 
-.secondary-line,
-.trend-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: .7rem;
-  padding-top: .72rem;
-  border-top: 1px solid #e2e8f0;
-  color: #64748b;
-  font-size: .82rem;
-}
-.secondary-line span:last-child,
-.trend-line strong { color: #0f172a; font-weight: 800; }
-
-.history-list { display: grid; gap: .65rem; }
-.history-item {
-  padding: .82rem .9rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) repeat(4, minmax(82px, auto)) auto;
-  gap: .7rem;
-  align-items: center;
+.btn.ghost {
+  border: 1px solid #cbd5e1;
   background: #f8fafc;
-}
-.actions.compact { gap: .45rem; }
-.trend-up { color: #15803d; }
-.trend-down { color: #b91c1c; }
-.trend-flat { color: #64748b; }
-
-@media (max-width: 1180px) {
-  .overview-grid,
-  .dashboard-row,
-  .spotlight-grid {
-    grid-template-columns: 1fr;
-  }
-  .year-wall.repeated,
-  .year-wall.single,
-  .year-wall.unstarted {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  }
-  .history-item { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .history-item .actions { grid-column: 1 / -1; }
+  color: #334155;
 }
 
-@media (max-width: 760px) {
-  .overview-grid,
-  .year-wall.repeated,
-  .year-wall.single,
-  .year-wall.unstarted,
-  .history-item {
+.btn.small {
+  padding: 0.42rem 0.75rem;
+  font-size: 0.76rem;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.trend-up {
+  color: #15803d;
+}
+
+.trend-down {
+  color: #b91c1c;
+}
+
+.trend-flat {
+  color: #64748b;
+}
+
+@media (max-width: 1280px) {
+  .hero,
+  .campaign-layout,
+  .history-layout {
     grid-template-columns: 1fr;
   }
-  .head,
-  .section-subhead,
-  .group-head,
-  .year-head {
+
+  .year-rail {
+    position: static;
+  }
+}
+
+@media (max-width: 920px) {
+  .hero-facts,
+  .focus-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .history-item,
+  .compact-list .history-item {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-item .actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .year-card-head,
+  .focus-top {
     flex-direction: column;
     align-items: flex-start;
   }
-  .secondary-line,
-  .trend-line {
-    align-items: flex-start;
+
+  .year-card-meta,
+  .year-card-footer {
     flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .history-item,
+  .compact-list .history-item {
+    grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 560px) {
   .actions > *,
-  .actions.compact > * { width: 100%; justify-content: center; }
+  .focus-actions > * {
+    width: 100%;
+    justify-content: center;
+  }
 }
 </style>

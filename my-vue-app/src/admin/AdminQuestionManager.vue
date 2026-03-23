@@ -99,7 +99,7 @@ const selectedQuestionLabel = computed(() => {
 })
 const countsLine = computed(() => {
   const meta = relationSummary.value
-  if (!meta) return '题目详情读取后，这里会显示评论、作答和错题关联数量。'
+  if (!meta) return '选择题目后可查看评论、标签、错题和作答数量。'
   return `评论 ${meta.commentCount} · 标签 ${meta.tagCount} · 错题 ${meta.wrongBookCount} · 作答 ${meta.submissionCount}`
 })
 const identityChanged = computed(
@@ -181,12 +181,16 @@ function applyQuestion(question) {
 }
 
 function formatSourceSummary(summary) {
-  if (!summary) return '未加载'
-  if (summary.syncStatus === 'synced') return 'Markdown / 数据库已对齐'
-  if (summary.syncStatus === 'mismatch') return 'Markdown 与数据库不一致'
-  if (summary.syncStatus === 'database-only') return '仅数据库存在'
-  if (summary.syncStatus === 'markdown-only') return '仅 Markdown 存在'
-  return '待检查'
+  if (!summary) return '待确认'
+  if (summary.syncStatus === 'synced') return '源文件与已发布内容一致'
+  if (summary.syncStatus === 'mismatch') return '源文件已更新，待发布'
+  if (summary.syncStatus === 'database-only') return '仅存在已发布内容'
+  if (summary.syncStatus === 'markdown-only') return '仅保存了源文件'
+  return '待确认'
+}
+
+function questionTypeLabel(type) {
+  return type === 'subjective' ? '主观题' : '选择题'
 }
 
 function subjectLabel(subject) {
@@ -219,7 +223,7 @@ async function loadList({ autoSelect = true, preserveFeedback = false } = {}) {
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {
       emit('auth-expired')
-      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
       return
     }
     setMessage('error', error?.message || '题库列表加载失败，请稍后重试')
@@ -246,7 +250,7 @@ async function loadDetail(questionUid) {
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {
       emit('auth-expired')
-      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
       return
     }
     setMessage('error', error?.message || '题目详情加载失败，请稍后重试')
@@ -267,7 +271,7 @@ async function runPreview() {
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {
       emit('auth-expired')
-      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
       return
     }
     try {
@@ -275,7 +279,7 @@ async function runPreview() {
       preview.value = localPreview
       markdownOutput.value = localPreview.markdown || ''
       targetPath.value = localPreview.targetPath || ''
-      setMessage('success', localPreview.message || '已切换为本地预览')
+      setMessage('success', localPreview.message || '已切换为快速预览')
     } catch (localError) {
       setMessage('error', localError?.message || error?.message || '题目预览失败，请检查字段')
     }
@@ -309,7 +313,7 @@ async function saveChanges() {
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {
       emit('auth-expired')
-      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
       return
     }
     setMessage('error', error?.message || '题目保存失败，请稍后重试')
@@ -442,7 +446,7 @@ async function uploadQuestionImageAndInsert({ file, onSuccess }) {
   } catch (error) {
     if (error?.status === 401 || error?.status === 403) {
       emit('auth-expired')
-      setMessage('error', error?.message || '后台登录已失效，请重新登录')
+      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
       return
     }
     setMessage('error', error?.message || '图片上传失败，请稍后重试')
@@ -521,45 +525,45 @@ onMounted(async () => {
         <h1 class="brand">
           <span class="decor">&lt;</span><span class="brand-number">408</span><span>题库管理台</span><span class="decor">/&gt;</span><span class="caret"></span>
         </h1>
-        <p class="muted">这里负责查题、精细修改和迁移保存。改年份或题号时，会保留稳定题目标识并同步历史学习记录。</p>
+        <p class="muted">在这里查找、编辑和调整题目编号，历史学习记录会自动跟随。</p>
       </div>
       <div class="pill-row">
-        <span class="pill">身份 {{ props.adminUser?.role || 'admin' }}</span>
-        <span class="pill">当前题目 {{ selectedQuestionLabel }}</span>
-        <button type="button" class="ghost-btn logout-btn" @click="emit('logout')">退出后台</button>
+        <span class="pill">当前角色 {{ props.adminUser?.role || 'admin' }}</span>
+        <span class="pill">已选题目 {{ selectedQuestionLabel }}</span>
+        <button type="button" class="ghost-btn logout-btn" @click="emit('logout')">退出管理台</button>
       </div>
     </header>
 
     <section class="panel filters-card">
       <div>
         <p class="kicker">Question Library</p>
-        <h2>筛选并定位题目</h2>
+        <h2>查找题目</h2>
       </div>
       <div class="filters-grid">
         <label>
           <span>年份</span>
-          <input v-model="filters.year" type="number" min="2000" max="2100" placeholder="全部年份" />
+          <input v-model="filters.year" type="number" min="2000" max="2100" placeholder="不限年份" />
         </label>
         <label>
           <span>学科</span>
           <select v-model="filters.subject">
             <option value="">全部学科</option>
-            <option value="ds">ds / 数据结构</option>
-            <option value="co">co / 组成原理</option>
-            <option value="os">os / 操作系统</option>
-            <option value="cn">cn / 计算机网络</option>
+            <option value="ds">数据结构</option>
+            <option value="co">组成原理</option>
+            <option value="os">操作系统</option>
+            <option value="cn">计算机网络</option>
           </select>
         </label>
         <label class="wide">
           <span>关键词</span>
-          <input v-model="filters.keyword" type="text" placeholder="按标题或题干搜索" />
+          <input v-model="filters.keyword" type="text" placeholder="搜索标题或题干" />
         </label>
       </div>
       <div class="row wrap">
         <button type="button" class="primary-btn" :disabled="loadingList" @click="loadList()">
-          {{ loadingList ? '查询中...' : '刷新题库列表' }}
+          {{ loadingList ? '查询中...' : '查询题目' }}
         </button>
-        <span class="muted small">共 {{ items.length }} 道候选题目，先选中再进入精细编辑。</span>
+        <span class="muted small">共 {{ items.length }} 条结果</span>
       </div>
     </section>
 
@@ -573,7 +577,7 @@ onMounted(async () => {
           <span class="pill">{{ items.length }} 题</span>
         </div>
 
-        <div v-if="!items.length" class="empty-list">当前筛选下没有题目。</div>
+        <div v-if="!items.length" class="empty-list">没有找到符合条件的题目。</div>
 
         <button
           v-for="item in items"
@@ -585,7 +589,7 @@ onMounted(async () => {
         >
           <div class="row between">
             <strong>{{ item.year }} · 第 {{ item.questionId }} 题</strong>
-            <span class="type-pill">{{ item.type === 'choice' ? '选择题' : '主观题' }}</span>
+            <span class="type-pill">{{ questionTypeLabel(item.type) }}</span>
           </div>
           <p class="title">{{ item.title }}</p>
           <div class="meta-row">
@@ -605,28 +609,28 @@ onMounted(async () => {
         <div class="row between section-headline">
           <div>
             <p class="kicker">Edit Workspace</p>
-            <h2>精细编辑</h2>
-            <p class="muted small">编辑内容后可以先预览，再决定是否保存。改年份/题号时会触发迁移保存。</p>
+            <h2>编辑题目</h2>
+            <p class="muted small">修改后可先预览，再保存。若调整年份或题号，相关学习记录会同步迁移。</p>
           </div>
           <div class="row wrap">
             <button type="button" class="ghost-btn" :disabled="previewing || !selectedQuestionUid" @click="runPreview">
-              {{ previewing ? '预览中...' : '预览修改' }}
+              {{ previewing ? '预览中...' : '刷新预览' }}
             </button>
             <button type="button" class="primary-btn" :disabled="saving || !selectedQuestionUid" @click="saveChanges">
-              {{ saving ? '保存中...' : '保存题目' }}
+              {{ saving ? '保存中...' : '保存更改' }}
             </button>
           </div>
         </div>
 
         <div class="meta-banner">
-          <div><span>题目标识</span><strong>{{ selectedQuestionUid || '未选择' }}</strong></div>
-          <div><span>同步状态</span><strong>{{ formatSourceSummary(sourceSummary) }}</strong></div>
+          <div><span>系统编号</span><strong>{{ selectedQuestionUid || '未选择' }}</strong></div>
+          <div><span>内容状态</span><strong>{{ formatSourceSummary(sourceSummary) }}</strong></div>
           <div><span>关联数据</span><strong>{{ countsLine }}</strong></div>
         </div>
 
         <div v-if="identityChanged" class="warning-card">
-          <strong>正在修改题目标识</strong>
-          <p>当前会把题目从 {{ originalIdentity.year }} / {{ originalIdentity.questionId }} 迁移到 {{ form.year }} / {{ form.questionId }}，并同步更新标签、错题和作答记录。</p>
+          <strong>题号调整中</strong>
+          <p>当前将从 {{ originalIdentity.year }} / {{ originalIdentity.questionId }} 调整为 {{ form.year }} / {{ form.questionId }}，相关标签、错题和作答记录会一并迁移。</p>
         </div>
 
         <div class="form-grid">
@@ -635,22 +639,22 @@ onMounted(async () => {
           <label>
             <span>题型</span>
             <select v-model="form.type">
-              <option value="choice">choice / 选择题</option>
-              <option value="subjective">subjective / 主观题</option>
+              <option value="choice">选择题</option>
+              <option value="subjective">主观题</option>
             </select>
           </label>
           <label>
             <span>学科</span>
             <select v-model="form.subject">
-              <option value="ds">ds / 数据结构</option>
-              <option value="co">co / 组成原理</option>
-              <option value="os">os / 操作系统</option>
-              <option value="cn">cn / 计算机网络</option>
+              <option value="ds">数据结构</option>
+              <option value="co">组成原理</option>
+              <option value="os">操作系统</option>
+              <option value="cn">计算机网络</option>
             </select>
           </label>
           <label class="full"><span>标题</span><input v-model="form.title" type="text" placeholder="请输入题目标题" /></label>
           <label class="full">
-            <span>知识点标签</span>
+            <span>知识点编号</span>
             <textarea v-model="form.pointIdsText" rows="2" placeholder="支持逗号、空格或换行分隔"></textarea>
           </label>
         </div>
@@ -658,8 +662,8 @@ onMounted(async () => {
         <section class="sub-section">
           <div class="row between">
             <div>
-              <h3>考点标签</h3>
-              <p class="muted small">这里改的是题目的 pointIds，不会改用户自己的学习标签。</p>
+              <h3>知识点</h3>
+              <p class="muted small">这里只更新题目的知识点信息，不影响用户已有学习记录。</p>
             </div>
             <span class="pill">{{ pointIds.length }} 个</span>
           </div>
@@ -682,7 +686,7 @@ onMounted(async () => {
           <div class="row between">
             <div>
               <h3>题目正文</h3>
-              <p class="muted small">题干与解析仍然支持 Markdown、公式、代码块，也支持直接粘贴图片。</p>
+              <p class="muted small">支持格式化文本、公式、代码块和图片。</p>
             </div>
           </div>
           <div class="form-grid">
@@ -721,7 +725,7 @@ onMounted(async () => {
           <div class="row between">
             <div>
               <h3>选择题结构</h3>
-              <p class="muted small">最多 6 个选项，答案必须命中有效选项；选项输入框也支持直接粘贴图片。</p>
+              <p class="muted small">最多 6 个选项，可直接粘贴图片。</p>
             </div>
             <button type="button" class="ghost-btn" :disabled="options.length >= MAX_CHOICE_OPTIONS" @click="addOption">新增选项</button>
           </div>
@@ -746,7 +750,7 @@ onMounted(async () => {
           <div class="row between">
             <div>
               <h3>主观题小问</h3>
-              <p class="muted small">一行一个小问，保存时会转成 `subQuestions`。</p>
+              <p class="muted small">每行一个小问，保存时会自动整理。</p>
             </div>
           </div>
           <textarea v-model="subQuestionText" rows="6" placeholder="例如：\n写出 Need 矩阵\n判断系统是否安全"></textarea>
@@ -756,43 +760,43 @@ onMounted(async () => {
           <article class="preview-card">
             <div class="row between">
               <div>
-                <h3>渲染预览</h3>
-                <p class="muted small">方便确认题干、解析和公式渲染结果。</p>
+                <h3>内容预览</h3>
+                <p class="muted small">确认题干、选项和解析的展示效果。</p>
               </div>
               <span class="pill">{{ targetPath || '未生成路径' }}</span>
             </div>
             <div class="preview-question">
               <strong>{{ form.year }} · 第 {{ form.questionId }} 题 · {{ subjectLabel(form.subject) }}</strong>
               <h4>{{ form.title || '未填写标题' }}</h4>
-              <div class="markdown-box" v-html="renderMarkdown(form.stem || '题干待填写')"></div>
+              <div class="markdown-box" v-html="renderMarkdown(form.stem || '请填写题干')"></div>
               <div v-if="isChoice" class="choice-preview">
                 <div v-for="option in choiceOptions" :key="option.key" class="choice-preview-item">
                   <span>{{ option.key }}</span>
-                  <div v-html="renderMarkdown(option.text || '待填写选项')"></div>
+                  <div v-html="renderMarkdown(option.text || '请填写选项')"></div>
                 </div>
               </div>
               <div v-else class="subjective-preview">
                 <div v-for="item in subQuestions" :key="item.id" class="subjective-line">{{ item.id }}. {{ item.stem }}</div>
               </div>
-              <div class="analysis-box" v-html="renderMarkdown(form.analysis || '解析待填写')"></div>
+              <div class="analysis-box" v-html="renderMarkdown(form.analysis || '请填写解析')"></div>
             </div>
           </article>
 
           <article class="preview-card">
             <div class="row between">
               <div>
-                <h3>保存结果与迁移摘要</h3>
-                <p class="muted small">这里会显示本次保存生成的 Markdown 和迁移情况。</p>
+                <h3>保存信息</h3>
+                <p class="muted small">查看保存位置和最近一次保存结果。</p>
               </div>
             </div>
             <div class="info-stack">
-              <div class="info-line"><span>题目标识</span><strong>{{ selectedQuestionUid || '--' }}</strong></div>
-              <div class="info-line"><span>输出路径</span><strong>{{ targetPath || '--' }}</strong></div>
-              <div class="info-line"><span>同步状态</span><strong>{{ formatSourceSummary(sourceSummary) }}</strong></div>
+              <div class="info-line"><span>系统编号</span><strong>{{ selectedQuestionUid || '--' }}</strong></div>
+              <div class="info-line"><span>保存位置</span><strong>{{ targetPath || '--' }}</strong></div>
+              <div class="info-line"><span>内容状态</span><strong>{{ formatSourceSummary(sourceSummary) }}</strong></div>
             </div>
 
             <div v-if="migrationSummary" class="migration-card">
-              <strong>{{ migrationSummary.identityChanged ? '已完成迁移保存' : '已完成内容更新' }}</strong>
+              <strong>{{ migrationSummary.identityChanged ? '题号已更新' : '更改已保存' }}</strong>
               <p>标签 {{ migrationSummary.tagCount || migrationSummary.tags || 0 }} · 错题 {{ migrationSummary.wrongBookCount || migrationSummary.wrongBookItems || 0 }} · 作答 {{ migrationSummary.submissionCount || migrationSummary.submissions || 0 }}</p>
               <p class="muted small">{{ migrationSummary.oldPath }} → {{ migrationSummary.newPath }}</p>
             </div>

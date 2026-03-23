@@ -42,11 +42,14 @@ python app/main.py
 - 接口文档: `http://localhost:8000/docs`
 - 管理员登录: `POST http://localhost:8000/api/v1/admin/auth/login`
 - 上传资源静态访问前缀: `http://localhost:8000/uploads/...`
+- 题目资源静态访问前缀: `http://localhost:8000/question-assets/...`
 
 ## 4) 当前已提供的路由
 
 - `auth` 注册 / 登录 / 找回密码 / 个人资料更新 / 头像上传 / 账号注销（`refresh` 仍为 mock）
 - `admin-auth` 管理员登录 / 当前管理员信息
+- `admin-authoring` 录题读取 / 校验预览 / 保存 Markdown / 上传题图 / 同步发布
+- `admin-questions` 题库管理列表 / 题目详情 / 编辑保存 / 迁移关联数据
 - `questions` 题目列表/详情（已接数据库）
 - `answers` 题目标记、提交作答、读取最新作答记录
 - `comments` 评论、回复、点赞、删除
@@ -67,6 +70,7 @@ python app/main.py
 - SQLite 启动时会开启外键约束，并清理历史孤儿数据
 - 本地上传头像会存放在 `backend/uploads/avatars/`
 - 服务启动时会挂载 `/uploads` 静态目录，供前端直接访问头像
+- 服务启动时会挂载 `/question-assets` 静态目录，供前端直接访问题图
 
 ## 6) 当前业务状态
 
@@ -74,6 +78,7 @@ python app/main.py
 
 - 用户注册、登录、找回密码、昵称修改、头像上传/恢复默认、账号注销
 - 管理员登录与后台鉴权
+- 录题预览、Markdown 写入、题图上传、同步发布、题库详情编辑与迁移保存
 - 题目年份、题目列表、题目详情读取
 - 用户题目标记（未做 / 熟练 / 模糊 / 不会）
 - 客观题判题与作答记录持久化

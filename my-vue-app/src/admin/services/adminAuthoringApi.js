@@ -24,7 +24,7 @@ async function request(path, { method = 'POST', payload, query, accessToken } = 
   }
 
   if (!response.ok) {
-    const error = new Error(data?.detail || data?.message || '后台录题请求失败，请稍后重试')
+    const error = new Error(data?.detail || data?.message || '录题请求失败，请稍后重试')
     error.status = response.status
     throw error
   }

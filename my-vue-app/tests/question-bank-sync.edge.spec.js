@@ -47,7 +47,11 @@ test.describe('题库更新同步 Edge 测试', () => {
 
     await page.route('**/api/v1/questions?*', staleQuestionsHandler)
     await page.goto('/')
-    await page.locator('.subject-switcher').getByRole('button', { name: SUBJECT_LABEL_MAP.os, exact: true }).click()
+    await page
+      .locator('.subject-switcher .subject-chip')
+      .filter({ hasText: SUBJECT_LABEL_MAP.os })
+      .first()
+      .click()
     await page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' }).click()
 
     await page.locator('.q-cell').filter({ hasText: /^26\s*41$/ }).first().click()

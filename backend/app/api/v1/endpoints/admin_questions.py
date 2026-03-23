@@ -200,7 +200,7 @@ def get_admin_question_detail(question_uid: str, db: Session = Depends(get_db)) 
     )
 
     return {
-        "message": "已读取题目详情，可精细编辑后保存。",
+        "message": "题目详情已载入，可继续编辑。",
         "question": serialize_question_row(row),
         "markdown": markdown_text or build_question_markdown(row),
         "targetPath": build_target_path(row),
@@ -249,7 +249,7 @@ def update_admin_question(
     )
 
     return {
-        "message": "题目已更新，相关学习记录已按稳定题目标识同步。",
+        "message": "题目已更新，相关学习记录已同步。",
         "question": serialize_question_row(build_question_row_from_model(question)),
         "markdown": update_summary["markdown"],
         "targetPath": build_target_path(build_question_row_from_model(question)),

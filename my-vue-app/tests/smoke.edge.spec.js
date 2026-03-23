@@ -13,15 +13,15 @@ function topNav(page) {
 
 async function openFirstQuestion(page) {
   await page.goto('/')
-  const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
-  await practiceButton.click()
-  await expect(practiceButton).toHaveClass(/active/)
 
   for (const label of SUBJECT_LABELS) {
-    const chip = page.locator('.subject-switcher').getByRole('button', { name: label, exact: true })
+    const chip = page.locator('.subject-switcher .subject-chip').filter({ hasText: label }).first()
     if (await chip.count()) {
       await chip.click()
     }
+    const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+    await practiceButton.click()
+    await expect(practiceButton).toHaveClass(/active/)
     if (await page.locator('.q-cell').count()) {
       break
     }

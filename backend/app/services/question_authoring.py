@@ -305,7 +305,7 @@ def save_question_markdown(
     year_dir.mkdir(parents=True, exist_ok=True)
     file_path = year_dir / f"{row['question_id']}.md"
     if file_path.exists() and not overwrite:
-        raise FileExistsError(f"{file_path} 已存在，请开启覆盖后重试")
+        raise FileExistsError(f"{file_path} 已存在，请开启“覆盖同名源文件”后重试")
 
     markdown = build_question_markdown(row)
     file_path.write_text(markdown, encoding="utf-8")
@@ -328,7 +328,7 @@ def write_question_markdown_to_path(
     overwrite: bool = True,
 ) -> str:
     if file_path.exists() and not overwrite:
-        raise FileExistsError(f"{file_path} 已存在，请开启覆盖后重试")
+        raise FileExistsError(f"{file_path} 已存在，请开启“覆盖同名源文件”后重试")
 
     file_path.parent.mkdir(parents=True, exist_ok=True)
     markdown = build_question_markdown(row)
@@ -436,13 +436,13 @@ def update_question_row(
         )
     )
     if collision:
-        raise ValueError(f"{row['year']} 年第 {row['question_id']} 题已存在，不能直接迁移保存")
+        raise ValueError(f"{row['year']} 年第 {row['question_id']} 题已存在，请调整目标题号后再保存")
 
     old_path = get_question_source_path(old_year, old_question_id, source_root=source_root)
     new_path = get_question_source_path(row["year"], row["question_id"], source_root=source_root)
 
     if identity_changed and new_path.exists() and old_path.resolve() != new_path.resolve():
-        raise FileExistsError(f"{new_path} 已存在，请先处理该 Markdown 文件后再迁移")
+        raise FileExistsError(f"{new_path} 已存在，请先处理该源文件后再迁移")
 
     merged_row = {
         "question_uid": existing.question_uid,

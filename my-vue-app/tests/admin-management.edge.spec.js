@@ -146,7 +146,7 @@ async function loginAdminUi(page) {
   const loginForm = page.locator('.login-form')
   await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
   await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
-  await loginForm.getByRole('button', { name: '进入后台' }).click()
+  await loginForm.getByRole('button', { name: '进入管理台' }).click()
 
   await expect(page.locator('.workspace-nav')).toBeVisible()
   await expect(page.getByRole('button', { name: '录题工作台' })).toHaveClass(/active/)
@@ -179,9 +179,13 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await loginAdminUi(page)
 
       await page.getByRole('button', { name: '载入主观题样例' }).click()
-      await page.getByRole('button', { name: '校验并预览' }).click()
-      await expect(page.getByText('校验通过，已生成 Markdown 预览。')).toBeVisible()
-      await expect(page.locator('.preview-card')).toContainText('示例：银行家算法分析')
+      const authoringPreviewResponsePromise = page.waitForResponse(
+        (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
+      )
+      await page.getByRole('button', { name: '生成预览' }).click()
+      const authoringPreviewResponse = await authoringPreviewResponsePromise
+      expect(authoringPreviewResponse.ok()).toBeTruthy()
+      await expect(page.locator('.preview-block').first()).toContainText('示例：银行家算法分析')
 
       await page.getByRole('button', { name: '题库管理' }).click()
       await expect(page.locator('h1', { hasText: '题库管理台' })).toBeVisible()
@@ -190,7 +194,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await filtersCard.locator('label').nth(0).locator('input').fill(String(originalQuestion.year))
       await filtersCard.locator('label').nth(1).locator('select').selectOption(String(originalQuestion.subject))
       await filtersCard.locator('label').nth(2).locator('input').fill(keyword)
-      await page.getByRole('button', { name: '刷新题库列表' }).click()
+      await page.getByRole('button', { name: '查询题目' }).click()
 
       const questionCard = page
         .locator('.question-card')
@@ -209,7 +213,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await titleInput.fill(updatedTitle)
       await expect(titleInput).toHaveValue(updatedTitle)
 
-      await page.getByRole('button', { name: '预览修改' }).click()
+      await page.getByRole('button', { name: '刷新预览' }).click()
       await expect(page.locator('.preview-question h4')).not.toHaveText('未填写标题')
       await expect(page.locator('.preview-question h4')).toHaveText(updatedTitle)
 
@@ -218,13 +222,13 @@ test.describe.serial('后台管理 Edge 测试', () => {
           response.request().method() === 'PUT' &&
           response.url().includes(`/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`)
       )
-      await page.getByRole('button', { name: '保存题目' }).click()
+      await page.getByRole('button', { name: '保存更改' }).click()
       const saveResponse = await saveResponsePromise
       expect(saveResponse.ok()).toBeTruthy()
       const savePayload = await saveResponse.json()
 
-      await expect(page.getByText('题目已更新，相关学习记录已按稳定题目标识同步。')).toBeVisible()
-      await expect(page.locator('.migration-card')).toContainText('已完成内容更新')
+      await expect(page.getByText('题目已更新，相关学习记录已同步。')).toBeVisible()
+      await expect(page.locator('.migration-card')).toContainText('更改已保存')
       await expect(page.locator('.editor-card')).toContainText(updatedTitle)
       await expect(page.locator('.question-card').filter({ hasText: updatedTitle }).first()).toBeVisible()
 
@@ -287,24 +291,28 @@ test.describe.serial('后台管理 Edge 测试', () => {
       const loadCard = page.locator('.utility-grid article').first()
       await loadCard.locator('input').nth(0).fill(String(originalQuestion.year))
       await loadCard.locator('input').nth(1).fill(String(originalQuestion.questionId))
-      await page.getByRole('button', { name: '读取已有题目' }).click()
+      await page.getByRole('button', { name: '读取题目' }).click()
 
-      await expect(page.getByText('已读取现有题目，可继续编辑或重新发布。')).toBeVisible()
+      await expect(page.getByText('题目已载入，可继续编辑。')).toBeVisible()
       await expect(page.locator('.preview-card')).toContainText(originalTitle)
 
-      const titleInput = page.getByPlaceholder('例如：AOE 网 / 时间复杂度 / 银行家算法')
+      const titleInput = page.getByPlaceholder('例如：时间复杂度 / 银行家算法 / AOE 网')
       await titleInput.fill(updatedTitle)
 
-      await page.getByRole('button', { name: '校验并预览' }).click()
-      await expect(page.getByText('校验通过，已生成 Markdown 预览。')).toBeVisible()
-      await expect(page.locator('.preview-card')).toContainText(updatedTitle)
+      const authoringPreviewResponsePromise = page.waitForResponse(
+        (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
+      )
+      await page.getByRole('button', { name: '生成预览' }).click()
+      const authoringPreviewResponse = await authoringPreviewResponsePromise
+      expect(authoringPreviewResponse.ok()).toBeTruthy()
+      await expect(page.locator('.preview-block').first()).toContainText(updatedTitle)
 
-      await page.getByRole('button', { name: '写入题库目录' }).click()
-      await expect(page.getByText('Markdown 已写入题库目录。')).toBeVisible()
+      await page.getByRole('button', { name: '保存源文件' }).click()
+      await expect(page.getByText('源文件已保存到题库目录。')).toBeVisible()
       await expect(page.locator('.preview-card')).toContainText(String(originalQuestion.questionId))
 
-      await page.getByRole('button', { name: '写入并同步发布' }).click()
-      await expect(page.getByText('题目已写入 Markdown 并同步发布到数据库。')).toBeVisible()
+      await page.getByRole('button', { name: '发布到题库' }).click()
+      await expect(page.getByText('题目已保存并发布到题库。')).toBeVisible()
 
       const uiAccessToken = await getAdminAccessToken(page)
       expect(uiAccessToken).toBeTruthy()
@@ -380,9 +388,9 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await expect(page.locator('.warning-card')).toContainText(`${originalQuestion.year} / ${originalQuestion.questionId}`)
       await expect(page.locator('.warning-card')).toContainText(`${targetYear} / ${targetQuestionId}`)
 
-      await page.getByRole('button', { name: '保存题目' }).click()
-      await expect(page.getByText('题目已更新，相关学习记录已按稳定题目标识同步。')).toBeVisible()
-      await expect(page.locator('.migration-card')).toContainText('已完成迁移保存')
+      await page.getByRole('button', { name: '保存更改' }).click()
+      await expect(page.getByText('题目已更新，相关学习记录已同步。')).toBeVisible()
+      await expect(page.locator('.migration-card')).toContainText('题号已更新')
 
       const migratedDetail = await fetchAdminJson(
         request,
@@ -444,8 +452,14 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await loginAdminUi(page)
 
     await page.getByRole('button', { name: '载入选择题样例' }).click()
-    await page.getByPlaceholder('例如：AOE 网 / 时间复杂度 / 银行家算法').fill('')
-    await page.getByRole('button', { name: '校验并预览' }).click()
+    const previewResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
+    )
+    await page.getByPlaceholder('例如：时间复杂度 / 银行家算法 / AOE 网').fill('')
+    await page.getByRole('button', { name: '生成预览' }).click()
+    const previewResponse = await previewResponsePromise
+
+    expect(previewResponse.status()).toBe(422)
 
     await expect(page.getByText(/title 不能为空|标题不能为空/)).toBeVisible()
   })

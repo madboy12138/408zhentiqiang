@@ -154,7 +154,7 @@ async def upload_question_image(
     markdown = f"![{alt_text}]({asset_url})"
 
     return {
-        "message": "题图已上传并生成 Markdown，可直接插入题干。",
+        "message": "图片已上传，可直接插入到题干或解析。",
         "year": year,
         "questionId": question_id,
         "assetUrl": asset_url,
@@ -220,7 +220,7 @@ def load_existing_question_draft(year: int, question_id: int, db: Session = Depe
     loaded_from = "markdown" if markdown_row else "database"
 
     return {
-        "message": "已读取现有题目，可继续编辑或重新发布。",
+        "message": "题目已载入，可继续编辑。",
         "sourceSummary": build_source_summary(
             has_markdown=bool(markdown_row),
             has_database=bool(database_row),
@@ -240,7 +240,7 @@ def preview_question_draft(payload: QuestionDraftInput) -> dict:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
     return {
-        "message": "校验通过，已生成 Markdown 预览。",
+        "message": "预览已生成，可继续检查内容。",
         **serialize_response(row, markdown),
     }
 
@@ -256,7 +256,7 @@ def save_question_draft(payload: QuestionDraftInput) -> dict:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
     return {
-        "message": "Markdown 已写入题库目录。",
+        "message": "源文件已保存到题库目录。",
         "savedPath": str(file_path.resolve()),
         **serialize_response(row, markdown),
     }
@@ -279,7 +279,7 @@ def publish_question_draft(payload: QuestionDraftInput, db: Session = Depends(ge
         raise
 
     return {
-        "message": "题目已写入 Markdown 并同步发布到数据库。",
+        "message": "题目已保存并发布到题库。",
         "savedPath": str(file_path.resolve()),
         "publishAction": action,
         **serialize_response(build_question_row_from_model(question), markdown),

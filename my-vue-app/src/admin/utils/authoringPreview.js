@@ -83,13 +83,13 @@ export function validateDraftLocally(payload) {
     throw new Error('题型必须是 choice 或 subjective')
   }
   if (!['ds', 'co', 'os', 'cn'].includes(subject)) {
-    throw new Error('学科必须是 ds / co / os / cn')
+    throw new Error('学科必须是数据结构、组成原理、操作系统或计算机网络')
   }
   if (!title) {
     throw new Error('标题不能为空')
   }
   if (!pointIds.length) {
-    throw new Error('至少填写一个知识点 ID')
+    throw new Error('至少填写一个知识点编号')
   }
   if (!stem) {
     throw new Error('题干不能为空')
@@ -172,7 +172,7 @@ export function buildMarkdownPreview(question) {
 export function buildLocalPreviewResponse(payload) {
   const question = validateDraftLocally(payload)
   return {
-    message: '后端预览接口未就绪，已切换为本地预览。写入和发布前请重启后端服务。',
+    message: '暂时无法连接完整预览，已切换为快速预览。保存或发布前请确认管理服务已启动。',
     question,
     markdown: buildMarkdownPreview(question),
     targetPath: `content/questions/${question.year}/${question.questionId}.md`,

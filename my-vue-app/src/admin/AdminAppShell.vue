@@ -97,7 +97,7 @@ function logout() {
 
 function handleAuthExpired() {
   clearSession()
-  errorText.value = '后台登录已失效，请重新登录'
+  errorText.value = '登录已过期，请重新进入管理台'
 }
 
 function switchView(view) {
@@ -118,8 +118,8 @@ onMounted(() => {
   <div v-if="booting" class="shell loading-shell">
     <section class="login-card">
       <p class="kicker">Admin Access</p>
-      <h1>正在校验管理员会话</h1>
-      <p class="muted">稍等一下，我们先确认后台登录状态。</p>
+      <h1>正在恢复管理台</h1>
+      <p class="muted">正在为你恢复上次的登录状态。</p>
     </section>
   </div>
 
@@ -127,7 +127,7 @@ onMounted(() => {
     <section class="login-card">
       <p class="kicker">Admin Access</p>
       <h1>管理员登录</h1>
-      <p class="muted">后台和普通用户登录分开管理。只有管理员账号可以进入录题工作台。</p>
+      <p class="muted">使用管理员账号登录后，可进入录题与题库管理。</p>
 
       <form class="login-form" @submit.prevent="submitLogin">
         <label>
@@ -141,14 +141,14 @@ onMounted(() => {
         </label>
 
         <button type="submit" class="primary-btn" :disabled="submitting">
-          {{ submitting ? '登录中...' : '进入后台' }}
+          {{ submitting ? '登录中...' : '进入管理台' }}
         </button>
       </form>
 
       <p v-if="errorText" class="feedback error">{{ errorText }}</p>
 
       <div v-if="showDevSeedHint" class="hint-card">
-        <strong>本地开发默认管理员</strong>
+        <strong>开发环境默认账号</strong>
         <p>账号：`admin`</p>
         <p>密码：`admin123456`</p>
         <p class="muted">可在 `backend/.env` 里用 `ADMIN_SEED_*` 覆盖。</p>
