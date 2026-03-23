@@ -206,10 +206,28 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(result["session"]["objectiveTotalScore"], 4)
         self.assertEqual(result["summary"]["subjectivePendingCount"], 1)
         self.assertEqual(result["summary"]["reviewableCount"], 2)
+        self.assertEqual(len(result["objectiveItems"]), 2)
+        self.assertEqual(result["objectiveItems"][0]["status"], "correct")
+        self.assertEqual(result["objectiveItems"][1]["status"], "wrong")
         self.assertEqual(len(result["wrongItems"]), 1)
         self.assertEqual(result["wrongItems"][0]["questionUid"], "q_exam_choice_2")
         self.assertEqual(len(result["subjectiveItems"]), 1)
         self.assertEqual(result["subjectiveItems"][0]["questionUid"], "q_exam_subjective_41")
+
+        review_all_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=all",
+            headers=headers,
+        )
+        self.assertEqual(review_all_response.status_code, 200)
+        self.assertEqual(len(review_all_response.json()["items"]), 3)
+
+        review_wrong_only_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=wrong_only",
+            headers=headers,
+        )
+        self.assertEqual(review_wrong_only_response.status_code, 200)
+        self.assertEqual(len(review_wrong_only_response.json()["items"]), 1)
+        self.assertEqual(review_wrong_only_response.json()["items"][0]["questionUid"], "q_exam_choice_2")
 
         history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
         self.assertEqual(history_response.status_code, 200)

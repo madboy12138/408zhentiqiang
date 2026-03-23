@@ -116,9 +116,9 @@ const quickStats = computed(() => {
   const subjectiveCount = props.relatedQuestions.filter((question) => question.type === 'subjective').length
 
   return [
-    { label: '关联题目', value: totalQuestions },
-    { label: '选择题', value: choiceCount },
-    { label: '主观题', value: subjectiveCount }
+    { label: '关联题目', value: totalQuestions, icon: 'stack' },
+    { label: '选择题', value: choiceCount, icon: 'choice' },
+    { label: '主观题', value: subjectiveCount, icon: 'note' }
   ]
 })
 </script>
@@ -138,8 +138,25 @@ const quickStats = computed(() => {
 
     <div class="guide-stats">
       <article v-for="item in quickStats" :key="item.label" class="guide-stat-card">
-        <small>{{ item.label }}</small>
-        <strong>{{ item.value }}</strong>
+        <div class="guide-stat-copy">
+          <small>{{ item.label }}</small>
+          <strong>{{ item.value }}</strong>
+        </div>
+        <span class="guide-stat-icon" aria-hidden="true">
+          <svg v-if="item.icon === 'stack'" viewBox="0 0 24 24">
+            <rect x="5" y="6" width="10" height="7" rx="2" />
+            <rect x="9" y="11" width="10" height="7" rx="2" />
+          </svg>
+          <svg v-else-if="item.icon === 'choice'" viewBox="0 0 24 24">
+            <circle cx="8" cy="8" r="1.8" />
+            <circle cx="8" cy="16" r="1.8" />
+            <path d="M12 8h5" />
+            <path d="M12 16h5" />
+          </svg>
+          <svg v-else viewBox="0 0 24 24">
+            <path d="M8 5h8a2 2 0 0 1 2 2v10l-3-2-3 2-3-2-3 2V7a2 2 0 0 1 2-2Z" />
+          </svg>
+        </span>
       </article>
     </div>
 
@@ -164,11 +181,13 @@ const quickStats = computed(() => {
       </div>
       <div class="point-card-grid">
         <button v-for="entry in chapter.points" :key="entry.id" type="button" class="point-card" @click="emit('pick-point', entry.id)">
-          <div class="point-card-head">
+          <div class="point-card-copy">
             <strong>{{ entry.name }}</strong>
-            <small>{{ entry.pointId }}</small>
+            <div class="point-card-meta">
+              <small>{{ entry.pointId }}</small>
+              <span>{{ entry.questionIds?.length || 0 }} 题</span>
+            </div>
           </div>
-          <span>{{ entry.questionIds?.length || 0 }} 题</span>
         </button>
       </div>
     </section>
@@ -182,9 +201,11 @@ const quickStats = computed(() => {
         <button v-for="entry in chapters" :key="entry.id" type="button" class="chapter-card" @click="emit('pick-chapter', entry.id)">
           <div class="chapter-card-copy">
             <strong>{{ entry.displayName || entry.name }}</strong>
-            <small>{{ entry.pointCount }} 个考点<span v-if="entry.focus"> · {{ entry.focus }}</span></small>
+            <div class="chapter-card-meta">
+              <small>{{ entry.pointCount }} 个考点<span v-if="entry.focus"> · {{ entry.focus }}</span></small>
+              <span>{{ entry.questionCount }} 题</span>
+            </div>
           </div>
-          <span>{{ entry.questionCount }} 题</span>
         </button>
       </div>
     </section>
@@ -195,6 +216,9 @@ const quickStats = computed(() => {
 .guide-panel {
   display: grid;
   gap: 0.9rem;
+  width: 100%;
+  max-width: 56rem;
+  margin-inline: auto;
 }
 
 .guide-hero {
@@ -258,15 +282,25 @@ const quickStats = computed(() => {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.6rem;
+  width: 100%;
+  max-width: 48rem;
 }
 
 .guide-stat-card {
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-  background: #f8fafc;
-  padding: 0.75rem 0.8rem;
+  background: #ffffff;
+  padding: 0.82rem 0.86rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-height: 6.1rem;
+}
+
+.guide-stat-copy {
   display: grid;
-  gap: 0.12rem;
+  gap: 0.2rem;
 }
 
 .guide-stat-card small {
@@ -276,7 +310,32 @@ const quickStats = computed(() => {
 
 .guide-stat-card strong {
   color: #0f172a;
-  font-size: 1.1rem;
+  font-size: 2.15rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+}
+
+.guide-stat-icon {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, rgba(241, 245, 249, 0.95), rgba(226, 232, 240, 0.72));
+  color: rgba(100, 116, 139, 0.72);
+}
+
+.guide-stat-icon svg {
+  width: 1.32rem;
+  height: 1.32rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .guide-content {
@@ -289,14 +348,16 @@ const quickStats = computed(() => {
 .guide-content :deep(h2) {
   margin: 0 0 0.55rem;
   color: #0f172a;
-  font-size: 0.98rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .guide-content :deep(p),
 .guide-content :deep(li) {
-  color: #334155;
-  font-size: 0.88rem;
-  line-height: 1.7;
+  color: #64748b;
+  font-size: 0.9rem;
+  line-height: 1.72;
 }
 
 .guide-content :deep(ul),
@@ -350,6 +411,8 @@ const quickStats = computed(() => {
 .chapter-card-grid {
   display: grid;
   gap: 0.55rem;
+  width: 100%;
+  max-width: 48rem;
 }
 
 .point-card,
@@ -364,20 +427,21 @@ const quickStats = computed(() => {
   gap: 0.7rem;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  transition: all 0.2s ease;
 }
 
 .point-card:hover,
 .chapter-card:hover {
   border-color: #93c5fd;
-  box-shadow: 0 10px 18px rgba(37, 99, 235, 0.08);
-  transform: translateY(-1px);
+  box-shadow: 0 14px 26px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
 }
 
-.point-card-head,
+.point-card-copy,
 .chapter-card-copy {
   display: grid;
   gap: 0.14rem;
+  min-width: 0;
 }
 
 .point-card strong,
@@ -392,12 +456,43 @@ const quickStats = computed(() => {
   font-size: 0.74rem;
 }
 
-.point-card span,
-.chapter-card span {
+.point-card,
+.chapter-card {
+  justify-content: flex-start;
+  align-items: flex-start;
+}
+
+.point-card-meta,
+.chapter-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.point-card-meta small,
+.chapter-card-meta small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.point-card-meta span,
+.chapter-card-meta span {
   flex-shrink: 0;
   color: #2563eb;
   font-size: 0.76rem;
   font-weight: 600;
+}
+
+.practice-cta {
+  transition: all 0.2s ease;
+}
+
+.practice-cta:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.16);
 }
 
 @media (max-width: 640px) {
@@ -442,8 +537,14 @@ const quickStats = computed(() => {
   }
 
   .point-card span,
-  .chapter-card span {
+  .chapter-card-meta span {
     align-self: flex-start;
+  }
+
+  .point-card-meta,
+  .chapter-card-meta {
+    align-items: flex-start;
+    gap: 0.3rem;
   }
 
   .guide-content :deep(p),

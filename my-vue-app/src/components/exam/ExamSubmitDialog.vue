@@ -1,4 +1,6 @@
 <script setup>
+import { computed } from 'vue'
+
 const props = defineProps({
   isOpen: {
     type: Boolean,
@@ -27,6 +29,16 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'confirm'])
+
+const pendingReviewCount = computed(() => Math.max(props.totalCount - props.answeredCount, 0))
+
+const dialogTitle = computed(() => (props.timedOut ? '考试已到时，准备交卷' : '确认现在交卷吗？'))
+
+const dialogCopy = computed(() =>
+  props.timedOut
+    ? '系统会先把还没落库的答案补保存，再提交本场考试。'
+    : '交卷后客观题会立即判分，主观题会保留作答内容供你后续复盘。'
+)
 </script>
 
 <template>
@@ -40,25 +52,27 @@ const emit = defineEmits(['close', 'confirm'])
       :aria-label="timedOut ? '超时交卷提醒' : '确认交卷'"
     >
       <header class="submit-dialog-head">
-        <h3>{{ timedOut ? '考试已到时，准备交卷' : '确认现在交卷吗？' }}</h3>
-        <button type="button" class="dialog-close" :disabled="submitting" @click="emit('close')">关闭</button>
+        <h3>{{ dialogTitle }}</h3>
+        <button type="button" class="dialog-close" aria-label="关闭弹窗" :disabled="submitting" @click="emit('close')">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 4l8 8M12 4 4 12" />
+          </svg>
+        </button>
       </header>
 
       <div class="submit-dialog-body">
-        <p class="submit-dialog-copy">
-          {{ timedOut ? '系统会先把还没落库的答案补保存，再提交本场考试。' : '交卷后客观题会立即判分，主观题会保留作答内容供你后续复盘。' }}
-        </p>
+        <p class="submit-dialog-copy">{{ dialogCopy }}</p>
 
         <dl class="submit-dialog-stats">
-          <div>
+          <div class="stats-item">
             <dt>已作答</dt>
             <dd>{{ answeredCount }}/{{ totalCount }}</dd>
           </div>
-          <div>
+          <div class="stats-item">
             <dt>待检查</dt>
-            <dd>{{ Math.max(totalCount - answeredCount, 0) }}</dd>
+            <dd :class="{ warning: pendingReviewCount > 0 }">{{ pendingReviewCount }}</dd>
           </div>
-          <div>
+          <div class="stats-item">
             <dt>已标记</dt>
             <dd>{{ markedCount }}</dd>
           </div>
@@ -81,7 +95,8 @@ const emit = defineEmits(['close', 'confirm'])
 .exam-submit-mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.36);
+  background: rgba(2, 6, 23, 0.4);
+  backdrop-filter: blur(8px);
   z-index: 49;
 }
 
@@ -90,32 +105,36 @@ const emit = defineEmits(['close', 'confirm'])
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(92vw, 420px);
-  border: 1px solid #dbe3ee;
-  border-radius: 22px;
-  background: #ffffff;
-  box-shadow: 0 24px 44px rgba(15, 23, 42, 0.2);
+  width: min(92vw, 440px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.26);
   z-index: 50;
   overflow: hidden;
 }
 
 .submit-dialog-head,
 .submit-dialog-actions {
-  padding: 1rem 1.1rem;
+  padding-left: 1.2rem;
+  padding-right: 1.2rem;
 }
 
 .submit-dialog-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  border-bottom: 1px solid #edf2f7;
+  padding-top: 1rem;
+  padding-bottom: 0.45rem;
 }
 
 .submit-dialog-head h3 {
   margin: 0;
   color: #0f172a;
-  font-size: 1rem;
+  font-size: 1.24rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .dialog-close,
@@ -128,73 +147,117 @@ const emit = defineEmits(['close', 'confirm'])
 }
 
 .dialog-close {
-  border: 1px solid #dbe3ee;
-  background: #ffffff;
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex: 0 0 auto;
+}
+
+.dialog-close svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.dialog-close:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.12);
   color: #475569;
-  padding: 0.38rem 0.76rem;
+}
+
+.dialog-close:disabled,
+.secondary-btn:disabled,
+.primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .submit-dialog-body {
-  padding: 1rem 1.1rem 0.2rem;
+  padding: 0.15rem 1.2rem 0.35rem;
 }
 
 .submit-dialog-copy {
   margin: 0;
-  color: #475569;
-  font-size: 0.88rem;
+  color: rgba(71, 85, 105, 0.82);
+  font-size: 0.86rem;
   line-height: 1.65;
 }
 
 .submit-dialog-stats {
-  margin: 1rem 0 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.7rem;
+  margin: 0.95rem 0 0;
+  padding: 0.95rem 1rem;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.8rem;
+  border-radius: 18px;
+  background: rgba(248, 250, 252, 0.92);
 }
 
-.submit-dialog-stats div {
-  border: 1px solid #dbe3ee;
-  border-radius: 14px;
-  background: #f8fafc;
-  padding: 0.7rem 0.75rem;
+.stats-item {
+  min-width: 0;
+  flex: 1 1 0;
+  display: grid;
+  gap: 0.32rem;
 }
 
 .submit-dialog-stats dt {
   color: #64748b;
   font-size: 0.74rem;
+  font-weight: 700;
 }
 
 .submit-dialog-stats dd {
-  margin: 0.3rem 0 0;
+  margin: 0;
   color: #0f172a;
-  font-size: 1.02rem;
+  font-size: 1.55rem;
   font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.submit-dialog-stats dd.warning {
+  color: #c2410c;
 }
 
 .submit-dialog-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.55rem;
+  padding-top: 1rem;
+  padding-bottom: 1.15rem;
 }
 
 .secondary-btn {
   border: 1px solid #dbe3ee;
-  background: #ffffff;
+  background: transparent;
   color: #334155;
-  padding: 0.5rem 0.92rem;
+  padding: 0.56rem 0.98rem;
+}
+
+.secondary-btn:hover:not(:disabled) {
+  background: #f8fafc;
 }
 
 .primary-btn {
   border: 1px solid #2563eb;
   background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
-  padding: 0.5rem 0.92rem;
+  padding: 0.56rem 0.98rem;
   box-shadow: 0 10px 18px rgba(37, 99, 235, 0.18);
 }
 
 @media (max-width: 520px) {
   .submit-dialog-stats {
-    grid-template-columns: 1fr;
+    flex-direction: column;
   }
 
   .submit-dialog-actions {

@@ -1,11 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
-import { getOrderedPointEntriesBySubject } from '../data/questionBank/syllabus'
-import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
-import { previewQuestionDraft, uploadQuestionImage } from './services/adminAuthoringApi'
-import { getAdminQuestionDetail, listAdminQuestions, updateAdminQuestion } from './services/adminQuestionsApi'
-import { buildLocalPreviewResponse } from './utils/authoringPreview'
-import { emitQuestionBankUpdate } from '../utils/questionBankSync'
+import { useAdminQuestionManager } from './composables/useAdminQuestionManager'
 
 const props = defineProps({
   accessToken: {
@@ -20,502 +14,57 @@ const props = defineProps({
 
 const emit = defineEmits(['logout', 'auth-expired'])
 
-const subjectNameMap = { ds: '数据结构', co: '组成原理', os: '操作系统', cn: '计算机网络' }
-const optionAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
-const MAX_CHOICE_OPTIONS = 6
-
-function createDefaultOptions(count = 4) {
-  return optionAlphabet.slice(0, count).map((key) => ({ key, text: '' }))
-}
-
-function createEmptyForm() {
-  return {
-    year: new Date().getFullYear(),
-    questionId: 1,
-    type: 'choice',
-    subject: 'ds',
-    title: '',
-    pointIdsText: '',
-    stem: '',
-    analysis: '',
-    answer: 'A'
-  }
-}
-
-const filters = reactive({
-  year: '',
-  subject: '',
-  keyword: ''
-})
-const form = reactive(createEmptyForm())
-const options = reactive(createDefaultOptions())
-const subQuestionText = ref('')
-const originalIdentity = ref({ year: 0, questionId: 0 })
-const selectedQuestionUid = ref('')
-const selectedSummary = ref(null)
-const sourceSummary = ref(null)
-const relationSummary = ref(null)
-const migrationSummary = ref(null)
-const markdownOutput = ref('')
-const targetPath = ref('')
-const preview = ref(null)
-const successText = ref('')
-const errorText = ref('')
-const uploadingImage = ref(false)
-const stemTextareaRef = ref(null)
-const analysisTextareaRef = ref(null)
-const stemSelection = ref({ start: 0, end: 0 })
-const analysisSelection = ref({ start: 0, end: 0 })
-const loadingList = ref(false)
-const loadingDetail = ref(false)
-const saving = ref(false)
-const previewing = ref(false)
-const items = ref([])
-const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
-
-const pointIds = computed(() =>
-  String(form.pointIdsText || '')
-    .split(/[\s,，;；]+/)
-    .map((item) => item.trim())
-    .filter(Boolean)
-)
-const pointSuggestions = computed(() => getOrderedPointEntriesBySubject(subjectNameMap[form.subject] || ''))
-const choiceOptions = computed(() =>
-  options
-    .map((item) => ({ key: item.key, text: item.text }))
-    .filter((item) => item.key.trim() || item.text.trim())
-)
-const availableAnswerKeys = computed(() => choiceOptions.value.filter((item) => item.text.trim()).map((item) => item.key))
-const subQuestions = computed(() =>
-  subQuestionText.value
-    .split('\n')
-    .map((line, index) => ({ id: index + 1, stem: line.trim() }))
-    .filter((item) => item.stem)
-)
-const isChoice = computed(() => form.type === 'choice')
-const selectedQuestionLabel = computed(() => {
-  if (!selectedSummary.value) return '未选择题目'
-  return `${selectedSummary.value.year} · 第 ${selectedSummary.value.questionId} 题`
-})
-const countsLine = computed(() => {
-  const meta = relationSummary.value
-  if (!meta) return '选择题目后可查看评论、标签、错题和作答数量。'
-  return `评论 ${meta.commentCount} · 标签 ${meta.tagCount} · 错题 ${meta.wrongBookCount} · 作答 ${meta.submissionCount}`
-})
-const identityChanged = computed(
-  () =>
-    Boolean(selectedQuestionUid.value) &&
-    (Number(form.year) !== Number(originalIdentity.value.year) ||
-      Number(form.questionId) !== Number(originalIdentity.value.questionId))
-)
-
-function clearFeedback() {
-  successText.value = ''
-  errorText.value = ''
-}
-
-function setMessage(type, text) {
-  if (type === 'error') {
-    errorText.value = text
-    successText.value = ''
-    return
-  }
-  successText.value = text
-  errorText.value = ''
-}
-
-function ensureAnswerStillValid() {
-  if (!availableAnswerKeys.value.includes(form.answer)) {
-    form.answer = availableAnswerKeys.value[0] || 'A'
-  }
-}
-
-function replaceOptions(nextOptions, minimumCount = 4) {
-  const sourceItems = Array.isArray(nextOptions) ? nextOptions : []
-  const count = Math.max(Math.min(Math.max(sourceItems.length, minimumCount), MAX_CHOICE_OPTIONS), 2)
-  const next = optionAlphabet.slice(0, count).map((key, index) => ({ key, text: String(sourceItems[index]?.text || '') }))
-  options.splice(0, options.length, ...next)
-  ensureAnswerStillValid()
-}
-
-function buildPayload() {
-  return {
-    year: Number(form.year),
-    questionId: Number(form.questionId),
-    type: form.type,
-    subject: form.subject,
-    title: form.title.trim(),
-    pointIds: pointIds.value,
-    options: isChoice.value ? choiceOptions.value : [],
-    answer: isChoice.value ? form.answer : '',
-    stem: form.stem,
-    analysis: form.analysis,
-    subQuestions: isChoice.value ? [] : subQuestions.value
-  }
-}
-
-function applyQuestion(question) {
-  form.year = Number(question.year)
-  form.questionId = Number(question.questionId)
-  form.type = question.type
-  form.subject = question.subject
-  form.title = question.title || ''
-  form.pointIdsText = Array.isArray(question.pointIds) ? question.pointIds.join(', ') : ''
-  form.stem = question.stem || ''
-  form.analysis = question.analysis || ''
-  form.answer = question.answer || 'A'
-  if (question.type === 'choice') {
-    replaceOptions(question.options || [], 4)
-    subQuestionText.value = ''
-  } else {
-    replaceOptions(createDefaultOptions(), 4)
-    subQuestionText.value = Array.isArray(question.subQuestions)
-      ? question.subQuestions.map((item) => item.stem).filter(Boolean).join('\n')
-      : ''
-  }
-  originalIdentity.value = {
-    year: Number(question.year),
-    questionId: Number(question.questionId)
-  }
-  ensureAnswerStillValid()
-}
-
-function formatSourceSummary(summary) {
-  if (!summary) return '待确认'
-  if (summary.syncStatus === 'synced') return '源文件与已发布内容一致'
-  if (summary.syncStatus === 'mismatch') return '源文件已更新，待发布'
-  if (summary.syncStatus === 'database-only') return '仅存在已发布内容'
-  if (summary.syncStatus === 'markdown-only') return '仅保存了源文件'
-  return '待确认'
-}
-
-function questionTypeLabel(type) {
-  return type === 'subjective' ? '主观题' : '选择题'
-}
-
-function subjectLabel(subject) {
-  return subjectNameMap[subject] || subject
-}
-
-async function loadList({ autoSelect = true, preserveFeedback = false } = {}) {
-  loadingList.value = true
-  if (!preserveFeedback) {
-    clearFeedback()
-  }
-  try {
-    const response = await listAdminQuestions(filters, props.accessToken)
-    items.value = Array.isArray(response?.items) ? response.items : []
-    if (autoSelect && items.value.length > 0) {
-      const preferredUid =
-        items.value.find((item) => item.questionUid === selectedQuestionUid.value)?.questionUid || items.value[0].questionUid
-      await loadDetail(preferredUid)
-    }
-    if (!items.value.length) {
-      selectedQuestionUid.value = ''
-      selectedSummary.value = null
-      sourceSummary.value = null
-      relationSummary.value = null
-      migrationSummary.value = null
-      markdownOutput.value = ''
-      targetPath.value = ''
-      preview.value = null
-    }
-  } catch (error) {
-    if (error?.status === 401 || error?.status === 403) {
-      emit('auth-expired')
-      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
-      return
-    }
-    setMessage('error', error?.message || '题库列表加载失败，请稍后重试')
-  } finally {
-    loadingList.value = false
-  }
-}
-
-async function loadDetail(questionUid) {
-  if (!questionUid) return
-  loadingDetail.value = true
-  clearFeedback()
-  try {
-    const response = await getAdminQuestionDetail(questionUid, props.accessToken)
-    selectedQuestionUid.value = questionUid
-    selectedSummary.value = response.question
-    sourceSummary.value = response.sourceSummary || null
-    relationSummary.value = response.relationSummary || null
-    migrationSummary.value = null
-    markdownOutput.value = response.markdown || ''
-    targetPath.value = response.targetPath || ''
-    preview.value = response
-    applyQuestion(response.question)
-  } catch (error) {
-    if (error?.status === 401 || error?.status === 403) {
-      emit('auth-expired')
-      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
-      return
-    }
-    setMessage('error', error?.message || '题目详情加载失败，请稍后重试')
-  } finally {
-    loadingDetail.value = false
-  }
-}
-
-async function runPreview() {
-  previewing.value = true
-  clearFeedback()
-  try {
-    const response = await previewQuestionDraft(buildPayload(), props.accessToken)
-    preview.value = response
-    markdownOutput.value = response.markdown || ''
-    targetPath.value = response.targetPath || ''
-    setMessage('success', response.message || '预览已更新')
-  } catch (error) {
-    if (error?.status === 401 || error?.status === 403) {
-      emit('auth-expired')
-      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
-      return
-    }
-    try {
-      const localPreview = buildLocalPreviewResponse(buildPayload())
-      preview.value = localPreview
-      markdownOutput.value = localPreview.markdown || ''
-      targetPath.value = localPreview.targetPath || ''
-      setMessage('success', localPreview.message || '已切换为快速预览')
-    } catch (localError) {
-      setMessage('error', localError?.message || error?.message || '题目预览失败，请检查字段')
-    }
-  } finally {
-    previewing.value = false
-  }
-}
-
-async function saveChanges() {
-  if (!selectedQuestionUid.value) return
-  saving.value = true
-  clearFeedback()
-  try {
-    const previousYear = Number(originalIdentity.value.year)
-    const response = await updateAdminQuestion(selectedQuestionUid.value, buildPayload(), props.accessToken)
-    selectedSummary.value = response.question
-    sourceSummary.value = response.sourceSummary || null
-    relationSummary.value = response.relationSummary || null
-    migrationSummary.value = response.migrationSummary || null
-    markdownOutput.value = response.markdown || ''
-    targetPath.value = response.targetPath || ''
-    preview.value = response
-    emitQuestionBankUpdate({
-      affectedYears: [previousYear, Number(response?.question?.year)],
-      questionUid: response?.question?.questionUid || selectedQuestionUid.value,
-      reason: 'admin-question-update'
-    })
-    applyQuestion(response.question)
-    setMessage('success', response.message || '题目已保存')
-    await loadList({ autoSelect: false, preserveFeedback: true })
-  } catch (error) {
-    if (error?.status === 401 || error?.status === 403) {
-      emit('auth-expired')
-      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
-      return
-    }
-    setMessage('error', error?.message || '题目保存失败，请稍后重试')
-  } finally {
-    saving.value = false
-  }
-}
-
-function togglePoint(pointId) {
-  const nextSet = new Set(pointIds.value)
-  if (nextSet.has(pointId)) nextSet.delete(pointId)
-  else nextSet.add(pointId)
-  form.pointIdsText = Array.from(nextSet).join(', ')
-}
-
-function addOption() {
-  if (options.length >= MAX_CHOICE_OPTIONS) return
-  options.push({ key: optionAlphabet[options.length], text: '' })
-  ensureAnswerStillValid()
-}
-
-function removeOption(index) {
-  if (options.length <= 2) return
-  const next = options.filter((_, itemIndex) => itemIndex !== index).map((item) => ({ text: item.text }))
-  replaceOptions(next, Math.max(next.length, 2))
-}
-
-function getClipboardImageFile(event) {
-  const items = Array.from(event?.clipboardData?.items || [])
-  for (const item of items) {
-    if (!String(item?.type || '').toLowerCase().startsWith('image/')) continue
-    const file = item.getAsFile?.()
-    if (file) return file
-  }
-  return null
-}
-
-function buildMarkdownInsertion(value, selection, markdown) {
-  const snippet = String(markdown || '').trim()
-  if (!snippet) return null
-
-  const source = String(value || '')
-  const fallbackPosition = source.length
-  const start = Number.isInteger(selection?.start)
-    ? Math.max(0, Math.min(selection.start, source.length))
-    : fallbackPosition
-  const end = Number.isInteger(selection?.end)
-    ? Math.max(start, Math.min(selection.end, source.length))
-    : start
-  const before = source.slice(0, start)
-  const after = source.slice(end)
-  const prefix = before && !before.endsWith('\n') ? '\n\n' : ''
-  const suffix = after && !after.startsWith('\n') ? '\n\n' : ''
-  const insertion = `${prefix}${snippet}${suffix}`
-  const caret = before.length + insertion.length
-
-  return {
-    value: `${before}${insertion}${after}`,
-    caret
-  }
-}
-
-function focusTextareaAtCaret(textarea, caret) {
-  nextTick(() => {
-    if (!textarea) return
-    textarea.focus()
-    textarea.setSelectionRange(caret, caret)
-  })
-}
-
-function rememberStemSelection(event) {
-  const target = event?.target || stemTextareaRef.value
-  if (!target) return
-  stemSelection.value = {
-    start: Number.isInteger(target.selectionStart) ? target.selectionStart : String(form.stem || '').length,
-    end: Number.isInteger(target.selectionEnd) ? target.selectionEnd : String(form.stem || '').length
-  }
-}
-
-function rememberAnalysisSelection(event) {
-  const target = event?.target || analysisTextareaRef.value
-  if (!target) return
-  analysisSelection.value = {
-    start: Number.isInteger(target.selectionStart) ? target.selectionStart : String(form.analysis || '').length,
-    end: Number.isInteger(target.selectionEnd) ? target.selectionEnd : String(form.analysis || '').length
-  }
-}
-
-function insertMarkdownIntoStem(selection, markdown, textarea) {
-  const result = buildMarkdownInsertion(form.stem, selection, markdown)
-  if (!result) return
-
-  form.stem = result.value
-  stemSelection.value = { start: result.caret, end: result.caret }
-  focusTextareaAtCaret(textarea || stemTextareaRef.value, result.caret)
-}
-
-function insertMarkdownIntoAnalysis(selection, markdown, textarea) {
-  const result = buildMarkdownInsertion(form.analysis, selection, markdown)
-  if (!result) return
-
-  form.analysis = result.value
-  analysisSelection.value = { start: result.caret, end: result.caret }
-  focusTextareaAtCaret(textarea || analysisTextareaRef.value, result.caret)
-}
-
-function insertMarkdownIntoOption(option, selection, markdown, textarea) {
-  const result = buildMarkdownInsertion(option?.text, selection, markdown)
-  if (!result) return
-
-  option.text = result.value
-  focusTextareaAtCaret(textarea, result.caret)
-}
-
-async function uploadQuestionImageAndInsert({ file, onSuccess }) {
-  clearFeedback()
-  uploadingImage.value = true
-
-  try {
-    const response = await uploadQuestionImage(
-      {
-        year: Number(form.year),
-        questionId: Number(form.questionId),
-        file
-      },
-      props.accessToken
-    )
-    onSuccess(response.markdown)
-    setMessage('success', response.message || '图片已上传并插入当前输入框')
-  } catch (error) {
-    if (error?.status === 401 || error?.status === 403) {
-      emit('auth-expired')
-      setMessage('error', error?.message || '登录已过期，请重新进入管理台')
-      return
-    }
-    setMessage('error', error?.message || '图片上传失败，请稍后重试')
-  } finally {
-    uploadingImage.value = false
-  }
-}
-
-async function handleOptionPaste(option, event) {
-  const imageFile = getClipboardImageFile(event)
-  if (!imageFile || uploadingImage.value) return
-
-  event.preventDefault()
-  const textarea = event?.target
-  const selection = {
-    start: Number.isInteger(textarea?.selectionStart) ? textarea.selectionStart : String(option?.text || '').length,
-    end: Number.isInteger(textarea?.selectionEnd) ? textarea.selectionEnd : String(option?.text || '').length
-  }
-
-  await uploadQuestionImageAndInsert({
-    file: imageFile,
-    onSuccess(markdown) {
-      insertMarkdownIntoOption(option, selection, markdown, textarea)
-    }
-  })
-}
-
-async function handleStemPaste(event) {
-  const imageFile = getClipboardImageFile(event)
-  if (!imageFile || uploadingImage.value) return
-
-  event.preventDefault()
-  const textarea = event?.target
-  const selection = {
-    start: Number.isInteger(textarea?.selectionStart) ? textarea.selectionStart : String(form.stem || '').length,
-    end: Number.isInteger(textarea?.selectionEnd) ? textarea.selectionEnd : String(form.stem || '').length
-  }
-
-  await uploadQuestionImageAndInsert({
-    file: imageFile,
-    onSuccess(markdown) {
-      insertMarkdownIntoStem(selection, markdown, textarea)
-    }
-  })
-}
-
-async function handleAnalysisPaste(event) {
-  const imageFile = getClipboardImageFile(event)
-  if (!imageFile || uploadingImage.value) return
-
-  event.preventDefault()
-  const textarea = event?.target
-  const selection = {
-    start: Number.isInteger(textarea?.selectionStart) ? textarea.selectionStart : String(form.analysis || '').length,
-    end: Number.isInteger(textarea?.selectionEnd) ? textarea.selectionEnd : String(form.analysis || '').length
-  }
-
-  await uploadQuestionImageAndInsert({
-    file: imageFile,
-    onSuccess(markdown) {
-      insertMarkdownIntoAnalysis(selection, markdown, textarea)
-    }
-  })
-}
-
-onMounted(async () => {
-  await ensureMarkdownRuntime()
-  await loadList()
-})
+const {
+  MAX_CHOICE_OPTIONS,
+  filters,
+  form,
+  options,
+  subQuestionText,
+  originalIdentity,
+  selectedQuestionUid,
+  selectedSummary,
+  sourceSummary,
+  relationSummary,
+  migrationSummary,
+  markdownOutput,
+  targetPath,
+  preview,
+  successText,
+  errorText,
+  uploadingImage,
+  stemTextareaRef,
+  analysisTextareaRef,
+  loadingList,
+  loadingDetail,
+  saving,
+  previewing,
+  items,
+  renderMarkdown,
+  pointIds,
+  pointSuggestions,
+  choiceOptions,
+  availableAnswerKeys,
+  subQuestions,
+  isChoice,
+  selectedQuestionLabel,
+  countsLine,
+  identityChanged,
+  formatSourceSummary,
+  questionTypeLabel,
+  subjectLabel,
+  loadList,
+  loadDetail,
+  runPreview,
+  saveChanges,
+  togglePoint,
+  addOption,
+  removeOption,
+  rememberStemSelection,
+  rememberAnalysisSelection,
+  handleOptionPaste,
+  handleStemPaste,
+  handleAnalysisPaste
+} = useAdminQuestionManager(props, emit)
 </script>
 
 <template>

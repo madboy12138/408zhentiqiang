@@ -70,12 +70,26 @@ function normalizeResult(payload) {
           total: Number(item?.total ?? 0)
         }))
       : [],
+    objectiveItems: Array.isArray(payload?.objectiveItems)
+      ? payload.objectiveItems.map((item) => ({
+          questionUid: String(item?.questionUid || ''),
+          year: Number(item?.year ?? 0),
+          questionId: Number(item?.questionId ?? 0),
+          subject: item?.subject || '',
+          subjectLabel: item?.subjectLabel || '',
+          title: item?.title || '',
+          selectedOption: String(item?.selectedOption || ''),
+          correctAnswer: String(item?.correctAnswer || ''),
+          status: String(item?.status || '')
+        }))
+      : [],
     wrongItems: Array.isArray(payload?.wrongItems)
       ? payload.wrongItems.map((item) => ({
           questionUid: String(item?.questionUid || ''),
           year: Number(item?.year ?? 0),
           questionId: Number(item?.questionId ?? 0),
           subject: item?.subject || '',
+          subjectLabel: item?.subjectLabel || '',
           title: item?.title || '',
           selectedOption: String(item?.selectedOption || ''),
           correctAnswer: String(item?.correctAnswer || '')
@@ -87,6 +101,7 @@ function normalizeResult(payload) {
           year: Number(item?.year ?? 0),
           questionId: Number(item?.questionId ?? 0),
           subject: item?.subject || '',
+          subjectLabel: item?.subjectLabel || '',
           title: item?.title || '',
           subjectiveAnswer: String(item?.subjectiveAnswer || '')
         }))
@@ -162,6 +177,7 @@ function normalizeReviewItem(item) {
     questionId: Number(item?.questionId ?? 0),
     subject: item?.subject || '',
     subjectLabel: item?.subjectLabel || '',
+    pointIds: Array.isArray(item?.pointIds) ? item.pointIds : [],
     title: item?.title || '',
     type: item?.type || 'choice',
     stem: item?.stem || '',
@@ -289,16 +305,18 @@ export async function fetchExamYearlyStats() {
   return normalizeYearlyStats(payload)
 }
 
-export async function fetchExamSessionReview(sessionId) {
-  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/review`, {
+export async function fetchExamSessionReview(sessionId, scope = 'reviewable') {
+  const reviewScope = String(scope || 'reviewable')
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/review?scope=${encodeURIComponent(reviewScope)}`, {
     auth: true,
     defaultErrorMessage: '获取考试复盘失败，请稍后重试'
   })
   return normalizeReviewPayload(payload)
 }
 
-export async function updateExamReviewItem(sessionId, questionUid, { reviewStatus }) {
-  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/review/${questionUid}`, {
+export async function updateExamReviewItem(sessionId, questionUid, { reviewStatus }, scope = 'reviewable') {
+  const reviewScope = String(scope || 'reviewable')
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/review/${questionUid}?scope=${encodeURIComponent(reviewScope)}`, {
     method: 'PUT',
     auth: true,
     data: {

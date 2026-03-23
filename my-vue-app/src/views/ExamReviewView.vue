@@ -1,13 +1,18 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
-import { fetchExamSessionReview, updateExamReviewItem } from '../services/examApi'
-import { addWrongBookItem } from '../services/wrongBookApi'
+import { getSyllabusPointName } from '../data/questionBank/syllabus'
+import { fetchExamSessionReview } from '../services/examApi'
+import { addWrongBookItem, fetchWrongBook, removeWrongBookItem } from '../services/wrongBookApi'
 
 const props = defineProps({
   sessionId: {
     type: Number,
     required: true
+  },
+  scope: {
+    type: String,
+    default: 'reviewable'
   }
 })
 
@@ -16,12 +21,10 @@ const emit = defineEmits(['back'])
 const loading = ref(false)
 const errorText = ref('')
 const actionErrorText = ref('')
-const actionMessage = ref('')
-const bulkSaving = ref(false)
 const reviewPayload = ref(null)
 const selectedQuestionUid = ref('')
-const savingStatusByUid = ref({})
 const savingWrongBookByUid = ref({})
+const wrongBookByUid = ref({})
 
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 
@@ -37,11 +40,50 @@ const summary = computed(() => {
 })
 
 const reviewItems = computed(() => reviewPayload.value?.items || [])
+const reviewScopeLabel = computed(() => {
+  if (props.scope === 'all') return '全卷解析'
+  if (props.scope === 'wrong_only') return '仅错题解析'
+  return '待复盘题'
+})
 
 const selectedItem = computed(() => {
   if (!reviewItems.value.length) return null
   return reviewItems.value.find((item) => item.questionUid === selectedQuestionUid.value) || reviewItems.value[0]
 })
+
+function reviewResultTone(item) {
+  if (item?.type === 'choice') {
+    if (!item?.selectedOption) return 'unanswered'
+    return item.selectedOption === item.correctAnswer ? 'correct' : 'wrong'
+  }
+  return item?.subjectiveAnswer ? 'correct' : 'unanswered'
+}
+
+function reviewPointLine(item) {
+  const pointId = Array.isArray(item?.pointIds) ? item.pointIds.find(Boolean) : ''
+  return pointId ? getSyllabusPointName(pointId) : '未标注知识点'
+}
+
+function reviewSubjectLine(item) {
+  return item?.subjectLabel || item?.subject || '未分类'
+}
+
+function reviewResultLabel(item) {
+  if (item?.type === 'choice') {
+    if (!item?.selectedOption) return '未答'
+    return item.selectedOption === item.correctAnswer ? '正确' : '错误'
+  }
+  return item?.subjectiveAnswer ? '已作答' : '未作答'
+}
+
+function reviewSecondaryLine(item) {
+  const subject = reviewSubjectLine(item)
+  const point = reviewPointLine(item)
+  if (subject && point && point !== '未标注知识点') return `${subject} · ${point}`
+  if (subject) return subject
+  if (point) return point
+  return '未分类'
+}
 
 function stripMarkdownText(value) {
   return String(value || '')
@@ -70,18 +112,48 @@ function shouldUseCompactOptionLayout(item) {
 
 const useCompactOptionsLayout = computed(() => shouldUseCompactOptionLayout(selectedItem.value))
 
-const pendingWrongBookItems = computed(() =>
-  reviewItems.value.filter((item) => item.reviewStatus === 'weak' || item.reviewStatus === 'pending')
-)
-
 const selectedItemHasReferenceAnswer = computed(() => Boolean(String(selectedItem.value?.referenceAnswer || '').trim()))
 
-function isSavingStatus(questionUid) {
-  return Boolean(savingStatusByUid.value[questionUid])
+function optionState(optionKey) {
+  if (!selectedItem.value) return 'default'
+  if (selectedItem.value.correctAnswer === optionKey) return 'correct'
+  if (selectedItem.value.selectedOption === optionKey && selectedItem.value.selectedOption !== selectedItem.value.correctAnswer) return 'wrong'
+  return 'default'
+}
+
+function optionStateIcon(optionKey) {
+  const state = optionState(optionKey)
+  if (state === 'correct') return '✓'
+  if (state === 'wrong') return '✗'
+  return ''
 }
 
 function isSavingWrongBook(questionUid) {
   return Boolean(savingWrongBookByUid.value[questionUid])
+}
+
+function isInWrongBook(questionUid) {
+  return Boolean(questionUid && wrongBookByUid.value[questionUid])
+}
+
+function wrongBookButtonLabel(item) {
+  if (!item?.questionUid) return '加入错题本'
+  if (isSavingWrongBook(item.questionUid)) {
+    return isInWrongBook(item.questionUid) ? '正在移出错题本...' : '正在加入错题本...'
+  }
+  return isInWrongBook(item.questionUid) ? '已加入错题本' : '加入错题本'
+}
+
+async function syncWrongBookState() {
+  try {
+    const items = await fetchWrongBook()
+    wrongBookByUid.value = items.reduce((map, item) => {
+      if (item?.questionUid) map[item.questionUid] = true
+      return map
+    }, {})
+  } catch {
+    wrongBookByUid.value = wrongBookByUid.value || {}
+  }
 }
 
 async function loadReview() {
@@ -89,9 +161,9 @@ async function loadReview() {
   loading.value = true
   errorText.value = ''
   actionErrorText.value = ''
-  actionMessage.value = ''
   try {
-    reviewPayload.value = await fetchExamSessionReview(props.sessionId)
+    const [reviewResult] = await Promise.all([fetchExamSessionReview(props.sessionId, props.scope), syncWrongBookState()])
+    reviewPayload.value = reviewResult
     const nextSelectedUid = selectedQuestionUid.value
     const hasSelected = reviewPayload.value.items.some((item) => item.questionUid === nextSelectedUid)
     selectedQuestionUid.value = hasSelected ? nextSelectedUid : reviewPayload.value.items[0]?.questionUid || ''
@@ -104,60 +176,39 @@ async function loadReview() {
   }
 }
 
-async function updateReviewStatus(questionUid, reviewStatus) {
-  if (!questionUid || isSavingStatus(questionUid)) return
-  savingStatusByUid.value = {
-    ...savingStatusByUid.value,
-    [questionUid]: true
-  }
-  actionErrorText.value = ''
-  actionMessage.value = ''
-
-  try {
-    const payload = await updateExamReviewItem(props.sessionId, questionUid, { reviewStatus })
-    const nextItems = reviewItems.value.map((item) =>
-      item.questionUid === questionUid ? payload.item : item
-    )
-    reviewPayload.value = {
-      ...(reviewPayload.value || {}),
-      summary: payload.summary,
-      items: nextItems
-    }
-    actionMessage.value =
-      reviewStatus === 'understood'
-        ? '这道题已标记为看懂了'
-        : reviewStatus === 'weak'
-          ? '这道题已标记为还不会'
-          : '这道题已恢复为稍后再看'
-  } catch (error) {
-    actionErrorText.value = error?.message || '更新复盘状态失败，请稍后重试'
-  } finally {
-    savingStatusByUid.value = {
-      ...savingStatusByUid.value,
-      [questionUid]: false
-    }
-  }
-}
-
 async function addSingleToWrongBook(item) {
   if (!item?.questionUid || isSavingWrongBook(item.questionUid)) return
+  const wasInWrongBook = isInWrongBook(item.questionUid)
   savingWrongBookByUid.value = {
     ...savingWrongBookByUid.value,
     [item.questionUid]: true
   }
   actionErrorText.value = ''
-  actionMessage.value = ''
 
   try {
-    await addWrongBookItem({
-      year: item.year,
-      questionId: item.questionId,
-      questionUid: item.questionUid,
-      count: 1
-    })
-    actionMessage.value = `已将 ${item.year} 年第 ${item.questionId} 题加入错题本`
+    if (wasInWrongBook) {
+      await removeWrongBookItem({
+        year: item.year,
+        questionId: item.questionId,
+        questionUid: item.questionUid
+      })
+      const nextWrongBookByUid = { ...wrongBookByUid.value }
+      delete nextWrongBookByUid[item.questionUid]
+      wrongBookByUid.value = nextWrongBookByUid
+    } else {
+      await addWrongBookItem({
+        year: item.year,
+        questionId: item.questionId,
+        questionUid: item.questionUid,
+        count: 1
+      })
+      wrongBookByUid.value = {
+        ...wrongBookByUid.value,
+        [item.questionUid]: true
+      }
+    }
   } catch (error) {
-    actionErrorText.value = error?.message || '加入错题本失败，请稍后重试'
+    actionErrorText.value = error?.message || (wasInWrongBook ? '取消加入错题本失败，请稍后重试' : '加入错题本失败，请稍后重试')
   } finally {
     savingWrongBookByUid.value = {
       ...savingWrongBookByUid.value,
@@ -166,32 +217,9 @@ async function addSingleToWrongBook(item) {
   }
 }
 
-async function addWeakItemsToWrongBook() {
-  if (!pendingWrongBookItems.value.length || bulkSaving.value) return
-  bulkSaving.value = true
-  actionErrorText.value = ''
-  actionMessage.value = ''
-  try {
-    for (const item of pendingWrongBookItems.value) {
-      await addWrongBookItem({
-        year: item.year,
-        questionId: item.questionId,
-        questionUid: item.questionUid,
-        count: 1
-      })
-    }
-    actionMessage.value = `已将 ${pendingWrongBookItems.value.length} 道仍未掌握的题加入错题本`
-  } catch (error) {
-    actionErrorText.value = error?.message || '批量加入错题本失败，请稍后重试'
-  } finally {
-    bulkSaving.value = false
-  }
-}
-
 function selectItem(questionUid) {
   selectedQuestionUid.value = questionUid
   actionErrorText.value = ''
-  actionMessage.value = ''
 }
 
 onMounted(() => {
@@ -199,7 +227,7 @@ onMounted(() => {
 })
 
 watch(
-  () => props.sessionId,
+  () => [props.sessionId, props.scope],
   () => {
     loadReview()
   },
@@ -220,22 +248,9 @@ watch(
       <div class="review-toolbar-main">
         <button type="button" class="back-link" @click="emit('back')">返回考试结果</button>
         <div class="review-toolbar-facts">
-          <span>待复盘 {{ summary.totalReviewItems }}</span>
-          <span>已看懂 {{ summary.understoodCount }}</span>
-          <span>还不会 {{ summary.weakCount }}</span>
-          <span>稍后再看 {{ summary.pendingCount }}</span>
+          <span>{{ reviewScopeLabel }}</span>
+          <span>当前题量 {{ summary.totalReviewItems }}</span>
         </div>
-      </div>
-
-      <div class="review-toolbar-actions">
-        <button
-          type="button"
-          class="bulk-btn"
-          :disabled="bulkSaving || !pendingWrongBookItems.length"
-          @click="addWeakItemsToWrongBook"
-        >
-          {{ bulkSaving ? '正在加入错题本...' : '把仍未掌握的题加入错题本' }}
-        </button>
       </div>
     </div>
 
@@ -248,7 +263,6 @@ watch(
 
     <template v-else>
       <div v-if="actionErrorText" class="action-state error">{{ actionErrorText }}</div>
-      <div v-else-if="actionMessage" class="action-state success">{{ actionMessage }}</div>
 
       <div v-if="reviewItems.length" class="review-layout">
         <aside class="review-list">
@@ -258,30 +272,18 @@ watch(
             type="button"
             class="review-list-item"
             :class="{
-              active: selectedItem?.questionUid === item.questionUid,
-              understood: item.reviewStatus === 'understood',
-              weak: item.reviewStatus === 'weak'
+              active: selectedItem?.questionUid === item.questionUid
             }"
             @click="selectItem(item.questionUid)"
           >
             <div class="review-item-top">
-              <div class="review-item-title">
+              <div class="review-item-title-line">
+                <span class="result-dot" :class="reviewResultTone(item)"></span>
                 <strong>{{ item.year }} 年第 {{ item.questionId }} 题</strong>
-                <span>{{ item.subjectLabel || item.subject }}</span>
               </div>
-              <span class="status-pill">{{ item.reviewStatus === 'understood' ? '看懂了' : item.reviewStatus === 'weak' ? '还不会' : '稍后再看' }}</span>
+              <span class="review-item-status" :class="reviewResultTone(item)">{{ reviewResultLabel(item) }}</span>
             </div>
-            <p>{{ item.title || `${item.subjectLabel || item.subject} ${item.type === 'subjective' ? '主观题' : '客观题'}` }}</p>
-            <div class="review-answer-line">
-              <template v-if="item.type === 'subjective'">
-                <span>作答状态：{{ item.subjectiveAnswer ? '已作答' : '未作答' }}</span>
-                <span>{{ item.subQuestions?.length ? `小问 ${item.subQuestions.length} 个` : '主观题' }}</span>
-              </template>
-              <template v-else>
-                <span>你的答案：{{ item.selectedOption || '未作答' }}</span>
-                <span>正确答案：{{ item.correctAnswer || '待补' }}</span>
-              </template>
-            </div>
+            <p class="review-item-subline">{{ reviewSecondaryLine(item) }}</p>
           </button>
         </aside>
 
@@ -330,13 +332,20 @@ watch(
                   v-for="option in selectedItem.options"
                   :key="option.key"
                   class="review-option"
-                  :class="{
-                    selected: selectedItem.selectedOption === option.key,
-                    correct: selectedItem.correctAnswer === option.key
-                  }"
+                  :class="`option-${optionState(option.key)}`"
                 >
-                  <span class="option-key">{{ option.key }}</span>
-                  <div class="markdown-content" v-html="renderMarkdown(option.text)"></div>
+                  <div class="review-option-main">
+                    <span class="option-key">{{ option.key }}</span>
+                    <div class="markdown-content option-copy" v-html="renderMarkdown(option.text)"></div>
+                  </div>
+                  <span
+                    v-if="optionStateIcon(option.key)"
+                    class="option-state-icon"
+                    :class="`state-${optionState(option.key)}`"
+                    aria-hidden="true"
+                  >
+                    {{ optionStateIcon(option.key) }}
+                  </span>
                 </div>
               </div>
             </article>
@@ -364,40 +373,15 @@ watch(
           </div>
 
           <footer class="workspace-actions">
-            <div class="status-actions">
-              <button
-                type="button"
-                class="ghost-btn"
-                :disabled="isSavingStatus(selectedItem.questionUid)"
-                @click="updateReviewStatus(selectedItem.questionUid, 'understood')"
-              >
-                看懂了
-              </button>
-              <button
-                type="button"
-                class="warn-btn"
-                :disabled="isSavingStatus(selectedItem.questionUid)"
-                @click="updateReviewStatus(selectedItem.questionUid, 'weak')"
-              >
-                还不会
-              </button>
-              <button
-                type="button"
-                class="ghost-btn"
-                :disabled="isSavingStatus(selectedItem.questionUid)"
-                @click="updateReviewStatus(selectedItem.questionUid, 'pending')"
-              >
-                稍后再看
-              </button>
-            </div>
-
             <button
               type="button"
               class="primary-btn"
+              :class="{ 'is-added': isInWrongBook(selectedItem.questionUid) }"
               :disabled="isSavingWrongBook(selectedItem.questionUid)"
+              :title="isInWrongBook(selectedItem.questionUid) ? '再次点击可移出错题本' : '加入错题本'"
               @click="addSingleToWrongBook(selectedItem)"
             >
-              {{ isSavingWrongBook(selectedItem.questionUid) ? '正在加入错题本...' : '加入错题本' }}
+              {{ wrongBookButtonLabel(selectedItem) }}
             </button>
           </footer>
         </section>
@@ -413,8 +397,12 @@ watch(
 
 <style scoped>
 .exam-review-view {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.95rem;
+  min-height: 0;
+  height: calc(100dvh - 7.5rem);
+  overflow: hidden;
 }
 
 .review-toolbar,
@@ -434,6 +422,7 @@ watch(
   justify-content: space-between;
   gap: 0.8rem;
   background: #ffffff;
+  flex-shrink: 0;
 }
 
 .review-toolbar-main {
@@ -469,18 +458,7 @@ watch(
   font-weight: 700;
 }
 
-.review-toolbar-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-.bulk-btn,
 .retry-btn,
-.ghost-btn,
-.warn-btn,
 .primary-btn {
   border-radius: 999px;
   font-size: 0.82rem;
@@ -492,12 +470,21 @@ watch(
   padding: 0.56rem 0.9rem;
 }
 
-.bulk-btn:disabled,
-.primary-btn:disabled,
-.ghost-btn:disabled,
-.warn-btn:disabled {
+.primary-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.primary-btn.is-added {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+  box-shadow: none;
+}
+
+.primary-btn.is-added:not(:disabled):hover {
+  border-color: #86efac;
+  background: #dcfce7;
 }
 
 .review-state,
@@ -518,19 +505,10 @@ watch(
   color: #475569;
 }
 
-.retry-btn,
-.ghost-btn {
+.retry-btn {
   border: 1px solid #dbe3ee;
   background: #ffffff;
   color: #334155;
-  cursor: pointer;
-  padding: 0.5rem 0.84rem;
-}
-
-.warn-btn {
-  border: 1px solid #f59e0b;
-  background: #fff7ed;
-  color: #b45309;
   cursor: pointer;
   padding: 0.5rem 0.84rem;
 }
@@ -540,6 +518,7 @@ watch(
   padding: 0.72rem 0.86rem;
   font-size: 0.84rem;
   font-weight: 700;
+  flex-shrink: 0;
 }
 
 .action-state.error {
@@ -556,111 +535,182 @@ watch(
 
 .review-layout {
   display: grid;
-  grid-template-columns: minmax(220px, 260px) minmax(0, 1.5fr);
-  gap: 1rem;
+  grid-template-columns: minmax(280px, 336px) minmax(0, 1.45fr);
+  gap: 1.08rem;
   min-width: 0;
+  min-height: 500px;
+  flex: 1 1 0;
+  align-items: stretch;
+  overflow: hidden;
 }
 
 .review-list {
-  padding: 0.85rem;
-  display: grid;
-  gap: 0.7rem;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   align-content: start;
-  align-self: start;
-  position: sticky;
-  top: 0.8rem;
-  height: min(700px, max(360px, calc(100dvh - 13.4rem)));
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .review-list-item {
-  border: 1px solid #dbe3ee;
-  border-radius: 18px;
-  background: #f8fafc;
-  padding: 0.78rem 0.82rem;
+  --review-item-pad-y: 20px;
+  --review-item-pad-x: 22px;
+  --review-item-top-height: 18px;
+  position: relative;
+  border: 1px solid transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  border-radius: 8px;
+  background: transparent;
+  padding: var(--review-item-pad-y) var(--review-item-pad-x);
   text-align: left;
   cursor: pointer;
-  display: grid;
-  gap: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.review-list-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(var(--review-item-pad-y) + (var(--review-item-top-height) / 2));
+  transform: translateY(-50%);
+  height: 16px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: transparent;
+  transition: background 0.2s;
+}
+
+.review-list-item:hover {
+  background: #f3f4f6;
 }
 
 .review-list-item.active {
-  border-color: #2563eb;
-  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
+  background: #eff6ff;
 }
 
-.review-list-item.understood {
-  border-color: #86efac;
-}
-
-.review-list-item.weak {
-  border-color: #fdba74;
+.review-list-item.active::before {
+  background: #3b82f6;
 }
 
 .review-item-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.65rem;
+  gap: 15px;
+  width: 100%;
+  min-height: var(--review-item-top-height);
 }
 
-.review-item-title {
-  display: grid;
-  gap: 0.12rem;
+.review-item-title-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 15px;
   min-width: 0;
+  flex: 1;
 }
 
-.review-item-top strong {
-  color: #0f172a;
-  font-size: 0.88rem;
-}
-
-.review-item-title span {
-  color: #64748b;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.status-pill {
+.result-dot {
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid #dbe3ee;
-  color: #475569;
-  padding: 0.22rem 0.52rem;
-  font-size: 0.72rem;
-  font-weight: 700;
+  flex: 0 0 auto;
+  background: #cbd5e1;
 }
 
-.review-list-item p,
-.review-answer-line {
+.result-dot.correct {
+  background: #16a34a;
+}
+
+.result-dot.wrong {
+  background: #dc2626;
+}
+
+.result-dot.unanswered {
+  background: #94a3b8;
+}
+
+.review-item-title-line strong {
+  color: #374151;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.review-list-item.active .review-item-title-line strong {
+  color: #1d4ed8;
+}
+
+.review-item-status {
+  flex: 0 0 auto;
+  color: #9ca3af;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.review-item-status.correct {
+  color: #059669;
+}
+
+.review-item-status.wrong {
+  color: #dc2626;
+}
+
+.review-item-status.unanswered {
+  color: #94a3b8;
+}
+
+.review-item-subline {
   margin: 0;
-  color: #475569;
-  font-size: 0.76rem;
-  line-height: 1.55;
+  color: #6b7280;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.review-answer-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  color: #64748b;
+.review-list-item.active .review-item-subline {
+  color: #4b5563;
 }
 
 .review-workspace {
-  display: grid;
-  grid-template-rows: auto auto auto auto;
-  align-self: start;
-  position: static;
-  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  position: relative;
+  height: 100%;
+  min-width: 0;
   min-height: 0;
-  overflow: visible;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #ffffff;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
 }
 
 .workspace-head {
   padding: 0.95rem 1.1rem 0.82rem;
   border-bottom: 1px solid #edf2f7;
   display: block;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #ffffff;
 }
 
 .workspace-head-main {
@@ -726,15 +776,32 @@ watch(
   padding: 0.82rem 1.02rem 0.68rem;
   border-bottom: 1px solid #edf2f7;
   align-content: start;
-  min-height: 0;
+  flex: 0 0 auto;
+  max-height: none;
+  overflow: visible;
 }
 
 .analysis-scroll {
-  min-height: 180px;
-  max-height: clamp(220px, 34vh, 360px);
+  flex: 1 0 auto;
   padding: 0.82rem 1.02rem 0.68rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
+}
+
+.review-workspace::-webkit-scrollbar,
+.review-list::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+.review-workspace::-webkit-scrollbar-track,
+.review-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.review-workspace::-webkit-scrollbar-thumb,
+.review-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.4);
 }
 
 .review-block {
@@ -775,21 +842,53 @@ watch(
 .review-option {
   border: 1px solid #dbe3ee;
   border-radius: 16px;
-  background: #f8fafc;
-  padding: 0.56rem 0.68rem;
+  background: #ffffff;
+  padding: 0.68rem 0.9rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.72rem;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.review-option-main {
+  min-width: 0;
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.58rem;
+  gap: 0.62rem;
   align-items: flex-start;
 }
 
-.review-option.selected {
-  border-color: #fdba74;
+.review-option.option-default:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.08);
 }
 
-.review-option.correct {
+.review-option.option-correct {
   border-color: #86efac;
   background: #f0fdf4;
+}
+
+.review-option.option-wrong {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.option-state-icon {
+  margin-left: auto;
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1;
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+.option-state-icon.state-correct {
+  color: #16a34a;
+}
+
+.option-state-icon.state-wrong {
+  color: #dc2626;
 }
 
 .sub-question-list {
@@ -827,13 +926,27 @@ watch(
   width: 1.68rem;
   height: 1.68rem;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #f1f5f9;
+  color: #334155;
   display: inline-grid;
   place-items: center;
   font-weight: 800;
   font-size: 0.78rem;
   line-height: 1;
+}
+
+.review-option.option-correct .option-key {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.review-option.option-wrong .option-key {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.option-copy {
+  min-width: 0;
 }
 
 .analysis-block {
@@ -851,16 +964,15 @@ watch(
   padding: 0.8rem 1.1rem calc(0.86rem + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.85rem;
   background: #ffffff;
   box-shadow: 0 -10px 20px rgba(15, 23, 42, 0.05);
-}
-
-.status-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
+  flex-shrink: 0;
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
 }
 
 .markdown-content :deep(p) {
@@ -897,32 +1009,41 @@ watch(
 }
 
 @media (max-width: 1100px) {
+  .exam-review-view {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
   .review-layout {
     grid-template-columns: 1fr;
     gap: 0.9rem;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
   }
 
   .review-list,
   .review-workspace {
     position: static;
+    height: auto;
   }
 
   .review-list {
     display: flex;
     flex-wrap: nowrap;
     align-items: stretch;
-    height: auto;
     max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0.5rem 0.15rem 0.7rem;
-    gap: 0.7rem;
+    padding: 0.35rem 0.1rem 0.55rem;
+    gap: 0.4rem;
     scroll-snap-type: x proximity;
   }
 
   .review-list-item {
-    flex: 0 0 220px;
-    min-height: 118px;
+    flex: 0 0 224px;
+    min-height: 88px;
     scroll-snap-align: start;
   }
 
@@ -930,16 +1051,25 @@ watch(
     grid-template-columns: 1fr;
   }
 
-  .review-answer-line {
-    display: none;
-  }
-
   .review-workspace {
     height: auto;
+    overflow: visible;
   }
 
   .workspace-static {
     min-height: 0;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .analysis-scroll {
+    flex: initial;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .workspace-actions {
+    margin-top: 0;
   }
 }
 
@@ -961,20 +1091,9 @@ watch(
     gap: 0.6rem;
   }
 
-  .review-toolbar-actions,
-  .status-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .bulk-btn {
-    width: 100%;
-    justify-content: center;
-  }
-
   .review-list-item {
-    flex-basis: 188px;
-    min-height: 108px;
+    flex-basis: 210px;
+    min-height: 86px;
   }
 
   .workspace-head,

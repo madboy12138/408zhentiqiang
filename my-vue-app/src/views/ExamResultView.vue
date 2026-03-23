@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { fetchExamSessionResult } from '../services/examApi'
 
 const props = defineProps({
@@ -14,6 +14,112 @@ const emit = defineEmits(['back', 'start-review'])
 const loading = ref(false)
 const errorText = ref('')
 const result = ref(null)
+
+const overviewCards = computed(() => {
+  if (!result.value?.session) return []
+
+  return [
+    {
+      key: 'score',
+      label: '客观题得分',
+      value: `${result.value.session.objectiveScore}/${result.value.session.objectiveTotalScore}`,
+      description: `${result.value.session.year} 年整卷模拟`
+    },
+    {
+      key: 'accuracy',
+      label: '客观题正确率',
+      value: `${result.value.summary.objectiveAccuracy}%`,
+      description: '自动判分部分的即时结果'
+    },
+    {
+      key: 'subjective',
+      label: '主观题待复盘',
+      value: `${result.value.summary.subjectivePendingCount}`,
+      description: '本轮未自动评分的主观题数量'
+    }
+  ]
+})
+
+const subjectCards = computed(() =>
+  (result.value?.subjects || []).map((subject) => ({
+    ...subject,
+    progress: subject.total ? Math.round((subject.correct / subject.total) * 100) : 0
+  }))
+)
+
+function resolveObjectiveStatus(item) {
+  const status = item?.status || (item?.selectedOption ? 'wrong' : 'unanswered')
+  if (status === 'correct') {
+    return { label: '正确', tone: 'correct', icon: '✓' }
+  }
+  if (status === 'wrong') {
+    return { label: '错误', tone: 'wrong', icon: '×' }
+  }
+  return { label: '未作答', tone: 'unanswered', icon: '•' }
+}
+
+function resolveSubjectiveStatus(item) {
+  if (item?.subjectiveAnswer) {
+    return { label: '已填写', tone: 'filled', icon: '✓' }
+  }
+  return { label: '未作答', tone: 'unanswered', icon: '•' }
+}
+
+const objectiveRows = computed(() => {
+  const source = result.value?.objectiveItems?.length
+    ? result.value.objectiveItems
+    : (result.value?.wrongItems || []).map((item) => ({
+        ...item,
+        status: item.selectedOption ? 'wrong' : 'unanswered'
+      }))
+
+  return source.map((item) => ({
+    ...item,
+    statusMeta: resolveObjectiveStatus(item)
+  }))
+})
+
+const subjectiveRows = computed(() =>
+  (result.value?.subjectiveItems || []).map((item) => ({
+    ...item,
+    statusMeta: resolveSubjectiveStatus(item)
+  }))
+)
+
+const wrongObjectiveCount = computed(() =>
+  objectiveRows.value.filter((item) => item.statusMeta.tone !== 'correct').length
+)
+
+const heatmapCells = computed(() => {
+  const objectiveCells = objectiveRows.value.map((item) => ({
+    ...item,
+    heatmapTone: item.statusMeta.tone,
+    heatmapLabel: item.statusMeta.label,
+    heatmapDescription:
+      item.statusMeta.tone === 'correct'
+        ? '客观题答对'
+        : item.statusMeta.tone === 'wrong'
+          ? '客观题答错'
+          : '客观题未作答'
+  }))
+
+  const subjectiveCells = subjectiveRows.value.map((item) => ({
+    ...item,
+    heatmapTone: item.subjectiveAnswer ? 'subjective' : 'unanswered',
+    heatmapLabel: item.subjectiveAnswer ? '主观已作答' : '主观未作答',
+    heatmapDescription: item.subjectiveAnswer ? '主观题已填写作答' : '主观题未作答'
+  }))
+
+  return [...objectiveCells, ...subjectiveCells].sort((left, right) => left.questionId - right.questionId)
+})
+
+function startReview(scope) {
+  if (!result.value?.session?.id) return
+  emit('start-review', {
+    sessionId: result.value.session.id,
+    scope
+  })
+}
 
 async function loadResult() {
   if (!props.sessionId) return
@@ -57,86 +163,71 @@ watch(
     </div>
 
     <template v-else-if="result?.session">
-      <section class="result-actions">
-        <button
-          v-if="result.summary.reviewableCount > 0"
-          type="button"
-          class="primary-btn"
-          @click="emit('start-review', result.session.id)"
-        >
-          开始考试复盘
-        </button>
-        <button type="button" class="secondary-btn" @click="emit('back')">返回模拟考试首页</button>
-      </section>
-
       <section class="result-summary-grid">
-        <article class="summary-card primary">
-          <small>客观题得分</small>
-          <strong>{{ result.session.objectiveScore }}/{{ result.session.objectiveTotalScore }}</strong>
-          <p>{{ result.session.year }} 年整卷模拟</p>
-        </article>
-        <article class="summary-card">
-          <small>客观题正确率</small>
-          <strong>{{ result.summary.objectiveAccuracy }}%</strong>
-          <p>自动判分部分的即时结果</p>
-        </article>
-        <article class="summary-card">
-          <small>主观题待复盘</small>
-          <strong>{{ result.summary.subjectivePendingCount }}</strong>
-          <p>本轮未自动评分的主观题数量</p>
+        <article v-for="card in overviewCards" :key="card.key" class="summary-card">
+          <small>{{ card.label }}</small>
+          <strong>{{ card.value }}</strong>
+          <p>{{ card.description }}</p>
         </article>
       </section>
 
-      <section class="result-section">
+      <section class="result-panel">
         <div class="section-head">
-          <h3>分科表现</h3>
+          <h3>分析表现</h3>
           <span>按考试中的题目归属统计</span>
         </div>
         <div class="subject-grid">
-          <article v-for="subject in result.subjects" :key="subject.subject" class="subject-card">
-            <strong>{{ subject.label || subject.subject }}</strong>
+          <article v-for="subject in subjectCards" :key="subject.subject" class="subject-card">
+            <div class="subject-card-top">
+              <strong>{{ subject.label || subject.subject }}</strong>
+              <span>{{ subject.progress }}%</span>
+            </div>
             <p>答对 {{ subject.correct }} / 已答 {{ subject.submitted }} / 总题 {{ subject.total }}</p>
+            <div class="subject-progress" aria-hidden="true">
+              <span :style="{ width: `${subject.progress}%` }"></span>
+            </div>
           </article>
         </div>
       </section>
 
       <section class="result-section">
         <div class="section-head">
-          <h3>客观题错题</h3>
-          <span>{{ result.wrongItems.length }} 道</span>
+          <div>
+            <h3>全局答题卡热力图</h3>
+            <span>用整卷状态分布快速决定下一步进入哪种复盘视图</span>
+          </div>
+          <div class="heatmap-actions">
+            <button type="button" class="secondary-btn" @click="startReview('all')">查看全卷解析</button>
+            <button
+              type="button"
+              class="ghost-action-btn"
+              :disabled="wrongObjectiveCount === 0"
+              @click="startReview('wrong_only')"
+            >
+              仅查看错题解析
+            </button>
+          </div>
         </div>
-        <div v-if="result.wrongItems.length" class="wrong-list">
-          <article v-for="item in result.wrongItems" :key="item.questionUid" class="wrong-item">
-            <div>
-              <strong>{{ item.year }} 年第 {{ item.questionId }} 题</strong>
-              <p>{{ item.title || '题目标题待补充' }}</p>
-            </div>
-            <div class="wrong-answer-meta">
-              <span>你的答案：{{ item.selectedOption || '未作答' }}</span>
-              <span>正确答案：{{ item.correctAnswer || '待补' }}</span>
-            </div>
-          </article>
+        <div class="heatmap-legend">
+          <span class="legend-chip correct">正确</span>
+          <span class="legend-chip wrong">错误</span>
+          <span class="legend-chip unanswered">未作答</span>
+          <span class="legend-chip subjective">主观已作答</span>
         </div>
-        <div v-else class="empty-tip">这场考试的客观题全部答对了，继续保持。</div>
-      </section>
-
-      <section class="result-section">
-        <div class="section-head">
-          <h3>主观题待复盘</h3>
-          <span>{{ result.subjectiveItems.length }} 道</span>
-        </div>
-        <div v-if="result.subjectiveItems.length" class="wrong-list">
-          <article v-for="item in result.subjectiveItems" :key="item.questionUid" class="wrong-item subjective-item">
-            <div>
-              <strong>{{ item.year }} 年第 {{ item.questionId }} 题</strong>
-              <p>{{ item.title || '主观题标题待补充' }}</p>
+        <div v-if="heatmapCells.length" class="heatmap-shell">
+          <div class="heatmap-grid">
+            <div
+              v-for="item in heatmapCells"
+              :key="item.questionUid"
+              class="heatmap-cell"
+              :class="item.heatmapTone"
+              :title="`${item.year} 年第 ${item.questionId} 题 · ${item.heatmapDescription}`"
+            >
+              <span>{{ item.questionId }}</span>
             </div>
-            <div class="wrong-answer-meta subjective-meta">
-              <span>{{ item.subjectiveAnswer ? '已填写作答' : '未填写作答' }}</span>
-            </div>
-          </article>
+          </div>
         </div>
-        <div v-else class="empty-tip">这场考试没有主观题需要额外复盘。</div>
+        <div v-else class="empty-tip result-list-empty">这场考试暂时没有可展示的答题状态。</div>
       </section>
     </template>
   </section>
@@ -148,15 +239,9 @@ watch(
   gap: 0.95rem;
 }
 
-.result-head,
-.result-section,
-.summary-card {
+.result-head {
   border: 1px solid #dbe3ee;
   border-radius: 22px;
-  background: #ffffff;
-}
-
-.result-head {
   padding: 1rem 1.1rem;
   background:
     radial-gradient(circle at top right, rgba(37, 99, 235, 0.1), transparent 32%),
@@ -220,12 +305,6 @@ watch(
   gap: 0.9rem;
 }
 
-.result-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
 .primary-btn,
 .secondary-btn {
   border-radius: 999px;
@@ -247,15 +326,30 @@ watch(
   color: #334155;
 }
 
-.summary-card {
-  padding: 1rem 1.05rem;
-  display: grid;
-  gap: 0.28rem;
+.ghost-action-btn {
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.56rem 0.92rem;
+  border: 1px solid #dbe3ee;
+  background: transparent;
+  color: #475569;
 }
 
-.summary-card.primary {
-  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
-  border-color: #bfdbfe;
+.ghost-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.summary-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  padding: 1.05rem 1.1rem;
+  display: grid;
+  gap: 0.36rem;
 }
 
 .summary-card small {
@@ -266,8 +360,10 @@ watch(
 
 .summary-card strong {
   color: #0f172a;
-  font-size: 1.56rem;
-  line-height: 1.05;
+  font-size: 2.35rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
 .summary-card p {
@@ -277,8 +373,17 @@ watch(
   line-height: 1.6;
 }
 
-.result-section {
+.result-panel {
+  border: 1px solid #e5e7eb;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   padding: 1rem 1.05rem;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.result-section {
   display: grid;
   gap: 0.8rem;
 }
@@ -301,29 +406,50 @@ watch(
   font-size: 0.8rem;
 }
 
+.heatmap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+}
+
 .subject-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 0.7rem;
 }
 
-.subject-card,
-.wrong-item,
-.empty-tip {
-  border: 1px solid #dbe3ee;
-  border-radius: 16px;
-  background: #f8fafc;
-  padding: 0.85rem 0.9rem;
+.subject-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  padding: 0.95rem 1rem;
+  display: grid;
+  gap: 0.7rem;
 }
 
-.subject-card strong,
-.wrong-item strong {
+.subject-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.subject-card-top strong,
+.row-main strong {
   color: #0f172a;
   font-size: 0.92rem;
 }
 
+.subject-card-top span {
+  color: #2563eb;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
 .subject-card p,
-.wrong-item p,
+.row-main p,
 .empty-tip {
   margin: 0.28rem 0 0;
   color: #475569;
@@ -331,32 +457,110 @@ watch(
   font-size: 0.84rem;
 }
 
-.wrong-list {
-  display: grid;
-  gap: 0.7rem;
+.subject-progress {
+  height: 0.35rem;
+  border-radius: 999px;
+  background: #e5e7eb;
+  overflow: hidden;
 }
 
-.wrong-item {
+.subject-progress span {
+  display: block;
+  height: 100%;
+  min-width: 0.45rem;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #60a5fa 0%, #2563eb 100%);
+}
+
+.result-list-empty {
+  border: 1px solid #e5e7eb;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.heatmap-legend {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.8rem;
+  flex-wrap: wrap;
+  gap: 0.55rem;
 }
 
-.wrong-answer-meta {
-  display: grid;
-  gap: 0.2rem;
-  color: #64748b;
-  font-size: 0.78rem;
-  text-align: right;
-}
-
-.subjective-item {
+.legend-chip {
+  display: inline-flex;
   align-items: center;
+  border-radius: 999px;
+  padding: 0.3rem 0.62rem;
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
-.subjective-meta {
-  align-self: center;
+.legend-chip.correct {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.legend-chip.wrong {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.legend-chip.unanswered {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.legend-chip.subjective {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.heatmap-shell {
+  border: 1px solid #e5e7eb;
+  border-radius: 24px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  padding: 1rem;
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.heatmap-cell {
+  aspect-ratio: 1 / 1;
+  min-height: 2.55rem;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+.heatmap-cell.correct {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.heatmap-cell.wrong {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.heatmap-cell.unanswered {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.heatmap-cell.subjective {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.result-list-empty {
+  padding: 0.95rem 1rem;
 }
 
 @media (max-width: 800px) {
@@ -364,12 +568,23 @@ watch(
     grid-template-columns: 1fr;
   }
 
-  .wrong-item {
+  .section-head {
     flex-direction: column;
+    align-items: flex-start;
   }
 
-  .wrong-answer-meta {
-    text-align: left;
+  .heatmap-actions {
+    justify-content: flex-start;
+  }
+
+  .heatmap-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .heatmap-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 </style>

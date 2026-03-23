@@ -1,7 +1,7 @@
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,6 +15,7 @@ router = APIRouter()
 
 ALLOWED_EXAM_MODES = {"year_full"}
 ALLOWED_REVIEW_STATUSES = {"pending", "understood", "weak"}
+ALLOWED_REVIEW_SCOPES = {"reviewable", "all", "wrong_only"}
 SUBJECT_LABELS = {
     "ds": "数据结构",
     "co": "计算机组成原理",
@@ -132,9 +133,14 @@ def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
     }
 
 
-def serialize_exam_review_item(review_item: ExamReviewItem | None, question: Question, answer: ExamSessionAnswer | None) -> dict:
+def serialize_exam_review_item(
+    review_item: ExamReviewItem | None,
+    question: Question,
+    answer: ExamSessionAnswer | None,
+    default_review_status: str = "pending",
+) -> dict:
     normalized_selected_option = answer.selected_option if answer else ""
-    normalized_review_status = review_item.review_status if review_item else "pending"
+    normalized_review_status = review_item.review_status if review_item else default_review_status
     normalized_subjective_answer = answer.subjective_answer if answer else ""
     reference_answer = str(question.answer or "").strip()
     if not reference_answer and isinstance(question.sub_questions, list):
@@ -154,6 +160,7 @@ def serialize_exam_review_item(review_item: ExamReviewItem | None, question: Que
         "questionId": question.question_id,
         "subject": question.subject,
         "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+        "pointIds": question.point_ids,
         "title": question.title,
         "type": question.type,
         "stem": question.stem,
@@ -194,10 +201,19 @@ def resolve_session_item_or_404(db: Session, session: ExamSession, question_uid:
     return item, question
 
 
+def normalize_review_scope(scope: str | None) -> str:
+    normalized_scope = str(scope or "").strip() or "reviewable"
+    if normalized_scope not in ALLOWED_REVIEW_SCOPES:
+        raise HTTPException(status_code=400, detail="复盘视图无效")
+    return normalized_scope
+
+
 def get_reviewable_exam_items(
     db: Session,
     session: ExamSession,
+    scope: str = "reviewable",
 ) -> tuple[list[dict], dict]:
+    normalized_scope = normalize_review_scope(scope)
     items = db.scalars(
         select(ExamSessionItem).where(ExamSessionItem.session_id == session.id).order_by(ExamSessionItem.order_no.asc())
     ).all()
@@ -218,14 +234,29 @@ def get_reviewable_exam_items(
             continue
 
         answer = answer_map.get(item.question_uid)
+        review_item = review_item_map.get(item.question_uid)
+        include_item = True
+        default_review_status = "pending"
+
         if question.type == "choice":
-            if answer and answer.is_correct:
-                continue
+            is_correct = bool(answer and answer.is_correct)
+            if normalized_scope == "wrong_only":
+                include_item = not is_correct
+            elif normalized_scope == "reviewable":
+                include_item = not is_correct
+            else:
+                include_item = True
+                if is_correct and not review_item:
+                    default_review_status = "understood"
         else:
-            pass
+            if normalized_scope == "wrong_only":
+                include_item = False
+
+        if not include_item:
+            continue
 
         payload_items.append(
-            serialize_exam_review_item(review_item_map.get(item.question_uid), question, answer)
+            serialize_exam_review_item(review_item, question, answer, default_review_status=default_review_status)
         )
 
     summary = {
@@ -504,6 +535,7 @@ def get_exam_session_result(
     subject_summary: dict[str, dict] = defaultdict(
         lambda: {"subject": "", "label": "", "correct": 0, "submitted": 0, "total": 0}
     )
+    objective_items: list[dict] = []
     wrong_items: list[dict] = []
     subjective_items: list[dict] = []
     subjective_pending_count = 0
@@ -524,6 +556,20 @@ def get_exam_session_result(
             objective_count += 1
             if answer and answer.selected_option:
                 bucket["submitted"] += 1
+            status = "correct" if answer and answer.is_correct else ("wrong" if answer and answer.selected_option else "unanswered")
+            objective_items.append(
+                {
+                    "questionUid": item.question_uid,
+                    "year": item.year,
+                    "questionId": item.question_id,
+                    "subject": question.subject,
+                    "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+                    "title": question.title,
+                    "selectedOption": answer.selected_option if answer else "",
+                    "correctAnswer": question.answer,
+                    "status": status,
+                }
+            )
             if answer and answer.is_correct:
                 bucket["correct"] += 1
                 correct_count += 1
@@ -550,6 +596,7 @@ def get_exam_session_result(
                 "year": item.year,
                 "questionId": item.question_id,
                 "subject": question.subject,
+                "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
                 "title": question.title,
                 "subjectiveAnswer": answer.subjective_answer if answer else "",
             }
@@ -565,6 +612,7 @@ def get_exam_session_result(
         "session": serialize_exam_session(session),
         "summary": summary,
         "subjects": list(subject_summary.values()),
+        "objectiveItems": objective_items,
         "wrongItems": wrong_items,
         "subjectiveItems": subjective_items,
     }
@@ -573,6 +621,7 @@ def get_exam_session_result(
 @router.get("/sessions/{session_id}/review")
 def get_exam_session_review(
     session_id: int,
+    scope: str = Query(default="reviewable"),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -580,7 +629,7 @@ def get_exam_session_review(
     if session.status == "in_progress":
         raise HTTPException(status_code=409, detail="考试尚未交卷，暂不能复盘")
 
-    items, summary = get_reviewable_exam_items(db, session)
+    items, summary = get_reviewable_exam_items(db, session, scope=scope)
     return {
         "session": serialize_exam_session(session),
         "summary": summary,
@@ -593,6 +642,7 @@ def update_exam_review_item(
     session_id: int,
     question_uid: str,
     payload: UpdateExamReviewPayload,
+    scope: str = Query(default="reviewable"),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -604,7 +654,7 @@ def update_exam_review_item(
     if review_status not in ALLOWED_REVIEW_STATUSES:
         raise HTTPException(status_code=400, detail="复盘状态无效")
 
-    items, _summary = get_reviewable_exam_items(db, session)
+    items, _summary = get_reviewable_exam_items(db, session, scope=scope)
     target_item = next((item for item in items if item["questionUid"] == question_uid), None)
     if not target_item:
         raise HTTPException(status_code=404, detail="复盘题目不存在")
@@ -623,7 +673,7 @@ def update_exam_review_item(
     db.add(review_item)
     db.commit()
 
-    items, summary = get_reviewable_exam_items(db, session)
+    items, summary = get_reviewable_exam_items(db, session, scope=scope)
     updated_item = next((item for item in items if item["questionUid"] == question_uid), None)
     if not updated_item:
         raise HTTPException(status_code=404, detail="复盘题目不存在")

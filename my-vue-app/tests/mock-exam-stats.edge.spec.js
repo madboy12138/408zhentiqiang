@@ -44,7 +44,7 @@ test.describe.serial('Edge 模拟考试统计', () => {
     await expect(page.locator('.exam-result-view')).toBeVisible()
     await page.locator('.result-actions').getByRole('button', { name: '返回模拟考试首页' }).click()
 
-    await expect(page.getByText('左侧是年份主线').first()).toBeVisible()
+    await expect(page.locator('.year-rail').getByText('按年份推进整卷复习')).toBeVisible()
     const yearCardAfter = page.locator('.year-card', { hasText: String(year) }).first()
     await expect(yearCardAfter).toContainText('首轮')
     await expect(yearCardAfter).toContainText('平均')

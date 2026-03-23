@@ -35,10 +35,9 @@ const formattedTime = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.62rem;
-  padding: 0.52rem 0.76rem;
-  border-radius: 999px;
-  border: 1px solid #dbe3ee;
-  background: #ffffff;
+  padding: 0.55rem 0.8rem;
+  border-radius: 16px;
+  background: #f8fafc;
   color: #0f172a;
 }
 
@@ -49,18 +48,18 @@ const formattedTime = computed(() => {
 }
 
 .timer-value {
-  font-size: 0.96rem;
+  font-size: 0.98rem;
   letter-spacing: 0.08em;
+  font-family: ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .exam-timer.warn {
-  border-color: #fcd34d;
   background: #fffbeb;
   color: #92400e;
 }
 
 .exam-timer.danger {
-  border-color: #fecaca;
   background: #fff1f2;
   color: #b91c1c;
 }
