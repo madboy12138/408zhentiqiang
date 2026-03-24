@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     secret_key: str = "change-this-in-production"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
+    refresh_token_expire_days: int = 14
     database_url: str = "sqlite:///./backend.db"
     upload_root: str = "uploads"
     avatar_upload_dir: str = "avatars"

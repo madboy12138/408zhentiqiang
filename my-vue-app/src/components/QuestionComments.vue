@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { createComment, deleteComment, fetchComments, toggleCommentLike } from '../services/commentsApi'
+import { useCommentsStore } from '../stores/useCommentsStore'
 
 const props = defineProps({
   questionUid: {
@@ -21,18 +21,25 @@ const props = defineProps({
   }
 })
 
-const comments = ref([])
+const commentsStore = useCommentsStore()
 const draft = ref('')
 const replyTarget = ref(null)
 const footerInputRef = ref(null)
 const inputFocused = ref(false)
 const toastVisible = ref(false)
 const toastText = ref('')
-const loading = ref(false)
 const deleteConfirmOpen = ref(false)
 const deleteLoading = ref(false)
 const deleteTarget = ref(null)
 let toastTimer = null
+
+const commentContext = computed(() => ({
+  questionUid: props.questionUid,
+  questionId: props.questionId
+}))
+
+const comments = computed(() => commentsStore.commentsFor(commentContext.value).value)
+const loading = computed(() => commentsStore.loadingFor(commentContext.value).value)
 
 const currentUser = computed(() => {
   const username = props.currentUserName || '当前用户'
@@ -61,36 +68,15 @@ function showToast(message) {
   }, 1600)
 }
 
-async function toggleLike(comment) {
-  const previousState = {
-    likes: Number(comment.likes || 0),
-    isLiked: Boolean(comment.isLiked)
-  }
-
-  comment.isLiked = !previousState.isLiked
-  comment.likes = previousState.isLiked
-    ? Math.max(0, previousState.likes - 1)
-    : previousState.likes + 1
-
+async function toggleLike(comment, parentId = null) {
   try {
-    const payload = await toggleCommentLike(comment.id)
-    comment.isLiked = Boolean(payload?.isLiked)
-    comment.likes = Number(payload?.likes || 0)
+    await commentsStore.toggleLike(commentContext.value, {
+      commentId: comment.id,
+      parentId
+    })
   } catch (error) {
-    comment.isLiked = previousState.isLiked
-    comment.likes = previousState.likes
     showToast(error?.message || '点赞失败，请稍后重试')
   }
-}
-
-function removeParentCommentById(commentId) {
-  comments.value = comments.value.filter((item) => item.id !== commentId)
-}
-
-function removeReplyById(parentId, replyId) {
-  const parent = comments.value.find((item) => item.id === parentId)
-  if (!parent || !Array.isArray(parent.replies)) return
-  parent.replies = parent.replies.filter((reply) => reply.id !== replyId)
 }
 
 function requestDeleteComment(comment, parentId = null) {
@@ -113,12 +99,10 @@ async function confirmDeleteComment() {
   deleteLoading.value = true
 
   try {
-    await deleteComment(deleteTarget.value.id)
-    if (deleteTarget.value.parentId === null) {
-      removeParentCommentById(deleteTarget.value.id)
-    } else {
-      removeReplyById(deleteTarget.value.parentId, deleteTarget.value.id)
-    }
+    await commentsStore.remove(commentContext.value, {
+      commentId: deleteTarget.value.id,
+      parentId: deleteTarget.value.parentId
+    })
     closeDeleteConfirm(true)
     showToast('评论已删除')
   } catch (error) {
@@ -150,74 +134,36 @@ function handleInputBlur() {
   inputFocused.value = false
 }
 
-function findParentCommentByTargetId(targetId) {
-  return comments.value.find((parent) => parent.id === targetId) || null
-}
-
 async function sendComment() {
   const content = draft.value.trim()
   if (!content) return
 
-  if (!replyTarget.value) {
-    try {
-      const created = await createComment({
-        questionUid: props.questionUid,
-        questionId: props.questionId,
-        content,
-        parentId: null
-      })
-      comments.value.unshift({
-        ...created,
-        replies: Array.isArray(created?.replies) ? created.replies : []
-      })
-      draft.value = ''
-      showToast('评论已发布')
-    } catch (error) {
-      showToast(error?.message || '评论发布失败，请稍后重试')
-    }
-    return
-  }
-
-  const parent = findParentCommentByTargetId(replyTarget.value.id)
-  if (!parent) {
-    clearReplyTarget()
-    showToast('回复目标不存在')
-    return
-  }
-
   try {
-    const createdReply = await createComment({
+    await commentsStore.create({
       questionUid: props.questionUid,
       questionId: props.questionId,
       content,
-      parentId: parent.id
+      parentId: replyTarget.value?.id || null
     })
-
-    if (!Array.isArray(parent.replies)) {
-      parent.replies = []
-    }
-    parent.replies.push(createdReply)
-
     draft.value = ''
-    clearReplyTarget()
-    showToast('回复已发送')
+
+    if (replyTarget.value) {
+      clearReplyTarget()
+      showToast('回复已发送')
+      return
+    }
+
+    showToast('评论已发布')
   } catch (error) {
-    showToast(error?.message || '回复失败，请稍后重试')
+    showToast(error?.message || '评论发布失败，请稍后重试')
   }
 }
 
 async function loadComments() {
-  loading.value = true
   try {
-    comments.value = await fetchComments({
-      questionUid: props.questionUid,
-      questionId: props.questionId
-    })
+    await commentsStore.load(commentContext.value)
   } catch (error) {
-    comments.value = []
     showToast(error?.message || '评论加载失败')
-  } finally {
-    loading.value = false
   }
 }
 
@@ -239,7 +185,9 @@ watch(
     </header>
 
     <div class="comments-scroll-area">
-      <ul class="comment-list">
+      <div v-if="loading && comments.length === 0" class="comments-loading">正在加载讨论内容...</div>
+
+      <ul v-else class="comment-list">
         <li v-for="comment in comments" :key="comment.id" class="comment-item">
           <img :src="comment.avatar" :alt="`${comment.username} 头像`" class="avatar" />
 
@@ -292,7 +240,7 @@ watch(
                         type="button"
                         class="like-btn"
                         :class="{ liked: reply.isLiked }"
-                        @click="toggleLike(reply)"
+                        @click="toggleLike(reply, comment.id)"
                       >
                         <svg viewBox="0 0 24 24" class="like-icon" fill="none" aria-hidden="true">
                           <path
@@ -332,16 +280,16 @@ watch(
         <img :src="currentUser.avatar" :alt="`${currentUser.username} 头像`" class="avatar footer-avatar" />
 
         <div class="footer-compose" :class="{ expanded: isInputExpanded }">
-        <textarea
-          ref="footerInputRef"
-          v-model="draft"
-          rows="1"
-          :placeholder="inputPlaceholder"
-          class="footer-input"
-          :class="{ expanded: isInputExpanded }"
-          @focus="handleInputFocus"
-          @blur="handleInputBlur"
-        ></textarea>
+          <textarea
+            ref="footerInputRef"
+            v-model="draft"
+            rows="1"
+            :placeholder="inputPlaceholder"
+            class="footer-input"
+            :class="{ expanded: isInputExpanded }"
+            @focus="handleInputFocus"
+            @blur="handleInputBlur"
+          ></textarea>
 
           <div class="footer-actions">
             <button type="button" class="send-btn" :disabled="!canSend" @click="sendComment">发送</button>
@@ -417,6 +365,12 @@ watch(
   background: transparent;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
+}
+
+.comments-loading {
+  padding: 1rem 0;
+  color: #64748b;
+  font-size: 0.84rem;
 }
 
 .comments-scroll-area::-webkit-scrollbar {

@@ -1,7 +1,8 @@
+import { getSpecialPracticeGroup } from '../question-types/registry'
 import { getSyllabusPointName } from '../data/questionBank/syllabus'
 
 export function reviewResultTone(item) {
-  if (item?.type === 'choice') {
+  if (getSpecialPracticeGroup(item?.type) === 'choice') {
     if (!item?.selectedOption) return 'unanswered'
     return item.selectedOption === item.correctAnswer ? 'correct' : 'wrong'
   }
@@ -18,7 +19,7 @@ export function reviewSubjectLine(item) {
 }
 
 export function reviewResultLabel(item) {
-  if (item?.type === 'choice') {
+  if (getSpecialPracticeGroup(item?.type) === 'choice') {
     if (!item?.selectedOption) return '未答'
     return item.selectedOption === item.correctAnswer ? '正确' : '错误'
   }

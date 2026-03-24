@@ -1,18 +1,22 @@
 <script setup>
-import { toRef } from 'vue'
+import { ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuth } from '../composables/useAuth'
 import { useMockExamLandingPresentation } from '../composables/useMockExamLandingPresentation'
-import { useMockExamLandingState } from '../composables/useMockExamLandingState'
-import ExamReviewView from './ExamReviewView.vue'
-import ExamResultView from './ExamResultView.vue'
-import ExamSessionView from './ExamSessionView.vue'
+import { useQuestionBankLoader } from '../composables/useQuestionBankLoader'
+import { useMockExamLandingStore } from '../stores/useMockExamLandingStore'
+import { useQuestionBankStore } from '../stores/useQuestionBankStore'
 
-const props = defineProps({
-  years: { type: Array, required: true },
-  selectedYear: { type: Number, required: true },
-  isLoggedIn: { type: Boolean, default: false }
+const router = useRouter()
+const auth = useAuth()
+const questionBankStore = useQuestionBankStore()
+const selectedYear = ref(2026)
+const isLoggedIn = auth.isLoggedIn
+
+useQuestionBankLoader({
+  questionBankStore,
+  selectedYear
 })
-
-const emit = defineEmits(['update:selectedYear', 'require-login', 'wrong-book-updated'])
 
 const {
   currentSessionLoading,
@@ -26,33 +30,13 @@ const {
   currentSession,
   historyItems,
   statsPayload,
-  activeSessionId,
-  resultSessionId,
-  reviewSessionId,
-  reviewScope,
-  reviewBackLabel,
   activeRecordTab,
   showAllCrossYearHistory,
   loadHistory,
   startExam,
-  continueCurrentExam,
-  openHistoryResult,
-  openHistoryReview,
-  handleSessionSubmitted,
-  handleBackToLanding,
-  handleResultBack,
-  handleStartReview,
-  handleReviewBack
-} = useMockExamLandingState({
-  isLoggedIn: toRef(props, 'isLoggedIn'),
-  selectedYear: toRef(props, 'selectedYear'),
-  requireLogin() {
-    emit('require-login')
-  },
-  updateSelectedYear(nextYear) {
-    emit('update:selectedYear', nextYear)
-  }
-})
+  loadLandingData,
+  resetLandingState
+} = useMockExamLandingStore()
 
 const {
   formatScore,
@@ -78,76 +62,127 @@ const {
   primaryActionLabel,
   launchChecklist
 } = useMockExamLandingPresentation({
-  years: toRef(props, 'years'),
-  selectedYear: toRef(props, 'selectedYear'),
+  years: questionBankStore.years,
+  selectedYear,
   currentSession,
   historyItems,
   statsPayload,
   showAllCrossYearHistory
 })
 
-function handlePrimaryAction() {
-  if (currentSession.value?.id && Number(currentSession.value.year) === Number(props.selectedYear)) {
-    continueCurrentExam()
-    return
+watch(
+  () => auth.isLoggedIn.value,
+  (loggedIn) => {
+    if (!loggedIn) {
+      resetLandingState()
+      return
+    }
+
+    loadLandingData({ forceStats: true })
+  },
+  { immediate: true }
+)
+
+watch(
+  () => questionBankStore.years.value.slice(),
+  (years) => {
+    if (!years.length) return
+    if (years.includes(selectedYear.value)) return
+    selectedYear.value = years[0]
+  },
+  { immediate: true }
+)
+
+watch(
+  () => Number(selectedYear.value || 0),
+  () => {
+    activeRecordTab.value = 'timeline'
+    showAllCrossYearHistory.value = false
   }
-  startExam(props.selectedYear)
+)
+
+function updateSelectedYear(year) {
+  selectedYear.value = Number(year || 0) || selectedYear.value
 }
 
-function handleRecommendation() {
+function goToSession(sessionId) {
+  if (!sessionId) return
+  router.push(`/mock-exam/session/${sessionId}`)
+}
+
+function goToResult(sessionId) {
+  if (!sessionId) return
+  router.push(`/mock-exam/result/${sessionId}`)
+}
+
+function goToReview(sessionId, scope = 'reviewable', from = 'landing') {
+  if (!sessionId) return
+  router.push(`/mock-exam/review/${sessionId}?scope=${encodeURIComponent(scope)}&from=${encodeURIComponent(from)}`)
+}
+
+async function handlePrimaryAction() {
+  if (currentSession.value?.id && Number(currentSession.value.year) === Number(selectedYear.value)) {
+    goToSession(currentSession.value.id)
+    return
+  }
+  const sessionId = await startExam(selectedYear.value)
+  goToSession(sessionId)
+}
+
+async function handleRecommendation() {
   if (recommendation.value.action === 'resume') {
-    continueCurrentExam()
+    goToSession(currentSession.value?.id || 0)
     return
   }
-  startExam(recommendation.value.year)
+  const sessionId = await startExam(recommendation.value.year)
+  goToSession(sessionId)
 }
 
-function handleHeroBannerAction() {
+async function handleHeroBannerAction() {
   if (currentSession.value?.id) {
-    continueCurrentExam()
+    goToSession(currentSession.value.id)
     return
   }
-  if (recommendation.value.action === 'start' && Number(recommendation.value.year) !== Number(props.selectedYear)) {
-    handleRecommendation()
+  if (recommendation.value.action === 'start' && Number(recommendation.value.year) !== Number(selectedYear.value)) {
+    updateSelectedYear(recommendation.value.year)
+    await handleRecommendation()
     return
   }
-  handlePrimaryAction()
+  await handlePrimaryAction()
 }
 
-function handleWrongBookUpdated(payload) {
-  emit('wrong-book-updated', payload)
+function openHistoryResult(item) {
+  if (!item?.id) return
+  if (item.status === 'in_progress') {
+    goToSession(item.id)
+    return
+  }
+  goToResult(item.id)
+}
+
+function openHistoryReview(item) {
+  if (!item?.id || item.status === 'in_progress') return
+  goToReview(item.id, 'reviewable', 'landing')
 }
 </script>
 
 <template>
   <section class="mock-exam-view">
-    <ExamSessionView v-if="activeSessionId > 0" :session-id="activeSessionId" @back="handleBackToLanding" @submitted="handleSessionSubmitted" />
-    <ExamReviewView
-      v-else-if="reviewSessionId > 0"
-      :session-id="reviewSessionId"
-      :scope="reviewScope"
-      :back-label="reviewBackLabel"
-      @back="handleReviewBack"
-      @wrong-book-updated="handleWrongBookUpdated"
-    />
-    <ExamResultView v-else-if="resultSessionId > 0" :session-id="resultSessionId" @back="handleResultBack" @start-review="handleStartReview" />
+    <section v-if="!isLoggedIn" class="login-hero">
+      <div class="login-hero-copy">
+        <span class="eyebrow">整卷模拟</span>
+        <h2>登录后开启你的年份主线</h2>
+        <p>登录后会保存整卷进度、历史记录、结果报告和复盘状态，年份推进节奏也会从这里慢慢沉淀下来。</p>
+      </div>
+      <div class="login-hero-actions">
+        <div class="login-feature-list">
+          <span v-for="item in launchChecklist" :key="item">{{ item }}</span>
+        </div>
+        <button type="button" class="btn primary" @click="auth.openLoginDialog">立即登录</button>
+      </div>
+    </section>
 
     <template v-else>
-      <section v-if="!isLoggedIn" class="login-hero">
-        <div class="login-hero-copy">
-          <span class="eyebrow">整卷模拟</span>
-          <h2>登录后开启你的年份主线</h2>
-          <p>登录后会保存整卷进度、历史记录、结果报告和复盘状态，年份推进节奏也会从这里慢慢沉淀下来。</p>
-        </div>
-        <div class="login-hero-actions">
-          <div class="login-feature-list">
-            <span v-for="item in launchChecklist" :key="item">{{ item }}</span>
-          </div>
-          <button type="button" class="btn primary" @click="emit('require-login')">立即登录</button>
-        </div>
-      </section>
-
-      <template v-else>
         <section class="campaign-shell">
           <aside class="year-sidebar">
             <div class="sidebar-header">
@@ -164,7 +199,7 @@ function handleWrongBookUpdated(payload) {
                     type="button"
                     class="year-nav-item"
                     :class="[item.status.tone, { active: item.year === selectedYear }]"
-                    @click="emit('update:selectedYear', item.year)"
+                    @click="updateSelectedYear(item.year)"
                   >
                     <div class="year-nav-heading">
                       <strong>{{ item.year }}</strong>
@@ -300,16 +335,16 @@ function handleWrongBookUpdated(payload) {
                       <div><span>主观题</span><strong>{{ `${currentSession.subjectiveAnsweredCount}/${currentSession.subjectiveTotalCount}` }}</strong></div>
                       <div><span>耗时</span><strong>{{ formatMinutesCompact(currentSession.usedMinutes) }}</strong></div>
                     </div>
-                    <div class="task-actions">
-                      <button type="button" class="btn primary small" @click="continueCurrentExam">继续考试</button>
-                      <button
-                        v-if="currentSession.year !== selectedYear"
-                        type="button"
-                        class="btn ghost small"
-                        @click="emit('update:selectedYear', currentSession.year)"
-                      >
-                        切到 {{ currentSession.year }} 年
-                      </button>
+                  <div class="task-actions">
+                    <button type="button" class="btn primary small" @click="goToSession(currentSession.id)">继续考试</button>
+                    <button
+                      v-if="currentSession.year !== selectedYear"
+                      type="button"
+                      class="btn ghost small"
+                      @click="updateSelectedYear(currentSession.year)"
+                    >
+                      切到 {{ currentSession.year }} 年
+                    </button>
                     </div>
                   </article>
                   <article v-else class="task-item empty-task">
@@ -451,7 +486,6 @@ function handleWrongBookUpdated(payload) {
             </section>
           </div>
         </section>
-      </template>
     </template>
   </section>
 </template>

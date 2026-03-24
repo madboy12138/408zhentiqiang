@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import ExamShell from '../components/exam/ExamShell.vue'
-import { useMockExamSession } from '../composables/useMockExamSession'
+import { useMockExamSessionStore } from '../stores/useMockExamSessionStore'
 
 const props = defineProps({
   sessionId: {
@@ -10,7 +11,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['back', 'submitted'])
+const router = useRouter()
 
 const sessionIdRef = computed(() => props.sessionId)
 const autoSubmitting = ref(false)
@@ -40,25 +41,17 @@ const {
   toggleMark,
   submit,
   markTimedOutSubmissionTriggered
-} = useMockExamSession(sessionIdRef)
+} = useMockExamSessionStore(sessionIdRef)
 
 async function handleSubmit() {
-  const response = await submit()
-  if (!response || !session.value?.id) return
-  emit('submitted', {
-    sessionId: session.value.id,
-    status: response.status || session.value.status || 'submitted'
-  })
+  await submit()
 }
 
 watch(
   () => session.value?.status,
   (status) => {
     if (!status || status === 'in_progress' || !session.value?.id) return
-    emit('submitted', {
-      sessionId: session.value.id,
-      status
-    })
+    router.push(`/mock-exam/result/${session.value.id}`)
   }
 )
 
@@ -82,7 +75,7 @@ watch(
       <strong>考试加载失败</strong>
       <p>{{ errorText }}</p>
       <div class="state-actions">
-        <button type="button" class="secondary-btn" @click="emit('back')">返回首页</button>
+        <button type="button" class="secondary-btn" @click="router.push('/mock-exam')">返回首页</button>
         <button type="button" class="primary-btn" @click="loadSession(sessionId)">重新加载</button>
       </div>
     </div>
@@ -102,7 +95,7 @@ watch(
       :save-error-text="saveErrorText"
       :submitting="submitting"
       :auto-submitting="autoSubmitting"
-      @back="emit('back')"
+      @back="router.push('/mock-exam')"
       @select-question="selectQuestion"
       @select-option="selectChoice"
       @update-subjective-answer="updateSubjectiveAnswer"

@@ -1,6 +1,8 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { fetchExamSessionResult } from '../services/examApi'
+import { computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { buildResultCell } from '../question-types/registry'
+import { useExamResultStore } from '../stores/useExamResultStore'
 
 const props = defineProps({
   sessionId: {
@@ -9,11 +11,9 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['back', 'start-review'])
+const router = useRouter()
 
-const loading = ref(false)
-const errorText = ref('')
-const result = ref(null)
+const { loading, errorText, result, load } = useExamResultStore()
 
 const overviewCards = computed(() => {
   if (!result.value?.session) return []
@@ -47,91 +47,45 @@ const subjectCards = computed(() =>
   }))
 )
 
-function resolveObjectiveStatus(item) {
-  const status = item?.status || (item?.selectedOption ? 'wrong' : 'unanswered')
-  if (status === 'correct') {
-    return { label: '正确', tone: 'correct', icon: '✓' }
-  }
-  if (status === 'wrong') {
-    return { label: '错误', tone: 'wrong', icon: '×' }
-  }
-  return { label: '未作答', tone: 'unanswered', icon: '•' }
-}
-
-function resolveSubjectiveStatus(item) {
-  if (item?.subjectiveAnswer) {
-    return { label: '已填写', tone: 'filled', icon: '✓' }
-  }
-  return { label: '未作答', tone: 'unanswered', icon: '•' }
-}
-
-const objectiveRows = computed(() => {
-  const source = result.value?.objectiveItems?.length
+const resultCells = computed(() => {
+  const objectiveSource = result.value?.objectiveItems?.length
     ? result.value.objectiveItems
-    : (result.value?.wrongItems || []).map((item) => ({
-        ...item,
-        status: item.selectedOption ? 'wrong' : 'unanswered'
-      }))
+    : result.value?.wrongItems || []
+  const subjectiveSource = result.value?.subjectiveItems || []
 
-  return source.map((item) => ({
-    ...item,
-    statusMeta: resolveObjectiveStatus(item)
-  }))
+  return [...objectiveSource, ...subjectiveSource]
+    .map((item) => ({
+      ...item,
+      ...buildResultCell(item)
+    }))
+    .sort((left, right) => left.questionId - right.questionId)
 })
 
-const subjectiveRows = computed(() =>
-  (result.value?.subjectiveItems || []).map((item) => ({
-    ...item,
-    statusMeta: resolveSubjectiveStatus(item)
-  }))
-)
-
 const wrongObjectiveCount = computed(() =>
-  objectiveRows.value.filter((item) => item.statusMeta.tone !== 'correct').length
+  resultCells.value.filter((item) => item.section === 'objective' && item.tone !== 'correct').length
 )
 
-const heatmapCells = computed(() => {
-  const objectiveCells = objectiveRows.value.map((item) => ({
-    ...item,
-    heatmapTone: item.statusMeta.tone,
-    heatmapLabel: item.statusMeta.label,
-    heatmapDescription:
-      item.statusMeta.tone === 'correct'
-        ? '客观题答对'
-        : item.statusMeta.tone === 'wrong'
-          ? '客观题答错'
-          : '客观题未作答'
-  }))
+const heatmapLegendItems = computed(() => {
+  const legendItems = [
+    { tone: 'correct', label: '正确' },
+    { tone: 'wrong', label: '错误' },
+    { tone: 'unanswered', label: '未作答' },
+    { tone: 'subjective', label: '主观已作答' }
+  ]
 
-  const subjectiveCells = subjectiveRows.value.map((item) => ({
-    ...item,
-    heatmapTone: item.subjectiveAnswer ? 'subjective' : 'unanswered',
-    heatmapLabel: item.subjectiveAnswer ? '主观已作答' : '主观未作答',
-    heatmapDescription: item.subjectiveAnswer ? '主观题已填写作答' : '主观题未作答'
-  }))
-
-  return [...objectiveCells, ...subjectiveCells].sort((left, right) => left.questionId - right.questionId)
+  return legendItems.filter((item) => resultCells.value.some((cell) => cell.tone === item.tone))
 })
 
 function startReview(scope) {
   if (!result.value?.session?.id) return
-  emit('start-review', {
-    sessionId: result.value.session.id,
-    scope
-  })
+  router.push(`/mock-exam/review/${result.value.session.id}?scope=${encodeURIComponent(scope)}&from=result`)
 }
 
 async function loadResult() {
-  if (!props.sessionId) return
-  loading.value = true
-  errorText.value = ''
   try {
-    result.value = await fetchExamSessionResult(props.sessionId)
-  } catch (error) {
-    errorText.value = error?.message || '加载考试结果失败，请稍后重试'
-    result.value = null
-  } finally {
-    loading.value = false
+    await load(props.sessionId)
+  } catch {
+    // Error state is already exposed through the store.
   }
 }
 
@@ -142,14 +96,13 @@ watch(
   },
   { immediate: true }
 )
-
 </script>
 
 <template>
   <section class="exam-result-view">
     <header class="result-head">
       <div>
-        <button type="button" class="back-link" @click="emit('back')">返回模拟考试首页</button>
+        <button type="button" class="back-link" @click="router.push('/mock-exam')">返回模拟考试首页</button>
         <h2>模拟考试结果</h2>
         <p>客观题得分已生成，主观题会保留作答内容供你后续复盘。</p>
       </div>
@@ -209,19 +162,16 @@ watch(
           </div>
         </div>
         <div class="heatmap-legend">
-          <span class="legend-chip correct">正确</span>
-          <span class="legend-chip wrong">错误</span>
-          <span class="legend-chip unanswered">未作答</span>
-          <span class="legend-chip subjective">主观已作答</span>
+          <span v-for="item in heatmapLegendItems" :key="item.tone" class="legend-chip" :class="item.tone">{{ item.label }}</span>
         </div>
-        <div v-if="heatmapCells.length" class="heatmap-shell">
+        <div v-if="resultCells.length" class="heatmap-shell">
           <div class="heatmap-grid">
             <div
-              v-for="item in heatmapCells"
+              v-for="item in resultCells"
               :key="item.questionUid"
               class="heatmap-cell"
-              :class="item.heatmapTone"
-              :title="`${item.year} 年第 ${item.questionId} 题 · ${item.heatmapDescription}`"
+              :class="item.tone"
+              :title="`${item.year} 年第 ${item.questionId} 题 · ${item.description}`"
             >
               <span>{{ item.questionId }}</span>
             </div>

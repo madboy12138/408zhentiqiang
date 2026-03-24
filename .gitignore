@@ -16,6 +16,7 @@ backend/.venv/
 
 # Backend local state
 backend/.env
+# SQLite 仅作为本地运行时数据文件；题库源位于前端 Markdown
 backend/*.db
 backend/uploads/
 

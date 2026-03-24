@@ -1,8 +1,17 @@
 <script setup>
-import { computed, onMounted, toRef, watch } from 'vue'
-import { useExamReviewData } from '../composables/useExamReviewData'
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useExamReviewWrongBook } from '../composables/useExamReviewWrongBook'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
+import {
+  buildReviewViewModel,
+  getQuestionReviewComponent,
+  getQuestionTypeLabel
+} from '../question-types/registry'
+import { useExamReviewStore } from '../stores/useExamReviewStore'
+import { useWrongBookStore } from '../stores/useWrongBookStore'
+import ChoiceReviewPanel from '../components/review/ChoiceReviewPanel.vue'
+import SubjectiveReviewPanel from '../components/review/SubjectiveReviewPanel.vue'
 import {
   optionState as resolveOptionState,
   optionStateIcon as resolveOptionStateIcon,
@@ -29,7 +38,15 @@ const props = defineProps({
 
 const emit = defineEmits(['back', 'wrong-book-updated'])
 
+const route = useRoute()
+const router = useRouter()
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
+const reviewStore = useExamReviewStore()
+const wrongBookStore = useWrongBookStore()
+const reviewComponentMap = {
+  ChoiceReviewPanel,
+  SubjectiveReviewPanel
+}
 
 const {
   actionErrorText,
@@ -40,28 +57,45 @@ const {
   syncWrongBookState,
   addSingleToWrongBook
 } = useExamReviewWrongBook({
+  wrongBookStore,
   onUpdated(payload) {
     emit('wrong-book-updated', payload)
   }
 })
 
-const {
-  loading,
-  errorText,
-  summary,
-  reviewItems,
-  reviewScopeLabel,
-  selectedItem,
-  loadReview,
-  selectItem
-} = useExamReviewData({
-  sessionId: toRef(props, 'sessionId'),
-  scope: toRef(props, 'scope'),
-  onLoad: syncWrongBookState
+const { loading, errorText, summary, reviewItems, selectedItem } = reviewStore
+
+const reviewScopeLabel = computed(() => {
+  if (props.scope === 'all') return '全卷解析'
+  if (props.scope === 'wrong_only') return '仅错题解析'
+  return '待复盘题'
 })
 
 const useCompactOptionsLayout = computed(() => shouldUseCompactOptionLayout(selectedItem.value))
-const selectedItemHasReferenceAnswer = computed(() => Boolean(String(selectedItem.value?.referenceAnswer || '').trim()))
+const selectedItemTypeLabel = computed(() => getQuestionTypeLabel(selectedItem.value?.type))
+const selectedItemReviewModel = computed(() => buildReviewViewModel(selectedItem.value || {}))
+const selectedItemReviewSections = computed(() => selectedItemReviewModel.value?.contentSections || [])
+const selectedItemReviewComponent = computed(() => {
+  return reviewComponentMap[getQuestionReviewComponent(selectedItem.value?.type)] || SubjectiveReviewPanel
+})
+const selectedItemReviewComponentProps = computed(() => {
+  if (!selectedItem.value) return {}
+
+  if (selectedItemReviewComponent.value === ChoiceReviewPanel) {
+    return {
+      item: selectedItem.value,
+      compact: useCompactOptionsLayout.value,
+      renderMarkdown,
+      optionState,
+      optionStateIcon
+    }
+  }
+
+  return {
+    sections: selectedItemReviewSections.value,
+    renderMarkdown
+  }
+})
 
 function optionState(optionKey) {
   return resolveOptionState(selectedItem.value, optionKey)
@@ -73,16 +107,37 @@ function optionStateIcon(optionKey) {
 
 async function loadReviewWorkspace() {
   clearActionError()
-  await loadReview()
+  try {
+    await reviewStore.load({
+      sessionId: props.sessionId,
+      scope: props.scope,
+      onLoad: syncWrongBookState
+    })
+  } catch {
+    // Error state is already exposed through the review store.
+  }
 }
 
 function handleSelectItem(questionUid) {
-  selectItem(questionUid)
+  reviewStore.selectItem(questionUid)
   clearActionError()
+}
+
+function handleBack() {
+  if (String(route.query.from || 'landing') === 'result') {
+    router.push(`/mock-exam/result/${props.sessionId}`)
+    return
+  }
+  router.push('/mock-exam')
 }
 
 onMounted(() => {
   ensureMarkdownRuntime()
+})
+
+onBeforeUnmount(() => {
+  reviewStore.reset()
+  clearActionError()
 })
 
 watch(
@@ -105,7 +160,7 @@ watch(
   <section class="exam-review-view">
     <div class="review-toolbar">
       <div class="review-toolbar-main">
-        <button type="button" class="back-link" @click="emit('back')">{{ backLabel }}</button>
+        <button type="button" class="back-link" @click="handleBack">{{ backLabel }}</button>
         <div class="review-toolbar-facts">
           <span>{{ reviewScopeLabel }}</span>
           <span>当前题量 {{ summary.totalReviewItems }}</span>
@@ -153,14 +208,18 @@ watch(
               <h3>{{ selectedItem.title || '错题复盘区' }}</h3>
               <div class="workspace-meta">
                 <span class="meta-chip">{{ selectedItem.subjectLabel || selectedItem.subject }}</span>
-                <span class="meta-chip outline">{{ selectedItem.type === 'subjective' ? '主观题' : '选择题' }}</span>
-                <span v-if="selectedItem.type === 'subjective'" class="meta-chip answer">
-                  作答状态：{{ selectedItem.subjectiveAnswer ? '已作答' : '未作答' }}
+                <span class="meta-chip outline">{{ selectedItemTypeLabel }}</span>
+                <span class="meta-chip answer">
+                  {{ selectedItemReviewModel.answerSummaryLabel }}：{{ selectedItemReviewModel.answerSummaryValue }}
                 </span>
-                <template v-else>
-                  <span class="meta-chip answer">你的答案：{{ selectedItem.selectedOption || '未作答' }}</span>
-                  <span class="meta-chip correct">正确答案：{{ selectedItem.correctAnswer || '待补' }}</span>
-                </template>
+                <span
+                  v-for="chip in selectedItemReviewModel.headerChips || []"
+                  :key="chip.key"
+                  class="meta-chip"
+                  :class="chip.tone || 'outline'"
+                >
+                  {{ chip.text }}
+                </span>
               </div>
             </div>
           </header>
@@ -171,57 +230,7 @@ watch(
               <div class="markdown-content" v-html="renderMarkdown(selectedItem.stem)"></div>
             </article>
 
-            <article
-              v-if="selectedItem.type === 'subjective' && selectedItem.subQuestions.length"
-              class="review-block sub-question-block"
-            >
-              <h4>小问</h4>
-              <div class="sub-question-list">
-                <article v-for="item in selectedItem.subQuestions" :key="item.id" class="sub-question-item">
-                  <strong>小问 {{ item.id }}</strong>
-                  <p>{{ item.stem }}</p>
-                </article>
-              </div>
-            </article>
-
-            <article v-if="selectedItem.options.length" class="review-block options-block">
-              <h4>选项</h4>
-              <div class="review-option-list" :class="{ compact: useCompactOptionsLayout }">
-                <div
-                  v-for="option in selectedItem.options"
-                  :key="option.key"
-                  class="review-option"
-                  :class="`option-${optionState(option.key)}`"
-                >
-                  <div class="review-option-main">
-                    <span class="option-key">{{ option.key }}</span>
-                    <div class="markdown-content option-copy" v-html="renderMarkdown(option.text)"></div>
-                  </div>
-                  <span
-                    v-if="optionStateIcon(option.key)"
-                    class="option-state-icon"
-                    :class="`state-${optionState(option.key)}`"
-                    aria-hidden="true"
-                  >
-                    {{ optionStateIcon(option.key) }}
-                  </span>
-                </div>
-              </div>
-            </article>
-
-            <article v-if="selectedItem.type === 'subjective'" class="review-block subjective-answer-block">
-              <h4>你的作答</h4>
-              <p v-if="selectedItem.subjectiveAnswer" class="subjective-answer-text">{{ selectedItem.subjectiveAnswer }}</p>
-              <p v-else class="subjective-empty-tip">这道主观题在考试中还没有填写作答内容。</p>
-            </article>
-
-            <article
-              v-if="selectedItem.type === 'subjective' && selectedItemHasReferenceAnswer"
-              class="review-block reference-answer-block"
-            >
-              <h4>参考答案</h4>
-              <div class="markdown-content" v-html="renderMarkdown(selectedItem.referenceAnswer)"></div>
-            </article>
+            <component :is="selectedItemReviewComponent" v-bind="selectedItemReviewComponentProps" />
           </div>
 
           <div class="analysis-scroll">

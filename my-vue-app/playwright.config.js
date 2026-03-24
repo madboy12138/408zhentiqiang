@@ -7,6 +7,7 @@ const __dirname = path.dirname(__filename)
 
 export default defineConfig({
   testDir: './tests',
+  testMatch: /.*\.edge\.spec\.js$/,
   timeout: 120_000,
   expect: {
     timeout: 10_000

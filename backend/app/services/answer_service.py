@@ -1,0 +1,183 @@
+from datetime import UTC, datetime
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app.models import User, UserAnswerSubmission, UserQuestionTag
+from app.services.answer_serializers import serialize_submission, serialize_tag_item, serialize_tag_result
+from app.services.question_lookup import find_question_by_identity
+from app.services.service_errors import NotFoundError, ValidationError
+
+
+ALLOWED_TAGS = {"未做", "熟练", "模糊", "不会"}
+
+
+def build_question_identity_key(*, question_uid: str | None, year: int, question_id: int) -> str:
+    normalized_uid = str(question_uid or "").strip()
+    if normalized_uid:
+        return normalized_uid
+    return f"{year}-{question_id}"
+
+
+def list_question_tags(db: Session, *, user: User) -> dict:
+    items = db.scalars(
+        select(UserQuestionTag)
+        .where(UserQuestionTag.user_id == user.id)
+        .order_by(UserQuestionTag.updated_at.desc())
+    ).all()
+    return {"items": [serialize_tag_item(item) for item in items]}
+
+
+def upsert_question_tag(
+    db: Session,
+    *,
+    user: User,
+    year: int,
+    question_id: int,
+    question_uid: str | None,
+    tag: str,
+) -> dict:
+    normalized_tag = str(tag or "").strip()
+    if normalized_tag not in ALLOWED_TAGS:
+        raise ValidationError("标签不合法")
+
+    question = find_question_by_identity(db, question_uid=question_uid, year=year, question_id=question_id)
+    if not question:
+        raise NotFoundError("题目不存在")
+
+    if normalized_tag == "未做":
+        db.execute(
+            delete(UserQuestionTag).where(
+                UserQuestionTag.user_id == user.id,
+                UserQuestionTag.question_uid == question.question_uid,
+            )
+        )
+        db.commit()
+        return serialize_tag_result(
+            question_uid=question.question_uid,
+            year=question.year,
+            question_id=question.question_id,
+            tag=normalized_tag,
+        )
+
+    existing = db.scalar(
+        select(UserQuestionTag).where(
+            UserQuestionTag.user_id == user.id,
+            UserQuestionTag.question_uid == question.question_uid,
+        )
+    )
+
+    if existing:
+        existing.question_uid = question.question_uid
+        existing.year = question.year
+        existing.question_id = question.question_id
+        existing.tag = normalized_tag
+        db.add(existing)
+    else:
+        db.add(
+            UserQuestionTag(
+                user_id=user.id,
+                question_uid=question.question_uid,
+                year=question.year,
+                question_id=question.question_id,
+                tag=normalized_tag,
+            )
+        )
+
+    db.commit()
+    return serialize_tag_result(
+        question_uid=question.question_uid,
+        year=question.year,
+        question_id=question.question_id,
+        tag=normalized_tag,
+    )
+
+
+def list_answer_submissions(db: Session, *, user: User, year: int | None = None) -> dict:
+    stmt = select(UserAnswerSubmission).where(UserAnswerSubmission.user_id == user.id)
+    if year is not None:
+        stmt = stmt.where(UserAnswerSubmission.year == year)
+
+    submissions = db.scalars(
+        stmt.order_by(UserAnswerSubmission.submitted_at.desc(), UserAnswerSubmission.id.desc())
+    ).all()
+
+    latest_by_key: dict[str, UserAnswerSubmission] = {}
+    attempt_counts: dict[str, int] = {}
+    for item in submissions:
+        key = build_question_identity_key(question_uid=item.question_uid, year=item.year, question_id=item.question_id)
+        attempt_counts[key] = attempt_counts.get(key, 0) + 1
+        if key not in latest_by_key:
+            latest_by_key[key] = item
+
+    items = [
+        serialize_submission(
+            item,
+            attempt_counts[build_question_identity_key(question_uid=item.question_uid, year=item.year, question_id=item.question_id)],
+        )
+        for item in latest_by_key.values()
+    ]
+    items.sort(key=lambda entry: int(entry["submittedAt"]), reverse=True)
+    return {"items": items}
+
+
+def submit_answer(
+    db: Session,
+    *,
+    user: User,
+    year: int,
+    question_id: int,
+    question_uid: str | None,
+    selected_option: str | None,
+    subjective_answer: str | None,
+) -> dict:
+    question = find_question_by_identity(db, question_uid=question_uid, year=year, question_id=question_id)
+    if not question:
+        raise NotFoundError("题目不存在")
+
+    normalized_selected_option = str(selected_option or "").strip()
+    normalized_subjective_answer = str(subjective_answer or "").strip()
+    is_correct: bool | None = None
+
+    if question.type == "choice":
+        option_keys = {
+            str(item.get("key") or "").strip()
+            for item in question.options
+            if isinstance(item, dict)
+        }
+        if not normalized_selected_option:
+            raise ValidationError("请选择答案")
+        if normalized_selected_option not in option_keys:
+            raise ValidationError("选项不合法")
+        normalized_subjective_answer = ""
+        is_correct = normalized_selected_option == str(question.answer or "").strip()
+    else:
+        normalized_selected_option = ""
+        if len(normalized_subjective_answer) > 5000:
+            raise ValidationError("主观题作答内容过长")
+
+    submission = UserAnswerSubmission(
+        user_id=user.id,
+        question_uid=question.question_uid,
+        year=question.year,
+        question_id=question.question_id,
+        question_type=question.type,
+        selected_option=normalized_selected_option,
+        subjective_answer=normalized_subjective_answer,
+        is_correct=is_correct,
+        submitted_at=datetime.now(UTC),
+    )
+    db.add(submission)
+    db.commit()
+    db.refresh(submission)
+
+    attempt_count = db.scalar(
+        select(func.count())
+        .select_from(UserAnswerSubmission)
+        .where(
+            UserAnswerSubmission.user_id == user.id,
+            UserAnswerSubmission.question_uid == question.question_uid,
+        )
+    ) or 0
+
+    return serialize_submission(submission, int(attempt_count))

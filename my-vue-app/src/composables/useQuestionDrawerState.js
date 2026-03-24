@@ -1,29 +1,31 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
 
 export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const starPop = ref(false)
-  const selectedOption = ref('')
-  const isSubmitted = ref(false)
-  const showExplanation = ref(false)
   const masteredToastVisible = ref(false)
   const activeTab = ref('content')
   const subjectiveDraftText = ref('')
   const SUBJECTIVE_MAX_LENGTH = 5000
   let masteredToastTimer = null
 
+  const selectedOption = computed(() => String(props.selectedOption || ''))
+  const isSubmitted = computed(() => Boolean(props.submitted))
+  const showExplanation = computed(() => Boolean(props.showAnalysis))
   const correctAnswer = computed(() => props.question?.answer || '')
   const isCorrect = computed(() => selectedOption.value === correctAnswer.value)
   const explanationToggleText = computed(() => (showExplanation.value ? '收起解析' : '查看解析'))
   const explanationPanelId = computed(() => `question-analysis-${props.question?.questionUid || props.question?.id || 'empty'}`)
   const isPracticeMode = computed(() => props.mode === 'practice')
-  const isSubjectiveQuestion = computed(() => props.question?.type === 'subjective')
+  const usesOptionSelection = computed(() => questionUsesOptionSelection(props.question?.type))
+  const usesTextSubmission = computed(() => questionUsesTextSubmission(props.question?.type))
   const submitActionText = computed(() => {
     if (!props.isLoggedIn) return '登录后作答'
-    return isSubjectiveQuestion.value ? '提交作答' : '提交答案'
+    return usesTextSubmission.value ? '提交作答' : '提交答案'
   })
   const canOpenDiscussion = computed(() => {
     if (!props.isLoggedIn) return false
-    if (isSubmitted.value || props.submitted) return true
+    if (isSubmitted.value) return true
     if (Number(props.submissionMeta?.attemptCount || 0) > 0) return true
     return String(props.subjectiveAnswer || '').trim().length > 0
   })
@@ -66,14 +68,14 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     return pieces.join(' · ') || '最近一次主观题作答'
   })
   const canResubmitSubjective = computed(() => {
-    if (!props.isLoggedIn || !isSubjectiveQuestion.value || !isSubmitted.value) return false
+    if (!props.isLoggedIn || !usesTextSubmission.value || !isSubmitted.value) return false
     return subjectiveDraftText.value.trim().length > 0 && hasSubjectiveDraftChanges.value
   })
   const submitDisabled = computed(() => {
     if (!props.isLoggedIn) return false
     if (!props.question) return true
-    if (props.question.type === 'choice') return !selectedOption.value
-    if (props.question.type === 'subjective') return !subjectiveDraftText.value.trim()
+    if (usesOptionSelection.value) return !selectedOption.value
+    if (usesTextSubmission.value) return !subjectiveDraftText.value.trim()
     return isSubmitted.value
   })
 
@@ -100,7 +102,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
 
   function chooseOption(optionKey) {
     if (!props.isLoggedIn || isSubmitted.value) return
-    selectedOption.value = optionKey
     emit('select-option', optionKey)
   }
 
@@ -110,9 +111,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
       return
     }
     if (submitDisabled.value) return
-
-    isSubmitted.value = true
-    showExplanation.value = true
 
     if (isPracticeMode.value && isCorrect.value) {
       masteredToastVisible.value = true
@@ -124,7 +122,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     }
 
     emit('submit-answer', {
-      subjectiveAnswer: isSubjectiveQuestion.value ? subjectiveDraftText.value.trim() : ''
+      subjectiveAnswer: usesTextSubmission.value ? subjectiveDraftText.value.trim() : ''
     })
   }
 
@@ -142,7 +140,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
 
   function toggleExplanation() {
     if (!isSubmitted.value) return
-    showExplanation.value = !showExplanation.value
     emit('toggle-analysis')
   }
 
@@ -154,25 +151,16 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     activeTab.value = 'content'
   }
 
-  function initializeLocalStateByMode() {
-    resetMasteredToast()
-
-    if (isSubjectiveQuestion.value) {
-      subjectiveDraftText.value = String(props.subjectiveDraft || props.subjectiveAnswer || '')
-    } else {
+  function syncSubjectiveDraftFromProps() {
+    if (!usesTextSubmission.value) {
       subjectiveDraftText.value = ''
-    }
-
-    if (props.mode === 'practice') {
-      selectedOption.value = ''
-      isSubmitted.value = false
-      showExplanation.value = false
       return
     }
 
-    selectedOption.value = props.selectedOption || ''
-    isSubmitted.value = Boolean(props.submitted)
-    showExplanation.value = Boolean(props.showAnalysis)
+    const nextText = String(props.subjectiveDraft || props.subjectiveAnswer || '')
+    if (nextText !== subjectiveDraftText.value) {
+      subjectiveDraftText.value = nextText
+    }
   }
 
   onBeforeUnmount(() => {
@@ -192,7 +180,8 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     () => {
       if (!props.question) return
       activeTab.value = 'content'
-      initializeLocalStateByMode()
+      resetMasteredToast()
+      syncSubjectiveDraftFromProps()
     },
     { immediate: true }
   )
@@ -200,11 +189,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   watch(
     () => [props.question?.questionUid, props.subjectiveDraft, props.subjectiveAnswer],
     () => {
-      if (!props.question || props.question.type !== 'subjective') return
-
-      const nextText = String(props.subjectiveDraft || props.subjectiveAnswer || '')
-      if (nextText === subjectiveDraftText.value) return
-      subjectiveDraftText.value = nextText
+      syncSubjectiveDraftFromProps()
     },
     { immediate: true }
   )
@@ -228,36 +213,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     { immediate: true }
   )
 
-  watch(
-    () => props.selectedOption,
-    (next) => {
-      if (props.mode === 'practice') return
-      selectedOption.value = next || ''
-    },
-    { immediate: true }
-  )
-
-  watch(
-    () => props.showAnalysis,
-    (next) => {
-      if (props.mode === 'practice') return
-      showExplanation.value = Boolean(next)
-    },
-    { immediate: true }
-  )
-
-  watch(
-    () => props.submitted,
-    (next, prev) => {
-      if (props.mode === 'practice') return
-      isSubmitted.value = Boolean(next)
-      if (next && !prev) {
-        showExplanation.value = true
-      }
-    },
-    { immediate: true }
-  )
-
   return {
     SUBJECTIVE_MAX_LENGTH,
     starPop,
@@ -269,7 +224,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     isCorrect,
     explanationToggleText,
     explanationPanelId,
-    isSubjectiveQuestion,
     submitActionText,
     activeTab,
     canOpenDiscussion,

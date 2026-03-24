@@ -1,0 +1,176 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
+
+from app.api.router import api_router
+from app.core.config import settings
+from app.db.base import Base
+from app.db.session import get_db
+from app.models import Question
+
+
+class AnswersApiTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_db = tempfile.NamedTemporaryFile(prefix="answers-tests-", suffix=".db", delete=False)
+        self.temp_db.close()
+        self.engine = create_engine(f"sqlite:///{Path(self.temp_db.name).as_posix()}", connect_args={"check_same_thread": False})
+
+        @event.listens_for(self.engine, "connect")
+        def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+
+        self.SessionLocal = sessionmaker(bind=self.engine, autocommit=False, autoflush=False)
+        Base.metadata.create_all(bind=self.engine)
+        self._seed_questions()
+
+        self.app = FastAPI()
+        self.app.include_router(api_router, prefix=settings.api_v1_prefix)
+
+        def override_get_db():
+            db = self.SessionLocal()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        self.app.dependency_overrides[get_db] = override_get_db
+        self.client = TestClient(self.app)
+
+    def tearDown(self) -> None:
+        self.client.close()
+        self.engine.dispose()
+        if os.path.exists(self.temp_db.name):
+            os.unlink(self.temp_db.name)
+
+    def _seed_questions(self) -> None:
+        with self.SessionLocal() as db:
+            db.add_all(
+                [
+                    Question(
+                        question_uid="q_answers_choice",
+                        year=2025,
+                        question_id=1,
+                        type="choice",
+                        subject="ds",
+                        title="选择题 1",
+                        stem="第一题题干",
+                        analysis="第一题解析",
+                        point_ids=["DS-1-1"],
+                        options=[
+                            {"key": "A", "text": "选项 A"},
+                            {"key": "B", "text": "选项 B"},
+                            {"key": "C", "text": "选项 C"},
+                            {"key": "D", "text": "选项 D"},
+                        ],
+                        answer="A",
+                        sub_questions=[],
+                    ),
+                    Question(
+                        question_uid="q_answers_subjective",
+                        year=2025,
+                        question_id=41,
+                        type="subjective",
+                        subject="os",
+                        title="主观题 41",
+                        stem="主观题题干",
+                        analysis="主观题解析",
+                        point_ids=["OS-1-1"],
+                        options=[],
+                        answer="",
+                        sub_questions=[{"id": 1, "stem": "请回答", "answer": ""}],
+                    ),
+                ]
+            )
+            db.commit()
+
+    def _register_and_get_auth_headers(self) -> dict[str, str]:
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/auth/register",
+            json={
+                "account": "answers_user",
+                "password": "answers123456",
+                "name": "答案用户",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        token = response.json()["accessToken"]
+        return {"Authorization": f"Bearer {token}"}
+
+    def test_tags_and_submissions_keep_latest_record_shape(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        tag_response = self.client.put(
+            f"{settings.api_v1_prefix}/answers/1/tag?year=2025&question_uid=q_answers_choice",
+            json={"tag": "模糊"},
+            headers=headers,
+        )
+        self.assertEqual(tag_response.status_code, 200)
+
+        tags_response = self.client.get(f"{settings.api_v1_prefix}/answers/tags", headers=headers)
+        self.assertEqual(tags_response.status_code, 200)
+        self.assertEqual(tags_response.json()["items"][0]["tag"], "模糊")
+
+        first_submit_response = self.client.post(
+            f"{settings.api_v1_prefix}/answers/submit",
+            json={
+                "year": 2025,
+                "question_id": 1,
+                "question_uid": "q_answers_choice",
+                "selected_option": "A",
+                "subjective_answer": "",
+            },
+            headers=headers,
+        )
+        self.assertEqual(first_submit_response.status_code, 200)
+        self.assertTrue(first_submit_response.json()["isCorrect"])
+
+        second_submit_response = self.client.post(
+            f"{settings.api_v1_prefix}/answers/submit",
+            json={
+                "year": 2025,
+                "question_id": 1,
+                "question_uid": "q_answers_choice",
+                "selected_option": "B",
+                "subjective_answer": "",
+            },
+            headers=headers,
+        )
+        self.assertEqual(second_submit_response.status_code, 200)
+        self.assertFalse(second_submit_response.json()["isCorrect"])
+
+        subjective_submit_response = self.client.post(
+            f"{settings.api_v1_prefix}/answers/submit",
+            json={
+                "year": 2025,
+                "question_id": 41,
+                "question_uid": "q_answers_subjective",
+                "selected_option": "",
+                "subjective_answer": "主观题答案",
+            },
+            headers=headers,
+        )
+        self.assertEqual(subjective_submit_response.status_code, 200)
+
+        submissions_response = self.client.get(f"{settings.api_v1_prefix}/answers/submissions", headers=headers)
+        self.assertEqual(submissions_response.status_code, 200)
+        items = submissions_response.json()["items"]
+        self.assertEqual(len(items), 2)
+
+        choice_item = next(item for item in items if item["questionUid"] == "q_answers_choice")
+        subjective_item = next(item for item in items if item["questionUid"] == "q_answers_subjective")
+        self.assertEqual(choice_item["attemptCount"], 2)
+        self.assertEqual(choice_item["selectedOption"], "B")
+        self.assertFalse(choice_item["isCorrect"])
+        self.assertEqual(subjective_item["subjectiveAnswer"], "主观题答案")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,10 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useMarkdownRuntime } from '../../composables/useMarkdownRuntime'
+import { getQuestionExamComponent, getQuestionTypeLabel, questionUsesOptionSelection } from '../../question-types/registry'
 import ExamAnswerCard from './ExamAnswerCard.vue'
+import ExamChoicePanel from './ExamChoicePanel.vue'
+import ExamSubjectivePanel from './ExamSubjectivePanel.vue'
 import ExamSubmitDialog from './ExamSubmitDialog.vue'
 import ExamTimer from './ExamTimer.vue'
 
@@ -73,6 +76,10 @@ const emit = defineEmits([
 
 const submitDialogOpen = ref(false)
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
+const examQuestionComponentMap = {
+  ExamChoicePanel,
+  ExamSubjectivePanel
+}
 
 const currentQuestionNumberText = computed(() => {
   if (!props.currentQuestion) return ''
@@ -88,6 +95,34 @@ const isCurrentQuestionMarked = computed(() => Boolean(props.currentAnswer?.isMa
 
 const canGoPrev = computed(() => props.currentIndex > 0)
 const canGoNext = computed(() => props.currentIndex < props.questions.length - 1)
+const currentQuestionTypeLabel = computed(() => getQuestionTypeLabel(props.currentQuestion?.type))
+const currentQuestionPanelComponent = computed(() => {
+  return examQuestionComponentMap[getQuestionExamComponent(props.currentQuestion?.type)] || ExamChoicePanel
+})
+const currentQuestionPanelProps = computed(() => {
+  if (!props.currentQuestion) return {}
+  if (questionUsesOptionSelection(props.currentQuestion.type)) {
+    return {
+      question: props.currentQuestion,
+      answer: props.currentAnswer,
+      renderMarkdown
+    }
+  }
+  return {
+    question: props.currentQuestion,
+    answer: props.currentAnswer
+  }
+})
+const currentQuestionPanelListeners = computed(() => {
+  if (questionUsesOptionSelection(props.currentQuestion?.type)) {
+    return {
+      'select-option': (...args) => emit('select-option', ...args)
+    }
+  }
+  return {
+    'update-subjective-answer': (...args) => emit('update-subjective-answer', ...args)
+  }
+})
 
 function openSubmitDialog(timedOut = false) {
   submitDialogOpen.value = true
@@ -164,7 +199,7 @@ watch(
           <div class="question-head-side">
             <div class="question-meta">
               <span class="meta-chip">{{ currentQuestion.subjectLabel || currentQuestion.subject }}</span>
-              <span class="meta-chip">{{ currentQuestion.type === 'subjective' ? '主观题' : '选择题' }}</span>
+              <span class="meta-chip">{{ currentQuestionTypeLabel }}</span>
             </div>
             <p v-if="saveErrorText || saveMessage" class="save-status" :class="{ error: saveErrorText }">
               {{ saveErrorText || saveMessage }}
@@ -175,36 +210,7 @@ watch(
         <div class="exam-question-scroll">
           <article class="exam-stem markdown-content" v-html="renderMarkdown(currentQuestion.stem)"></article>
 
-          <section v-if="currentQuestion.type === 'choice'" class="exam-option-grid">
-            <button
-              v-for="option in currentQuestion.options"
-              :key="option.key"
-              type="button"
-              class="exam-option-btn"
-              :class="{ active: currentAnswer.selectedOption === option.key }"
-              @click="emit('select-option', currentQuestion.questionUid, option.key)"
-            >
-              <span class="option-key">{{ option.key }}</span>
-              <span class="option-text markdown-content" v-html="renderMarkdown(option.text)"></span>
-            </button>
-          </section>
-
-          <section v-else class="exam-subjective-panel">
-            <div v-if="currentQuestion.subQuestions?.length" class="exam-sub-question-list">
-              <article v-for="item in currentQuestion.subQuestions" :key="item.id" class="exam-sub-question">
-                <h4>小问 {{ item.id }}</h4>
-                <p>{{ item.stem }}</p>
-              </article>
-            </div>
-
-            <textarea
-              class="exam-subjective-input"
-              :value="currentAnswer.subjectiveAnswer"
-              maxlength="5000"
-              placeholder="按正式考试的节奏写下推导过程和关键结论。"
-              @input="emit('update-subjective-answer', currentQuestion.questionUid, $event.target.value)"
-            ></textarea>
-          </section>
+          <component :is="currentQuestionPanelComponent" v-bind="currentQuestionPanelProps" v-on="currentQuestionPanelListeners" />
         </div>
 
         <footer class="exam-bottom-bar">
@@ -465,112 +471,6 @@ watch(
   font-weight: 600;
   line-height: 1.95;
   letter-spacing: 0.01em;
-}
-
-.exam-option-grid {
-  display: grid;
-  gap: 0.9rem;
-  margin-top: 1.2rem;
-}
-
-.exam-option-btn {
-  width: 100%;
-  border: 1px solid rgba(226, 232, 240, 0.96);
-  border-radius: 20px;
-  background: #ffffff;
-  padding: 1rem 1.02rem;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.9rem;
-  align-items: flex-start;
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
-}
-
-.exam-option-btn:hover {
-  border-color: rgba(59, 130, 246, 0.3);
-  background: #f8fbff;
-  transform: translateY(-1px);
-}
-
-.exam-option-btn.active {
-  border-color: #2563eb;
-  background: #eff6ff;
-  box-shadow: 0 16px 34px rgba(37, 99, 235, 0.12);
-}
-
-.option-key {
-  width: 2.2rem;
-  height: 2.2rem;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #334155;
-  display: inline-grid;
-  place-items: center;
-  font-weight: 800;
-}
-
-.exam-option-btn.active .option-key {
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.option-text {
-  color: #334155;
-  font-size: 1rem;
-  line-height: 1.82;
-}
-
-.exam-subjective-panel {
-  display: grid;
-  gap: 0.8rem;
-  margin-top: 1.2rem;
-}
-
-.exam-sub-question-list {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.exam-sub-question {
-  border: 1px solid #dbe3ee;
-  border-radius: 16px;
-  background: #f8fafc;
-  padding: 0.8rem 0.9rem;
-}
-
-.exam-sub-question h4 {
-  margin: 0 0 0.3rem;
-  color: #0f172a;
-  font-size: 0.88rem;
-}
-
-.exam-sub-question p {
-  margin: 0;
-  color: #475569;
-  line-height: 1.65;
-}
-
-.exam-subjective-input {
-  width: 100%;
-  min-height: 240px;
-  border: 1px solid #cbd5e1;
-  border-radius: 18px;
-  background: #f8fafc;
-  padding: 0.95rem 1rem;
-  resize: vertical;
-  font-size: 1rem;
-  line-height: 1.82;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
-}
-
-.exam-subjective-input:focus {
-  outline: none;
-  background: #ffffff;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
 }
 
 .exam-bottom-bar {

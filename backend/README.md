@@ -1,8 +1,13 @@
-# FastAPI Backend (MVP)
+# FastAPI Backend
 
-本目录是给 `my-vue-app` 配套的 FastAPI 后端。
+本目录是 `my-vue-app` 的配套后端，当前同时服务：
 
-## 1) 安装依赖
+- 学习端
+- 管理端 `/admin/`
+
+后端职责已经不只是题库读取，还包括鉴权、评论、错题本、整卷模拟、题库管理与上传资源。
+
+## 1. 安装依赖
 
 ```bash
 cd backend
@@ -12,21 +17,51 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## 2) 环境变量
+## 2. 首次初始化
+
+`backend.db` 是本地运行时数据库，不再作为仓库内容提交。新环境拉取代码后，请通过题库 Markdown 重新生成数据库内容。
+
+```bash
+cd backend
+python scripts/import_questions.py
+```
+
+这个命令会：
+
+- 初始化数据库表
+- 从 `../my-vue-app/content/questions` 导入题库
+- 保留后续本地运行产生的用户、评论、错题本、模考等数据在本机数据库中
+
+如果想重新生成一份纯净题库库表，可以执行：
+
+```bash
+python scripts/import_questions.py --replace
+```
+
+## 3. 环境变量
 
 复制 `.env.example` 为 `.env` 并按需修改。
 
-关键启动项：
+常用配置：
 
-- `HOST`：监听地址（默认 `127.0.0.1`）
-- `PORT`：监听端口（默认 `8000`）
-- `RELOAD`：开发热更新（默认 `true`）
-- `UPLOAD_ROOT`：本地上传资源根目录（默认 `uploads`）
-- `AVATAR_UPLOAD_DIR`：头像上传子目录（默认 `avatars`）
-- `AVATAR_UPLOAD_MAX_BYTES`：头像上传大小限制（默认 `2097152`，约 2MB）
-- `ADMIN_SEED_*`：本地开发默认管理员账号（默认 `admin / admin123456`）
+- `HOST`
+  - 监听地址，默认 `127.0.0.1`
+- `PORT`
+  - 监听端口，默认 `8000`
+- `RELOAD`
+  - 开发热更新，默认 `true`
+- `DATABASE_URL`
+  - 数据库连接，默认 SQLite：`sqlite:///./backend.db`
+- `UPLOAD_ROOT`
+  - 上传资源根目录，默认 `uploads`
+- `AVATAR_UPLOAD_DIR`
+  - 头像上传子目录，默认 `avatars`
+- `AVATAR_UPLOAD_MAX_BYTES`
+  - 头像上传大小限制，默认 `2097152`
+- `ADMIN_SEED_*`
+  - 本地开发默认管理员账号，默认 `admin / admin123456`
 
-## 3) 启动开发服务
+## 4. 启动开发服务
 
 ```bash
 uvicorn app.main:app --reload --port 8000
@@ -38,80 +73,149 @@ uvicorn app.main:app --reload --port 8000
 python app/main.py
 ```
 
-- 健康检查: `GET http://localhost:8000/api/v1/health`
-- 接口文档: `http://localhost:8000/docs`
-- 管理员登录: `POST http://localhost:8000/api/v1/admin/auth/login`
-- 上传资源静态访问前缀: `http://localhost:8000/uploads/...`
-- 题目资源静态访问前缀: `http://localhost:8000/question-assets/...`
+常用地址：
 
-## 4) 当前已提供的路由
+- 健康检查：`GET http://localhost:8000/api/v1/health`
+- OpenAPI 文档：`http://localhost:8000/docs`
+- 上传资源静态前缀：`http://localhost:8000/uploads/...`
+- 题图静态前缀：`http://localhost:8000/question-assets/...`
 
-- `auth` 注册 / 登录 / 找回密码 / 个人资料更新 / 头像上传 / 账号注销（`refresh` 仍为 mock）
-- `admin-auth` 管理员登录 / 当前管理员信息
-- `admin-authoring` 录题读取 / 校验预览 / 保存 Markdown / 上传题图 / 同步发布
-- `admin-questions` 题库管理列表 / 题目详情 / 编辑保存 / 迁移关联数据
-- `questions` 题目列表/详情（已接数据库）
-- `answers` 题目标记、提交作答、读取最新作答记录
-- `comments` 评论、回复、点赞、删除
-- `wrong-book` 错题本增删查
-- `stats` 累计总览与分科统计
+## 4.1 运行测试与结构检查
 
-## 5) 数据库说明（当前）
+```bash
+# 运行后端接口回归
+.\.venv\Scripts\python.exe -m unittest discover -s tests
 
-- 使用 `DATABASE_URL` 指定数据库，默认 SQLite：`sqlite:///./backend.db`
-- 服务启动会自动创建这些核心表：
-  - `users`
-  - `questions`
-  - `user_question_tags`
-  - `user_answer_submissions`
-  - `wrong_book_items`
-  - `comments`
-  - `comment_likes`
-- SQLite 启动时会开启外键约束，并清理历史孤儿数据
-- SQLite 启动时也会自动移除已废弃的 `exam_review_items` 旧表
-- 本地上传头像会存放在 `backend/uploads/avatars/`
-- 服务启动时会挂载 `/uploads` 静态目录，供前端直接访问头像
-- 服务启动时会挂载 `/question-assets` 静态目录，供前端直接访问题图
+# 检查 learning-side 分层边界
+.\.venv\Scripts\python.exe scripts/check_learning_boundaries.py
+```
 
-## 6) 当前业务状态
+当前分层检查会约束：
 
-当前后端已能支撑以下 MVP 能力：
+- learning-side endpoint 不直接 import `app.models`
+- learning-side endpoint 不直接做 `db.commit / db.execute / db.scalar / db.scalars`
+- service 层不允许引用 `HTTPException`
+
+## 5. 当前已提供的 API 模块
+
+### 学习端
+
+- `auth`
+  - 注册 / 登录 / 找回密码 / 资料更新 / 头像上传 / 注销
+- `questions`
+  - 年份目录、题目列表、题目详情
+- `answers`
+  - 题目标记
+  - 最新作答记录读取
+  - 学习端答案提交
+- `comments`
+  - 评论、回复、点赞、删除
+- `wrong-book`
+  - 错题本增删查
+- `stats`
+  - 累计总览与分科统计
+- `exams`
+  - 创建整卷模拟
+  - 读取未完成考试
+  - 进行中考试详情
+  - 单题作答保存
+  - 交卷
+  - 结果页
+  - 复盘页
+  - 历史记录
+  - 年度统计
+
+### 管理端
+
+- `admin-auth`
+  - 管理员登录 / 当前管理员信息
+- `admin-authoring`
+  - 录题读取 / 校验预览 / 保存 Markdown / 上传题图 / 同步发布
+- `admin-questions`
+  - 题库列表 / 题目详情 / 编辑保存 / 迁移关联数据
+
+## 6. 当前学习端可用业务能力
 
 - 用户注册、登录、找回密码、昵称修改、头像上传/恢复默认、账号注销
-- 管理员登录与后台鉴权
-- 录题预览、Markdown 写入、题图上传、同步发布、题库详情编辑与迁移保存
 - 题目年份、题目列表、题目详情读取
-- 用户题目标记（未做 / 熟练 / 模糊 / 不会）
-- 客观题判题与作答记录持久化
-- 主观题文本作答记录持久化（暂不自动判分）
-- 最新作答记录回放（用于前端恢复已提交状态）
+- 用户题目标记：`熟练 / 模糊 / 不会`
+- 学习端作答记录持久化
+  - 选择题自动判对错
+  - 主观题保存文本答案
+- 最新作答记录回放
 - 错题本增删查
 - 评论、回复、点赞、删除
 - 累计总览与分科统计
+- 整卷模拟：
+  - 按年份创建整卷
+  - 恢复未完成考试
+  - 进行中答案保存
+  - 交卷
+  - 超时过期
+  - 结果页 payload
+  - 复盘页 payload
+  - 历史记录
+  - 年度统计
 
-当前仍未完成的核心业务闭环：
+## 7. 当前整卷模拟的后端边界
 
-- 主观题评改闭环
-  - 当前主观题会保存 `subjective_answer`，但仍未定义自评 / rubric / AI 辅助评改。
-- 更完整的统计维度
-  - 当前 `stats.overview` 已支持累计总览与分科统计，但还没有时间趋势、知识点维度和学习报告。
-- 正式 refresh token 机制
-  - 当前登录返回的 refresh token 仍是 mock。
-- 更细粒度的会话状态持久化
-  - 当前已持久化作答记录与标签，但 `是否展开解析` 这类纯前端会话状态仍未落库。
+当前整卷模拟只支持：
 
-如果后续继续补业务，建议优先顺序如下：
+- `mode = year_full`
+- 客观题自动判分
+- 主观题保存文本但不自动评分
+- 一名用户同一时间仅允许一场 `in_progress` 考试
+- 已过期考试会在读取时自动清理为 `expired`
 
-1. 主观题评改与复盘闭环
-2. 统计趋势 / 知识点维度
-3. 正式账号会话体系
-4. 模拟考试 / 套卷模式支持
+这意味着当前结果页 / 复盘页中：
 
-## 7) 题库导入（前端 Markdown -> 后端数据库）
+- 客观题有对错与得分语义
+- 主观题只有“是否作答”的语义，没有正式判分
 
-题库源文件仍位于前端目录：`my-vue-app/content/questions`。
+## 8. 数据库说明
 
-执行导入：
+默认数据库为 SQLite：`backend.db`。
+
+注意：
+
+- `backend.db` 是本地运行时数据文件，已被 `.gitignore` 忽略
+- 题目源不在 `backend.db` 里维护，而在前端 Markdown：`../my-vue-app/content/questions`
+- 个人测试账号、评论、错题本、模考记录等都只应保留在本地数据库，不应进入 Git
+
+当前核心表包括：
+
+- `users`
+- `questions`
+- `user_question_tags`
+- `user_answer_submissions`
+- `wrong_book_items`
+- `comments`
+- `comment_likes`
+- `exam_sessions`
+- `exam_session_items`
+- `exam_session_answers`
+
+启动时会自动：
+
+- 初始化数据库表
+- 打开 SQLite 外键约束
+- 清理历史孤儿数据
+- 删除已废弃的 `exam_review_items` 旧表
+
+静态目录：
+
+- `/uploads`
+  - 用户上传资源
+- `/question-assets`
+  - 题目图片资源
+
+## 9. 题库导入
+
+题库 Markdown 源位于前端目录：
+
+- `../my-vue-app/content/questions`
+
+导入数据库：
 
 ```bash
 cd backend
@@ -124,16 +228,29 @@ python scripts/import_questions.py
 python scripts/import_questions.py --source ../my-vue-app/content/questions --replace
 ```
 
-- `--source`：题库根目录
-- `--replace`：清空 `questions` 表后重导
+- `--source`
+  - 题库根目录
+- `--replace`
+  - 清空 `questions` 表后重导
 
-## 8) 清理已废弃的考试复盘旧表
+## 10. 当前仍未完成的后端闭环
 
-如果本地数据库里还残留旧的 `exam_review_items` 表，可以单独执行：
+- 主观题正式批改能力
+  - 当前保存了主观题答案，但没有 rubric / 评分 / AI 点评
+- 更完整的统计维度
+  - 当前已支持累计总览、分科统计、模考年度统计
+  - 仍缺趋势、知识点维度、学习报告
+- 正式 refresh token 机制
+  - 已支持 access token + refresh token 续期
+- 更细的运营能力
+  - 录题草稿流转
+  - 审核 / 发布记录
+  - 版本 diff / 回滚
+  - 更细权限分层
 
-```bash
-cd backend
-python scripts/cleanup_legacy_exam_review_items.py
-```
+## 11. 本地开发默认管理员
 
-正常情况下，开发服务启动时也会自动做这一步。
+- 账号：`admin`
+- 密码：`admin123456`
+
+可通过 `.env` 中的 `ADMIN_SEED_*` 覆盖。

@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models import ExamSession
+from app.models import ExamSession, User
 from app.services.exam_serializers import SUBJECT_LABELS, serialize_exam_review_item, serialize_exam_session
-from app.services.exam_session_service import load_session_bundle
+from app.services.exam_session_service import load_session_bundle, resolve_session_or_404
+from app.services.service_errors import ConflictError, ValidationError
 
 
 ALLOWED_REVIEW_SCOPES = {"reviewable", "all", "wrong_only"}
@@ -16,7 +16,7 @@ ALLOWED_REVIEW_SCOPES = {"reviewable", "all", "wrong_only"}
 def normalize_review_scope(scope: str | None) -> str:
     normalized_scope = str(scope or "").strip() or "reviewable"
     if normalized_scope not in ALLOWED_REVIEW_SCOPES:
-        raise HTTPException(status_code=400, detail="复盘视图无效")
+        raise ValidationError("复盘视图无效")
     return normalized_scope
 
 
@@ -138,4 +138,24 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
         "objectiveItems": objective_items,
         "wrongItems": wrong_items,
         "subjectiveItems": subjective_items,
+    }
+
+
+def get_exam_result_payload_for_user(db: Session, *, user: User, session_id: int) -> dict:
+    session = resolve_session_or_404(db, session_id, user)
+    if session.status == "in_progress":
+        raise ConflictError("考试尚未交卷")
+    return build_exam_result_payload(db, session)
+
+
+def get_exam_review_payload_for_user(db: Session, *, user: User, session_id: int, scope: str) -> dict:
+    session = resolve_session_or_404(db, session_id, user)
+    if session.status == "in_progress":
+        raise ConflictError("考试尚未交卷，暂不能复盘")
+
+    items, summary = get_reviewable_exam_items(db, session, scope=scope)
+    return {
+        "session": serialize_exam_session(session),
+        "summary": summary,
+        "items": items,
     }

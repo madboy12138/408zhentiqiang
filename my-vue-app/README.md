@@ -1,8 +1,50 @@
 # 408 真题墙（Vue 3 + Vite）
 
+## 当前状态
+
+这是一个以 408 真题训练为核心的学习端 + 管理端项目。
+
+- 学习端已经切到 `vue-router` 驱动：
+  - `/practice`
+  - `/wrong-book`
+  - `/mock-exam`
+  - `/mock-exam/session/:sessionId`
+  - `/mock-exam/result/:sessionId`
+  - `/mock-exam/review/:sessionId`
+- 管理端仍使用独立入口：`/admin/`
+- 学习端当前主干分层已经稳定为：
+  - `router -> app chrome -> route feature view -> stores -> repositories/adapters`
+- 普通学习端与管理端都依赖 `backend/` 提供 API、鉴权、题库和上传资源。
+
 ## 快速开始
 
+### 1. 启动后端
+
+后端说明见：
+
+- `../backend/README.md`
+
+本地开发通常先启动后端：
+
 ```bash
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python scripts/import_questions.py
+uvicorn app.main:app --reload --port 8000
+```
+
+说明：
+
+- `backend/backend.db` 不再作为仓库文件提交
+- 首次拉代码后，需要先执行 `python scripts/import_questions.py` 用 `content/questions/` 生成本地数据库题库
+- 之后产生的用户、评论、错题本、模考等数据都只保留在本地数据库
+
+### 2. 启动前端
+
+```bash
+cd my-vue-app
 npm install
 npm run dev
 ```
@@ -13,37 +55,186 @@ npm run dev
 npm run build
 ```
 
-## 题库来源（纯后端模式）
+本地预览：
 
-- 前端题目与年份均通过后端 API 获取：
-	- `GET /api/v1/questions/years`
-	- `GET /api/v1/questions`
-	- `GET /api/v1/questions/{question_id}`
-- 本项目已移除前端本地题库生成链路（`qb:*` 脚本与 `src/data/questionBank/generated/*`）。
-- 若需批量导题，请在后端目录执行：`python scripts/import_questions.py`。
+```bash
+npm run preview
+```
 
-## 录题与导入说明
+## 当前学习端能力
 
-题目源文件与录题规范维护在：
+- 年份真题刷题
+- 专项刷题
+- 错题本
+- 登录 / 注册 / 找回密码 / 个人资料编辑 / 注销
+- 评论、回复、点赞、删除
+- 题目标记、作答记录、错题本同步
+- 主观题草稿保留、提交回放、再次提交
+- 整卷模拟：首页、进行中、结果页、复盘页
+- 个人资料弹窗中的整卷统计概览
 
+## 当前路由结构
+
+学习端路由定义见：
+
+- `src/router/index.js`
+
+当前固定路由：
+
+- `/practice`
+  - 题库主工作区，承载年份真题与专项刷题抽屉
+- `/wrong-book`
+  - 错题本主工作区，需要登录
+- `/mock-exam`
+  - 整卷模拟首页，需要登录
+- `/mock-exam/session/:sessionId`
+  - 考试进行中，需要登录
+- `/mock-exam/result/:sessionId`
+  - 考试结果页，需要登录
+- `/mock-exam/review/:sessionId`
+  - 考试复盘页，需要登录
+
+受保护路由会通过路由守卫要求登录，并在登录成功后回跳原目标地址。
+
+## 前端架构概览
+
+### 壳层与路由
+
+- `src/main.js`
+  - 挂载 `App.vue` 并注册 `router`
+- `src/App.vue`
+  - 只保留 Top Bar、登录/找回密码/头像弹窗和 `RouterView`
+- `src/stores/useAppChromeState.js`
+  - 管理全局壳状态：
+    - 顶栏工作区切换
+    - 登录弹窗、头像弹窗
+    - 登录后回跳
+    - 头像弹窗内的整卷统计刷新
+
+### 路由级 feature 入口
+
+- `src/views/PracticeWorkspaceView.vue`
+  - 题库主工作区
+- `src/views/WrongBookWorkspaceView.vue`
+  - 错题本工作区
+- `src/views/MockExamView.vue`
+  - 模考首页
+- `src/views/ExamSessionView.vue`
+  - 模考进行中
+- `src/views/ExamResultView.vue`
+  - 模考结果页
+- `src/views/ExamReviewView.vue`
+  - 模考复盘页
+
+### 核心 store
+
+- `src/stores/useQuestionBankStore.js`
+  - 年份与题库远程缓存
+- `src/stores/usePracticeStore.js`
+  - 作答状态单一数据源
+- `src/stores/useWrongBookStore.js`
+  - 错题本单一数据源
+- `src/stores/useCommentsStore.js`
+  - 评论线程与交互
+- `src/stores/useExamStatsStore.js`
+  - 整卷年度统计共享状态
+- `src/stores/useMockExamLandingStore.js`
+  - 模考首页数据
+- `src/stores/useMockExamSessionStore.js`
+  - 模考进行中
+- `src/stores/useExamResultStore.js`
+  - 模考结果页数据
+- `src/stores/useExamReviewStore.js`
+  - 模考复盘页数据
+
+### 数据层
+
+- `src/repositories/*`
+  - 学习端与管理端 HTTP 访问入口
+- `src/normalizers/*`
+  - 题目与考试数据标准化
+- `src/adapters/*`
+  - 浏览器持久化适配层
+  - 当前已显式抽出：
+    - `authSessionStorage`
+    - `practiceDraftStorage`
+- `src/question-types/*`
+  - 题型注册表与题型定义
+
+### 结构约束
+
+- `npm run check:cycles`
+  - 检查学习端是否出现循环依赖
+- `npm run check:structure`
+  - 检查学习端分层边界
+  - `views/components` 不允许直连 `repositories/services`
+  - 非 store composable 不允许内部调用 `useXxxStore()`
+
+更完整的索引见：
+
+- `docs/前端架构索引.md`
+
+## 测试与质量保障
+
+### 命令
+
+```bash
+npm run build
+npm run check:cycles
+npm run check:structure
+npm run test:unit
+npm run test:e2e
+npm run test:all
+```
+
+### 当前测试形态
+
+- 单元测试：Vitest
+  - `tests/unit/stores/*`
+  - `tests/unit/normalizers/*`
+  - `tests/unit/question-types/*`
+  - `tests/unit/composables/*`
+  - `tests/unit/utils/*`
+- E2E：Playwright
+  - 已覆盖学习端主链路、模考链路、评论交互、找回密码、错题本、专项刷题、路由导航与管理端关键流程
+
+测试补齐优先级见：
+
+- `docs/测试补齐优先级.md`
+
+## 题库来源与导入
+
+前端运行时统一通过后端 API 获取题库：
+
+- `GET /api/v1/questions/years`
+- `GET /api/v1/questions`
+- `GET /api/v1/questions/{question_id}`
+
+题目录题源仍维护在：
+
+- `content/questions/`
 - `content/questions/录题流程.md`
 
-前端运行时统一通过后端 API 读取题库。
-
-录题内容仍维护在 Markdown 源文件中，当前支持两种同步方式：
+当前支持两种同步方式：
 
 - 在 `/admin/` 后台直接写入 Markdown 并同步发布到数据库
-- 在后端目录执行 `python scripts/import_questions.py` 批量导入数据库
+- 在后端目录执行：
 
-当前还提供一个固定地址直达的后台入口：
+```bash
+python scripts/import_questions.py
+```
+
+## 管理端说明
+
+管理端固定入口：
 
 - `/admin/`
 
-该页面会复用后端录题校验逻辑，支持：
+当前支持：
 
-- 管理员登录后访问后台
-- 录题工作台：题目录入、读取已有题目继续编辑、校验预览、写入 Markdown、同步发布到数据库
-- 题库管理台：题目检索、详情编辑、迁移保存、关联数据摘要查看
+- 管理员登录
+- 录题工作台：读取、预览、校验、保存 Markdown、上传题图、同步发布
+- 题库管理台：检索、详情编辑、迁移保存、关联数据查看
 
 本地开发默认管理员：
 
@@ -52,91 +243,20 @@ npm run build
 
 可在后端 `.env` 中通过 `ADMIN_SEED_*` 覆盖。
 
-## 前端架构索引
+## 当前仍待继续补的业务点
 
-页面与状态解耦后的职责地图见：
+- 主观题批改 / rubric / 自评 / AI 辅助点评
+- 更完整的统计维度：趋势、知识点短板、学习报告
+- 正式 refresh token 续期机制
+  - 学习端已支持 access token 过期后的自动 refresh 与重试
+- 更强的错题复习系统：计划、提醒、排序策略
 
-- `docs/前端架构索引.md`
+主观题复盘策略说明见：
 
-## 业务现状与后续优先级
-
-当前项目已经具备一个可用的 MVP：
-
-- 按年份刷题
-- 专项刷题
-- 错题多刷
-- 登录 / 注册 / 找回密码 / 个人资料编辑 / 注销
-- 评论、回复、点赞、删除
-- 题目标记与错题本同步
-- 登录后可同步已提交记录与选择题作答状态
-- 主观题基础作答、草稿保留与提交回放
-- 错题多刷页可查看累计学习概览
-
-当前个人资料弹窗已经支持：
-
-- 修改昵称
-- 随机头像
-- 上传头像图片
-- 恢复默认头像
-- 查看轻量学习摘要
-
-其中：
-
-- 个人资料弹窗中的“学习摘要”只保留累计覆盖、错题本、当前短板等快速信息
-- 错题多刷页中的“累计学习概览”继续承担完整累计统计的主展示
-
-但从业务闭环来看，以下能力仍然建议尽快补齐。
-
-### P0：必须补的闭环
-
-- 主观题复盘增强
-  - 当前已经支持主观题输入、草稿自动保留、提交回放、解析与讨论入口。
-  - 仍建议继续补结构化自评、错因记录和 rubric，避免复盘只停留在“写完就过”。
-- 做题状态持久化补齐
-  - 当前登录后已能恢复题目标记、错题本、已提交状态和选择题已选答案。
-  - 当前剩余未持久化的主要是少量纯界面状态，不影响核心学习记录。
-- 用户统计
-  - 当前已经有累计总览和分科统计，并放在错题多刷页作为复盘入口。
-  - 仍建议继续补齐近期趋势、知识点维度和学习报告。
-- 正式账号会话体系
-  - 当前登录可用，但 refresh token 仍未完成，密码找回也仍偏开发态。
-  - 如果后续面向真实用户，需要补齐正式会话续期和找回密码方案。
-
-### P1：很有必要补的产品功能
-
-- 模拟考试 / 套卷模式
-  - 支持限时、交卷、整卷得分、错题回看，更贴近 408 真实备考场景。
-- 主观题评改能力
-  - 当前主观题只完成了“记录答案”这一步，后续可增加 rubric、自评、AI 辅助点评等能力。
-- 错题本升级为复习系统
-  - 在现有错题收录基础上，增加复习计划、到期提醒、按遗忘程度排序等能力。
-- 评论区治理能力
-  - 目前只有基础互动，后续可补举报、审核、管理员处理等功能。
-- 录题后台继续增强
-  - 当前已经有独立后台入口，支持管理员登录、录题预览、写入 Markdown、同步发布到数据库，以及题库检索、详情编辑、迁移保存。
-  - 后续更值得补的是草稿 / 审核 / 发布记录 / 版本 diff / 回滚 / 权限分层等运营能力。
-  - 推荐落地顺序：
-    1. 增加 `草稿 -> 审核 -> 发布 -> 回滚` 的基本数据链路。
-    2. 增加版本 diff、发布记录和操作审计。
-    3. 明确录题、审核、发布等更细粒度权限。
-    4. 最后再考虑更重的 CMS 化能力。
-
-### P2：第二阶段增强
-
-- 学习计划与打卡
-- 全局搜题与组合筛选
-- 个人笔记 / 错因记录
-- 学习报告与数据导出
-
-如果只按优先级推进，建议顺序如下：
-
-1. 主观题作答与复盘闭环
-2. 用户统计的趋势与知识点维度
-3. 正式账号会话体系
-4. 模拟考试模式
+- `docs/考试复盘主观题待办.md`
 
 ## 资源目录说明
 
 - 题目源：`content/questions/`
-- 运行时静态资源（如图片）：`public/question-assets/`
-- 用户上传头像：由后端提供 `http://127.0.0.1:8000/uploads/avatars/...` 静态访问
+- 运行时静态资源：`public/question-assets/`
+- 用户上传头像：由后端提供 `/uploads/avatars/...` 静态访问

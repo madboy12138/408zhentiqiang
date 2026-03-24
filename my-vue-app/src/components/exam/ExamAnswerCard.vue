@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { buildAnswerCardSections, isQuestionAnswered } from '../../question-types/registry'
 
 const props = defineProps({
   questions: {
@@ -27,36 +28,14 @@ function formatRangeText(list) {
 }
 
 const questionSections = computed(() => {
-  const objectiveQuestions = props.questions.filter((question) => question.type !== 'subjective')
-  const subjectiveQuestions = props.questions.filter((question) => question.type === 'subjective')
-  const sections = []
-
-  if (objectiveQuestions.length) {
-    sections.push({
-      key: 'objective',
-      title: `客观题 (${formatRangeText(objectiveQuestions)})`,
-      questions: objectiveQuestions
-    })
-  }
-
-  if (subjectiveQuestions.length) {
-    sections.push({
-      key: 'subjective',
-      title: `主观题 (${formatRangeText(subjectiveQuestions)})`,
-      questions: subjectiveQuestions
-    })
-  }
-
-  return sections
+  return buildAnswerCardSections(props.questions).map((section) => ({
+    ...section,
+    title: `${section.title} (${formatRangeText(section.questions)})`
+  }))
 })
 
 function isAnswered(question) {
-  const answer = props.answersByUid[question.questionUid]
-  if (!answer) return false
-  if (question.type === 'subjective') {
-    return Boolean(String(answer.subjectiveAnswer || '').trim())
-  }
-  return Boolean(String(answer.selectedOption || '').trim())
+  return isQuestionAnswered(question, props.answersByUid[question.questionUid] || {})
 }
 
 function isMarked(question) {

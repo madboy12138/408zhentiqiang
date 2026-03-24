@@ -5,19 +5,25 @@
 import { computed, reactive, ref } from 'vue'
 import {
   loginWithPassword,
+  refreshAuthSession,
   registerWithPassword,
   requestPasswordResetCode,
   resetPasswordWithCode,
   updateUserProfile,
   uploadUserAvatarImage,
   deleteCurrentAccount
-} from '../services/authApi'
-
-const STORAGE_KEY = 'auth.session.v1'
+} from '../repositories/authRepository'
+import {
+  clearAuthSession,
+  readAuthSession,
+  subscribeAuthSession,
+  writeAuthSession
+} from '../adapters/authSessionStorage'
 
 const authState = reactive({
   user: null,
-  accessToken: ''
+  accessToken: '',
+  refreshToken: ''
 })
 
 const loginLoading = ref(false)
@@ -38,38 +44,49 @@ const accountDeleting = ref(false)
 const accountDeleteError = ref('')
 
 function readStoredSession() {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY)
-    if (!raw) return
-    const parsed = JSON.parse(raw)
-    if (!parsed?.user || !parsed?.accessToken) return
-    authState.user = parsed.user
-    authState.accessToken = parsed.accessToken
-  } catch {
-    sessionStorage.removeItem(STORAGE_KEY)
-    localStorage.removeItem(STORAGE_KEY)
+  const session = readAuthSession()
+  applyStoredSession(session)
+}
+
+function applyStoredSession(session) {
+  if (!session?.user || !session?.accessToken) {
+    authState.user = null
+    authState.accessToken = ''
+    authState.refreshToken = ''
+    return
   }
+
+  authState.user = session.user
+  authState.accessToken = session.accessToken
+  authState.refreshToken = session?.refreshToken || ''
 }
 
 function persistSession() {
   if (!authState.user || !authState.accessToken) {
-    sessionStorage.removeItem(STORAGE_KEY)
-    localStorage.removeItem(STORAGE_KEY)
+    clearAuthSession()
     return
   }
-  sessionStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      user: authState.user,
-      accessToken: authState.accessToken
-    })
-  )
-  localStorage.removeItem(STORAGE_KEY)
+
+  writeAuthSession({
+    user: authState.user,
+    accessToken: authState.accessToken,
+    refreshToken: authState.refreshToken
+  })
 }
 
 readStoredSession()
 
+let unsubscribeAuthSession = null
+
+function ensureAuthSessionSubscription() {
+  if (unsubscribeAuthSession) return
+  unsubscribeAuthSession = subscribeAuthSession((session) => {
+    applyStoredSession(session)
+  })
+}
+
 export function useAuth() {
+  ensureAuthSessionSubscription()
   const isLoggedIn = computed(() => Boolean(authState.user && authState.accessToken))
   const userName = computed(() => authState.user?.name || '')
   const userAccount = computed(() => authState.user?.account || '')
@@ -123,6 +140,7 @@ export function useAuth() {
           : await loginWithPassword(payload)
       authState.user = result.user
       authState.accessToken = result.accessToken
+      authState.refreshToken = result.refreshToken || ''
       persistSession()
       loginDialogOpen.value = false
       return true
@@ -173,6 +191,7 @@ export function useAuth() {
   function logout() {
     authState.user = null
     authState.accessToken = ''
+    authState.refreshToken = ''
     persistSession()
   }
 
@@ -249,6 +268,7 @@ export function useAuth() {
       })
       authState.user = null
       authState.accessToken = ''
+      authState.refreshToken = ''
       persistSession()
       avatarDialogOpen.value = false
       avatarSuccess.value = ''
@@ -296,6 +316,7 @@ export function useAuth() {
     saveProfile,
     uploadAvatarFile,
     deleteAccount,
+    refreshAuthSession,
     logout
   }
 }

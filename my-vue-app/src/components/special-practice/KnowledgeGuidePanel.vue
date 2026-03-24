@@ -2,6 +2,21 @@
 import { computed, watch } from 'vue'
 import { useMarkdownRuntime } from '../../composables/useMarkdownRuntime'
 import { getPointGuideMarkdown, getSubjectGuideMarkdown } from '../../data/questionBank/knowledgeGuides'
+import { getSpecialPracticeGroup, listQuestionTypeDefinitions } from '../../question-types/registry'
+
+const GUIDE_STAT_ICONS = {
+  stack: [
+    { tag: 'rect', attrs: { x: '5', y: '6', width: '10', height: '7', rx: '2' } },
+    { tag: 'rect', attrs: { x: '9', y: '11', width: '10', height: '7', rx: '2' } }
+  ],
+  choice: [
+    { tag: 'circle', attrs: { cx: '8', cy: '8', r: '1.8' } },
+    { tag: 'circle', attrs: { cx: '8', cy: '16', r: '1.8' } },
+    { tag: 'path', attrs: { d: 'M12 8h5' } },
+    { tag: 'path', attrs: { d: 'M12 16h5' } }
+  ],
+  note: [{ tag: 'path', attrs: { d: 'M8 5h8a2 2 0 0 1 2 2v10l-3-2-3 2-3-2-3 2V7a2 2 0 0 1 2-2Z' } }]
+}
 
 const props = defineProps({
   subjectName: {
@@ -112,15 +127,21 @@ ${pointList}
 
 const quickStats = computed(() => {
   const totalQuestions = props.relatedQuestions.length
-  const choiceCount = props.relatedQuestions.filter((question) => question.type === 'choice').length
-  const subjectiveCount = props.relatedQuestions.filter((question) => question.type === 'subjective').length
+  const typeCards = listQuestionTypeDefinitions().map((definition) => ({
+    label: definition.label,
+    value: props.relatedQuestions.filter(
+      (question) => getSpecialPracticeGroup(question.type) === definition.specialPracticeGroup
+    ).length,
+    icon: definition.guideStatIcon || 'stack'
+  }))
 
-  return [
-    { label: '关联题目', value: totalQuestions, icon: 'stack' },
-    { label: '选择题', value: choiceCount, icon: 'choice' },
-    { label: '主观题', value: subjectiveCount, icon: 'note' }
-  ]
+  return [{ label: '关联题目', value: totalQuestions, icon: 'stack' }, ...typeCards]
 })
+
+function resolveGuideStatIcon(icon) {
+  const key = String(icon || '').trim()
+  return GUIDE_STAT_ICONS[key] || GUIDE_STAT_ICONS.note
+}
 </script>
 
 <template>
@@ -143,18 +164,12 @@ const quickStats = computed(() => {
           <strong>{{ item.value }}</strong>
         </div>
         <span class="guide-stat-icon" aria-hidden="true">
-          <svg v-if="item.icon === 'stack'" viewBox="0 0 24 24">
-            <rect x="5" y="6" width="10" height="7" rx="2" />
-            <rect x="9" y="11" width="10" height="7" rx="2" />
-          </svg>
-          <svg v-else-if="item.icon === 'choice'" viewBox="0 0 24 24">
-            <circle cx="8" cy="8" r="1.8" />
-            <circle cx="8" cy="16" r="1.8" />
-            <path d="M12 8h5" />
-            <path d="M12 16h5" />
-          </svg>
-          <svg v-else viewBox="0 0 24 24">
-            <path d="M8 5h8a2 2 0 0 1 2 2v10l-3-2-3 2-3-2-3 2V7a2 2 0 0 1 2-2Z" />
+          <svg viewBox="0 0 24 24">
+            <template v-for="(shape, index) in resolveGuideStatIcon(item.icon)" :key="`${item.label}-${index}`">
+              <rect v-if="shape.tag === 'rect'" v-bind="shape.attrs" />
+              <circle v-else-if="shape.tag === 'circle'" v-bind="shape.attrs" />
+              <path v-else v-bind="shape.attrs" />
+            </template>
           </svg>
         </span>
       </article>

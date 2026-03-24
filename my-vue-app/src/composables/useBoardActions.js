@@ -2,6 +2,8 @@
  * useBoardActions
  * 题板交互动作编排（选题、作答、提交、解析、错题操作）。
  */
+import { questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
+
 export function useBoardActions({
   selectedTag,
   selectedQuestionUid,
@@ -101,13 +103,13 @@ export function useBoardActions({
   }
 
   function onSelectOption(optionKey) {
-    if (!selectedQuestion.value || selectedQuestion.value.type !== 'choice') return
+    if (!selectedQuestion.value || !questionUsesOptionSelection(selectedQuestion.value.type)) return
     if (!ensureLoggedIn()) return
     setChoiceFor(selectedQuestion.value, optionKey)
   }
 
   function updateSubjectiveDraft(draftText) {
-    if (!selectedQuestion.value || selectedQuestion.value.type !== 'subjective') return
+    if (!selectedQuestion.value || !questionUsesTextSubmission(selectedQuestion.value.type)) return
     if (!ensureLoggedIn()) return
     setSubjectiveDraftFor(selectedQuestion.value, draftText)
   }

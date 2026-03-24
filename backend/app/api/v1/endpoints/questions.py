@@ -1,17 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.api.error_mapping import to_http_exception
 from app.db.session import get_db
-from app.models import Question
+from app.services.question_query_service import get_question_detail, list_question_years, list_questions as list_questions_service
+from app.services.service_errors import ServiceError
 
 router = APIRouter()
 
 
 @router.get("/years")
-def list_question_years(db: Session = Depends(get_db)) -> dict:
-    years = db.scalars(select(Question.year).distinct().order_by(Question.year.desc())).all()
-    return {"years": years}
+def list_question_years_endpoint(db: Session = Depends(get_db)) -> dict:
+    return list_question_years(db)
 
 
 @router.get("")
@@ -22,44 +22,7 @@ def list_questions(
     limit: int = Query(default=200, ge=1, le=1000),
     db: Session = Depends(get_db),
 ) -> dict:
-    stmt = select(Question)
-
-    if year is not None:
-        stmt = stmt.where(Question.year == year)
-
-    if subject:
-        stmt = stmt.where(Question.subject == subject)
-
-    if keyword:
-        like_keyword = f"%{keyword.strip()}%"
-        stmt = stmt.where(Question.title.like(like_keyword) | Question.stem.like(like_keyword))
-
-    stmt = stmt.order_by(Question.year.desc(), Question.question_id.asc()).limit(limit)
-    items = db.scalars(stmt).all()
-
-    return {
-        "filters": {"year": year, "subject": subject, "keyword": keyword},
-        "total": len(items),
-        "items": [
-            {
-                "id": item.id,
-                "dbId": item.id,
-                "questionUid": item.question_uid,
-                "year": item.year,
-                "questionId": item.question_id,
-                "type": item.type,
-                "subject": item.subject,
-                "title": item.title,
-                "stem": item.stem,
-                "analysis": item.analysis,
-                "pointIds": item.point_ids,
-                "options": item.options,
-                "answer": item.answer,
-                "subQuestions": item.sub_questions,
-            }
-            for item in items
-        ],
-    }
+    return list_questions_service(db, year=year, subject=subject, keyword=keyword, limit=limit)
 
 
 @router.get("/{question_id}")
@@ -68,29 +31,7 @@ def get_question(
     year: int | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> dict:
-    stmt = select(Question).where(Question.question_id == question_id)
-    if year is not None:
-        stmt = stmt.where(Question.year == year)
-        item = db.scalar(stmt)
-    else:
-        item = db.scalar(stmt.order_by(Question.year.desc()))
-
-    if not item:
-        raise HTTPException(status_code=404, detail="题目不存在")
-
-    return {
-        "id": item.id,
-        "dbId": item.id,
-        "questionUid": item.question_uid,
-        "year": item.year,
-        "questionId": item.question_id,
-        "type": item.type,
-        "subject": item.subject,
-        "title": item.title,
-        "stem": item.stem,
-        "analysis": item.analysis,
-        "pointIds": item.point_ids,
-        "options": item.options,
-        "answer": item.answer,
-        "subQuestions": item.sub_questions,
-    }
+    try:
+        return get_question_detail(db, question_id=question_id, year=year)
+    except ServiceError as error:
+        raise to_http_exception(error) from error

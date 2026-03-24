@@ -3,13 +3,18 @@
  * QuestionDrawer
  * 题目详情抽屉，负责题干展示、作答、解析与题间导航。
  */
+import { computed } from 'vue'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { useQuestionDrawerNav } from '../composables/useQuestionDrawerNav'
 import { useQuestionDrawerState } from '../composables/useQuestionDrawerState'
-import AnswerFeedbackPanel from './question-drawer/AnswerFeedbackPanel.vue'
+import {
+  getQuestionPracticeComponent,
+  questionUsesOptionSelection,
+  questionUsesTextSubmission
+} from '../question-types/registry'
 import QuestionDrawerBottomBar from './question-drawer/QuestionDrawerBottomBar.vue'
+import QuestionDrawerChoicePanel from './question-drawer/QuestionDrawerChoicePanel.vue'
 import QuestionDrawerHeader from './question-drawer/QuestionDrawerHeader.vue'
-import QuestionOptionsPanel from './question-drawer/QuestionOptionsPanel.vue'
 import QuestionDrawerSubjectivePanel from './question-drawer/QuestionDrawerSubjectivePanel.vue'
 import QuestionComments from './QuestionComments.vue'
 
@@ -99,6 +104,11 @@ const emit = defineEmits([
   'require-login'
 ])
 
+const practicePanelComponentMap = {
+  QuestionDrawerChoicePanel,
+  QuestionDrawerSubjectivePanel
+}
+
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const {
   localCurrentKey,
@@ -119,7 +129,6 @@ const {
   isCorrect,
   explanationToggleText,
   explanationPanelId,
-  isSubjectiveQuestion,
   submitActionText,
   activeTab,
   canOpenDiscussion,
@@ -139,6 +148,59 @@ const {
   toggleExplanation,
   switchTab
 } = useQuestionDrawerState(props, emit, { ensureMarkdownRuntime })
+
+const practicePanelComponent = computed(() => {
+  return practicePanelComponentMap[getQuestionPracticeComponent(props.question?.type)] || QuestionDrawerChoicePanel
+})
+const practicePanelProps = computed(() => {
+  if (questionUsesOptionSelection(props.question?.type)) {
+    return {
+      options: props.question?.options || [],
+      selectedOption: selectedOption.value,
+      isSubmitted: isSubmitted.value,
+      correctAnswer: correctAnswer.value,
+      canSelect: props.isLoggedIn,
+      renderMarkdown,
+      isCorrect: isCorrect.value,
+      masteredToastVisible: masteredToastVisible.value
+    }
+  }
+
+  if (questionUsesTextSubmission(props.question?.type)) {
+    return {
+      subQuestions: props.question?.subQuestions || [],
+      isLoggedIn: props.isLoggedIn,
+      draftText: subjectiveDraftText.value,
+      draftHint: subjectiveDraftHint.value,
+      characterCount: subjectiveCharacterCount.value,
+      maxLength: SUBJECTIVE_MAX_LENGTH,
+      submissionSummary: subjectiveSubmissionSummary.value,
+      canResubmit: canResubmitSubjective.value,
+      submitDisabled: submitDisabled.value,
+      hasLatestAnswer: hasLatestSubjectiveAnswer.value,
+      latestAnswer: normalizedSubjectiveAnswer.value
+    }
+  }
+
+  return {}
+})
+
+const practicePanelListeners = computed(() => {
+  if (questionUsesOptionSelection(props.question?.type)) {
+    return {
+      select: chooseOption
+    }
+  }
+
+  if (questionUsesTextSubmission(props.question?.type)) {
+    return {
+      'update-draft': handleSubjectiveInput,
+      submit: handleSubmit
+    }
+  }
+
+  return {}
+})
 </script>
 
 <template>
@@ -191,42 +253,7 @@ const {
         >
           <div class="stem markdown-content" v-html="renderMarkdown(question.stem)"></div>
 
-          <template v-if="question.type === 'choice'">
-            <QuestionOptionsPanel
-              :options="question.options"
-              :selected-option="selectedOption"
-              :is-submitted="isSubmitted"
-              :correct-answer="correctAnswer"
-              :can-select="isLoggedIn"
-              :render-markdown="renderMarkdown"
-              @select="chooseOption"
-            />
-
-            <AnswerFeedbackPanel
-              :is-submitted="isSubmitted"
-              :is-correct="isCorrect"
-              :selected-option="selectedOption"
-              :correct-answer="correctAnswer"
-              :mastered-toast-visible="masteredToastVisible"
-            />
-          </template>
-          <template v-else>
-            <QuestionDrawerSubjectivePanel
-              :sub-questions="question.subQuestions"
-              :is-logged-in="isLoggedIn"
-              :draft-text="subjectiveDraftText"
-              :draft-hint="subjectiveDraftHint"
-              :character-count="subjectiveCharacterCount"
-              :max-length="SUBJECTIVE_MAX_LENGTH"
-              :submission-summary="subjectiveSubmissionSummary"
-              :can-resubmit="canResubmitSubjective"
-              :submit-disabled="submitDisabled"
-              :has-latest-answer="hasLatestSubjectiveAnswer"
-              :latest-answer="normalizedSubjectiveAnswer"
-              @update-draft="handleSubjectiveInput"
-              @submit="handleSubmit"
-            />
-          </template>
+          <component :is="practicePanelComponent" v-bind="practicePanelProps" v-on="practicePanelListeners" />
 
           <div v-if="isSubmitted" class="action-row">
             <button

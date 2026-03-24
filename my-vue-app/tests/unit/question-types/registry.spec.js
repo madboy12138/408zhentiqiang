@@ -1,0 +1,102 @@
+import {
+  buildPracticeSubmission,
+  buildResultCell,
+  buildReviewViewModel,
+  resolveQuestionAnswerStatus,
+  shouldAutoCollectWrong,
+  validatePracticeSubmission
+} from '../../../src/question-types/registry'
+
+describe('question type registry', () => {
+  it('drives choice questions through submission, status, wrong-book and result helpers', () => {
+    const question = {
+      id: 1,
+      questionUid: 'choice-1',
+      type: 'choice',
+      answer: 'B'
+    }
+
+    const wrongSubmission = buildPracticeSubmission(question, {
+      selectedOption: 'a'
+    })
+
+    expect(wrongSubmission).toEqual({
+      selectedOption: 'A',
+      subjectiveAnswer: '',
+      isCorrect: false
+    })
+    expect(validatePracticeSubmission(question, wrongSubmission)).toBe(true)
+    expect(resolveQuestionAnswerStatus(question, wrongSubmission)).toBe('wrong')
+    expect(shouldAutoCollectWrong(question, wrongSubmission)).toBe(true)
+    expect(
+      buildResultCell({
+        ...question,
+        selectedOption: 'A',
+        correctAnswer: 'B'
+      })
+    ).toMatchObject({
+      tone: 'wrong',
+      label: '错误',
+      section: 'objective'
+    })
+
+    const reviewModel = buildReviewViewModel({
+      ...question,
+      selectedOption: 'A',
+      correctAnswer: 'B'
+    })
+    expect(reviewModel.answerSummaryValue).toBe('A')
+    expect(reviewModel.headerChips).toEqual([
+      { key: 'correct-answer', text: '正确答案：B', tone: 'correct' }
+    ])
+  })
+
+  it('validates subjective questions and builds review sections from registry hooks', () => {
+    const question = {
+      id: 2,
+      questionUid: 'subjective-2',
+      type: 'subjective',
+      referenceAnswer: '标准解法',
+      subQuestions: [{ id: 1, stem: '说明关键步骤' }]
+    }
+
+    const emptySubmission = buildPracticeSubmission(question, {
+      subjectiveAnswer: '   '
+    })
+    expect(validatePracticeSubmission(question, emptySubmission)).toBe(false)
+    expect(resolveQuestionAnswerStatus(question, emptySubmission)).toBe('unanswered')
+    expect(shouldAutoCollectWrong(question, emptySubmission)).toBe(false)
+
+    const submission = buildPracticeSubmission(question, {
+      subjectiveAnswer: '  先分析，再求解  '
+    })
+    expect(submission).toEqual({
+      selectedOption: '',
+      subjectiveAnswer: '先分析，再求解',
+      isCorrect: null
+    })
+    expect(validatePracticeSubmission(question, submission)).toBe(true)
+    expect(resolveQuestionAnswerStatus(question, submission)).toBe('answered')
+    expect(
+      buildResultCell({
+        ...question,
+        subjectiveAnswer: '先分析，再求解'
+      })
+    ).toMatchObject({
+      tone: 'subjective',
+      label: '主观已作答',
+      section: 'subjective'
+    })
+
+    const reviewModel = buildReviewViewModel({
+      ...question,
+      subjectiveAnswer: '先分析，再求解'
+    })
+    expect(reviewModel.answerSummaryValue).toBe('已作答')
+    expect(reviewModel.contentSections.map((section) => section.key)).toEqual([
+      'sub-questions',
+      'subjective-answer',
+      'reference-answer'
+    ])
+  })
+})

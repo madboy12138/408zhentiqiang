@@ -1,0 +1,119 @@
+import {
+  normalizeExamAnswer,
+  normalizeExamResult,
+  normalizeExamReviewPayload,
+  normalizeExamSession,
+  normalizeExamYearlyStats
+} from '../normalizers/examNormalizer'
+import { normalizeQuestionList } from '../normalizers/questionNormalizer'
+import { requestJson } from '../services/apiClient'
+
+export async function createExamSession({ mode = 'year_full', year, durationMinutes = 180 }) {
+  try {
+    const payload = await requestJson('/api/v1/exams/sessions', {
+      method: 'POST',
+      auth: true,
+      data: { mode, year, durationMinutes },
+      defaultErrorMessage: '创建考试失败，请稍后重试'
+    })
+
+    return {
+      session: normalizeExamSession(payload?.session),
+      items: normalizeQuestionList(payload?.items)
+    }
+  } catch (error) {
+    const conflictSessionId = Number(error?.detail?.sessionId || error?.payload?.detail?.sessionId || 0)
+    if (error?.status === 409 && conflictSessionId > 0) {
+      error.sessionId = conflictSessionId
+    }
+    throw error
+  }
+}
+
+export async function fetchCurrentExamSession() {
+  const payload = await requestJson('/api/v1/exams/sessions/current', {
+    auth: true,
+    defaultErrorMessage: '获取当前考试失败，请稍后重试'
+  })
+
+  return normalizeExamSession(payload?.session)
+}
+
+export async function fetchExamSessionDetail(sessionId) {
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}`, {
+    auth: true,
+    defaultErrorMessage: '获取考试详情失败，请稍后重试'
+  })
+
+  return {
+    session: normalizeExamSession(payload?.session),
+    items: normalizeQuestionList(payload?.items),
+    answers: (Array.isArray(payload?.answers) ? payload.answers : []).map(normalizeExamAnswer),
+    serverNow: String(payload?.serverNow || '')
+  }
+}
+
+export async function saveExamAnswer(sessionId, questionUid, answerPayload) {
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/answers/${questionUid}`, {
+    method: 'PUT',
+    auth: true,
+    data: {
+      selectedOption: answerPayload?.selectedOption || '',
+      subjectiveAnswer: answerPayload?.subjectiveAnswer || '',
+      isMarked: Boolean(answerPayload?.isMarked)
+    },
+    defaultErrorMessage: '保存作答失败，请稍后重试'
+  })
+
+  return {
+    message: payload?.message || '',
+    savedAt: payload?.savedAt || '',
+    answer: normalizeExamAnswer(payload?.answer)
+  }
+}
+
+export async function submitExamSession(sessionId) {
+  return await requestJson(`/api/v1/exams/sessions/${sessionId}/submit`, {
+    method: 'POST',
+    auth: true,
+    defaultErrorMessage: '交卷失败，请稍后重试'
+  })
+}
+
+export async function fetchExamSessionResult(sessionId) {
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/result`, {
+    auth: true,
+    defaultErrorMessage: '获取考试结果失败，请稍后重试'
+  })
+
+  return normalizeExamResult(payload)
+}
+
+export async function fetchExamHistory() {
+  const payload = await requestJson('/api/v1/exams/history', {
+    auth: true,
+    defaultErrorMessage: '获取考试记录失败，请稍后重试'
+  })
+
+  return (Array.isArray(payload?.items) ? payload.items : []).map(normalizeExamSession)
+}
+
+export async function fetchExamYearlyStats() {
+  const payload = await requestJson('/api/v1/exams/stats/yearly', {
+    auth: true,
+    defaultErrorMessage: '获取考试统计失败，请稍后重试'
+  })
+
+  return normalizeExamYearlyStats(payload)
+}
+
+export async function fetchExamSessionReview(sessionId, scope = 'reviewable') {
+  const reviewScope = String(scope || 'reviewable')
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/review`, {
+    auth: true,
+    query: { scope: reviewScope },
+    defaultErrorMessage: '获取考试复盘失败，请稍后重试'
+  })
+
+  return normalizeExamReviewPayload(payload)
+}

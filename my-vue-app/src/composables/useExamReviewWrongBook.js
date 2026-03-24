@@ -1,91 +1,66 @@
-import { ref } from 'vue'
-import { addWrongBookItem, fetchWrongBook, removeWrongBookItem } from '../services/wrongBookApi'
+import { computed, ref } from 'vue'
 
-export function useExamReviewWrongBook({ onUpdated } = {}) {
+export function useExamReviewWrongBook({ wrongBookStore, onUpdated } = {}) {
+  const store = wrongBookStore
   const actionErrorText = ref('')
-  const savingWrongBookByUid = ref({})
-  const wrongBookByUid = ref({})
+
+  const wrongBookByUid = computed(() => {
+    return Object.entries(store.itemsByKey).reduce((map, [key, meta]) => {
+      if (meta?.collected && key) {
+        map[key] = true
+      }
+      return map
+    }, {})
+  })
 
   function clearActionError() {
     actionErrorText.value = ''
   }
 
   function isSavingWrongBook(questionUid) {
-    return Boolean(savingWrongBookByUid.value[questionUid])
+    return Boolean(store.savingByKey[String(questionUid || '')])
   }
 
   function isInWrongBook(questionUid) {
-    return Boolean(questionUid && wrongBookByUid.value[questionUid])
+    return Boolean(questionUid && wrongBookByUid.value[String(questionUid)])
   }
 
   function wrongBookButtonLabel(item) {
-    if (!item?.questionUid) return '加入错题本'
-    if (isSavingWrongBook(item.questionUid)) {
-      return isInWrongBook(item.questionUid) ? '正在移出错题本...' : '正在加入错题本...'
+    const questionUid = item?.questionUid || ''
+    if (!questionUid) return '加入错题本'
+    if (isSavingWrongBook(questionUid)) {
+      return isInWrongBook(questionUid) ? '正在移出错题本...' : '正在加入错题本...'
     }
-    return isInWrongBook(item.questionUid) ? '已加入错题本' : '加入错题本'
+    return isInWrongBook(questionUid) ? '已加入错题本' : '加入错题本'
   }
 
   async function syncWrongBookState() {
     try {
-      const items = await fetchWrongBook()
-      wrongBookByUid.value = items.reduce((map, item) => {
-        if (item?.questionUid) map[item.questionUid] = true
-        return map
-      }, {})
+      await store.sync({ preserveOnError: true })
     } catch {
-      wrongBookByUid.value = wrongBookByUid.value || {}
+      // Keep current state if sync fails.
     }
   }
 
   async function addSingleToWrongBook(item) {
     if (!item?.questionUid || isSavingWrongBook(item.questionUid)) return
 
-    const wasInWrongBook = isInWrongBook(item.questionUid)
-    savingWrongBookByUid.value = {
-      ...savingWrongBookByUid.value,
-      [item.questionUid]: true
-    }
     actionErrorText.value = ''
+    const wasInWrongBook = isInWrongBook(item.questionUid)
+    const result = await (wasInWrongBook ? store.remove(item) : store.add(item, { count: 1 }))
 
-    try {
-      if (wasInWrongBook) {
-        await removeWrongBookItem({
-          year: item.year,
-          questionId: item.questionId,
-          questionUid: item.questionUid
-        })
-        const nextWrongBookByUid = { ...wrongBookByUid.value }
-        delete nextWrongBookByUid[item.questionUid]
-        wrongBookByUid.value = nextWrongBookByUid
-      } else {
-        await addWrongBookItem({
-          year: item.year,
-          questionId: item.questionId,
-          questionUid: item.questionUid,
-          count: 1
-        })
-        wrongBookByUid.value = {
-          ...wrongBookByUid.value,
-          [item.questionUid]: true
-        }
-      }
+    if (result?.ok === false) {
+      actionErrorText.value = result?.error?.message || (wasInWrongBook ? '取消加入错题本失败，请稍后重试' : '加入错题本失败，请稍后重试')
+      return
+    }
 
-      if (typeof onUpdated === 'function') {
-        onUpdated({
-          action: wasInWrongBook ? 'removed' : 'added',
-          questionUid: item.questionUid,
-          year: item.year,
-          questionId: item.questionId
-        })
-      }
-    } catch (error) {
-      actionErrorText.value = error?.message || (wasInWrongBook ? '取消加入错题本失败，请稍后重试' : '加入错题本失败，请稍后重试')
-    } finally {
-      savingWrongBookByUid.value = {
-        ...savingWrongBookByUid.value,
-        [item.questionUid]: false
-      }
+    if (typeof onUpdated === 'function') {
+      onUpdated({
+        action: wasInWrongBook ? 'removed' : 'added',
+        questionUid: item.questionUid,
+        year: item.year,
+        questionId: item.questionId
+      })
     }
   }
 
