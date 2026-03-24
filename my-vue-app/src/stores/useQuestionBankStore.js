@@ -1,9 +1,13 @@
 import { reactive, ref } from 'vue'
 import { fetchQuestionYears, fetchQuestionsByYear } from '../repositories/questionRepository'
 
+// 题库 store 负责年份目录和按年份缓存的题目列表。
+// 它把并发请求去重、失败重试和强制刷新都收口到一起，避免视图层重复写这些控制逻辑。
+
 let questionBankStore
 
 function normalizeAffectedYears(yearsInput) {
+  // 统一清洗成合法年份数组，供批量刷新和同步入口复用。
   const sourceYears = Array.isArray(yearsInput) ? yearsInput : [yearsInput]
   return [...new Set(sourceYears.map((item) => Number(item)).filter((item) => Number.isFinite(item) && item > 0))]
 }
@@ -27,6 +31,7 @@ function createQuestionBankStore() {
   function scheduleRetry(year) {
     if (retryTimerByYear[year]) return
 
+    // 失败后延迟重试，既避免瞬时错误把界面锁死，也避免立刻无限重试打爆接口。
     retryTimerByYear[year] = setTimeout(() => {
       retryTimerByYear[year] = null
       ensureYear(year, { force: true })
@@ -38,6 +43,7 @@ function createQuestionBankStore() {
     errorText.value = ''
 
     try {
+      // 年份目录是题库工作区的入口数据；如果当前选中年份已失效，这里顺手纠正。
       const remoteYears = await fetchQuestionYears()
       years.value = remoteYears
 
@@ -63,6 +69,8 @@ function createQuestionBankStore() {
     if (!Number.isFinite(normalizedYear) || normalizedYear <= 0) return []
 
     if (requestStateByYear[normalizedYear] === 'loading') {
+      // 正在加载时不重复起请求；若调用方要求强刷，先记一个补发标记，
+      // 等当前请求结束后再发起下一轮。
       if (force) {
         pendingForceReloadByYear[normalizedYear] = true
       }
@@ -93,6 +101,7 @@ function createQuestionBankStore() {
       }
       requestStateByYear[normalizedYear] = 'failed'
       requestErrorByYear[normalizedYear] = error?.message || '获取题库失败，请稍后重试'
+      // 失败后保留空数组占位，避免下游读取时在 undefined 和 [] 之间来回判空。
       scheduleRetry(normalizedYear)
       throw error
     } finally {
@@ -111,6 +120,7 @@ function createQuestionBankStore() {
   function refreshAffectedYears(yearsInput = []) {
     const affectedYears = normalizeAffectedYears(yearsInput)
     if (!affectedYears.length) return Promise.resolve([])
+    // 批量刷新用于题库管理端或同步场景，只关心尽力刷新，不要求任一年失败就整体 reject。
     return Promise.allSettled(affectedYears.map((year) => ensureYear(year, { force: true })))
   }
 

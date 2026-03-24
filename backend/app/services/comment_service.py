@@ -1,3 +1,9 @@
+"""题目评论服务。
+
+评论线程允许以 `question_uid` 为主键挂接到题目，也兼容旧的 `question_id`
+线程键。这里负责评论树读取、创建、点赞和删除时的约束校验。
+"""
+
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -8,6 +14,7 @@ from app.services.service_errors import AuthorizationError, NotFoundError, Valid
 
 
 def normalize_comment_thread_key(question_uid: str | None = None, question_id: str | int | None = None) -> str:
+    """归一化评论线程主键，优先使用 question_uid，旧链路再回退到 questionId。"""
     normalized_uid = str(question_uid or "").strip()
     if normalized_uid:
         return normalized_uid
@@ -64,6 +71,7 @@ def list_comments(
     parent_map = {comment.id: comment for comment in parents}
     replies_by_parent: dict[int, list[Comment]] = {comment.id: [] for comment in parents}
 
+    # 查询结果是平铺的评论列表，这里再按父子关系重组为前端直接可消费的线程树。
     for comment in all_comments:
         if comment.parent_id is None:
             continue
@@ -116,6 +124,7 @@ def create_comment(
         raise ValidationError("评论内容过长")
 
     if parent_id is not None:
+        # 当前只允许“回复主评论”，不支持继续回复回复，避免线程层级无限加深。
         parent_stmt = select(Comment).where(Comment.id == parent_id)
         if question:
             parent_stmt = parent_stmt.where(Comment.question_uid == question.question_uid)
@@ -173,6 +182,7 @@ def toggle_like(db: Session, *, user: User, comment_id: int) -> dict:
         comment.likes_count = max(0, int(comment.likes_count or 0) - 1)
         is_liked = False
     else:
+        # 点赞关系和 likes_count 在同一个事务里翻转，保证接口返回值和数据库计数一致。
         db.add(CommentLike(comment_id=comment_id, user_id=user.id))
         comment.likes_count = int(comment.likes_count or 0) + 1
         is_liked = True
@@ -194,6 +204,7 @@ def delete_comment(db: Session, *, user: User, comment_id: int) -> dict:
         raise AuthorizationError("只能删除自己的评论")
 
     if comment.parent_id is None:
+        # 删除主评论时顺带级联清掉其所有回复及对应点赞，避免留下悬空互动记录。
         reply_ids = db.scalars(select(Comment.id).where(Comment.parent_id == comment.id)).all()
         if reply_ids:
             db.execute(delete(CommentLike).where(CommentLike.comment_id.in_(reply_ids)))

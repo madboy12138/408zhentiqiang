@@ -11,6 +11,9 @@ import {
 import { readPracticeDrafts, writePracticeDrafts } from '../adapters/practiceDraftStorage'
 import { getQuestionKey } from '../utils/questionIdentity'
 
+// 学习端作答状态的单一真相源。这里同时维护本地草稿、已提交结果、
+// 解析展开状态以及服务端回放后的提交元数据，避免不同工作区各管一份。
+
 let practiceStore
 
 function createPracticeStore() {
@@ -33,6 +36,8 @@ function createPracticeStore() {
   }
 
   function clearRemotePracticeState() {
+    // 这里只清理由服务端或提交结果派生出的状态，不动本地草稿，
+    // 这样登录切换或重新同步时不会误伤仍在编辑中的主观题内容。
     clearReactiveMap(questionStatus)
     clearReactiveMap(choiceAnswers)
     clearReactiveMap(submittedMap)
@@ -60,6 +65,8 @@ function createPracticeStore() {
   }
 
   function applySubmissionRecord(item, fallbackYear = null) {
+    // 把接口返回的提交记录统一收敛成前端按题缓存结构，
+    // 让题板、抽屉和统计读取的都是同一套派生状态。
     const key = resolveKey(item, fallbackYear)
     if (!key) return
 
@@ -104,6 +111,8 @@ function createPracticeStore() {
   async function syncFromServer(options = {}) {
     const { year } = options
     try {
+      // 同步时只重建“已提交/已判定”的远端状态，本地草稿继续保留，
+      // 这样用户正在写的主观题不会被登录回放覆盖。
       const submissionItems = await fetchAnswerSubmissions(year ? { year } : {})
       clearRemotePracticeState()
       submissionItems.forEach((item) => {
@@ -186,6 +195,8 @@ function createPracticeStore() {
       onMarkWrong?.(question)
     }
 
+    // 先在本地立即更新结果态和解析展开，保证提交流程的即时反馈；
+    // 若用户已登录，再把同一份结果异步回写到服务端。
     questionStatus[key] = resolveQuestionAnswerStatus(question, {
       ...submission,
       isCorrect: submission.isCorrect
@@ -199,12 +210,15 @@ function createPracticeStore() {
     }
 
     if (usesTextSubmission) {
+      // 主观题提交后，草稿职责结束，后续展示改为“已提交答案”视角。
       subjectiveAnswerMap[key] = submission.subjectiveAnswer
       delete subjectiveDraftMap[key]
       persistSubjectiveDrafts()
     }
 
     if (options?.isLoggedIn) {
+      // 学习端提交接口走后台异步回放；这里不阻塞当前交互，
+      // 成功后再用服务端记录覆盖本地元数据，失败则等待下次同步修正。
       submitAnswerRecord({
         year: Number(question.year || fallbackYear),
         questionId: question.id,

@@ -1,3 +1,9 @@
+"""学习端作答与题目标记服务。
+
+这里统一处理标签写入、提交记录回放以及单题作答入库，保证学习端围绕
+`question_uid` 建立稳定身份，而不是继续依赖易变的年份/题号组合。
+"""
+
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, func, select
@@ -13,6 +19,7 @@ ALLOWED_TAGS = {"未做", "熟练", "模糊", "不会"}
 
 
 def build_question_identity_key(*, question_uid: str | None, year: int, question_id: int) -> str:
+    """优先使用 question_uid 聚合题目身份，旧数据再回退到 year-question_id。"""
     normalized_uid = str(question_uid or "").strip()
     if normalized_uid:
         return normalized_uid
@@ -45,6 +52,7 @@ def upsert_question_tag(
     if not question:
         raise NotFoundError("题目不存在")
 
+    # “未做”在标签语义上等同于清空用户标记，而不是保存一条显式记录。
     if normalized_tag == "未做":
         db.execute(
             delete(UserQuestionTag).where(
@@ -105,6 +113,8 @@ def list_answer_submissions(db: Session, *, user: User, year: int | None = None)
     latest_by_key: dict[str, UserAnswerSubmission] = {}
     attempt_counts: dict[str, int] = {}
     for item in submissions:
+        # 同一题可能提交多次：列表里保留最新一条，但尝试次数仍要完整累计，
+        # 供前端展示“第几次作答”等元信息。
         key = build_question_identity_key(question_uid=item.question_uid, year=item.year, question_id=item.question_id)
         attempt_counts[key] = attempt_counts.get(key, 0) + 1
         if key not in latest_by_key:
@@ -131,6 +141,7 @@ def submit_answer(
     selected_option: str | None,
     subjective_answer: str | None,
 ) -> dict:
+    """校验题型约束后写入一条新的作答记录。"""
     question = find_question_by_identity(db, question_uid=question_uid, year=year, question_id=question_id)
     if not question:
         raise NotFoundError("题目不存在")
@@ -140,6 +151,8 @@ def submit_answer(
     is_correct: bool | None = None
 
     if question.type == "choice":
+        # 选择题必须提交合法选项，且文本答案字段会被强制清空，
+        # 防止前端混传历史草稿时污染客观题记录。
         option_keys = {
             str(item.get("key") or "").strip()
             for item in question.options
@@ -152,6 +165,7 @@ def submit_answer(
         normalized_subjective_answer = ""
         is_correct = normalized_selected_option == str(question.answer or "").strip()
     else:
+        # 主观题不做自动判分，只保留文本答案并限制长度。
         normalized_selected_option = ""
         if len(normalized_subjective_answer) > 5000:
             raise ValidationError("主观题作答内容过长")
@@ -171,6 +185,8 @@ def submit_answer(
     db.commit()
     db.refresh(submission)
 
+    # 次数统计单独查询，保证返回给前端的是这道题的累计作答次数，
+    # 而不是仅凭当前请求在内存里估算。
     attempt_count = db.scalar(
         select(func.count())
         .select_from(UserAnswerSubmission)

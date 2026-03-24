@@ -1,3 +1,9 @@
+"""SQLite 专用的 schema 兼容处理工具。
+
+这个项目的本地 SQLite 数据库会原地演进。遇到无法安全用 `ALTER TABLE`
+表达的变更时，这些辅助函数会重建表、清理或合并旧数据，再补回索引。
+"""
+
 from sqlalchemy import text
 
 
@@ -31,6 +37,8 @@ def sqlite_has_unique_index(connection, table_name: str, columns: tuple[str, ...
 
 
 def sqlite_rebuild_user_question_tags_table(connection) -> None:
+    # SQLite 不能直接替换唯一约束，所以这里通过重建表切到
+    # `question_uid` 唯一模型，并为每个用户题目组合只保留最新一条记录。
     has_uid_unique = sqlite_has_unique_index(connection, "user_question_tags", ("user_id", "question_uid"))
     has_legacy_unique = sqlite_has_unique_index(connection, "user_question_tags", ("user_id", "year", "question_id"))
     if has_uid_unique and not has_legacy_unique:
@@ -61,6 +69,8 @@ def sqlite_rebuild_user_question_tags_table(connection) -> None:
     deduped_rows: list[dict] = []
     seen_keys: set[tuple[int, str]] = set()
     for row in rows:
+        # 上面已经按最新优先排序，因此这里第一次保留下来的记录
+        # 就是旧重复数据合并后的权威版本。
         normalized_uid = str(row["question_uid"] or "").strip()
         if not normalized_uid:
             normalized_uid = question_uid_by_legacy.get((int(row["year"]), int(row["question_id"])), "")
@@ -129,6 +139,8 @@ def sqlite_rebuild_user_question_tags_table(connection) -> None:
 
 
 def sqlite_rebuild_wrong_book_items_table(connection) -> None:
+    # 错题本历史数据里可能存在重复行，重建表可以把它们安全合并到
+    # 新的 `user_id + question_uid` 唯一模型下。
     has_uid_unique = sqlite_has_unique_index(connection, "wrong_book_items", ("user_id", "question_uid"))
     has_legacy_unique = sqlite_has_unique_index(connection, "wrong_book_items", ("user_id", "year", "question_id"))
     if has_uid_unique and not has_legacy_unique:
@@ -181,6 +193,8 @@ def sqlite_rebuild_wrong_book_items_table(connection) -> None:
             }
             continue
 
+        # 合并时保留更大的触发次数和更有价值的时间戳，
+        # 尽量完整继承用户已有的错题历史。
         existing["count"] = max(int(existing["count"] or 1), int(row["count"] or 1))
         if row["last_triggered_at"] and (not existing["last_triggered_at"] or row["last_triggered_at"] > existing["last_triggered_at"]):
             existing["last_triggered_at"] = row["last_triggered_at"]
@@ -278,7 +292,8 @@ def prepare_sqlite_schema(connection) -> None:
         "ALTER TABLE comments ADD COLUMN question_uid VARCHAR(64) NOT NULL DEFAULT ''",
     )
 
-    # Historical local runs may have left orphaned rows before foreign keys were enabled.
+    # 历史本地运行中，外键约束未完全生效时可能写入过孤儿数据，
+    # 因此先清理脏数据，再进入后续索引和重建步骤。
     connection.execute(text("DELETE FROM user_answer_submissions WHERE user_id NOT IN (SELECT id FROM users)"))
     connection.execute(text("DELETE FROM user_question_tags WHERE user_id NOT IN (SELECT id FROM users)"))
     connection.execute(text("DELETE FROM wrong_book_items WHERE user_id NOT IN (SELECT id FROM users)"))
@@ -289,6 +304,7 @@ def prepare_sqlite_schema(connection) -> None:
 
 
 def finalize_sqlite_schema(connection) -> None:
+    # 先确保新增列和孤儿数据清理都完成，再重建表并补回当前代码依赖的索引。
     sqlite_rebuild_user_question_tags_table(connection)
     sqlite_rebuild_wrong_book_items_table(connection)
     connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_questions_question_uid ON questions(question_uid)"))

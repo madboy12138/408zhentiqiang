@@ -1,3 +1,9 @@
+"""整卷模考年度统计服务。
+
+这里把已结束考试聚合成首页可直接消费的统计 payload，包括整体概览、
+按年份分桶的数据，以及最近几场考试的趋势序列。
+"""
+
 from collections import defaultdict
 from datetime import UTC, datetime
 
@@ -11,6 +17,7 @@ FINISHED_SESSION_STATUSES = ("submitted", "expired")
 
 
 def calculate_accuracy(score: int, total: int) -> float:
+    """把分数转换为百分比正确率，统一保留 1 位小数。"""
     if not total:
         return 0.0
     return round((score / total) * 100, 1)
@@ -25,6 +32,7 @@ def normalize_utc(value: datetime | None) -> datetime | None:
 
 
 def calculate_used_minutes(started_at: datetime | None, submitted_at: datetime | None, fallback_minutes: int = 0) -> int:
+    # 统一按“向上取整到分钟”计算耗时，避免 1 分钟内提交出现 0 分钟的展示。
     started = normalize_utc(started_at)
     ended = normalize_utc(submitted_at)
     if not started or not ended:
@@ -38,6 +46,8 @@ def calculate_used_minutes(started_at: datetime | None, submitted_at: datetime |
 
 
 def calculate_recent_delta(values: list[float]) -> float:
+    # 数据足够时比较“最近一段均值”和“前一段均值”，不足时退化为最近两次差值，
+    # 让趋势既能平滑，又能在样本很少时给出直观反馈。
     if len(values) >= 4:
         midpoint = min(3, len(values) // 2)
         recent = values[:midpoint]
@@ -69,6 +79,8 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
 
     metrics: dict[int, dict] = {}
     for session in sessions:
+        # 主观题覆盖度按“题目集合交集”来算，而不是按答案行数计数，
+        # 避免同一题重复保存把已答数量重复累计。
         total_subjective = len(subjective_question_uids.get(session.id, set()))
         answered_subjective = len(subjective_question_uids.get(session.id, set()) & answered_subjective_uids.get(session.id, set()))
         used_minutes = calculate_used_minutes(
@@ -87,6 +99,7 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
 
 
 def build_empty_exam_stats_payload() -> dict:
+    """返回前端约定好的空统计骨架，避免新用户场景下额外判空。"""
     return {
         "overall": {
             "endedSessionCount": 0,
@@ -123,6 +136,7 @@ def build_exam_stats_payload(db: Session, user_id: int) -> dict:
     if not sessions:
         return build_empty_exam_stats_payload()
 
+    # sessions 已按提交时间倒序排列，后续 latest、trend 和每年 latest 都基于这份顺序。
     metric_map = build_session_metric_map(db, sessions)
     submitted_count = sum(1 for session in sessions if session.status == "submitted")
     expired_count = sum(1 for session in sessions if session.status == "expired")
@@ -152,6 +166,8 @@ def build_exam_stats_payload(db: Session, user_id: int) -> dict:
     for year in sorted(year_buckets.keys(), reverse=True):
         year_sessions = year_buckets[year]
         latest_year_session = year_sessions[0]
+        # 每个年份同时保留“最近一场”和“最佳一场”两个视角，
+        # 前者用于首页当前状态，后者用于展示历史上限。
         best_year_session = max(
             year_sessions,
             key=lambda session: (

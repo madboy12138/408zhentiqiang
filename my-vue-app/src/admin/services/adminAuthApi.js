@@ -23,6 +23,7 @@ async function request(path, { method = 'GET', payload, accessToken } = {}) {
   }
 
   if (!response.ok) {
+    // 壳层依赖 status 区分鉴权过期与普通失败，这里统一包装错误对象。
     const error = new Error(data?.detail || data?.message || '管理台登录失败，请稍后重试')
     error.status = response.status
     throw error
@@ -37,6 +38,7 @@ export async function loginAdmin({ account, password }) {
     payload: { account, password }
   })
 
+  // 登录成功后必须同时拿到令牌与管理员资料，避免外层拼装不完整会话。
   if (!payload?.accessToken || !payload?.user) {
     throw new Error('管理员登录响应格式异常')
   }

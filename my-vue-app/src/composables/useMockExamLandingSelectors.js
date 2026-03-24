@@ -10,6 +10,9 @@ import {
   trendTone
 } from '../utils/mockExamLandingFormatters'
 
+// 统一封装模考首页的展示推导规则。视图层保持声明式，
+// 标签文案、推荐逻辑和兜底状态都在这里由原始数据派生出来。
+
 export function useMockExamLandingSelectors({
   years,
   selectedYear,
@@ -39,6 +42,8 @@ export function useMockExamLandingSelectors({
   const historyRows = computed(() => (unref(historyItems) || []).slice(0, 8))
 
   function progressPercentForYear(year, stats) {
+    // 即使某一年还没有历史记录，也保留一个最小进度环，
+    // 避免左侧年份导航在首场考试前显得完全塌掉。
     const attempts = Number(stats?.attemptCount || 0)
     const session = unref(currentSession)
     const isCurrentYearActive = session?.id && Number(session.year) === Number(year)
@@ -131,6 +136,8 @@ export function useMockExamLandingSelectors({
     const session = unref(currentSession)
     const currentSelectedYear = Number(unref(selectedYear) || 0)
 
+    // 推荐顺序固定为：先完成未结束考试，再补最弱年份，再建立未做年份基线，
+    // 最后才回到当前手动选中的主线年份。
     if (session?.id) {
       return {
         title: `优先完成 ${session.year} 年这场考试`,
@@ -180,6 +187,8 @@ export function useMockExamLandingSelectors({
     historyRows.value.filter((item) => Number(item.year) !== Number(unref(selectedYear)))
   )
 
+  // 跨年份历史是当前年份之外的辅助信息，所以优先展示“其他年份”的记录，
+  // 不够时才回退到最近记录列表。
   const crossYearHistoryRows = computed(() =>
     (recentOtherHistoryRows.value.length ? recentOtherHistoryRows.value : historyRows.value).slice(0, 8)
   )

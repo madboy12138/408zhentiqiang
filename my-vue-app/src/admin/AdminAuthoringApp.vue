@@ -16,6 +16,7 @@ const props = defineProps({
 
 const emit = defineEmits(['logout', 'auth-expired'])
 
+// 录题页本身只负责拼装工作区状态与展示组件，具体业务规则都下沉到 composable。
 const {
   MAX_CHOICE_OPTIONS,
   form,

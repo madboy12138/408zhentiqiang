@@ -29,6 +29,7 @@ const {
 const questionMode = ref('review')
 const specialDrawerEntries = ref([])
 
+// 练习工作区通过 bridge 把页面上下文压成统一接口，避免视图直接耦合 store 内部结构。
 const practiceBridge = useAppShellPracticeBridge({
   selectedYear,
   isLoggedIn: auth.isLoggedIn
@@ -114,6 +115,7 @@ watch(
   () => auth.isLoggedIn.value,
   (loggedIn) => {
     if (loggedIn) {
+      // 登录后立即回放服务端状态，这样题板状态、抽屉作答和错题收录能一次对齐。
       practiceBridge.syncQuestionStatusFromServer()
       wrongBookBridge.syncWrongCollectionFromServer({ preserveOnError: true })
       return
@@ -127,6 +129,7 @@ watch(
 )
 
 function syncSpecialDrawerEntries(entries) {
+  // 专项训练会根据过滤条件动态生成抽屉导航列表，这里只做一次轻量归一。
   specialDrawerEntries.value = Array.isArray(entries) ? entries : []
 }
 

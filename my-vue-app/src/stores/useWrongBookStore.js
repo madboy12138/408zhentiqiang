@@ -6,6 +6,9 @@ import {
 } from '../repositories/wrongBookRepository'
 import { getQuestionIdentity, getQuestionKey } from '../utils/questionIdentity'
 
+// 错题本 store 维护的是“题目是否已收藏”及其附带元数据。
+// 这里统一处理本地乐观更新、接口回滚和时间/次数展示，避免组件层重复拼装。
+
 let wrongBookStore
 
 function createWrongBookStore() {
@@ -34,6 +37,7 @@ function createWrongBookStore() {
   }
 
   function ensureMetaByKey(key) {
+    // 所有入口先补齐默认元数据，后续 add/remove/toggle 就能按统一结构操作。
     if (!itemsByKey[key]) {
       itemsByKey[key] = {
         collected: false,
@@ -68,6 +72,7 @@ function createWrongBookStore() {
     errorText.value = ''
 
     try {
+      // 同步时以服务端快照为准，重建整份错题本映射，避免本地残留脏状态。
       const items = await fetchWrongBook()
       reset()
 
@@ -97,6 +102,7 @@ function createWrongBookStore() {
     const key = getQuestionKey(input, fallbackYear)
     if (!key) return { ok: false, action: 'noop' }
 
+    // 先做乐观更新，让题板上的收藏反馈立即生效；接口失败时再回滚快照。
     const snapshot = itemsByKey[key] ? { ...itemsByKey[key] } : null
     const meta = ensureMetaByKey(key)
     const nextCount = Math.max(1, Number(count ?? meta.count + 1) || 1)
@@ -137,6 +143,7 @@ function createWrongBookStore() {
     const key = getQuestionKey(input, fallbackYear)
     if (!key) return { ok: false, action: 'noop' }
 
+    // 移除同样走乐观更新，先从本地列表里摘掉，失败再恢复原状态。
     const snapshot = itemsByKey[key] ? { ...itemsByKey[key] } : null
     delete itemsByKey[key]
     savingByKey[key] = true

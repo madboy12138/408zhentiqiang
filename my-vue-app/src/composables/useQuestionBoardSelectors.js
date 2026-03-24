@@ -2,6 +2,9 @@ import { computed } from 'vue'
 import { questionUsesOptionSelection } from '../question-types/registry'
 import { buildQuestionNavEntry, getQuestionKey } from '../utils/questionIdentity'
 
+// 题板页面的纯派生选择器。这里不直接发请求，只负责把题库缓存、
+// 作答状态和错题本元数据组合成视图层可直接消费的结构。
+
 export function useQuestionBoardSelectors({
   years,
   selectedQuestionUid,
@@ -22,6 +25,8 @@ export function useQuestionBoardSelectors({
   })
 
   const allQuestions = computed(() => {
+    // 先把按年份缓存的题目摊平成统一列表，并为每题补齐稳定 key，
+    // 这样后续跨年份查找、抽屉导航和错题映射都能共用同一身份。
     return yearList.value.flatMap((year) => {
       const list = typeof getQuestionsForYear === 'function' ? getQuestionsForYear(year) : []
       return list.map((question) => ({
@@ -35,6 +40,8 @@ export function useQuestionBoardSelectors({
   const selectedQuestion = computed(() => {
     if (!selectedQuestionUid?.value) return null
 
+    // 优先按稳定 key 命中；如果当前还携带年份上下文，则继续按年份缩小范围，
+    // 避免同一题号跨年份场景下误选到别的题。
     return (
       allQuestions.value.find((question) => {
         const sameUid = getQuestionKey(question) === selectedQuestionUid.value
@@ -48,6 +55,8 @@ export function useQuestionBoardSelectors({
   })
 
   const allQuestionsWithState = computed(() => {
+    // 这里把题目基础数据和作答/错题状态整合到一起，供题板列表直接渲染，
+    // 这样组件层不需要自己再拼状态。
     return allQuestions.value.map((question) => {
       const key = questionKey(question)
       const selectedAnswer = questionUsesOptionSelection(question.type) ? choiceAnswers[key] || null : null
@@ -76,6 +85,8 @@ export function useQuestionBoardSelectors({
   const wrongCollectedQuestions = computed(() => {
     const list = []
 
+    // 错题本元数据以 key 为主索引，这里把它反查回题目实体，
+    // 生成错题工作区和抽屉复用的题目列表。
     Object.entries(wrongCollection || {}).forEach(([key, meta]) => {
       if (!meta?.collected) return
 
@@ -102,6 +113,7 @@ export function useQuestionBoardSelectors({
       const questions = wrongCollectedQuestions.value
         .filter((question) => question.subject === subject.key)
         .sort((left, right) => {
+          // 错题本分组内优先按最近触发时间排序，同时间再按题号稳定兜底。
           const timeDiff = (right.wrongLastTriggeredAt || 0) - (left.wrongLastTriggeredAt || 0)
           if (timeDiff !== 0) return timeDiff
           return left.id - right.id
@@ -121,6 +133,8 @@ export function useQuestionBoardSelectors({
   })
 
   const drawerIdList = computed(() =>
+    // 抽屉导航只关心题目身份，不需要整道题的完整结构，
+    // 因此在这里提前压缩为导航 entry。
     wrongGroupedBySubject.value.flatMap((group) => group.questions.map((question) => buildQuestionNavEntry(question)))
   )
 

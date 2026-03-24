@@ -1,4 +1,6 @@
 <script setup>
+// 录题编辑面板只负责承载表单输入与按钮操作，
+// 真正的校验、预览和发布逻辑都由上层工作区 composable 提供。
 const props = defineProps({
   form: {
     type: Object,

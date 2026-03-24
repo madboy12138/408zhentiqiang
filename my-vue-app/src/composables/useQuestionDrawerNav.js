@@ -9,6 +9,7 @@ export function useQuestionDrawerNav(props, emit) {
   const localCurrentKey = ref('')
 
   function normalizeEntry(entry) {
+    // 导航列表里的 entry 可能来自不同工作区，这里统一归一化成同一种身份结构。
     const normalized = buildQuestionNavEntry(entry, props.currentYear)
     return {
       questionUid: normalized.questionUid,
@@ -23,6 +24,7 @@ export function useQuestionDrawerNav(props, emit) {
   }
 
   function buildCurrentKey() {
+    // 当前题也按同一套 key 规则生成，这样才能和 idList 中的 entry 精确对齐。
     return getQuestionKey(
       {
         questionUid: props.currentQuestionUid,
@@ -47,6 +49,7 @@ export function useQuestionDrawerNav(props, emit) {
   watch(
     () => [props.currentQuestionUid, props.currentId, props.currentYear],
     () => {
+      // 外层切题时同步刷新本地游标，确保抽屉按钮和外部路由始终指向同一题。
       localCurrentKey.value = buildCurrentKey()
     },
     { immediate: true }
@@ -65,6 +68,7 @@ export function useQuestionDrawerNav(props, emit) {
   function handlePrev() {
     if (!hasPrev.value) return
     const targetEntry = props.idList[currentIndex.value - 1]
+    // 本地先更新游标，再通知外层切题，避免按钮文案和进度出现一拍延迟。
     localCurrentKey.value = buildEntryKey(targetEntry)
     emitNavigateTarget(targetEntry)
   }

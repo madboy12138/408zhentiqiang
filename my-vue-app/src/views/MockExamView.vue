@@ -7,6 +7,9 @@ import { useQuestionBankLoader } from '../composables/useQuestionBankLoader'
 import { useMockExamLandingStore } from '../stores/useMockExamLandingStore'
 import { useQuestionBankStore } from '../stores/useQuestionBankStore'
 
+// 这是模考首页的 route 级壳层。store 负责远端状态，
+// selectors 负责展示推导，这里主要完成路由跳转和轻量 UI 编排。
+
 const router = useRouter()
 const auth = useAuth()
 const questionBankStore = useQuestionBankStore()
@@ -73,6 +76,8 @@ const {
 watch(
   () => auth.isLoggedIn.value,
   (loggedIn) => {
+    // 退出登录后要立刻清空受保护的模考数据，避免页面在下一次跳转或请求失败前
+    // 还短暂显示上一个用户的状态。
     if (!loggedIn) {
       resetLandingState()
       return
@@ -139,6 +144,8 @@ async function handleRecommendation() {
 }
 
 async function handleHeroBannerAction() {
+  // 顶部主按钮和推荐逻辑保持一致：优先恢复当前考试，否则进入当前最合适的年份，
+  // 同时避免重复创建会话。
   if (currentSession.value?.id) {
     goToSession(currentSession.value.id)
     return

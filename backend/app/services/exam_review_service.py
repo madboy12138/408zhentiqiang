@@ -1,3 +1,9 @@
+"""模考结果页与复盘页服务。
+
+这里把已结束考试整理成结果页和复盘页需要的 payload，并根据复盘 scope
+筛选题目范围。核心区别是：结果页看全量总结，复盘页看可复盘集合。
+"""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -14,6 +20,7 @@ ALLOWED_REVIEW_SCOPES = {"reviewable", "all", "wrong_only"}
 
 
 def normalize_review_scope(scope: str | None) -> str:
+    """归一化复盘范围，默认 reviewable。"""
     normalized_scope = str(scope or "").strip() or "reviewable"
     if normalized_scope not in ALLOWED_REVIEW_SCOPES:
         raise ValidationError("复盘视图无效")
@@ -38,10 +45,13 @@ def get_reviewable_exam_items(
         include_item = True
 
         if question.type == "choice":
+            # 客观题在 reviewable / wrong_only 下都只看“做错或未答”的题；
+            # all 才会把整张卷子完整放出来。
             is_correct = bool(answer and answer.is_correct)
             if normalized_scope in {"wrong_only", "reviewable"}:
                 include_item = not is_correct
         elif normalized_scope == "wrong_only":
+            # 主观题没有自动判错语义，因此 wrong_only 视图不展示主观题。
             include_item = False
 
         if include_item:
@@ -74,6 +84,7 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
         bucket["total"] += 1
 
         if question.type == "choice":
+            # 结果页里客观题既要生成逐题列表，也要同步累加分科统计和错题列表。
             objective_count += 1
             if answer and answer.selected_option:
                 bucket["submitted"] += 1
@@ -112,6 +123,7 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
 
         if answer and answer.subjective_answer:
             bucket["submitted"] += 1
+        # 主观题当前只有“是否作答”语义，没有自动判分，因此都计入待人工复盘数量。
         subjective_pending_count += 1
         subjective_items.append(
             {

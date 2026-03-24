@@ -5,6 +5,7 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
   const practiceStore = usePracticeStore()
 
   function fallbackYearFor(input) {
+    // 某些题目上下文只给 questionUid 或局部对象，这里统一补足年份以生成稳定题目 key。
     if (input && typeof input === 'object' && Number(input?.year || 0) > 0) {
       return Number(input.year)
     }
@@ -16,6 +17,7 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
   }
 
   async function syncQuestionStatusFromServer() {
+    // 练习端按年份增量同步，避免每次切换工作区都回放整站作答状态。
     await practiceStore.syncFromServer({
       year: Number(selectedYear?.value || 0) || undefined
     })
@@ -58,6 +60,7 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
   }
 
   function submitForQuestion(question, onMarkWrong, options = {}) {
+    // 桥接层把视图上下文补齐后再转交 store，避免每个页面都手动拼 fallbackYear / 登录态。
     return practiceStore.submitForQuestion(question, onMarkWrong, {
       ...options,
       fallbackYear: fallbackYearFor(question),

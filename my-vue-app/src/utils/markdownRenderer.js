@@ -26,6 +26,7 @@ function resolveMarkdownAssetUrl(rawUrl = '') {
   const url = String(rawUrl || '').trim()
   if (!url) return url
 
+  // 外链、data url 和 blob url 保持原样；仅对后端静态资源路径补完整基址。
   if (/^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(url) || /^(?:data|blob|mailto|tel):/i.test(url)) {
     return url
   }
@@ -58,6 +59,7 @@ md.renderer.rules.image = (tokens, idx, options, env, self) => {
 }
 
 md.renderer.rules.table_open = (tokens, idx, options, env, self) => {
+  // 表格额外包一层滚动容器，避免真题里的宽表把移动端抽屉撑坏。
   const tableHtml = defaultTableOpenRenderer(tokens, idx, options, env, self)
   return `<div class="markdown-table-wrap">${tableHtml.replace('<table', '<table class="markdown-table"')}`
 }
@@ -68,6 +70,7 @@ md.renderer.rules.table_close = (tokens, idx, options, env, self) => {
 }
 
 function sanitize(html) {
+  // Markdown 渲染最终都要走白名单清洗，避免题库内容和评论渲染引入可执行片段。
   return DOMPurify.sanitize(html, {
     USE_PROFILES: {
       html: true,

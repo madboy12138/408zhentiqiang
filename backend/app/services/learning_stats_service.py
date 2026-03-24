@@ -1,3 +1,9 @@
+"""学习端累计统计服务。
+
+这里把题库、用户标记、错题本和作答记录汇总成总览与分科统计。
+统计口径的关键区别是：覆盖率看“每题最新状态”，尝试率看“全部客观题提交记录”。
+"""
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,6 +19,7 @@ SUBJECT_ITEMS = [
 
 
 def build_stats_bucket(subject: str | None = None, label: str = "") -> dict:
+    """构造单个统计桶的基础结构，overview 和 subjects 共用这一份 schema。"""
     return {
         "subject": subject,
         "label": label,
@@ -41,6 +48,7 @@ def build_stats_bucket(subject: str | None = None, label: str = "") -> dict:
 
 
 def with_rates(bucket: dict) -> dict:
+    # 各类比率统一在最后一步补齐，避免中间聚合时重复做除法和四舍五入。
     total_questions = int(bucket["totalQuestions"] or 0)
     submitted_questions = int(bucket["submittedQuestions"] or 0)
     objective_submitted = int(bucket["objectiveSubmittedQuestions"] or 0)
@@ -73,6 +81,8 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
     question_map_by_uid = {str(item.question_uid or "").strip(): item for item in questions if str(item.question_uid or "").strip()}
     question_map_by_legacy = {(item.year, item.question_id): item for item in questions}
 
+    # overview 是全量总览，subject_buckets 是按科目分桶；
+    # 两者在后续聚合时同步累加，保证口径一致。
     overview = build_stats_bucket(label="累计总览")
     subject_buckets = {code: build_stats_bucket(subject=code, label=label) for code, label in SUBJECT_ITEMS}
 
@@ -99,6 +109,7 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
     ).all()
 
     for item in tags:
+        # 标签统计看的是“当前标签分布”，因此直接按标签表逐条计入即可。
         question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
         if not question:
             continue
@@ -130,6 +141,8 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
             continue
 
         bucket = subject_buckets[question.subject]
+        # “尝试次数相关指标”按全部客观题提交累计，
+        # 因此每一条 submission 都要参与统计。
         if question.type == "choice":
             overview["objectiveAttemptCount"] += 1
             bucket["objectiveAttemptCount"] += 1
@@ -144,6 +157,8 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
             latest_by_key[key] = item
 
     for item in latest_by_key.values():
+        # “题目覆盖与当前正确率”按每题最新一次提交口径统计，
+        # 防止同一题多次作答把已提交题数重复计算。
         question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
         if not question:
             continue

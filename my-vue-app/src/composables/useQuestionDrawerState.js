@@ -1,6 +1,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
 
+// 题目抽屉的本地交互状态集中在这里维护：题签切换、主观题草稿、
+// 解析展开、点赞动画和“已掌握”提示都由这一层统一编排。
+
 export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const starPop = ref(false)
   const masteredToastVisible = ref(false)
@@ -52,6 +55,8 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const hasLatestSubjectiveAnswer = computed(() => normalizedSubjectiveAnswer.value.trim().length > 0)
   const hasSubjectiveDraftChanges = computed(() => subjectiveDraftText.value.trim() !== normalizedSubjectiveAnswer.value.trim())
   const subjectiveDraftHint = computed(() => {
+    // 主观题提示语围绕“是否登录、是否已有提交、当前是否改动草稿”三类状态切换，
+    // 避免在抽屉里额外铺一堆提示逻辑。
     if (!props.isLoggedIn) return '登录后可记录主观题作答与复盘过程。'
     if (!hasLatestSubjectiveAnswer.value) return '支持多次提交，系统会保留最近一次作答。'
     if (hasSubjectiveDraftChanges.value) return '你已修改作答内容，再次提交后会覆盖最近一次提交。'
@@ -112,6 +117,8 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     }
     if (submitDisabled.value) return
 
+    // “已掌握”提示只在练习模式且本次答案正确时出现，
+    // 复盘模式或主观题提交通路都不触发这类即时反馈。
     if (isPracticeMode.value && isCorrect.value) {
       masteredToastVisible.value = true
       clearMasteredToastTimer()
@@ -132,6 +139,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
       return
     }
 
+    // 抽屉内先裁剪长度再同步到外层 store，保证组件和全局状态的字数限制一致。
     const rawText = typeof payload === 'string' ? payload : String(payload?.target?.value || '')
     const nextText = rawText.slice(0, SUBJECTIVE_MAX_LENGTH)
     subjectiveDraftText.value = nextText
@@ -157,6 +165,8 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
       return
     }
 
+    // 草稿优先级是“当前本地草稿 > 最近一次已提交答案”，这样切题或重开抽屉时
+    // 既能保留未提交编辑，也能在无草稿时回显历史作答。
     const nextText = String(props.subjectiveDraft || props.subjectiveAnswer || '')
     if (nextText !== subjectiveDraftText.value) {
       subjectiveDraftText.value = nextText
@@ -179,6 +189,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     () => [props.question?.questionUid, props.mode],
     () => {
       if (!props.question) return
+      // 切题或模式变化时重置局部 UI，但不主动清空外层保存的作答结果。
       activeTab.value = 'content'
       resetMasteredToast()
       syncSubjectiveDraftFromProps()
@@ -199,6 +210,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     (open) => {
       if (!open) return
       activeTab.value = 'content'
+      // 抽屉真正打开时再确保 Markdown 运行时就绪，避免无谓初始化开销。
       ensureMarkdownRuntime()
     },
     { immediate: true }

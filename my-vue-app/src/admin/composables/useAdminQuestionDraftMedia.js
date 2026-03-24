@@ -8,6 +8,7 @@ export function useAdminQuestionDraftMedia({ form, getAccessToken, onAuthExpired
   const stemImageInputRef = ref(null)
   const stemSelection = ref({ start: 0, end: 0 })
   const analysisSelection = ref({ start: 0, end: 0 })
+  // 上传按钮共用一套入口，因此需要记住最近一次激活的是题干还是解析输入框。
   const activeBodyField = ref('stem')
 
   function setStemTextareaRef(element) {
@@ -84,6 +85,7 @@ export function useAdminQuestionDraftMedia({ form, getAccessToken, onAuthExpired
   }
 
   function insertMarkdownIntoStem(selection, markdown, textarea) {
+    // 上传接口返回 markdown 片段，插入时尽量保住用户当前的光标语义和段落边界。
     const result = buildMarkdownInsertion(form.stem, selection || stemSelection.value, markdown)
     if (!result) return
 
@@ -131,6 +133,7 @@ export function useAdminQuestionDraftMedia({ form, getAccessToken, onAuthExpired
       onSuccess(response.markdown)
       setMessage?.('success', response.message || '图片已上传并插入当前输入框')
     } catch (error) {
+      // 鉴权失败和普通上传失败要区别处理；前者需要立刻把管理台切回登录态。
       if (error?.status === 401 || error?.status === 403) {
         onAuthExpired?.()
         setMessage?.('error', error?.message || '登录已过期，请重新进入管理台')
@@ -150,6 +153,7 @@ export function useAdminQuestionDraftMedia({ form, getAccessToken, onAuthExpired
     await uploadQuestionImageAndInsert({
       file,
       onSuccess(markdown) {
+        // 工具栏入口跟随最近一次激活的正文区域，避免用户切到解析后仍插回题干。
         if (activeBodyField.value === 'analysis') {
           insertMarkdownIntoAnalysis(analysisSelection.value, markdown, analysisTextareaRef.value)
           return

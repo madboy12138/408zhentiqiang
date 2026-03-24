@@ -1,3 +1,9 @@
+"""认证与账号维护服务。
+
+这里集中处理注册、登录、刷新令牌、找回密码、头像与资料更新，以及账号注销。
+核心原则是：会话签发依赖用户当前密码指纹，用户敏感信息变化后旧刷新令牌自然失效。
+"""
+
 from datetime import datetime, timedelta, timezone
 import secrets
 
@@ -30,6 +36,7 @@ RESET_CODE_TTL_SECONDS = 600
 
 
 def validate_credentials(account: str, password: str) -> tuple[str, str]:
+    """校验账号密码的基础输入格式。"""
     normalized_account = str(account or "").strip()
     normalized_password = str(password or "")
 
@@ -64,6 +71,8 @@ def normalize_avatar(avatar: str) -> str:
 
 
 def issue_auth_tokens(user: User) -> tuple[str, str]:
+    # refresh token 的指纹基于当前 password_hash 生成，
+    # 一旦用户重置密码，旧 refresh token 就会自动作废。
     access_token = create_access_token(subject=user.account)
     refresh_token = create_refresh_token(
         subject=user.account,
@@ -105,6 +114,7 @@ def update_user_profile(db: Session, *, user: User, name: str, avatar: str) -> d
     db.commit()
     db.refresh(user)
     if previous_avatar != normalized_avatar:
+        # 只有头像地址真的发生变化时才清理旧托管文件，避免误删当前引用。
         remove_managed_avatar_file(previous_avatar)
     return serialize_user_update("个人资料已更新", user)
 
@@ -132,6 +142,7 @@ def upload_user_avatar(
 ) -> dict:
     previous_avatar = str(user.avatar or "")
     try:
+        # 文件先落盘，再写数据库；如果数据库提交失败，要把新文件一起回滚删除。
         saved_avatar = store_avatar_bytes(
             user_id=user.id,
             request_base_url=request_base_url,
@@ -182,6 +193,7 @@ def refresh_access_token(db: Session, *, refresh_token: str) -> dict:
     if not user:
         raise AuthenticationError("用户不存在")
 
+    # 刷新时重新比对密码指纹，确保改密、重置密码等敏感动作会立即踢掉旧会话。
     expected_fingerprint = build_refresh_fingerprint(user.password_hash)
     if fingerprint != expected_fingerprint:
         raise AuthenticationError("登录状态已失效，请重新登录")
@@ -196,6 +208,8 @@ def request_password_reset_code(db: Session, *, account: str) -> dict:
     if not user:
         raise NotFoundError("账号不存在")
 
+    # 当前项目把验证码放在本地 reset_code_store 中；开发环境才回显 devCode，
+    # 方便联调，生产环境则保持为空。
     code = f"{secrets.randbelow(1000000):06d}"
     expires_at = datetime.now(timezone.utc) + timedelta(seconds=RESET_CODE_TTL_SECONDS)
     save_reset_code(normalized_account, code, expires_at)
@@ -223,6 +237,7 @@ def reset_password(db: Session, *, account: str, code: str, new_password: str) -
     if not cached:
         raise ValidationError("请先获取验证码")
     if datetime.now(timezone.utc) > cached.expires_at:
+        # 过期验证码会立刻清理，避免旧验证码继续占用缓存并干扰后续流程。
         delete_reset_code(normalized_account)
         raise ValidationError("验证码已过期，请重新获取")
     if normalized_code != cached.code:

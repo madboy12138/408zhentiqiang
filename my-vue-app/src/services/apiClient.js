@@ -4,6 +4,9 @@ import {
   writeAuthSession
 } from '../adapters/authSessionStorage'
 
+// 统一封装前端 API 请求行为：鉴权头拼装、401 自动刷新、错误消息提取，
+// 以及刷新成功后的会话回写都在这里完成，repository 层只关心接口语义。
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 const REFRESH_PATH = '/api/v1/auth/refresh'
 
@@ -14,6 +17,7 @@ function getStoredAccessToken() {
 }
 
 function buildHeaders({ headers = {}, accessToken = '', auth = false, json = false } = {}) {
+  // 调用方显式传 token 时优先使用；否则在 auth 请求里回退到当前持久化会话。
   const resolvedToken = accessToken || (auth ? getStoredAccessToken() : '')
   return {
     ...(json ? { 'Content-Type': 'application/json' } : {}),
@@ -76,6 +80,7 @@ async function requestTokenRefresh() {
     throw new Error(resolveErrorMessage(payload, '登录状态已失效，请重新登录'))
   }
 
+  // 刷新成功后立即回写 storage，让后续并发请求都能读到最新 access token。
   writeAuthSession({
     user: session.user,
     accessToken: payload.accessToken,
@@ -86,6 +91,7 @@ async function requestTokenRefresh() {
 
 async function refreshAccessTokenIfNeeded() {
   if (!refreshPromise) {
+    // 同一时刻只允许一个 refresh 请求，其他 401 请求复用同一 promise。
     refreshPromise = requestTokenRefresh().finally(() => {
       refreshPromise = null
     })
@@ -141,6 +147,7 @@ export async function requestJson(path, options = {}) {
     try {
       const nextAccessToken = await refreshAccessTokenIfNeeded()
       if (nextAccessToken) {
+        // 刷新成功后只重试当前这一轮请求一次，避免错误状态下无限循环。
         const retryResult = await executeRequest(url, {
           method,
           headers: buildHeaders({
@@ -177,6 +184,7 @@ export async function requestJson(path, options = {}) {
 
   if (!initialResult.response.ok) {
     if (initialResult.response.status === 401 && shouldUseAuth) {
+      // 刷新前就直接 401 的场景同样要清会话，避免前端继续拿旧 token 发请求。
       clearAuthSession()
     }
     throw buildRequestError({

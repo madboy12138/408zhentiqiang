@@ -33,6 +33,7 @@ const deleteLoading = ref(false)
 const deleteTarget = ref(null)
 let toastTimer = null
 
+// 评论列表与点赞/删除动作都以 questionUid 为主键，questionId 仅作为旧数据兼容兜底。
 const commentContext = computed(() => ({
   questionUid: props.questionUid,
   questionId: props.questionId
@@ -99,6 +100,7 @@ async function confirmDeleteComment() {
   deleteLoading.value = true
 
   try {
+    // 删除动作沿用当前展开的上下文，主评论和回复只在 parentId 上做分流。
     await commentsStore.remove(commentContext.value, {
       commentId: deleteTarget.value.id,
       parentId: deleteTarget.value.parentId
@@ -117,6 +119,7 @@ function setReplyTarget(comment) {
     id: comment.id,
     name: comment.username
   }
+  // 回复对象切换后主动聚焦输入框，减少“点回复后还要再点一次输入框”的额外操作。
   nextTick(() => {
     footerInputRef.value?.focus()
   })
@@ -139,6 +142,7 @@ async function sendComment() {
   if (!content) return
 
   try {
+    // 回复和主评论共用同一接口，只通过 parentId 区分挂载位置。
     await commentsStore.create({
       questionUid: props.questionUid,
       questionId: props.questionId,
@@ -170,6 +174,7 @@ async function loadComments() {
 watch(
   () => [props.questionUid, props.questionId],
   () => {
+    // 切题后立即重载线程，并清空输入中的草稿与回复指向，避免串题评论。
     loadComments()
     draft.value = ''
     clearReplyTarget()

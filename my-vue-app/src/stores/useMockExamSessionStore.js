@@ -2,6 +2,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { isQuestionAnswered } from '../question-types/registry'
 import { fetchExamSessionDetail, saveExamAnswer, submitExamSession } from '../repositories/examRepository'
 
+// 维护整卷进行中会话的完整状态。这里把本地乐观更新、按题自动保存、
+// 以及服务端时间偏移集中在一起，路由层恢复会话时就不用重复推导规则。
+
 function createEmptyAnswer() {
   return {
     questionUid: '',
@@ -39,6 +42,8 @@ export function useMockExamSessionStore(sessionIdRef) {
 
   const currentQuestion = computed(() => items.value[currentIndex.value] || null)
   const currentQuestionUid = computed(() => currentQuestion.value?.questionUid || '')
+  // 始终返回结构完整的答题对象，这样面板在服务端尚未创建该题答案记录时
+  // 也能稳定绑定，不需要到处判空。
   const currentAnswer = computed(() => {
     const questionUid = currentQuestionUid.value
     if (!questionUid) return createEmptyAnswer()
@@ -55,6 +60,8 @@ export function useMockExamSessionStore(sessionIdRef) {
     return items.value.filter((item) => Boolean(answersByUid.value[item.questionUid]?.isMarked)).length
   })
   const remainingCount = computed(() => Math.max(items.value.length - answeredCount.value, 0))
+  // 倒计时以服务端时间为准，而不是浏览器本地时间，避免刷新页面或跨设备
+  // 继续作答时和后端过期时间出现偏差。
   const remainingSeconds = computed(() => {
     const expiresAt = Date.parse(session.value?.expiresAt || '')
     if (!expiresAt) return 0
@@ -122,6 +129,8 @@ export function useMockExamSessionStore(sessionIdRef) {
     saveErrorText.value = ''
 
     try {
+      // 重新加载时一次性恢复整场考试快照，并尽量停留在用户刚才所在的题目，
+      // 这样断线重连或重试后不会打断当前作答位置。
       const payload = await fetchExamSessionDetail(sessionId)
       session.value = payload.session
       items.value = payload.items
@@ -182,6 +191,8 @@ export function useMockExamSessionStore(sessionIdRef) {
     const answer = answersByUid.value[questionUid]
     if (!answer) return
 
+    // 按题粒度保存，避免高频输入把整场考试都串成一个待完成请求，
+    // 也让当前题和其他题的保存互不影响。
     saveStateByUid.value = {
       ...saveStateByUid.value,
       [questionUid]: 'saving'
@@ -206,6 +217,8 @@ export function useMockExamSessionStore(sessionIdRef) {
   }
 
   function scheduleSave(questionUid, delay = 320) {
+    // 每道题各自做防抖，这样选择、标记、输入文本都只保留最后一次意图，
+    // 同时不阻塞其他题目的独立保存。
     window.clearTimeout(saveTimers.get(questionUid) || 0)
     const timerId = window.setTimeout(async () => {
       saveTimers.delete(questionUid)
@@ -237,6 +250,8 @@ export function useMockExamSessionStore(sessionIdRef) {
   }
 
   async function flushPendingSaves() {
+    // 交卷前先清空所有防抖中的保存任务，确保后端判分时看到的状态
+    // 就是用户当前界面上的最终答案。
     const pendingQuestionUids = Array.from(saveTimers.keys())
     pendingQuestionUids.forEach((questionUid) => {
       window.clearTimeout(saveTimers.get(questionUid) || 0)

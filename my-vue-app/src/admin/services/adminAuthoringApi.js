@@ -1,5 +1,7 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 
+// 管理端录题 API 边界：只负责请求拼装与错误归一，工作流控制放在上层 composable。
+
 async function request(path, { method = 'POST', payload, query, accessToken } = {}) {
   const search = query ? `?${new URLSearchParams(query).toString()}` : ''
   const headers = {}
@@ -61,6 +63,7 @@ export async function uploadQuestionImage({ year, questionId, file }, accessToke
     headers.Authorization = `Bearer ${accessToken}`
   }
 
+  // 图片上传必须走 FormData，避免二进制内容再经过 JSON 编码。
   const body = new FormData()
   body.append('year', String(year))
   body.append('questionId', String(questionId))

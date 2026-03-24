@@ -1,3 +1,9 @@
+"""录题场景下 Markdown 与数据库之间的转换辅助工具。
+
+管理端会把题目写回 Markdown 源文件，而运行时接口读取的是数据库中的规范化行。
+这里负责让这两种表示始终通过同一套校验与转换流程保持一致。
+"""
+
 from __future__ import annotations
 
 import re
@@ -161,6 +167,8 @@ def build_question_row_from_source(
     source_label: str,
     expected_year: int | None = None,
 ) -> dict:
+    # 这里是 Markdown 导入和管理端草稿保存共用的 schema 入口，
+    # 所有录题路径都会经过同一套校验规则。
     question_id = int(data.get("id") or data.get("questionId") or 0)
     year = int(data.get("year") or expected_year or 0)
     question_type = str(data.get("type") or "").strip()
@@ -282,6 +290,8 @@ def build_question_markdown(row: dict) -> str:
         analysis,
     ]
     markdown = "\n\n".join(body_parts).strip() + "\n"
+    # 生成后的 Markdown 会立刻再走一遍解析和校验，
+    # 避免写出一份之后导入流程反而无法接受的源文件。
     metadata, body = parse_front_matter(markdown, "生成的 Markdown")
     sections = parse_sections(body)
     validated = build_question_row_from_source(
@@ -448,6 +458,8 @@ def update_question_row(
         "question_uid": existing.question_uid,
         **row,
     }
+    # 先写 Markdown 文件，让路径冲突尽早失败，避免数据库已经改了、
+    # 文件却落不下去；如果题目标识变了，再继续同步关联数据。
     markdown = write_question_markdown_to_path(merged_row, new_path, overwrite=True)
 
     if identity_changed and old_path.exists() and old_path.resolve() != new_path.resolve():

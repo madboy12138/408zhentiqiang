@@ -4,6 +4,7 @@ export function useAppShellWrongBookBridge({ isLoggedIn } = {}) {
   const wrongBookStore = useWrongBookStore()
 
   function markWrongCollectionByKey(input) {
+    // 自动收录错题时沿用已有次数累加，保证练习端与错题本列表里的统计口径一致。
     const meta = wrongBookStore.getMeta(input)
     return wrongBookStore.add(input, {
       count: Math.max(Number(meta?.count || 0) + 1, 1)
@@ -27,6 +28,7 @@ export function useAppShellWrongBookBridge({ isLoggedIn } = {}) {
   }
 
   function handleWrongBookUpdated() {
+    // 只有登录态才尝试回放服务端快照，游客模式下维持本地空集即可。
     if (!isLoggedIn?.value) return
     syncWrongCollectionFromServer({ preserveOnError: true })
   }

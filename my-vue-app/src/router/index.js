@@ -5,6 +5,9 @@ import {
   setPendingAuthRedirect
 } from './authRedirect'
 
+// 学习端路由入口。受保护页面统一经由路由守卫拦截，
+// 未登录时记录目标地址、打开登录弹窗，并把用户送回公开的 practice 工作区。
+
 const PracticeWorkspaceView = () => import('../views/PracticeWorkspaceView.vue')
 const WrongBookWorkspaceView = () => import('../views/WrongBookWorkspaceView.vue')
 const MockExamView = () => import('../views/MockExamView.vue')
@@ -88,10 +91,12 @@ router.beforeEach((to) => {
 
   const auth = useAuth()
   if (auth.isLoggedIn.value) {
+    // 已登录访问受保护页时顺手清理旧的待回跳地址，避免后续误跳。
     clearPendingAuthRedirect()
     return true
   }
 
+  // 路由守卫只负责拦截与记录目标地址，真正的登录后跳回由壳层消费处理。
   setPendingAuthRedirect(to.fullPath)
   auth.openLoginDialog()
 

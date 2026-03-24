@@ -1,3 +1,9 @@
+"""错题本服务。
+
+这里负责错题本的增删查，并把所有操作都统一收口到 `question_uid` 维度，
+避免同一道题因为年份/题号迁移而在用户错题本里出现重复记录。
+"""
+
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, select
@@ -40,6 +46,8 @@ def add_wrong_book(
 
     now = datetime.now(UTC)
     if existing:
+        # 已存在时只更新身份信息、时间和更大的累计次数，
+        # 这样重复加入错题本不会冲掉之前更高的触发统计。
         existing.question_uid = question.question_uid
         existing.year = question.year
         existing.question_id = question.question_id
@@ -76,6 +84,7 @@ def remove_wrong_book(
 ) -> dict:
     question = find_question_by_identity(db, question_uid=question_uid, year=year, question_id=question_id)
     if question:
+        # 优先按 question_uid 删除，确保题目迁移后仍能命中同一条错题记录。
         db.execute(
             delete(WrongBookItem).where(
                 WrongBookItem.user_id == user.id,
@@ -86,6 +95,7 @@ def remove_wrong_book(
         resolved_question_id = question.question_id
         resolved_year = question.year
     else:
+        # 旧数据兜底：如果题目已不存在，仍允许按调用方提供的 year/question_id 清理残留记录。
         db.execute(
             delete(WrongBookItem).where(
                 WrongBookItem.user_id == user.id,

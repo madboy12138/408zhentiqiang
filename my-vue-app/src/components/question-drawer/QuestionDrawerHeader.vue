@@ -31,6 +31,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'toggle-wrong', 'require-login'])
 
 function handleToggleWrong() {
+  // 错题本入口放在头部，但登录校验仍在组件边界完成，避免外层每次都重复判断。
   if (!props.isLoggedIn) {
     emit('require-login')
     return

@@ -1,4 +1,6 @@
 <script setup>
+// 预览面板负责展示草稿会生成的最终结果，包括渲染效果、导出 Markdown
+// 和源文件/数据库同步状态，不承担编辑行为。
 const props = defineProps({
   previewQuestion: {
     type: Object,

@@ -39,6 +39,7 @@ watch(
   () => props.isSubmitted,
   (next, prev) => {
     if (!next || prev === next) return
+    // 提交成功后把焦点切到“下一题”，便于键盘用户连续刷题。
     requestAnimationFrame(() => {
       nextActionBtnRef.value?.focus()
     })

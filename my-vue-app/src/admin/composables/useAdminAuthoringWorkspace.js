@@ -19,6 +19,8 @@ import {
 import { buildLocalPreviewResponse } from '../utils/authoringPreview'
 
 export function useAdminAuthoringWorkspace(props, emit) {
+  // 录题工作区负责“草稿编辑 -> 预览 -> 保存 Markdown -> 发布题库”整条链路。
+  // 表单、图片上传、预览状态和发布后的题库同步通知都在这里统一编排。
   const {
     form,
     options,
@@ -87,6 +89,8 @@ export function useAdminAuthoringWorkspace(props, emit) {
     return preview.value.previewMode === 'local' ? '快速预览' : '完整预览'
   })
   const readinessChecklist = computed(() => [
+    // 就绪清单主要用于提示当前草稿距离“可发布”还有哪些缺口，
+    // 它是运营反馈，不替代底层的真正校验。
     {
       label: '基本信息',
       ok: Number(form.year) > 0 && Number(form.questionId) > 0 && Boolean(form.title.trim()),
@@ -194,6 +198,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
   }
 
   function resetForm() {
+    // 重置时不仅清表单，也要清掉预览与签名，避免右栏还残留上一题的生成结果。
     Object.assign(form, createDefaultDraftForm({ includeOverwrite: true }))
     replaceOptions(createDefaultOptions(), 4)
     subQuestionText.value = ''
@@ -258,6 +263,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
     loadingExisting.value = true
 
     try {
+      // 读取已有题目后，左侧表单和右侧预览一起切到同一份服务端快照。
       const response = await loadExistingQuestionDraft(
         { year: Number(loadForm.year), questionId: Number(loadForm.questionId) },
         props.accessToken
@@ -281,6 +287,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
 
     try {
       const payload = buildPayload()
+      // preview/save/publish 共用同一份 payload，只是后端执行的动作不同。
       const response =
         action === 'preview'
           ? await previewQuestionDraft(payload, props.accessToken)
@@ -292,6 +299,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
       markPreviewFresh()
 
       if (action === 'publish') {
+        // 发布成功后广播题库更新，让学习端和管理端其他页面可以局部刷新受影响年份。
         emitQuestionBankUpdate({
           affectedYears: [Number(response?.question?.year || payload.year)],
           questionUid: response?.question?.questionUid || '',
@@ -305,6 +313,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
 
       if (action === 'preview' && isMissingAdminRoute(error)) {
         try {
+          // 开发兜底：即使后端完整预览路由未就绪，也允许本地先生成 Markdown 快速预览。
           const localPreview = buildLocalPreviewResponse(buildPayload())
           preview.value = localPreview
           markPreviewFresh()
@@ -340,6 +349,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
   }
 
   onMounted(async () => {
+    // 首次进入先给一个可编辑示例，减少管理端“空白起步”的负担。
     fillChoiceSample()
     await ensureMarkdownRuntime()
     ensureAnswerStillValid()

@@ -18,6 +18,7 @@ const { loading, errorText, result, load } = useExamResultStore()
 const overviewCards = computed(() => {
   if (!result.value?.session) return []
 
+  // 顶部概览卡只挑最能指导下一步动作的三项指标，避免结果页一上来信息过载。
   return [
     {
       key: 'score',
@@ -53,6 +54,7 @@ const resultCells = computed(() => {
     : result.value?.wrongItems || []
   const subjectiveSource = result.value?.subjectiveItems || []
 
+  // 结果热力图统一走题型注册表组装，保证主观题和客观题都能映射到同一套格子文案。
   return [...objectiveSource, ...subjectiveSource]
     .map((item) => ({
       ...item,
@@ -78,6 +80,7 @@ const heatmapLegendItems = computed(() => {
 
 function startReview(scope) {
   if (!result.value?.session?.id) return
+  // 通过 query 带上来源页，方便复盘页决定返回路径。
   router.push(`/mock-exam/review/${result.value.session.id}?scope=${encodeURIComponent(scope)}&from=result`)
 }
 

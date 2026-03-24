@@ -48,12 +48,14 @@ const hoveredQuestion = ref(null)
 const hoverPosition = ref({ x: 0, y: 0 })
 
 const objectiveQuestions = computed(() => {
+  // 408 真题约定 1-40 为选择题，题板直接按题号切分以维持与纸卷一致的阅读心智。
   const list = props.questions.filter((question) => question.id <= 40)
   if (props.activeStatusFilter === 'all') return list
   return list.filter((question) => isStatusMatched(question))
 })
 
 const essayQuestions = computed(() => {
+  // 41 题以后保持纵向列表展示，方便在题干更长时继续保留扫读体验。
   const list = props.questions.filter((question) => question.id >= 41)
   if (props.activeStatusFilter === 'all') return list
   return list.filter((question) => isStatusMatched(question))
@@ -99,6 +101,7 @@ function subjectTone(subject) {
 
 function stemPreview(text) {
   if (!text) return '暂无题干预览'
+  // 悬浮预览只保留纯文本摘要，避免 markdown、公式和图片链接把气泡撑坏。
   const plain = String(text)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[[^\]]*\]\([^)]*\)/g, ' ')

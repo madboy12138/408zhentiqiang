@@ -6,6 +6,9 @@ import {
   toggleCommentLike
 } from '../repositories/commentsRepository'
 
+// 评论 store 以“题目线程”为边界缓存评论树，并负责处理评论发布、
+// 点赞乐观更新和删除后的本地树形结构维护。
+
 let commentsStore
 
 function createCommentsStore() {
@@ -15,6 +18,7 @@ function createCommentsStore() {
   const mutationErrorByQuestionKey = reactive({})
 
   function resolveQuestionKey({ questionUid = '', questionId = '' } = {}) {
+    // 线程主键优先使用 questionUid，只有旧数据场景才回退到 questionId。
     const normalizedUid = String(questionUid || '').trim()
     if (normalizedUid) return normalizedUid
     return `question-id:${String(questionId ?? '').trim()}`
@@ -32,6 +36,7 @@ function createCommentsStore() {
   }
 
   function findCommentRecord(questionKey, commentId, parentId = null) {
+    // 统一处理主评论和回复的定位逻辑，后续点赞/删除都复用这层寻址结果。
     const thread = ensureThread(questionKey)
     if (parentId === null || parentId === undefined) {
       const parentIndex = thread.findIndex((item) => item.id === commentId)
@@ -82,6 +87,8 @@ function createCommentsStore() {
     try {
       const created = await createComment(context)
       const thread = ensureThread(questionKey)
+      // 本地线程树要和后端返回结构保持一致：顶层评论放在线程头部，
+      // 回复则挂到对应父评论的 replies 下。
       if (context.parentId) {
         const parent = thread.find((item) => item.id === context.parentId)
         if (parent) {
@@ -119,6 +126,7 @@ function createCommentsStore() {
       isLiked: Boolean(record.comment.isLiked)
     }
 
+    // 点赞先做乐观切换，失败再恢复，保证交互反馈和列表位置都足够稳定。
     record.comment.isLiked = !previousState.isLiked
     record.comment.likes = previousState.isLiked
       ? Math.max(0, previousState.likes - 1)

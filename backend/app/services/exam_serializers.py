@@ -1,3 +1,9 @@
+"""模考相关序列化工具。
+
+这里把数据库中的会话、题目、作答和复盘项转换成前端直接消费的 payload。
+要求是：字段口径稳定、时间统一转 UTC、同一题在不同页面使用相同身份字段。
+"""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -33,6 +39,8 @@ def serialize_exam_session(
     subjective_answered_count: int | None = None,
     subjective_total_count: int | None = None,
 ) -> dict:
+    # 若调用方没有显式传入 used_minutes，这里会按当前会话状态推导一个默认值，
+    # 让列表页和详情页都能拿到可展示的耗时。
     resolved_used_minutes = used_minutes
     if resolved_used_minutes is None:
         finished_at = session.submitted_at if session.status != "in_progress" else now_utc()
@@ -60,6 +68,7 @@ def serialize_exam_session(
 
 
 def serialize_question(question: Question) -> dict:
+    # 模考里的题目结构和题库主查询尽量保持一致，减少前端按来源写分支。
     return {
         "id": question.id,
         "dbId": question.id,
@@ -90,6 +99,8 @@ def serialize_exam_item(item: ExamSessionItem, question: Question | None) -> dic
         "score": item.score,
     }
     if question:
+        # 会话题项补充题目详情后，仍以会话快照中的顺序和分值为准，
+        # 避免题库后续变更影响这场考试的展示语义。
         payload.update(serialize_question(question))
         payload["orderNo"] = item.order_no
         payload["score"] = item.score
@@ -109,6 +120,8 @@ def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
 
 
 def build_reference_answer(question: Question) -> str:
+    # 主观题优先使用 question.answer；若答案拆在 subQuestions 里，
+    # 再按子问顺序拼成一段供复盘页展示的参考答案。
     reference_answer = str(question.answer or "").strip()
     if reference_answer or not isinstance(question.sub_questions, list):
         return reference_answer
@@ -126,6 +139,7 @@ def build_reference_answer(question: Question) -> str:
 
 
 def serialize_exam_review_item(question: Question, answer: ExamSessionAnswer | None) -> dict:
+    # 复盘项会同时携带原题信息、用户作答和参考答案，避免前端再拼装多份数据源。
     return {
         "questionUid": question.question_uid,
         "year": question.year,

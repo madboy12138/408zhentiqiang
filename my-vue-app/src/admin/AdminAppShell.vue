@@ -4,6 +4,7 @@ import AdminAuthoringApp from './AdminAuthoringApp.vue'
 import AdminQuestionManager from './AdminQuestionManager.vue'
 import { fetchAdminProfile, loginAdmin } from './services/adminAuthApi'
 
+// 管理台会话与工作区视图都只保存在当前标签页，避免共享设备上长期残留管理员令牌。
 const STORAGE_KEY = 'admin.auth.session.v1'
 const VIEW_STORAGE_KEY = 'admin.workspace.view.v1'
 
@@ -62,6 +63,7 @@ async function restoreSession() {
       clearSession()
       return
     }
+    // 先回填本地快照，再通过 /me 校验令牌是否仍然有效，减少刷新时的登录态闪烁。
     hydrateSession(parsed)
     session.user = await fetchAdminProfile(parsed.accessToken)
     persistSession()
@@ -101,6 +103,7 @@ function handleAuthExpired() {
 }
 
 function switchView(view) {
+  // 管理台只暴露两个一级工作区，未知值统一回退到录题页，避免本地残留非法状态。
   activeView.value = view === 'manager' ? 'manager' : 'authoring'
   sessionStorage.setItem(VIEW_STORAGE_KEY, activeView.value)
 }

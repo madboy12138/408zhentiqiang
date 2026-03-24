@@ -12,6 +12,8 @@ import { getAdminQuestionDetail, listAdminQuestions, updateAdminQuestion } from 
 import { buildLocalPreviewResponse } from '../utils/authoringPreview'
 
 export function useAdminQuestionManager(props, emit) {
+  // 题库管理器聚焦已有题目的“查找、查看、编辑、迁移”流程，
+  // 和录题工作区相比，更强调详情快照和保存后的关联数据反馈。
   const filters = reactive({
     year: '',
     subject: '',
@@ -115,6 +117,7 @@ export function useAdminQuestionManager(props, emit) {
   }
 
   function applyQuestion(question) {
+    // 保存前先记录原始 year/questionId，后续才能判断是否发生了题目标识迁移。
     applyQuestionToForm(question)
     originalIdentity.value = {
       year: Number(question.year),
@@ -142,6 +145,7 @@ export function useAdminQuestionManager(props, emit) {
       items.value = Array.isArray(response?.items) ? response.items : []
 
       if (autoSelect && items.value.length > 0) {
+        // 列表刷新后尽量保留当前选中题，否则回退到第一条结果。
         const preferredUid =
           items.value.find((item) => item.questionUid === selectedQuestionUid.value)?.questionUid || items.value[0].questionUid
         await loadDetail(preferredUid)
@@ -171,6 +175,7 @@ export function useAdminQuestionManager(props, emit) {
     clearFeedback()
 
     try {
+      // 详情接口除了题目正文，还会返回源文件、关联数据和迁移摘要。
       const response = await getAdminQuestionDetail(questionUid, props.accessToken)
       selectedQuestionUid.value = questionUid
       selectedSummary.value = response.question
@@ -194,6 +199,7 @@ export function useAdminQuestionManager(props, emit) {
     clearFeedback()
 
     try {
+      // 编辑已有题目时也允许先看预览，再决定是否真正保存。
       const response = await previewQuestionDraft(buildPayload(), props.accessToken)
       preview.value = response
       markdownOutput.value = response.markdown || ''
@@ -202,6 +208,7 @@ export function useAdminQuestionManager(props, emit) {
     } catch (error) {
       if (handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
       try {
+        // 与录题工作区一致，管理端编辑也支持本地快速预览兜底。
         const localPreview = buildLocalPreviewResponse(buildPayload())
         preview.value = localPreview
         markdownOutput.value = localPreview.markdown || ''
@@ -231,6 +238,7 @@ export function useAdminQuestionManager(props, emit) {
       targetPath.value = response.targetPath || ''
       preview.value = response
 
+      // 保存后广播受影响年份，让题库缓存和其他工作区能及时刷新。
       emitQuestionBankUpdate({
         affectedYears: [previousYear, Number(response?.question?.year)],
         questionUid: response?.question?.questionUid || selectedQuestionUid.value,

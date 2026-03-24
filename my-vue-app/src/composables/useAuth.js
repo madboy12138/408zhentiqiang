@@ -49,6 +49,8 @@ function readStoredSession() {
 }
 
 function applyStoredSession(session) {
+  // 内存态始终以 storage 快照为准重建，保证页面刷新、跨标签页同步
+  // 和显式登出都落到同一套状态收敛逻辑上。
   if (!session?.user || !session?.accessToken) {
     authState.user = null
     authState.accessToken = ''
@@ -62,6 +64,8 @@ function applyStoredSession(session) {
 }
 
 function persistSession() {
+  // 只有“用户信息 + accessToken”同时存在时才持久化；
+  // 否则直接清空 storage，避免留下半有效会话。
   if (!authState.user || !authState.accessToken) {
     clearAuthSession()
     return
@@ -80,6 +84,7 @@ let unsubscribeAuthSession = null
 
 function ensureAuthSessionSubscription() {
   if (unsubscribeAuthSession) return
+  // 这里订阅 storage 变化，让同一浏览器里的多个标签页能共享登录态变化。
   unsubscribeAuthSession = subscribeAuthSession((session) => {
     applyStoredSession(session)
   })
@@ -94,6 +99,7 @@ export function useAuth() {
     const customAvatar = authState.user?.avatar
     if (customAvatar) return customAvatar
 
+    // 未上传自定义头像时使用可复现的默认头像，保证同一账号刷新后仍然稳定。
     const seed = authState.user?.account || authState.user?.name || authState.user?.id || 'user'
     return `https://api.dicebear.com/7.x/thumbs/svg?seed=${encodeURIComponent(seed)}`
   })
@@ -134,6 +140,7 @@ export function useAuth() {
     loginLoading.value = true
     loginError.value = ''
     try {
+      // 登录和注册共用同一条提交流程，差别只体现在调用的 repository 和错误文案。
       const result =
         authDialogMode.value === 'register'
           ? await registerWithPassword(payload)
@@ -174,6 +181,7 @@ export function useAuth() {
     forgotError.value = ''
     forgotSuccess.value = ''
     try {
+      // 重置成功后直接把用户送回登录态，减少额外跳转和手动切换模式。
       const result = await resetPasswordWithCode(payload)
       forgotSuccess.value = result.message || '密码重置成功'
       forgotDialogOpen.value = false
@@ -216,6 +224,7 @@ export function useAuth() {
     avatarSuccess.value = ''
 
     try {
+      // 资料保存成功后立即回写内存和 storage，会话里展示的昵称/头像保持同步。
       const result = await updateUserProfile({
         name: payload?.name,
         avatar: payload?.avatar,
@@ -240,6 +249,7 @@ export function useAuth() {
     avatarSuccess.value = ''
 
     try {
+      // 上传头像和资料保存共用同一份用户状态源，成功后统一落回 session 持久化。
       const result = await uploadUserAvatarImage({
         file,
         accessToken: authState.accessToken
@@ -262,6 +272,7 @@ export function useAuth() {
     accountDeleteError.value = ''
 
     try {
+      // 注销成功后必须同步清掉内存态和 storage，防止页面残留旧 token。
       await deleteCurrentAccount({
         password,
         accessToken: authState.accessToken

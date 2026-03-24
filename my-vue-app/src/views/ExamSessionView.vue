@@ -50,6 +50,8 @@ async function handleSubmit() {
 watch(
   () => session.value?.status,
   (status) => {
+    // 考试是否已过期或已交卷以后端状态为准，一旦状态变化，
+    // 当前路由就自动切到结果页。
     if (!status || status === 'in_progress' || !session.value?.id) return
     router.push(`/mock-exam/result/${session.value.id}`)
   }
@@ -58,6 +60,8 @@ watch(
 watch(
   () => remainingSeconds.value,
   async (seconds) => {
+    // 超时自动交卷放在路由层处理，这样在真正触发最后一次提交前，
+    // 用户仍然停留在当前考试界面，不会提前跳转。
     if (!session.value?.id || session.value.status !== 'in_progress') return
     if (seconds > 0 || timedOutSubmissionTriggered.value) return
     markTimedOutSubmissionTriggered()

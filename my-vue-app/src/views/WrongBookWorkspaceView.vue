@@ -29,6 +29,7 @@ const {
 
 const questionMode = ref('practice')
 
+// 错题本工作区仍复用练习态 store，只是在导航和回放语义上多了一层错题本约束。
 const practiceBridge = useAppShellPracticeBridge({
   selectedYear,
   isLoggedIn: auth.isLoggedIn
@@ -144,6 +145,7 @@ watch(
   ([nextKey, sourceWorkspace]) => {
     if (!nextKey) return
     if (sourceWorkspace !== 'wrongBook') return
+    // 从错题列表打开题目时，先把“已提交”标记清空，等用户在错题本里真正作答后再回放。
     wrongBookReplaySubmittedByKey[nextKey] = false
   }
 )
@@ -179,6 +181,7 @@ async function handleDrawerWrongToggle() {
   if (result?.ok === false) return
 
   nextTick(() => {
+    // 从错题本移除当前题后，优先跳到相邻错题；没有剩余项时再关闭抽屉。
     if (adjacentTarget) {
       boardActions.navigateQuestionById(adjacentTarget)
       return
@@ -203,6 +206,7 @@ async function handleWrongBookToggleFromList(question) {
 function handleDrawerSubmitAnswer(payload) {
   boardActions.submitAnswer(payload)
   if (selectedQuestionKey.value && drawerSourceWorkspace.value === 'wrongBook') {
+    // 错题本里的“最近一次作答”只在用户本次重新提交后才显示，避免误把旧记录当作当前反馈。
     wrongBookReplaySubmittedByKey[selectedQuestionKey.value] = true
   }
 }

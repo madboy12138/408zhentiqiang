@@ -1,3 +1,9 @@
+"""整卷模考会话的生命周期服务。
+
+这个模块集中维护模考会话状态机：按年份创建考试快照、自动清理已超时会话、
+在会话进行中保存答案，以及在交卷或超时后完成客观题判分。
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -24,6 +30,7 @@ class ExamSessionBundle:
 
 
 def load_session_bundle(db: Session, session: ExamSession) -> ExamSessionBundle:
+    """一次性加载关联数据，保证判分和序列化使用同一份会话快照。"""
     items = db.scalars(
         select(ExamSessionItem).where(ExamSessionItem.session_id == session.id).order_by(ExamSessionItem.order_no.asc())
     ).all()
@@ -79,6 +86,7 @@ def score_question_item(question: Question) -> int:
 
 
 def finalize_session(db: Session, session: ExamSession, status: str = "submitted") -> ExamSession:
+    """结束会话，并完成所有可自动判分的客观题计分。"""
     bundle = load_session_bundle(db, session)
     objective_score = 0
     objective_total_score = 0
@@ -121,6 +129,8 @@ def expire_session_if_needed(db: Session, session: ExamSession) -> None:
 
 
 def expire_user_in_progress_sessions(db: Session, user_id: int) -> list[ExamSession]:
+    # 读取场景也要顺带做过期检查，这样用户重连后立刻看到的就是
+    # 后端最终会执行的终态，而不是一个已经失效的进行中状态。
     sessions = db.scalars(
         select(ExamSession)
         .where(ExamSession.user_id == user_id, ExamSession.status == "in_progress")
@@ -149,10 +159,13 @@ def create_exam_session(
     year: int,
     duration_minutes: int,
 ) -> dict:
+    """按年份快照生成一场新的进行中模考会话。"""
     normalized_mode = str(mode or "").strip() or "year_full"
     if normalized_mode not in ALLOWED_EXAM_MODES:
         raise ValidationError("暂不支持的考试模式")
 
+    # 先清理已超时会话，再检查是否还有进行中的考试。
+    # 这样用户超时后可以直接恢复到正确状态，不需要手工清旧数据。
     expire_user_in_progress_sessions(db, user.id)
     existing = db.scalar(
         select(ExamSession)
@@ -231,6 +244,7 @@ def save_exam_answer(
     subjective_answer: str,
     is_marked: bool,
 ) -> dict:
+    """按题型约束归一化后，保存单题作答记录。"""
     session = resolve_session_or_404(db, session_id, user)
     if session.status != "in_progress":
         raise ConflictError("考试已结束，不能继续作答")
@@ -240,6 +254,8 @@ def save_exam_answer(
     normalized_subjective_answer = str(subjective_answer or "").strip()
 
     if question.type == "choice":
+        # 选择题只保留所选选项 key，顺手清空文本答案，
+        # 避免旧的主观题草稿误混进客观题数据里。
         if normalized_option:
             option_keys = normalize_choice_option_keys(question)
             if normalized_option not in option_keys:
@@ -290,6 +306,8 @@ def list_exam_history_payload(db: Session, *, user: User) -> dict:
     sessions = db.scalars(
         select(ExamSession).where(ExamSession.user_id == user.id).order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
     ).all()
+    # 历史列表直接复用统计映射，这样前端展示耗时和主观题作答覆盖度时
+    # 不需要再发一轮补充请求。
     metric_map = build_session_metric_map(db, sessions)
     return {
         "items": [

@@ -81,6 +81,7 @@ const selectedItemReviewComponent = computed(() => {
 const selectedItemReviewComponentProps = computed(() => {
   if (!selectedItem.value) return {}
 
+  // 题型差异在这里被压平成组件 props，模板层不用再写一大段条件分支。
   if (selectedItemReviewComponent.value === ChoiceReviewPanel) {
     return {
       item: selectedItem.value,
@@ -124,6 +125,7 @@ function handleSelectItem(questionUid) {
 }
 
 function handleBack() {
+  // 从结果页进入复盘时返回结果页；直接进入复盘页时则回模考首页。
   if (String(route.query.from || 'landing') === 'result') {
     router.push(`/mock-exam/result/${props.sessionId}`)
     return
@@ -151,6 +153,7 @@ watch(
 watch(
   () => selectedItem.value?.questionUid,
   () => {
+    // 不同题目可能首次出现公式/表格，切题时补一次 markdown 运行时预热更稳妥。
     ensureMarkdownRuntime()
   }
 )

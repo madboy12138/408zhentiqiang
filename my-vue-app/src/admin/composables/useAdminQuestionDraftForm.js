@@ -14,6 +14,7 @@ export function createDefaultOptions(count = 4) {
 }
 
 export function createDefaultDraftForm({ includeOverwrite = false, initialYear } = {}) {
+  // 草稿结构同时服务“新建题目”和“继续编辑”，因此默认字段保持最小但稳定。
   const base = {
     year: Number(initialYear) || getDefaultYear(),
     questionId: 1,
@@ -49,6 +50,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   const options = reactive(createDefaultOptions())
   const subQuestionText = ref('')
 
+  // 知识点输入允许中英文逗号、分号和空白混输，统一在这里归一成后端需要的数组。
   const pointIds = computed(() =>
     String(form.pointIdsText || '')
       .split(/[\s,，;；]+/)
@@ -58,6 +60,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
 
   const pointSuggestions = computed(() => getOrderedPointEntriesBySubject(subjectNameMap[form.subject] || ''))
 
+  // 主观题子问仍以多行文本编辑，只有在预览和提交前才转换成结构化列表。
   const subQuestions = computed(() =>
     subQuestionText.value
       .split('\n')
@@ -65,6 +68,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
       .filter((item) => item.stem)
   )
 
+  // 占位选项会保留在界面上，但不会随着提交一起写入后端。
   const choiceOptions = computed(() =>
     options
       .map((item) => ({ key: item.key, text: item.text }))
@@ -75,6 +79,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   const isChoice = computed(() => form.type === 'choice')
 
   function ensureAnswerStillValid() {
+    // 删除或清空选项后，答案键必须同步回收到当前仍然存在的候选项里。
     if (!availableAnswerKeys.value.includes(form.answer)) {
       form.answer = availableAnswerKeys.value[0] || 'A'
     }
@@ -82,6 +87,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
 
   function replaceOptions(nextOptions, minimumCount = 4) {
     const sourceItems = Array.isArray(nextOptions) ? nextOptions : []
+    // 编辑已有题目时既要保留真实选项数，也要维持界面的最小输入位和最大上限。
     const count = Math.max(Math.min(Math.max(sourceItems.length, minimumCount), MAX_CHOICE_OPTIONS), 2)
     const next = optionAlphabet.slice(0, count).map((key, index) => ({
       key,
@@ -93,6 +99,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   }
 
   function buildPayload() {
+    // 所有提交都统一从这里组装请求体，避免视图层散落题型分支判断。
     const payload = {
       year: Number(form.year),
       questionId: Number(form.questionId),
@@ -115,6 +122,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   }
 
   function applyQuestionToForm(question) {
+    // 回填入口统一处理“读取已有题目”和“发布后重新编辑”，保证草稿形态一致。
     form.year = Number(question.year)
     form.questionId = Number(question.questionId)
     form.type = question.type

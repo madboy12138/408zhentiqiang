@@ -2,6 +2,7 @@
 import AnswerFeedbackPanel from './AnswerFeedbackPanel.vue'
 import QuestionOptionsPanel from './QuestionOptionsPanel.vue'
 
+// 选择题抽屉只负责拼接“选项区 + 反馈区”，提交和切题状态由外层 store 统一控制。
 defineProps({
   options: {
     type: Array,

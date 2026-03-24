@@ -150,6 +150,7 @@ const {
 } = useQuestionDrawerState(props, emit, { ensureMarkdownRuntime })
 
 const practicePanelComponent = computed(() => {
+  // 题型注册表决定当前抽屉实际渲染哪块作答面板，组件本身不写题型分支细节。
   return practicePanelComponentMap[getQuestionPracticeComponent(props.question?.type)] || QuestionDrawerChoicePanel
 })
 const practicePanelProps = computed(() => {
@@ -186,6 +187,7 @@ const practicePanelProps = computed(() => {
 })
 
 const practicePanelListeners = computed(() => {
+  // 不同题型只暴露自己关心的事件，避免无意义的 listener 全量下发到子组件。
   if (questionUsesOptionSelection(props.question?.type)) {
     return {
       select: chooseOption

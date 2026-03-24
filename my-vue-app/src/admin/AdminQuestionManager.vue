@@ -1,6 +1,9 @@
 <script setup>
 import { useAdminQuestionManager } from './composables/useAdminQuestionManager'
 
+// 题库管理页面本身尽量保持轻量，核心状态与动作都放在 composable，
+// 这里主要把列表、编辑区和预览区组合成工作台。
+
 const props = defineProps({
   accessToken: {
     type: String,

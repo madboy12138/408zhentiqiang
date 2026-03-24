@@ -49,6 +49,7 @@ const props = defineProps({
 const emit = defineEmits(['update-draft', 'submit'])
 
 function handleInput(event) {
+  // 主观题输入保持受控模式，草稿真正存放在外层状态里，便于切题后恢复。
   emit('update-draft', String(event?.target?.value || ''))
 }
 </script>

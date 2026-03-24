@@ -4,6 +4,8 @@ import { fetchExamSessionReview } from '../repositories/examRepository'
 let examReviewStore
 
 function createExamReviewStore() {
+  // 复盘 store 只维护当前会话的复盘快照和题目选中状态，
+  // 不把页面路由参数或错题本动作再混进来。
   const loading = ref(false)
   const errorText = ref('')
   const reviewPayload = ref(null)
@@ -20,6 +22,7 @@ function createExamReviewStore() {
   const reviewItems = computed(() => reviewPayload.value?.items || [])
   const selectedItem = computed(() => {
     if (!reviewItems.value.length) return null
+    // 当前选中题失效时自动回退到第一题，保证 scope 切换后面板仍有内容可显示。
     return reviewItems.value.find((item) => item.questionUid === selectedQuestionUid.value) || reviewItems.value[0]
   })
 
@@ -36,6 +39,8 @@ function createExamReviewStore() {
     errorText.value = ''
 
     try {
+      // onLoad 允许视图在复盘数据加载前并行执行额外副作用，
+      // 比如同步错题本或准备页面上下文。
       const sideEffects = typeof onLoad === 'function' ? [Promise.resolve(onLoad())] : []
       const [reviewResult] = await Promise.all([
         fetchExamSessionReview(currentSessionId, scope),
@@ -45,6 +50,7 @@ function createExamReviewStore() {
       reviewPayload.value = reviewResult
       const nextSelectedUid = selectedQuestionUid.value
       const items = Array.isArray(reviewResult?.items) ? reviewResult.items : []
+      // 尽量保留用户当前查看的题；只有切 scope 后该题消失时才回退到第一题。
       const hasSelected = items.some((item) => item.questionUid === nextSelectedUid)
       selectedQuestionUid.value = hasSelected ? nextSelectedUid : items[0]?.questionUid || ''
       return reviewResult

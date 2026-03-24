@@ -1,5 +1,8 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 
+// 管理端题库管理 API 边界，负责列表、详情和更新请求。
+// 与通用 apiClient 分开维护，是因为这里的路由前缀和错误文案都偏管理端语义。
+
 async function request(path, { method = 'GET', payload, query, accessToken } = {}) {
   const search = query ? `?${new URLSearchParams(query).toString()}` : ''
   const headers = {}
@@ -33,6 +36,7 @@ async function request(path, { method = 'GET', payload, query, accessToken } = {
 }
 
 export function listAdminQuestions({ year = '', subject = '', keyword = '', limit = 120 } = {}, accessToken = '') {
+  // 只携带有值的筛选项，避免把空字符串也当作查询条件传给后端。
   const query = {
     limit: String(limit)
   }

@@ -1,6 +1,7 @@
 import { choiceQuestionType } from './choice'
 import { subjectiveQuestionType } from './subjective'
 
+// 题型注册表是练习、模考、复盘等场景共享的单一入口，新增题型时优先扩这里。
 const registry = {
   choice: choiceQuestionType,
   subjective: subjectiveQuestionType
@@ -14,6 +15,7 @@ const answerCardSectionLabelMap = {
 
 function normalizeQuestionType(type) {
   const normalized = String(type || '').trim().toLowerCase()
+  // 未识别题型默认回落到 choice，兼容历史数据里缺省 type 的情况。
   return registry[normalized] ? normalized : 'choice'
 }
 
@@ -128,6 +130,7 @@ export function buildAnswerCardSections(questions = []) {
     .map((sectionKey) => sectionMap.get(sectionKey))
     .filter(Boolean)
     .map((section) => {
+      // 同一区块若混入多个子标签，则退回通用标题，避免答题卡文案过碎。
       const labels = Array.from(section.labels)
       return {
         key: section.key,
