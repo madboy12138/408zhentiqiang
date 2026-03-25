@@ -7,7 +7,9 @@
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.adapters.comment_rate_limit_store import check_comment_rate_limit, record_comment_submission
 from app.models import Comment, CommentLike, User
+from app.services.comment_moderation import detect_comment_violation, normalize_comment_content
 from app.services.comment_serializers import serialize_comment
 from app.services.question_lookup import find_question_by_identity
 from app.services.service_errors import AuthorizationError, NotFoundError, ValidationError
@@ -122,6 +124,22 @@ def create_comment(
         raise ValidationError("请输入评论内容")
     if len(normalized_content) > 1000:
         raise ValidationError("评论内容过长")
+    normalized_payload = normalize_comment_content(content)
+    if not normalized_payload.display_text:
+        raise ValidationError("请输入评论内容")
+
+    violation_message = detect_comment_violation(normalized_payload)
+    if violation_message:
+        raise ValidationError(violation_message)
+
+    rate_limit_message = check_comment_rate_limit(
+        db=db,
+        user_id=user.id,
+        thread_key=thread_key,
+        normalized_content=normalized_payload.detection_text,
+    )
+    if rate_limit_message:
+        raise ValidationError(rate_limit_message)
 
     if parent_id is not None:
         # 当前只允许“回复主评论”，不支持继续回复回复，避免线程层级无限加深。
@@ -141,12 +159,19 @@ def create_comment(
         question_uid=question.question_uid if question else str(question_uid or "").strip(),
         user_id=user.id,
         parent_id=parent_id,
-        content=normalized_content,
+        content=normalized_payload.display_text,
         likes_count=0,
     )
     db.add(comment)
     db.commit()
     db.refresh(comment)
+    record_comment_submission(
+        db=db,
+        user_id=user.id,
+        thread_key=thread_key,
+        normalized_content=normalized_payload.detection_text,
+        created_at=comment.created_at,
+    )
 
     payload = serialize_comment(
         comment,

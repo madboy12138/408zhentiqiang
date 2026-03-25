@@ -274,6 +274,7 @@ watch(
     </div>
 
     <footer class="comment-footer">
+      <p class="comment-helper">请围绕题目讨论，避免广告、引流和重复灌水。</p>
       <Transition name="reply-tag">
         <div v-if="replyTarget" class="reply-tag">
           <span>正在回复：@{{ replyTarget.name }}</span>
@@ -574,6 +575,13 @@ watch(
   background: #ffffff;
   border-top: 1px solid #f1f5f9;
   padding: 0.78rem 0 0;
+}
+
+.comment-helper {
+  margin: 0 0 0.5rem;
+  color: #64748b;
+  font-size: 0.8rem;
+  line-height: 1.5;
 }
 
 .reply-tag {

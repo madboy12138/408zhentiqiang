@@ -157,6 +157,46 @@ class CommentsApiTestCase(unittest.TestCase):
         self.assertEqual(list_after_delete_response.status_code, 200)
         self.assertEqual(list_after_delete_response.json()["items"], [])
 
+    def test_comment_creation_rejects_advertisement(self) -> None:
+        headers = self._register("comments_ad_user")
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/comments",
+            json={
+                "questionUid": "q_comments_choice",
+                "content": "不会的加 vx 123456，我可以包过",
+            },
+            headers=headers,
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "评论内容可能包含广告或引流信息，请调整后再发送")
+
+    def test_comment_creation_rejects_duplicate_in_short_window(self) -> None:
+        headers = self._register("comments_dup_user")
+
+        first_response = self.client.post(
+            f"{settings.api_v1_prefix}/comments",
+            json={
+                "questionUid": "q_comments_choice",
+                "content": "我觉得这题先看边界条件",
+            },
+            headers=headers,
+        )
+        self.assertEqual(first_response.status_code, 200)
+
+        second_response = self.client.post(
+            f"{settings.api_v1_prefix}/comments",
+            json={
+                "questionUid": "q_comments_choice",
+                "content": "我觉得这题先看边界条件",
+            },
+            headers=headers,
+        )
+
+        self.assertEqual(second_response.status_code, 400)
+        self.assertEqual(second_response.json()["detail"], "评论内容重复度过高，请补充有效信息后再发送")
+
 
 if __name__ == "__main__":
     unittest.main()
