@@ -70,7 +70,7 @@ async function openExamReview(page, request, options = {}) {
   await registerAccount(page, credentials)
 
   await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
-  const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true })
+  const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模考`, exact: true })
   if (!(await startButton.isVisible().catch(() => false))) {
     await page.locator('.year-sidebar').getByRole('button', { name: new RegExp(String(year)) }).first().click()
   }
@@ -288,7 +288,7 @@ test.describe.serial('Edge 考后复盘', () => {
     await registerAccount(page, credentials)
 
     await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
-    const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true })
+    const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模考`, exact: true })
     if (!(await startButton.isVisible().catch(() => false))) {
       await page.locator('.year-sidebar').getByRole('button', { name: new RegExp(String(year)) }).first().click()
     }

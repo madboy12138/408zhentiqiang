@@ -75,7 +75,7 @@ test.describe.serial('个人资料模考概览 Edge 测试', () => {
       await expect(avatarDialog.getByText('完成首场后开始累计')).toBeVisible()
       await expect(avatarDialog.getByText('暂无模考耗时')).toBeVisible()
       await expect(avatarDialog.getByText('完成首场后生成')).toBeVisible()
-      await expect(avatarDialog.getByText('模考整体水平会沉淀在这里，首页只保留开始、继续和年份决策。')).toBeVisible()
+      await expect(avatarDialog).not.toContainText('模考整体水平会沉淀在这里')
     } finally {
       releaseStatsResponse?.()
       if (accessToken) {

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { useMockExamLandingPresentation } from '../composables/useMockExamLandingPresentation'
@@ -33,8 +33,6 @@ const {
   currentSession,
   historyItems,
   statsPayload,
-  activeRecordTab,
-  showAllCrossYearHistory,
   loadHistory,
   startExam,
   loadLandingData,
@@ -54,9 +52,6 @@ const {
   selectedYearCard,
   selectedYearStats,
   selectedYearHistoryRows,
-  crossYearHistoryRows,
-  visibleCrossYearHistoryRows,
-  hasMoreCrossYearHistory,
   selectedYearSummary,
   selectedYearFocusFacts,
   heroBannerText,
@@ -69,8 +64,7 @@ const {
   selectedYear,
   currentSession,
   historyItems,
-  statsPayload,
-  showAllCrossYearHistory
+  statsPayload
 })
 
 watch(
@@ -98,17 +92,14 @@ watch(
   { immediate: true }
 )
 
-watch(
-  () => Number(selectedYear.value || 0),
-  () => {
-    activeRecordTab.value = 'timeline'
-    showAllCrossYearHistory.value = false
-  }
-)
-
 function updateSelectedYear(year) {
   selectedYear.value = Number(year || 0) || selectedYear.value
 }
+
+const currentYearSession = computed(() => {
+  if (!currentSession.value?.id) return null
+  return Number(currentSession.value.year) === Number(selectedYear.value) ? currentSession.value : null
+})
 
 function goToSession(sessionId) {
   if (!sessionId) return
@@ -144,15 +135,10 @@ async function handleRecommendation() {
 }
 
 async function handleHeroBannerAction() {
-  // 顶部主按钮和推荐逻辑保持一致：优先恢复当前考试，否则进入当前最合适的年份，
-  // 同时避免重复创建会话。
+  // 顶部横幅文案明确围绕“当前年份”展开，因此动作也保持一致：
+  // 优先恢复当前年份考试，否则直接从当前选中年份开卷。
   if (currentSession.value?.id) {
     goToSession(currentSession.value.id)
-    return
-  }
-  if (recommendation.value.action === 'start' && Number(recommendation.value.year) !== Number(selectedYear.value)) {
-    updateSelectedYear(recommendation.value.year)
-    await handleRecommendation()
     return
   }
   await handlePrimaryAction()
@@ -178,8 +164,8 @@ function openHistoryReview(item) {
     <section v-if="!isLoggedIn" class="login-hero">
       <div class="login-hero-copy">
         <span class="eyebrow">整卷模拟</span>
-        <h2>登录后开启你的年份主线</h2>
-        <p>登录后会保存整卷进度、历史记录、结果报告和复盘状态，年份推进节奏也会从这里慢慢沉淀下来。</p>
+        <h2>登录后开始整卷模考</h2>
+        <p>保存模考进度、历史记录与复盘数据。</p>
       </div>
       <div class="login-hero-actions">
         <div class="login-feature-list">
@@ -194,8 +180,7 @@ function openHistoryReview(item) {
           <aside class="year-sidebar">
             <div class="sidebar-header">
               <span class="eyebrow muted">年份导航</span>
-              <h3>按年份推进整卷</h3>
-              <p>左侧保持紧凑，只负责切换主线和查看每一年的推进节奏。</p>
+              <h3>历年真题卷</h3>
             </div>
             <div class="year-nav-shell">
               <div v-if="yearCards.length" class="year-nav-scroll">
@@ -228,8 +213,8 @@ function openHistoryReview(item) {
           <div class="campaign-main">
             <section class="hero-panel">
               <div class="hero-copy">
-                <span class="eyebrow">年份主线</span>
-                <h2>{{ selectedYear }} 年整卷主线</h2>
+                <span class="eyebrow">当前聚焦</span>
+                <h2>{{ selectedYear }} 年真题模拟</h2>
                 <p>{{ selectedYearSummary }}</p>
                 <div class="hero-tags">
                   <span class="status-tag" :class="selectedYearCard?.status?.tone || 'idle'">{{ selectedYearCard?.status?.label || '未开始' }}</span>
@@ -261,13 +246,12 @@ function openHistoryReview(item) {
             <section class="dashboard-panel">
               <div class="section-copy">
                 <span class="eyebrow muted">数据看板</span>
-                <h3>把整卷节奏收进一个视图里</h3>
-                <p>整体均分、当前年份状态和推进趋势统一放在这里，不再拆成零散小卡片。</p>
+                <h3>本年数据概览</h3>
               </div>
 
-              <div v-if="statsLoading && !analyticsReady" class="state dashboard-state">正在整理年份主线数据...</div>
+              <div v-if="statsLoading && !analyticsReady" class="state dashboard-state">正在汇总模考数据...</div>
               <div v-else-if="statsErrorText && !analyticsReady" class="state error dashboard-state">
-                <strong>年份主线暂时不可用</strong>
+                <strong>数据看板暂时不可用</strong>
                 <p>{{ statsErrorText }}</p>
               </div>
               <div v-else class="dashboard-grid">
@@ -284,38 +268,11 @@ function openHistoryReview(item) {
 
             <section class="records-panel task-panel">
               <div class="section-copy">
-                <span class="eyebrow muted">记录视图</span>
-                <h3>复盘与对照</h3>
-                <p>用一个更紧凑的视图切换本年时间线和跨年份对照，减少页面高度占用。</p>
+                <span class="eyebrow muted">历史记录</span>
+                <h3>历次模考记录</h3>
               </div>
 
-              <div class="record-tabs" role="tablist" aria-label="切换记录视图">
-                <button
-                  type="button"
-                  class="record-tab"
-                  :class="{ active: activeRecordTab === 'timeline' }"
-                  :aria-selected="activeRecordTab === 'timeline'"
-                  @click="activeRecordTab = 'timeline'"
-                >
-                  本年时间线
-                </button>
-                <button
-                  type="button"
-                  class="record-tab"
-                  :class="{ active: activeRecordTab === 'compare' }"
-                  :aria-selected="activeRecordTab === 'compare'"
-                  @click="activeRecordTab = 'compare'"
-                >
-                  跨年份对照
-                </button>
-              </div>
-
-              <div v-if="activeRecordTab === 'timeline'" class="tab-panel">
-                <div class="tab-panel-copy">
-                  <h4>{{ selectedYear }} 年时间线</h4>
-                  <p>先处理未完成考试，再看同一年的最近记录。操作按钮保持在右侧，方便连续处理。</p>
-                </div>
-
+              <div class="tab-panel">
                 <div class="task-list">
                   <article v-if="currentSessionLoading" class="task-item placeholder-item">
                     <div class="task-main">
@@ -329,38 +286,30 @@ function openHistoryReview(item) {
                       <p>{{ currentSessionErrorText }}</p>
                     </div>
                   </article>
-                  <article v-else-if="currentSession?.id" class="task-item featured-task">
+                  <article v-else-if="currentYearSession?.id" class="task-item featured-task">
                     <div class="task-main">
                       <div class="task-heading">
                         <span class="status-tag active">进行中</span>
-                        <strong>{{ currentSession.year }} 年整卷模拟</strong>
+                        <strong>本年整卷模拟</strong>
                       </div>
-                      <p>已作答 {{ formatMinutesLong(currentSession.usedMinutes) }}，继续进入会恢复答题卡和剩余时间。</p>
+                      <p>已作答 {{ formatMinutesLong(currentYearSession.usedMinutes) }}，继续作答即可恢复现场。</p>
                     </div>
                     <div class="task-metrics">
-                      <div><span>客观题</span><strong>{{ formatScore(currentSession.objectiveScore, currentSession.objectiveTotalScore) }}</strong></div>
-                      <div><span>主观题</span><strong>{{ `${currentSession.subjectiveAnsweredCount}/${currentSession.subjectiveTotalCount}` }}</strong></div>
-                      <div><span>耗时</span><strong>{{ formatMinutesCompact(currentSession.usedMinutes) }}</strong></div>
+                      <div><span>客观题</span><strong>{{ formatScore(currentYearSession.objectiveScore, currentYearSession.objectiveTotalScore) }}</strong></div>
+                      <div><span>主观题</span><strong>{{ `${currentYearSession.subjectiveAnsweredCount}/${currentYearSession.subjectiveTotalCount}` }}</strong></div>
+                      <div><span>耗时</span><strong>{{ formatMinutesCompact(currentYearSession.usedMinutes) }}</strong></div>
                     </div>
                   <div class="task-actions">
-                    <button type="button" class="btn primary small" @click="goToSession(currentSession.id)">继续考试</button>
-                    <button
-                      v-if="currentSession.year !== selectedYear"
-                      type="button"
-                      class="btn ghost small"
-                      @click="updateSelectedYear(currentSession.year)"
-                    >
-                      切到 {{ currentSession.year }} 年
-                    </button>
+                    <button type="button" class="btn primary small" @click="goToSession(currentYearSession.id)">继续考试</button>
                     </div>
                   </article>
                   <article v-else class="task-item empty-task">
                     <div class="task-main">
                       <div class="task-heading">
                         <span class="status-tag idle">空闲</span>
-                        <strong>当前没有未完成考试</strong>
+                        <strong>本年暂无进行中的模考</strong>
                       </div>
-                      <p>现在可以直接开启 {{ selectedYear }} 年下一场整卷，继续沿着主线推进。</p>
+                      <p>现在可以直接开启 {{ selectedYear }} 年下一场模考。</p>
                     </div>
                     <div class="task-actions">
                       <button type="button" class="btn secondary small" :disabled="creating || !selectedYearCard" @click="handlePrimaryAction">
@@ -373,7 +322,7 @@ function openHistoryReview(item) {
                     <article class="task-item placeholder-item">
                       <div class="task-main">
                         <strong>正在加载年份记录...</strong>
-                        <p>这一年的整卷时间线马上回来。</p>
+                        <p>正在加载这一年的答题记录。</p>
                       </div>
                     </article>
                   </template>
@@ -395,9 +344,9 @@ function openHistoryReview(item) {
                           <span class="status-tag" :class="item.status === 'in_progress' ? 'active' : item.status === 'expired' ? 'alert' : 'fresh'">
                             {{ item.status === 'in_progress' ? '进行中' : item.status === 'expired' ? '超时' : '已完成' }}
                           </span>
-                          <strong>{{ item.year }} 年整卷模拟</strong>
+                          <strong>整卷模拟</strong>
                         </div>
-                        <p>{{ formatDateTime(item.submittedAt || item.startedAt) }} · 适合回看这一年的分数、耗时和主观题完成情况。</p>
+                        <p>{{ item.status === 'in_progress' ? '开始时间' : '交卷时间' }}：{{ formatDateTime(item.submittedAt || item.startedAt) }}</p>
                       </div>
                       <div class="task-metrics timeline-metrics">
                         <div><span>客观题</span><strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong></div>
@@ -417,77 +366,11 @@ function openHistoryReview(item) {
                     <div class="task-main">
                       <div class="task-heading">
                         <span class="status-tag idle">未开始</span>
-                        <strong>{{ selectedYear }} 年还没有时间线记录</strong>
+                        <strong>{{ selectedYear }} 年还没有答题记录</strong>
                       </div>
-                      <p>先完成这一年的第一场整卷，后面这里会自然变成你的年份复盘轨迹。</p>
+                      <p>先完成这一年的第一场模考，这里会自动生成复盘记录。</p>
                     </div>
                   </article>
-                </div>
-              </div>
-
-              <div v-else class="tab-panel">
-                <div class="tab-panel-copy">
-                  <h4>跨年份对照</h4>
-                  <p>把其它年份的最近状态收成紧凑列表，方便判断切换主线以后是否真的有效。</p>
-                </div>
-
-                <div class="task-list compact-list">
-                  <article v-if="historyLoading" class="task-item placeholder-item">
-                    <div class="task-main">
-                      <strong>正在加载全部记录...</strong>
-                      <p>最近几场整卷会在这里汇总。</p>
-                    </div>
-                  </article>
-                  <article v-else-if="historyErrorText" class="task-item task-alert">
-                    <div class="task-main">
-                      <strong>历史记录暂时不可用</strong>
-                      <p>{{ historyErrorText }}</p>
-                    </div>
-                    <div class="task-actions">
-                      <button type="button" class="btn secondary small" @click="loadHistory">重新获取</button>
-                    </div>
-                  </article>
-                  <template v-else-if="crossYearHistoryRows.length">
-                    <article
-                      v-for="item in visibleCrossYearHistoryRows"
-                      :key="item.id"
-                      class="task-item compact-task-item"
-                    >
-                      <div class="task-main">
-                        <div class="task-heading">
-                          <span class="status-tag" :class="item.status === 'in_progress' ? 'active' : item.status === 'expired' ? 'alert' : 'stable'">
-                            {{ item.year }} 年
-                          </span>
-                          <strong>{{ item.status === 'in_progress' ? '整卷进行中' : '最近一场记录' }}</strong>
-                        </div>
-                        <p>{{ formatDateTime(item.submittedAt || item.startedAt) }} · 客观题 {{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</p>
-                      </div>
-                      <div class="task-metrics compact-metrics-row">
-                        <div><span>耗时</span><strong>{{ formatMinutesCompact(item.usedMinutes) }}</strong></div>
-                      </div>
-                      <div class="task-actions">
-                        <button v-if="item.status === 'in_progress'" type="button" class="btn primary small" @click="openHistoryResult(item)">继续作答</button>
-                        <template v-else>
-                          <button type="button" class="btn secondary small" @click="openHistoryResult(item)">查看报告</button>
-                          <button type="button" class="btn ghost small" @click="openHistoryReview(item)">进入复盘</button>
-                        </template>
-                      </div>
-                    </article>
-                  </template>
-                  <article v-else class="task-item empty-task">
-                    <div class="task-main">
-                      <div class="task-heading">
-                        <span class="status-tag idle">空白</span>
-                        <strong>还没有跨年份记录</strong>
-                      </div>
-                      <p>完成第一场整卷后，这里会开始帮你对比不同年份的推进效果。</p>
-                    </div>
-                  </article>
-                </div>
-                <div v-if="hasMoreCrossYearHistory" class="more-link-row">
-                  <button type="button" class="text-link-btn" @click="showAllCrossYearHistory = !showAllCrossYearHistory">
-                    {{ showAllCrossYearHistory ? '收起记录' : '查看更多' }}
-                  </button>
                 </div>
               </div>
             </section>
@@ -635,7 +518,8 @@ function openHistoryReview(item) {
   font-size: clamp(2.25rem, 4vw, 3.7rem);
   line-height: 0.95;
   letter-spacing: -0.045em;
-  max-width: 9ch;
+  max-width: 100%;
+  white-space: nowrap;
 }
 
 .hero-tags,
@@ -796,56 +680,9 @@ function openHistoryReview(item) {
   gap: 1.1rem;
 }
 
-.record-tabs {
-  width: fit-content;
-  display: inline-grid;
-  grid-auto-flow: column;
-  gap: 0.35rem;
-  padding: 0.28rem;
-  border-radius: 16px;
-  background: rgba(241, 245, 249, 0.96);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-}
-
-.record-tab {
-  min-width: 124px;
-  padding: 0.62rem 0.9rem;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 0.84rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.record-tab.active {
-  background: #ffffff;
-  color: var(--text-strong);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
-}
-
 .tab-panel {
   display: grid;
   gap: 0.9rem;
-}
-
-.tab-panel-copy {
-  display: grid;
-  gap: 0.28rem;
-}
-
-.tab-panel-copy h4 {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: 1.06rem;
-}
-
-.tab-panel-copy p {
-  margin: 0;
-  color: var(--text-body);
-  line-height: 1.62;
 }
 
 .year-nav {
@@ -1080,10 +917,6 @@ function openHistoryReview(item) {
   justify-items: start;
 }
 
-.compact-metrics-row {
-  grid-template-columns: minmax(96px, auto);
-}
-
 .task-actions {
   justify-content: flex-end;
   align-items: center;
@@ -1189,26 +1022,6 @@ function openHistoryReview(item) {
   font-weight: 700;
 }
 
-.more-link-row {
-  display: flex;
-  justify-content: center;
-  padding-top: 0.8rem;
-}
-
-.text-link-btn {
-  border: 0;
-  background: transparent;
-  color: var(--primary-dark);
-  font-size: 0.84rem;
-  font-weight: 800;
-  cursor: pointer;
-  padding: 0.2rem 0.35rem;
-}
-
-.text-link-btn:hover {
-  text-decoration: underline;
-}
-
 .btn {
   display: inline-flex;
   align-items: center;
@@ -1282,18 +1095,8 @@ function openHistoryReview(item) {
   }
 
   .hero-banner,
-  .task-item,
-  .compact-task-item {
+  .task-item {
     grid-template-columns: 1fr;
-  }
-
-  .record-tabs {
-    width: 100%;
-    grid-auto-flow: row;
-  }
-
-  .record-tab {
-    width: 100%;
   }
 
   .hero-banner {

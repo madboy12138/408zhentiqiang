@@ -30,7 +30,7 @@ test.describe.serial('Edge 模拟考试', () => {
     await expect(targetYearNavItem).toBeVisible()
     await targetYearNavItem.click()
 
-    await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
+    await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模考`, exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
 
     await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
@@ -80,8 +80,8 @@ test.describe.serial('Edge 模拟考试', () => {
     expect(resultPayload?.session?.status).toBe('submitted')
 
     await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
-    await expect(page.getByText(`${year} 年时间线`).first()).toBeVisible()
-    await expect(page.locator('.timeline-item').first()).toContainText(String(year))
+    await expect(page.getByText('历次模考记录').first()).toBeVisible()
+    await expect(page.locator('.timeline-item').first()).toContainText('查看报告')
 
     const historyPayload = await fetchAuthedJson(request, token, '/api/v1/exams/history')
     expect(Array.isArray(historyPayload?.items)).toBeTruthy()

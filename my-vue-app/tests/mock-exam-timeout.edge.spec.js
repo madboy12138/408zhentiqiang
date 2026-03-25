@@ -40,7 +40,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       await targetYearNavItem.click()
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模考`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
@@ -62,8 +62,8 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       expect(currentSessionPayload?.session).toBeFalsy()
 
       await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
-      await expect(page.getByText(`${year} 年时间线`).first()).toBeVisible()
-      await expect(page.getByText('当前没有未完成考试')).toBeVisible()
+      await expect(page.getByText('历次模考记录').first()).toBeVisible()
+      await expect(page.getByText('本年暂无进行中的模考')).toBeVisible()
     } finally {
       if (accessToken) {
         await deleteAccountByApi(request, accessToken, credentials.password).catch(() => {})
@@ -117,9 +117,10 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       await targetYearNavItem.click()
 
-      await expect(page.getByText('当前没有未完成考试')).toBeVisible()
-      await expect(page.locator('.timeline-item').filter({ hasText: `${year} 年整卷模拟` }).first()).toContainText('超时')
-      await expect(page.locator('.dashboard-grid')).toContainText('超时交卷')
+      await expect(page.getByText('本年暂无进行中的模考')).toBeVisible()
+      await expect(page.locator('.timeline-item').filter({ hasText: '整卷模拟' }).first()).toContainText('超时')
+      await expect(page.locator('.dashboard-grid')).toContainText('本年均分')
+      await expect(page.locator('.dashboard-grid')).toContainText('本年正确率')
 
       const statsPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/stats/yearly')
       expect(Number(statsPayload?.overall?.expiredSessionCount || 0)).toBeGreaterThanOrEqual(1)

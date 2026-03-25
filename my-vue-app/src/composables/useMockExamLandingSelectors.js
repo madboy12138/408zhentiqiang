@@ -2,11 +2,11 @@ import { computed, unref } from 'vue'
 import {
   emptyOverall,
   formatDateTime,
+  formatMinutesCompact,
   formatDelta,
   formatMinutesLong,
   formatScore,
   toneColor,
-  trendGlyph,
   trendTone
 } from '../utils/mockExamLandingFormatters'
 
@@ -18,8 +18,7 @@ export function useMockExamLandingSelectors({
   selectedYear,
   currentSession,
   historyItems,
-  statsPayload,
-  showAllCrossYearHistory
+  statsPayload
 } = {}) {
   const sortedYears = computed(() =>
     [...(unref(years) || [])]
@@ -39,8 +38,6 @@ export function useMockExamLandingSelectors({
   })
 
   const analyticsReady = computed(() => Boolean(unref(statsPayload)))
-  const historyRows = computed(() => (unref(historyItems) || []).slice(0, 8))
-
   function progressPercentForYear(year, stats) {
     // 即使某一年还没有历史记录，也保留一个最小进度环，
     // 避免左侧年份导航在首场考试前显得完全塌掉。
@@ -180,42 +177,33 @@ export function useMockExamLandingSelectors({
   const selectedYearStats = computed(() => selectedYearCard.value?.stats || null)
 
   const selectedYearHistoryRows = computed(() =>
-    (unref(historyItems) || []).filter((item) => Number(item.year) === Number(unref(selectedYear))).slice(0, 6)
+    [...(unref(historyItems) || [])]
+      .filter((item) => Number(item.year) === Number(unref(selectedYear)))
+      .sort((left, right) => {
+        const leftTime = Date.parse(left?.submittedAt || left?.startedAt || '') || 0
+        const rightTime = Date.parse(right?.submittedAt || right?.startedAt || '') || 0
+        return rightTime - leftTime
+      })
+      .slice(0, 6)
   )
-
-  const recentOtherHistoryRows = computed(() =>
-    historyRows.value.filter((item) => Number(item.year) !== Number(unref(selectedYear)))
-  )
-
-  // 跨年份历史是当前年份之外的辅助信息，所以优先展示“其他年份”的记录，
-  // 不够时才回退到最近记录列表。
-  const crossYearHistoryRows = computed(() =>
-    (recentOtherHistoryRows.value.length ? recentOtherHistoryRows.value : historyRows.value).slice(0, 8)
-  )
-
-  const visibleCrossYearHistoryRows = computed(() =>
-    unref(showAllCrossYearHistory) ? crossYearHistoryRows.value : crossYearHistoryRows.value.slice(0, 4)
-  )
-
-  const hasMoreCrossYearHistory = computed(() => crossYearHistoryRows.value.length > 4)
 
   const selectedYearSummary = computed(() => {
     const session = unref(currentSession)
     const year = selectedYearCard.value?.year || Number(unref(selectedYear) || 0)
 
     if (session?.id && Number(session.year) === Number(year)) {
-      return `这条主线有一场未完成考试，已作答 ${formatMinutesLong(session.usedMinutes)}，建议先接着做完。`
+      return `本卷已作答 ${formatMinutesLong(session.usedMinutes)}，建议先完成当前模考。`
     }
     if (!selectedYearStats.value) {
-      return `${year} 年还没有整卷记录，先完成第一场模拟，后续才能看出这一年的稳定性和波动。`
+      return `${year} 年还没有模考记录，建议先完成首场，建立能力基线。`
     }
     if (weakestYear.value?.year === year) {
-      return `${year} 年是当前最需要补的年份，建议优先回到这一年做整卷强化。`
+      return `${year} 年仍是当前短板，建议优先补强，尽快拉齐整体节奏。`
     }
     if (fastestYear.value?.year === year && Number(fastestYear.value?.stats?.trendDelta || 0) > 0) {
-      return `${year} 年最近提升最明显，可以趁着状态连做一到两场，把进步固化下来。`
+      return '近期在这部分的得分率稳步上升，建议趁热打铁，继续巩固手感。'
     }
-    return `${year} 年已经有 ${selectedYearStats.value.attemptCount} 场记录，可以继续围绕这一年追稳定、看趋势。`
+    return `${year} 年已完成 ${selectedYearStats.value.attemptCount} 场模考，继续练习，保持稳定输出。`
   })
 
   const selectedYearFocusFacts = computed(() => [
@@ -243,9 +231,9 @@ export function useMockExamLandingSelectors({
     const currentSelectedYear = Number(unref(selectedYear) || 0)
 
     if (session?.id && Number(session.year) === currentSelectedYear) {
-      return '继续当前考试'
+      return '继续模考'
     }
-    return `开始 ${currentSelectedYear} 年模拟`
+    return `开始 ${currentSelectedYear} 年模考`
   })
 
   const heroBannerText = computed(() => {
@@ -253,95 +241,74 @@ export function useMockExamLandingSelectors({
     const currentSelectedYear = Number(unref(selectedYear) || 0)
 
     if (session?.id && Number(session.year) === currentSelectedYear) {
-      return `这场 ${currentSelectedYear} 年整卷还没结束，恢复后会直接回到上次离开的题目和剩余时间。`
+      return `${currentSelectedYear} 年模考仍在进行中。继续作答，保持答题节奏。`
     }
     if (session?.id) {
-      return `当前还有一场 ${session.year} 年整卷未完成，先把它收口会更省力。`
+      return `还有一场 ${session.year} 年模考未完成，建议先收口，再开启新卷。`
     }
     if (!selectedYearStats.value) {
-      return `现在开始 ${currentSelectedYear} 年首轮整卷，就能先把这一年的基线建立起来。`
+      return `${currentSelectedYear} 年尚无模考记录。现在开始，先建立这一年的能力基线。`
     }
-    return `${currentSelectedYear} 年已经累计 ${selectedYearStats.value.attemptCount} 场记录，现在继续最容易看清这一年的分数走势。`
+    return `${currentSelectedYear} 年已完成 ${selectedYearStats.value.attemptCount} 场模考。继续练习，生成更精准的能力模型。`
   })
 
   const heroBannerActionLabel = computed(() => {
-    if (unref(currentSession)?.id) return '继续当前考试'
-    if (recommendation.value.action === 'start' && Number(recommendation.value.year) !== Number(unref(selectedYear))) {
-      return `进入 ${recommendation.value.year} 年`
-    }
-    return primaryActionLabel.value
+    return unref(currentSession)?.id ? '继续模考' : primaryActionLabel.value
   })
-
-  const overviewFacts = computed(() => [
-    {
-      label: '全部均分',
-      value: overall.value.endedSessionCount ? `${overall.value.averageObjectiveScore}` : '--',
-      detail: overall.value.endedSessionCount ? `已完成 ${overall.value.endedSessionCount} 场` : '还没有完整模考记录',
-      chip: overall.value.endedSessionCount ? `TREND ${trendGlyph(overall.value.recentTrendDelta)}` : 'AVG',
-      tone: trendTone(overall.value.recentTrendDelta)
-    },
-    {
-      label: '最佳年份',
-      value: overall.value.bestYear ? `${overall.value.bestYear} 年` : '--',
-      detail: overall.value.bestYear ? `最高 ${formatScore(overall.value.bestObjectiveScore, overall.value.bestObjectiveTotalScore)}` : '等待首场成绩',
-      chip: 'TOP',
-      tone: 'up'
-    },
-    {
-      label: '最近一次',
-      value: overall.value.latestYear ? `${overall.value.latestYear} 年` : '--',
-      detail: overall.value.latestYear
-        ? `${formatScore(overall.value.latestObjectiveScore, overall.value.latestObjectiveTotalScore)} · ${formatDateTime(overall.value.latestSubmittedAt)}`
-        : '暂无记录',
-      chip: 'RECENT',
-      tone: 'flat'
-    }
-  ])
 
   const launchChecklist = ['180 分钟整卷', '答题自动保存', '支持中断恢复', '交卷后查看报告']
 
   const selectedYearMetrics = computed(() => {
     if (!selectedYearStats.value) {
       return [
-        { label: '最近成绩', value: '--', detail: '先完成首轮整卷', chip: 'THIS YEAR', tone: 'flat' },
-        { label: '平均表现', value: '--', detail: '记录会在这一年里逐步累积', chip: 'ACCURACY', tone: 'flat' },
-        { label: '趋势 / 耗时', value: '--', detail: '完成考试后开始追踪', chip: 'PACE', tone: 'flat' }
+        { label: '本年均分', value: '--', detail: '完成本年首场模考后生成', chip: 'AVERAGE', tone: 'flat' },
+        { label: '本年最高分', value: '--', detail: '本年成绩峰值会显示在这里', chip: 'TOP', tone: 'flat' },
+        { label: '本年耗时均值', value: '--', detail: '完成交卷后开始统计用时', chip: 'PACE', tone: 'flat' },
+        { label: '本年正确率', value: '--', detail: '本年客观题正确率将在这里更新', chip: 'ACCURACY', tone: 'flat' }
       ]
     }
 
     return [
       {
-        label: '最近成绩',
-        value: formatScore(selectedYearStats.value.latestObjectiveScore, selectedYearStats.value.latestObjectiveTotalScore),
-        detail: `${selectedYearStats.value.latestStatus === 'expired' ? '超时交卷' : '正常交卷'} · ${selectedYearCard.value.latestTimeText}`,
-        chip: 'THIS YEAR',
-        tone: selectedYearStats.value.latestStatus === 'expired' ? 'down' : 'up'
-      },
-      {
-        label: '平均表现',
+        label: '本年均分',
         value: `${selectedYearStats.value.averageObjectiveScore}`,
-        detail: `正确率 ${selectedYearStats.value.averageObjectiveAccuracy}% · ${selectedYearStats.value.attemptCount} 场记录`,
-        chip: 'ACCURACY',
-        tone: 'flat'
+        detail: `已完成 ${selectedYearStats.value.attemptCount} 场模考`,
+        chip: 'AVERAGE',
+        tone: trendTone(selectedYearStats.value.trendDelta)
       },
       {
-        label: '趋势 / 耗时',
-        value: selectedYearCard.value.trendText,
+        label: '本年最高分',
+        value: formatScore(selectedYearStats.value.bestObjectiveScore, selectedYearStats.value.bestObjectiveTotalScore),
+        detail: selectedYearStats.value.latestSubmittedAt
+          ? `最近交卷 ${selectedYearCard.value.latestTimeText}`
+          : '完成首场后生成本年最高分',
+        chip: 'TOP',
+        tone: 'up'
+      },
+      {
+        label: '本年耗时均值',
+        value: formatMinutesCompact(selectedYearStats.value.averageDurationMinutes),
         detail: `平均耗时 ${formatMinutesLong(selectedYearStats.value.averageDurationMinutes)}`,
         chip: 'PACE',
         tone: selectedYearCard.value.trendClass
+      },
+      {
+        label: '本年正确率',
+        value: `${selectedYearStats.value.averageObjectiveAccuracy}%`,
+        detail: `最近成绩 ${formatScore(selectedYearStats.value.latestObjectiveScore, selectedYearStats.value.latestObjectiveTotalScore)}`,
+        chip: 'ACCURACY',
+        tone: selectedYearStats.value.latestStatus === 'expired' ? 'down' : 'flat'
       }
     ]
   })
 
-  const dashboardStats = computed(() => [...overviewFacts.value, ...selectedYearMetrics.value])
+  const dashboardStats = computed(() => selectedYearMetrics.value)
 
   return {
     sortedYears,
     overall,
     yearStatsMap,
     analyticsReady,
-    historyRows,
     yearCards,
     weakestYear,
     fastestYear,
@@ -349,15 +316,10 @@ export function useMockExamLandingSelectors({
     selectedYearCard,
     selectedYearStats,
     selectedYearHistoryRows,
-    recentOtherHistoryRows,
-    crossYearHistoryRows,
-    visibleCrossYearHistoryRows,
-    hasMoreCrossYearHistory,
     selectedYearSummary,
     selectedYearFocusFacts,
     heroBannerText,
     heroBannerActionLabel,
-    overviewFacts,
     selectedYearMetrics,
     dashboardStats,
     primaryActionLabel,

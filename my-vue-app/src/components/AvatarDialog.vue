@@ -14,10 +14,6 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  currentAvatar: {
-    type: String,
-    default: ''
-  },
   currentAvatarValue: {
     type: String,
     default: ''
@@ -79,9 +75,7 @@ const examHighlights = computed(() => [
   {
     label: '全部均分',
     value: examOverview.value?.endedSessionCount ? `${Number(examOverview.value.averageObjectiveScore || 0)}` : '--',
-    hint: examOverview.value?.endedSessionCount
-      ? `已结束试卷 ${Number(examOverview.value.endedSessionCount || 0)} 场`
-      : '完成首场后开始累计'
+    hint: examOverview.value?.endedSessionCount ? `已完成 ${Number(examOverview.value.endedSessionCount || 0)} 场模考` : '完成首场后开始累计'
   },
   {
     label: '平均耗时',
@@ -96,19 +90,6 @@ const examHighlights = computed(() => [
     hint: examOverview.value?.bestYear ? `${Number(examOverview.value.bestYear)} 年最佳表现` : '完成首场后生成'
   }
 ])
-const examSummaryLine = computed(() => {
-  if (!examOverview.value?.endedSessionCount) {
-    return '模考整体水平会沉淀在这里，首页只保留开始、继续和年份决策。'
-  }
-  const trend = Number(examOverview.value.recentTrendDelta || 0)
-  if (trend >= 5) {
-    return `最近几场客观题正在回升，近阶段趋势 ${trend > 0 ? '+' : ''}${trend}。`
-  }
-  if (trend <= -5) {
-    return `最近几场客观题有回落，近阶段趋势 ${trend}，建议优先看模考页的推荐年份。`
-  }
-  return '当前模考整体比较稳定，建议继续按推荐年份补薄弱卷。'
-})
 const canSubmit = computed(() => {
   if (props.loading) return false
   const normalizedName = nextName.value.trim()
@@ -279,7 +260,6 @@ function toggleDeleteSection() {
         <div class="section-head">
           <div>
             <h4>模考概览</h4>
-            <p>整体水平统一放在这里，模拟考试首页只负责下一步行动。</p>
           </div>
         </div>
 
@@ -292,8 +272,6 @@ function toggleDeleteSection() {
               <p>{{ item.hint }}</p>
             </article>
           </div>
-
-          <p class="stats-note exam-note">{{ examSummaryLine }}</p>
         </template>
         <div v-else class="stats-placeholder">还没有模考整体水平数据，先去完成一场整卷模拟。</div>
       </section>
@@ -620,17 +598,6 @@ input:disabled {
   color: #64748b;
   line-height: 1.6;
   font-size: 0.83rem;
-}
-
-.stats-note {
-  margin: 12px 0 0;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: #eff6ff;
-  border: none;
-  color: #2563eb;
-  line-height: 1.6;
-  font-size: 0.88rem;
 }
 
 .exam-panel {

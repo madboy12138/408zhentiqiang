@@ -58,7 +58,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
 
     await expect(page.locator('.featured-task')).toContainText(`${year} 年整卷模拟`)
     await expect(page.locator('.featured-task')).toContainText('继续考试')
-    await expect(page.getByText('年份主线暂时不可用').first()).toBeVisible()
+    await expect(page.getByText('数据看板暂时不可用').first()).toBeVisible()
     await expect(page.locator('.timeline-item').first()).toContainText(`${year} 年整卷模拟`)
 
     await deleteAccountByApi(request, token, credentials.password)

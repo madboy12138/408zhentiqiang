@@ -120,7 +120,6 @@ async function handleDeleteAccount(password) {
       :is-open="avatarDialogOpen"
       :user-name="userName"
       :user-account="userAccount"
-      :current-avatar="userAvatar"
       :current-avatar-value="userAvatarValue"
       :exam-stats="examStats"
       :exam-stats-loading="examStatsLoading"

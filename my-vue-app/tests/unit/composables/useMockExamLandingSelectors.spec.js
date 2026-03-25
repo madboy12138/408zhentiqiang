@@ -67,15 +67,12 @@ describe('useMockExamLandingSelectors', () => {
       ],
       trend: []
     })
-    const showAllCrossYearHistory = ref(false)
-
     const selectors = useMockExamLandingSelectors({
       years,
       selectedYear,
       currentSession,
       historyItems,
-      statsPayload,
-      showAllCrossYearHistory
+      statsPayload
     })
 
     expect(selectors.sortedYears.value).toEqual([2025, 2024, 2023])
@@ -87,10 +84,8 @@ describe('useMockExamLandingSelectors', () => {
       label: '进行中',
       tone: 'active'
     })
-    expect(selectors.visibleCrossYearHistoryRows.value).toHaveLength(4)
-
-    showAllCrossYearHistory.value = true
-    expect(selectors.visibleCrossYearHistoryRows.value).toHaveLength(4)
-    expect(selectors.heroBannerActionLabel.value).toBe('继续当前考试')
+    expect(selectors.selectedYearHistoryRows.value).toHaveLength(1)
+    expect(selectors.selectedYearHistoryRows.value[0].year).toBe(2025)
+    expect(selectors.heroBannerActionLabel.value).toBe('继续模考')
   })
 })

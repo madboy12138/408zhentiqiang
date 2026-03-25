@@ -19,8 +19,6 @@ export function useMockExamLandingStore() {
   const creating = ref(false)
   const currentSession = ref(null)
   const historyItems = ref([])
-  const activeRecordTab = ref('timeline')
-  const showAllCrossYearHistory = ref(false)
   const statsLoading = examStatsStore.loading
   const statsErrorText = examStatsStore.errorText
   const statsPayload = examStatsStore.statsPayload
@@ -31,8 +29,6 @@ export function useMockExamLandingStore() {
     currentSessionErrorText.value = ''
     historyErrorText.value = ''
     actionErrorText.value = ''
-    activeRecordTab.value = 'timeline'
-    showAllCrossYearHistory.value = false
     examStatsStore.reset()
   }
 
@@ -118,8 +114,6 @@ export function useMockExamLandingStore() {
     currentSession,
     historyItems,
     statsPayload,
-    activeRecordTab,
-    showAllCrossYearHistory,
     resetLandingState,
     loadCurrentSession,
     loadHistory,

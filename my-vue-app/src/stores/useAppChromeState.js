@@ -10,18 +10,24 @@ import {
 // 应用壳层状态只关心“当前工作区是什么、登录后该跳去哪里、顶栏需要展示什么”。
 // 题目选择和具体业务流转都留在各自 route feature 内处理。
 
+// 根据当前路由推导顶栏应该高亮的工作区标识，
+// 让壳层 UI 不需要关心具体路径细节，只依赖统一的 mode 值。
 function resolveWorkspaceMode(route) {
   if (route.name === 'wrong-book') return 'wrongBook'
   if (String(route.name || '').startsWith('mock-exam')) return 'mockExam'
   return 'practice'
 }
 
+// 把顶栏选择的工作区标识转换成实际要跳转的路由路径，
+// 作为“UI 选项 -> 路由地址”的单一映射入口。
 function resolveWorkspacePath(mode) {
   if (mode === 'wrongBook') return '/wrong-book'
   if (mode === 'mockExam') return '/mock-exam'
   return '/practice'
 }
 
+// 应用壳层的组合式状态入口：
+// 统一编排顶栏工作区切换、登录后回跳、登出回退，以及头像弹窗依赖的统计刷新。
 export function useAppChromeState() {
   const route = useRoute()
   const router = useRouter()

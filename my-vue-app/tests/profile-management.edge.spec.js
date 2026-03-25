@@ -50,7 +50,7 @@ test.describe.serial('个人资料 Edge 测试', () => {
       await expect(avatarDialog).not.toContainText('学习摘要')
       await expect(avatarDialog).not.toContainText('累计覆盖')
       await expect(avatarDialog).toContainText('模考概览')
-      await expect(avatarDialog).toContainText('模考整体水平会沉淀在这里')
+      await expect(avatarDialog).not.toContainText('模考整体水平会沉淀在这里')
 
       const nicknameInput = avatarDialog.getByPlaceholder('请输入昵称')
       await nicknameInput.fill(updatedNickname)

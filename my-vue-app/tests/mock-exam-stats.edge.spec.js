@@ -9,7 +9,7 @@ import {
 } from './helpers/userSession'
 
 test.describe.serial('Edge 模拟考试统计', () => {
-  test('完成模拟考试后会展示总平均分和年份成绩墙', async ({ page, request }) => {
+  test('完成模拟考试后会展示当前年份数据和年份成绩墙', async ({ page, request }) => {
     const credentials = createCredentials('edge_exam_stats_user', '统计员')
     const { year, question } = await getChoiceFixture(request)
 
@@ -19,14 +19,14 @@ test.describe.serial('Edge 模拟考试统计', () => {
 
     await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
-    await expect(page.getByText('年份主线').first()).toBeVisible()
+    await expect(page.getByText('当前聚焦').first()).toBeVisible()
     await expect(page.getByText('当前状态').first()).toBeVisible()
 
     const yearCardBefore = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await expect(yearCardBefore).toContainText('未开始')
 
     await yearCardBefore.click()
-    await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模拟`, exact: true }).click()
+    await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模考`, exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
 
     await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
@@ -44,12 +44,16 @@ test.describe.serial('Edge 模拟考试统计', () => {
     await expect(page.locator('.exam-result-view')).toBeVisible()
     await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
 
-    await expect(page.getByText('按年份推进整卷').first()).toBeVisible()
+    await expect(page.getByText('历年真题卷').first()).toBeVisible()
     const yearCardAfter = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await expect(yearCardAfter).toContainText('首轮完成')
     await expect(yearCardAfter).not.toContainText('未开始')
     await expect(page.locator('.hero-focus-grid')).toContainText('年份均分')
-    await expect(page.locator('.dashboard-grid')).toContainText('最近成绩')
+    await expect(page.getByText('本年数据概览').first()).toBeVisible()
+    await expect(page.locator('.dashboard-grid')).toContainText('本年均分')
+    await expect(page.locator('.dashboard-grid')).toContainText('本年最高分')
+    await expect(page.locator('.dashboard-grid')).toContainText('本年耗时均值')
+    await expect(page.locator('.dashboard-grid')).toContainText('本年正确率')
     await expect(page.locator('.timeline-item').first()).toContainText(String(year))
 
     await page.locator('.user-pill').click()
