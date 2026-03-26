@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import AdminAuthoringApp from './AdminAuthoringApp.vue'
+import AdminGuideAuthoringApp from './AdminGuideAuthoringApp.vue'
 import AdminQuestionManager from './AdminQuestionManager.vue'
 import { fetchAdminProfile, loginAdmin } from './services/adminAuthApi'
 
@@ -103,14 +104,14 @@ function handleAuthExpired() {
 }
 
 function switchView(view) {
-  // 管理台只暴露两个一级工作区，未知值统一回退到录题页，避免本地残留非法状态。
-  activeView.value = view === 'manager' ? 'manager' : 'authoring'
+  // 管理台暴露三个一级工作区，未知值统一回退到录题页，避免本地残留非法状态。
+  activeView.value = ['authoring', 'guides', 'manager'].includes(view) ? view : 'authoring'
   sessionStorage.setItem(VIEW_STORAGE_KEY, activeView.value)
 }
 
 onMounted(() => {
   const savedView = sessionStorage.getItem(VIEW_STORAGE_KEY)
-  if (savedView === 'manager' || savedView === 'authoring') {
+  if (savedView === 'manager' || savedView === 'authoring' || savedView === 'guides') {
     activeView.value = savedView
   }
   restoreSession()
@@ -130,7 +131,7 @@ onMounted(() => {
     <section class="login-card">
       <p class="kicker">Admin Access</p>
       <h1>管理员登录</h1>
-      <p class="muted">使用管理员账号登录后，可进入录题与题库管理。</p>
+      <p class="muted">使用管理员账号登录后，可进入录题、讲解录入与题库管理。</p>
 
       <form class="login-form" @submit.prevent="submitLogin">
         <label>
@@ -163,12 +164,21 @@ onMounted(() => {
     <header class="workspace-topbar">
       <nav class="workspace-nav">
         <button type="button" :class="{ active: activeView === 'authoring' }" @click="switchView('authoring')">录题工作台</button>
+        <button type="button" :class="{ active: activeView === 'guides' }" @click="switchView('guides')">讲解工作台</button>
         <button type="button" :class="{ active: activeView === 'manager' }" @click="switchView('manager')">题库管理</button>
       </nav>
     </header>
 
     <AdminAuthoringApp
       v-if="activeView === 'authoring'"
+      :access-token="session.accessToken"
+      :admin-user="session.user"
+      @logout="logout"
+      @auth-expired="handleAuthExpired"
+    />
+
+    <AdminGuideAuthoringApp
+      v-else-if="activeView === 'guides'"
       :access-token="session.accessToken"
       :admin-user="session.user"
       @logout="logout"
@@ -186,6 +196,13 @@ onMounted(() => {
 </template>
 
 <style scoped>
+:global(#app) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
 .shell {
   min-height: 100vh;
   display: grid;
@@ -304,6 +321,7 @@ onMounted(() => {
 }
 
 .workspace-shell {
+  width: 100%;
   min-height: 100vh;
   padding: 24px;
   background:
@@ -313,7 +331,8 @@ onMounted(() => {
 }
 
 .workspace-topbar {
-  margin-bottom: 16px;
+  width: min(1720px, 100%);
+  margin: 0 auto 16px;
 }
 
 .workspace-nav {

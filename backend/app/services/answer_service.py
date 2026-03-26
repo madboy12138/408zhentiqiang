@@ -15,7 +15,7 @@ from app.services.question_lookup import find_question_by_identity
 from app.services.service_errors import NotFoundError, ValidationError
 
 
-ALLOWED_TAGS = {"未做", "熟练", "模糊", "不会"}
+ALLOWED_TAGS = {"unanswered", "correct", "wrong", "answered"}
 
 
 def build_question_identity_key(*, question_uid: str | None, year: int, question_id: int) -> str:
@@ -52,8 +52,8 @@ def upsert_question_tag(
     if not question:
         raise NotFoundError("题目不存在")
 
-    # “未做”在标签语义上等同于清空用户标记，而不是保存一条显式记录。
-    if normalized_tag == "未做":
+    # `unanswered` 在标签语义上等同于清空用户标记，而不是保存一条显式记录。
+    if normalized_tag == "unanswered":
         db.execute(
             delete(UserQuestionTag).where(
                 UserQuestionTag.user_id == user.id,

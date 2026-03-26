@@ -39,6 +39,7 @@ uvicorn app.main:app --reload --port 8000
 
 - `backend/backend.db` 不再作为仓库文件提交
 - 首次拉代码后，需要先执行 `python scripts/import_questions.py` 用 `content/questions/` 生成本地数据库题库
+- 知识点讲解源位于 `content/guides/`，但学习端只读取已发布讲解；如果还没有发布内容，讲解页会显示系统导读占位
 - 之后产生的用户、评论、错题本、模考等数据都只保留在本地数据库
 
 ### 2. 启动前端
@@ -215,6 +216,15 @@ npm run test:all
 - `content/questions/`
 - `content/questions/录题流程.md`
 
+知识点讲解源维护在：
+
+- `content/guides/`
+- `content/guides/讲解录入流程.md`
+
+学习端讲解读取接口：
+
+- `GET /api/v1/guides/resolve`
+
 当前支持两种同步方式：
 
 - 在 `/admin/` 后台直接写入 Markdown 并同步发布到数据库
@@ -223,6 +233,8 @@ npm run test:all
 ```bash
 python scripts/import_questions.py
 ```
+
+> 注意：这里的导入脚本只负责题目，不负责知识点讲解。讲解内容需要在 `/admin/` 的“讲解工作台”里保存并发布。
 
 ## 管理端说明
 
@@ -234,6 +246,7 @@ python scripts/import_questions.py
 
 - 管理员登录
 - 录题工作台：读取、预览、校验、保存 Markdown、上传题图、同步发布
+- 讲解工作台：选择学科 / 章节 / 考点，读取、预览、保存 Markdown、上传配图、同步发布
 - 题库管理台：检索、详情编辑、迁移保存、关联数据查看
 
 本地开发默认管理员：
@@ -258,5 +271,7 @@ python scripts/import_questions.py
 ## 资源目录说明
 
 - 题目源：`content/questions/`
+- 讲解源：`content/guides/`
 - 运行时静态资源：`public/question-assets/`
+- 讲解图片资源：`public/guide-assets/`
 - 用户上传头像：由后端提供 `/uploads/avatars/...` 静态访问

@@ -124,7 +124,7 @@ const {
   selectedOption,
   isSubmitted,
   showExplanation,
-  masteredToastVisible,
+  correctToastVisible,
   correctAnswer,
   isCorrect,
   explanationToggleText,
@@ -163,7 +163,7 @@ const practicePanelProps = computed(() => {
       canSelect: props.isLoggedIn,
       renderMarkdown,
       isCorrect: isCorrect.value,
-      masteredToastVisible: masteredToastVisible.value
+      correctToastVisible: correctToastVisible.value
     }
   }
 

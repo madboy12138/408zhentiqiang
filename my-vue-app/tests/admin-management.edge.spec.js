@@ -175,17 +175,23 @@ test.describe.serial('后台管理 Edge 测试', () => {
     const keyword = originalTitle.slice(0, Math.min(originalTitle.length, 8))
     let testError = null
 
-    try {
-      await loginAdminUi(page)
+      try {
+        await loginAdminUi(page)
 
-      await page.getByRole('button', { name: '载入主观题样例' }).click()
-      const authoringPreviewResponsePromise = page.waitForResponse(
-        (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
-      )
-      await page.getByRole('button', { name: '生成预览' }).click()
-      const authoringPreviewResponse = await authoringPreviewResponsePromise
-      expect(authoringPreviewResponse.ok()).toBeTruthy()
-      await expect(page.locator('.preview-block').first()).toContainText('示例：银行家算法分析')
+        await page.getByPlaceholder('例如：时间复杂度 / 银行家算法 / AOE 网').fill(`后台预览检查 ${runStamp}`)
+        await page.getByPlaceholder('例如：DS-1-1, DS-5-5').fill('DS-1-1')
+        await page.getByPlaceholder('请输入题干').fill('请判断该算法的时间复杂度。')
+        await page.getByPlaceholder('请输入解析内容').fill('先识别循环层数，再判断每层工作量。')
+        await page.getByPlaceholder('请输入选项 A').fill('O(log n)')
+        await page.getByPlaceholder('请输入选项 B').fill('O(n)')
+
+        const authoringPreviewResponsePromise = page.waitForResponse(
+          (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
+        )
+        await page.getByRole('button', { name: '生成预览' }).click()
+        const authoringPreviewResponse = await authoringPreviewResponsePromise
+        expect(authoringPreviewResponse.ok()).toBeTruthy()
+        await expect(page.locator('.preview-block').first()).toContainText(`后台预览检查 ${runStamp}`)
 
       await page.getByRole('button', { name: '题库管理' }).click()
       await expect(page.locator('h1', { hasText: '题库管理台' })).toBeVisible()
@@ -467,7 +473,11 @@ test.describe.serial('后台管理 Edge 测试', () => {
   test('后台录题表单会展示后端校验错误', async ({ page }) => {
     await loginAdminUi(page)
 
-    await page.getByRole('button', { name: '载入选择题样例' }).click()
+    await page.getByPlaceholder('例如：DS-1-1, DS-5-5').fill('DS-1-1')
+    await page.getByPlaceholder('请输入题干').fill('请判断该算法的时间复杂度。')
+    await page.getByPlaceholder('请输入解析内容').fill('先识别循环层数，再判断每层工作量。')
+    await page.getByPlaceholder('请输入选项 A').fill('O(log n)')
+    await page.getByPlaceholder('请输入选项 B').fill('O(n)')
     const previewResponsePromise = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
     )

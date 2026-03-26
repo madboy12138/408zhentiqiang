@@ -53,6 +53,23 @@ test.describe('题库工作区移动端适配 Edge 测试', () => {
     expect(endViewportFit).toBeTruthy()
   })
 
+  test('移动端可通过讲解页末尾按钮进入练题矩阵', async ({ page }) => {
+    await page.goto('/')
+
+    const guidePanel = page.locator('.guide-panel')
+    const ctaButton = guidePanel.getByRole('button', { name: /当前知识点已学完，去刷题测试/ })
+
+    await expect(guidePanel).toContainText('讲师导读')
+    await expect(guidePanel.locator('.guide-empty, .guide-content').first()).toBeVisible()
+    await expect(guidePanel).not.toContainText('当前先展示系统导读')
+    await expect(ctaButton).toBeVisible()
+    await ctaButton.click()
+
+    const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+    await expect(practiceButton).toHaveClass(/active/)
+    await expect(page.locator('.q-grid, .empty-tip').first()).toBeVisible()
+  })
+
   test('移动端在练题矩阵里点目录后会保持矩阵模式并自动收起目录', async ({ page }) => {
     await page.goto('/')
 

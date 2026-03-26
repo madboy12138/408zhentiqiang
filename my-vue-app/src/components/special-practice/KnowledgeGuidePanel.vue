@@ -1,21 +1,21 @@
 <script setup>
 import { computed, watch } from 'vue'
 import { useMarkdownRuntime } from '../../composables/useMarkdownRuntime'
-import { getPointGuideMarkdown, getSubjectGuideMarkdown } from '../../data/questionBank/knowledgeGuides'
-import { getSpecialPracticeGroup, listQuestionTypeDefinitions } from '../../question-types/registry'
 
 const GUIDE_STAT_ICONS = {
-  stack: [
-    { tag: 'rect', attrs: { x: '5', y: '6', width: '10', height: '7', rx: '2' } },
-    { tag: 'rect', attrs: { x: '9', y: '11', width: '10', height: '7', rx: '2' } }
+  points: [
+    { tag: 'circle', attrs: { cx: '12', cy: '12', r: '6' } },
+    { tag: 'path', attrs: { d: 'M12 4v3' } },
+    { tag: 'path', attrs: { d: 'M12 17v3' } },
+    { tag: 'path', attrs: { d: 'M4 12h3' } },
+    { tag: 'path', attrs: { d: 'M17 12h3' } }
   ],
-  choice: [
-    { tag: 'circle', attrs: { cx: '8', cy: '8', r: '1.8' } },
-    { tag: 'circle', attrs: { cx: '8', cy: '16', r: '1.8' } },
-    { tag: 'path', attrs: { d: 'M12 8h5' } },
-    { tag: 'path', attrs: { d: 'M12 16h5' } }
-  ],
-  note: [{ tag: 'path', attrs: { d: 'M8 5h8a2 2 0 0 1 2 2v10l-3-2-3 2-3-2-3 2V7a2 2 0 0 1 2-2Z' } }]
+  stars: [{ tag: 'path', attrs: { d: 'M12 3.8l2.55 5.16 5.7.83-4.12 4.01.97 5.67L12 16.76 6.9 19.47l.97-5.67-4.12-4.01 5.7-.83Z' } }],
+  route: [
+    { tag: 'circle', attrs: { cx: '6.5', cy: '8', r: '2' } },
+    { tag: 'circle', attrs: { cx: '17.5', cy: '16', r: '2' } },
+    { tag: 'path', attrs: { d: 'M8.5 8h4a3 3 0 0 1 3 3v3' } }
+  ]
 }
 
 const props = defineProps({
@@ -35,13 +35,33 @@ const props = defineProps({
     type: Object,
     default: null
   },
+  guide: {
+    type: Object,
+    default: null
+  },
+  resolvedKind: {
+    type: String,
+    default: ''
+  },
+  hasExactMatch: {
+    type: Boolean,
+    default: false
+  },
+  guideLoading: {
+    type: Boolean,
+    default: false
+  },
+  guideError: {
+    type: String,
+    default: ''
+  },
   relatedQuestions: {
     type: Array,
     default: () => []
   }
 })
 
-const emit = defineEmits(['open-practice', 'pick-chapter', 'pick-point'])
+const emit = defineEmits(['open-practice'])
 
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 
@@ -53,121 +73,279 @@ watch(
   { immediate: true }
 )
 
+const chapterPointCount = computed(() => props.chapter?.points?.length || props.chapter?.pointCount || 0)
+
+const totalPointCount = computed(() => {
+  return props.chapters.reduce((sum, chapter) => sum + Number(chapter.pointCount || chapter.points?.length || 0), 0)
+})
+
+const hasRelatedQuestions = computed(() => props.relatedQuestions.length > 0)
+const hasGuideContent = computed(() => Boolean(String(props.guide?.contentMarkdown || '').trim()))
+const guideTitle = computed(() => String(props.guide?.title || '').trim())
+const guideSummary = computed(() => String(props.guide?.summary || '').trim())
+const resolvedKindLabelMap = {
+  subject: '学科总览',
+  chapter: '章节导读',
+  point: '考点讲解'
+}
+const guideSourceHint = computed(() => {
+  if (props.guideLoading && !hasGuideContent.value) {
+    return '正在拉取当前节点的已发布讲解内容。'
+  }
+
+  if (props.guideError) {
+    return '讲解内容加载失败，请稍后重试或前往讲解工作台检查发布状态。'
+  }
+
+  if (!hasGuideContent.value) {
+    return '当前节点还没有已发布讲解，可在讲解工作台补录后回到这里查看。'
+  }
+
+  if (props.hasExactMatch) {
+    return `当前展示的是该节点的${resolvedKindLabelMap[props.resolvedKind] || '讲解内容'}。`
+  }
+
+  if (props.resolvedKind) {
+    return `当前节点暂无精确讲解，已自动回退到${resolvedKindLabelMap[props.resolvedKind] || props.resolvedKind}。`
+  }
+
+  return ''
+})
+
 const panelTitle = computed(() => {
+  if (guideTitle.value) return guideTitle.value
   if (props.point) return props.point.name
   if (props.chapter) return `${props.chapter.displayName || props.chapter.name} · 章节导读`
   return `${props.subjectName} · 学习导览`
 })
 
 const panelSubtitle = computed(() => {
+  if (guideSummary.value) {
+    return guideSourceHint.value ? `${guideSummary.value} · ${guideSourceHint.value}` : guideSummary.value
+  }
+
   if (props.point) {
-    return `${props.point.pointId} · 关联 ${props.relatedQuestions.length} 题`
+    return guideSourceHint.value || `${props.point.pointId} · 更适合沉下心来建立稳定判断`
   }
   if (props.chapter) {
-    const focusText = props.chapter.focus ? ` · ${props.chapter.focus}` : ''
-    return `${props.chapter.pointCount || props.chapter.points?.length || 0} 个考点 · ${props.relatedQuestions.length} 道相关题目${focusText}`
+    return guideSourceHint.value || `${chapterPointCount.value} 个考点待串联 · ${props.chapter.focus || '先把章节主线搭起来'}`
   }
-  return `${props.chapters.length} 个章节可进入学习`
+  return guideSourceHint.value || `${props.chapters.length} 个章节可进入 · 先从知识树而不是题量开始`
 })
 
-const panelMarkdown = computed(() => {
+const importanceLevel = computed(() => {
   if (props.point) {
-    const preset = getPointGuideMarkdown(props.point.pointId)
-    if (preset) return preset
-
-    return `
-## 这个考点先抓什么
-
-\`${props.point.pointId}\` 对应的是 **${props.point.name}**。
-
-第一版讲解里，这个考点的详细内容还在补充中。你可以先从下面三个角度进入：
-
-1. 它解决的是什么问题  
-2. 真题里最常出现哪种问法  
-3. 做题时最容易混淆的概念是什么
-
-## 建议学习顺序
-
-1. 先把定义和典型场景看懂  
-2. 再用 1 到 2 道题确认自己会不会判断  
-3. 最后回到题目中复盘常见失分点
-`
+    if (props.point.pointId === 'UNASSIGNED') return 3
+    return hasGuideContent.value ? 5 : 4
   }
 
   if (props.chapter) {
-    const pointList = props.chapter.points?.map((point) => `- \`${point.pointId}\` ${point.name}`).join('\n') || '- 暂无考点'
-    return `
-## 这一章适合怎么学
-
-**${props.chapter.name}** 这一章更适合先建立整体框架，再逐个进入考点。
-
-## 本章当前已接入的考点
-
-${pointList}
-
-## 建议节奏
-
-1. 先任选一个你最熟悉的点进入  
-2. 看讲解时记下“概念、方法、易错点”  
-3. 再点“开始练这一组”，把理解落到题目上
-`
+    if (hasGuideContent.value || props.chapter.focus) return 5
+    return chapterPointCount.value >= 4 ? 5 : 4
   }
 
-  const subjectIntro = getSubjectGuideMarkdown(props.subjectName)
-  if (subjectIntro) return subjectIntro
+  return 4
+})
 
-  return `
-## 学习导览
+const importanceHelper = computed(() => {
+  if (props.point) {
+    if (props.point.pointId === 'UNASSIGNED') return '当前更适合先补清概念归属，再逐步完善题目标签。'
+    return hasGuideContent.value ? '已有已发布讲解，更适合精读和做笔记。' : '先把定义、场景和误区讲透，再回到题目里验证。'
+  }
 
-这一页适合先用来建立知识树，再决定从哪个考点开始练题。
+  if (props.chapter) {
+    return hasGuideContent.value || props.chapter.focus ? '章节主线清晰，适合先整体读一遍，再逐个点突破。' : '按 syllabus 顺序推进，阅读体验会更顺。'
+  }
 
-建议先选一个章节，再进入具体考点看讲解。
-`
+  return hasGuideContent.value ? '当前已存在已发布学科导读，可先整体浏览再决定切入顺序。' : '先建立整门课知识图，再选择一个章节深入。'
+})
+
+const learningPosition = computed(() => {
+  if (props.point) {
+    return {
+      value: '单点突破',
+      helper: '把一个知识点讲透，形成稳定判断。'
+    }
+  }
+
+  if (props.chapter) {
+    return {
+      value: '章节串联',
+      helper: '先把多个考点放进同一条主线里理解。'
+    }
+  }
+
+  return {
+    value: '全局建图',
+    helper: '先理解整门课的章节结构，再决定切入顺序。'
+  }
 })
 
 const quickStats = computed(() => {
-  const totalQuestions = props.relatedQuestions.length
-  const typeCards = listQuestionTypeDefinitions().map((definition) => ({
-    label: definition.label,
-    value: props.relatedQuestions.filter(
-      (question) => getSpecialPracticeGroup(question.type) === definition.specialPracticeGroup
-    ).length,
-    icon: definition.guideStatIcon || 'stack'
-  }))
+  return [
+    {
+      label: '考点数',
+      value: String(props.point ? 1 : props.chapter ? chapterPointCount.value : totalPointCount.value),
+      helper: props.point ? '先沉下心吃透当前单点。' : props.chapter ? '本章适合先顺着主线读下去。' : '从章节总览进入，会更像看教辅书。',
+      icon: 'points',
+      kind: 'numeric'
+    },
+    {
+      label: '重点星级',
+      value: formatStarRating(importanceLevel.value),
+      helper: importanceHelper.value,
+      icon: 'stars',
+      kind: 'stars'
+    },
+    {
+      label: '学习定位',
+      value: learningPosition.value.value,
+      helper: learningPosition.value.helper,
+      icon: 'route',
+      kind: 'text'
+    }
+  ]
+})
 
-  return [{ label: '关联题目', value: totalQuestions, icon: 'stack' }, ...typeCards]
+const lectureLeadTitle = computed(() => {
+  if (hasGuideContent.value) return '先顺着正文阅读，再结合知识脉络回看结构'
+  if (props.guideLoading) return '正在加载当前节点的讲解内容'
+  if (props.guideError) return '讲解内容暂时无法显示'
+  return '当前节点暂未发布讲解'
+})
+
+const lectureLeadText = computed(() => {
+  if (guideSummary.value) {
+    return guideSourceHint.value ? `${guideSummary.value} ${guideSourceHint.value}` : guideSummary.value
+  }
+
+  if (hasGuideContent.value) {
+    return guideSourceHint.value || '当前正文已发布，可先完整阅读，再回看知识脉络和练题入口。'
+  }
+
+  return guideSourceHint.value || '这里暂时还没有可阅读的正文内容。'
+})
+
+const lectureLeadItems = computed(() => {
+  if (hasGuideContent.value) {
+    return [
+      '先完整通读已发布正文，再回看章节位置和知识脉络。',
+      '如果正文引用了上级导读，优先理解当前回退层级的结构提示。',
+      '学完后可直接切到练题矩阵，用题目验证理解。'
+    ]
+  }
+
+  return [
+    '发布完成后，这里会直接展示对应节点的 Markdown 正文。',
+    '下方知识脉络仍可帮助你确认当前节点在整棵目录树中的位置。',
+    hasRelatedQuestions.value ? '如果想继续推进，可以先切到练题矩阵刷题。' : '当前节点暂无可练题目，可先切换到其他章节或考点。'
+  ]
+})
+
+const knowledgeOutlineMarkdown = computed(() => {
+  if (props.point) {
+    const chapterPoints = props.chapter?.points || []
+    if (!chapterPoints.length) {
+      return `- **当前考点**：\`${props.point.pointId}\` ${props.point.name}`
+    }
+
+    return chapterPoints
+      .map((entry) => {
+        const prefix = entry.id === props.point.id ? '**当前：** ' : ''
+        return `- ${prefix}\`${entry.pointId}\` ${entry.name}`
+      })
+      .join('\n')
+  }
+
+  if (props.chapter) {
+    const chapterPoints = props.chapter?.points || []
+    if (!chapterPoints.length) {
+      return '- 当前章节暂时还没有可展示的考点。'
+    }
+
+    return chapterPoints.map((entry) => `- \`${entry.pointId}\` ${entry.name}`).join('\n')
+  }
+
+  if (!props.chapters.length) {
+    return '- 当前学科暂时还没有可展示的章节。'
+  }
+
+  return props.chapters
+    .map((entry) => {
+      const focusText = entry.focus ? `：${entry.focus}` : ''
+      return `- **${entry.displayName || entry.name}**${focusText}`
+    })
+    .join('\n')
+})
+
+const articleMarkdown = computed(() => {
+  if (!hasGuideContent.value) {
+    return ''
+  }
+
+  return `
+${guideSourceHint.value ? `> ${guideSourceHint.value}` : ''}
+
+${String(props.guide?.contentMarkdown || '').trim()}
+`
+})
+
+const outlineMarkdown = computed(() => {
+  return `
+## 知识脉络
+
+${knowledgeOutlineMarkdown.value}
+`
+})
+
+const emptyStateTitle = computed(() => {
+  if (props.guideLoading) return '正在获取讲解内容'
+  if (props.guideError) return '讲解内容加载失败'
+  return '当前节点暂未发布讲解'
+})
+
+const emptyStateText = computed(() => {
+  if (props.guideLoading) {
+    return '系统正在拉取当前节点的已发布讲解，请稍候。'
+  }
+
+  if (props.guideError) {
+    return props.guideError || '请稍后重试，或前往讲解工作台检查该节点是否已发布。'
+  }
+
+  return '这里不会再展示组件内置的默认正文。待讲解工作台发布对应 Markdown 后，这里会自动显示正式内容。'
 })
 
 function resolveGuideStatIcon(icon) {
   const key = String(icon || '').trim()
-  return GUIDE_STAT_ICONS[key] || GUIDE_STAT_ICONS.note
+  return GUIDE_STAT_ICONS[key] || GUIDE_STAT_ICONS.route
+}
+
+function formatStarRating(level) {
+  const normalized = Math.max(0, Math.min(5, Number(level) || 0))
+  return `${'★'.repeat(normalized)}${'☆'.repeat(5 - normalized)}`
 }
 </script>
 
 <template>
   <section class="guide-panel">
     <header class="guide-hero">
-      <div class="guide-copy">
-        <span class="guide-eyebrow">知识点讲解</span>
-        <h3>{{ panelTitle }}</h3>
-        <p>{{ panelSubtitle }}</p>
-      </div>
-      <button type="button" class="practice-cta" :disabled="relatedQuestions.length === 0" @click="emit('open-practice')">
-        {{ relatedQuestions.length > 0 ? '开始练这一组' : '暂时还没有可练题目' }}
-      </button>
+      <span class="guide-eyebrow">知识点讲解</span>
+      <h3>{{ panelTitle }}</h3>
+      <p>{{ panelSubtitle }}</p>
     </header>
 
     <div class="guide-stats">
       <article v-for="item in quickStats" :key="item.label" class="guide-stat-card">
         <div class="guide-stat-copy">
           <small>{{ item.label }}</small>
-          <strong>{{ item.value }}</strong>
+          <strong :class="['guide-stat-value', `is-${item.kind}`]">{{ item.value }}</strong>
+          <p>{{ item.helper }}</p>
         </div>
         <span class="guide-stat-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <template v-for="(shape, index) in resolveGuideStatIcon(item.icon)" :key="`${item.label}-${index}`">
-              <rect v-if="shape.tag === 'rect'" v-bind="shape.attrs" />
-              <circle v-else-if="shape.tag === 'circle'" v-bind="shape.attrs" />
+              <circle v-if="shape.tag === 'circle'" v-bind="shape.attrs" />
               <path v-else v-bind="shape.attrs" />
             </template>
           </svg>
@@ -175,416 +353,451 @@ function resolveGuideStatIcon(icon) {
       </article>
     </div>
 
-    <article class="guide-content markdown-content" v-html="renderMarkdown(panelMarkdown)"></article>
-
-    <section v-if="point" class="guide-related">
-      <div class="section-head">
-        <h4>关联题目</h4>
-        <span>{{ relatedQuestions.length }} 题</span>
+    <section class="guide-callout" aria-label="讲师导读">
+      <div class="guide-callout-icon" aria-hidden="true">💡</div>
+      <div class="guide-callout-copy">
+        <small>讲师导读</small>
+        <h4>{{ lectureLeadTitle }}</h4>
+        <p>{{ lectureLeadText }}</p>
+        <ul>
+          <li v-for="item in lectureLeadItems" :key="item">{{ item }}</li>
+        </ul>
       </div>
-      <div class="question-chip-list">
-        <span v-for="question in relatedQuestions" :key="question.key" class="question-chip">
-          {{ question.year }} · 第 {{ question.id }} 题
+    </section>
+
+    <article
+      v-if="hasGuideContent"
+      class="guide-content prose prose-slate max-w-none markdown-content"
+      v-html="renderMarkdown(articleMarkdown)"
+    ></article>
+
+    <section v-else class="guide-empty" aria-live="polite">
+      <span class="guide-empty-badge">暂无正文</span>
+      <h4>{{ emptyStateTitle }}</h4>
+      <p>{{ emptyStateText }}</p>
+    </section>
+
+    <article class="guide-content guide-outline prose prose-slate max-w-none markdown-content" v-html="renderMarkdown(outlineMarkdown)"></article>
+
+    <footer class="guide-footer">
+      <div class="guide-divider" aria-hidden="true"></div>
+      <button type="button" class="guide-action-btn" :disabled="!hasRelatedQuestions" @click="emit('open-practice')">
+        <span class="guide-action-text">
+          {{ hasRelatedQuestions ? '🎯 当前知识点已学完，去刷题测试' : '🎯 当前知识点暂无可刷题内容' }}
         </span>
-      </div>
-    </section>
-
-    <section v-else-if="chapter" class="guide-related">
-      <div class="section-head">
-        <h4>本章考点</h4>
-        <span>{{ chapter.points?.length || 0 }} 个</span>
-      </div>
-      <div class="point-card-grid">
-        <button v-for="entry in chapter.points" :key="entry.id" type="button" class="point-card" @click="emit('pick-point', entry.id)">
-          <div class="point-card-copy">
-            <strong>{{ entry.name }}</strong>
-            <div class="point-card-meta">
-              <small>{{ entry.pointId }}</small>
-              <span>{{ entry.questionIds?.length || 0 }} 题</span>
-            </div>
-          </div>
-        </button>
-      </div>
-    </section>
-
-    <section v-else class="guide-related">
-      <div class="section-head">
-        <h4>从章节开始</h4>
-        <span>{{ chapters.length }} 个章节</span>
-      </div>
-      <div class="chapter-card-grid">
-        <button v-for="entry in chapters" :key="entry.id" type="button" class="chapter-card" @click="emit('pick-chapter', entry.id)">
-          <div class="chapter-card-copy">
-            <strong>{{ entry.displayName || entry.name }}</strong>
-            <div class="chapter-card-meta">
-              <small>{{ entry.pointCount }} 个考点<span v-if="entry.focus"> · {{ entry.focus }}</span></small>
-              <span>{{ entry.questionCount }} 题</span>
-            </div>
-          </div>
-        </button>
-      </div>
-    </section>
+        <span class="guide-action-arrow" aria-hidden="true">→</span>
+      </button>
+    </footer>
   </section>
 </template>
 
 <style scoped>
 .guide-panel {
   display: grid;
-  gap: 1rem;
+  gap: 1.25rem;
   width: 100%;
-  max-width: 56rem;
+  max-width: 64rem;
   margin-inline: auto;
+  padding-bottom: 0.35rem;
 }
 
 .guide-hero {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.8rem;
-  padding: 1.2rem 1.3rem;
-  border: none;
-  border-radius: 20px;
-  background:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.5), transparent 34%),
-    linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-}
-
-.guide-copy {
   display: grid;
-  gap: 0.22rem;
-  min-width: 0;
+  gap: 0.3rem;
+  padding: 0.15rem 0.1rem 0;
 }
 
 .guide-eyebrow {
-  font-size: 0.76rem;
   color: #2563eb;
+  font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
 }
 
-.guide-copy h3 {
+.guide-hero h3 {
   margin: 0;
-  font-size: 1.02rem;
   color: #0f172a;
+  font-size: 1.22rem;
+  letter-spacing: -0.03em;
 }
 
-.guide-copy p {
+.guide-hero p {
   margin: 0;
   color: #64748b;
-  font-size: 0.84rem;
-}
-
-.practice-cta {
-  flex-shrink: 0;
-  border: none;
-  border-radius: 999px;
-  background: #2563eb;
-  color: #fff;
-  font-size: 0.82rem;
-  font-weight: 600;
-  padding: 0.52rem 0.95rem;
-  cursor: pointer;
-}
-
-.practice-cta:disabled {
-  border-color: #cbd5e1;
-  background: #e2e8f0;
-  color: #64748b;
-  cursor: not-allowed;
+  font-size: 0.92rem;
+  line-height: 1.75;
 }
 
 .guide-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.6rem;
-  width: 100%;
-  max-width: 48rem;
-  padding: 0.48rem;
-  border-radius: 20px;
-  background: #f8fafc;
+  gap: 0.85rem;
 }
 
 .guide-stat-card {
-  border: none;
-  border-radius: 16px;
-  background: #f8fafc;
-  padding: 0.82rem 0.86rem;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.85rem;
-  min-height: 6.1rem;
-  transition: all 0.2s ease;
-}
-
-.guide-stat-card:hover {
-  background: #ffffff;
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.06);
+  gap: 0.9rem;
+  min-height: 8rem;
+  padding: 1.1rem 1.15rem;
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.28), transparent 30%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.98));
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.05);
 }
 
 .guide-stat-copy {
   display: grid;
-  gap: 0.2rem;
+  gap: 0.34rem;
+  min-width: 0;
 }
 
-.guide-stat-card small {
+.guide-stat-copy small {
   color: #64748b;
   font-size: 0.74rem;
 }
 
-.guide-stat-card strong {
+.guide-stat-value {
   color: #0f172a;
+  line-height: 1.05;
+}
+
+.guide-stat-value.is-numeric {
   font-size: 2.15rem;
   font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.02;
+  letter-spacing: -0.05em;
+}
+
+.guide-stat-value.is-stars {
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.guide-stat-value.is-text {
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.guide-stat-copy p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.82rem;
+  line-height: 1.68;
 }
 
 .guide-stat-icon {
-  width: 2.85rem;
-  height: 2.85rem;
-  border-radius: 14px;
+  width: 2.95rem;
+  height: 2.95rem;
+  border-radius: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.95), rgba(226, 232, 240, 0.72));
-  color: rgba(100, 116, 139, 0.72);
+  background: rgba(239, 246, 255, 0.96);
+  color: rgba(37, 99, 235, 0.72);
 }
 
 .guide-stat-card:nth-child(2) .guide-stat-icon {
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.95), rgba(219, 234, 254, 0.8));
-  color: rgba(37, 99, 235, 0.7);
+  background: rgba(255, 247, 237, 0.98);
+  color: rgba(217, 119, 6, 0.78);
 }
 
 .guide-stat-card:nth-child(3) .guide-stat-icon {
-  background: linear-gradient(135deg, rgba(255, 247, 237, 0.95), rgba(254, 215, 170, 0.72));
-  color: rgba(234, 88, 12, 0.7);
+  background: rgba(236, 253, 245, 0.98);
+  color: rgba(5, 150, 105, 0.76);
 }
 
 .guide-stat-icon svg {
-  width: 1.32rem;
-  height: 1.32rem;
+  width: 1.36rem;
+  height: 1.36rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+.guide-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.95rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.95), rgba(248, 250, 252, 0.96));
+}
+
+.guide-callout-icon {
+  flex-shrink: 0;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.88);
+  font-size: 1.08rem;
+}
+
+.guide-callout-copy {
+  display: grid;
+  gap: 0.36rem;
+}
+
+.guide-callout-copy small {
+  color: #2563eb;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.guide-callout-copy h4 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 1.02rem;
+}
+
+.guide-callout-copy p {
+  margin: 0;
+  color: #475569;
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+
+.guide-callout-copy ul {
+  margin: 0.15rem 0 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.32rem;
+}
+
+.guide-callout-copy li {
+  color: #334155;
+  font-size: 0.86rem;
+  line-height: 1.72;
+}
+
 .guide-content {
-  border: none;
-  border-radius: 20px;
-  background: #ffffff;
-  padding: 1.5rem;
+  background: #fff;
+  border-radius: 28px;
+  padding: 2.25rem 2.5rem 2.4rem;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.05);
+}
+
+.guide-empty {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1.65rem 1.75rem;
+  border: 1px dashed #cbd5e1;
+  border-radius: 24px;
+  background: rgba(248, 250, 252, 0.88);
+}
+
+.guide-empty-badge {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.34rem 0.68rem;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.guide-empty h4 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 1.05rem;
+}
+
+.guide-empty p {
+  margin: 0;
+  color: #475569;
+  font-size: 0.94rem;
+  line-height: 1.85;
+}
+
+.guide-content.prose {
+  max-width: none;
+}
+
+.guide-outline :deep(h2) {
+  margin-top: 0;
 }
 
 .guide-content :deep(h2) {
-  margin: 0 0 0.55rem;
+  margin: 0 0 1rem;
   color: #0f172a;
-  font-size: 1rem;
+  font-size: 1.42rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.4;
+}
+
+.guide-content :deep(h3) {
+  margin: 1.7rem 0 0.8rem;
+  color: #0f172a;
+  font-size: 1.08rem;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
-.guide-content :deep(p),
-.guide-content :deep(li) {
-  color: #64748b;
-  font-size: 0.9rem;
-  line-height: 1.72;
+.guide-content :deep(p) {
+  margin: 0 0 1rem;
+  color: #334155;
+  font-size: 1.02rem;
+  line-height: 1.95;
 }
 
 .guide-content :deep(ul),
 .guide-content :deep(ol) {
-  padding-left: 1.1rem;
+  margin: 0.8rem 0 1rem;
+  padding-left: 1.3rem;
 }
 
-.guide-related {
-  border: none;
-  border-radius: 20px;
-  background: #fff;
-  padding: 1.1rem 1.2rem;
-  display: grid;
-  gap: 0.7rem;
+.guide-content :deep(li) {
+  color: #334155;
+  font-size: 0.98rem;
+  line-height: 1.9;
+  margin-bottom: 0.36rem;
 }
 
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-}
-
-.section-head h4 {
-  margin: 0;
+.guide-content :deep(strong) {
   color: #0f172a;
-  font-size: 0.92rem;
 }
 
-.section-head span {
-  color: #64748b;
-  font-size: 0.78rem;
+.guide-content :deep(code) {
+  font-size: 0.92em;
 }
 
-.question-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.question-chip {
-  border: none;
+.guide-content :deep(p code),
+.guide-content :deep(li code) {
+  padding: 0.12rem 0.4rem;
   border-radius: 999px;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 0.76rem;
-  padding: 0.28rem 0.6rem;
+  background: #eef2ff;
+  color: #1d4ed8;
 }
 
-.point-card-grid,
-.chapter-card-grid {
-  display: grid;
-  gap: 0.55rem;
-  width: 100%;
-  max-width: 48rem;
+.guide-content :deep(pre) {
+  margin: 1.15rem 0 1.35rem;
+  padding: 1.05rem 1.15rem;
+  border-radius: 20px;
+  background: #0f172a;
+  color: #e2e8f0;
+  overflow-x: auto;
 }
 
-.point-card,
-.chapter-card {
-  border: none;
-  border-bottom: 1px solid #f1f5f9;
-  border-radius: 0;
+.guide-content :deep(pre code) {
+  padding: 0;
   background: transparent;
-  padding: 1rem 0;
+  color: inherit;
+  border-radius: 0;
+  font-size: 0.92rem;
+  line-height: 1.8;
+}
+
+.guide-footer {
+  display: grid;
+  gap: 1rem;
+}
+
+.guide-divider {
+  width: 100%;
+  border-top: 1px solid #e2e8f0;
+}
+
+.guide-action-btn {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.7rem;
-  text-align: left;
+  gap: 1rem;
+  border: none;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #0f172a, #1e3a8a);
+  color: #fff;
+  padding: 1.05rem 1.3rem;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  box-shadow: 0 18px 34px rgba(15, 23, 42, 0.16);
 }
 
-.point-card:hover,
-.chapter-card:hover {
-  background: #f8fafc;
+.guide-action-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 22px 40px rgba(15, 23, 42, 0.22);
+}
+
+.guide-action-btn:disabled {
+  background: #cbd5e1;
+  color: #475569;
+  cursor: not-allowed;
   box-shadow: none;
-  transform: none;
 }
 
-.point-card-copy,
-.chapter-card-copy {
-  display: grid;
-  gap: 0.14rem;
-  min-width: 0;
+.guide-action-text {
+  text-align: left;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.7;
 }
 
-.point-card strong,
-.chapter-card strong {
-  color: #0f172a;
-  font-size: 0.85rem;
-}
-
-.point-card small,
-.chapter-card small {
-  color: #64748b;
-  font-size: 0.74rem;
-}
-
-.point-card,
-.chapter-card {
-  justify-content: flex-start;
-  align-items: flex-start;
-}
-
-.point-card-meta,
-.chapter-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-}
-
-.point-card-meta small,
-.chapter-card-meta small {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.point-card-meta span,
-.chapter-card-meta span {
+.guide-action-arrow {
   flex-shrink: 0;
-  color: #2563eb;
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: 1.2rem;
+  line-height: 1;
 }
 
-.practice-cta {
-  transition: all 0.2s ease;
-}
-
-.practice-cta:not(:disabled):hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.16);
+@media (max-width: 900px) {
+  .guide-content {
+    padding: 1.9rem 1.75rem 2rem;
+  }
 }
 
 @media (max-width: 640px) {
-  .guide-hero {
-    flex-direction: column;
-  }
-
-  .practice-cta {
-    width: 100%;
-  }
-
   .guide-stats {
     grid-template-columns: 1fr;
+  }
+
+  .guide-callout {
+    padding: 1rem 1.05rem;
+  }
+
+  .guide-content {
+    padding: 1.5rem 1.15rem 1.7rem;
+  }
+
+  .guide-action-btn {
+    padding: 0.96rem 1rem;
+  }
+
+  .guide-action-text {
+    font-size: 0.92rem;
   }
 }
 
 @media (max-width: 420px) {
-  .guide-hero,
-  .guide-content,
-  .guide-related {
-    padding: 1rem;
+  .guide-hero p,
+  .guide-callout-copy p,
+  .guide-callout-copy li {
+    font-size: 0.84rem;
   }
 
-  .guide-copy h3 {
-    font-size: 0.98rem;
+  .guide-content :deep(h2) {
+    font-size: 1.22rem;
   }
 
-  .guide-copy p {
-    font-size: 0.82rem;
-  }
-
-  .section-head {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .point-card,
-  .chapter-card {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.45rem;
-  }
-
-  .point-card span,
-  .chapter-card-meta span {
-    align-self: flex-start;
-  }
-
-  .point-card-meta,
-  .chapter-card-meta {
-    align-items: flex-start;
-    gap: 0.3rem;
+  .guide-content :deep(h3) {
+    font-size: 1rem;
   }
 
   .guide-content :deep(p),
   .guide-content :deep(li) {
-    font-size: 0.84rem;
+    font-size: 0.92rem;
   }
 }
 </style>

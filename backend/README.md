@@ -79,6 +79,7 @@ python app/main.py
 - OpenAPI 文档：`http://localhost:8000/docs`
 - 上传资源静态前缀：`http://localhost:8000/uploads/...`
 - 题图静态前缀：`http://localhost:8000/question-assets/...`
+- 讲解配图静态前缀：`http://localhost:8000/guide-assets/...`
 
 ## 4.1 运行测试与结构检查
 
@@ -104,6 +105,8 @@ python app/main.py
   - 注册 / 登录 / 找回密码 / 资料更新 / 头像上传 / 注销
 - `questions`
   - 年份目录、题目列表、题目详情
+- `guides`
+  - 按学科 / 章节 / 考点解析知识点讲解内容
 - `answers`
   - 题目标记
   - 最新作答记录读取
@@ -131,6 +134,8 @@ python app/main.py
   - 管理员登录 / 当前管理员信息
 - `admin-authoring`
   - 录题读取 / 校验预览 / 保存 Markdown / 上传题图 / 同步发布
+- `admin-guides`
+  - 讲解读取 / 校验预览 / 保存 Markdown / 上传讲解配图 / 同步发布
 - `admin-questions`
   - 题库列表 / 题目详情 / 编辑保存 / 迁移关联数据
 
@@ -138,7 +143,7 @@ python app/main.py
 
 - 用户注册、登录、找回密码、昵称修改、头像上传/恢复默认、账号注销
 - 题目年份、题目列表、题目详情读取
-- 用户题目标记：`熟练 / 模糊 / 不会`
+- 用户题目标记：`correct / answered / wrong`（`unanswered` 表示清空标记）
 - 学习端作答记录持久化
   - 选择题自动判对错
   - 主观题保存文本答案
@@ -186,6 +191,7 @@ python app/main.py
 
 - `users`
 - `questions`
+- `knowledge_guides`
 - `user_question_tags`
 - `user_answer_submissions`
 - `wrong_book_items`
@@ -208,12 +214,18 @@ python app/main.py
   - 用户上传资源
 - `/question-assets`
   - 题目图片资源
+- `/guide-assets`
+  - 知识点讲解图片资源
 
 ## 9. 题库导入
 
 题库 Markdown 源位于前端目录：
 
 - `../my-vue-app/content/questions`
+
+知识点讲解 Markdown 源位于前端目录：
+
+- `../my-vue-app/content/guides`
 
 导入数据库：
 
@@ -232,6 +244,8 @@ python scripts/import_questions.py --source ../my-vue-app/content/questions --re
   - 题库根目录
 - `--replace`
   - 清空 `questions` 表后重导
+
+> 当前 `import_questions.py` 只导入题目，不导入知识点讲解。讲解内容通过 `/admin/` 下的“讲解工作台”保存和发布。
 
 ## 10. 当前仍未完成的后端闭环
 

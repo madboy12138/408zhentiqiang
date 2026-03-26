@@ -39,8 +39,8 @@ export function useSpecialPracticeTreeSelectors({
   const filteredTree = computed(() => filterSpecialPracticeTree(currentTree.value, keyword.value))
 
   const selectedChapter = computed(() => {
-    if (!filteredTree.value || selectedChapterId.value === 'all') return null
-    return filteredTree.value.chapters.find((chapter) => chapter.id === selectedChapterId.value) || null
+    if (!currentTree.value || selectedChapterId.value === 'all') return null
+    return currentTree.value.chapters.find((chapter) => chapter.id === selectedChapterId.value) || null
   })
 
   const selectedPoint = computed(() => {

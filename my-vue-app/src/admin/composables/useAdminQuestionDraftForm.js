@@ -72,7 +72,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   const choiceOptions = computed(() =>
     options
       .map((item) => ({ key: item.key, text: item.text }))
-      .filter((item) => item.key.trim() || item.text.trim())
+      .filter((item) => item.key.trim() && item.text.trim())
   )
 
   const availableAnswerKeys = computed(() => choiceOptions.value.filter((item) => item.text.trim()).map((item) => item.key))

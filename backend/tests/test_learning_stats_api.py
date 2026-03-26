@@ -109,14 +109,14 @@ class LearningStatsApiTestCase(unittest.TestCase):
                         question_uid="q_stats_ds_choice",
                         year=2025,
                         question_id=1,
-                        tag="熟练",
+                        tag="correct",
                     ),
                     UserQuestionTag(
                         user_id=user_id,
                         question_uid="q_stats_os_subjective",
                         year=2025,
                         question_id=2,
-                        tag="不会",
+                        tag="wrong",
                     ),
                     WrongBookItem(
                         user_id=user_id,
@@ -166,9 +166,9 @@ class LearningStatsApiTestCase(unittest.TestCase):
         self.assertEqual(overview["subjectiveSubmittedQuestions"], 1)
         self.assertEqual(overview["correctQuestions"], 1)
         self.assertEqual(overview["wrongCollected"], 1)
-        self.assertEqual(overview["statuses"]["mastered"], 1)
-        self.assertEqual(overview["statuses"]["unknown"], 1)
-        self.assertEqual(overview["statuses"]["unmarked"], 0)
+        self.assertEqual(overview["statuses"]["correct"], 1)
+        self.assertEqual(overview["statuses"]["wrong"], 1)
+        self.assertEqual(overview["statuses"]["unanswered"], 0)
         self.assertEqual(overview["coverageRate"], 100.0)
 
         subjects = {item["subject"]: item for item in payload["subjects"]}

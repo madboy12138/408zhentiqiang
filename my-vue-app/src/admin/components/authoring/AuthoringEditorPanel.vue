@@ -46,14 +46,6 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  fillChoiceSample: {
-    type: Function,
-    required: true
-  },
-  fillSubjectiveSample: {
-    type: Function,
-    required: true
-  },
   togglePoint: {
     type: Function,
     required: true
@@ -129,10 +121,6 @@ const subQuestionText = defineModel('subQuestionText', {
         <p class="kicker">Editor</p>
         <h2>编辑内容</h2>
         <p class="muted small">左侧填写内容，右侧查看预览与输出结果。</p>
-      </div>
-      <div class="row wrap">
-        <button type="button" class="ghost-btn" @click="props.fillChoiceSample">载入选择题样例</button>
-        <button type="button" class="ghost-btn" @click="props.fillSubjectiveSample">载入主观题样例</button>
       </div>
     </div>
 

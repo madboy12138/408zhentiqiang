@@ -1,20 +1,8 @@
 const STATUS_MAP = {
-  // 兼容历史标签值，避免老数据在迁移期丢失状态语义。
-  未做: 'unanswered',
   unanswered: 'unanswered',
-  unseen: 'unanswered',
-  熟练: 'correct',
-  learned: 'correct',
   correct: 'correct',
-  已做做对: 'correct',
-  不会: 'wrong',
   wrong: 'wrong',
-  已做做错: 'wrong',
-  模糊: 'answered',
-  fuzzy: 'answered',
-  answered: 'answered',
-  submitted: 'answered',
-  已提交: 'answered'
+  answered: 'answered'
 }
 
 const STATUS_LABEL_MAP = {

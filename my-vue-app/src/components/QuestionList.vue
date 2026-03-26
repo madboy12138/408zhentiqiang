@@ -661,21 +661,21 @@ function retryLoad() {
   border: 1px solid transparent;
 }
 
-.status-unseen {
+.status-unanswered {
   background: #eef2f7;
   color: #64748b;
   border-color: #d5dde9;
 }
 
-.status-learned {
-  background: var(--status-learned-bg);
-  color: var(--status-learned-text);
+.status-correct {
+  background: var(--status-correct-bg);
+  color: var(--status-correct-text);
   border-color: #86efac;
 }
 
-.status-fuzzy {
-  background: var(--status-fuzzy-bg);
-  color: var(--status-fuzzy-text);
+.status-answered {
+  background: var(--status-answered-bg);
+  color: var(--status-answered-text);
   border-color: #fdba74;
 }
 

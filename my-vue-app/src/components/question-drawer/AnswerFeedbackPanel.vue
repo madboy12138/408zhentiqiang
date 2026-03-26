@@ -20,7 +20,7 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  masteredToastVisible: {
+  correctToastVisible: {
     type: Boolean,
     default: false
   }
@@ -33,7 +33,7 @@ const props = defineProps({
     class="feedback"
     :class="isCorrect ? 'feedback-correct' : 'feedback-wrong'"
   >
-    <div v-if="masteredToastVisible" class="mastered-toast" role="status" aria-live="polite">
+    <div v-if="correctToastVisible" class="correct-toast" role="status" aria-live="polite">
       这道题本次回答正确，可以继续下一题。
     </div>
     <p class="feedback-title" :class="isCorrect ? 'text-correct' : 'text-wrong'">
@@ -109,7 +109,7 @@ const props = defineProps({
   color: #0f172a;
 }
 
-.mastered-toast {
+.correct-toast {
   margin-bottom: 0.45rem;
   display: inline-flex;
   align-items: center;

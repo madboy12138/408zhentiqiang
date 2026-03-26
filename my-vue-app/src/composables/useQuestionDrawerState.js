@@ -2,15 +2,15 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
 
 // 题目抽屉的本地交互状态集中在这里维护：题签切换、主观题草稿、
-// 解析展开、点赞动画和“已掌握”提示都由这一层统一编排。
+// 解析展开、点赞动画和“本次答对”提示都由这一层统一编排。
 
 export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const starPop = ref(false)
-  const masteredToastVisible = ref(false)
+  const correctToastVisible = ref(false)
   const activeTab = ref('content')
   const subjectiveDraftText = ref('')
   const SUBJECTIVE_MAX_LENGTH = 5000
-  let masteredToastTimer = null
+  let correctToastTimer = null
 
   const selectedOption = computed(() => String(props.selectedOption || ''))
   const isSubmitted = computed(() => Boolean(props.submitted))
@@ -84,10 +84,10 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     return isSubmitted.value
   })
 
-  function clearMasteredToastTimer() {
-    if (!masteredToastTimer) return
-    clearTimeout(masteredToastTimer)
-    masteredToastTimer = null
+  function clearCorrectToastTimer() {
+    if (!correctToastTimer) return
+    clearTimeout(correctToastTimer)
+    correctToastTimer = null
   }
 
   function triggerStarPop() {
@@ -100,9 +100,9 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     })
   }
 
-  function resetMasteredToast() {
-    masteredToastVisible.value = false
-    clearMasteredToastTimer()
+  function resetCorrectToast() {
+    correctToastVisible.value = false
+    clearCorrectToastTimer()
   }
 
   function chooseOption(optionKey) {
@@ -117,14 +117,14 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     }
     if (submitDisabled.value) return
 
-    // “已掌握”提示只在练习模式且本次答案正确时出现，
+    // “本次答对”提示只在练习模式且本次答案正确时出现，
     // 复盘模式或主观题提交通路都不触发这类即时反馈。
     if (isPracticeMode.value && isCorrect.value) {
-      masteredToastVisible.value = true
-      clearMasteredToastTimer()
-      masteredToastTimer = setTimeout(() => {
-        masteredToastVisible.value = false
-        masteredToastTimer = null
+      correctToastVisible.value = true
+      clearCorrectToastTimer()
+      correctToastTimer = setTimeout(() => {
+        correctToastVisible.value = false
+        correctToastTimer = null
       }, 2200)
     }
 
@@ -174,7 +174,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   }
 
   onBeforeUnmount(() => {
-    clearMasteredToastTimer()
+    clearCorrectToastTimer()
   })
 
   watch(
@@ -191,7 +191,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
       if (!props.question) return
       // 切题或模式变化时重置局部 UI，但不主动清空外层保存的作答结果。
       activeTab.value = 'content'
-      resetMasteredToast()
+      resetCorrectToast()
       syncSubjectiveDraftFromProps()
     },
     { immediate: true }
@@ -231,7 +231,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     selectedOption,
     isSubmitted,
     showExplanation,
-    masteredToastVisible,
+    correctToastVisible,
     correctAnswer,
     isCorrect,
     explanationToggleText,

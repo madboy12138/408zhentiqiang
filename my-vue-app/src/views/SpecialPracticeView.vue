@@ -3,8 +3,9 @@
  * SpecialPracticeView
  * 专项刷题视图，负责知识点目录筛选与题目矩阵联动。
  */
-import { toRef } from 'vue'
+import { computed, toRef, watch } from 'vue'
 import KnowledgeGuidePanel from '../components/special-practice/KnowledgeGuidePanel.vue'
+import { useKnowledgeGuideStore } from '../stores/useKnowledgeGuideStore'
 import { useSpecialPracticeResponsive } from '../composables/useSpecialPracticeResponsive'
 import { useSpecialPracticeTree } from '../composables/useSpecialPracticeTree'
 import { getQuestionStatusToneClass } from '../utils/questionStatus'
@@ -65,6 +66,14 @@ const {
   onSyncDrawerList: (entries) => emit('sync-drawer-list', entries)
 })
 
+const knowledgeGuideStore = useKnowledgeGuideStore()
+const currentGuideQuery = computed(() => ({
+  subject: currentSubject.value,
+  chapterId: selectedChapter.value?.id || '',
+  pointId: selectedPoint.value?.pointId || ''
+}))
+const currentGuideState = computed(() => knowledgeGuideStore.getGuideState(currentGuideQuery.value))
+
 const {
   contentMode,
   isMobileLayout,
@@ -100,6 +109,14 @@ function choosePoint(chapterId, pointId) {
   applyPointSelection(chapterId, pointId)
   focusGuidePanel({ preserveMode: contentMode.value === 'practice' })
 }
+
+watch(
+  currentGuideQuery,
+  (params) => {
+    knowledgeGuideStore.ensureGuide(params).catch(() => {})
+  },
+  { immediate: true }
+)
 </script>
 
 <template>
@@ -219,9 +236,12 @@ function choosePoint(chapterId, pointId) {
               :chapter="selectedChapter"
               :point="selectedPoint"
               :related-questions="selectedQuestions"
+              :guide="currentGuideState.guide"
+              :resolved-kind="currentGuideState.resolvedKind"
+              :has-exact-match="currentGuideState.hasExactMatch"
+              :guide-loading="currentGuideState.requestState === 'loading'"
+              :guide-error="currentGuideState.errorText"
               @open-practice="showPractice"
-              @pick-chapter="chooseChapter"
-              @pick-point="(pointId) => choosePoint(selectedChapter?.id || 'all', pointId)"
             />
 
             <div v-else-if="selectedQuestions.length > 0" :key="`${currentSubject}-${selectedChapterId}-${selectedPointId}`" class="q-grid">

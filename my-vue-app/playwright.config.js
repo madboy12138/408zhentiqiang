@@ -4,6 +4,20 @@ import { defineConfig } from '@playwright/test'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const localNoProxyHosts = ['127.0.0.1', 'localhost']
+
+function ensureLocalNoProxy() {
+  const current = String(process.env.NO_PROXY || process.env.no_proxy || '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+
+  const merged = Array.from(new Set([...current, ...localNoProxyHosts]))
+  process.env.NO_PROXY = merged.join(',')
+  process.env.no_proxy = process.env.NO_PROXY
+}
+
+ensureLocalNoProxy()
 
 export default defineConfig({
   testDir: './tests',

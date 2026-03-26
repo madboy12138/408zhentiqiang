@@ -5,14 +5,14 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import sessionmaker
 
 from app.api.router import api_router
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
-from app.models import Question
+from app.models import Question, UserQuestionTag
 
 
 class AnswersApiTestCase(unittest.TestCase):
@@ -109,14 +109,14 @@ class AnswersApiTestCase(unittest.TestCase):
 
         tag_response = self.client.put(
             f"{settings.api_v1_prefix}/answers/1/tag?year=2025&question_uid=q_answers_choice",
-            json={"tag": "模糊"},
+            json={"tag": "answered"},
             headers=headers,
         )
         self.assertEqual(tag_response.status_code, 200)
 
         tags_response = self.client.get(f"{settings.api_v1_prefix}/answers/tags", headers=headers)
         self.assertEqual(tags_response.status_code, 200)
-        self.assertEqual(tags_response.json()["items"][0]["tag"], "模糊")
+        self.assertEqual(tags_response.json()["items"][0]["tag"], "answered")
 
         first_submit_response = self.client.post(
             f"{settings.api_v1_prefix}/answers/submit",
@@ -171,6 +171,31 @@ class AnswersApiTestCase(unittest.TestCase):
         self.assertFalse(choice_item["isCorrect"])
         self.assertEqual(subjective_item["subjectiveAnswer"], "主观题答案")
 
+    def test_unanswered_tag_clears_existing_tag_record(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        save_response = self.client.put(
+            f"{settings.api_v1_prefix}/answers/1/tag?year=2025&question_uid=q_answers_choice",
+            json={"tag": "wrong"},
+            headers=headers,
+        )
+        self.assertEqual(save_response.status_code, 200)
+
+        clear_response = self.client.put(
+            f"{settings.api_v1_prefix}/answers/1/tag?year=2025&question_uid=q_answers_choice",
+            json={"tag": "unanswered"},
+            headers=headers,
+        )
+        self.assertEqual(clear_response.status_code, 200)
+        self.assertEqual(clear_response.json()["tag"], "unanswered")
+
+        tags_response = self.client.get(f"{settings.api_v1_prefix}/answers/tags", headers=headers)
+        self.assertEqual(tags_response.status_code, 200)
+        self.assertEqual(tags_response.json()["items"], [])
+
+        with self.SessionLocal() as db:
+            rows = db.scalars(select(UserQuestionTag)).all()
+        self.assertEqual(rows, [])
 
 if __name__ == "__main__":
     unittest.main()

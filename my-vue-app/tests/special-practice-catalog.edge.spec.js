@@ -74,6 +74,31 @@ async function findSubjectWithChapter(page, chapterName) {
 }
 
 test.describe.serial('专项刷题目录交互 Edge 测试', () => {
+  test('知识点讲解页会展示学习导引和知识脉络，而不是关联题目列表', async ({ page }) => {
+    await page.goto('/')
+
+    const firstChapter = page.locator('.sidebar .chapter-node').first()
+    const firstToggle = firstChapter.locator('.chapter-toggle')
+    const firstPointList = firstChapter.locator('.point-list')
+
+    if (!(await firstPointList.isVisible().catch(() => false))) {
+      await firstToggle.click()
+    }
+
+    await expect(firstPointList).toBeVisible()
+    await firstPointList.locator('.point-item').first().click()
+
+    const guidePanel = page.locator('.guide-panel')
+    await expect(guidePanel).toBeVisible()
+    await expect(guidePanel).toContainText('讲师导读')
+    await expect(guidePanel).toContainText('知识脉络')
+    await expect(guidePanel.locator('.guide-empty, .guide-content').first()).toBeVisible()
+    await expect(guidePanel).not.toContainText('关联题目')
+    await expect(guidePanel).not.toContainText('开始练这一组')
+    await expect(guidePanel).not.toContainText('当前先展示系统导读')
+    await expect(guidePanel.getByRole('button', { name: /当前知识点已学完，去刷题测试/ })).toBeVisible()
+  })
+
   test('重复点击当前学科、切换章节和考点时会保留练题矩阵模式', async ({ page }) => {
     await openPracticeMatrix(page, 'ds')
 

@@ -366,6 +366,8 @@ const {
 
 <style scoped>
 .page {
+  width: min(1720px, 100%);
+  margin: 0 auto;
   display: grid;
   gap: 18px;
 }

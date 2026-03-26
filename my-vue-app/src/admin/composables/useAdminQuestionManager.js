@@ -9,7 +9,6 @@ import {
 import { useAdminQuestionDraftMedia } from './useAdminQuestionDraftMedia'
 import { previewQuestionDraft } from '../services/adminAuthoringApi'
 import { getAdminQuestionDetail, listAdminQuestions, updateAdminQuestion } from '../services/adminQuestionsApi'
-import { buildLocalPreviewResponse } from '../utils/authoringPreview'
 
 export function useAdminQuestionManager(props, emit) {
   // 题库管理器聚焦已有题目的“查找、查看、编辑、迁移”流程，
@@ -207,16 +206,7 @@ export function useAdminQuestionManager(props, emit) {
       setMessage('success', response.message || '预览已更新')
     } catch (error) {
       if (handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
-      try {
-        // 与录题工作区一致，管理端编辑也支持本地快速预览兜底。
-        const localPreview = buildLocalPreviewResponse(buildPayload())
-        preview.value = localPreview
-        markdownOutput.value = localPreview.markdown || ''
-        targetPath.value = localPreview.targetPath || ''
-        setMessage('success', localPreview.message || '已切换为快速预览')
-      } catch (localError) {
-        setMessage('error', localError?.message || error?.message || '题目预览失败，请检查字段')
-      }
+      setMessage('error', error?.message || '题目预览失败，请检查字段')
     } finally {
       previewing.value = false
     }

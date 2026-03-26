@@ -16,7 +16,6 @@ import {
   publishQuestionDraft,
   saveQuestionMarkdown
 } from '../services/adminAuthoringApi'
-import { buildLocalPreviewResponse } from '../utils/authoringPreview'
 
 export function useAdminAuthoringWorkspace(props, emit) {
   // 录题工作区负责“草稿编辑 -> 预览 -> 保存 Markdown -> 发布题库”整条链路。
@@ -84,10 +83,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
   const previewDirty = computed(
     () => Boolean(preview.value) && Boolean(lastPreviewSignature.value) && lastPreviewSignature.value !== currentPayloadSignature.value
   )
-  const previewModeLabel = computed(() => {
-    if (!preview.value) return '未生成'
-    return preview.value.previewMode === 'local' ? '快速预览' : '完整预览'
-  })
+  const previewModeLabel = computed(() => (preview.value ? '完整预览' : '未生成'))
   const readinessChecklist = computed(() => [
     // 就绪清单主要用于提示当前草稿距离“可发布”还有哪些缺口，
     // 它是运营反馈，不替代底层的真正校验。
@@ -132,7 +128,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
     { label: '完成度', value: `${readinessChecklist.value.filter((item) => item.ok).length}/${readinessChecklist.value.length}` }
   ])
   const operationFacts = computed(() => [
-    { label: '预览方式', value: previewModeLabel.value, tone: preview.value?.previewMode === 'local' ? 'warn' : 'info' },
+    { label: '预览方式', value: previewModeLabel.value, tone: 'info' },
     { label: '保存位置', value: targetPath.value || '未生成', tone: targetPath.value ? 'success' : 'neutral' },
     {
       label: '发布状态',
@@ -162,10 +158,6 @@ export function useAdminAuthoringWorkspace(props, emit) {
     emit('auth-expired')
     setMessage('error', error?.message || fallbackMessage)
     return true
-  }
-
-  function isMissingAdminRoute(error) {
-    return error?.status === 404 || /not found/i.test(String(error?.message || ''))
   }
 
   function syncStatusTone(status) {
@@ -206,37 +198,6 @@ export function useAdminAuthoringWorkspace(props, emit) {
     lastPreviewSignature.value = ''
     syncLoaderWithCurrentForm()
     clearFeedback()
-  }
-
-  function fillChoiceSample() {
-    form.year = 2026
-    form.questionId = 99
-    form.type = 'choice'
-    form.subject = 'ds'
-    form.title = '示例：复杂度判断'
-    form.pointIdsText = 'DS-1-1'
-    form.answer = 'C'
-    form.stem =
-      '以下伪代码的时间复杂度是（ ）。\n\n```c\nfor (int i = 1; i < n; i <<= 1) {\n  for (int j = 0; j < n; j++) {\n    sum += j;\n  }\n}\n```'
-    form.analysis = '外层循环每次乘 2，因此执行次数为 $O(\\log n)$；内层循环每次执行 $n$ 次，总复杂度为 $O(n\\log n)$。'
-    subQuestionText.value = ''
-    replaceOptions([{ text: '$O(\\log n)$' }, { text: '$O(n)$' }, { text: '$O(n\\log n)$' }, { text: '$O(n^2)$' }], 4)
-    syncLoaderWithCurrentForm()
-  }
-
-  function fillSubjectiveSample() {
-    form.year = 2026
-    form.questionId = 88
-    form.type = 'subjective'
-    form.subject = 'os'
-    form.title = '示例：银行家算法分析'
-    form.pointIdsText = 'OS-2-5'
-    form.answer = 'A'
-    form.stem = '某系统有 3 类资源，给定当前分配矩阵和最大需求矩阵，请判断系统是否安全，并给出一条安全序列。'
-    form.analysis = '先计算 Need 矩阵，再从 Available 开始迭代寻找可满足的进程。若存在完整安全序列，则系统安全。'
-    subQuestionText.value = '写出 Need 矩阵\n判断当前状态是否安全\n给出一条安全序列'
-    replaceOptions(createDefaultOptions(), 4)
-    syncLoaderWithCurrentForm()
   }
 
   function addOption() {
@@ -310,28 +271,6 @@ export function useAdminAuthoringWorkspace(props, emit) {
       setMessage('success', response.message || '操作成功')
     } catch (error) {
       if (handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
-
-      if (action === 'preview' && isMissingAdminRoute(error)) {
-        try {
-          // 开发兜底：即使后端完整预览路由未就绪，也允许本地先生成 Markdown 快速预览。
-          const localPreview = buildLocalPreviewResponse(buildPayload())
-          preview.value = localPreview
-          markPreviewFresh()
-          setMessage('success', localPreview.message)
-          return
-        } catch (localError) {
-          preview.value = null
-          lastPreviewSignature.value = ''
-          setMessage('error', localError?.message || '快速预览生成失败，请检查题目内容')
-          return
-        }
-      }
-
-      if (action !== 'preview' && isMissingAdminRoute(error)) {
-        setMessage('error', '当前环境暂不支持保存或发布，请确认管理服务已启动。')
-        return
-      }
-
       setMessage('error', error?.message || '录题操作失败，请稍后重试')
     } finally {
       loadingAction.value = ''
@@ -349,8 +288,6 @@ export function useAdminAuthoringWorkspace(props, emit) {
   }
 
   onMounted(async () => {
-    // 首次进入先给一个可编辑示例，减少管理端“空白起步”的负担。
-    fillChoiceSample()
     await ensureMarkdownRuntime()
     ensureAnswerStillValid()
   })
@@ -409,8 +346,6 @@ export function useAdminAuthoringWorkspace(props, emit) {
     loadExisting,
     runAction,
     copyMarkdown,
-    fillChoiceSample,
-    fillSubjectiveSample,
     resetForm,
     addOption,
     removeOption,

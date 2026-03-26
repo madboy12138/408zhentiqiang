@@ -4,7 +4,7 @@ from app.core.question_identity import generate_question_uid
 from app.db.base import Base
 from app.db.seed import seed_dev_admin
 from app.db.sqlite_compat import finalize_sqlite_schema, prepare_sqlite_schema
-from app.models import Comment, Question, UserAnswerSubmission, UserQuestionTag, WrongBookItem
+from app.models import Comment, KnowledgeGuide, Question, UserAnswerSubmission, UserQuestionTag, WrongBookItem
 
 
 def backfill_question_identity(session_factory) -> None:
@@ -54,10 +54,8 @@ def backfill_question_identity(session_factory) -> None:
 
         if changed:
             db.commit()
-
-
 def load_model_modules() -> None:
-    from app.models import comment, exam_session, question, user, user_answer_submission, user_question_tag, wrong_book_item  # noqa: F401
+    from app.models import comment, exam_session, knowledge_guide, question, user, user_answer_submission, user_question_tag, wrong_book_item  # noqa: F401
 
 
 def init_db(engine, *, is_sqlite: bool, session_factory) -> None:

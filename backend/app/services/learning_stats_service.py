@@ -39,10 +39,10 @@ def build_stats_bucket(subject: str | None = None, label: str = "") -> dict:
         "attemptErrorRate": 0,
         "wrongCollected": 0,
         "statuses": {
-            "mastered": 0,
-            "fuzzy": 0,
-            "unknown": 0,
-            "unmarked": 0,
+            "correct": 0,
+            "answered": 0,
+            "wrong": 0,
+            "unanswered": 0,
         },
     }
 
@@ -65,9 +65,9 @@ def with_rates(bucket: dict) -> dict:
     bucket["attemptErrorRate"] = round((wrong_attempts / objective_attempts) * 100, 1) if objective_attempts else 0
 
     statuses = bucket["statuses"]
-    statuses["unmarked"] = max(
+    statuses["unanswered"] = max(
         0,
-        total_questions - int(statuses["mastered"]) - int(statuses["fuzzy"]) - int(statuses["unknown"]),
+        total_questions - int(statuses["correct"]) - int(statuses["answered"]) - int(statuses["wrong"]),
     )
     return bucket
 
@@ -114,14 +114,9 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
         if not question:
             continue
 
-        if item.tag == "熟练":
-            status_field = "mastered"
-        elif item.tag == "模糊":
-            status_field = "fuzzy"
-        elif item.tag == "不会":
-            status_field = "unknown"
-        else:
+        if item.tag not in {"correct", "answered", "wrong"}:
             continue
+        status_field = item.tag
 
         overview["statuses"][status_field] += 1
         subject_buckets[question.subject]["statuses"][status_field] += 1

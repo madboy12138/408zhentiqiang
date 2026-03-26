@@ -8,10 +8,10 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  --status-learned-bg: #f0fdf4;
-  --status-learned-text: #16a34a;
-  --status-fuzzy-bg: #fff7ed;
-  --status-fuzzy-text: #ea580c;
+  --status-correct-bg: #f0fdf4;
+  --status-correct-text: #16a34a;
+  --status-answered-bg: #fff7ed;
+  --status-answered-text: #ea580c;
   --status-wrong-bg: #fef2f2;
   --status-wrong-text: #dc2626;
 }
