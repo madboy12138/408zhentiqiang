@@ -45,8 +45,7 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     expandedChapterMap.value = {}
   }
 
-  function toggleChapter(chapterId) {
-    const nextValue = !(manualExpandedChapterMap.value[chapterId] ?? expandedChapterMap.value[chapterId] ?? true)
+  function setChapterExpanded(chapterId, nextValue) {
     manualExpandedChapterMap.value = {
       ...manualExpandedChapterMap.value,
       [chapterId]: nextValue
@@ -57,14 +56,54 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     }
   }
 
+  function toggleChapter(chapterId) {
+    if (keyword.value.trim()) {
+      return
+    }
+    const nextValue = !(manualExpandedChapterMap.value[chapterId] ?? expandedChapterMap.value[chapterId] ?? true)
+    setChapterExpanded(chapterId, nextValue)
+  }
+
   function chooseChapter(chapterId) {
     selectedChapterId.value = chapterId
     selectedPointId.value = 'all'
   }
 
+  function handleChapterClick(chapterId) {
+    if (chapterId === 'all') {
+      chooseChapter('all')
+      return
+    }
+
+    const queryActive = Boolean(keyword.value.trim())
+    const isExpanded = Boolean(manualExpandedChapterMap.value[chapterId] ?? expandedChapterMap.value[chapterId] ?? false)
+    const isChapterAllSelected = selectedChapterId.value === chapterId && selectedPointId.value === 'all'
+
+    chooseChapter(chapterId)
+
+    if (queryActive) {
+      return
+    }
+
+    if (!isExpanded) {
+      setChapterExpanded(chapterId, true)
+      return
+    }
+
+    if (!isChapterAllSelected) {
+      setChapterExpanded(chapterId, true)
+      return
+    }
+
+    setChapterExpanded(chapterId, false)
+  }
+
   function choosePoint(chapterId, pointId) {
     selectedChapterId.value = chapterId
     selectedPointId.value = pointId
+    if (!keyword.value.trim()) {
+      setChapterExpanded(chapterId, true)
+    }
   }
 
   function syncExpandedChapterState(tree) {
@@ -121,6 +160,7 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     pointProgressText,
     pickSubject,
     toggleChapter,
+    handleChapterClick,
     chooseChapter,
     choosePoint
   }

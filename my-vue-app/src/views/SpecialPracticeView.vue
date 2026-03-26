@@ -58,6 +58,7 @@ const {
   pointProgressText,
   pickSubject: applySubjectSelection,
   toggleChapter,
+  handleChapterClick: applyChapterClick,
   chooseChapter: applyChapterSelection,
   choosePoint: applyPointSelection
 } = useSpecialPracticeTree({
@@ -102,6 +103,11 @@ function pickSubject(subjectKey) {
 
 function chooseChapter(chapterId) {
   applyChapterSelection(chapterId)
+  focusGuidePanel({ preserveMode: contentMode.value === 'practice' })
+}
+
+function handleChapterClick(chapterId) {
+  applyChapterClick(chapterId)
   focusGuidePanel({ preserveMode: contentMode.value === 'practice' })
 }
 
@@ -168,7 +174,7 @@ watch(
                   'path-active': selectedChapterId === chapter.id
                 }"
               >
-                <button type="button" class="chapter-main" @click="chooseChapter(chapter.id)">
+                <button type="button" class="chapter-main" @click="handleChapterClick(chapter.id)">
                   <span class="chapter-copy">
                     <span class="chapter-name" v-html="highlightKeyword(chapter.displayName || chapter.name)"></span>
                     <small class="chapter-meta">
