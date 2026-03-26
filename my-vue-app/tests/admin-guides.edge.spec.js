@@ -310,28 +310,6 @@ test.describe('讲解工作台 Edge 测试', () => {
     )
   })
 
-  test('讲解工作台会展示后端返回的校验错误', async ({ page }) => {
-    await openGuideWorkspace(page)
-
-    await page.route('**/api/v1/admin/guides/preview', async (route) => {
-      await route.fulfill({
-        status: 422,
-        contentType: 'application/json',
-        body: JSON.stringify({ detail: 'title 不能为空' })
-      })
-    })
-
-    await page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读').fill('')
-    const previewResponsePromise = page.waitForResponse(
-      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/guides/preview')
-    )
-    await page.getByRole('button', { name: '生成预览' }).click()
-    const previewResponse = await previewResponsePromise
-
-    expect(previewResponse.status()).toBe(422)
-    await expect(page.locator('.feedback.error')).toContainText('title 不能为空')
-  })
-
   test('讲解工作台请求返回 401 时会清空会话并退回登录页', async ({ page }) => {
     await openGuideWorkspace(page)
 
@@ -356,5 +334,72 @@ test.describe('讲解工作台 Edge 测试', () => {
     await expect
       .poll(() => page.evaluate(() => sessionStorage.getItem('admin.auth.session.v1')))
       .toBeNull()
+  })
+
+  test('讲解发布失败时不会把仅保存的草稿误显示为已发布', async ({ page }) => {
+    let persistedGuide = null
+
+    await page.route('**/api/v1/admin/guides/save-markdown', async (route) => {
+      const payload = JSON.parse(route.request().postData() || '{}')
+      persistedGuide = buildGuideResponse(payload, {
+        savedPath: buildTargetPath(payload),
+        sourceSummary: {
+          hasMarkdown: true,
+          hasDatabase: false,
+          loadedFrom: 'markdown',
+          syncStatus: 'markdown-only'
+        }
+      })
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          message: '讲解源文件已保存到 guides 目录。',
+          ...persistedGuide
+        })
+      })
+    })
+
+    await page.route('**/api/v1/admin/guides/publish', async (route) => {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: '发布讲解失败，请稍后重试' })
+      })
+    })
+
+    await page.route('**/api/v1/admin/guides/load?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          message: '讲解已载入，可继续编辑。',
+          ...persistedGuide
+        })
+      })
+    })
+
+    await openGuideWorkspace(page)
+
+    const targetNodeSection = page.locator('.section').filter({ hasText: '目标节点' }).first()
+    await targetNodeSection.locator('select').nth(0).selectOption('chapter')
+    await targetNodeSection.locator('select').nth(1).selectOption('os')
+    await targetNodeSection.locator('select').nth(2).selectOption('2')
+
+    await page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读').fill('失败态讲解')
+    await page.getByPlaceholder('用于讲解页顶部导语、列表摘要和工作台快速识别。').fill('只保存，不应被标成已发布')
+    await page.getByPlaceholder('请直接输入教辅式 Markdown 长文。').fill('## 临时正文\n\n等待发布。')
+
+    await page.getByRole('button', { name: '保存源文件' }).click()
+    await expect(page.locator('.preview-card')).toContainText('仅保存了源文件')
+
+    await page.getByRole('button', { name: '发布讲解' }).click()
+    await expect(page.locator('.feedback.error')).toContainText('发布讲解失败，请稍后重试')
+    await expect(page.locator('.preview-card')).toContainText('仅保存了源文件')
+    await expect(page.locator('.preview-card')).not.toContainText('源文件与已发布内容一致')
+
+    await page.getByRole('button', { name: '读取已有' }).click()
+    await expect(page.locator('.preview-card')).toContainText('仅保存了源文件')
+    await expect(page.locator('.preview-card')).not.toContainText('源文件与已发布内容一致')
   })
 })

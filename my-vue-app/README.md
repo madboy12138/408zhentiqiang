@@ -197,7 +197,7 @@ npm run test:all
   - `tests/unit/composables/*`
   - `tests/unit/utils/*`
 - E2E：Playwright
-  - 已覆盖学习端主链路、模考链路、评论交互、找回密码、错题本、专项刷题、路由导航与管理端关键流程
+  - 当前聚焦最小冒烟集：学习端主链路、模考闭环、主观题、评论核心交互、找回密码、错题本关键回归，以及管理端两条主工作流
 
 测试补齐优先级见：
 
@@ -209,7 +209,7 @@ npm run test:all
 
 - `GET /api/v1/questions/years`
 - `GET /api/v1/questions`
-- `GET /api/v1/questions/{question_id}`
+- `GET /api/v1/questions/{question_id}?year=2025`
 
 题目录题源仍维护在：
 

@@ -1,17 +1,21 @@
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from jose import jwt
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app.api.router import api_router
 from app.core.config import settings
+from app.core.security import create_refresh_token, build_refresh_fingerprint
 from app.db.base import Base
 from app.db.session import get_db
+from app.models import User
 
 
 class AuthApiTestCase(unittest.TestCase):
@@ -164,6 +168,48 @@ class AuthApiTestCase(unittest.TestCase):
         self.assertEqual(update_response.status_code, 200)
         self.assertEqual(update_response.json()["message"], "个人资料已更新")
         self.assertEqual(update_response.json()["user"]["name"], "新昵称")
+
+    def test_profile_rejects_refresh_token_and_legacy_access_token(self) -> None:
+        register_response = self.client.post(
+            f"{settings.api_v1_prefix}/auth/register",
+            json={
+                "account": "token_user",
+                "password": "token123456",
+                "name": "令牌用户",
+            },
+        )
+        self.assertEqual(register_response.status_code, 200)
+
+        with self.SessionLocal() as db:
+            user = db.query(User).filter(User.account == "token_user").one()
+            refresh_token = create_refresh_token(
+                subject=user.account,
+                refresh_fingerprint=build_refresh_fingerprint(user.password_hash),
+            )
+
+        refresh_headers = {"Authorization": f"Bearer {refresh_token}"}
+        refresh_response = self.client.put(
+            f"{settings.api_v1_prefix}/auth/profile",
+            json={"name": "仍然是令牌用户", "avatar": ""},
+            headers=refresh_headers,
+        )
+        self.assertEqual(refresh_response.status_code, 401)
+        self.assertEqual(refresh_response.json()["detail"], "登录状态已失效")
+
+        legacy_payload = {
+            "sub": "token_user",
+            "iat": datetime.now(timezone.utc),
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+        }
+        legacy_access_token = jwt.encode(legacy_payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+        legacy_headers = {"Authorization": f"Bearer {legacy_access_token}"}
+        legacy_response = self.client.put(
+            f"{settings.api_v1_prefix}/auth/profile",
+            json={"name": "仍然是令牌用户", "avatar": ""},
+            headers=legacy_headers,
+        )
+        self.assertEqual(legacy_response.status_code, 401)
+        self.assertEqual(legacy_response.json()["detail"], "登录状态已失效")
 
 
 if __name__ == "__main__":

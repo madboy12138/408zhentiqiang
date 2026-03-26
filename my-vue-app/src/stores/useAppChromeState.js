@@ -59,6 +59,9 @@ export function useAppChromeState() {
         // 登出后清掉统计缓存和待回跳地址，防止下一个用户继承上一个会话上下文。
         examStatsStore.reset()
         clearPendingAuthRedirect()
+        if (route.meta?.requiresAuth && route.path !== '/practice') {
+          await router.replace('/practice')
+        }
         return
       }
 

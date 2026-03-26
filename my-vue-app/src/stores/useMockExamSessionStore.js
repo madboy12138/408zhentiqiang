@@ -32,6 +32,7 @@ export function useMockExamSessionStore(sessionIdRef) {
   const answersByUid = ref({})
   const currentIndex = ref(0)
   const saveStateByUid = ref({})
+  const answerRevisionByUid = ref({})
   const lastSyncedAt = ref('')
   const serverOffsetMs = ref(0)
   const nowMs = ref(Date.now())
@@ -102,14 +103,17 @@ export function useMockExamSessionStore(sessionIdRef) {
 
   function replaceAnswers(answers) {
     const nextAnswers = {}
+    const nextRevisions = {}
     answers.forEach((answer) => {
       if (!answer?.questionUid) return
       nextAnswers[answer.questionUid] = {
         ...createEmptyAnswer(),
         ...answer
       }
+      nextRevisions[answer.questionUid] = answerRevisionByUid.value[answer.questionUid] || 0
     })
     answersByUid.value = nextAnswers
+    answerRevisionByUid.value = nextRevisions
   }
 
   async function loadSession(sessionId) {
@@ -117,6 +121,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       session.value = null
       items.value = []
       answersByUid.value = {}
+      answerRevisionByUid.value = {}
       currentIndex.value = 0
       errorText.value = ''
       saveErrorText.value = ''
@@ -153,6 +158,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       session.value = null
       items.value = []
       answersByUid.value = {}
+      answerRevisionByUid.value = {}
       setClockActive(false)
     } finally {
       loading.value = false
@@ -175,6 +181,7 @@ export function useMockExamSessionStore(sessionIdRef) {
   }
 
   function updateLocalAnswer(questionUid, patch) {
+    const nextRevision = (answerRevisionByUid.value[questionUid] || 0) + 1
     answersByUid.value = {
       ...answersByUid.value,
       [questionUid]: {
@@ -184,12 +191,22 @@ export function useMockExamSessionStore(sessionIdRef) {
         ...patch
       }
     }
+    answerRevisionByUid.value = {
+      ...answerRevisionByUid.value,
+      [questionUid]: nextRevision
+    }
   }
 
   async function persistAnswer(questionUid) {
     if (!session.value?.id || session.value.status !== 'in_progress') return
     const answer = answersByUid.value[questionUid]
     if (!answer) return
+    const localRevision = answerRevisionByUid.value[questionUid] || 0
+    const answerSnapshot = {
+      selectedOption: answer.selectedOption || '',
+      subjectiveAnswer: answer.subjectiveAnswer || '',
+      isMarked: Boolean(answer.isMarked)
+    }
 
     // 按题粒度保存，避免高频输入把整场考试都串成一个待完成请求，
     // 也让当前题和其他题的保存互不影响。
@@ -200,7 +217,11 @@ export function useMockExamSessionStore(sessionIdRef) {
     saveErrorText.value = ''
 
     try {
-      const response = await saveExamAnswer(session.value.id, questionUid, answer)
+      const response = await saveExamAnswer(session.value.id, questionUid, answerSnapshot)
+      const latestRevision = answerRevisionByUid.value[questionUid] || 0
+      if (latestRevision !== localRevision) {
+        return
+      }
       lastSyncedAt.value = response.savedAt || lastSyncedAt.value
       updateLocalAnswer(questionUid, response.answer)
       saveStateByUid.value = {
@@ -208,6 +229,10 @@ export function useMockExamSessionStore(sessionIdRef) {
         [questionUid]: 'saved'
       }
     } catch (error) {
+      const latestRevision = answerRevisionByUid.value[questionUid] || 0
+      if (latestRevision !== localRevision) {
+        return
+      }
       saveErrorText.value = error?.message || '自动保存失败，请稍后重试'
       saveStateByUid.value = {
         ...saveStateByUid.value,

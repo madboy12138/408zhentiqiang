@@ -24,13 +24,19 @@ function createMemoryStorage() {
   }
 }
 
-if (!globalThis.localStorage?.getItem) {
-  globalThis.localStorage = createMemoryStorage()
-}
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  enumerable: true,
+  writable: true,
+  value: createMemoryStorage()
+})
 
-if (!globalThis.sessionStorage?.getItem) {
-  globalThis.sessionStorage = createMemoryStorage()
-}
+Object.defineProperty(globalThis, 'sessionStorage', {
+  configurable: true,
+  enumerable: true,
+  writable: true,
+  value: createMemoryStorage()
+})
 
 afterEach(() => {
   if (globalThis.localStorage?.clear) {

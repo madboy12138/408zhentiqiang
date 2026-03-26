@@ -20,7 +20,6 @@ describe('questionNormalizer', () => {
     })
 
     expect(normalized).toMatchObject({
-      dbId: 8,
       questionUid: 'q-8',
       questionNo: 12,
       id: 12,

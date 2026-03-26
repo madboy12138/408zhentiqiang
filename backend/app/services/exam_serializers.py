@@ -71,7 +71,6 @@ def serialize_question(question: Question) -> dict:
     # 模考里的题目结构和题库主查询尽量保持一致，减少前端按来源写分支。
     return {
         "id": question.id,
-        "dbId": question.id,
         "questionUid": question.question_uid,
         "year": question.year,
         "questionId": question.question_id,

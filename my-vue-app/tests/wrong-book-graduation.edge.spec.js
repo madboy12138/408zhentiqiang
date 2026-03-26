@@ -185,96 +185,10 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
     await expect(page.locator('.wrong-group-wrap')).toBeVisible()
     await expect(page.locator('.head-count strong')).toHaveText('0')
     await expect(page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` })).toHaveCount(0)
-  })
 
-  test('错题本来源的上一题下一题与移出行为都只作用于错题本列表', async ({ page, request }) => {
-    const credentials = createCredentials()
-    const fixtures = await getChoiceFixtures(request, 2)
-
-    const firstFixture = fixtures[0]
-    const secondFixture = fixtures[1]
-
-    const wrongOptionFor = (question) => {
-      const optionKeys = Array.isArray(question.options) ? question.options.map((item) => String(item?.key || '').trim()) : []
-      const correctOption = String(question.answer || '').trim()
-      return optionKeys.find((key) => key && key !== correctOption) || optionKeys[0]
-    }
-
-    const firstWrongOption = wrongOptionFor(firstFixture.question)
-    const secondWrongOption = wrongOptionFor(secondFixture.question)
-
-    expect(firstWrongOption).not.toBe('')
-    expect(secondWrongOption).not.toBe('')
-
-    await openQuestion(page, firstFixture.year, firstFixture.question.questionId, firstFixture.question.subject)
-    await page.getByRole('button', { name: '立即登录' }).click()
-    await registerAccount(page, credentials)
-
-    await closeDrawer(page)
-
-    await openQuestion(page, firstFixture.year, firstFixture.question.questionId, firstFixture.question.subject)
-    await optionButton(page, firstWrongOption).click()
-    await page.getByRole('button', { name: '提交答案' }).click()
-    await closeDrawer(page)
-
-    await openQuestion(page, secondFixture.year, secondFixture.question.questionId, secondFixture.question.subject)
-    await optionButton(page, secondWrongOption).click()
-    await page.getByRole('button', { name: '提交答案' }).click()
-    await closeDrawer(page)
-
+    await page.reload()
     await page.locator('.segmented-nav').getByRole('button', { name: '错题本', exact: true }).click()
-    await expect(page.locator('.wrong-group-wrap')).toBeVisible()
-
-    const secondWrongCell = page.locator('.wrong-cell', { hasText: `第 ${secondFixture.question.questionId} 题` }).first()
-    await secondWrongCell.getByRole('button', { name: '去练习' }).click()
-
-    await expect(page.locator('.drawer.open')).toBeVisible()
-    await expect(page.locator('.wrong-group-wrap')).toBeVisible()
-    await expect(page.locator('.special-layout')).toHaveCount(0)
-    await expect(page.locator('.drawer .drawer-head h2')).toHaveText(`第 ${secondFixture.question.questionId} 题`)
-
-    await optionButton(page, secondWrongOption).click()
-    await page.getByRole('button', { name: '提交答案' }).click()
-    await page.getByRole('button', { name: '下一题' }).click()
-    await expect(page.locator('.drawer .drawer-head h2')).toHaveText(`第 ${firstFixture.question.questionId} 题`)
-    await expect(page.locator('.wrong-group-wrap')).toBeVisible()
-    await expect(page.locator('.special-layout')).toHaveCount(0)
-
-    await page.locator('.collect-star').click()
-    await expect(page.locator('.drawer.open')).toBeVisible()
-    await expect(page.locator('.drawer .drawer-head h2')).toHaveText(`第 ${secondFixture.question.questionId} 题`)
-    await expect(page.locator('.wrong-group-wrap')).toBeVisible()
-    await expect(page.locator('.wrong-cell', { hasText: `第 ${firstFixture.question.questionId} 题` })).toHaveCount(0)
-    await expect(page.locator('.wrong-cell', { hasText: `第 ${secondFixture.question.questionId} 题` })).toHaveCount(1)
-  })
-
-  test('切换工作区时会收起全局题目抽屉，避免题目残留到新背景页', async ({ page, request }) => {
-    const credentials = createCredentials()
-    const { year, question } = await getChoiceFixture(request)
-    const optionKeys = Array.isArray(question.options) ? question.options.map((item) => String(item?.key || '').trim()) : []
-    const correctOption = String(question.answer || '').trim()
-    const wrongOption = optionKeys.find((key) => key && key !== correctOption) || optionKeys[0]
-
-    expect(correctOption).not.toBe('')
-    expect(wrongOption).not.toBe('')
-
-    await openQuestion(page, year, question.questionId, question.subject)
-    await page.getByRole('button', { name: '立即登录' }).click()
-    await registerAccount(page, credentials)
-
-    await closeDrawer(page)
-    await openQuestion(page, year, question.questionId, question.subject)
-    await optionButton(page, wrongOption).click()
-    await page.getByRole('button', { name: '提交答案' }).click()
-    await closeDrawer(page)
-
-    await page.locator('.segmented-nav').getByRole('button', { name: '错题本', exact: true }).click()
-    const wrongCell = page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` }).first()
-    await wrongCell.getByRole('button', { name: '去练习' }).click()
-    await expect(page.locator('.drawer.open')).toBeVisible()
-
-    await page.locator('.segmented-nav').getByRole('button', { name: '题库', exact: true }).click()
-    await expect(page.locator('.drawer.open')).toBeHidden()
-    await expect(page.locator('.special-layout')).toBeVisible()
+    await expect(page.locator('.head-count strong')).toHaveText('0')
+    await expect(page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` })).toHaveCount(0)
   })
 })

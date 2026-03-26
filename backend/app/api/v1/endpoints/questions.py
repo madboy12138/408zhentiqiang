@@ -28,7 +28,7 @@ def list_questions(
 @router.get("/{question_id}")
 def get_question(
     question_id: int,
-    year: int | None = Query(default=None),
+    year: int = Query(...),
     db: Session = Depends(get_db),
 ) -> dict:
     try:

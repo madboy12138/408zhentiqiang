@@ -91,4 +91,35 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       }
     }
   })
+
+  test('受保护路由上的删号会立即收口到题库公开页', async ({ page, request }) => {
+    const credentials = createCredentials('route_delete_user', '删号收口员')
+    let token = ''
+
+    try {
+      await page.goto('/practice')
+      await page.getByRole('button', { name: '登录' }).click()
+      await registerAccount(page, credentials)
+
+      token = await getAccessToken(page)
+      expect(token).not.toBe('')
+
+      await page.goto('/wrong-book')
+      await expect(page.locator('.wrong-mode-head')).toBeVisible()
+
+      await page.locator('.user-pill').click()
+      const avatarDialog = page.getByRole('dialog', { name: '个人资料' })
+      await expect(avatarDialog).toBeVisible()
+      await avatarDialog.getByRole('button', { name: '注销账号' }).click()
+      await avatarDialog.getByPlaceholder('请输入登录密码').fill(credentials.password)
+      await avatarDialog.getByRole('button', { name: '确认注销账号' }).click()
+
+      await expect(page).toHaveURL(/\/practice$/)
+      await expect(page.getByRole('button', { name: '登录' })).toBeVisible()
+    } finally {
+      if (token) {
+        await deleteAccountByApi(request, token, credentials.password).catch(() => {})
+      }
+    }
+  })
 })

@@ -8,10 +8,8 @@ from app.models import Question
 
 
 def serialize_question(item: Question) -> dict:
-    # `id` 和 `dbId` 目前同时保留：前者兼容旧前端字段，后者明确表示数据库主键。
     return {
         "id": item.id,
-        "dbId": item.id,
         "questionUid": item.question_uid,
         "year": item.year,
         "questionId": item.question_id,

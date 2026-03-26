@@ -14,7 +14,6 @@ function normalizeSubQuestion(item) {
 
 export function normalizeQuestion(item) {
   return {
-    dbId: Number(item?.dbId ?? item?.id ?? 0),
     questionUid: String(item?.questionUid ?? item?.question_uid ?? ''),
     questionNo: Number(item?.questionId ?? item?.question_id ?? item?.id ?? 0),
     id: Number(item?.questionId ?? item?.question_id ?? item?.id ?? 0),

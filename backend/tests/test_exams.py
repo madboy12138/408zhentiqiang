@@ -237,6 +237,40 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(history_response.json()["items"][0]["subjectiveAnsweredCount"], 1)
         self.assertEqual(history_response.json()["items"][0]["subjectiveTotalCount"], 1)
 
+    def test_latest_answer_overwrites_previous_save_before_submit(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        first_save_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_choice_1",
+            json={"selectedOption": "A", "subjectiveAnswer": "", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(first_save_response.status_code, 200)
+
+        second_save_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_choice_1",
+            json={"selectedOption": "B", "subjectiveAnswer": "", "isMarked": True},
+            headers=headers,
+        )
+        self.assertEqual(second_save_response.status_code, 200)
+        self.assertEqual(second_save_response.json()["answer"]["selectedOption"], "B")
+        self.assertTrue(second_save_response.json()["answer"]["isMarked"])
+
+        detail_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/{session_id}", headers=headers)
+        self.assertEqual(detail_response.status_code, 200)
+        answers = detail_response.json()["answers"]
+        saved_answer = next(item for item in answers if item["questionUid"] == "q_exam_choice_1")
+        self.assertEqual(saved_answer["selectedOption"], "B")
+        self.assertTrue(saved_answer["isMarked"])
+
     def test_expired_session_is_closed_before_current_and_history_are_returned(self) -> None:
         headers = self._register_and_get_auth_headers()
 

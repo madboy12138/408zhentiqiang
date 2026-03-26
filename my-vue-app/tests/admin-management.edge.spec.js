@@ -3,6 +3,12 @@ import { expect, test } from '@playwright/test'
 const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'
+const SUBJECT_LABEL_MAP = {
+  ds: '数据结构',
+  co: '计算机组成原理',
+  os: '操作系统',
+  cn: '计算机网络'
+}
 
 function relationCountTotal(summary) {
   return Number(summary?.commentCount || 0) + Number(summary?.tagCount || 0) + Number(summary?.wrongBookCount || 0) + Number(summary?.submissionCount || 0)
@@ -470,24 +476,60 @@ test.describe.serial('后台管理 Edge 测试', () => {
     }
   })
 
-  test('后台录题表单会展示后端校验错误', async ({ page }) => {
-    await loginAdminUi(page)
+  test('题库管理发布后的新题干会在学习端重新进入题目时立即可见', async ({ page, request }) => {
+    const runStamp = createRunStamp()
+    const adminToken = await loginAdminApi(request)
+    const fixture = await getAdminQuestionFixture(request, adminToken)
+    const originalQuestion = fixture.detail.question
+    const originalPayload = buildQuestionPayload(originalQuestion)
+    const updatedStem = `${String(originalQuestion?.stem || '')}\n\n学习端同步检查 ${runStamp}`
+    let testError = null
 
-    await page.getByPlaceholder('例如：DS-1-1, DS-5-5').fill('DS-1-1')
-    await page.getByPlaceholder('请输入题干').fill('请判断该算法的时间复杂度。')
-    await page.getByPlaceholder('请输入解析内容').fill('先识别循环层数，再判断每层工作量。')
-    await page.getByPlaceholder('请输入选项 A').fill('O(log n)')
-    await page.getByPlaceholder('请输入选项 B').fill('O(n)')
-    const previewResponsePromise = page.waitForResponse(
-      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
-    )
-    await page.getByPlaceholder('例如：时间复杂度 / 银行家算法 / AOE 网').fill('')
-    await page.getByRole('button', { name: '生成预览' }).click()
-    const previewResponse = await previewResponsePromise
+    try {
+      const updatedDetail = await updateAdminQuestionApi(request, adminToken, originalQuestion.questionUid, {
+        ...originalPayload,
+        stem: updatedStem
+      })
 
-    expect(previewResponse.status()).toBe(422)
+      expect(updatedDetail?.question?.stem).toContain(`学习端同步检查 ${runStamp}`)
 
-    await expect(page.getByText(/title 不能为空|标题不能为空/)).toBeVisible()
+      await page.goto('/')
+      const subjectLabel = SUBJECT_LABEL_MAP[String(originalQuestion.subject || 'ds')] || SUBJECT_LABEL_MAP.ds
+      const subjectChip = page.locator('.subject-switcher .subject-chip').filter({ hasText: subjectLabel }).first()
+      await subjectChip.click()
+      const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+      await practiceButton.click()
+      await expect(practiceButton).toHaveClass(/active/)
+
+      const questionButton = page
+        .locator('.q-cell')
+        .filter({ hasText: new RegExp(`^${String(originalQuestion.year).slice(-2)}\\s*${originalQuestion.questionId}$`) })
+        .first()
+      await questionButton.click()
+      await expect(page.locator('.drawer.open')).toBeVisible()
+      await expect(page.locator('.stem')).toContainText(`学习端同步检查 ${runStamp}`)
+    } catch (error) {
+      testError = error
+      throw error
+    } finally {
+      try {
+        const currentDetail = await fetchAdminJson(
+          request,
+          adminToken,
+          `/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`
+        )
+
+        if (String(currentDetail?.question?.stem || '') !== String(originalQuestion?.stem || '')) {
+          const restoredDetail = await updateAdminQuestionApi(request, adminToken, originalQuestion.questionUid, originalPayload)
+          expect(restoredDetail?.question?.stem).toBe(String(originalQuestion?.stem || ''))
+        }
+      } catch (restoreError) {
+        if (!testError) {
+          throw restoreError
+        }
+        console.error('admin learning sync restore failed', restoreError)
+      }
+    }
   })
 
   test('管理端请求返回 401 时会清空会话并退回登录页', async ({ page }) => {

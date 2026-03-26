@@ -64,17 +64,14 @@ def create_refresh_token(subject: str, *, refresh_fingerprint: str, expires_days
     )
 
 
-def decode_token_subject(token: str, *, expected_type: str, allow_legacy_access: bool = False) -> str:
+def decode_token_subject(token: str, *, expected_type: str) -> str:
     try:
         payload = jwt.decode(token, settings.secret_key, algorithms=[settings.jwt_algorithm])
     except JWTError as exc:
         raise ValueError("无效令牌") from exc
 
     token_type = str(payload.get("type") or "").strip()
-    if token_type:
-        if token_type != expected_type:
-            raise ValueError("令牌类型不匹配")
-    elif not (allow_legacy_access and expected_type == "access"):
+    if token_type != expected_type:
         raise ValueError("令牌类型不匹配")
 
     subject = str(payload.get("sub") or "").strip()
@@ -85,7 +82,7 @@ def decode_token_subject(token: str, *, expected_type: str, allow_legacy_access:
 
 def decode_access_token_subject(token: str) -> str:
     try:
-        return decode_token_subject(token, expected_type="access", allow_legacy_access=True)
+        return decode_token_subject(token, expected_type="access")
     except ValueError as exc:
         raise ValueError("无效访问令牌") from exc
 

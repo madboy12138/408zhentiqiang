@@ -44,13 +44,9 @@ def list_questions(
     }
 
 
-def get_question_detail(db: Session, *, question_id: int, year: int | None = None) -> dict:
+def get_question_detail(db: Session, *, question_id: int, year: int) -> dict:
     stmt = select(Question).where(Question.question_id == question_id)
-    if year is not None:
-        item = db.scalar(stmt.where(Question.year == year))
-    else:
-        # 未显式带 year 时，默认返回该题号下最新年份的一道题，兼容旧调用方式。
-        item = db.scalar(stmt.order_by(Question.year.desc()))
+    item = db.scalar(stmt.where(Question.year == year))
 
     if not item:
         raise NotFoundError("题目不存在")

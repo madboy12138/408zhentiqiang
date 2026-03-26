@@ -32,6 +32,7 @@ async function openDiscussionTab(page, request, credentials) {
   await page.getByRole('button', { name: '提交答案' }).click()
   await page.getByRole('tab', { name: '讨论' }).click()
   await expect(page.locator('.comments-card')).toBeVisible()
+  return { year, question }
 }
 
 test.describe.serial('评论深层交互 Edge 测试', () => {
@@ -71,17 +72,19 @@ test.describe.serial('评论深层交互 Edge 测试', () => {
         await route.continue()
       })
 
-      await openDiscussionTab(page, request, credentials)
+      const { year, question } = await openDiscussionTab(page, request, credentials)
       accessToken = await getAccessToken(page)
       expect(accessToken).not.toBe('')
 
       const footerInput = page.locator('.comment-footer .footer-input')
       await footerInput.fill(rootCommentText)
       await page.getByRole('button', { name: '发送' }).click()
-
-      const commentItem = page.locator('.comment-item').filter({ hasText: rootCommentText }).first()
-      await expect(commentItem).toBeVisible()
       await expect(page.locator('.toast')).toContainText('评论已发布')
+
+      const commentLocator = page.locator('.comment-item').filter({ hasText: rootCommentText })
+      await expect.poll(async () => await commentLocator.count()).toBe(1)
+      const commentItem = commentLocator.first()
+      await expect(commentItem).toBeVisible()
 
       await commentItem.getByRole('button', { name: '回复' }).click()
       await expect(page.locator('.reply-tag')).toContainText(`正在回复：@${credentials.nickname}`)
@@ -89,10 +92,12 @@ test.describe.serial('评论深层交互 Edge 测试', () => {
 
       await footerInput.fill(replyText)
       await page.getByRole('button', { name: '发送' }).click()
-
-      const replyItem = commentItem.locator('.reply-item').filter({ hasText: replyText }).first()
-      await expect(replyItem).toBeVisible()
       await expect(page.locator('.toast')).toContainText('回复已发送')
+
+      const replyLocator = commentItem.locator('.reply-item').filter({ hasText: replyText })
+      await expect.poll(async () => await replyLocator.count()).toBe(1)
+      const replyItem = replyLocator.first()
+      await expect(replyItem).toBeVisible()
       await expect(page.locator('.reply-tag')).toHaveCount(0)
 
       const topLikeButton = commentItem.locator('.like-btn').first()
@@ -125,6 +130,12 @@ test.describe.serial('评论深层交互 Edge 测试', () => {
       await expect(deleteDialog).toBeHidden()
       await expect(replyItem).toHaveCount(0)
       await expect(page.locator('.toast')).toContainText('评论已删除')
+
+      await page.reload()
+      await openChoiceQuestion(page, year, question.questionId, question.subject)
+      await page.getByRole('tab', { name: '讨论' }).click()
+      await expect(page.locator('.comment-item').filter({ hasText: rootCommentText }).first()).toBeVisible()
+      await expect(page.locator('.reply-item').filter({ hasText: replyText })).toHaveCount(0)
     } finally {
       if (accessToken) {
         await deleteAccountByApi(request, accessToken, credentials.password).catch(() => {})

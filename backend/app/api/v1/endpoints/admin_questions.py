@@ -98,7 +98,6 @@ def serialize_admin_question_summary(question: Question, relation_summary: dict,
     payload = serialize_question_row(row)
     payload.update(
         {
-            "dbId": question.id,
             "targetPath": build_target_path(row),
             "sourceSummary": build_source_summary(
                 has_markdown=has_markdown,

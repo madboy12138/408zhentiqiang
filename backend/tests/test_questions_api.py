@@ -107,12 +107,17 @@ class QuestionsApiTestCase(unittest.TestCase):
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["items"][0]["questionUid"], "q_questions_ds_2025_1")
         self.assertEqual(payload["items"][0]["type"], "choice")
+        self.assertNotIn("dbId", payload["items"][0])
 
-    def test_get_question_detail_and_missing_question_error(self) -> None:
+    def test_get_question_detail_requires_year_and_missing_question_error(self) -> None:
         detail_response = self.client.get(f"{settings.api_v1_prefix}/questions/1", params={"year": 2025})
         self.assertEqual(detail_response.status_code, 200)
         self.assertEqual(detail_response.json()["title"], "链表选择题")
         self.assertEqual(detail_response.json()["questionUid"], "q_questions_ds_2025_1")
+        self.assertNotIn("dbId", detail_response.json())
+
+        missing_year_response = self.client.get(f"{settings.api_v1_prefix}/questions/1")
+        self.assertEqual(missing_year_response.status_code, 422)
 
         missing_response = self.client.get(f"{settings.api_v1_prefix}/questions/99", params={"year": 2025})
         self.assertEqual(missing_response.status_code, 404)

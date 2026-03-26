@@ -194,6 +194,40 @@ class GuidesApiTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 422)
         self.assertIn("pointId 与 subject 不一致", response.json()["detail"])
 
+    def test_save_markdown_only_does_not_leak_to_learning_end_until_publish(self) -> None:
+        payload = {
+            "kind": "point",
+            "subject": "ds",
+            "chapterNumber": "1",
+            "pointId": "DS-1-1",
+            "title": "未发布草稿",
+            "summary": "这还是草稿",
+            "contentMarkdown": "## 草稿内容\n\n还没有发布。",
+            "overwrite": True,
+        }
+
+        save_response = self.client.post(f"{settings.api_v1_prefix}/admin/guides/save-markdown", json=payload)
+        self.assertEqual(save_response.status_code, 200)
+
+        resolve_before_publish = self.client.get(
+            f"{settings.api_v1_prefix}/guides/resolve",
+            params={"subject": "ds", "chapter_id": "ds-chapter-1", "point_id": "DS-1-1"},
+        )
+        self.assertEqual(resolve_before_publish.status_code, 200)
+        self.assertIsNone(resolve_before_publish.json()["guide"])
+        self.assertEqual(resolve_before_publish.json()["resolvedKind"], "")
+
+        publish_response = self.client.post(f"{settings.api_v1_prefix}/admin/guides/publish", json=payload)
+        self.assertEqual(publish_response.status_code, 200)
+
+        resolve_after_publish = self.client.get(
+            f"{settings.api_v1_prefix}/guides/resolve",
+            params={"subject": "ds", "chapter_id": "ds-chapter-1", "point_id": "DS-1-1"},
+        )
+        self.assertEqual(resolve_after_publish.status_code, 200)
+        self.assertEqual(resolve_after_publish.json()["resolvedKind"], "point")
+        self.assertEqual(resolve_after_publish.json()["guide"]["title"], "未发布草稿")
+
 
 if __name__ == "__main__":
     unittest.main()
