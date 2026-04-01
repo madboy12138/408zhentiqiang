@@ -1,5 +1,11 @@
 import { computed, reactive, ref } from 'vue'
 import { getOrderedPointEntriesBySubject } from '../../data/questionBank/syllabus'
+import {
+  createEmptyGradingRubric,
+  createEmptyGradingRubricDraft,
+  normalizeGradingRubric,
+  normalizeGradingRubricDraft
+} from '../utils/gradingRubric'
 
 export const subjectNameMap = { ds: '数据结构', co: '组成原理', os: '操作系统', cn: '计算机网络' }
 export const optionAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
@@ -13,6 +19,30 @@ export function createDefaultOptions(count = 4) {
   return optionAlphabet.slice(0, count).map((key) => ({ key, text: '' }))
 }
 
+export function normalizeSubQuestionItems(rawValue) {
+  if (!Array.isArray(rawValue)) return []
+  return rawValue
+    .map((item, index) => {
+      if (typeof item === 'string') {
+        const stem = item.trim()
+        return stem ? { id: index + 1, stem } : null
+      }
+      if (!item || typeof item !== 'object') return null
+      const stem = String(item.stem || item.title || '').trim()
+      if (!stem) return null
+      const rawId = Number(item.id)
+      return {
+        id: Number.isInteger(rawId) && rawId > 0 ? rawId : index + 1,
+        stem
+      }
+    })
+    .filter(Boolean)
+}
+
+export function subQuestionItemsToText(rawValue) {
+  return normalizeSubQuestionItems(rawValue).map((item) => item.stem).join('\n')
+}
+
 export function createDefaultDraftForm({ includeOverwrite = false, initialYear } = {}) {
   // 草稿结构同时服务“新建题目”和“继续编辑”，因此默认字段保持最小但稳定。
   const base = {
@@ -24,7 +54,9 @@ export function createDefaultDraftForm({ includeOverwrite = false, initialYear }
     pointIdsText: '',
     stem: '',
     analysis: '',
-    answer: 'A'
+    answer: 'A',
+    gradingRubric: createEmptyGradingRubric(),
+    gradingRubricDraft: createEmptyGradingRubricDraft()
   }
 
   if (includeOverwrite) {
@@ -62,10 +94,11 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
 
   // 主观题子问仍以多行文本编辑，只有在预览和提交前才转换成结构化列表。
   const subQuestions = computed(() =>
-    subQuestionText.value
-      .split('\n')
-      .map((line, index) => ({ id: index + 1, stem: line.trim() }))
-      .filter((item) => item.stem)
+    normalizeSubQuestionItems(
+      subQuestionText.value
+        .split('\n')
+        .map((line, index) => ({ id: index + 1, stem: line.trim() }))
+    )
   )
 
   // 占位选项会保留在界面上，但不会随着提交一起写入后端。
@@ -111,7 +144,9 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
       answer: isChoice.value ? form.answer : '',
       stem: form.stem,
       analysis: form.analysis,
-      subQuestions: isChoice.value ? [] : subQuestions.value
+      subQuestions: isChoice.value ? [] : subQuestions.value,
+      gradingRubric: isChoice.value ? {} : normalizeGradingRubric(form.gradingRubric),
+      gradingRubricDraft: isChoice.value ? {} : normalizeGradingRubricDraft(form.gradingRubricDraft)
     }
 
     if (includeOverwrite) {
@@ -132,6 +167,8 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
     form.stem = question.stem || ''
     form.analysis = question.analysis || ''
     form.answer = question.answer || 'A'
+    form.gradingRubric = normalizeGradingRubric(question.gradingRubric)
+    form.gradingRubricDraft = normalizeGradingRubricDraft(question.gradingRubricDraft)
 
     if (includeOverwrite) {
       form.overwrite = true
@@ -140,14 +177,18 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
     if (question.type === 'choice') {
       replaceOptions(question.options || [], 4)
       subQuestionText.value = ''
+      form.gradingRubric = createEmptyGradingRubric()
+      form.gradingRubricDraft = createEmptyGradingRubricDraft()
     } else {
       replaceOptions(createDefaultOptions(), 4)
-      subQuestionText.value = Array.isArray(question.subQuestions)
-        ? question.subQuestions.map((item) => item.stem).filter(Boolean).join('\n')
-        : ''
+      subQuestionText.value = subQuestionItemsToText(question.subQuestions)
     }
 
     ensureAnswerStillValid()
+  }
+
+  function setSubQuestionsFromItems(items) {
+    subQuestionText.value = subQuestionItemsToText(items)
   }
 
   return {
@@ -164,6 +205,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
     replaceOptions,
     buildPayload,
     applyQuestionToForm,
+    setSubQuestionsFromItems,
     questionTypeLabel,
     subjectLabel
   }

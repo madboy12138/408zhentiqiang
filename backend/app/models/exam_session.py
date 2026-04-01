@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -17,6 +17,7 @@ class ExamSession(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     objective_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     objective_total_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -58,6 +59,11 @@ class ExamSessionAnswer(Base):
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     is_correct: Mapped[bool] = mapped_column(Boolean, nullable=True, default=None)
     score_awarded: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    subjective_grading_status: Mapped[str] = mapped_column(String(32), nullable=False, default="not_applicable")
+    subjective_grading_summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    subjective_grading_result: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    subjective_graded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    subjective_grading_error: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()

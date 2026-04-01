@@ -1,0 +1,64 @@
+import { requestAdminJson } from './adminApiClient'
+
+const ADMIN_AUTHORING_BASE_PATH = '/api/v1/admin/authoring'
+
+export function previewQuestionDraft(payload, accessToken = '') {
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/preview`, {
+    method: 'POST',
+    data: payload,
+    accessToken,
+    defaultErrorMessage: '录题请求失败，请稍后重试'
+  })
+}
+
+export function saveQuestionMarkdown(payload, accessToken = '') {
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/save-markdown`, {
+    method: 'POST',
+    data: payload,
+    accessToken,
+    defaultErrorMessage: '录题请求失败，请稍后重试'
+  })
+}
+
+export function publishQuestionDraft(payload, accessToken = '') {
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/publish`, {
+    method: 'POST',
+    data: payload,
+    accessToken,
+    defaultErrorMessage: '录题请求失败，请稍后重试'
+  })
+}
+
+export function loadExistingQuestionDraft({ year, questionId }, accessToken = '') {
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/load`, {
+    query: {
+      year: String(year),
+      question_id: String(questionId)
+    },
+    accessToken,
+    defaultErrorMessage: '读取题目失败，请稍后重试'
+  })
+}
+
+export function generateGradingRubricDraft(payload, accessToken = '') {
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/generate-grading-rubric`, {
+    method: 'POST',
+    data: payload,
+    accessToken,
+    defaultErrorMessage: '评分依据生成失败，请稍后重试'
+  })
+}
+
+export async function uploadQuestionImage({ year, questionId, file }, accessToken = '') {
+  const body = new FormData()
+  body.append('year', String(year))
+  body.append('questionId', String(questionId))
+  body.append('file', file)
+
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/upload-image`, {
+    method: 'POST',
+    body,
+    accessToken,
+    defaultErrorMessage: '题图上传失败，请稍后重试'
+  })
+}

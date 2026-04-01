@@ -3,11 +3,8 @@
  * SpecialPracticeView
  * 专项刷题视图，负责知识点目录筛选与题目矩阵联动。
  */
-import { computed, toRef, watch } from 'vue'
 import KnowledgeGuidePanel from '../components/special-practice/KnowledgeGuidePanel.vue'
-import { useKnowledgeGuideStore } from '../stores/useKnowledgeGuideStore'
-import { useSpecialPracticeResponsive } from '../composables/useSpecialPracticeResponsive'
-import { useSpecialPracticeTree } from '../composables/useSpecialPracticeTree'
+import { useSpecialPracticePage } from '../composables/pages/useSpecialPracticePage'
 import { getQuestionStatusToneClass } from '../utils/questionStatus'
 
 const props = defineProps({
@@ -35,9 +32,6 @@ const props = defineProps({
 
 const emit = defineEmits(['select', 'sync-drawer-list'])
 
-const subjectConfigRef = toRef(props, 'subjectConfig')
-const questionsRef = toRef(props, 'questions')
-
 const {
   currentSubject,
   selectedChapterId,
@@ -50,32 +44,13 @@ const {
   selectedPoint,
   selectedQuestions,
   guideChapters,
+  currentGuideState,
   currentPanelTitle,
   groupedSelectedQuestions,
   pointStats,
   highlightKeyword,
   clearKeyword,
   pointProgressText,
-  pickSubject: applySubjectSelection,
-  toggleChapter,
-  handleChapterClick: applyChapterClick,
-  chooseChapter: applyChapterSelection,
-  choosePoint: applyPointSelection
-} = useSpecialPracticeTree({
-  subjectConfig: subjectConfigRef,
-  questions: questionsRef,
-  onSyncDrawerList: (entries) => emit('sync-drawer-list', entries)
-})
-
-const knowledgeGuideStore = useKnowledgeGuideStore()
-const currentGuideQuery = computed(() => ({
-  subject: currentSubject.value,
-  chapterId: selectedChapter.value?.id || '',
-  pointId: selectedPoint.value?.pointId || ''
-}))
-const currentGuideState = computed(() => knowledgeGuideStore.getGuideState(currentGuideQuery.value))
-
-const {
   contentMode,
   isMobileLayout,
   isSidebarOpen,
@@ -84,45 +59,12 @@ const {
   closeSidebarDrawer,
   showGuide,
   showPractice,
-  setSubjectMotionDirection,
-  resetAfterSubjectSwitch,
-  focusGuidePanel
-} = useSpecialPracticeResponsive({
-  subjectConfig: subjectConfigRef,
-  currentSubject
-})
-
-function pickSubject(subjectKey) {
-  if (currentSubject.value === subjectKey) {
-    return
-  }
-  setSubjectMotionDirection(subjectKey)
-  applySubjectSelection(subjectKey)
-  resetAfterSubjectSwitch()
-}
-
-function chooseChapter(chapterId) {
-  applyChapterSelection(chapterId)
-  focusGuidePanel({ preserveMode: contentMode.value === 'practice' })
-}
-
-function handleChapterClick(chapterId) {
-  applyChapterClick(chapterId)
-  focusGuidePanel({ preserveMode: contentMode.value === 'practice' })
-}
-
-function choosePoint(chapterId, pointId) {
-  applyPointSelection(chapterId, pointId)
-  focusGuidePanel({ preserveMode: contentMode.value === 'practice' })
-}
-
-watch(
-  currentGuideQuery,
-  (params) => {
-    knowledgeGuideStore.ensureGuide(params).catch(() => {})
-  },
-  { immediate: true }
-)
+  pickSubject,
+  chooseChapter,
+  handleChapterClick,
+  choosePoint,
+  toggleChapter
+} = useSpecialPracticePage(props, emit)
 </script>
 
 <template>

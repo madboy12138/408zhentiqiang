@@ -11,7 +11,11 @@
   - `/mock-exam/session/:sessionId`
   - `/mock-exam/result/:sessionId`
   - `/mock-exam/review/:sessionId`
-- 管理端仍使用独立入口：`/admin/`
+- 管理端已并入同一个 SPA/router：
+  - `/admin/login`
+  - `/admin/authoring`
+  - `/admin/guides`
+  - `/admin/questions`
 - 学习端当前主干分层已经稳定为：
   - `router -> app chrome -> route feature view -> stores -> repositories/adapters`
 - 普通学习端与管理端都依赖 `backend/` 提供 API、鉴权、题库和上传资源。
@@ -151,7 +155,11 @@ npm run preview
 ### 数据层
 
 - `src/repositories/*`
-  - 学习端与管理端 HTTP 访问入口
+  - 学习端与管理端唯一 HTTP 访问入口
+- `src/services/apiClient.js`
+  - learning-side shared transport client
+- `src/repositories/adminApiClient.js`
+  - admin-side shared transport client
 - `src/normalizers/*`
   - 题目与考试数据标准化
 - `src/adapters/*`
@@ -170,6 +178,13 @@ npm run preview
   - 检查学习端分层边界
   - `views/components` 不允许直连 `repositories/services`
   - 非 store composable 不允许内部调用 `useXxxStore()`
+  - 除 shared transport client 外，任何前端模块都不允许直接调用 `fetch()`
+
+说明：
+
+- 这里的 `services` 不再承担 HTTP 语义
+- 前端网络访问统一收口到 `repositories/*`
+- feature / store / composable 只允许依赖 repository，不应绕过 repository 直连 transport client
 
 更完整的索引见：
 
@@ -187,6 +202,39 @@ npm run test:unit
 npm run test:e2e
 npm run test:all
 ```
+
+### 推荐验收清单
+
+前端改动提交前，至少按下面顺序跑一遍：
+
+```bash
+cd my-vue-app
+npm run check:structure
+npm run test:unit
+npm run build
+```
+
+如果改动涉及路由主链路、模考闭环、评论、错题本或管理端工作流，再补：
+
+```bash
+npm run test:e2e
+```
+
+联调或做整轮重构验收时，建议再切到后端目录执行：
+
+```bash
+cd ../backend
+.\.venv\Scripts\python.exe scripts/check_learning_boundaries.py
+.\.venv\Scripts\python.exe -m pytest tests -q
+.\.venv\Scripts\python.exe -m compileall app
+```
+
+说明：
+
+- 后端测试建议在 `backend/` 目录下运行
+- 优先使用虚拟环境里的 Python，避免系统 `python` 的解释器和模块路径不一致
+- `check:structure + test:unit + build` 可以作为前端最小验收集
+- `pytest + backend boundary check + compileall` 可以作为后端最小验收集
 
 ### 当前测试形态
 
@@ -238,9 +286,15 @@ python scripts/import_questions.py
 
 ## 管理端说明
 
-管理端固定入口：
+管理端入口：
 
 - `/admin/`
+  - 未登录时跳转到 `/admin/login`
+  - 已登录时跳转到 `/admin/authoring`
+- `/admin/login`
+- `/admin/authoring`
+- `/admin/guides`
+- `/admin/questions`
 
 当前支持：
 

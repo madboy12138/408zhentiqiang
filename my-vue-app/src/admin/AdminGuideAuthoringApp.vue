@@ -1,25 +1,17 @@
 <script setup>
+import { onMounted, ref } from 'vue'
 import {
   buildGuideTargetLabel,
   formatGuideLoadedFrom,
   formatGuideSyncStatus,
-  syncGuideStatusTone,
-  useAdminGuideAuthoringWorkspace
-} from './composables/useAdminGuideAuthoringWorkspace'
+  syncGuideStatusTone
+} from './utils/guideAuthoring'
+import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
+import { useAdminGuidesStore } from '../stores/admin/useAdminGuidesStore'
 
-const props = defineProps({
-  accessToken: {
-    type: String,
-    default: ''
-  },
-  adminUser: {
-    type: Object,
-    default: () => null
-  }
-})
-
-const emit = defineEmits(['logout', 'auth-expired'])
-
+const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
+const contentImageInputRef = ref(null)
+const contentTextareaRef = ref(null)
 const {
   SUBJECT_OPTIONS,
   form,
@@ -37,37 +29,35 @@ const {
   targetPath,
   savedPath,
   sourceSummary,
-  renderMarkdown,
   chapterOptions,
   pointOptions,
-  contentTextareaRef,
-  contentImageInputRef,
   loadExisting,
   runAction,
   copyMarkdown,
-  openContentImagePicker,
-  handleContentImageSelected,
   rememberContentSelection,
+  uploadContentImage,
   resetForm
-} = useAdminGuideAuthoringWorkspace(props, emit)
+} = useAdminGuidesStore()
+
+function openContentImagePicker() {
+  contentImageInputRef.value?.click()
+}
+
+async function handleContentImageSelected(event) {
+  const file = event?.target?.files?.[0]
+  await uploadContentImage(file)
+  if (event?.target) {
+    event.target.value = ''
+  }
+}
+
+onMounted(async () => {
+  await ensureMarkdownRuntime()
+})
 </script>
 
 <template>
   <div class="page">
-    <header class="panel topbar">
-      <div>
-        <h1 class="brand">
-          <span class="decor">&lt;</span><span class="brand-number">408</span><span>讲解工作台</span><span class="decor">/&gt;</span><span class="caret"></span>
-        </h1>
-        <p class="muted">把教辅级讲解内容录入为 Markdown，再统一发布给专项题库讲解页。</p>
-      </div>
-      <div class="pill-row">
-        <span class="pill">工作区 讲解</span>
-        <span class="pill">当前角色 {{ props.adminUser?.role || 'admin' }}</span>
-        <button type="button" class="ghost-btn logout-btn" @click="emit('logout')">退出管理台</button>
-      </div>
-    </header>
-
     <section class="panel hero">
       <div>
         <p class="kicker">Guide Authoring</p>
@@ -273,8 +263,7 @@ const {
 
 <style scoped>
 :global(body){background:radial-gradient(circle at top left,rgba(59,130,246,.12),transparent 22%),radial-gradient(circle at top right,rgba(14,165,233,.12),transparent 22%),linear-gradient(180deg,#f8fbff 0%,#eef4fb 100%)}
-.page{width:min(1720px,100%);min-height:100vh;margin:0 auto;padding:24px;color:#1e293b}.panel{border:1px solid rgba(148,163,184,.2);border-radius:24px;background:rgba(255,255,255,.88);box-shadow:0 20px 48px rgba(15,23,42,.08);backdrop-filter:blur(12px)}.topbar,.hero,.card{padding:22px}.topbar,.hero{margin-bottom:18px}.topbar,.row,.between{display:flex;gap:12px}.topbar,.between{justify-content:space-between;align-items:flex-start}.row{align-items:center}.wrap{flex-wrap:wrap}.brand{margin:0;display:inline-flex;align-items:baseline;gap:.16rem;font-family:'Fira Code','Courier New',Consolas,Monaco,monospace;font-weight:600}.brand-number{color:#2563eb;font-weight:800}.decor{color:#cbd5e1}.caret{width:.65em;height:2px;margin-left:.08rem;background:#2563eb;border-radius:2px;animation:blink 1.15s steps(1,end) infinite}
-.pill-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}.pill{display:inline-flex;align-items:center;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:800;background:#eff6ff;color:#1d4ed8}.muted{color:#64748b}.small{font-size:13px}.logout-btn{padding-inline:14px}
+.page{width:min(1720px,100%);margin:0 auto;color:#1e293b}.panel{border:1px solid rgba(148,163,184,.2);border-radius:24px;background:rgba(255,255,255,.88);box-shadow:0 20px 48px rgba(15,23,42,.08);backdrop-filter:blur(12px)}.hero,.card{padding:22px}.hero{margin-bottom:18px}.row,.between{display:flex;gap:12px}.between{justify-content:space-between;align-items:flex-start}.row{align-items:center}.wrap{flex-wrap:wrap}.muted{color:#64748b}.small{font-size:13px}
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:18px}.metric-grid,.preview-facts{display:grid;gap:12px}.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.metric,.fact,.preview-block,.meta{border:1px solid #e5edf7;border-radius:18px;background:#fcfdff;padding:16px}.metric span,.fact span,.meta span,label span{font-size:12px;font-weight:700;color:#64748b}.metric strong,.fact strong,.meta strong{display:block;margin-top:6px;color:#0f172a;line-height:1.6}.kicker{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb}
 .workspace,.form-grid{display:grid;gap:18px}.workspace{grid-template-columns:minmax(0,1.05fr) minmax(360px,.95fr)}.editor-card,.preview-card{align-self:start}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px}.full{grid-column:1/-1}
 label{display:grid;gap:8px}input,select,textarea{width:100%;border:1px solid #dbe3ee;border-radius:16px;background:#fff;color:#0f172a;font:inherit;padding:12px 14px;transition:border-color .2s ease,box-shadow .2s ease}textarea{resize:vertical;min-height:96px}input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 4px rgba(96,165,250,.15)}

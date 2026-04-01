@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import ExamSession, ExamSessionItem, Question, User
+from app.services.exam_stats import FINISHED_SESSION_STATUSES, build_session_metric_map
+from app.services.exam_serializers import as_utc, now_utc, serialize_exam_item, serialize_exam_session
+from app.services.exam_streams import publish_exam_session_event
+from app.services.service_errors import ConflictError, NotFoundError, ValidationError
+from app.services.subjective_grading_service import prepare_subjective_grading_for_session
+from .shared import load_session_bundle, score_question_item
+
+ALLOWED_EXAM_MODES = {"year_full"}
+
+
+def finalize_session(db: Session, session: ExamSession, status: str = "submitted") -> ExamSession:
+    bundle = load_session_bundle(db, session)
+    objective_score = 0
+    objective_total_score = 0
+
+    for item in bundle.items:
+        question = bundle.question_map.get(item.question_uid)
+        if not question or question.type != "choice":
+            continue
+
+        objective_total_score += item.score
+        answer = bundle.answer_map.get(item.question_uid)
+        if not answer:
+            continue
+
+        is_correct = str(answer.selected_option or "").strip().upper() == str(question.answer or "").strip().upper()
+        answer.is_correct = is_correct
+        answer.score_awarded = item.score if is_correct else 0
+        answer.subjective_grading_status = "not_applicable"
+        answer.subjective_grading_summary = ""
+        answer.subjective_grading_result = {}
+        answer.subjective_graded_at = None
+        answer.subjective_grading_error = ""
+        answer.saved_at = now_utc()
+        db.add(answer)
+        if is_correct:
+            objective_score += item.score
+
+    prepare_subjective_grading_for_session(db, session, bundle.items, bundle.question_map)
+
+    session.status = status
+    session.submitted_at = now_utc()
+    session.objective_score = objective_score
+    session.objective_total_score = objective_total_score
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    publish_exam_session_event(db, session.id, event="session_updated")
+    return session
+
+
+def expire_session_if_needed(db: Session, session: ExamSession) -> None:
+    if session.status != "in_progress":
+        return
+    expires_at = as_utc(session.expires_at)
+    if expires_at and expires_at > now_utc():
+        return
+    finalize_session(db, session, status="expired")
+
+
+def expire_user_in_progress_sessions(db: Session, user_id: int) -> list[ExamSession]:
+    sessions = db.scalars(
+        select(ExamSession)
+        .where(ExamSession.user_id == user_id, ExamSession.status == "in_progress")
+        .order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
+    ).all()
+    for session in sessions:
+        expire_session_if_needed(db, session)
+    return sessions
+
+
+def create_exam_session(
+    db: Session,
+    *,
+    user: User,
+    mode: str,
+    year: int,
+    duration_minutes: int,
+) -> dict:
+    normalized_mode = str(mode or "").strip() or "year_full"
+    if normalized_mode not in ALLOWED_EXAM_MODES:
+        raise ValidationError("暂不支持的考试模式")
+
+    expire_user_in_progress_sessions(db, user.id)
+    existing = db.scalar(
+        select(ExamSession)
+        .where(ExamSession.user_id == user.id, ExamSession.status == "in_progress")
+        .order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
+    )
+    if existing and existing.status == "in_progress":
+        raise ConflictError({"message": "已有未完成考试", "sessionId": existing.id})
+
+    latest_same_year_session = db.scalar(
+        select(ExamSession)
+        .where(
+            ExamSession.user_id == user.id,
+            ExamSession.year == year,
+            ExamSession.status.in_(FINISHED_SESSION_STATUSES),
+        )
+        .order_by(ExamSession.submitted_at.desc(), ExamSession.id.desc())
+    )
+    if latest_same_year_session:
+        metric_map = build_session_metric_map(db, [latest_same_year_session])
+        latest_metrics = metric_map.get(latest_same_year_session.id, {})
+        if not bool(latest_metrics.get("finalScoreReady")):
+            raise ConflictError(
+                {
+                    "message": "该年份上一轮主观题仍在批改中，请等待结果更新后再开始下一轮。",
+                    "sessionId": latest_same_year_session.id,
+                }
+            )
+        if latest_same_year_session.reviewed_at is None:
+            raise ConflictError(
+                {
+                    "message": "该年份上一轮结果已生成，请先完成复盘后再开始下一轮。",
+                    "sessionId": latest_same_year_session.id,
+                }
+            )
+
+    questions = db.scalars(
+        select(Question).where(Question.year == year).order_by(Question.question_id.asc(), Question.id.asc())
+    ).all()
+    if not questions:
+        raise NotFoundError("该年份暂无可用题目")
+
+    started_at = now_utc()
+    session = ExamSession(
+        user_id=user.id,
+        mode=normalized_mode,
+        year=year,
+        status="in_progress",
+        duration_minutes=duration_minutes,
+        started_at=started_at,
+        expires_at=started_at + timedelta(minutes=duration_minutes),
+    )
+    db.add(session)
+    db.flush()
+
+    items: list[ExamSessionItem] = []
+    for index, question in enumerate(questions, start=1):
+        items.append(
+            ExamSessionItem(
+                session_id=session.id,
+                question_uid=question.question_uid,
+                year=question.year,
+                question_id=question.question_id,
+                order_no=index,
+                subject=question.subject,
+                question_type=question.type,
+                score=score_question_item(question),
+            )
+        )
+
+    db.add_all(items)
+    db.commit()
+    db.refresh(session)
+
+    return {
+        "session": serialize_exam_session(session),
+        "items": [serialize_exam_item(item, question) for item, question in zip(items, questions, strict=False)],
+    }

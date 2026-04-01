@@ -1,7 +1,6 @@
 import { nextTick, ref } from 'vue'
-import { uploadQuestionImage } from '../services/adminAuthoringApi'
 
-export function useAdminQuestionDraftMedia({ form, getAccessToken, onAuthExpired, clearFeedback, setMessage }) {
+export function useAdminQuestionDraftMedia({ form, uploadImage, onAuthExpired, clearFeedback, setMessage }) {
   const uploadingImage = ref(false)
   const stemTextareaRef = ref(null)
   const analysisTextareaRef = ref(null)
@@ -121,14 +120,7 @@ export function useAdminQuestionDraftMedia({ form, getAccessToken, onAuthExpired
     uploadingImage.value = true
 
     try {
-      const response = await uploadQuestionImage(
-        {
-          year: Number(form.year),
-          questionId: Number(form.questionId),
-          file
-        },
-        getAccessToken?.() || ''
-      )
+      const response = await uploadImage?.(file)
 
       onSuccess(response.markdown)
       setMessage?.('success', response.message || '图片已上传并插入当前输入框')

@@ -15,13 +15,6 @@ const emit = defineEmits(['update-subjective-answer'])
 
 <template>
   <section class="exam-subjective-panel">
-    <div v-if="question.subQuestions?.length" class="exam-sub-question-list">
-      <article v-for="item in question.subQuestions" :key="item.id" class="exam-sub-question">
-        <h4>小问 {{ item.id }}</h4>
-        <p>{{ item.stem }}</p>
-      </article>
-    </div>
-
     <textarea
       class="exam-subjective-input"
       :value="answer.subjectiveAnswer"
@@ -34,32 +27,7 @@ const emit = defineEmits(['update-subjective-answer'])
 
 <style scoped>
 .exam-subjective-panel {
-  display: grid;
-  gap: 0.8rem;
-}
-
-.exam-sub-question-list {
-  display: grid;
-  gap: 0.55rem;
-}
-
-.exam-sub-question {
-  border-radius: 18px;
-  border: 1px solid rgba(219, 227, 238, 0.9);
-  background: #ffffff;
-  padding: 0.82rem 0.9rem;
-}
-
-.exam-sub-question h4 {
-  margin: 0;
-  color: #0f172a;
-  font-size: 0.88rem;
-}
-
-.exam-sub-question p {
-  margin: 0.42rem 0 0;
-  color: #475569;
-  line-height: 1.7;
+  display: block;
 }
 
 .exam-subjective-input {

@@ -146,7 +146,7 @@ async function publishAuthoringDraftApi(request, accessToken, payload) {
 }
 
 async function loginAdminUi(page) {
-  await page.goto('/admin/')
+  await page.goto('/admin/login')
   await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
 
   const loginForm = page.locator('.login-form')
@@ -168,6 +168,20 @@ async function getAdminAccessToken(page) {
 }
 
 test.describe.serial('后台管理 Edge 测试', () => {
+  test('未登录访问后台受保护页会跳转到登录页，登录后回到原目标页', async ({ page }) => {
+    await page.goto('/admin/questions')
+    await expect(page).toHaveURL(/\/admin\/login$/)
+    await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+
+    const loginForm = page.locator('.login-form')
+    await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
+    await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
+    await loginForm.getByRole('button', { name: '进入管理台' }).click()
+
+    await expect(page).toHaveURL(/\/admin\/questions$/)
+    await expect(page.getByRole('button', { name: '题库管理' })).toHaveClass(/active/)
+  })
+
   test('管理员可以登录后台并在题库管理里预览保存题目', async ({ page, request }) => {
     test.slow()
 
@@ -556,6 +570,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await authoringExpiredResponse
 
     await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/login$/)
     await expect(page.locator('.feedback.error')).toContainText('登录已过期，请重新进入管理台')
     await expect(page.locator('.workspace-nav')).toHaveCount(0)
     await expect
@@ -585,6 +600,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await managerExpiredResponse
 
     await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/login$/)
     await expect(page.locator('.feedback.error')).toContainText('登录已过期，请重新进入管理台')
     await expect(page.locator('.workspace-nav')).toHaveCount(0)
     await expect

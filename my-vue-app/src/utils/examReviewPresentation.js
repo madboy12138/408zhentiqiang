@@ -6,7 +6,11 @@ export function reviewResultTone(item) {
     if (!item?.selectedOption) return 'unanswered'
     return item.selectedOption === item.correctAnswer ? 'correct' : 'wrong'
   }
-  return item?.subjectiveAnswer ? 'correct' : 'unanswered'
+  const gradingStatus = String(item?.gradingStatus || item?.subjectiveGradingStatus || 'not_applicable')
+  if (gradingStatus === 'graded') return 'subjective-graded'
+  if (gradingStatus === 'failed') return 'subjective-failed'
+  if (gradingStatus === 'pending' || gradingStatus === 'processing') return 'subjective-pending'
+  return item?.subjectiveAnswer ? 'subjective' : 'unanswered'
 }
 
 export function reviewPointLine(item) {
@@ -22,6 +26,15 @@ export function reviewResultLabel(item) {
   if (getSpecialPracticeGroup(item?.type) === 'choice') {
     if (!item?.selectedOption) return '未答'
     return item.selectedOption === item.correctAnswer ? '正确' : '错误'
+  }
+  const gradingStatus = String(item?.gradingStatus || item?.subjectiveGradingStatus || 'not_applicable')
+  if (gradingStatus === 'graded') {
+    const totalScore = Number(item?.score ?? 0)
+    return totalScore > 0 ? `${Number(item?.scoreAwarded ?? 0)}/${totalScore}` : '已判分'
+  }
+  if (gradingStatus === 'failed') return '判分失败'
+  if (gradingStatus === 'processing' || gradingStatus === 'pending') {
+    return item?.subjectiveAnswer ? '已作答' : '未作答'
   }
   return item?.subjectiveAnswer ? '已作答' : '未作答'
 }

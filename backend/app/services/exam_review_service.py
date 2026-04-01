@@ -11,8 +11,10 @@ from collections import defaultdict
 from sqlalchemy.orm import Session
 
 from app.models import ExamSession, User
-from app.services.exam_serializers import SUBJECT_LABELS, serialize_exam_review_item, serialize_exam_session
+from app.services.exam_serializers import SUBJECT_LABELS, now_utc, serialize_exam_review_item, serialize_exam_session
 from app.services.exam_session_service import load_session_bundle, resolve_session_or_404
+from app.services.exam_streams import publish_exam_session_event
+from app.services.subjective_grading_service import queue_subjective_grading_for_session
 from app.services.service_errors import ConflictError, ValidationError
 
 
@@ -60,6 +62,19 @@ def get_reviewable_exam_items(
     return payload_items, {"totalReviewItems": len(payload_items)}
 
 
+def session_needs_subjective_grading(db: Session, session: ExamSession) -> bool:
+    bundle = load_session_bundle(db, session)
+    for item in bundle.items:
+        question = bundle.question_map.get(item.question_uid)
+        if not question or question.type != "subjective":
+            continue
+        answer = bundle.answer_map.get(item.question_uid)
+        status = str(answer.subjective_grading_status if answer else "not_applicable").strip() or "not_applicable"
+        if status in {"not_applicable", "pending", "processing"}:
+            return True
+    return False
+
+
 def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
     bundle = load_session_bundle(db, session)
     subject_summary: dict[str, dict] = defaultdict(
@@ -69,6 +84,11 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
     wrong_items: list[dict] = []
     subjective_items: list[dict] = []
     subjective_pending_count = 0
+    subjective_processing_count = 0
+    subjective_failed_count = 0
+    subjective_graded_count = 0
+    subjective_awarded_score = 0
+    subjective_total_score = 0
     objective_count = 0
     correct_count = 0
 
@@ -123,8 +143,17 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
 
         if answer and answer.subjective_answer:
             bucket["submitted"] += 1
-        # 主观题当前只有“是否作答”语义，没有自动判分，因此都计入待人工复盘数量。
-        subjective_pending_count += 1
+        grading_status = str(answer.subjective_grading_status if answer else "not_applicable").strip() or "not_applicable"
+        subjective_total_score += int(item.score or 0)
+        subjective_awarded_score += int(answer.score_awarded or 0) if answer else 0
+        if grading_status == "pending":
+            subjective_pending_count += 1
+        elif grading_status == "processing":
+            subjective_processing_count += 1
+        elif grading_status == "failed":
+            subjective_failed_count += 1
+        elif grading_status == "graded":
+            subjective_graded_count += 1
         subjective_items.append(
             {
                 "questionUid": item.question_uid,
@@ -134,17 +163,44 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
                 "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
                 "title": question.title,
                 "subjectiveAnswer": answer.subjective_answer if answer else "",
+                "score": item.score,
+                "scoreAwarded": answer.score_awarded if answer else 0,
+                "gradingStatus": grading_status,
+                "gradingSummary": answer.subjective_grading_summary if answer else "",
+                "gradingError": answer.subjective_grading_error if answer else "",
+                "gradedAt": answer.subjective_graded_at if answer else None,
+                "gradingResult": answer.subjective_grading_result if answer else {},
             }
         )
 
     summary = {
         "objectiveAccuracy": round((correct_count / objective_count) * 100, 1) if objective_count else 0,
-        "subjectivePendingCount": subjective_pending_count,
+        "subjectivePendingCount": subjective_pending_count + subjective_processing_count,
+        "subjectiveQueuedCount": subjective_pending_count,
+        "subjectiveProcessingCount": subjective_processing_count,
+        "subjectiveFailedCount": subjective_failed_count,
+        "subjectiveGradedCount": subjective_graded_count,
         "reviewableCount": len(wrong_items) + len(subjective_items),
     }
+    final_score_ready = not subjective_pending_count and not subjective_processing_count and not subjective_failed_count
+    final_total_score = session.objective_score + subjective_awarded_score if final_score_ready else None
+    final_total_possible = session.objective_total_score + subjective_total_score
 
     return {
-        "session": serialize_exam_session(session),
+        "session": serialize_exam_session(
+            session,
+            subjective_answered_count=sum(1 for item in subjective_items if str(item.get("subjectiveAnswer") or "").strip()),
+            subjective_total_count=len(subjective_items),
+            subjective_awarded_score=subjective_awarded_score,
+            subjective_total_score=subjective_total_score,
+            subjective_graded_count=subjective_graded_count,
+            subjective_failed_count=subjective_failed_count,
+            subjective_pending_count=subjective_pending_count,
+            subjective_processing_count=subjective_processing_count,
+            final_total_score=final_total_score,
+            final_total_possible=final_total_possible,
+            final_score_ready=final_score_ready,
+        ),
         "summary": summary,
         "subjects": list(subject_summary.values()),
         "objectiveItems": objective_items,
@@ -157,6 +213,8 @@ def get_exam_result_payload_for_user(db: Session, *, user: User, session_id: int
     session = resolve_session_or_404(db, session_id, user)
     if session.status == "in_progress":
         raise ConflictError("考试尚未交卷")
+    if session_needs_subjective_grading(db, session):
+        queue_subjective_grading_for_session(session.id)
     return build_exam_result_payload(db, session)
 
 
@@ -164,8 +222,16 @@ def get_exam_review_payload_for_user(db: Session, *, user: User, session_id: int
     session = resolve_session_or_404(db, session_id, user)
     if session.status == "in_progress":
         raise ConflictError("考试尚未交卷，暂不能复盘")
+    if session_needs_subjective_grading(db, session):
+        queue_subjective_grading_for_session(session.id)
 
     items, summary = get_reviewable_exam_items(db, session, scope=scope)
+    if session.reviewed_at is None:
+        session.reviewed_at = now_utc()
+        db.add(session)
+        db.commit()
+        db.refresh(session)
+        publish_exam_session_event(db, session.id, event="session_reviewed")
     return {
         "session": serialize_exam_session(session),
         "summary": summary,

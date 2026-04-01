@@ -196,3 +196,7 @@ export async function requestJson(path, options = {}) {
 
   return initialResult.payload
 }
+
+export function getApiBaseUrl() {
+  return API_BASE_URL
+}

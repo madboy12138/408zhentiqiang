@@ -22,4 +22,5 @@ def serialize_question(item: Question) -> dict:
         "options": item.options,
         "answer": item.answer,
         "subQuestions": item.sub_questions,
+        "gradingRubric": item.grading_rubric or {},
     }

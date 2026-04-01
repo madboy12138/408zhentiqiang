@@ -63,6 +63,8 @@ export function trendGlyph(value) {
 
 export function toneColor(tone) {
   if (tone === 'active') return '#2563eb'
+  if (tone === 'processing') return '#2563eb'
+  if (tone === 'review') return '#b45309'
   if (tone === 'fresh') return '#4f46e5'
   if (tone === 'warning') return '#d97706'
   if (tone === 'good') return '#059669'

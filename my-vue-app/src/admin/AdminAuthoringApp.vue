@@ -1,22 +1,11 @@
 <script setup>
+import { onMounted } from 'vue'
 import AuthoringEditorPanel from './components/authoring/AuthoringEditorPanel.vue'
 import AuthoringPreviewPanel from './components/authoring/AuthoringPreviewPanel.vue'
-import { useAdminAuthoringWorkspace } from './composables/useAdminAuthoringWorkspace'
+import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
+import { useAdminAuthoringStore } from '../stores/admin/useAdminAuthoringStore'
 
-const props = defineProps({
-  accessToken: {
-    type: String,
-    default: ''
-  },
-  adminUser: {
-    type: Object,
-    default: () => null
-  }
-})
-
-const emit = defineEmits(['logout', 'auth-expired'])
-
-// 录题页本身只负责拼装工作区状态与展示组件，具体业务规则都下沉到 composable。
+const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const {
   MAX_CHOICE_OPTIONS,
   form,
@@ -28,6 +17,10 @@ const {
   errorText,
   successText,
   copySuccess,
+  generatingRubric,
+  gradingRubricDebug,
+  gradingRubricReviewWarnings,
+  gradingRubricWarnings,
   previewQuestion,
   previewDirty,
   readinessChecklist,
@@ -37,7 +30,6 @@ const {
   targetPath,
   savedPath,
   sourceSummary,
-  renderMarkdown,
   pointIds,
   pointSuggestions,
   availableAnswerKeys,
@@ -62,30 +54,22 @@ const {
   syncLoaderWithCurrentForm,
   loadExisting,
   runAction,
+  generateGradingRubric,
+  publishGradingRubricDraft,
   copyMarkdown,
   resetForm,
   addOption,
   removeOption,
   togglePoint
-} = useAdminAuthoringWorkspace(props, emit)
+} = useAdminAuthoringStore()
+
+onMounted(async () => {
+  await ensureMarkdownRuntime()
+})
 </script>
 
 <template>
   <div class="page">
-    <header class="panel topbar">
-      <div>
-        <h1 class="brand">
-          <span class="decor">&lt;</span><span class="brand-number">408</span><span>录题工作台</span><span class="decor">/&gt;</span><span class="caret"></span>
-        </h1>
-        <p class="muted">从题目内容到发布结果，都可以在这里完成。</p>
-      </div>
-      <div class="pill-row">
-        <span class="pill">工作区 录题</span>
-        <span class="pill">当前角色 {{ props.adminUser?.role || 'admin' }}</span>
-        <button type="button" class="ghost-btn logout-btn" @click="emit('logout')">退出管理台</button>
-      </div>
-    </header>
-
     <section class="panel hero">
       <div>
         <p class="kicker">Authoring Flow</p>
@@ -151,6 +135,8 @@ const {
 
         <AuthoringEditorPanel
           v-model:sub-question-text="subQuestionText"
+          v-model:grading-rubric="form.gradingRubric"
+          v-model:grading-rubric-draft="form.gradingRubricDraft"
           :form="form"
           :options="options"
           :point-suggestions="pointSuggestions"
@@ -160,8 +146,12 @@ const {
           :max-choice-options="MAX_CHOICE_OPTIONS"
           :uploading-image="uploadingImage"
           :loading-action="loadingAction"
+          :generating-rubric="generatingRubric"
           :error-text="errorText"
           :success-text="successText"
+          :grading-rubric-warnings="gradingRubricWarnings"
+          :grading-rubric-debug="gradingRubricDebug"
+          :grading-rubric-review-warnings="gradingRubricReviewWarnings"
           :toggle-point="togglePoint"
           :ensure-answer-still-valid="ensureAnswerStillValid"
           :add-option="addOption"
@@ -176,6 +166,8 @@ const {
           :set-stem-image-input-ref="setStemImageInputRef"
           :set-stem-textarea-ref="setStemTextareaRef"
           :set-analysis-textarea-ref="setAnalysisTextareaRef"
+          :generate-grading-rubric="generateGradingRubric"
+          :publish-grading-rubric-draft="publishGradingRubricDraft"
           :run-action="runAction"
         />
       </div>
@@ -202,8 +194,7 @@ const {
 
 <style scoped>
 :global(body){background:radial-gradient(circle at top left,rgba(59,130,246,.12),transparent 22%),radial-gradient(circle at top right,rgba(16,185,129,.12),transparent 22%),linear-gradient(180deg,#f8fbff 0%,#eef4fb 100%)}
-.page{width:min(1720px,100%);min-height:100vh;margin:0 auto;padding:24px;color:#1e293b}.panel{border:1px solid rgba(148,163,184,.2);border-radius:24px;background:rgba(255,255,255,.88);box-shadow:0 20px 48px rgba(15,23,42,.08);backdrop-filter:blur(12px)}.topbar,.hero,.card{padding:22px}.topbar,.hero{margin-bottom:18px}.topbar,.row,.between{display:flex;gap:12px}.topbar,.between{justify-content:space-between;align-items:flex-start}.row{align-items:center}.wrap{flex-wrap:wrap}.brand{margin:0;display:inline-flex;align-items:baseline;gap:.16rem;font-family:'Fira Code','Courier New',Consolas,Monaco,monospace;font-weight:600}.brand-number{color:#2563eb;font-weight:800}.decor{color:#cbd5e1}.caret{width:.65em;height:2px;margin-left:.08rem;background:#2563eb;border-radius:2px;animation:blink 1.15s steps(1,end) infinite}
-.pill-row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}.pill{display:inline-flex;align-items:center;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:800;background:#eff6ff;color:#1d4ed8}.muted{color:#64748b}.small{font-size:13px}.logout-btn{padding-inline:14px}
+.page{width:min(1720px,100%);margin:0 auto;color:#1e293b}.panel{border:1px solid rgba(148,163,184,.2);border-radius:24px;background:rgba(255,255,255,.88);box-shadow:0 20px 48px rgba(15,23,42,.08);backdrop-filter:blur(12px)}.hero,.card{padding:22px}.hero{margin-bottom:18px}.row,.between{display:flex;gap:12px}.between{justify-content:space-between;align-items:flex-start}.row{align-items:center}.wrap{flex-wrap:wrap}.muted{color:#64748b}.small{font-size:13px}
 .hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:18px}.metric-grid,.fact-grid{display:grid;gap:12px}.metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.metric,.fact{border:1px solid #e5edf7;border-radius:18px;background:#fcfdff;padding:16px}.metric span,.fact span,label span{font-size:12px;font-weight:700;color:#64748b}.metric strong,.fact strong{display:block;margin-top:6px;color:#0f172a;line-height:1.6}.kicker{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb}
 .workspace,.utility-grid,.grid2{display:grid;gap:18px}.workspace{grid-template-columns:minmax(0,1.1fr) minmax(360px,.9fr)}.left-column{display:grid;gap:18px}.utility-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
 label{display:grid;gap:8px}input{width:100%;border:1px solid #dbe3ee;border-radius:16px;background:#fff;color:#0f172a;font:inherit;padding:12px 14px;transition:border-color .2s ease,box-shadow .2s ease}input:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 4px rgba(96,165,250,.15)}

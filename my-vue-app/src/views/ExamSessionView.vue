@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ExamShell from '../components/exam/ExamShell.vue'
 import { useMockExamSessionStore } from '../stores/useMockExamSessionStore'
 
@@ -11,6 +11,7 @@ const props = defineProps({
   }
 })
 
+const route = useRoute()
 const router = useRouter()
 
 const sessionIdRef = computed(() => props.sessionId)
@@ -47,13 +48,32 @@ async function handleSubmit() {
   await submit()
 }
 
+function resolveContextYear() {
+  const sessionYear = Number(session.value?.year || 0)
+  if (sessionYear > 0) return sessionYear
+  const routeYear = Number(route.query.year || 0)
+  return Number.isFinite(routeYear) && routeYear > 0 ? routeYear : 0
+}
+
+function handleBack() {
+  const year = resolveContextYear()
+  router.push({
+    path: '/mock-exam',
+    query: year > 0 ? { year: String(year) } : {}
+  })
+}
+
 watch(
   () => session.value?.status,
   (status) => {
     // 考试是否已过期或已交卷以后端状态为准，一旦状态变化，
     // 当前路由就自动切到结果页。
     if (!status || status === 'in_progress' || !session.value?.id) return
-    router.push(`/mock-exam/result/${session.value.id}`)
+    const year = resolveContextYear()
+    router.push({
+      path: `/mock-exam/result/${session.value.id}`,
+      query: year > 0 ? { year: String(year) } : {}
+    })
   }
 )
 
@@ -79,7 +99,7 @@ watch(
       <strong>考试加载失败</strong>
       <p>{{ errorText }}</p>
       <div class="state-actions">
-        <button type="button" class="secondary-btn" @click="router.push('/mock-exam')">返回首页</button>
+        <button type="button" class="secondary-btn" @click="handleBack">返回首页</button>
         <button type="button" class="primary-btn" @click="loadSession(sessionId)">重新加载</button>
       </div>
     </div>
@@ -99,7 +119,7 @@ watch(
       :save-error-text="saveErrorText"
       :submitting="submitting"
       :auto-submitting="autoSubmitting"
-      @back="router.push('/mock-exam')"
+      @back="handleBack"
       @select-question="selectQuestion"
       @select-option="selectChoice"
       @update-subjective-answer="updateSubjectiveAnswer"

@@ -1,0 +1,466 @@
+from __future__ import annotations
+
+import json
+import re
+import threading
+from collections.abc import Iterable
+from typing import Any
+
+import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
+from app.services.exam_serializers import now_utc
+from app.services.exam_streams import publish_exam_session_event
+from app.services.question_authoring import parse_grading_rubric
+
+SUBJECTIVE_GRADING_STATUSES = {"not_applicable", "pending", "processing", "graded", "failed"}
+_running_session_ids: set[int] = set()
+_running_session_lock = threading.Lock()
+
+
+def extract_json_object(text: str) -> dict[str, Any]:
+    payload = str(text or "").strip()
+    if not payload:
+        raise ValueError("模型没有返回内容。")
+    try:
+        return json.loads(payload)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", payload, flags=re.S)
+        if not match:
+            raise ValueError("模型返回内容不是合法 JSON。") from None
+        return json.loads(match.group(0))
+
+
+def fnum(raw_value: Any, fallback: float = 0.0) -> float:
+    try:
+        return float(raw_value)
+    except (TypeError, ValueError):
+        return float(fallback)
+
+
+def clip_text(raw_value: Any, *, max_length: int = 800) -> str:
+    text = str(raw_value or "").strip()
+    return text[:max_length]
+
+
+def grading_system_prompt() -> str:
+    return (
+        "你是一名严谨的 408 考研主观题阅卷专家。"
+        "你的任务是依据正式评分依据 gradingRubric 对考生作答进行判分。"
+        "你必须严格遵守评分依据中的 result / reasoning / scoringPoints / requires / blocking / partialPolicy。"
+        "不能自行修改标准答案，不能凭自己的解题结果改判。"
+        "如果评分依据中存在依赖关系，必须先检查前置项是否命中。"
+        "证据必须来自学生原文，不得编造。"
+        "输出必须且只能是一个合法 JSON 对象，不要输出 Markdown。"
+    )
+
+
+def grading_user_prompt(
+    *,
+    question: Question,
+    grading_rubric: dict[str, Any],
+    answer_text: str,
+) -> str:
+    schema = {
+        "totalScore": 0,
+        "overallFeedback": "总评",
+        "strengths": ["优点"],
+        "missingPoints": ["缺失点"],
+        "subQuestionResults": [
+            {
+                "label": "(1)",
+                "prompt": "评分小项说明",
+                "questionType": "reasoning",
+                "awardedScore": 0,
+                "summary": "这一评分小项的判分总结",
+                "sourceQuestionLabels": ["(1)"],
+                "sourceQuestionIndexes": [1],
+                "requires": [],
+                "blocking": False,
+                "partialPolicy": "allow_partial",
+                "evidenceQuote": "学生原文片段",
+                "missingPoints": ["缺失点"],
+                "resultEvaluation": {
+                    "matched": False,
+                    "matchedAnswer": "",
+                    "reason": "结果型小项的说明"
+                },
+                "scoringPointResults": [
+                    {
+                        "title": "采分点",
+                        "awardedScore": 0,
+                        "reason": "给分理由",
+                        "evidenceQuote": "学生原文片段",
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial"
+                    }
+                ]
+            }
+        ]
+    }
+    reference_answer = str(question.answer or "").strip()
+    return (
+        "请根据正式评分依据为这道主观题判分。\n"
+        f"题目标题：{json.dumps(question.title, ensure_ascii=False)}\n"
+        f"题干：{json.dumps(question.stem, ensure_ascii=False)}\n"
+        f"题目展示小问：{json.dumps(question.sub_questions or [], ensure_ascii=False)}\n"
+        f"参考答案：{json.dumps(reference_answer, ensure_ascii=False)}\n"
+        f"解析：{json.dumps(question.analysis or '', ensure_ascii=False)}\n"
+        f"正式评分依据：{json.dumps(grading_rubric, ensure_ascii=False)}\n"
+        f"学生作答：{json.dumps(answer_text, ensure_ascii=False)}\n"
+        "要求："
+        "1. 只依据正式评分依据 gradingRubric 判分。"
+        "2. sourceQuestionLabels/sourceQuestionIndexes 仅用于说明评分小项来源，不要求与展示小问一一等长。"
+        "3. result 小项若未命中标准结果，不要因理由看起来合理而额外给分，除非正式评分依据中另有可得分的 reasoning 小项。"
+        "4. reasoning 小项必须按 scoringPointResults 逐点给分。"
+        "5. 若某评分小项或采分点存在 requires 且 blocking=true，而前置项未命中，则当前项不得分。"
+        "6. totalScore 不得超过正式评分依据 totalScore，单个评分小项 awardedScore 不得超过该项 maxScore。"
+        "7. evidenceQuote 必须直接引用学生原文；没有证据时返回空字符串。"
+        "8. 只返回合法 JSON。\n"
+        f"JSON 结构参考：{json.dumps(schema, ensure_ascii=False)}"
+    )
+
+
+def call_subjective_grading_model(*, question: Question, grading_rubric: dict[str, Any], answer_text: str) -> dict[str, Any]:
+    if not settings.subjective_grading_api_key:
+        raise RuntimeError("后端尚未配置 SUBJECTIVE_GRADING_API_KEY。")
+
+    payload = {
+        "model": settings.subjective_grading_model,
+        "temperature": 0.1,
+        "messages": [
+            {"role": "system", "content": grading_system_prompt()},
+            {
+                "role": "user",
+                "content": grading_user_prompt(question=question, grading_rubric=grading_rubric, answer_text=answer_text),
+            },
+        ],
+    }
+    headers = {
+        "Authorization": f"Bearer {settings.subjective_grading_api_key}",
+        "Content-Type": "application/json",
+    }
+    with httpx.Client(timeout=settings.subjective_grading_timeout_seconds) as client:
+        response = client.post(
+            f"{settings.subjective_grading_base_url.rstrip('/')}/chat/completions",
+            headers=headers,
+            json=payload,
+        )
+
+    response_payload = response.json() if response.content else {}
+    if response.status_code >= 400:
+        detail = response_payload.get("error", {}).get("message") or response_payload.get("detail") or "主观题判分失败"
+        raise RuntimeError(str(detail))
+
+    raw_text = ""
+    choices = response_payload.get("choices") if isinstance(response_payload, dict) else None
+    if isinstance(choices, list) and choices:
+        raw_text = str(((choices[0] or {}).get("message") or {}).get("content") or "")
+    parsed = extract_json_object(raw_text)
+    return {
+        "parsedJson": parsed,
+        "rawResponseText": raw_text,
+        "model": settings.subjective_grading_model,
+        "baseUrl": settings.subjective_grading_base_url,
+        "requestId": response.headers.get("x-request-id", ""),
+    }
+
+
+def _index_rubric_items_by_label(grading_rubric: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    items = grading_rubric.get("subQuestions") if isinstance(grading_rubric.get("subQuestions"), list) else []
+    return {
+        str(item.get("label") or "").strip(): item
+        for item in items
+        if isinstance(item, dict) and str(item.get("label") or "").strip()
+    }
+
+
+def coerce_grading_output(parsed: dict[str, Any], grading_rubric: dict[str, Any]) -> dict[str, Any]:
+    rubric_items = grading_rubric.get("subQuestions") if isinstance(grading_rubric, dict) else []
+    rubric_total = fnum(grading_rubric.get("totalScore"), 0.0)
+    rubric_by_label = _index_rubric_items_by_label(grading_rubric)
+    raw_results = parsed.get("subQuestionResults") if isinstance(parsed.get("subQuestionResults"), list) else []
+
+    normalized_results: list[dict[str, Any]] = []
+    for item in raw_results:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or "").strip()
+        rubric_item = rubric_by_label.get(label)
+        if not rubric_item:
+            continue
+        max_score = fnum(rubric_item.get("maxScore"), 0.0)
+        question_type = str(rubric_item.get("questionType") or "reasoning").strip()
+        awarded_score = max(0.0, min(fnum(item.get("awardedScore"), 0.0), max_score))
+
+        scoring_point_results: list[dict[str, Any]] = []
+        raw_point_results = item.get("scoringPointResults") if isinstance(item.get("scoringPointResults"), list) else []
+        rubric_points = rubric_item.get("scoringPoints") if isinstance(rubric_item.get("scoringPoints"), list) else []
+        rubric_point_by_title = {
+            str(point.get("title") or "").strip(): point for point in rubric_points if isinstance(point, dict)
+        }
+        for point_result in raw_point_results:
+            if not isinstance(point_result, dict):
+                continue
+            point_title = str(point_result.get("title") or "").strip()
+            rubric_point = rubric_point_by_title.get(point_title)
+            point_max = fnum(rubric_point.get("maxScore"), 0.0) if rubric_point else 0.0
+            scoring_point_results.append(
+                {
+                    "title": point_title,
+                    "awardedScore": max(0.0, min(fnum(point_result.get("awardedScore"), 0.0), point_max)),
+                    "reason": clip_text(point_result.get("reason"), max_length=500),
+                    "evidenceQuote": clip_text(point_result.get("evidenceQuote"), max_length=240),
+                    "requires": list(point_result.get("requires") or []),
+                    "blocking": bool(point_result.get("blocking")),
+                    "partialPolicy": str(point_result.get("partialPolicy") or "allow_partial"),
+                }
+            )
+
+        result_evaluation = item.get("resultEvaluation") if isinstance(item.get("resultEvaluation"), dict) else {}
+        normalized_results.append(
+            {
+                "label": label,
+                "prompt": str(item.get("prompt") or rubric_item.get("prompt") or "").strip(),
+                "questionType": question_type,
+                "awardedScore": awarded_score,
+                "summary": clip_text(item.get("summary"), max_length=500),
+                "sourceQuestionLabels": list(rubric_item.get("sourceQuestionLabels") or []),
+                "sourceQuestionIndexes": list(rubric_item.get("sourceQuestionIndexes") or []),
+                "requires": list(rubric_item.get("requires") or []),
+                "blocking": bool(rubric_item.get("blocking")),
+                "partialPolicy": str(rubric_item.get("partialPolicy") or "allow_partial"),
+                "evidenceQuote": clip_text(item.get("evidenceQuote"), max_length=240),
+                "missingPoints": [clip_text(point, max_length=160) for point in (item.get("missingPoints") or []) if str(point or "").strip()],
+                "resultEvaluation": {
+                    "matched": bool(result_evaluation.get("matched")),
+                    "matchedAnswer": clip_text(result_evaluation.get("matchedAnswer"), max_length=160),
+                    "reason": clip_text(result_evaluation.get("reason"), max_length=400),
+                },
+                "scoringPointResults": scoring_point_results,
+            }
+        )
+
+    if not normalized_results and rubric_items:
+        for rubric_item in rubric_items:
+            if not isinstance(rubric_item, dict):
+                continue
+            normalized_results.append(
+                {
+                    "label": str(rubric_item.get("label") or "").strip(),
+                    "prompt": str(rubric_item.get("prompt") or "").strip(),
+                    "questionType": str(rubric_item.get("questionType") or "reasoning").strip(),
+                    "awardedScore": 0.0,
+                    "summary": "",
+                    "sourceQuestionLabels": list(rubric_item.get("sourceQuestionLabels") or []),
+                    "sourceQuestionIndexes": list(rubric_item.get("sourceQuestionIndexes") or []),
+                    "requires": list(rubric_item.get("requires") or []),
+                    "blocking": bool(rubric_item.get("blocking")),
+                    "partialPolicy": str(rubric_item.get("partialPolicy") or "allow_partial"),
+                    "evidenceQuote": "",
+                    "missingPoints": [],
+                    "resultEvaluation": {"matched": False, "matchedAnswer": "", "reason": ""},
+                    "scoringPointResults": [],
+                }
+            )
+
+    computed_total = round(sum(fnum(item.get("awardedScore"), 0.0) for item in normalized_results), 2)
+    total_score = max(0.0, min(fnum(parsed.get("totalScore"), computed_total), rubric_total or computed_total))
+    if not rubric_total:
+        total_score = computed_total
+    else:
+        total_score = min(total_score, computed_total if computed_total > 0 else rubric_total)
+
+    return {
+        "totalScore": round(total_score, 2),
+        "overallFeedback": clip_text(parsed.get("overallFeedback"), max_length=800),
+        "strengths": [clip_text(item, max_length=160) for item in (parsed.get("strengths") or []) if str(item or "").strip()],
+        "missingPoints": [clip_text(item, max_length=160) for item in (parsed.get("missingPoints") or []) if str(item or "").strip()],
+        "subQuestionResults": normalized_results,
+    }
+
+
+def build_empty_subjective_grading_result(*, question: Question, reason: str) -> dict[str, Any]:
+    grading_rubric = parse_grading_rubric(question.grading_rubric or {}, default_status="published")
+    rubric_items = grading_rubric.get("subQuestions") if isinstance(grading_rubric.get("subQuestions"), list) else []
+    return {
+        "totalScore": 0.0,
+        "overallFeedback": reason,
+        "strengths": [],
+        "missingPoints": [],
+        "subQuestionResults": [
+            {
+                "label": str(item.get("label") or "").strip(),
+                "prompt": str(item.get("prompt") or "").strip(),
+                "questionType": str(item.get("questionType") or "reasoning").strip(),
+                "awardedScore": 0.0,
+                "summary": "",
+                "sourceQuestionLabels": list(item.get("sourceQuestionLabels") or []),
+                "sourceQuestionIndexes": list(item.get("sourceQuestionIndexes") or []),
+                "requires": list(item.get("requires") or []),
+                "blocking": bool(item.get("blocking")),
+                "partialPolicy": str(item.get("partialPolicy") or "allow_partial"),
+                "evidenceQuote": "",
+                "missingPoints": [],
+                "resultEvaluation": {"matched": False, "matchedAnswer": "", "reason": ""},
+                "scoringPointResults": [],
+            }
+            for item in rubric_items
+            if isinstance(item, dict)
+        ],
+    }
+
+
+def mark_answer_as_subjective_pending(answer: ExamSessionAnswer) -> None:
+    answer.subjective_grading_status = "pending"
+    answer.subjective_grading_summary = ""
+    answer.subjective_grading_result = {}
+    answer.subjective_graded_at = None
+    answer.subjective_grading_error = ""
+
+
+def _ensure_subjective_answer_row(
+    db: Session,
+    *,
+    session_id: int,
+    question_uid: str,
+    default_marked: bool = False,
+) -> ExamSessionAnswer:
+    answer = db.scalar(
+        select(ExamSessionAnswer).where(
+            ExamSessionAnswer.session_id == session_id,
+            ExamSessionAnswer.question_uid == question_uid,
+        )
+    )
+    if answer:
+        return answer
+    answer = ExamSessionAnswer(
+        session_id=session_id,
+        question_uid=question_uid,
+        is_marked=default_marked,
+    )
+    db.add(answer)
+    db.flush()
+    return answer
+
+
+def prepare_subjective_grading_for_session(db: Session, session: ExamSession, items: Iterable[ExamSessionItem], questions: dict[str, Question]) -> None:
+    for item in items:
+        question = questions.get(item.question_uid)
+        if not question or question.type != "subjective":
+            continue
+        answer = _ensure_subjective_answer_row(db, session_id=session.id, question_uid=item.question_uid)
+        mark_answer_as_subjective_pending(answer)
+        db.add(answer)
+    db.commit()
+
+
+def _grade_single_subjective_answer(
+    db: Session,
+    *,
+    answer: ExamSessionAnswer,
+    question: Question,
+    item: ExamSessionItem,
+) -> None:
+    grading_rubric = parse_grading_rubric(question.grading_rubric or {}, default_status="published")
+    rubric_items = grading_rubric.get("subQuestions") if isinstance(grading_rubric.get("subQuestions"), list) else []
+    if not rubric_items:
+        answer.subjective_grading_status = "failed"
+        answer.subjective_grading_summary = "该主观题尚未配置正式评分依据，暂不能自动判分。"
+        answer.subjective_grading_result = {}
+        answer.subjective_graded_at = now_utc()
+        answer.subjective_grading_error = "missing_grading_rubric"
+        answer.score_awarded = 0
+        db.add(answer)
+        return
+
+    answer_text = str(answer.subjective_answer or "").strip()
+    if not answer_text:
+        empty_result = build_empty_subjective_grading_result(question=question, reason="未作答，主观题记 0 分。")
+        answer.subjective_grading_status = "graded"
+        answer.subjective_grading_summary = empty_result["overallFeedback"]
+        answer.subjective_grading_result = empty_result
+        answer.subjective_graded_at = now_utc()
+        answer.subjective_grading_error = ""
+        answer.score_awarded = 0
+        db.add(answer)
+        return
+
+    answer.subjective_grading_status = "processing"
+    answer.subjective_grading_error = ""
+    db.add(answer)
+    db.commit()
+    db.refresh(answer)
+    publish_exam_session_event(db, answer.session_id, event="session_updated")
+
+    try:
+        model_result = call_subjective_grading_model(question=question, grading_rubric=grading_rubric, answer_text=answer_text)
+        coerced = coerce_grading_output(model_result["parsedJson"], grading_rubric)
+        answer.subjective_grading_status = "graded"
+        answer.subjective_grading_summary = coerced.get("overallFeedback") or "主观题已完成自动判分。"
+        answer.subjective_grading_result = {
+            **coerced,
+            "debug": {
+                "model": model_result.get("model"),
+                "baseUrl": model_result.get("baseUrl"),
+                "requestId": model_result.get("requestId"),
+            },
+        }
+        answer.subjective_graded_at = now_utc()
+        answer.subjective_grading_error = ""
+        answer.score_awarded = int(round(min(fnum(coerced.get("totalScore"), 0.0), float(item.score or 0))))
+        db.add(answer)
+    except Exception as exc:  # noqa: BLE001
+        answer.subjective_grading_status = "failed"
+        answer.subjective_grading_summary = "主观题自动判分失败，请稍后重试。"
+        answer.subjective_grading_result = {}
+        answer.subjective_graded_at = now_utc()
+        answer.subjective_grading_error = clip_text(str(exc), max_length=800)
+        answer.score_awarded = 0
+        db.add(answer)
+
+
+def run_subjective_grading_for_session(session_id: int) -> None:
+    try:
+        with SessionLocal() as db:
+            session = db.scalar(select(ExamSession).where(ExamSession.id == session_id))
+            if not session or session.status not in {"submitted", "expired"}:
+                return
+
+            items = db.scalars(
+                select(ExamSessionItem).where(ExamSessionItem.session_id == session.id).order_by(ExamSessionItem.order_no.asc())
+            ).all()
+            question_map = {
+                question.question_uid: question
+                for question in db.scalars(
+                    select(Question).where(Question.question_uid.in_([item.question_uid for item in items]))
+                ).all()
+            }
+
+            for item in items:
+                question = question_map.get(item.question_uid)
+                if not question or question.type != "subjective":
+                    continue
+                answer = _ensure_subjective_answer_row(db, session_id=session.id, question_uid=item.question_uid)
+                _grade_single_subjective_answer(db, answer=answer, question=question, item=item)
+                db.commit()
+                publish_exam_session_event(db, session.id, event="session_updated")
+    finally:
+        with _running_session_lock:
+            _running_session_ids.discard(session_id)
+
+
+def queue_subjective_grading_for_session(session_id: int) -> bool:
+    with _running_session_lock:
+        if session_id in _running_session_ids:
+            return False
+        _running_session_ids.add(session_id)
+
+    worker = threading.Thread(target=run_subjective_grading_for_session, args=(session_id,), daemon=True)
+    worker.start()
+    return True

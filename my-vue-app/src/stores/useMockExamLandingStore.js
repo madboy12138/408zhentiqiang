@@ -13,6 +13,7 @@ export function useMockExamLandingStore() {
   const examStatsStore = useExamStatsStore()
   const currentSessionLoading = ref(false)
   const historyLoading = ref(false)
+  const historyHydratedOnce = ref(false)
   const currentSessionErrorText = ref('')
   const historyErrorText = ref('')
   const actionErrorText = ref('')
@@ -26,6 +27,7 @@ export function useMockExamLandingStore() {
   function resetLandingState() {
     currentSession.value = null
     historyItems.value = []
+    historyHydratedOnce.value = false
     currentSessionErrorText.value = ''
     historyErrorText.value = ''
     actionErrorText.value = ''
@@ -54,6 +56,7 @@ export function useMockExamLandingStore() {
     } catch (error) {
       historyErrorText.value = error?.message || '获取考试记录失败，请稍后重试'
     } finally {
+      historyHydratedOnce.value = true
       historyLoading.value = false
     }
   }
@@ -105,6 +108,7 @@ export function useMockExamLandingStore() {
   return {
     currentSessionLoading,
     historyLoading,
+    historyHydratedOnce,
     statsLoading,
     currentSessionErrorText,
     historyErrorText,

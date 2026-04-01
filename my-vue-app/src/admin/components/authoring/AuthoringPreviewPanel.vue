@@ -129,6 +129,36 @@ const props = defineProps({
           <h4>小问列表</h4>
           <ul class="sub-list"><li v-for="item in props.previewQuestion.subQuestions" :key="item.id">{{ item.stem }}</li></ul>
         </section>
+        <section
+          v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubric?.subQuestions?.length"
+          class="preview-section"
+        >
+          <h4>正式评分依据摘要</h4>
+          <p class="muted small">
+            总分 {{ props.previewQuestion.gradingRubric.totalScore }} ·
+            {{ props.previewQuestion.gradingRubric.subQuestions.length }} 个评分小问
+          </p>
+          <ul class="sub-list">
+            <li v-for="item in props.previewQuestion.gradingRubric.subQuestions" :key="`${item.label}-${item.prompt}`">
+              {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+            </li>
+          </ul>
+        </section>
+        <section
+          v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubricDraft?.subQuestions?.length"
+          class="preview-section"
+        >
+          <h4>评分依据草稿摘要</h4>
+          <p class="muted small">
+            总分 {{ props.previewQuestion.gradingRubricDraft.totalScore }} ·
+            {{ props.previewQuestion.gradingRubricDraft.subQuestions.length }} 个评分小项
+          </p>
+          <ul class="sub-list">
+            <li v-for="item in props.previewQuestion.gradingRubricDraft.subQuestions" :key="`${item.label}-${item.prompt}-draft`">
+              {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+            </li>
+          </ul>
+        </section>
         <section class="preview-section">
           <h4>解析</h4>
           <div class="markdown-content" v-html="props.renderMarkdown(props.previewQuestion.analysis)"></div>

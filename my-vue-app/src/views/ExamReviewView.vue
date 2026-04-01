@@ -1,24 +1,9 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useExamReviewWrongBook } from '../composables/useExamReviewWrongBook'
-import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
+import { useExamReviewPage } from '../composables/pages/useExamReviewPage'
 import {
-  buildReviewViewModel,
-  getQuestionReviewComponent,
-  getQuestionTypeLabel
-} from '../question-types/registry'
-import { useExamReviewStore } from '../stores/useExamReviewStore'
-import { useWrongBookStore } from '../stores/useWrongBookStore'
-import ChoiceReviewPanel from '../components/review/ChoiceReviewPanel.vue'
-import SubjectiveReviewPanel from '../components/review/SubjectiveReviewPanel.vue'
-import {
-  optionState as resolveOptionState,
-  optionStateIcon as resolveOptionStateIcon,
   reviewResultLabel,
   reviewResultTone,
-  reviewSecondaryLine,
-  shouldUseCompactOptionLayout
+  reviewSecondaryLine
 } from '../utils/examReviewPresentation'
 
 const props = defineProps({
@@ -38,132 +23,43 @@ const props = defineProps({
 
 const emit = defineEmits(['back', 'wrong-book-updated'])
 
-const route = useRoute()
-const router = useRouter()
-const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
-const reviewStore = useExamReviewStore()
-const wrongBookStore = useWrongBookStore()
-const reviewComponentMap = {
-  ChoiceReviewPanel,
-  SubjectiveReviewPanel
-}
-
 const {
   actionErrorText,
-  clearActionError,
   isSavingWrongBook,
   isInWrongBook,
   wrongBookButtonLabel,
-  syncWrongBookState,
-  addSingleToWrongBook
-} = useExamReviewWrongBook({
-  wrongBookStore,
-  onUpdated(payload) {
-    emit('wrong-book-updated', payload)
-  }
-})
-
-const { loading, errorText, summary, reviewItems, selectedItem } = reviewStore
-
-const reviewScopeLabel = computed(() => {
-  if (props.scope === 'all') return '全卷解析'
-  if (props.scope === 'wrong_only') return '仅错题解析'
-  return '待复盘题'
-})
-
-const useCompactOptionsLayout = computed(() => shouldUseCompactOptionLayout(selectedItem.value))
-const selectedItemTypeLabel = computed(() => getQuestionTypeLabel(selectedItem.value?.type))
-const selectedItemReviewModel = computed(() => buildReviewViewModel(selectedItem.value || {}))
-const selectedItemReviewSections = computed(() => selectedItemReviewModel.value?.contentSections || [])
-const selectedItemReviewComponent = computed(() => {
-  return reviewComponentMap[getQuestionReviewComponent(selectedItem.value?.type)] || SubjectiveReviewPanel
-})
-const selectedItemReviewComponentProps = computed(() => {
-  if (!selectedItem.value) return {}
-
-  // 题型差异在这里被压平成组件 props，模板层不用再写一大段条件分支。
-  if (selectedItemReviewComponent.value === ChoiceReviewPanel) {
-    return {
-      item: selectedItem.value,
-      compact: useCompactOptionsLayout.value,
-      renderMarkdown,
-      optionState,
-      optionStateIcon
-    }
-  }
-
-  return {
-    sections: selectedItemReviewSections.value,
-    renderMarkdown
-  }
-})
-
-function optionState(optionKey) {
-  return resolveOptionState(selectedItem.value, optionKey)
-}
-
-function optionStateIcon(optionKey) {
-  return resolveOptionStateIcon(selectedItem.value, optionKey)
-}
-
-async function loadReviewWorkspace() {
-  clearActionError()
-  try {
-    await reviewStore.load({
-      sessionId: props.sessionId,
-      scope: props.scope,
-      onLoad: syncWrongBookState
-    })
-  } catch {
-    // Error state is already exposed through the review store.
-  }
-}
-
-function handleSelectItem(questionUid) {
-  reviewStore.selectItem(questionUid)
-  clearActionError()
-}
-
-function handleBack() {
-  // 从结果页进入复盘时返回结果页；直接进入复盘页时则回模考首页。
-  if (String(route.query.from || 'landing') === 'result') {
-    router.push(`/mock-exam/result/${props.sessionId}`)
-    return
-  }
-  router.push('/mock-exam')
-}
-
-onMounted(() => {
-  ensureMarkdownRuntime()
-})
-
-onBeforeUnmount(() => {
-  reviewStore.reset()
-  clearActionError()
-})
-
-watch(
-  () => [props.sessionId, props.scope],
-  () => {
-    loadReviewWorkspace()
-  },
-  { immediate: true }
-)
-
-watch(
-  () => selectedItem.value?.questionUid,
-  () => {
-    // 不同题目可能首次出现公式/表格，切题时补一次 markdown 运行时预热更稳妥。
-    ensureMarkdownRuntime()
-  }
-)
+  addSingleToWrongBook,
+  loading,
+  errorText,
+  summary,
+  reviewItems,
+  selectedItem,
+  selectedItemReviewModel,
+  reviewScopeLabel,
+  selectedItemTypeLabel,
+  selectedItemReviewComponent,
+  selectedItemReviewComponentProps,
+  renderMarkdown,
+  loadReviewWorkspace,
+  handleSelectItem,
+  handleBack,
+  footerBackText
+} = useExamReviewPage(props, emit)
 </script>
 
 <template>
   <section class="exam-review-view">
     <div class="review-toolbar">
       <div class="review-toolbar-main">
-        <button type="button" class="back-link" @click="handleBack">{{ backLabel }}</button>
+        <div class="review-toolbar-row">
+          <button type="button" class="page-back-btn" @click="handleBack">
+            <svg class="back-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M11.5 5.5L7 10l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>返回</span>
+          </button>
+          <h2>考试复盘</h2>
+        </div>
         <div class="review-toolbar-facts">
           <span>{{ reviewScopeLabel }}</span>
           <span>当前题量 {{ summary.totalReviewItems }}</span>
@@ -171,7 +67,7 @@ watch(
       </div>
     </div>
 
-    <div v-if="loading" class="review-state">正在加载本场考试复盘内容...</div>
+    <div v-if="loading && !reviewItems.length && !selectedItem" class="review-state">正在加载本场考试复盘内容...</div>
     <div v-else-if="errorText" class="review-state error">
       <strong>考试复盘加载失败</strong>
       <p>{{ errorText }}</p>
@@ -262,6 +158,10 @@ watch(
         <strong>这场考试暂时没有需要复盘的题目</strong>
         <p>这次状态不错，可以直接返回结果页查看成绩，或者继续下一场模拟。</p>
       </div>
+
+      <div class="review-exit-actions">
+        <button type="button" class="review-exit-btn" @click="handleBack">{{ footerBackText() }}</button>
+      </div>
     </template>
   </section>
 </template>
@@ -287,7 +187,7 @@ watch(
 }
 
 .review-toolbar {
-  padding: 0.72rem 0.9rem;
+  padding: 0.84rem 1.02rem 0.88rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -297,20 +197,55 @@ watch(
 }
 
 .review-toolbar-main {
-  display: flex;
-  align-items: center;
-  gap: 0.72rem;
+  display: grid;
+  gap: 0.48rem;
   min-width: 0;
 }
 
-.back-link {
+.review-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.62rem;
+  flex-wrap: wrap;
+}
+
+.page-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 10px;
   border: none;
   background: transparent;
-  color: #2563eb;
+  color: #64748b;
   cursor: pointer;
-  padding: 0;
-  font-size: 0.82rem;
-  font-weight: 700;
+  min-height: 2.125rem;
+  padding: 0.42rem 0.64rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.page-back-btn:hover {
+  background: rgba(226, 232, 240, 0.72);
+  color: #0f172a;
+}
+
+.back-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex-shrink: 0;
+}
+
+.review-toolbar-row h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: 1.22rem;
+  line-height: 1.2;
 }
 
 .review-toolbar-facts {
@@ -374,6 +309,35 @@ watch(
   margin: 0.3rem 0 0;
   line-height: 1.65;
   color: #475569;
+}
+
+.review-exit-actions {
+  margin-top: auto;
+  padding-top: 0.35rem;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.review-exit-btn {
+  border: 1px solid #2563eb;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 10px 20px rgba(37, 99, 235, 0.16);
+  min-height: 2.8rem;
+  padding: 0.84rem 1.7rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.review-exit-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 24px rgba(37, 99, 235, 0.2);
 }
 
 .retry-btn {
@@ -510,6 +474,19 @@ watch(
   background: #94a3b8;
 }
 
+.result-dot.subjective,
+.result-dot.subjective-graded {
+  background: #0284c7;
+}
+
+.result-dot.subjective-pending {
+  background: #f59e0b;
+}
+
+.result-dot.subjective-failed {
+  background: #dc2626;
+}
+
 .review-item-title-line strong {
   color: #374151;
   font-size: 0.875rem;
@@ -542,6 +519,19 @@ watch(
 
 .review-item-status.unanswered {
   color: #94a3b8;
+}
+
+.review-item-status.subjective,
+.review-item-status.subjective-graded {
+  color: #0369a1;
+}
+
+.review-item-status.subjective-pending {
+  color: #b45309;
+}
+
+.review-item-status.subjective-failed {
+  color: #b91c1c;
 }
 
 .review-item-subline {

@@ -269,6 +269,18 @@ def prepare_sqlite_schema(connection) -> None:
     )
     sqlite_ensure_column(
         connection,
+        "questions",
+        "grading_rubric",
+        "ALTER TABLE questions ADD COLUMN grading_rubric JSON NOT NULL DEFAULT '{}'",
+    )
+    sqlite_ensure_column(
+        connection,
+        "questions",
+        "grading_rubric_draft",
+        "ALTER TABLE questions ADD COLUMN grading_rubric_draft JSON NOT NULL DEFAULT '{}'",
+    )
+    sqlite_ensure_column(
+        connection,
         "user_question_tags",
         "question_uid",
         "ALTER TABLE user_question_tags ADD COLUMN question_uid VARCHAR(64) NOT NULL DEFAULT ''",
@@ -290,6 +302,42 @@ def prepare_sqlite_schema(connection) -> None:
         "comments",
         "question_uid",
         "ALTER TABLE comments ADD COLUMN question_uid VARCHAR(64) NOT NULL DEFAULT ''",
+    )
+    sqlite_ensure_column(
+        connection,
+        "exam_session_answers",
+        "subjective_grading_status",
+        "ALTER TABLE exam_session_answers ADD COLUMN subjective_grading_status VARCHAR(32) NOT NULL DEFAULT 'not_applicable'",
+    )
+    sqlite_ensure_column(
+        connection,
+        "exam_session_answers",
+        "subjective_grading_summary",
+        "ALTER TABLE exam_session_answers ADD COLUMN subjective_grading_summary TEXT NOT NULL DEFAULT ''",
+    )
+    sqlite_ensure_column(
+        connection,
+        "exam_session_answers",
+        "subjective_grading_result",
+        "ALTER TABLE exam_session_answers ADD COLUMN subjective_grading_result JSON NOT NULL DEFAULT '{}'",
+    )
+    sqlite_ensure_column(
+        connection,
+        "exam_session_answers",
+        "subjective_graded_at",
+        "ALTER TABLE exam_session_answers ADD COLUMN subjective_graded_at DATETIME NULL",
+    )
+    sqlite_ensure_column(
+        connection,
+        "exam_session_answers",
+        "subjective_grading_error",
+        "ALTER TABLE exam_session_answers ADD COLUMN subjective_grading_error TEXT NOT NULL DEFAULT ''",
+    )
+    sqlite_ensure_column(
+        connection,
+        "exam_sessions",
+        "reviewed_at",
+        "ALTER TABLE exam_sessions ADD COLUMN reviewed_at DATETIME NULL",
     )
 
     # 历史本地运行中，外键约束未完全生效时可能写入过孤儿数据，

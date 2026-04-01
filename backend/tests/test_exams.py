@@ -56,6 +56,25 @@ class ExamsApiTestCase(unittest.TestCase):
             db.add_all(
                 [
                     Question(
+                        question_uid="q_exam_2024_choice_1",
+                        year=2024,
+                        question_id=1,
+                        type="choice",
+                        subject="cn",
+                        title="2024 选择题 1",
+                        stem="2024 第一题题干",
+                        analysis="2024 第一题解析",
+                        point_ids=["CN-1-1"],
+                        options=[
+                            {"key": "A", "text": "选项 A"},
+                            {"key": "B", "text": "选项 B"},
+                            {"key": "C", "text": "选项 C"},
+                            {"key": "D", "text": "选项 D"},
+                        ],
+                        answer="A",
+                        sub_questions=[],
+                    ),
+                    Question(
                         question_uid="q_exam_choice_1",
                         year=2025,
                         question_id=1,
@@ -215,6 +234,14 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(len(result["subjectiveItems"]), 1)
         self.assertEqual(result["subjectiveItems"][0]["questionUid"], "q_exam_subjective_41")
 
+        history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
+        self.assertEqual(history_response.status_code, 200)
+        self.assertEqual(len(history_response.json()["items"]), 1)
+        self.assertGreaterEqual(history_response.json()["items"][0]["usedMinutes"], 0)
+        self.assertEqual(history_response.json()["items"][0]["subjectiveAnsweredCount"], 1)
+        self.assertEqual(history_response.json()["items"][0]["subjectiveTotalCount"], 1)
+        self.assertFalse(history_response.json()["items"][0]["hasReviewed"])
+
         review_all_response = self.client.get(
             f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=all",
             headers=headers,
@@ -230,12 +257,16 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(len(review_wrong_only_response.json()["items"]), 1)
         self.assertEqual(review_wrong_only_response.json()["items"][0]["questionUid"], "q_exam_choice_2")
 
-        history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
-        self.assertEqual(history_response.status_code, 200)
-        self.assertEqual(len(history_response.json()["items"]), 1)
-        self.assertGreaterEqual(history_response.json()["items"][0]["usedMinutes"], 0)
-        self.assertEqual(history_response.json()["items"][0]["subjectiveAnsweredCount"], 1)
-        self.assertEqual(history_response.json()["items"][0]["subjectiveTotalCount"], 1)
+        review_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=reviewable",
+            headers=headers,
+        )
+        self.assertEqual(review_response.status_code, 200)
+        self.assertTrue(review_response.json()["session"]["hasReviewed"])
+
+        refreshed_history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
+        self.assertEqual(refreshed_history_response.status_code, 200)
+        self.assertTrue(refreshed_history_response.json()["items"][0]["hasReviewed"])
 
     def test_latest_answer_overwrites_previous_save_before_submit(self) -> None:
         headers = self._register_and_get_auth_headers()
@@ -299,6 +330,101 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(len(history_items), 1)
         self.assertEqual(history_items[0]["id"], session_id)
         self.assertEqual(history_items[0]["status"], "expired")
+
+    def test_same_year_new_session_is_blocked_while_subjective_grading_is_pending(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        self.assertEqual(submit_response.status_code, 200)
+
+        blocked_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(blocked_response.status_code, 409)
+        self.assertIn("主观题仍在批改中", blocked_response.json()["detail"]["message"])
+
+    def test_same_year_new_session_is_blocked_until_review_finishes(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        self.assertEqual(submit_response.status_code, 200)
+
+        blocked_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(blocked_response.status_code, 409)
+        self.assertIn("请先完成复盘后再开始下一轮", blocked_response.json()["detail"]["message"])
+
+    def test_same_year_new_session_is_allowed_after_review(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        self.assertEqual(submit_response.status_code, 200)
+
+        review_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=reviewable",
+            headers=headers,
+        )
+        self.assertEqual(review_response.status_code, 200)
+        self.assertTrue(review_response.json()["session"]["hasReviewed"])
+
+        allowed_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(allowed_response.status_code, 200)
+        self.assertEqual(allowed_response.json()["session"]["year"], 2024)
+
+    def test_other_year_can_still_start_when_previous_year_is_pending_review(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        self.assertEqual(submit_response.status_code, 200)
+
+        other_year_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(other_year_response.status_code, 200)
+        self.assertEqual(other_year_response.json()["session"]["year"], 2025)
 
 
 if __name__ == "__main__":

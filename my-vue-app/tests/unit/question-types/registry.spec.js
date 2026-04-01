@@ -94,7 +94,6 @@ describe('question type registry', () => {
     })
     expect(reviewModel.answerSummaryValue).toBe('已作答')
     expect(reviewModel.contentSections.map((section) => section.key)).toEqual([
-      'sub-questions',
       'subjective-answer',
       'reference-answer'
     ])

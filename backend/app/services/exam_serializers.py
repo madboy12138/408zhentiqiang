@@ -38,6 +38,15 @@ def serialize_exam_session(
     used_minutes: int | None = None,
     subjective_answered_count: int | None = None,
     subjective_total_count: int | None = None,
+    subjective_awarded_score: int | None = None,
+    subjective_total_score: int | None = None,
+    subjective_graded_count: int | None = None,
+    subjective_failed_count: int | None = None,
+    subjective_pending_count: int | None = None,
+    subjective_processing_count: int | None = None,
+    final_total_score: int | None = None,
+    final_total_possible: int | None = None,
+    final_score_ready: bool | None = None,
 ) -> dict:
     # 若调用方没有显式传入 used_minutes，这里会按当前会话状态推导一个默认值，
     # 让列表页和详情页都能拿到可展示的耗时。
@@ -59,11 +68,22 @@ def serialize_exam_session(
         "startedAt": as_utc(session.started_at),
         "expiresAt": as_utc(session.expires_at),
         "submittedAt": as_utc(session.submitted_at),
+        "reviewedAt": as_utc(session.reviewed_at),
+        "hasReviewed": session.reviewed_at is not None,
         "objectiveScore": session.objective_score,
         "objectiveTotalScore": session.objective_total_score,
         "usedMinutes": int(resolved_used_minutes or 0),
         "subjectiveAnsweredCount": int(subjective_answered_count or 0),
         "subjectiveTotalCount": int(subjective_total_count or 0),
+        "subjectiveAwardedScore": int(subjective_awarded_score or 0),
+        "subjectiveTotalScore": int(subjective_total_score or 0),
+        "subjectiveGradedCount": int(subjective_graded_count or 0),
+        "subjectiveFailedCount": int(subjective_failed_count or 0),
+        "subjectivePendingCount": int(subjective_pending_count or 0),
+        "subjectiveProcessingCount": int(subjective_processing_count or 0),
+        "finalTotalScore": final_total_score,
+        "finalTotalPossible": final_total_possible,
+        "finalScoreReady": bool(final_score_ready),
     }
 
 
@@ -83,6 +103,7 @@ def serialize_question(question: Question) -> dict:
         "options": question.options,
         "answer": question.answer,
         "subQuestions": question.sub_questions,
+        "gradingRubric": question.grading_rubric or {},
     }
 
 
@@ -115,6 +136,11 @@ def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
         "savedAt": as_utc(answer.saved_at),
         "isCorrect": answer.is_correct,
         "scoreAwarded": answer.score_awarded,
+        "subjectiveGradingStatus": answer.subjective_grading_status,
+        "subjectiveGradingSummary": answer.subjective_grading_summary,
+        "subjectiveGradingResult": answer.subjective_grading_result or {},
+        "subjectiveGradedAt": as_utc(answer.subjective_graded_at),
+        "subjectiveGradingError": answer.subjective_grading_error,
     }
 
 
@@ -154,6 +180,13 @@ def serialize_exam_review_item(question: Question, answer: ExamSessionAnswer | N
         "correctAnswer": question.answer,
         "selectedOption": answer.selected_option if answer else "",
         "subjectiveAnswer": answer.subjective_answer if answer else "",
+        "scoreAwarded": answer.score_awarded if answer else 0,
+        "subjectiveGradingStatus": answer.subjective_grading_status if answer else "not_applicable",
+        "subjectiveGradingSummary": answer.subjective_grading_summary if answer else "",
+        "subjectiveGradingResult": answer.subjective_grading_result if answer else {},
+        "subjectiveGradedAt": as_utc(answer.subjective_graded_at) if answer else None,
+        "subjectiveGradingError": answer.subjective_grading_error if answer else "",
         "referenceAnswer": build_reference_answer(question),
         "subQuestions": question.sub_questions,
+        "gradingRubric": question.grading_rubric or {},
     }

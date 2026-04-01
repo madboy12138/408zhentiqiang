@@ -1,22 +1,10 @@
 <script setup>
-import { useAdminQuestionManager } from './composables/useAdminQuestionManager'
+import { onMounted } from 'vue'
+import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
+import SubjectiveGradingRubricPanel from './components/authoring/SubjectiveGradingRubricPanel.vue'
+import { useAdminQuestionsStore } from '../stores/admin/useAdminQuestionsStore'
 
-// 题库管理页面本身尽量保持轻量，核心状态与动作都放在 composable，
-// 这里主要把列表、编辑区和预览区组合成工作台。
-
-const props = defineProps({
-  accessToken: {
-    type: String,
-    default: ''
-  },
-  adminUser: {
-    type: Object,
-    default: () => null
-  }
-})
-
-const emit = defineEmits(['logout', 'auth-expired'])
-
+const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const {
   MAX_CHOICE_OPTIONS,
   filters,
@@ -34,6 +22,10 @@ const {
   preview,
   successText,
   errorText,
+  generatingRubric,
+  gradingRubricDebug,
+  gradingRubricReviewWarnings,
+  gradingRubricWarnings,
   uploadingImage,
   stemTextareaRef,
   analysisTextareaRef,
@@ -42,7 +34,6 @@ const {
   saving,
   previewing,
   items,
-  renderMarkdown,
   pointIds,
   pointSuggestions,
   choiceOptions,
@@ -59,6 +50,8 @@ const {
   loadDetail,
   runPreview,
   saveChanges,
+  generateGradingRubric,
+  publishGradingRubricDraft,
   togglePoint,
   addOption,
   removeOption,
@@ -67,29 +60,20 @@ const {
   handleOptionPaste,
   handleStemPaste,
   handleAnalysisPaste
-} = useAdminQuestionManager(props, emit)
+} = useAdminQuestionsStore()
+
+onMounted(async () => {
+  await ensureMarkdownRuntime()
+  await loadList()
+})
 </script>
 
 <template>
   <div class="page">
-    <header class="panel topbar">
-      <div>
-        <h1 class="brand">
-          <span class="decor">&lt;</span><span class="brand-number">408</span><span>题库管理台</span><span class="decor">/&gt;</span><span class="caret"></span>
-        </h1>
-        <p class="muted">在这里查找、编辑和调整题目编号，历史学习记录会自动跟随。</p>
-      </div>
-      <div class="pill-row">
-        <span class="pill">当前角色 {{ props.adminUser?.role || 'admin' }}</span>
-        <span class="pill">已选题目 {{ selectedQuestionLabel }}</span>
-        <button type="button" class="ghost-btn logout-btn" @click="emit('logout')">退出管理台</button>
-      </div>
-    </header>
-
     <section class="panel filters-card">
       <div>
         <p class="kicker">Question Library</p>
-        <h2>查找题目</h2>
+        <h1>题库管理台</h1>
       </div>
       <div class="filters-grid">
         <label>
@@ -302,10 +286,27 @@ const {
           <div class="row between">
             <div>
               <h3>主观题小问</h3>
-              <p class="muted small">每行一个小问，保存时会自动整理。</p>
+              <p class="muted small">默认由 AI 根据完整题干自动识别；这里保留为生成后的高级微调入口。</p>
             </div>
           </div>
-          <textarea v-model="subQuestionText" rows="6" placeholder="例如：\n写出 Need 矩阵\n判断系统是否安全"></textarea>
+          <details class="manual-subquestions">
+            <summary>高级编辑：手动微调题目小问</summary>
+            <textarea
+              v-model="subQuestionText"
+              rows="6"
+              placeholder="通常无需预先填写。AI 生成评分依据时会根据完整题干自动拆出全部小问；这里只用于生成后人工微调。"
+            ></textarea>
+          </details>
+          <SubjectiveGradingRubricPanel
+            v-model:grading-rubric="form.gradingRubric"
+            v-model:grading-rubric-draft="form.gradingRubricDraft"
+            :generating="generatingRubric"
+            :debug-data="gradingRubricDebug"
+            :warnings="gradingRubricWarnings"
+            :review-warnings="gradingRubricReviewWarnings"
+            :generate-rubric="generateGradingRubric"
+            :publish-draft="publishGradingRubricDraft"
+          />
         </section>
 
         <section class="preview-grid">
@@ -329,6 +330,36 @@ const {
               </div>
               <div v-else class="subjective-preview">
                 <div v-for="item in subQuestions" :key="item.id" class="subjective-line">{{ item.id }}. {{ item.stem }}</div>
+              </div>
+              <div v-if="!isChoice && (preview?.question?.gradingRubric?.subQuestions?.length || form.gradingRubric?.subQuestions?.length)" class="subjective-preview">
+                <div class="subjective-line">
+                  正式评分依据：总分
+                  {{ preview?.question?.gradingRubric?.totalScore ?? form.gradingRubric?.totalScore ?? 0 }}
+                  / 小问
+                  {{ preview?.question?.gradingRubric?.subQuestions?.length ?? form.gradingRubric?.subQuestions?.length ?? 0 }}
+                </div>
+                <div
+                  v-for="item in (preview?.question?.gradingRubric?.subQuestions?.length ? preview.question.gradingRubric.subQuestions : form.gradingRubric?.subQuestions || [])"
+                  :key="`${item.label}-${item.prompt}`"
+                  class="subjective-line"
+                >
+                  {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+                </div>
+              </div>
+              <div v-if="!isChoice && (preview?.question?.gradingRubricDraft?.subQuestions?.length || form.gradingRubricDraft?.subQuestions?.length)" class="subjective-preview">
+                <div class="subjective-line">
+                  评分依据草稿：总分
+                  {{ preview?.question?.gradingRubricDraft?.totalScore ?? form.gradingRubricDraft?.totalScore ?? 0 }}
+                  / 小项
+                  {{ preview?.question?.gradingRubricDraft?.subQuestions?.length ?? form.gradingRubricDraft?.subQuestions?.length ?? 0 }}
+                </div>
+                <div
+                  v-for="item in (preview?.question?.gradingRubricDraft?.subQuestions?.length ? preview.question.gradingRubricDraft.subQuestions : form.gradingRubricDraft?.subQuestions || [])"
+                  :key="`${item.label}-${item.prompt}-draft`"
+                  class="subjective-line"
+                >
+                  {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+                </div>
               </div>
               <div class="analysis-box" v-html="renderMarkdown(form.analysis || '请填写解析')"></div>
             </div>
@@ -753,6 +784,21 @@ textarea:focus {
   border-radius: 16px;
   background: #fff;
   padding: 12px;
+}
+
+.manual-subquestions {
+  display: grid;
+  gap: 10px;
+  border: 1px dashed #dbe3ee;
+  border-radius: 18px;
+  background: #fcfdff;
+  padding: 14px;
+}
+
+.manual-subquestions summary {
+  cursor: pointer;
+  font-weight: 800;
+  color: #334155;
 }
 
 .preview-grid {

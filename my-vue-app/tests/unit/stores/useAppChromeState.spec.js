@@ -1,5 +1,5 @@
 const routeState = vi.hoisted(() => ({
-  current: { name: 'practice', path: '/practice', fullPath: '/practice', meta: {} }
+  current: { name: 'practice', path: '/practice', fullPath: '/practice', query: {}, meta: {} }
 }))
 const routerPushMock = vi.hoisted(() => vi.fn())
 const routerReplaceMock = vi.hoisted(() => vi.fn())
@@ -49,7 +49,7 @@ async function loadModule() {
 describe('useAppChromeState', () => {
   beforeEach(async () => {
     await import('../../../src/composables/useAuth.js')
-    routeState.current = { name: 'practice', path: '/practice', fullPath: '/practice', meta: {} }
+    routeState.current = { name: 'practice', path: '/practice', fullPath: '/practice', query: {}, meta: {} }
     authStateRef.proxy.isLoggedIn = false
     authStateRef.proxy.avatarDialogOpen = false
     routerPushMock.mockReset()
@@ -67,6 +67,7 @@ describe('useAppChromeState', () => {
       name: 'wrong-book',
       path: '/wrong-book',
       fullPath: '/wrong-book',
+      query: {},
       meta: { requiresAuth: true }
     }
 
@@ -98,5 +99,42 @@ describe('useAppChromeState', () => {
     await Promise.resolve()
 
     expect(authRedirect.getPendingAuthRedirect()).toBe('')
+  })
+
+  it('preserves mock-exam year when returning to landing from a mock-exam sub route', async () => {
+    authStateRef.proxy.isLoggedIn = true
+    routeState.current = {
+      name: 'mock-exam-session',
+      path: '/mock-exam/session/12',
+      fullPath: '/mock-exam/session/12?year=2024',
+      query: { year: '2024' },
+      meta: { requiresAuth: true }
+    }
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+
+    await chrome.handleWorkspaceModeChange('mockExam')
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/mock-exam',
+      query: { year: '2024' }
+    })
+  })
+
+  it('does not inherit year from non mock-exam workspaces', async () => {
+    authStateRef.proxy.isLoggedIn = true
+    routeState.current = {
+      name: 'practice',
+      path: '/practice',
+      fullPath: '/practice?year=2025',
+      query: { year: '2025' },
+      meta: {}
+    }
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+
+    await chrome.handleWorkspaceModeChange('mockExam')
+    expect(routerPushMock).toHaveBeenCalledWith('/mock-exam')
   })
 })

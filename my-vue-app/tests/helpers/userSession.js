@@ -66,6 +66,33 @@ export async function getChoiceFixture(request) {
   return await getQuestionFixtureByType(request, 'choice')
 }
 
+export async function getNonDefaultChoiceFixture(request) {
+  const defaultFixture = await getChoiceFixture(request)
+  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
+  const years = Array.isArray(yearsPayload?.years)
+    ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0)
+    : []
+
+  for (const year of years) {
+    if (year === Number(defaultFixture.year || 0)) continue
+
+    const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
+    const items = Array.isArray(listPayload?.items) ? listPayload.items : []
+    const targetQuestion = items.find(
+      (item) => item?.type === 'choice' && Array.isArray(item?.options) && item.options.length >= 2
+    )
+
+    if (targetQuestion) {
+      return {
+        year,
+        question: targetQuestion
+      }
+    }
+  }
+
+  return defaultFixture
+}
+
 export async function getSubjectiveFixture(request) {
   return await getQuestionFixtureByType(request, 'subjective')
 }

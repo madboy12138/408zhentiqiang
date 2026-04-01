@@ -1,0 +1,200 @@
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useExamReviewWrongBook } from '../useExamReviewWrongBook'
+import { useMarkdownRuntime } from '../useMarkdownRuntime'
+import {
+  buildReviewViewModel,
+  getQuestionReviewComponent,
+  getQuestionTypeLabel
+} from '../../question-types/registry'
+import { useExamReviewStore } from '../../stores/useExamReviewStore'
+import { useWrongBookStore } from '../../stores/useWrongBookStore'
+import ChoiceReviewPanel from '../../components/review/ChoiceReviewPanel.vue'
+import SubjectiveReviewPanel from '../../components/review/SubjectiveReviewPanel.vue'
+import {
+  optionState as resolveOptionState,
+  optionStateIcon as resolveOptionStateIcon,
+  shouldUseCompactOptionLayout
+} from '../../utils/examReviewPresentation'
+
+export function useExamReviewPage(props, emit) {
+  const route = useRoute()
+  const router = useRouter()
+  const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
+  const reviewStore = useExamReviewStore()
+  const wrongBookStore = useWrongBookStore()
+  const reviewComponentMap = { ChoiceReviewPanel, SubjectiveReviewPanel }
+
+  const {
+    actionErrorText,
+    clearActionError,
+    isSavingWrongBook,
+    isInWrongBook,
+    wrongBookButtonLabel,
+    syncWrongBookState,
+    addSingleToWrongBook
+  } = useExamReviewWrongBook({
+    wrongBookStore,
+    onUpdated(payload) {
+      emit('wrong-book-updated', payload)
+    }
+  })
+
+  const { loading, errorText, summary, reviewItems, selectedItem } = reviewStore
+  const contextYear = computed(() => {
+    const sessionYear = Number(reviewStore.reviewPayload.value?.session?.year || 0)
+    if (sessionYear > 0) return sessionYear
+    const routeYear = Number(route.query.year || 0)
+    return Number.isFinite(routeYear) && routeYear > 0 ? routeYear : 0
+  })
+
+  const reviewScopeLabel = computed(() => {
+    if (props.scope === 'all') return '全卷解析'
+    if (props.scope === 'wrong_only') return '仅错题解析'
+    return '待复盘题'
+  })
+
+  const useCompactOptionsLayout = computed(() => shouldUseCompactOptionLayout(selectedItem.value))
+  const selectedItemTypeLabel = computed(() => getQuestionTypeLabel(selectedItem.value?.type))
+  const selectedItemReviewModel = computed(() => buildReviewViewModel(selectedItem.value || {}))
+  const selectedItemReviewSections = computed(() => selectedItemReviewModel.value?.contentSections || [])
+  const selectedItemReviewComponent = computed(
+    () => reviewComponentMap[getQuestionReviewComponent(selectedItem.value?.type)] || SubjectiveReviewPanel
+  )
+  const selectedItemReviewComponentProps = computed(() => {
+    if (!selectedItem.value) return {}
+    if (selectedItemReviewComponent.value === ChoiceReviewPanel) {
+      return {
+        item: selectedItem.value,
+        compact: useCompactOptionsLayout.value,
+        renderMarkdown,
+        optionState,
+        optionStateIcon
+      }
+    }
+    return {
+      sections: selectedItemReviewSections.value,
+      renderMarkdown
+    }
+  })
+  let refreshTimer = null
+
+  const hasActiveSubjectiveGrading = computed(() =>
+    reviewItems.value.some((item) => ['pending', 'processing'].includes(String(item?.gradingStatus || '')))
+  )
+
+  function optionState(optionKey) {
+    return resolveOptionState(selectedItem.value, optionKey)
+  }
+
+  function optionStateIcon(optionKey) {
+    return resolveOptionStateIcon(selectedItem.value, optionKey)
+  }
+
+  async function loadReviewWorkspace() {
+    clearActionError()
+    try {
+      await reviewStore.load({
+        sessionId: props.sessionId,
+        scope: props.scope,
+        onLoad: syncWrongBookState
+      })
+    } catch {
+      // Error state is already exposed through the review store.
+    }
+  }
+
+  function clearRefreshTimer() {
+    if (!refreshTimer) return
+    window.clearTimeout(refreshTimer)
+    refreshTimer = null
+  }
+
+  function scheduleAutoRefresh() {
+    clearRefreshTimer()
+    if (!hasActiveSubjectiveGrading.value) return
+    refreshTimer = window.setTimeout(() => {
+      loadReviewWorkspace()
+    }, 4000)
+  }
+
+  function handleSelectItem(questionUid) {
+    reviewStore.selectItem(questionUid)
+    clearActionError()
+  }
+
+  function handleBack() {
+    const query = contextYear.value > 0 ? { year: String(contextYear.value) } : {}
+    if (String(route.query.from || 'landing') === 'result') {
+      router.push({
+        path: `/mock-exam/result/${props.sessionId}`,
+        query
+      })
+      return
+    }
+    router.push({
+      path: '/mock-exam',
+      query
+    })
+  }
+
+  function footerBackText() {
+    return String(route.query.from || 'landing') === 'result' ? '返回考试结果' : '返回整卷模拟首页'
+  }
+
+  onMounted(() => {
+    ensureMarkdownRuntime()
+  })
+
+  onBeforeUnmount(() => {
+    clearRefreshTimer()
+    reviewStore.reset()
+    clearActionError()
+  })
+
+  watch(
+    () => [props.sessionId, props.scope],
+    () => {
+      loadReviewWorkspace()
+    },
+    { immediate: true }
+  )
+
+  watch(
+    () => selectedItem.value?.questionUid,
+    () => {
+      ensureMarkdownRuntime()
+    }
+  )
+
+  watch(
+    () => hasActiveSubjectiveGrading.value,
+    () => {
+      scheduleAutoRefresh()
+    },
+    { immediate: true }
+  )
+
+  return {
+    actionErrorText,
+    addSingleToWrongBook,
+    errorText,
+    footerBackText,
+    handleBack,
+    handleSelectItem,
+    isInWrongBook,
+    isSavingWrongBook,
+    loadReviewWorkspace,
+    loading,
+    reviewItems,
+    reviewScopeLabel,
+    renderMarkdown,
+    selectedItem,
+    selectedItemReviewComponent,
+    selectedItemReviewComponentProps,
+    selectedItemReviewModel,
+    selectedItemTypeLabel,
+    summary,
+    wrongBookButtonLabel
+  }
+}

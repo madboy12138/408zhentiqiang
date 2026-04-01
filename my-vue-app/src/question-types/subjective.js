@@ -1,5 +1,9 @@
 import { resolveSubmissionStatus } from '../utils/questionStatus'
 
+function normalizeGradingStatus(item = {}) {
+  return String(item?.gradingStatus || item?.subjectiveGradingStatus || 'not_applicable')
+}
+
 export const subjectiveQuestionType = {
   type: 'subjective',
   label: '主观题',
@@ -36,6 +40,34 @@ export const subjectiveQuestionType = {
   },
   buildResultCell(item = {}) {
     const hasAnswer = Boolean(String(item?.subjectiveAnswer || '').trim())
+    const gradingStatus = normalizeGradingStatus(item)
+    const scoreAwarded = Number(item?.scoreAwarded ?? 0)
+    const totalScore = Number(item?.score ?? 0)
+
+    if (gradingStatus === 'graded') {
+      return {
+        tone: 'subjective-graded',
+        label: totalScore > 0 ? `${scoreAwarded}/${totalScore}` : '已判分',
+        description: item?.gradingSummary || '主观题已完成自动判分',
+        section: 'subjective'
+      }
+    }
+    if (gradingStatus === 'failed') {
+      return {
+        tone: 'subjective-failed',
+        label: '判分失败',
+        description: item?.gradingSummary || item?.gradingError || '主观题自动判分失败',
+        section: 'subjective'
+      }
+    }
+    if (gradingStatus === 'processing' || gradingStatus === 'pending') {
+      return {
+        tone: 'subjective-pending',
+        label: gradingStatus === 'processing' ? '判分中' : '待判分',
+        description: hasAnswer ? '主观题作答已提交，正在等待自动判分结果' : '主观题未作答，等待自动判分完成',
+        section: 'subjective'
+      }
+    }
     if (hasAnswer) {
       return {
         tone: 'subjective',
@@ -54,16 +86,35 @@ export const subjectiveQuestionType = {
   buildReviewModel(item = {}) {
     const subjectiveAnswer = String(item?.subjectiveAnswer || '').trim()
     const referenceAnswer = String(item?.referenceAnswer || '').trim()
-    const subQuestions = Array.isArray(item?.subQuestions) ? item.subQuestions : []
+    const gradingStatus = normalizeGradingStatus(item)
+    const scoreAwarded = Number(item?.scoreAwarded ?? 0)
+    const totalScore = Number(item?.score ?? 0)
+
+    const gradingStatusLabelMap = {
+      graded: '已生成结果',
+      pending: '等待批改',
+      processing: '正在批改',
+      failed: '结果暂未生成',
+      not_applicable: subjectiveAnswer ? '已作答' : '未作答'
+    }
     return {
-      answerSummaryLabel: '作答状态',
-      answerSummaryValue: subjectiveAnswer ? '已作答' : '未作答',
+      answerSummaryLabel: '当前状态',
+      answerSummaryValue: gradingStatus === 'graded'
+        ? `${gradingStatusLabelMap[gradingStatus]} · ${scoreAwarded}/${totalScore || 0}`
+        : (gradingStatusLabelMap[gradingStatus] || (subjectiveAnswer ? '已作答' : '未作答')),
       correctAnswer: referenceAnswer,
-      headerChips: [],
-      contentSections: [
-        ...(subQuestions.length
-          ? [{ key: 'sub-questions', title: '小问', kind: 'sub-questions', items: subQuestions }]
+      headerChips: [
+        ...(gradingStatus === 'graded'
+          ? [{ key: 'grading-score', text: `本题得分 ${scoreAwarded}/${totalScore || 0}`, tone: 'correct' }]
           : []),
+        ...(gradingStatus === 'processing' || gradingStatus === 'pending'
+          ? [{ key: 'grading-pending', text: gradingStatusLabelMap[gradingStatus], tone: 'outline' }]
+          : []),
+        ...(gradingStatus === 'failed'
+          ? [{ key: 'grading-failed', text: '结果暂未生成', tone: 'outline' }]
+          : [])
+      ],
+      contentSections: [
         {
           key: 'subjective-answer',
           title: '你的作答',

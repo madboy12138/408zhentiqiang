@@ -1,22 +1,29 @@
-from fastapi import APIRouter, Depends, Query
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.api.error_mapping import to_http_exception
+from app.core.security import create_exam_stream_token, decode_exam_stream_token
 from app.db.session import get_db
 from app.services.exam_review_service import get_exam_result_payload_for_user, get_exam_review_payload_for_user
 from app.services.exam_session_service import (
     create_exam_session,
+    resolve_session_or_404,
     get_current_exam_session_payload,
     get_exam_session_detail_payload,
     list_exam_history_payload,
     save_exam_answer,
     submit_exam_session_payload,
 )
+from app.services.exam_streams import stream_exam_events
 from app.services.exam_stats import build_exam_stats_payload
 from app.services.exam_session_service import expire_user_in_progress_sessions
 from app.services.service_errors import ServiceError
+from app.core.config import settings
 
 router = APIRouter()
 
@@ -31,6 +38,12 @@ class SaveExamAnswerPayload(BaseModel):
     selectedOption: str = Field(default="")
     subjectiveAnswer: str = Field(default="")
     isMarked: bool = Field(default=False)
+
+
+class CreateExamStreamTokenPayload(BaseModel):
+    channel: str = Field(..., min_length=1)
+    sessionId: int | None = Field(default=None, gt=0)
+    year: int | None = Field(default=None, ge=2000, le=2100)
 
 
 @router.post("/sessions")
@@ -128,6 +141,72 @@ def get_exam_session_review(
         return get_exam_review_payload_for_user(db, user=user, session_id=session_id, scope=scope)
     except ServiceError as error:
         raise to_http_exception(error) from error
+
+
+@router.post("/streams/token")
+def create_exam_stream_token_endpoint(
+    payload: CreateExamStreamTokenPayload,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    channel = str(payload.channel or "").strip()
+    if channel not in {"session_result", "landing_year"}:
+        raise HTTPException(status_code=422, detail="流式订阅类型无效")
+
+    session_id = None
+    year = None
+    if channel == "session_result":
+        session = resolve_session_or_404(db, payload.sessionId or 0, user)
+        if session.status == "in_progress":
+            raise HTTPException(status_code=409, detail="考试尚未交卷")
+        session_id = int(session.id)
+        year = int(session.year)
+    else:
+        year = int(payload.year or 0)
+        if year <= 0:
+            raise HTTPException(status_code=422, detail="年份无效")
+
+    expires_at = datetime.now(UTC) + timedelta(minutes=settings.exam_stream_token_expire_minutes)
+    token = create_exam_stream_token(
+        user.account,
+        user_id=int(user.id),
+        channel=channel,
+        session_id=session_id,
+        year=year,
+    )
+    return {
+        "token": token,
+        "expiresAt": expires_at,
+        "channel": channel,
+        "sessionId": session_id,
+        "year": year,
+    }
+
+
+@router.get("/stream")
+def get_exam_stream(
+    token: str = Query(..., min_length=1),
+) -> StreamingResponse:
+    try:
+        payload = decode_exam_stream_token(token)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+
+    stream = stream_exam_events(
+        channel=payload["channel"],
+        user_id=int(payload["userId"]),
+        session_id=payload.get("sessionId"),
+        year=payload.get("year"),
+    )
+    return StreamingResponse(
+        stream,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.get("/history")

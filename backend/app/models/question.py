@@ -27,6 +27,8 @@ class Question(Base):
     options: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     answer: Mapped[str] = mapped_column(String(32), nullable=False, default="")
     sub_questions: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    grading_rubric: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    grading_rubric_draft: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)

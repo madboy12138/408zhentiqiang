@@ -59,7 +59,7 @@ function buildGuideResponse(payload, overrides = {}) {
 }
 
 async function loginAdminUi(page) {
-  await page.goto('/admin/')
+  await page.goto('/admin/login')
   await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
 
   const loginForm = page.locator('.login-form')
@@ -329,6 +329,7 @@ test.describe('讲解工作台 Edge 测试', () => {
 
     expect(expiredResponse.status()).toBe(401)
     await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+    await expect(page).toHaveURL(/\/admin\/login$/)
     await expect(page.locator('.feedback.error')).toContainText('登录已过期，请重新进入管理台')
     await expect(page.locator('.workspace-nav')).toHaveCount(0)
     await expect

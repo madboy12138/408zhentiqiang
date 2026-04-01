@@ -16,6 +16,11 @@ LEARNING_ENDPOINTS = [
     "stats.py",
     "exams.py",
 ]
+ADMIN_ENDPOINTS = [
+    "admin_authoring.py",
+    "admin_guides.py",
+    "admin_questions.py",
+]
 
 DB_CALL_PATTERN = re.compile(r"\bdb\.(commit|execute|scalar|scalars|refresh|add|delete|flush)\s*\(")
 MODEL_IMPORT_PATTERN = re.compile(r"from\s+app\.models\s+import|import\s+app\.models")
@@ -29,14 +34,14 @@ def read_text(path: Path) -> str:
 def main() -> int:
     violations: list[str] = []
 
-    for filename in LEARNING_ENDPOINTS:
+    for filename in [*LEARNING_ENDPOINTS, *ADMIN_ENDPOINTS]:
         path = ENDPOINT_ROOT / filename
         code = read_text(path)
 
         if MODEL_IMPORT_PATTERN.search(code):
-            violations.append(f"{path.relative_to(BACKEND_ROOT)}: learning endpoint 不应直接依赖 models")
+            violations.append(f"{path.relative_to(BACKEND_ROOT)}: endpoint 不应直接依赖 models")
         if DB_CALL_PATTERN.search(code):
-            violations.append(f"{path.relative_to(BACKEND_ROOT)}: learning endpoint 不应直接执行 DB 读写")
+            violations.append(f"{path.relative_to(BACKEND_ROOT)}: endpoint 不应直接执行 DB 读写")
 
     for path in sorted(SERVICES_ROOT.glob("*.py")):
         code = read_text(path)

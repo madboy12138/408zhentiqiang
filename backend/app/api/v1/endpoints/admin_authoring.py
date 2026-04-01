@@ -4,24 +4,20 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.error_mapping import to_http_exception
 from app.api.deps import get_current_admin_user
 from app.core.config import settings
 from app.db.session import get_db
-from app.models import Question
-from app.services.question_authoring import (
-    DEFAULT_QUESTION_SOURCE_ROOT,
-    build_question_row_from_model,
-    build_question_markdown,
-    get_question_source_path,
-    serialize_question_row,
-    save_question_markdown,
-    upsert_question_row,
-    validate_and_transform_file,
-    validate_and_transform_payload,
+from app.services.authoring.question_workflow import (
+    load_existing_question_draft_payload,
+    preview_question_draft_payload,
+    publish_question_draft_payload,
+    save_question_draft_payload,
 )
+from app.services.grading_rubric_generation import generate_grading_rubric
+from app.services.service_errors import NotFoundError
 
 router = APIRouter(dependencies=[Depends(get_current_admin_user)])
 backend_root = Path(__file__).resolve().parents[4]
@@ -58,7 +54,18 @@ class QuestionDraftInput(BaseModel):
     stem: str = Field(default="")
     analysis: str = Field(default="")
     subQuestions: list[QuestionSubQuestionInput] = Field(default_factory=list)
+    gradingRubric: dict = Field(default_factory=dict)
+    gradingRubricDraft: dict = Field(default_factory=dict)
     overwrite: bool = True
+
+
+class QuestionRubricGenerationInput(BaseModel):
+    title: str = Field(default="")
+    type: str = Field(default="subjective")
+    answer: str = Field(default="")
+    stem: str = Field(default="")
+    analysis: str = Field(default="")
+    subQuestions: list[QuestionSubQuestionInput] = Field(default_factory=list)
 
 
 def resolve_image_extension(file: UploadFile) -> str:
@@ -164,112 +171,40 @@ async def upload_question_image(
     }
 
 
-def build_target_path(row: dict, source_root: Path = DEFAULT_QUESTION_SOURCE_ROOT) -> str:
-    return str((source_root / str(row["year"]) / f"{row['question_id']}.md").resolve())
-
-
-def serialize_response(row: dict, markdown: str) -> dict:
-    return {
-        "question": serialize_question_row(row),
-        "markdown": markdown,
-        "targetPath": build_target_path(row),
-        "previewMode": "server",
-    }
-
-
-def build_source_summary(*, has_markdown: bool, has_database: bool, loaded_from: str, sync_status: str) -> dict:
-    return {
-        "hasMarkdown": has_markdown,
-        "hasDatabase": has_database,
-        "loadedFrom": loaded_from,
-        "syncStatus": sync_status,
-    }
-
-
 @router.get("/load")
 def load_existing_question_draft(year: int, question_id: int, db: Session = Depends(get_db)) -> dict:
-    file_path = get_question_source_path(year, question_id)
-    markdown_row = None
-    markdown_text = None
-
-    if file_path.exists():
-        try:
-            markdown_row = validate_and_transform_file(file_path, year)
-            markdown_text = file_path.read_text(encoding="utf-8")
-        except ValueError as exc:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
-
-    stmt = select(Question).where(Question.year == year, Question.question_id == question_id)
-    database_question = db.scalar(stmt)
-    database_row = build_question_row_from_model(database_question) if database_question else None
-
-    if not markdown_row and not database_row:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="未找到对应题目，请先录入后再读取。")
-
-    if markdown_row and database_row:
-        sync_status = "synced" if markdown_row == database_row else "mismatch"
-    elif markdown_row:
-        sync_status = "markdown-only"
-    else:
-        sync_status = "database-only"
-
-    row = markdown_row or database_row
-    if row is markdown_row and database_row and database_row.get("question_uid"):
-        row = {**row, "question_uid": database_row["question_uid"]}
-    markdown = markdown_text or build_question_markdown(row)
-    loaded_from = "markdown" if markdown_row else "database"
-
-    return {
-        "message": "题目已载入，可继续编辑。",
-        "sourceSummary": build_source_summary(
-            has_markdown=bool(markdown_row),
-            has_database=bool(database_row),
-            loaded_from=loaded_from,
-            sync_status=sync_status,
-        ),
-        **serialize_response(row, markdown),
-    }
+    try:
+        return load_existing_question_draft_payload(db, year=year, question_id=question_id)
+    except NotFoundError as exc:
+        raise to_http_exception(exc) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
 
 @router.post("/preview")
 def preview_question_draft(payload: QuestionDraftInput) -> dict:
     try:
-        row = validate_and_transform_payload(payload.model_dump())
-        markdown = build_question_markdown(row)
+        return preview_question_draft_payload(payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
-
-    return {
-        "message": "预览已生成，可继续检查内容。",
-        **serialize_response(row, markdown),
-    }
 
 
 @router.post("/save-markdown")
 def save_question_draft(payload: QuestionDraftInput) -> dict:
     try:
-        row = validate_and_transform_payload(payload.model_dump())
-        file_path, markdown = save_question_markdown(row, overwrite=payload.overwrite)
+        return save_question_draft_payload(payload.model_dump(), overwrite=payload.overwrite)
     except FileExistsError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
-    return {
-        "message": "源文件已保存到题库目录。",
-        "savedPath": str(file_path.resolve()),
-        **serialize_response(row, markdown),
-    }
-
 
 @router.post("/publish")
 def publish_question_draft(payload: QuestionDraftInput, db: Session = Depends(get_db)) -> dict:
     try:
-        row = validate_and_transform_payload(payload.model_dump())
-        file_path, markdown = save_question_markdown(row, overwrite=payload.overwrite)
-        action, question = upsert_question_row(db, row)
-        db.commit()
+        return publish_question_draft_payload(db, payload.model_dump(), overwrite=payload.overwrite)
     except FileExistsError as exc:
+        db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
         db.rollback()
@@ -278,9 +213,34 @@ def publish_question_draft(payload: QuestionDraftInput, db: Session = Depends(ge
         db.rollback()
         raise
 
+
+@router.post("/generate-grading-rubric")
+def generate_question_grading_rubric(payload: QuestionRubricGenerationInput) -> dict:
+    if str(payload.type or "").strip() != "subjective":
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="只有主观题支持生成评分依据。")
+
+    try:
+        sub_questions, grading_rubric_draft, review_warnings, debug = generate_grading_rubric(
+            title=payload.title,
+            stem=payload.stem,
+            answer=payload.answer,
+            analysis=payload.analysis,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+    if not sub_questions or not grading_rubric_draft.get("subQuestions"):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="未识别出可用小问，请补充题干或参考答案后重试。",
+        )
+
     return {
-        "message": "题目已保存并发布到题库。",
-        "savedPath": str(file_path.resolve()),
-        "publishAction": action,
-        **serialize_response(build_question_row_from_model(question), markdown),
+        "message": "评分依据草稿已生成，请人工检查后再保存或发布。",
+        "subQuestions": sub_questions,
+        "gradingRubricDraft": grading_rubric_draft,
+        "reviewWarnings": review_warnings,
+        "debug": debug,
     }

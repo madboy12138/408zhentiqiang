@@ -3,12 +3,16 @@ import {
   emptyOverall,
   formatDateTime,
   formatMinutesCompact,
-  formatDelta,
   formatMinutesLong,
   formatScore,
   toneColor,
   trendTone
 } from '../utils/mockExamLandingFormatters'
+import {
+  buildMockExamYearTaskState,
+  isReviewRecommendedSession,
+  isSubjectiveUpdatingSession
+} from '../utils/mockExamLandingTaskStatus'
 
 // 统一封装模考首页的展示推导规则。视图层保持声明式，
 // 标签文案、推荐逻辑和兜底状态都在这里由原始数据派生出来。
@@ -18,7 +22,9 @@ export function useMockExamLandingSelectors({
   selectedYear,
   currentSession,
   historyItems,
-  statsPayload
+  statsPayload,
+  historyHydratedOnce,
+  cachedHeroSnapshot
 } = {}) {
   const sortedYears = computed(() =>
     [...(unref(years) || [])]
@@ -36,6 +42,11 @@ export function useMockExamLandingSelectors({
     }
     return map
   })
+  const yearTaskState = computed(() =>
+    buildMockExamYearTaskState(unref(historyItems), {
+      activeSessionId: Number(unref(currentSession)?.id || 0)
+    })
+  )
 
   const analyticsReady = computed(() => Boolean(unref(statsPayload)))
   function progressPercentForYear(year, stats) {
@@ -64,38 +75,27 @@ export function useMockExamLandingSelectors({
     return progressPercentForYear(year, stats)
   }
 
-  function progressLabelForYear(year, stats) {
-    const attempts = Number(stats?.attemptCount || 0)
+  function statusForYear(year) {
     const session = unref(currentSession)
-    const isCurrentYearActive = session?.id && Number(session.year) === Number(year)
+    const numericYear = Number(year)
 
-    if (!stats && !isCurrentYearActive) return '待建立基线'
-    if (!stats && isCurrentYearActive) return '首轮进行中'
-    if (isCurrentYearActive) return '本轮推进中'
-    if (attempts === 1) return '首轮完成'
-    if (attempts === 2) return '二轮巩固'
-    if (attempts >= 3) return '多轮复盘'
-    return '稳步推进'
-  }
-
-  function statusForYear(year, stats) {
-    const session = unref(currentSession)
-
-    if (session?.id && Number(session.year) === Number(year)) {
+    if (session?.id && Number(session.year) === numericYear) {
       return { label: '进行中', tone: 'active' }
     }
-    if (!stats) return { label: '未开始', tone: 'idle' }
-    if (stats.attemptCount === 1) return { label: '首轮完成', tone: 'fresh' }
-    if (stats.averageObjectiveScore <= overall.value.averageObjectiveScore - 5) return { label: '待提升', tone: 'warning' }
-    if (stats.trendDelta >= 5) return { label: '进步明显', tone: 'good' }
-    if (stats.trendDelta <= -5) return { label: '最近回落', tone: 'alert' }
-    return { label: '稳定推进', tone: 'stable' }
+    if (yearTaskState.value.updatingCandidateIdByYear.has(numericYear)) {
+      return { label: '批改中', tone: 'processing' }
+    }
+    if (yearTaskState.value.reviewCandidateIdByYear.has(numericYear)) {
+      return { label: '待复盘', tone: 'review' }
+    }
+    return null
   }
 
   const yearCards = computed(() =>
     sortedYears.value.map((year) => {
       const stats = yearStatsMap.value.get(Number(year)) || null
-      const status = statusForYear(year, stats)
+      const status = statusForYear(year)
+
       return {
         year,
         stats,
@@ -104,13 +104,10 @@ export function useMockExamLandingSelectors({
         mainScore: stats ? formatScore(stats.latestObjectiveScore, stats.latestObjectiveTotalScore) : '--',
         averageScore: stats ? `${stats.averageObjectiveScore}` : '--',
         bestScore: stats ? formatScore(stats.bestObjectiveScore, stats.bestObjectiveTotalScore) : '--',
-        trendText: stats ? formatDelta(stats.trendDelta) : '未记录',
-        trendClass: stats ? trendTone(stats.trendDelta) : 'flat',
         latestTimeText: stats?.latestSubmittedAt ? formatDateTime(stats.latestSubmittedAt) : '暂无记录',
         scoreRingPercent: scoreRingPercentForYear(year, stats),
         scoreRingLabel: stats ? `${stats.latestObjectiveScore}` : '--',
-        progressLabel: progressLabelForYear(year, stats),
-        ringColor: toneColor(status.tone)
+        ringColor: toneColor(status?.tone || 'idle')
       }
     })
   )
@@ -119,13 +116,6 @@ export function useMockExamLandingSelectors({
     const items = yearCards.value.filter((item) => item.stats)
     return items.length
       ? [...items].sort((a, b) => (a.stats?.averageObjectiveScore || 0) - (b.stats?.averageObjectiveScore || 0))[0]
-      : null
-  })
-
-  const fastestYear = computed(() => {
-    const items = yearCards.value.filter((item) => item.stats)
-    return items.length
-      ? [...items].sort((a, b) => (b.stats?.trendDelta || 0) - (a.stats?.trendDelta || 0))[0]
       : null
   })
 
@@ -176,16 +166,34 @@ export function useMockExamLandingSelectors({
 
   const selectedYearStats = computed(() => selectedYearCard.value?.stats || null)
 
-  const selectedYearHistoryRows = computed(() =>
-    [...(unref(historyItems) || [])]
-      .filter((item) => Number(item.year) === Number(unref(selectedYear)))
-      .sort((left, right) => {
-        const leftTime = Date.parse(left?.submittedAt || left?.startedAt || '') || 0
-        const rightTime = Date.parse(right?.submittedAt || right?.startedAt || '') || 0
-        return rightTime - leftTime
-      })
+  function currentYearRows() {
+    const year = Number(unref(selectedYear) || 0)
+    return [...(yearTaskState.value.rowsByYear.get(year) || [])]
+  }
+
+  const selectedYearUpdatingSession = computed(() => {
+    const updatingCandidateId = Number(yearTaskState.value.updatingCandidateIdByYear.get(Number(unref(selectedYear) || 0)) || 0)
+    return currentYearRows().find((item) => Number(item.id) === updatingCandidateId) || null
+  })
+
+  const selectedYearReviewSession = computed(() => {
+    const reviewCandidateId = Number(yearTaskState.value.reviewCandidateIdByYear.get(Number(unref(selectedYear) || 0)) || 0)
+    return currentYearRows().find((item) => Number(item.id) === reviewCandidateId) || null
+  })
+
+  const selectedYearHistoryRows = computed(() => {
+    return currentYearRows()
+      .filter((item) => item.status !== 'in_progress')
+      .filter((item) => !isSubjectiveUpdatingSession(item))
+      .filter((item) => Boolean(item.hasReviewed))
+      .map((item) => ({
+        ...item,
+        displayDescription: `交卷时间：${formatDateTime(item.submittedAt || item.startedAt)}`,
+        resultActionLabel: '查看报告',
+        reviewActionLabel: '再次复盘'
+      }))
       .slice(0, 6)
-  )
+  })
 
   const selectedYearSummary = computed(() => {
     const session = unref(currentSession)
@@ -194,23 +202,29 @@ export function useMockExamLandingSelectors({
     if (session?.id && Number(session.year) === Number(year)) {
       return `本卷已作答 ${formatMinutesLong(session.usedMinutes)}，建议先完成当前模考。`
     }
+    if (heroFallbackSnapshot.value?.summaryText) {
+      return heroFallbackSnapshot.value.summaryText
+    }
+    if (!heroActionResolved.value) {
+      return ''
+    }
+    if (selectedYearUpdatingSession.value) {
+      return '主观题批改中，结果持续更新中。'
+    }
+    if (selectedYearReviewSession.value) {
+      return '本场结果已生成，建议进入复盘查看逐题反馈。'
+    }
     if (!selectedYearStats.value) {
       return `${year} 年还没有模考记录，建议先完成首场，建立能力基线。`
     }
-    if (weakestYear.value?.year === year) {
-      return `${year} 年仍是当前短板，建议优先补强，尽快拉齐整体节奏。`
-    }
-    if (fastestYear.value?.year === year && Number(fastestYear.value?.stats?.trendDelta || 0) > 0) {
-      return '近期在这部分的得分率稳步上升，建议趁热打铁，继续巩固手感。'
-    }
-    return `${year} 年已完成 ${selectedYearStats.value.attemptCount} 场模考，继续练习，保持稳定输出。`
+    return `${year} 年已完成 ${selectedYearStats.value.attemptCount} 场模考，当前没有待处理任务。`
   })
 
   const selectedYearFocusFacts = computed(() => [
     {
       label: '当前状态',
-      value: selectedYearCard.value?.status?.label || '未开始',
-      detail: selectedYearCard.value?.progressLabel || '待建立基线'
+      value: selectedYearCard.value?.status?.label || '无待办',
+      detail: selectedYearCard.value?.status ? '当前年份存在待处理任务' : '当前年份可以自由查看历史或开启新卷'
     },
     {
       label: '最近成绩',
@@ -231,9 +245,59 @@ export function useMockExamLandingSelectors({
     const currentSelectedYear = Number(unref(selectedYear) || 0)
 
     if (session?.id && Number(session.year) === currentSelectedYear) {
-      return '继续模考'
+      return '继续考试'
     }
     return `开始 ${currentSelectedYear} 年模考`
+  })
+
+  const heroFallbackSnapshot = computed(() => {
+    const session = unref(currentSession)
+    const currentSelectedYear = Number(unref(selectedYear) || 0)
+
+    if (session?.id && Number(session.year) === currentSelectedYear) return null
+    if (Boolean(unref(historyHydratedOnce))) return null
+
+    const snapshot = unref(cachedHeroSnapshot)
+    if (!snapshot) return null
+    if (Number(snapshot.year || 0) !== currentSelectedYear) return null
+    return snapshot
+  })
+
+  const heroActionResolved = computed(() => {
+    const session = unref(currentSession)
+    const currentSelectedYear = Number(unref(selectedYear) || 0)
+
+    if (session?.id && Number(session.year) === currentSelectedYear) {
+      return true
+    }
+
+    if (heroFallbackSnapshot.value) {
+      return true
+    }
+
+    return Boolean(unref(historyHydratedOnce))
+  })
+
+  const heroBannerActionMode = computed(() => {
+    const session = unref(currentSession)
+    const currentSelectedYear = Number(unref(selectedYear) || 0)
+
+    if (session?.id && Number(session.year) === currentSelectedYear) {
+      return 'resume'
+    }
+    if (heroFallbackSnapshot.value?.actionMode) {
+      return heroFallbackSnapshot.value.actionMode
+    }
+    if (!heroActionResolved.value) {
+      return 'pending'
+    }
+    if (selectedYearUpdatingSession.value) {
+      return 'view_result'
+    }
+    if (selectedYearReviewSession.value) {
+      return 'review'
+    }
+    return 'start'
   })
 
   const heroBannerText = computed(() => {
@@ -242,6 +306,18 @@ export function useMockExamLandingSelectors({
 
     if (session?.id && Number(session.year) === currentSelectedYear) {
       return `${currentSelectedYear} 年模考仍在进行中。继续作答，保持答题节奏。`
+    }
+    if (heroFallbackSnapshot.value?.bannerText) {
+      return heroFallbackSnapshot.value.bannerText
+    }
+    if (!heroActionResolved.value) {
+      return ''
+    }
+    if (selectedYearUpdatingSession.value) {
+      return '结果持续更新中'
+    }
+    if (selectedYearReviewSession.value) {
+      return '本场结果已生成，建议进入复盘查看逐题反馈。'
     }
     if (session?.id) {
       return `还有一场 ${session.year} 年模考未完成，建议先收口，再开启新卷。`
@@ -253,7 +329,10 @@ export function useMockExamLandingSelectors({
   })
 
   const heroBannerActionLabel = computed(() => {
-    return unref(currentSession)?.id ? '继续模考' : primaryActionLabel.value
+    if (heroBannerActionMode.value === 'resume') return '继续当前模考'
+    if (heroBannerActionMode.value === 'view_result') return '查看最新结果'
+    if (heroBannerActionMode.value === 'review') return '进入复盘'
+    return primaryActionLabel.value
   })
 
   const launchChecklist = ['180 分钟整卷', '答题自动保存', '支持中断恢复', '交卷后查看报告']
@@ -290,7 +369,7 @@ export function useMockExamLandingSelectors({
         value: formatMinutesCompact(selectedYearStats.value.averageDurationMinutes),
         detail: `平均耗时 ${formatMinutesLong(selectedYearStats.value.averageDurationMinutes)}`,
         chip: 'PACE',
-        tone: selectedYearCard.value.trendClass
+        tone: trendTone(selectedYearStats.value.trendDelta)
       },
       {
         label: '本年正确率',
@@ -310,16 +389,19 @@ export function useMockExamLandingSelectors({
     yearStatsMap,
     analyticsReady,
     yearCards,
-    weakestYear,
-    fastestYear,
     recommendation,
     selectedYearCard,
     selectedYearStats,
     selectedYearHistoryRows,
     selectedYearSummary,
     selectedYearFocusFacts,
+    heroActionResolved,
+    heroFallbackSnapshot,
     heroBannerText,
     heroBannerActionLabel,
+    heroBannerActionMode,
+    selectedYearUpdatingSession,
+    selectedYearReviewSession,
     selectedYearMetrics,
     dashboardStats,
     primaryActionLabel,

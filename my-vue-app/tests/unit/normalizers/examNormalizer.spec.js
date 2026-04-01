@@ -76,6 +76,10 @@ describe('examNormalizer', () => {
     expect(result.summary).toEqual({
       objectiveAccuracy: 75,
       subjectivePendingCount: 2,
+      subjectiveQueuedCount: 0,
+      subjectiveProcessingCount: 0,
+      subjectiveFailedCount: 0,
+      subjectiveGradedCount: 0,
       reviewableCount: 3
     })
     expect(result.objectiveItems[0]).toMatchObject({

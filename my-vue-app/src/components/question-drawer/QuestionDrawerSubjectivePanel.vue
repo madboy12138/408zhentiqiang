@@ -56,13 +56,6 @@ function handleInput(event) {
 
 <template>
   <div class="subjective-panel">
-    <section v-if="subQuestions?.length" class="sub-qa-list">
-      <article v-for="item in subQuestions" :key="item.id" class="sub-qa-item">
-        <h4>小问 {{ item.id }}</h4>
-        <p class="sub-stem">{{ item.stem }}</p>
-      </article>
-    </section>
-
     <section class="subjective-workspace">
       <div class="subjective-head">
         <div>
@@ -111,31 +104,6 @@ function handleInput(event) {
 .subjective-panel {
   display: grid;
   gap: 0.75rem;
-}
-
-.sub-qa-list {
-  margin-top: 0.55rem;
-  display: grid;
-  gap: 0.45rem;
-}
-
-.sub-qa-item {
-  border: 1px solid #d9e2ef;
-  border-radius: 8px;
-  padding: 0.5rem 0.55rem;
-  background: #fff;
-}
-
-.sub-qa-item h4 {
-  margin: 0 0 0.3rem;
-  font-size: 0.84rem;
-  color: #0f172a;
-}
-
-.sub-stem {
-  margin: 0.2rem 0 0;
-  color: #334155;
-  font-size: 0.82rem;
 }
 
 .essay-label {

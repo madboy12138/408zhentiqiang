@@ -1,4 +1,5 @@
 <script setup>
+import SubjectiveGradingRubricPanel from './SubjectiveGradingRubricPanel.vue'
 // 录题编辑面板只负责承载表单输入与按钮操作，
 // 真正的校验、预览和发布逻辑都由上层工作区 composable 提供。
 const props = defineProps({
@@ -38,6 +39,10 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  generatingRubric: {
+    type: Boolean,
+    default: false
+  },
   errorText: {
     type: String,
     default: ''
@@ -45,6 +50,18 @@ const props = defineProps({
   successText: {
     type: String,
     default: ''
+  },
+  gradingRubricWarnings: {
+    type: Array,
+    default: () => []
+  },
+  gradingRubricDebug: {
+    type: Object,
+    default: null
+  },
+  gradingRubricReviewWarnings: {
+    type: Array,
+    default: () => []
   },
   togglePoint: {
     type: Function,
@@ -102,6 +119,14 @@ const props = defineProps({
     type: Function,
     required: true
   },
+  generateGradingRubric: {
+    type: Function,
+    required: true
+  },
+  publishGradingRubricDraft: {
+    type: Function,
+    required: true
+  },
   runAction: {
     type: Function,
     required: true
@@ -111,6 +136,14 @@ const props = defineProps({
 const subQuestionText = defineModel('subQuestionText', {
   type: String,
   default: ''
+})
+const gradingRubric = defineModel('gradingRubric', {
+  type: Object,
+  default: () => ({})
+})
+const gradingRubricDraft = defineModel('gradingRubricDraft', {
+  type: Object,
+  default: () => ({})
 })
 </script>
 
@@ -178,7 +211,7 @@ const subQuestionText = defineModel('subQuestionText', {
     <section class="section">
       <div class="section-head">
         <h3>{{ props.isChoice ? '选项与答案' : '主观题结构' }}</h3>
-        <span>{{ props.isChoice ? '可自由增减选项' : '每行输入一个小问' }}</span>
+        <span>{{ props.isChoice ? '可自由增减选项' : '默认由 AI 根据完整题干自动识别小问' }}</span>
       </div>
       <template v-if="props.isChoice">
         <div class="row between">
@@ -207,10 +240,28 @@ const subQuestionText = defineModel('subQuestionText', {
           </article>
         </div>
       </template>
-      <label v-else class="full">
-        <span>主观题小问（可选，每行一条）</span>
-        <textarea v-model="subQuestionText" rows="5" placeholder="例如：&#10;写出 Need 矩阵&#10;判断当前状态是否安全&#10;给出一条安全序列"></textarea>
-      </label>
+      <details v-else class="manual-subquestions">
+        <summary>高级编辑：手动微调题目小问</summary>
+        <label class="full">
+          <span>主观题小问（可选，每行一条）</span>
+          <textarea
+            v-model="subQuestionText"
+            rows="5"
+            placeholder="通常无需预先填写。AI 生成评分依据时会根据完整题干自动拆出全部小问；这里只用于生成后人工微调。"
+          ></textarea>
+        </label>
+      </details>
+      <SubjectiveGradingRubricPanel
+        v-if="!props.isChoice"
+        v-model:grading-rubric="gradingRubric"
+        v-model:grading-rubric-draft="gradingRubricDraft"
+        :generating="props.generatingRubric"
+        :debug-data="props.gradingRubricDebug"
+        :warnings="props.gradingRubricWarnings"
+        :review-warnings="props.gradingRubricReviewWarnings"
+        :generate-rubric="props.generateGradingRubric"
+        :publish-draft="props.publishGradingRubricDraft"
+      />
     </section>
 
     <section class="section">
@@ -299,5 +350,6 @@ label,.answer-select{display:grid;gap:8px}input,select,textarea{width:100%;borde
 .point-chip{text-align:left;border:1px solid #dbe3ee;border-radius:16px;background:#fff;padding:10px 12px}.point-chip span{display:block;color:#2563eb;font-size:12px;font-weight:800}.point-chip small{line-height:1.7}.point-chip.active{border-color:#60a5fa;background:#eff6ff;box-shadow:0 10px 18px rgba(59,130,246,.12)}
 .section+.section{margin-top:16px}.section-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}.section-actions{justify-content:flex-end}.field-helper{margin:0 0 12px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .option-card{border:1px solid #e5edf7;border-radius:18px;background:#fcfdff;padding:16px}.toolbar{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-top:18px}.feedback{margin:14px 0 0;border-radius:14px;padding:12px 14px;font-size:13px}.feedback.error{background:#fef2f2;color:#b91c1c}.feedback.success{background:#f0fdf4;color:#166534}.link-btn{border:none;background:transparent;color:#2563eb;font-size:12px;font-weight:700}
+.manual-subquestions{display:grid;gap:10px;border:1px dashed #dbe3ee;border-radius:18px;background:#fcfdff;padding:14px;margin-bottom:14px}.manual-subquestions summary{cursor:pointer;font-weight:800;color:#334155}
 @media (max-width:860px){.row,.between,.toolbar,.section-head{flex-direction:column;align-items:flex-start}.form-grid,.option-grid{grid-template-columns:1fr}}
 </style>

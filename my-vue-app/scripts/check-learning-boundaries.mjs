@@ -8,6 +8,7 @@ const srcRoot = path.resolve(__dirname, '../src')
 
 const importPattern = /import\s+(?:[^'"]+from\s+)?['"]([^'"]+)['"]/g
 const storeCallPattern = /\buse[A-Z][A-Za-z0-9]*Store\s*\(/
+const fetchPattern = /\bfetch\s*\(/
 const violations = []
 
 function walk(dir, files = []) {
@@ -44,6 +45,14 @@ function resolveImport(fromFile, specifier) {
 }
 
 const sourceFiles = walk(srcRoot)
+const allowedFetchFiles = new Set([
+  path.join(srcRoot, 'services', 'apiClient.js'),
+  path.join(srcRoot, 'repositories', 'adminApiClient.js')
+])
+
+function isPageComposable(relativePath) {
+  return relativePath.startsWith(`composables${path.sep}pages${path.sep}`)
+}
 
 for (const file of sourceFiles) {
   const relativePath = path.relative(srcRoot, file)
@@ -62,8 +71,12 @@ for (const file of sourceFiles) {
     }
   }
 
-  if (relativePath.startsWith('composables') && storeCallPattern.test(code)) {
+  if (relativePath.startsWith('composables') && !isPageComposable(relativePath) && storeCallPattern.test(code)) {
     violations.push(`${relativePath}: 非 store composable 内部调用了 useXxxStore()`)
+  }
+
+  if (fetchPattern.test(code) && !allowedFetchFiles.has(file)) {
+    violations.push(`${relativePath}: 仅 shared transport client 可以直接调用 fetch()`)
   }
 }
 

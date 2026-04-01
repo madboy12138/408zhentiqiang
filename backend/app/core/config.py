@@ -10,16 +10,33 @@ class Settings(BaseSettings):
     port: int = 8000
     reload: bool = True
     api_v1_prefix: str = "/api/v1"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174"
+    cors_origins: str = (
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "http://[::1]:5173,"
+        "http://localhost:5174,"
+        "http://127.0.0.1:5174,"
+        "http://[::1]:5174"
+    )
     secret_key: str = "change-this-in-production"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 14
+    exam_stream_token_expire_minutes: int = 15
+    exam_stream_ping_seconds: int = 15
     database_url: str = "sqlite:///./backend.db"
     upload_root: str = "uploads"
     avatar_upload_dir: str = "avatars"
     avatar_upload_max_bytes: int = 2 * 1024 * 1024
     question_asset_upload_max_bytes: int = 5 * 1024 * 1024
+    rubric_generation_api_key: str = ""
+    rubric_generation_base_url: str = "https://openrouter.ai/api/v1"
+    rubric_generation_model: str = "google/gemini-2.5-flash"
+    rubric_generation_timeout_seconds: int = 90
+    subjective_grading_api_key: str = ""
+    subjective_grading_base_url: str = "https://api.deepseek.com"
+    subjective_grading_model: str = "deepseek-reasoner"
+    subjective_grading_timeout_seconds: int = 180
     admin_seed_enabled: bool = True
     admin_seed_account: str = "admin"
     admin_seed_password: str = "admin123456"

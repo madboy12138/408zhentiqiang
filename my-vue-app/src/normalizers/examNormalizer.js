@@ -11,11 +11,28 @@ export function normalizeExamSession(session) {
     startedAt: String(session?.startedAt ?? session?.started_at ?? ''),
     expiresAt: String(session?.expiresAt ?? session?.expires_at ?? ''),
     submittedAt: String(session?.submittedAt ?? session?.submitted_at ?? ''),
+    reviewedAt: String(session?.reviewedAt ?? session?.reviewed_at ?? ''),
+    hasReviewed: Boolean(session?.hasReviewed ?? session?.has_reviewed ?? session?.reviewedAt ?? session?.reviewed_at),
     objectiveScore: Number(session?.objectiveScore ?? session?.objective_score ?? 0),
     objectiveTotalScore: Number(session?.objectiveTotalScore ?? session?.objective_total_score ?? 0),
     usedMinutes: Number(session?.usedMinutes ?? session?.used_minutes ?? 0),
     subjectiveAnsweredCount: Number(session?.subjectiveAnsweredCount ?? session?.subjective_answered_count ?? 0),
-    subjectiveTotalCount: Number(session?.subjectiveTotalCount ?? session?.subjective_total_count ?? 0)
+    subjectiveTotalCount: Number(session?.subjectiveTotalCount ?? session?.subjective_total_count ?? 0),
+    subjectiveAwardedScore: Number(session?.subjectiveAwardedScore ?? session?.subjective_awarded_score ?? 0),
+    subjectiveTotalScore: Number(session?.subjectiveTotalScore ?? session?.subjective_total_score ?? 0),
+    subjectiveGradedCount: Number(session?.subjectiveGradedCount ?? session?.subjective_graded_count ?? 0),
+    subjectiveFailedCount: Number(session?.subjectiveFailedCount ?? session?.subjective_failed_count ?? 0),
+    subjectivePendingCount: Number(session?.subjectivePendingCount ?? session?.subjective_pending_count ?? 0),
+    subjectiveProcessingCount: Number(session?.subjectiveProcessingCount ?? session?.subjective_processing_count ?? 0),
+    finalTotalScore:
+      session?.finalTotalScore == null && session?.final_total_score == null
+        ? null
+        : Number(session?.finalTotalScore ?? session?.final_total_score ?? 0),
+    finalTotalPossible:
+      session?.finalTotalPossible == null && session?.final_total_possible == null
+        ? null
+        : Number(session?.finalTotalPossible ?? session?.final_total_possible ?? 0),
+    finalScoreReady: Boolean(session?.finalScoreReady ?? session?.final_score_ready)
   }
 }
 
@@ -31,7 +48,12 @@ export function normalizeExamAnswer(answer) {
       : typeof answer?.is_correct === 'boolean'
         ? answer.is_correct
         : null,
-    scoreAwarded: Number(answer?.scoreAwarded ?? answer?.score_awarded ?? 0)
+    scoreAwarded: Number(answer?.scoreAwarded ?? answer?.score_awarded ?? 0),
+    subjectiveGradingStatus: String(answer?.subjectiveGradingStatus ?? answer?.subjective_grading_status ?? 'not_applicable'),
+    subjectiveGradingSummary: String(answer?.subjectiveGradingSummary ?? answer?.subjective_grading_summary ?? ''),
+    subjectiveGradingResult: answer?.subjectiveGradingResult ?? answer?.subjective_grading_result ?? {},
+    subjectiveGradedAt: String(answer?.subjectiveGradedAt ?? answer?.subjective_graded_at ?? ''),
+    subjectiveGradingError: String(answer?.subjectiveGradingError ?? answer?.subjective_grading_error ?? '')
   }
 }
 
@@ -68,7 +90,13 @@ function normalizeExamReviewItem(item, fallbackType = 'choice') {
     selectedOption: String(item?.selectedOption ?? item?.selected_option ?? ''),
     subjectiveAnswer: String(item?.subjectiveAnswer ?? item?.subjective_answer ?? ''),
     referenceAnswer: String(item?.referenceAnswer ?? item?.reference_answer ?? ''),
-    correctAnswer: String(item?.correctAnswer ?? item?.correct_answer ?? normalizedQuestion.answer ?? '')
+    correctAnswer: String(item?.correctAnswer ?? item?.correct_answer ?? normalizedQuestion.answer ?? ''),
+    scoreAwarded: Number(item?.scoreAwarded ?? item?.score_awarded ?? 0),
+    gradingStatus: String(item?.gradingStatus ?? item?.grading_status ?? item?.subjectiveGradingStatus ?? item?.subjective_grading_status ?? 'not_applicable'),
+    gradingSummary: String(item?.gradingSummary ?? item?.grading_summary ?? item?.subjectiveGradingSummary ?? item?.subjective_grading_summary ?? ''),
+    gradingError: String(item?.gradingError ?? item?.grading_error ?? item?.subjectiveGradingError ?? item?.subjective_grading_error ?? ''),
+    gradingResult: item?.gradingResult ?? item?.grading_result ?? item?.subjectiveGradingResult ?? item?.subjective_grading_result ?? {},
+    gradedAt: String(item?.gradedAt ?? item?.graded_at ?? item?.subjectiveGradedAt ?? item?.subjective_graded_at ?? '')
   }
 }
 
@@ -115,6 +143,10 @@ export function normalizeExamResult(payload) {
     summary: {
       objectiveAccuracy: Number(payload?.summary?.objectiveAccuracy ?? payload?.summary?.objective_accuracy ?? 0),
       subjectivePendingCount: Number(payload?.summary?.subjectivePendingCount ?? payload?.summary?.subjective_pending_count ?? 0),
+      subjectiveQueuedCount: Number(payload?.summary?.subjectiveQueuedCount ?? payload?.summary?.subjective_queued_count ?? 0),
+      subjectiveProcessingCount: Number(payload?.summary?.subjectiveProcessingCount ?? payload?.summary?.subjective_processing_count ?? 0),
+      subjectiveFailedCount: Number(payload?.summary?.subjectiveFailedCount ?? payload?.summary?.subjective_failed_count ?? 0),
+      subjectiveGradedCount: Number(payload?.summary?.subjectiveGradedCount ?? payload?.summary?.subjective_graded_count ?? 0),
       reviewableCount: Number(payload?.summary?.reviewableCount ?? payload?.summary?.reviewable_count ?? 0)
     },
     subjects: Array.isArray(payload?.subjects)

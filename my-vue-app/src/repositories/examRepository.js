@@ -6,7 +6,7 @@ import {
   normalizeExamYearlyStats
 } from '../normalizers/examNormalizer'
 import { normalizeQuestionList } from '../normalizers/questionNormalizer'
-import { requestJson } from '../services/apiClient'
+import { getApiBaseUrl, requestJson } from '../services/apiClient'
 
 export async function createExamSession({ mode = 'year_full', year, durationMinutes = 180 }) {
   try {
@@ -116,4 +116,27 @@ export async function fetchExamSessionReview(sessionId, scope = 'reviewable') {
   })
 
   return normalizeExamReviewPayload(payload)
+}
+
+export async function createExamStreamToken({ channel, sessionId, year } = {}) {
+  const payload = await requestJson('/api/v1/exams/streams/token', {
+    method: 'POST',
+    auth: true,
+    data: {
+      channel,
+      sessionId,
+      year
+    },
+    defaultErrorMessage: '建立考试状态订阅失败，请稍后重试'
+  })
+
+  return {
+    token: String(payload?.token || ''),
+    expiresAt: String(payload?.expiresAt || '')
+  }
+}
+
+export function buildExamStreamUrl(token) {
+  const base = getApiBaseUrl().replace(/\/$/, '')
+  return `${base}/api/v1/exams/stream?token=${encodeURIComponent(String(token || ''))}`
 }

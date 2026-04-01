@@ -68,12 +68,16 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
     answers = db.scalars(select(ExamSessionAnswer).where(ExamSessionAnswer.session_id.in_(session_ids))).all()
 
     subjective_question_uids: dict[int, set[str]] = defaultdict(set)
+    subjective_total_scores: dict[int, int] = defaultdict(int)
     for item in items:
         if item.question_type == "subjective":
             subjective_question_uids[item.session_id].add(item.question_uid)
+            subjective_total_scores[item.session_id] += int(item.score or 0)
 
     answered_subjective_uids: dict[int, set[str]] = defaultdict(set)
+    subjective_answer_map: dict[int, dict[str, ExamSessionAnswer]] = defaultdict(dict)
     for answer in answers:
+        subjective_answer_map[answer.session_id][answer.question_uid] = answer
         if str(answer.subjective_answer or "").strip():
             answered_subjective_uids[answer.session_id].add(answer.question_uid)
 
@@ -83,6 +87,31 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
         # 避免同一题重复保存把已答数量重复累计。
         total_subjective = len(subjective_question_uids.get(session.id, set()))
         answered_subjective = len(subjective_question_uids.get(session.id, set()) & answered_subjective_uids.get(session.id, set()))
+        answer_map = subjective_answer_map.get(session.id, {})
+        subjective_awarded_score = 0
+        subjective_graded_count = 0
+        subjective_failed_count = 0
+        subjective_pending_count = 0
+        subjective_processing_count = 0
+        for question_uid in subjective_question_uids.get(session.id, set()):
+            answer = answer_map.get(question_uid)
+            status = str(answer.subjective_grading_status if answer else "not_applicable").strip() or "not_applicable"
+            subjective_awarded_score += int(answer.score_awarded or 0) if answer else 0
+            if status == "graded":
+                subjective_graded_count += 1
+            elif status == "failed":
+                subjective_failed_count += 1
+            elif status == "processing":
+                subjective_processing_count += 1
+            elif status == "pending":
+                subjective_pending_count += 1
+
+        subjective_total_score = int(subjective_total_scores.get(session.id, 0))
+        final_score_ready = total_subjective == 0 or (
+            subjective_failed_count == 0 and subjective_pending_count == 0 and subjective_processing_count == 0
+        )
+        final_total_possible = int(session.objective_total_score or 0) + subjective_total_score
+        final_total_score = int(session.objective_score or 0) + subjective_awarded_score if final_score_ready else None
         used_minutes = calculate_used_minutes(
             session.started_at,
             session.submitted_at,
@@ -93,6 +122,15 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
             "objectiveAccuracy": calculate_accuracy(session.objective_score, session.objective_total_score),
             "subjectiveAnsweredCount": answered_subjective,
             "subjectiveTotalCount": total_subjective,
+            "subjectiveAwardedScore": subjective_awarded_score,
+            "subjectiveTotalScore": subjective_total_score,
+            "subjectiveGradedCount": subjective_graded_count,
+            "subjectiveFailedCount": subjective_failed_count,
+            "subjectivePendingCount": subjective_pending_count,
+            "subjectiveProcessingCount": subjective_processing_count,
+            "finalTotalScore": final_total_score,
+            "finalTotalPossible": final_total_possible,
+            "finalScoreReady": final_score_ready,
         }
 
     return metrics

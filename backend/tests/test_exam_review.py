@@ -12,7 +12,7 @@ from app.api.router import api_router
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
-from app.models import Question
+from app.models import ExamSession, Question
 
 
 class ExamReviewApiTestCase(unittest.TestCase):
@@ -152,6 +152,11 @@ class ExamReviewApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers("review_user_one")
         session_id = self._create_submitted_session(headers)
 
+        with self.SessionLocal() as db:
+            session = db.get(ExamSession, session_id)
+            self.assertIsNotNone(session)
+            self.assertIsNone(session.reviewed_at)
+
         review_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review", headers=headers)
         self.assertEqual(review_response.status_code, 200)
         payload = review_response.json()
@@ -164,6 +169,13 @@ class ExamReviewApiTestCase(unittest.TestCase):
         self.assertEqual(payload["items"][1]["type"], "subjective")
         self.assertNotIn("reviewStatus", payload["items"][0])
         self.assertEqual(payload["summary"], {"totalReviewItems": 2})
+        self.assertTrue(payload["session"]["hasReviewed"])
+        self.assertTrue(payload["session"]["reviewedAt"])
+
+        with self.SessionLocal() as db:
+            session = db.get(ExamSession, session_id)
+            self.assertIsNotNone(session)
+            self.assertIsNotNone(session.reviewed_at)
 
     def test_in_progress_session_cannot_open_review(self) -> None:
         headers = self._register_and_get_auth_headers("review_user_three")

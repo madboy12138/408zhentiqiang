@@ -84,8 +84,145 @@ describe('useMockExamLandingSelectors', () => {
       label: '进行中',
       tone: 'active'
     })
+    expect(selectors.selectedYearHistoryRows.value).toHaveLength(0)
+    expect(selectors.heroBannerActionLabel.value).toBe('继续当前模考')
+  })
+
+  it('uses task status as the only year-nav status and keeps non-reviewed items out of history', () => {
+    const selectors = useMockExamLandingSelectors({
+      years: ref([2026, 2025, 2024]),
+      selectedYear: ref(2025),
+      currentSession: ref(null),
+      historyItems: ref([
+        {
+          id: 10,
+          year: 2025,
+          status: 'submitted',
+          submittedAt: '2026-04-02T12:00:00Z',
+          finalScoreReady: true,
+          hasReviewed: false,
+          subjectivePendingCount: 0,
+          subjectiveProcessingCount: 0
+        },
+        {
+          id: 9,
+          year: 2025,
+          status: 'submitted',
+          submittedAt: '2026-04-01T12:00:00Z',
+          finalScoreReady: true,
+          hasReviewed: false,
+          subjectivePendingCount: 0,
+          subjectiveProcessingCount: 0
+        },
+        {
+          id: 20,
+          year: 2024,
+          status: 'submitted',
+          submittedAt: '2026-04-02T09:00:00Z',
+          finalScoreReady: false,
+          hasReviewed: false,
+          subjectivePendingCount: 1,
+          subjectiveProcessingCount: 0,
+          subjectiveGradedCount: 0,
+          subjectiveTotalCount: 1
+        },
+        {
+          id: 19,
+          year: 2024,
+          status: 'submitted',
+          submittedAt: '2026-04-01T09:00:00Z',
+          finalScoreReady: false,
+          hasReviewed: false,
+          subjectivePendingCount: 1,
+          subjectiveProcessingCount: 0,
+          subjectiveGradedCount: 0,
+          subjectiveTotalCount: 1
+        },
+        {
+          id: 30,
+          year: 2026,
+          status: 'in_progress',
+          startedAt: '2026-04-02T08:00:00Z',
+          finalScoreReady: false,
+          hasReviewed: false,
+          subjectivePendingCount: 1,
+          subjectiveProcessingCount: 0
+        }
+      ]),
+      statsPayload: ref({
+        overall: {
+          averageObjectiveScore: 24
+        },
+        years: [],
+        trend: []
+      })
+    })
+
+    const card2025 = selectors.yearCards.value.find((item) => item.year === 2025)
+    const card2024 = selectors.yearCards.value.find((item) => item.year === 2024)
+    const card2026 = selectors.yearCards.value.find((item) => item.year === 2026)
+
+    expect(card2025.status).toEqual({ label: '待复盘', tone: 'review' })
+    expect(card2024.status).toEqual({ label: '批改中', tone: 'processing' })
+    expect(card2026.status).toBeNull()
+    expect(selectors.selectedYearHistoryRows.value).toEqual([])
+  })
+
+  it('returns only reviewed history records and hides status text for idle years', () => {
+    const selectors = useMockExamLandingSelectors({
+      years: ref([2025, 2024]),
+      selectedYear: ref(2025),
+      currentSession: ref(null),
+      historyItems: ref([
+        {
+          id: 100,
+          year: 2025,
+          status: 'submitted',
+          submittedAt: '2026-04-02T10:00:00Z',
+          finalScoreReady: true,
+          hasReviewed: true,
+          objectiveScore: 30,
+          objectiveTotalScore: 80,
+          subjectiveAnsweredCount: 1,
+          subjectiveTotalCount: 1,
+          usedMinutes: 100
+        },
+        {
+          id: 101,
+          year: 2025,
+          status: 'submitted',
+          submittedAt: '2026-04-01T10:00:00Z',
+          finalScoreReady: true,
+          hasReviewed: false
+        }
+      ]),
+      statsPayload: ref({
+        overall: { averageObjectiveScore: 24 },
+        years: [
+          {
+            year: 2024,
+            attemptCount: 1,
+            averageObjectiveScore: 30,
+            averageObjectiveAccuracy: 60,
+            bestObjectiveScore: 30,
+            bestObjectiveTotalScore: 80,
+            latestObjectiveScore: 30,
+            latestObjectiveTotalScore: 80,
+            latestSubmittedAt: '2026-04-02T10:00:00Z',
+            averageDurationMinutes: 100,
+            trendDelta: 0
+          }
+        ],
+        trend: []
+      })
+    })
+
+    const card2024 = selectors.yearCards.value.find((item) => item.year === 2024)
+
+    expect(card2024.status).toBeNull()
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(1)
-    expect(selectors.selectedYearHistoryRows.value[0].year).toBe(2025)
-    expect(selectors.heroBannerActionLabel.value).toBe('继续模考')
+    expect(selectors.selectedYearHistoryRows.value[0].id).toBe(100)
+    expect(selectors.selectedYearHistoryRows.value[0].resultActionLabel).toBe('查看报告')
+    expect(selectors.selectedYearHistoryRows.value[0].reviewActionLabel).toBe('再次复盘')
   })
 })

@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models import ExamSession, User
+from app.services.exam_serializers import now_utc, serialize_exam_answer, serialize_exam_item, serialize_exam_session
+from .lifecycle import expire_user_in_progress_sessions
+from .shared import load_session_bundle, resolve_session_or_404
+
+
+def build_exam_detail_payload(db: Session, session: ExamSession) -> dict:
+    bundle = load_session_bundle(db, session)
+    return {
+        "session": serialize_exam_session(session),
+        "items": [serialize_exam_item(item, bundle.question_map.get(item.question_uid)) for item in bundle.items],
+        "answers": [serialize_exam_answer(answer) for answer in bundle.answers],
+        "serverNow": now_utc(),
+    }
+
+
+def get_current_exam_session_payload(db: Session, *, user: User) -> dict:
+    expire_user_in_progress_sessions(db, user.id)
+    session = db.scalar(
+        select(ExamSession)
+        .where(ExamSession.user_id == user.id, ExamSession.status == "in_progress")
+        .order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
+    )
+    return {"session": serialize_exam_session(session) if session else None}
+
+
+def get_exam_session_detail_payload(db: Session, *, user: User, session_id: int) -> dict:
+    session = resolve_session_or_404(db, session_id, user)
+    return build_exam_detail_payload(db, session)
+
+
+def list_exam_history_payload(db: Session, *, user: User) -> dict:
+    from app.services.exam_stats import build_session_metric_map
+
+    expire_user_in_progress_sessions(db, user.id)
+    sessions = db.scalars(
+        select(ExamSession).where(ExamSession.user_id == user.id).order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
+    ).all()
+    metric_map = build_session_metric_map(db, sessions)
+    return {
+        "items": [
+            serialize_exam_session(
+                session,
+                used_minutes=None if session.status == "in_progress" else metric_map.get(session.id, {}).get("usedMinutes"),
+                subjective_answered_count=metric_map.get(session.id, {}).get("subjectiveAnsweredCount"),
+                subjective_total_count=metric_map.get(session.id, {}).get("subjectiveTotalCount"),
+                subjective_awarded_score=metric_map.get(session.id, {}).get("subjectiveAwardedScore"),
+                subjective_total_score=metric_map.get(session.id, {}).get("subjectiveTotalScore"),
+                subjective_graded_count=metric_map.get(session.id, {}).get("subjectiveGradedCount"),
+                subjective_failed_count=metric_map.get(session.id, {}).get("subjectiveFailedCount"),
+                subjective_pending_count=metric_map.get(session.id, {}).get("subjectivePendingCount"),
+                subjective_processing_count=metric_map.get(session.id, {}).get("subjectiveProcessingCount"),
+                final_total_score=metric_map.get(session.id, {}).get("finalTotalScore"),
+                final_total_possible=metric_map.get(session.id, {}).get("finalTotalPossible"),
+                final_score_ready=metric_map.get(session.id, {}).get("finalScoreReady"),
+            )
+            for session in sessions
+        ]
+    }

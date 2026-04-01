@@ -40,8 +40,10 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       await targetYearNavItem.click()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
       await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模考`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?year=${year}$`))
 
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
       const optionIndex = Array.isArray(question.options)
@@ -62,6 +64,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       expect(currentSessionPayload?.session).toBeFalsy()
 
       await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
       await expect(page.getByText('历次模考记录').first()).toBeVisible()
       await expect(page.getByText('本年暂无进行中的模考')).toBeVisible()
     } finally {
@@ -116,6 +119,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       await targetYearNavItem.click()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
 
       await expect(page.getByText('本年暂无进行中的模考')).toBeVisible()
       await expect(page.locator('.timeline-item').filter({ hasText: '整卷模拟' }).first()).toContainText('超时')

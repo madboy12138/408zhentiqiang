@@ -1,166 +1,48 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuth } from '../composables/useAuth'
-import { useMockExamLandingPresentation } from '../composables/useMockExamLandingPresentation'
-import { useQuestionBankLoader } from '../composables/useQuestionBankLoader'
-import { useMockExamLandingStore } from '../stores/useMockExamLandingStore'
-import { useQuestionBankStore } from '../stores/useQuestionBankStore'
-
-// 这是模考首页的 route 级壳层。store 负责远端状态，
-// selectors 负责展示推导，这里主要完成路由跳转和轻量 UI 编排。
-
-const router = useRouter()
-const auth = useAuth()
-const questionBankStore = useQuestionBankStore()
-const selectedYear = ref(2026)
-const isLoggedIn = auth.isLoggedIn
-
-useQuestionBankLoader({
-  questionBankStore,
-  selectedYear
-})
+import { useMockExamPage } from '../composables/pages/useMockExamPage'
 
 const {
-  currentSessionLoading,
-  historyLoading,
   statsLoading,
-  currentSessionErrorText,
   historyErrorText,
   statsErrorText,
   actionErrorText,
   creating,
-  currentSession,
-  historyItems,
-  statsPayload,
-  loadHistory,
-  startExam,
-  loadLandingData,
-  resetLandingState
-} = useMockExamLandingStore()
-
-const {
+  isLoggedIn,
+  openLoginDialog,
   formatScore,
-  formatDateTime,
   formatMinutesCompact,
   formatMinutesLong,
+  historyHydratedOnce,
   analyticsReady,
   yearCards,
-  weakestYear,
-  fastestYear,
   recommendation,
+  selectedYear,
   selectedYearCard,
-  selectedYearStats,
   selectedYearHistoryRows,
+  globalOverviewPanel,
   selectedYearSummary,
   selectedYearFocusFacts,
   heroBannerText,
   heroBannerActionLabel,
+  heroBannerActionMode,
+  heroBannerStateLabel,
+  heroBannerVisible,
   dashboardStats,
-  primaryActionLabel,
-  launchChecklist
-} = useMockExamLandingPresentation({
-  years: questionBankStore.years,
-  selectedYear,
-  currentSession,
-  historyItems,
-  statsPayload
-})
-
-watch(
-  () => auth.isLoggedIn.value,
-  (loggedIn) => {
-    // 退出登录后要立刻清空受保护的模考数据，避免页面在下一次跳转或请求失败前
-    // 还短暂显示上一个用户的状态。
-    if (!loggedIn) {
-      resetLandingState()
-      return
-    }
-
-    loadLandingData({ forceStats: true })
-  },
-  { immediate: true }
-)
-
-watch(
-  () => questionBankStore.years.value.slice(),
-  (years) => {
-    if (!years.length) return
-    if (years.includes(selectedYear.value)) return
-    selectedYear.value = years[0]
-  },
-  { immediate: true }
-)
-
-function updateSelectedYear(year) {
-  selectedYear.value = Number(year || 0) || selectedYear.value
-}
-
-const currentYearSession = computed(() => {
-  if (!currentSession.value?.id) return null
-  return Number(currentSession.value.year) === Number(selectedYear.value) ? currentSession.value : null
-})
-
-function goToSession(sessionId) {
-  if (!sessionId) return
-  router.push(`/mock-exam/session/${sessionId}`)
-}
-
-function goToResult(sessionId) {
-  if (!sessionId) return
-  router.push(`/mock-exam/result/${sessionId}`)
-}
-
-function goToReview(sessionId, scope = 'reviewable', from = 'landing') {
-  if (!sessionId) return
-  router.push(`/mock-exam/review/${sessionId}?scope=${encodeURIComponent(scope)}&from=${encodeURIComponent(from)}`)
-}
-
-async function handlePrimaryAction() {
-  if (currentSession.value?.id && Number(currentSession.value.year) === Number(selectedYear.value)) {
-    goToSession(currentSession.value.id)
-    return
-  }
-  const sessionId = await startExam(selectedYear.value)
-  goToSession(sessionId)
-}
-
-async function handleRecommendation() {
-  if (recommendation.value.action === 'resume') {
-    goToSession(currentSession.value?.id || 0)
-    return
-  }
-  const sessionId = await startExam(recommendation.value.year)
-  goToSession(sessionId)
-}
-
-async function handleHeroBannerAction() {
-  // 顶部横幅文案明确围绕“当前年份”展开，因此动作也保持一致：
-  // 优先恢复当前年份考试，否则直接从当前选中年份开卷。
-  if (currentSession.value?.id) {
-    goToSession(currentSession.value.id)
-    return
-  }
-  await handlePrimaryAction()
-}
-
-function openHistoryResult(item) {
-  if (!item?.id) return
-  if (item.status === 'in_progress') {
-    goToSession(item.id)
-    return
-  }
-  goToResult(item.id)
-}
-
-function openHistoryReview(item) {
-  if (!item?.id || item.status === 'in_progress') return
-  goToReview(item.id, 'reviewable', 'landing')
-}
+  launchChecklist,
+  updateSelectedYear,
+  handleHeroBannerAction,
+  openHistoryResult,
+  openHistoryReview
+} = useMockExamPage()
 </script>
 
 <template>
   <section class="mock-exam-view">
+    <header class="module-head">
+      <h2>整卷模拟</h2>
+      <p>按年份开启整卷真题模拟，支持中断恢复、成绩查看与考后复盘。</p>
+    </header>
+
     <section v-if="!isLoggedIn" class="login-hero">
       <div class="login-hero-copy">
         <span class="eyebrow">整卷模拟</span>
@@ -171,11 +53,61 @@ function openHistoryReview(item) {
         <div class="login-feature-list">
           <span v-for="item in launchChecklist" :key="item">{{ item }}</span>
         </div>
-        <button type="button" class="btn primary" @click="auth.openLoginDialog">立即登录</button>
+        <button type="button" class="btn primary" @click="openLoginDialog">立即登录</button>
       </div>
     </section>
 
     <template v-else>
+        <section class="global-overview-panel" aria-label="全局刷卷总览">
+          <div class="global-overview-head">
+            <span>{{ globalOverviewPanel.title }}</span>
+          </div>
+
+          <div class="global-overview-grid">
+            <article class="overview-block">
+              <div class="overview-copy">
+                <span class="overview-label">{{ globalOverviewPanel.progress.label }}</span>
+                <div class="overview-metric-row">
+                  <strong>{{ globalOverviewPanel.progress.value }}</strong>
+                  <small>{{ globalOverviewPanel.progress.hint }}</small>
+                </div>
+              </div>
+              <div class="overview-progress-track" aria-hidden="true">
+                <span :style="{ width: `${globalOverviewPanel.progress.percent}%` }"></span>
+              </div>
+            </article>
+
+            <article class="overview-block diagnosis-block">
+              <div class="overview-copy">
+                <span class="overview-label">{{ globalOverviewPanel.diagnosis.label }}</span>
+                <div class="overview-metric-row">
+                  <span class="overview-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20">
+                      <path d="M10 2.5 3.5 6v8L10 17.5 16.5 14V6L10 2.5Z" />
+                      <circle cx="10" cy="10" r="2.2" />
+                    </svg>
+                  </span>
+                  <strong class="is-danger">{{ globalOverviewPanel.diagnosis.value }}</strong>
+                </div>
+                <p>{{ globalOverviewPanel.diagnosis.detail }}</p>
+              </div>
+            </article>
+
+            <article class="overview-block accumulation-block">
+              <div class="overview-copy">
+                <span class="overview-label">{{ globalOverviewPanel.accumulation.label }}</span>
+                <div class="overview-metric-row">
+                  <strong>{{ globalOverviewPanel.accumulation.value }}</strong>
+                </div>
+              </div>
+              <div class="overview-substats">
+                <small>{{ globalOverviewPanel.accumulation.objectiveText }}</small>
+                <small>{{ globalOverviewPanel.accumulation.subjectiveText }}</small>
+              </div>
+            </article>
+          </div>
+        </section>
+
         <section class="campaign-shell">
           <aside class="year-sidebar">
             <div class="sidebar-header">
@@ -190,12 +122,14 @@ function openHistoryReview(item) {
                     :key="item.year"
                     type="button"
                     class="year-nav-item"
-                    :class="[item.status.tone, { active: item.year === selectedYear }]"
+                    :class="[item.status?.tone || 'idle', { active: item.year === selectedYear }]"
                     @click="updateSelectedYear(item.year)"
                   >
-                    <div class="year-nav-heading">
-                      <strong>{{ item.year }}</strong>
-                      <span class="status-tag" :class="item.status.tone">{{ item.status.label }}</span>
+                    <div class="year-nav-copy">
+                      <div class="year-nav-heading">
+                        <strong>{{ item.year }}</strong>
+                        <span v-if="item.status" class="status-tag" :class="item.status.tone">{{ item.status.label }}</span>
+                      </div>
                     </div>
                     <div
                       class="year-nav-ring"
@@ -215,16 +149,16 @@ function openHistoryReview(item) {
               <div class="hero-copy">
                 <span class="eyebrow">当前聚焦</span>
                 <h2>{{ selectedYear }} 年真题模拟</h2>
-                <p>{{ selectedYearSummary }}</p>
+                <p v-if="selectedYearSummary">{{ selectedYearSummary }}</p>
                 <div class="hero-tags">
-                  <span class="status-tag" :class="selectedYearCard?.status?.tone || 'idle'">{{ selectedYearCard?.status?.label || '未开始' }}</span>
-                  <span class="status-tag stable">{{ selectedYearCard?.progressLabel || '待建立基线' }}</span>
+                  <span v-if="selectedYearCard?.status" class="status-tag" :class="selectedYearCard.status.tone">{{ selectedYearCard.status.label }}</span>
                   <span v-if="recommendation.year === selectedYear" class="status-tag active">当前推荐</span>
-                  <span v-if="weakestYear?.year === selectedYear" class="status-tag warning">当前最弱</span>
-                  <span v-if="fastestYear?.year === selectedYear && fastestYear?.stats?.trendDelta > 0" class="status-tag good">提升最快</span>
                 </div>
-                <div class="hero-banner">
-                  <p>{{ heroBannerText }}</p>
+                <div v-if="heroBannerVisible" class="hero-banner" :class="{ 'is-updating': heroBannerActionMode === 'view_result', 'is-review-ready': heroBannerActionMode === 'review' }">
+                  <div class="hero-banner-copy">
+                    <span v-if="heroBannerStateLabel" class="hero-banner-state">{{ heroBannerStateLabel }}</span>
+                    <p>{{ heroBannerText }}</p>
+                  </div>
                   <button type="button" class="btn primary" :disabled="creating || !selectedYearCard" @click="handleHeroBannerAction">
                     {{ creating ? '正在创建考试...' : heroBannerActionLabel }}
                   </button>
@@ -274,101 +208,38 @@ function openHistoryReview(item) {
 
               <div class="tab-panel">
                 <div class="task-list">
-                  <article v-if="currentSessionLoading" class="task-item placeholder-item">
+                  <article v-if="historyErrorText && historyHydratedOnce" class="task-item task-alert">
                     <div class="task-main">
-                      <strong>正在检查未完成考试...</strong>
-                      <p>稍等一下，系统正在恢复你的最新进度。</p>
+                      <strong>年份记录暂时不可用</strong>
+                      <p>{{ historyErrorText }}</p>
                     </div>
                   </article>
-                  <article v-else-if="currentSessionErrorText" class="task-item task-alert">
-                    <div class="task-main">
-                      <strong>继续作答入口暂时不可用</strong>
-                      <p>{{ currentSessionErrorText }}</p>
-                    </div>
-                  </article>
-                  <article v-else-if="currentYearSession?.id" class="task-item featured-task">
-                    <div class="task-main">
-                      <div class="task-heading">
-                        <span class="status-tag active">进行中</span>
-                        <strong>本年整卷模拟</strong>
-                      </div>
-                      <p>已作答 {{ formatMinutesLong(currentYearSession.usedMinutes) }}，继续作答即可恢复现场。</p>
-                    </div>
-                    <div class="task-metrics">
-                      <div><span>客观题</span><strong>{{ formatScore(currentYearSession.objectiveScore, currentYearSession.objectiveTotalScore) }}</strong></div>
-                      <div><span>主观题</span><strong>{{ `${currentYearSession.subjectiveAnsweredCount}/${currentYearSession.subjectiveTotalCount}` }}</strong></div>
-                      <div><span>耗时</span><strong>{{ formatMinutesCompact(currentYearSession.usedMinutes) }}</strong></div>
-                    </div>
-                  <div class="task-actions">
-                    <button type="button" class="btn primary small" @click="goToSession(currentYearSession.id)">继续考试</button>
-                    </div>
-                  </article>
-                  <article v-else class="task-item empty-task">
-                    <div class="task-main">
-                      <div class="task-heading">
-                        <span class="status-tag idle">空闲</span>
-                        <strong>本年暂无进行中的模考</strong>
-                      </div>
-                      <p>现在可以直接开启 {{ selectedYear }} 年下一场模考。</p>
-                    </div>
-                    <div class="task-actions">
-                      <button type="button" class="btn secondary small" :disabled="creating || !selectedYearCard" @click="handlePrimaryAction">
-                        {{ creating ? '正在创建考试...' : primaryActionLabel }}
-                      </button>
-                    </div>
-                  </article>
-
-                  <template v-if="historyLoading">
-                    <article class="task-item placeholder-item">
-                      <div class="task-main">
-                        <strong>正在加载年份记录...</strong>
-                        <p>正在加载这一年的答题记录。</p>
-                      </div>
-                    </article>
-                  </template>
-                  <template v-else-if="historyErrorText">
-                    <article class="task-item task-alert">
-                      <div class="task-main">
-                        <strong>年份记录暂时不可用</strong>
-                        <p>{{ historyErrorText }}</p>
-                      </div>
-                      <div class="task-actions">
-                        <button type="button" class="btn secondary small" @click="loadHistory">重新获取</button>
-                      </div>
-                    </article>
-                  </template>
                   <template v-else-if="selectedYearHistoryRows.length">
                     <article v-for="item in selectedYearHistoryRows" :key="item.id" class="task-item timeline-item">
                       <div class="task-main">
                         <div class="task-heading">
-                          <span class="status-tag" :class="item.status === 'in_progress' ? 'active' : item.status === 'expired' ? 'alert' : 'fresh'">
-                            {{ item.status === 'in_progress' ? '进行中' : item.status === 'expired' ? '超时' : '已完成' }}
-                          </span>
                           <strong>整卷模拟</strong>
                         </div>
-                        <p>{{ item.status === 'in_progress' ? '开始时间' : '交卷时间' }}：{{ formatDateTime(item.submittedAt || item.startedAt) }}</p>
+                        <p>{{ item.displayDescription }}</p>
                       </div>
                       <div class="task-metrics timeline-metrics">
+                        <div v-if="item.finalScoreReady"><span>总分</span><strong>{{ formatScore(item.finalTotalScore, item.finalTotalPossible) }}</strong></div>
                         <div><span>客观题</span><strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong></div>
                         <div><span>主观题</span><strong>{{ `${item.subjectiveAnsweredCount}/${item.subjectiveTotalCount}` }}</strong></div>
                         <div><span>耗时</span><strong>{{ formatMinutesCompact(item.usedMinutes) }}</strong></div>
                       </div>
                       <div class="task-actions">
-                        <button v-if="item.status === 'in_progress'" type="button" class="btn primary small" @click="openHistoryResult(item)">继续作答</button>
-                        <template v-else>
-                          <button type="button" class="btn secondary small" @click="openHistoryResult(item)">查看报告</button>
-                          <button type="button" class="btn ghost small" @click="openHistoryReview(item)">进入复盘</button>
-                        </template>
+                        <button type="button" class="btn secondary small" @click="openHistoryResult(item)">{{ item.resultActionLabel }}</button>
+                        <button type="button" class="btn ghost small" @click="openHistoryReview(item)">{{ item.reviewActionLabel }}</button>
                       </div>
                     </article>
                   </template>
-                  <article v-else class="task-item empty-task">
+                  <article v-else-if="historyHydratedOnce" class="task-item empty-task">
                     <div class="task-main">
                       <div class="task-heading">
-                        <span class="status-tag idle">未开始</span>
-                        <strong>{{ selectedYear }} 年还没有答题记录</strong>
+                        <strong>{{ selectedYear }} 年还没有已复盘记录</strong>
                       </div>
-                      <p>先完成这一年的第一场模考，这里会自动生成复盘记录。</p>
+                      <p>完成并复盘这一年的模考后，历史档案会显示在这里。</p>
                     </div>
                   </article>
                 </div>
@@ -397,6 +268,28 @@ function openHistoryReview(item) {
   color: var(--text-body);
 }
 
+.module-head {
+  border: 1px solid var(--panel-border);
+  border-radius: 24px;
+  padding: 1rem 1.08rem;
+  background:
+    radial-gradient(circle at top right, rgba(37, 99, 235, 0.08), transparent 30%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.95) 100%);
+  box-shadow: var(--shadow-sm);
+}
+
+.module-head h2 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.34rem;
+}
+
+.module-head p {
+  margin: 0.5rem 0 0;
+  color: var(--text-body);
+  line-height: 1.62;
+}
+
 .campaign-shell {
   display: grid;
   grid-template-columns: minmax(260px, 288px) minmax(0, 1fr);
@@ -409,6 +302,7 @@ function openHistoryReview(item) {
   gap: 1.25rem;
 }
 
+.global-overview-panel,
 .year-sidebar,
 .hero-panel,
 .dashboard-panel,
@@ -426,6 +320,123 @@ function openHistoryReview(item) {
 .task-panel,
 .login-hero {
   padding: 1.2rem;
+}
+
+.global-overview-panel {
+  padding: 0.85rem 1rem 0.95rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(226, 232, 240, 0.8);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.04);
+  backdrop-filter: none;
+  display: grid;
+  gap: 0.72rem;
+  margin-bottom: 0.2rem;
+}
+
+.global-overview-head span {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #475569;
+}
+
+.global-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.overview-block {
+  padding: 0.15rem 1rem 0.1rem;
+  display: grid;
+  gap: 0.68rem;
+}
+
+.overview-block + .overview-block {
+  border-left: 1px solid rgba(226, 232, 240, 0.72);
+}
+
+.overview-copy {
+  display: grid;
+  gap: 0.28rem;
+}
+
+.overview-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.overview-metric-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.overview-metric-row strong {
+  color: #0f172a;
+  font-size: 1.22rem;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.overview-metric-row small,
+.overview-copy p,
+.overview-substats small {
+  font-size: 0.76rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.overview-copy p {
+  margin: 0;
+}
+
+.overview-progress-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(226, 232, 240, 0.9);
+}
+
+.overview-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+}
+
+.overview-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(254, 242, 242, 0.98);
+  color: #dc2626;
+}
+
+.overview-icon svg {
+  width: 12px;
+  height: 12px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+}
+
+.overview-metric-row .is-danger {
+  color: #dc2626;
+}
+
+.overview-substats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 
 .year-sidebar {
@@ -592,9 +603,50 @@ function openHistoryReview(item) {
   background: rgba(239, 246, 255, 0.96);
 }
 
+.hero-banner-copy {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.hero-banner-state {
+  width: fit-content;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.26rem 0.58rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  background: rgba(219, 234, 254, 0.96);
+  color: #1d4ed8;
+}
+
+.hero-banner.is-updating {
+  border-color: rgba(96, 165, 250, 0.58);
+  background:
+    linear-gradient(180deg, rgba(239, 246, 255, 0.98) 0%, rgba(232, 244, 255, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+.hero-banner.is-review-ready {
+  border-color: rgba(129, 140, 248, 0.38);
+  background:
+    radial-gradient(circle at right center, rgba(224, 231, 255, 0.72), transparent 28%),
+    linear-gradient(180deg, rgba(245, 247, 255, 0.98) 0%, rgba(238, 242, 255, 0.96) 100%);
+  box-shadow:
+    0 16px 30px rgba(99, 102, 241, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+}
+
+.hero-banner.is-review-ready .hero-banner-state {
+  background: rgba(224, 231, 255, 0.98);
+  color: #4338ca;
+}
+
 .hero-banner p {
   margin: 0;
-  flex: 1 1 auto;
   color: #1e40af;
   line-height: 1.65;
   font-weight: 600;
@@ -794,6 +846,11 @@ function openHistoryReview(item) {
   gap: 0.6rem;
 }
 
+.year-nav-copy {
+  display: grid;
+  gap: 0.34rem;
+}
+
 .year-nav-heading {
   flex-wrap: wrap;
 }
@@ -853,11 +910,6 @@ function openHistoryReview(item) {
   flex-wrap: nowrap;
   align-items: center;
   gap: 1.1rem;
-}
-
-.featured-task {
-  border-bottom-color: rgba(96, 165, 250, 0.32);
-  background: linear-gradient(90deg, rgba(239, 246, 255, 0.74) 0%, rgba(255, 255, 255, 0) 70%);
 }
 
 .empty-task {
@@ -959,34 +1011,14 @@ function openHistoryReview(item) {
   color: #1d4ed8;
 }
 
-.status-tag.fresh {
-  background: rgba(238, 242, 255, 0.96);
-  color: #4338ca;
+.status-tag.processing {
+  background: rgba(219, 234, 254, 0.92);
+  color: #1d4ed8;
 }
 
-.status-tag.warning {
+.status-tag.review {
   background: rgba(255, 237, 213, 0.96);
   color: #c2410c;
-}
-
-.status-tag.good {
-  background: rgba(220, 252, 231, 0.94);
-  color: #047857;
-}
-
-.status-tag.alert {
-  background: rgba(254, 226, 226, 0.94);
-  color: #b91c1c;
-}
-
-.status-tag.stable {
-  background: rgba(241, 245, 249, 0.96);
-  color: #334155;
-}
-
-.status-tag.idle {
-  background: rgba(241, 245, 249, 0.96);
-  color: #64748b;
 }
 
 .state {
@@ -1089,6 +1121,7 @@ function openHistoryReview(item) {
 }
 
 @media (max-width: 940px) {
+  .global-overview-grid,
   .dashboard-grid,
   .hero-focus-grid {
     grid-template-columns: 1fr;
@@ -1115,6 +1148,17 @@ function openHistoryReview(item) {
   .timeline-item .task-actions {
     margin-left: 0;
   }
+
+  .overview-block {
+    padding: 0.1rem 0;
+  }
+
+  .overview-block + .overview-block {
+    border-left: 0;
+    border-top: 1px solid rgba(226, 232, 240, 0.72);
+    margin-top: 0.7rem;
+    padding-top: 0.8rem;
+  }
 }
 
 @media (max-width: 720px) {
@@ -1122,6 +1166,7 @@ function openHistoryReview(item) {
     gap: 1rem;
   }
 
+  .global-overview-panel,
   .year-sidebar,
   .dashboard-panel,
   .task-panel,
@@ -1148,6 +1193,11 @@ function openHistoryReview(item) {
   .hero-copy h2,
   .login-hero-copy h2 {
     font-size: clamp(1.9rem, 8vw, 2.5rem);
+  }
+
+  .overview-substats {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
   }
 
   .launch-checklist span,

@@ -15,7 +15,7 @@ import {
   previewQuestionDraft,
   publishQuestionDraft,
   saveQuestionMarkdown
-} from '../services/adminAuthoringApi'
+} from '../../repositories/adminAuthoringRepository'
 
 export function useAdminAuthoringWorkspace(props, emit) {
   // 录题工作区负责“草稿编辑 -> 预览 -> 保存 Markdown -> 发布题库”整条链路。
@@ -233,7 +233,7 @@ export function useAdminAuthoringWorkspace(props, emit) {
       preview.value = response
       markPreviewFresh()
       syncLoaderWithCurrentForm()
-      setMessage('success', response.message || '题目已载入')
+      setMessage('success', response.message || '题目已载入，可继续编辑。')
     } catch (error) {
       if (handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
       setMessage('error', error?.message || '读取题目失败，请稍后重试')
@@ -268,7 +268,14 @@ export function useAdminAuthoringWorkspace(props, emit) {
         })
       }
 
-      setMessage('success', response.message || '操作成功')
+      const successMessage =
+        action === 'save'
+          ? response.message || '源文件已保存到题库目录。'
+          : action === 'publish'
+            ? response.message || '题目已保存并发布到题库。'
+            : response.message || '预览已生成。'
+
+      setMessage('success', successMessage)
     } catch (error) {
       if (handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
       setMessage('error', error?.message || '录题操作失败，请稍后重试')

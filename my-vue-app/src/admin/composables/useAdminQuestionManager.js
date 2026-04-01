@@ -7,8 +7,8 @@ import {
   useAdminQuestionDraftForm
 } from './useAdminQuestionDraftForm'
 import { useAdminQuestionDraftMedia } from './useAdminQuestionDraftMedia'
-import { previewQuestionDraft } from '../services/adminAuthoringApi'
-import { getAdminQuestionDetail, listAdminQuestions, updateAdminQuestion } from '../services/adminQuestionsApi'
+import { previewQuestionDraft } from '../../repositories/adminAuthoringRepository'
+import { getAdminQuestionDetail, listAdminQuestions, updateAdminQuestion } from '../../repositories/adminQuestionsRepository'
 
 export function useAdminQuestionManager(props, emit) {
   // 题库管理器聚焦已有题目的“查找、查看、编辑、迁移”流程，

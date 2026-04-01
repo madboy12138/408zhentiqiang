@@ -84,18 +84,43 @@ python app/main.py
 ## 4.1 运行测试与结构检查
 
 ```bash
-# 运行后端接口回归
-.\.venv\Scripts\python.exe -m unittest discover -s tests
+# 运行后端测试
+.\.venv\Scripts\python.exe -m pytest tests -q
 
-# 检查 learning-side 分层边界
+# 检查后端分层边界
 .\.venv\Scripts\python.exe scripts/check_learning_boundaries.py
+
+# 检查模块是否可正常编译导入
+.\.venv\Scripts\python.exe -m compileall app
 ```
+
+推荐按下面顺序做一轮最小验收：
+
+```bash
+cd backend
+.\.venv\Scripts\python.exe scripts/check_learning_boundaries.py
+.\.venv\Scripts\python.exe -m pytest tests -q
+.\.venv\Scripts\python.exe -m compileall app
+```
+
+说明：
+
+- 这些命令默认在 `backend/` 目录下执行
+- 优先使用 `backend/.venv` 里的 Python，避免系统解释器找不到依赖或 `app` 包路径
+- 当前边界检查同时覆盖 learning-side 与 admin-side endpoint
 
 当前分层检查会约束：
 
-- learning-side endpoint 不直接 import `app.models`
-- learning-side endpoint 不直接做 `db.commit / db.execute / db.scalar / db.scalars`
+- learning-side 与 admin-side endpoint 都不直接 import `app.models`
+- learning-side 与 admin-side endpoint 都不直接做 `db.commit / db.execute / db.scalar / db.scalars`
 - service 层不允许引用 `HTTPException`
+
+当前领域包：
+
+- `app/services/exams/`
+  - 模考会话 shared / lifecycle / queries / answers
+- `app/services/authoring/`
+  - 录题 / 讲解 / 管理端题库工作流
 
 ## 5. 当前已提供的 API 模块
 

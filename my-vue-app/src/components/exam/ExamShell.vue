@@ -154,8 +154,15 @@ watch(
   <section class="exam-shell">
     <header class="exam-shell-head">
       <div class="exam-head-copy">
-        <button type="button" class="back-link" @click="emit('back')">返回模拟考试首页</button>
-        <h2>{{ session.year }} 年整卷模拟</h2>
+        <div class="exam-head-row">
+          <button type="button" class="page-back-btn" @click="emit('back')">
+            <svg class="back-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M11.5 5.5L7 10l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span>返回模拟考试首页</span>
+          </button>
+          <h2>{{ session.year }} 年整卷模拟</h2>
+        </div>
         <p>客观题自动判分，主观题会保留作答内容供你考后复盘。</p>
       </div>
 
@@ -258,34 +265,64 @@ watch(
     radial-gradient(circle at top left, rgba(37, 99, 235, 0.12), transparent 38%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%);
   box-shadow: 0 22px 44px rgba(15, 23, 42, 0.07);
-  padding: 1rem 1.15rem;
+  padding: 0.96rem 1.08rem 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
 
+.exam-head-row {
+  display: flex;
+  align-items: center;
+  gap: 0.62rem;
+  flex-wrap: wrap;
+}
+
 .exam-head-copy h2 {
-  margin: 0.18rem 0 0;
+  margin: 0;
   color: #0f172a;
   font-size: 1.22rem;
+  line-height: 1.2;
 }
 
 .exam-head-copy p {
-  margin: 0.38rem 0 0;
+  margin: 0.42rem 0 0;
   color: #475569;
-  line-height: 1.68;
-  font-size: 0.9rem;
+  line-height: 1.62;
+  font-size: 0.89rem;
 }
 
-.back-link {
+.page-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 10px;
   border: none;
   background: transparent;
-  color: #2563eb;
+  color: #64748b;
   cursor: pointer;
-  padding: 0;
-  font-size: 0.82rem;
-  font-weight: 700;
+  min-height: 2.125rem;
+  padding: 0.42rem 0.64rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.page-back-btn:hover {
+  background: rgba(226, 232, 240, 0.72);
+  color: #0f172a;
+}
+
+.back-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex-shrink: 0;
 }
 
 .exam-head-actions {

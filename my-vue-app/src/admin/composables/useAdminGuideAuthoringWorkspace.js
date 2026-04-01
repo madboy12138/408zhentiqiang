@@ -8,7 +8,7 @@ import {
   publishGuideDraft,
   saveGuideMarkdown,
   uploadGuideImage
-} from '../services/adminGuidesApi'
+} from '../../repositories/adminGuidesRepository'
 
 const SUBJECT_OPTIONS = Object.entries(specialPracticeSubjectNameMap).map(([value, label]) => ({ value, label }))
 

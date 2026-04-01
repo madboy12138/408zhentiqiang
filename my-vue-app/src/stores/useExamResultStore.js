@@ -22,7 +22,6 @@ export function useExamResultStore() {
       result.value = await fetchExamSessionResult(sessionId)
       return result.value
     } catch (error) {
-      result.value = null
       errorText.value = error?.message || '加载考试结果失败，请稍后重试'
       throw error
     } finally {
