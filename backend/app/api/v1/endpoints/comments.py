@@ -19,12 +19,12 @@ class CreateCommentPayload(BaseModel):
 
 @router.get("")
 def list_comments_endpoint(
-    question_uid: str | None = Query(default=None),
+    questionUid: str | None = Query(default=None),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return list_comments(db, user=user, question_uid=question_uid)
+        return list_comments(db, user=user, question_uid=questionUid)
     except ServiceError as error:
         raise to_http_exception(error) from error
 
@@ -47,25 +47,25 @@ def create_comment_endpoint(
         raise to_http_exception(error) from error
 
 
-@router.post("/{comment_id}/like")
+@router.post("/{commentId}/like")
 def toggle_like_endpoint(
-    comment_id: int,
+    commentId: int,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return toggle_like(db, user=user, comment_id=comment_id)
+        return toggle_like(db, user=user, comment_id=commentId)
     except ServiceError as error:
         raise to_http_exception(error) from error
 
 
-@router.delete("/{comment_id}")
+@router.delete("/{commentId}")
 def delete_comment_endpoint(
-    comment_id: int,
+    commentId: int,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return delete_comment(db, user=user, comment_id=comment_id)
+        return delete_comment(db, user=user, comment_id=commentId)
     except ServiceError as error:
         raise to_http_exception(error) from error

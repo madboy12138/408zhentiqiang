@@ -2,7 +2,7 @@ import { requestJson } from '../services/apiClient'
 
 export async function fetchComments({ questionUid = '' } = {}) {
   const query = new URLSearchParams({
-    question_uid: String(questionUid || '').trim()
+    questionUid: String(questionUid || '').trim()
   })
 
   const payload = await requestJson('/api/v1/comments', {

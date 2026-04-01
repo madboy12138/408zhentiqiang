@@ -172,9 +172,9 @@ async def upload_question_image(
 
 
 @router.get("/load")
-def load_existing_question_draft(year: int, question_id: int, db: Session = Depends(get_db)) -> dict:
+def load_existing_question_draft(year: int, questionId: int, db: Session = Depends(get_db)) -> dict:
     try:
-        return load_existing_question_draft_payload(db, year=year, question_id=question_id)
+        return load_existing_question_draft_payload(db, year=year, question_id=questionId)
     except NotFoundError as exc:
         raise to_http_exception(exc) from exc
     except ValueError as exc:

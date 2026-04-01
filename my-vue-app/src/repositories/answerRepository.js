@@ -14,9 +14,9 @@ export async function submitAnswerRecord({ questionUid = '', selectedOption = ''
     method: 'POST',
     auth: true,
     data: {
-      question_uid: questionUid,
-      selected_option: selectedOption,
-      subjective_answer: subjectiveAnswer
+      questionUid,
+      selectedOption,
+      subjectiveAnswer
     },
     defaultErrorMessage: '提交答案失败，请稍后重试'
   })

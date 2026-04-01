@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -16,6 +17,11 @@ from app.models import Question
 
 
 class QuestionsApiTestCase(unittest.TestCase):
+    def assert_not_contains_legacy_keys(self, payload: object, *keys: str) -> None:
+        encoded = json.dumps(payload, ensure_ascii=False)
+        for key in keys:
+            self.assertNotIn(f'"{key}"', encoded)
+
     def setUp(self) -> None:
         self.temp_db = tempfile.NamedTemporaryFile(prefix="questions-tests-", suffix=".db", delete=False)
         self.temp_db.close()
@@ -103,6 +109,7 @@ class QuestionsApiTestCase(unittest.TestCase):
         self.assertEqual(list_response.status_code, 200)
 
         payload = list_response.json()
+        self.assert_not_contains_legacy_keys(payload, "question_uid", "question_id", "point_ids", "sub_questions")
         self.assertEqual(payload["filters"], {"year": 2025, "subject": "ds", "keyword": "链表"})
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["items"][0]["questionUid"], "q_questions_ds_2025_1")
@@ -112,6 +119,7 @@ class QuestionsApiTestCase(unittest.TestCase):
     def test_get_question_detail_requires_year_and_missing_question_error(self) -> None:
         detail_response = self.client.get(f"{settings.api_v1_prefix}/questions/1", params={"year": 2025})
         self.assertEqual(detail_response.status_code, 200)
+        self.assert_not_contains_legacy_keys(detail_response.json(), "question_uid", "question_id", "point_ids", "sub_questions")
         self.assertEqual(detail_response.json()["title"], "链表选择题")
         self.assertEqual(detail_response.json()["questionUid"], "q_questions_ds_2025_1")
         self.assertNotIn("dbId", detail_response.json())

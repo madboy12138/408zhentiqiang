@@ -15,9 +15,9 @@ def list_wrong_book_endpoint(user=Depends(get_current_user), db: Session = Depen
     return list_wrong_book(db, user=user)
 
 
-@router.post("/{question_uid}")
+@router.post("/{questionUid}")
 def add_wrong_book_endpoint(
-    question_uid: str,
+    questionUid: str,
     count: int = Query(1, ge=1, le=100000),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -26,16 +26,16 @@ def add_wrong_book_endpoint(
         return add_wrong_book(
             db,
             user=user,
-            question_uid=question_uid,
+            question_uid=questionUid,
             count=count,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error
 
 
-@router.delete("/{question_uid}")
+@router.delete("/{questionUid}")
 def remove_wrong_book_endpoint(
-    question_uid: str,
+    questionUid: str,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -43,7 +43,7 @@ def remove_wrong_book_endpoint(
         return remove_wrong_book(
             db,
             user=user,
-            question_uid=question_uid,
+            question_uid=questionUid,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error

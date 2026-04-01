@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -16,6 +17,11 @@ from app.models import Question, UserQuestionTag
 
 
 class AnswersApiTestCase(unittest.TestCase):
+    def assert_not_contains_legacy_keys(self, payload: object, *keys: str) -> None:
+        encoded = json.dumps(payload, ensure_ascii=False)
+        for key in keys:
+            self.assertNotIn(f'"{key}"', encoded)
+
     def setUp(self) -> None:
         self.temp_db = tempfile.NamedTemporaryFile(prefix="answers-tests-", suffix=".db", delete=False)
         self.temp_db.close()
@@ -121,21 +127,22 @@ class AnswersApiTestCase(unittest.TestCase):
         first_submit_response = self.client.post(
             f"{settings.api_v1_prefix}/answers/submit",
             json={
-                "question_uid": "q_answers_choice",
-                "selected_option": "A",
-                "subjective_answer": "",
+                "questionUid": "q_answers_choice",
+                "selectedOption": "A",
+                "subjectiveAnswer": "",
             },
             headers=headers,
         )
         self.assertEqual(first_submit_response.status_code, 200)
         self.assertTrue(first_submit_response.json()["isCorrect"])
+        self.assert_not_contains_legacy_keys(first_submit_response.json(), "question_uid", "selected_option", "subjective_answer")
 
         second_submit_response = self.client.post(
             f"{settings.api_v1_prefix}/answers/submit",
             json={
-                "question_uid": "q_answers_choice",
-                "selected_option": "B",
-                "subjective_answer": "",
+                "questionUid": "q_answers_choice",
+                "selectedOption": "B",
+                "subjectiveAnswer": "",
             },
             headers=headers,
         )
@@ -145,9 +152,9 @@ class AnswersApiTestCase(unittest.TestCase):
         subjective_submit_response = self.client.post(
             f"{settings.api_v1_prefix}/answers/submit",
             json={
-                "question_uid": "q_answers_subjective",
-                "selected_option": "",
-                "subjective_answer": "主观题答案",
+                "questionUid": "q_answers_subjective",
+                "selectedOption": "",
+                "subjectiveAnswer": "主观题答案",
             },
             headers=headers,
         )
@@ -155,6 +162,15 @@ class AnswersApiTestCase(unittest.TestCase):
 
         submissions_response = self.client.get(f"{settings.api_v1_prefix}/answers/submissions", headers=headers)
         self.assertEqual(submissions_response.status_code, 200)
+        self.assert_not_contains_legacy_keys(
+            submissions_response.json(),
+            "question_uid",
+            "question_id",
+            "selected_option",
+            "subjective_answer",
+            "submitted_at",
+            "attempt_count",
+        )
         items = submissions_response.json()["items"]
         self.assertEqual(len(items), 2)
 
@@ -190,6 +206,22 @@ class AnswersApiTestCase(unittest.TestCase):
         with self.SessionLocal() as db:
             rows = db.scalars(select(UserQuestionTag)).all()
         self.assertEqual(rows, [])
+
+    def test_submit_answer_rejects_legacy_snake_case_payload(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/answers/submit",
+            json={
+                "question_uid": "q_answers_choice",
+                "selected_option": "A",
+                "subjective_answer": "",
+            },
+            headers=headers,
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("questionUid", json.dumps(response.json(), ensure_ascii=False))
 
 if __name__ == "__main__":
     unittest.main()

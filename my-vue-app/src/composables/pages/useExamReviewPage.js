@@ -16,6 +16,11 @@ import {
   optionStateIcon as resolveOptionStateIcon,
   shouldUseCompactOptionLayout
 } from '../../utils/examReviewPresentation'
+import {
+  buildMockExamLandingLocation,
+  buildMockExamResultLocation,
+  resolveMockExamContextYear
+} from '../../router/mockExamRouteContext'
 
 export function useExamReviewPage(props, emit) {
   const route = useRoute()
@@ -42,10 +47,10 @@ export function useExamReviewPage(props, emit) {
 
   const { loading, errorText, summary, reviewItems, selectedItem } = reviewStore
   const contextYear = computed(() => {
-    const sessionYear = Number(reviewStore.reviewPayload.value?.session?.year || 0)
-    if (sessionYear > 0) return sessionYear
-    const routeYear = Number(route.query.year || 0)
-    return Number.isFinite(routeYear) && routeYear > 0 ? routeYear : 0
+    return resolveMockExamContextYear({
+      sessionYear: reviewStore.reviewPayload.value?.session?.year,
+      routeYear: route.query.year
+    })
   })
 
   const reviewScopeLabel = computed(() => {
@@ -124,18 +129,11 @@ export function useExamReviewPage(props, emit) {
   }
 
   function handleBack() {
-    const query = contextYear.value > 0 ? { year: String(contextYear.value) } : {}
     if (String(route.query.from || 'landing') === 'result') {
-      router.push({
-        path: `/mock-exam/result/${props.sessionId}`,
-        query
-      })
+      router.push(buildMockExamResultLocation(props.sessionId, contextYear.value))
       return
     }
-    router.push({
-      path: '/mock-exam',
-      query
-    })
+    router.push(buildMockExamLandingLocation(contextYear.value))
   }
 
   function footerBackText() {

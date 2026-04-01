@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -16,6 +17,11 @@ from app.models import Question
 
 
 class CommentsApiTestCase(unittest.TestCase):
+    def assert_not_contains_legacy_keys(self, payload: object, *keys: str) -> None:
+        encoded = json.dumps(payload, ensure_ascii=False)
+        for key in keys:
+            self.assertNotIn(f'"{key}"', encoded)
+
     def setUp(self) -> None:
         self.temp_db = tempfile.NamedTemporaryFile(prefix="comments-tests-", suffix=".db", delete=False)
         self.temp_db.close()
@@ -113,10 +119,11 @@ class CommentsApiTestCase(unittest.TestCase):
         self.assertEqual(create_reply_response.status_code, 200)
 
         list_response = self.client.get(
-            f"{settings.api_v1_prefix}/comments?question_uid=q_comments_choice",
+            f"{settings.api_v1_prefix}/comments?questionUid=q_comments_choice",
             headers=owner_headers,
         )
         self.assertEqual(list_response.status_code, 200)
+        self.assert_not_contains_legacy_keys(list_response.json(), "question_uid", "question_id", "comment_id", "parent_id")
         items = list_response.json()["items"]
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]["content"], "主评论")
@@ -151,7 +158,7 @@ class CommentsApiTestCase(unittest.TestCase):
         self.assertEqual(delete_response.status_code, 200)
 
         list_after_delete_response = self.client.get(
-            f"{settings.api_v1_prefix}/comments?question_uid=q_comments_choice",
+            f"{settings.api_v1_prefix}/comments?questionUid=q_comments_choice",
             headers=owner_headers,
         )
         self.assertEqual(list_after_delete_response.status_code, 200)
@@ -197,16 +204,16 @@ class CommentsApiTestCase(unittest.TestCase):
         self.assertEqual(second_response.status_code, 400)
         self.assertEqual(second_response.json()["detail"], "评论内容重复度过高，请补充有效信息后再发送")
 
-    def test_list_comments_rejects_legacy_camel_case_query_param(self) -> None:
+    def test_list_comments_rejects_legacy_snake_case_query_param(self) -> None:
         headers = self._register("comments_query_user")
 
         response = self.client.get(
-            f"{settings.api_v1_prefix}/comments?questionUid=q_comments_choice",
+            f"{settings.api_v1_prefix}/comments?question_uid=q_comments_choice",
             headers=headers,
         )
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json()["detail"], "question_uid 不能为空")
+        self.assertEqual(response.json()["detail"], "questionUid 不能为空")
 
 
 if __name__ == "__main__":

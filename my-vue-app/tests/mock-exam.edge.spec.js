@@ -9,6 +9,15 @@ import {
   registerAccount
 } from './helpers/userSession'
 
+async function expectLandingFollowUpState(page, year) {
+  await expect(page.getByText('历次模考记录').first()).toBeVisible()
+  await expect(
+    page.locator('.hero-banner').getByRole('button', { name: /^(进入复盘|查看最新结果)$/ })
+  ).toBeVisible()
+  await expect(page.locator('.year-nav-item.active')).toContainText(/待复盘|批改中/)
+  await expect(page.getByText(new RegExp(`${year} 年还没有已复盘记录`)).first()).toBeVisible()
+}
+
 test.describe.serial('Edge 模拟考试', () => {
   test('游客点击模拟考试会触发登录', async ({ page }) => {
     await page.goto('/')
@@ -88,9 +97,7 @@ test.describe.serial('Edge 模拟考试', () => {
 
     await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
-    await expect(page.getByText('历次模考记录').first()).toBeVisible()
-    await expect(page.locator('.hero-banner').getByRole('button', { name: '进入复盘', exact: true })).toBeVisible()
-    await expect(page.getByText(new RegExp(`${year} 年还没有已复盘记录`)).first()).toBeVisible()
+    await expectLandingFollowUpState(page, year)
 
     const historyPayload = await fetchAuthedJson(request, token, '/api/v1/exams/history')
     expect(Array.isArray(historyPayload?.items)).toBeTruthy()

@@ -2,6 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ExamShell from '../components/exam/ExamShell.vue'
+import {
+  buildMockExamLandingLocation,
+  buildMockExamResultLocation,
+  resolveMockExamContextYear
+} from '../router/mockExamRouteContext'
 import { useMockExamSessionStore } from '../stores/useMockExamSessionStore'
 
 const props = defineProps({
@@ -49,18 +54,14 @@ async function handleSubmit() {
 }
 
 function resolveContextYear() {
-  const sessionYear = Number(session.value?.year || 0)
-  if (sessionYear > 0) return sessionYear
-  const routeYear = Number(route.query.year || 0)
-  return Number.isFinite(routeYear) && routeYear > 0 ? routeYear : 0
+  return resolveMockExamContextYear({
+    sessionYear: session.value?.year,
+    routeYear: route.query.year
+  })
 }
 
 function handleBack() {
-  const year = resolveContextYear()
-  router.push({
-    path: '/mock-exam',
-    query: year > 0 ? { year: String(year) } : {}
-  })
+  router.push(buildMockExamLandingLocation(resolveContextYear()))
 }
 
 watch(
@@ -69,11 +70,7 @@ watch(
     // 考试是否已过期或已交卷以后端状态为准，一旦状态变化，
     // 当前路由就自动切到结果页。
     if (!status || status === 'in_progress' || !session.value?.id) return
-    const year = resolveContextYear()
-    router.push({
-      path: `/mock-exam/result/${session.value.id}`,
-      query: year > 0 ? { year: String(year) } : {}
-    })
+    router.push(buildMockExamResultLocation(session.value.id, resolveContextYear()))
   }
 )
 

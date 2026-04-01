@@ -2,6 +2,11 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useExamEventStream } from '../useExamEventStream'
 import { buildResultCell } from '../../question-types/registry'
+import {
+  buildMockExamLandingLocation,
+  buildMockExamReviewLocation,
+  resolveMockExamContextYear
+} from '../../router/mockExamRouteContext'
 import { useExamResultStore } from '../../stores/useExamResultStore'
 
 export function useExamResultPage(sessionIdRef) {
@@ -200,10 +205,10 @@ export function useExamResultPage(sessionIdRef) {
   ]
 
   const contextYear = computed(() => {
-    const sessionYear = Number(result.value?.session?.year || 0)
-    if (sessionYear > 0) return sessionYear
-    const routeYear = Number(route.query.year || 0)
-    return Number.isFinite(routeYear) && routeYear > 0 ? routeYear : 0
+    return resolveMockExamContextYear({
+      sessionYear: result.value?.session?.year,
+      routeYear: route.query.year
+    })
   })
 
   const subjectiveHeatmapCards = computed(() =>
@@ -259,24 +264,17 @@ export function useExamResultPage(sessionIdRef) {
 
   function startReview(scope) {
     if (!result.value?.session?.id) return
-    const query = {
-      scope,
-      from: 'result'
-    }
-    if (contextYear.value > 0) {
-      query.year = String(contextYear.value)
-    }
-    router.push({
-      path: `/mock-exam/review/${result.value.session.id}`,
-      query
-    })
+    router.push(
+      buildMockExamReviewLocation(result.value.session.id, {
+        scope,
+        from: 'result',
+        year: contextYear.value
+      })
+    )
   }
 
   function goBackToMockExam() {
-    router.push({
-      path: '/mock-exam',
-      query: contextYear.value > 0 ? { year: String(contextYear.value) } : {}
-    })
+    router.push(buildMockExamLandingLocation(contextYear.value))
   }
 
   async function loadResult() {

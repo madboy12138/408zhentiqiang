@@ -5,18 +5,18 @@ import {
 } from '../../../src/normalizers/questionNormalizer'
 
 describe('questionNormalizer', () => {
-  it('normalizes snake_case question payloads into the app model', () => {
+  it('normalizes camelCase question payloads into the app model', () => {
     const normalized = normalizeQuestion({
       id: 8,
-      question_uid: 'q-8',
-      question_id: 12,
+      questionUid: 'q-8',
+      questionId: 12,
       year: 2024,
       type: 'subjective',
-      subject_label: '数据结构',
-      point_ids: ['DS-1', ''],
-      correct_answer: 'B',
-      reference_answer: '参考答案',
-      sub_questions: [{ id: 1, stem: '说明原因' }]
+      subjectLabel: '数据结构',
+      pointIds: ['DS-1', ''],
+      correctAnswer: 'B',
+      referenceAnswer: '参考答案',
+      subQuestions: [{ id: 1, stem: '说明原因' }]
     })
 
     expect(normalized).toMatchObject({
@@ -33,11 +33,33 @@ describe('questionNormalizer', () => {
     expect(normalized.subQuestions).toEqual([{ id: 1, stem: '说明原因' }])
   })
 
+  it('no longer maps legacy snake_case fields', () => {
+    const normalized = normalizeQuestion({
+      id: 8,
+      question_uid: 'q-8',
+      question_id: 12,
+      subject_label: '数据结构',
+      point_ids: ['DS-1'],
+      correct_answer: 'B',
+      reference_answer: '参考答案',
+      sub_questions: [{ id: 1, stem: '说明原因' }]
+    })
+
+    expect(normalized.questionUid).toBe('')
+    expect(normalized.questionNo).toBe(8)
+    expect(normalized.id).toBe(8)
+    expect(normalized.subjectLabel).toBe('')
+    expect(normalized.pointIds).toEqual([])
+    expect(normalized.correctAnswer).toBe('')
+    expect(normalized.referenceAnswer).toBe('')
+    expect(normalized.subQuestions).toEqual([])
+  })
+
   it('filters invalid entries and keeps questions sortable by id', () => {
     const list = normalizeQuestionList([
-      { id: 3, question_uid: 'q-3' },
-      { id: 0, question_uid: 'q-0' },
-      { id: 1, question_uid: 'q-1' }
+      { id: 3, questionUid: 'q-3' },
+      { id: 0, questionUid: 'q-0' },
+      { id: 1, questionUid: 'q-1' }
     ])
 
     expect(list.map((item) => item.id)).toEqual([3, 1])

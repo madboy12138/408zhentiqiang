@@ -25,13 +25,13 @@ def list_questions(
     return list_questions_service(db, year=year, subject=subject, keyword=keyword, limit=limit)
 
 
-@router.get("/{question_id}")
+@router.get("/{questionId}")
 def get_question(
-    question_id: int,
+    questionId: int,
     year: int = Query(...),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return get_question_detail(db, question_id=question_id, year=year)
+        return get_question_detail(db, question_id=questionId, year=year)
     except ServiceError as error:
         raise to_http_exception(error) from error

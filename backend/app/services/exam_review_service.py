@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.models import ExamSession, User
 from app.services.exam_serializers import SUBJECT_LABELS, now_utc, serialize_exam_review_item, serialize_exam_session
-from app.services.exam_session_service import load_session_bundle, resolve_session_or_404
+from app.services.exams import load_session_bundle, resolve_session_or_404
 from app.services.exam_streams import publish_exam_session_event
 from app.services.subjective_grading_service import queue_subjective_grading_for_session
 from app.services.service_errors import ConflictError, ValidationError

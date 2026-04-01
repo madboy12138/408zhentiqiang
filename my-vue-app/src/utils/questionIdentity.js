@@ -20,9 +20,9 @@ export function getQuestionIdentity(input) {
     }
   }
 
-  const questionUid = normalizeQuestionUid(input.questionUid ?? input.question_uid ?? '')
+  const questionUid = normalizeQuestionUid(input.questionUid ?? '')
   const year = Number(input.year ?? 0)
-  const questionId = Number(input.questionId ?? input.question_id ?? input.id ?? 0)
+  const questionId = Number(input.questionId ?? input.id ?? 0)
 
   return {
     questionUid,

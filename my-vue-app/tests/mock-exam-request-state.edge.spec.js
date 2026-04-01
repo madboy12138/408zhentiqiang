@@ -1,12 +1,15 @@
 import { expect, test } from '@playwright/test'
 import {
+  BACKEND_BASE_URL,
   createCredentials,
   deleteAccountByApi,
   fetchAuthedJson,
+  fetchJson,
   getAccessToken,
   getChoiceFixture,
   registerAccount
 } from './helpers/userSession'
+import { markExamSessionReviewedInBackend } from './helpers/examSession'
 
 test.describe.serial('Edge 模拟考试请求状态', () => {
   test('作答自动保存失败后仍可继续考试，重试后以后一次答案为准', async ({ page, request }) => {
@@ -94,6 +97,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     await fetchAuthedJson(request, token, `/api/v1/exams/sessions/${firstSession.session.id}/submit`, {
       method: 'POST'
     })
+    markExamSessionReviewedInBackend(firstSession.session.id)
 
     const secondSession = await fetchAuthedJson(request, token, '/api/v1/exams/sessions', {
       method: 'POST',
@@ -120,13 +124,14 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     await yearCard.click()
     await expect(yearCard).toHaveClass(/active/)
 
-    await expect(page.locator('.featured-task')).toContainText('本年整卷模拟')
-    await expect(page.locator('.featured-task')).toContainText('继续考试')
+    await expect(page.locator('.hero-copy h2')).toHaveText(`${year} 年真题模拟`)
+    await expect(page.locator('.hero-banner')).toContainText(`${year} 年模考仍在进行中`)
+    await expect(page.locator('.hero-banner').getByRole('button', { name: '继续当前模考', exact: true })).toBeVisible()
     await expect(page.getByText('数据看板暂时不可用').first()).toBeVisible()
-    await expect(page.locator('.timeline-item')).toHaveCount(2)
+    await expect(page.locator('.timeline-item')).toHaveCount(1)
     await expect(page.locator('.timeline-item').first()).toContainText('整卷模拟')
-    await expect(page.locator('.timeline-item').first()).toContainText('继续作答')
-    await expect(page.locator('.timeline-item').filter({ hasText: '查看报告' }).first()).toContainText('整卷模拟')
+    await expect(page.locator('.timeline-item').first()).toContainText('查看报告')
+    await expect(page.locator('.timeline-item').first()).toContainText('再次复盘')
 
     await deleteAccountByApi(request, token, credentials.password)
   })

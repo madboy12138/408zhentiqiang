@@ -38,8 +38,9 @@ async function openDiscussionTab(page, request, credentials) {
 test.describe.serial('评论深层交互 Edge 测试', () => {
   test('支持回复、点赞失败回滚、删除确认与失败提示', async ({ page, request }) => {
     const credentials = createCredentials('edge_comment_flow', '评论测试员')
-    const rootCommentText = `顶层评论 ${Date.now()}`
-    const replyText = `回复内容 ${Date.now()}`
+    const commentStamp = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const rootCommentText = `我在这里补一条复盘笔记，感觉这题最容易漏掉边界条件判断，先记一下 ${commentStamp}`
+    const replyText = `补充一点，我刚才重新过了一遍推导过程，关键还是先把状态变化拆清楚 ${commentStamp}`
     let accessToken = ''
     let failLikeOnce = true
     let failDeleteOnce = true

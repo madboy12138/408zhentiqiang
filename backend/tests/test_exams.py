@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -17,6 +18,11 @@ from app.models import ExamSession, Question
 
 
 class ExamsApiTestCase(unittest.TestCase):
+    def assert_not_contains_legacy_keys(self, payload: object, *keys: str) -> None:
+        encoded = json.dumps(payload, ensure_ascii=False)
+        for key in keys:
+            self.assertNotIn(f'"{key}"', encoded)
+
     def setUp(self) -> None:
         self.temp_db = tempfile.NamedTemporaryFile(prefix="exam-tests-", suffix=".db", delete=False)
         self.temp_db.close()
@@ -155,6 +161,16 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200)
         data = response.json()
+        self.assert_not_contains_legacy_keys(
+            data,
+            "question_uid",
+            "question_id",
+            "point_ids",
+            "sub_questions",
+            "duration_minutes",
+            "started_at",
+            "expires_at",
+        )
         self.assertEqual(data["session"]["status"], "in_progress")
         self.assertEqual(len(data["items"]), 3)
         self.assertEqual(data["items"][0]["questionUid"], "q_exam_choice_1")
@@ -222,6 +238,19 @@ class ExamsApiTestCase(unittest.TestCase):
         result_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/result", headers=headers)
         self.assertEqual(result_response.status_code, 200)
         result = result_response.json()
+        self.assert_not_contains_legacy_keys(
+            result,
+            "question_uid",
+            "question_id",
+            "point_ids",
+            "sub_questions",
+            "selected_option",
+            "subjective_answer",
+            "score_awarded",
+            "subjective_grading_status",
+            "reviewable_count",
+            "subjective_pending_count",
+        )
         self.assertEqual(result["session"]["objectiveScore"], 2)
         self.assertEqual(result["session"]["objectiveTotalScore"], 4)
         self.assertEqual(result["summary"]["subjectivePendingCount"], 1)

@@ -3,6 +3,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { useExamStatsStore } from './useExamStatsStore'
 import {
+  buildMockExamLandingLocation,
+  isMockExamRoute,
+  isSameRouteTarget,
+  normalizeMockExamYear
+} from '../router/mockExamRouteContext'
+import {
   clearPendingAuthRedirect,
   consumePendingAuthRedirect
 } from '../router/authRedirect'
@@ -14,13 +20,8 @@ import {
 // 让壳层 UI 不需要关心具体路径细节，只依赖统一的 mode 值。
 function resolveWorkspaceMode(route) {
   if (route.name === 'wrong-book') return 'wrongBook'
-  if (String(route.name || '').startsWith('mock-exam')) return 'mockExam'
+  if (isMockExamRoute(route)) return 'mockExam'
   return 'practice'
-}
-
-function normalizeYearQuery(value) {
-  const numeric = Number(Array.isArray(value) ? value[0] : value || 0)
-  return Number.isFinite(numeric) && numeric > 0 ? numeric : 0
 }
 
 // 把顶栏选择的工作区标识转换成实际要跳转的路由目标（string 或 { path, query }），
@@ -31,31 +32,14 @@ function resolveWorkspaceTarget(mode, route) {
 
   // 只有当用户当前就在 mock-exam 子树内（session/result/review/landing），才允许把 year 作为上下文透传到 landing。
   // 从其它工作区（practice / wrong-book）切入 mock-exam 时，不继承 year，避免扩散 year 语义到非 mock-exam 工作区。
-  if (!String(route?.name || '').startsWith('mock-exam')) return '/mock-exam'
+  if (!isMockExamRoute(route)) return '/mock-exam'
 
-  const year = normalizeYearQuery(route?.query?.year)
+  const year = normalizeMockExamYear(route?.query?.year)
   if (year > 0) {
-    return {
-      path: '/mock-exam',
-      query: { year: String(year) }
-    }
+    return buildMockExamLandingLocation(year)
   }
 
   return '/mock-exam'
-}
-
-function isSameTarget(route, target) {
-  if (typeof target === 'string') {
-    return String(route?.path || '') === target
-  }
-
-  const targetPath = String(target?.path || '')
-  if (!targetPath) return false
-  if (String(route?.path || '') !== targetPath) return false
-
-  const targetYear = normalizeYearQuery(target?.query?.year)
-  const routeYear = normalizeYearQuery(route?.query?.year)
-  return targetYear === routeYear
 }
 
 // 应用壳层的组合式状态入口：
@@ -71,7 +55,7 @@ export function useAppChromeState() {
   async function handleWorkspaceModeChange(mode) {
     // 顶栏切工作区只做 route 级跳转，不直接碰各业务 store 内部状态。
     const target = resolveWorkspaceTarget(mode, route)
-    if (isSameTarget(route, target)) return
+    if (isSameRouteTarget(route, target)) return
     await router.push(target)
   }
 

@@ -52,24 +52,24 @@ def list_admin_questions(
     return list_admin_questions_payload(db, year=year, subject=subject, keyword=keyword, limit=limit)
 
 
-@router.get("/{question_uid}")
-def get_admin_question_detail(question_uid: str, db: Session = Depends(get_db)) -> dict:
+@router.get("/{questionUid}")
+def get_admin_question_detail(questionUid: str, db: Session = Depends(get_db)) -> dict:
     try:
-        return get_admin_question_detail_payload(db, question_uid=question_uid)
+        return get_admin_question_detail_payload(db, question_uid=questionUid)
     except NotFoundError as exc:
         raise to_http_exception(exc) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
 
 
-@router.put("/{question_uid}")
+@router.put("/{questionUid}")
 def update_admin_question(
-    question_uid: str,
+    questionUid: str,
     payload: QuestionUpdateInput,
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return update_admin_question_payload(db, question_uid=question_uid, payload=payload.model_dump())
+        return update_admin_question_payload(db, question_uid=questionUid, payload=payload.model_dump())
     except FileExistsError as exc:
         db.rollback()
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc

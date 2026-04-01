@@ -33,7 +33,7 @@ export function loadExistingQuestionDraft({ year, questionId }, accessToken = ''
   return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/load`, {
     query: {
       year: String(year),
-      question_id: String(questionId)
+      questionId: String(questionId)
     },
     accessToken,
     defaultErrorMessage: '读取题目失败，请稍后重试'

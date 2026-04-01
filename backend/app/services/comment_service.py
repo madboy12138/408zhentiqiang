@@ -15,7 +15,7 @@ def normalize_comment_thread_key(question_uid: str | None = None) -> str:
     normalized_uid = str(question_uid or "").strip()
     if normalized_uid:
         return normalized_uid
-    raise ValidationError("question_uid 不能为空")
+    raise ValidationError("questionUid 不能为空")
 
 
 def list_comments(

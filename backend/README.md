@@ -232,7 +232,6 @@ cd backend
 - 初始化数据库表
 - 打开 SQLite 外键约束
 - 清理历史孤儿数据
-- 删除已废弃的 `exam_review_items` 旧表
 
 静态目录：
 

@@ -1,3 +1,4 @@
+import json
 import os
 import tempfile
 import unittest
@@ -16,6 +17,11 @@ from app.models import Question, User, UserAnswerSubmission, UserQuestionTag, Wr
 
 
 class LearningStatsApiTestCase(unittest.TestCase):
+    def assert_not_contains_legacy_keys(self, payload: object, *keys: str) -> None:
+        encoded = json.dumps(payload, ensure_ascii=False)
+        for key in keys:
+            self.assertNotIn(f'"{key}"', encoded)
+
     def setUp(self) -> None:
         self.temp_db = tempfile.NamedTemporaryFile(prefix="learning-stats-tests-", suffix=".db", delete=False)
         self.temp_db.close()
@@ -157,6 +163,24 @@ class LearningStatsApiTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
 
         payload = response.json()
+        self.assert_not_contains_legacy_keys(
+            payload,
+            "total_questions",
+            "submitted_questions",
+            "coverage_rate",
+            "objective_submitted_questions",
+            "subjective_submitted_questions",
+            "correct_questions",
+            "wrong_questions",
+            "objective_accuracy",
+            "objective_error_rate",
+            "objective_attempt_count",
+            "correct_attempts",
+            "wrong_attempts",
+            "attempt_accuracy",
+            "attempt_error_rate",
+            "wrong_collected",
+        )
         self.assertEqual(payload["filters"], {"year": 2025})
 
         overview = payload["overview"]

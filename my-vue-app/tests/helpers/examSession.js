@@ -39,3 +39,57 @@ finally:
     stdio: 'pipe'
   })
 }
+
+export function markExamSessionReviewedInBackend(sessionId) {
+  const safeSessionId = Number(sessionId || 0)
+
+  if (!Number.isInteger(safeSessionId) || safeSessionId <= 0) {
+    throw new Error(`无效的考试 sessionId: ${sessionId}`)
+  }
+
+  const script = `
+from datetime import datetime, timezone
+
+from sqlalchemy import select
+
+from app.db.runtime import SessionLocal
+from app.models.exam_session import ExamSession, ExamSessionAnswer, ExamSessionItem
+
+db = SessionLocal()
+try:
+    session = db.get(ExamSession, ${safeSessionId})
+    if not session:
+        raise SystemExit("session_not_found")
+
+    session.reviewed_at = datetime.now(timezone.utc)
+    db.add(session)
+
+    subjective_items = db.scalars(
+        select(ExamSessionItem).where(
+            ExamSessionItem.session_id == ${safeSessionId},
+            ExamSessionItem.question_type == "subjective",
+        )
+    ).all()
+    subjective_question_uids = {item.question_uid for item in subjective_items}
+    answers = db.scalars(select(ExamSessionAnswer).where(ExamSessionAnswer.session_id == ${safeSessionId})).all()
+
+    for answer in answers:
+        if answer.question_uid not in subjective_question_uids:
+            continue
+        answer.subjective_grading_status = "graded"
+        answer.subjective_grading_summary = ""
+        answer.subjective_grading_result = {}
+        answer.subjective_grading_error = ""
+        answer.subjective_graded_at = datetime.now(timezone.utc)
+        db.add(answer)
+
+    db.commit()
+finally:
+    db.close()
+`
+
+  execFileSync(backendPython, ['-c', script], {
+    cwd: backendDir,
+    stdio: 'pipe'
+  })
+}

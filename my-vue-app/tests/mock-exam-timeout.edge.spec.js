@@ -15,6 +15,15 @@ function delay(ms) {
   })
 }
 
+async function expectLandingFollowUpState(page, year) {
+  await expect(page.getByText('历次模考记录').first()).toBeVisible()
+  await expect(
+    page.locator('.hero-banner').getByRole('button', { name: /^(进入复盘|查看最新结果)$/ })
+  ).toBeVisible()
+  await expect(page.locator('.year-nav-item.active')).toContainText(/待复盘|批改中/)
+  await expect(page.getByText(new RegExp(`${year} 年还没有已复盘记录`)).first()).toBeVisible()
+}
+
 test.describe.serial('Edge 模拟考试超时体验', () => {
   test('考试到时后会自动保存并交卷', async ({ page, request }) => {
     const credentials = createCredentials('edge_exam_timeout_user', '超时员')
@@ -65,8 +74,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
 
       await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
-      await expect(page.getByText('历次模考记录').first()).toBeVisible()
-      await expect(page.getByText('本年暂无进行中的模考')).toBeVisible()
+      await expectLandingFollowUpState(page, year)
     } finally {
       if (accessToken) {
         await deleteAccountByApi(request, accessToken, credentials.password).catch(() => {})
@@ -121,8 +129,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       await targetYearNavItem.click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
 
-      await expect(page.getByText('本年暂无进行中的模考')).toBeVisible()
-      await expect(page.locator('.timeline-item').filter({ hasText: '整卷模拟' }).first()).toContainText('超时')
+      await expectLandingFollowUpState(page, year)
       await expect(page.locator('.dashboard-grid')).toContainText('本年均分')
       await expect(page.locator('.dashboard-grid')).toContainText('本年正确率')
 

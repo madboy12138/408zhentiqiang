@@ -11,6 +11,13 @@ import { useMockExamGlobalOverview } from '../useMockExamGlobalOverview'
 import { useMockExamLandingPresentation } from '../useMockExamLandingPresentation'
 import { useQuestionBankLoader } from '../useQuestionBankLoader'
 import { fetchOverviewStats } from '../../repositories/statsRepository'
+import {
+  buildMockExamLandingLocation,
+  buildMockExamResultLocation,
+  buildMockExamReviewLocation,
+  buildMockExamSessionLocation,
+  normalizeMockExamYear
+} from '../../router/mockExamRouteContext'
 import { useMockExamLandingStore } from '../../stores/useMockExamLandingStore'
 import { useQuestionBankStore } from '../../stores/useQuestionBankStore'
 
@@ -19,7 +26,7 @@ export function useMockExamPage() {
   const router = useRouter()
   const auth = useAuth()
   const questionBankStore = useQuestionBankStore()
-  const selectedYear = ref(Number(route.query.year || 0) || 0)
+  const selectedYear = ref(normalizeMockExamYear(route.query.year))
   const overviewStatsPayload = ref(null)
   const overviewLoading = ref(false)
   const overviewErrorText = ref('')
@@ -57,25 +64,8 @@ export function useMockExamPage() {
     questionYears: questionBankStore.years
   })
 
-  function normalizeYearQuery(value) {
-    const numeric = Number(Array.isArray(value) ? value[0] : value || 0)
-    return Number.isFinite(numeric) && numeric > 0 ? numeric : 0
-  }
-
-  function buildYearQuery(year, extraQuery = {}) {
-    const query = { ...extraQuery }
-    const numericYear = Number(year || 0)
-    if (numericYear > 0) {
-      query.year = String(numericYear)
-    }
-    return query
-  }
-
   function replaceLandingYearQuery(year) {
-    return router.replace({
-      path: route.path,
-      query: buildYearQuery(year, route.query)
-    })
+    return router.replace(buildMockExamLandingLocation(year, route.query))
   }
 
   function resetOverviewState() {
@@ -119,7 +109,7 @@ export function useMockExamPage() {
     () => [questionBankStore.years.value.slice(), route.query.year],
     ([years, routeYear]) => {
       if (!years.length) return
-      const requestedYear = normalizeYearQuery(routeYear)
+      const requestedYear = normalizeMockExamYear(routeYear)
       const nextYear = years.includes(requestedYear) ? requestedYear : years[0]
       if (selectedYear.value !== nextYear) {
         selectedYear.value = nextYear
@@ -136,7 +126,7 @@ export function useMockExamPage() {
     const nextYear = questionBankStore.years.value.includes(numericYear) ? numericYear : selectedYear.value
     if (!nextYear) return
     selectedYear.value = nextYear
-    if (normalizeYearQuery(route.query.year) !== nextYear) {
+    if (normalizeMockExamYear(route.query.year) !== nextYear) {
       void replaceLandingYearQuery(nextYear)
     }
   }
@@ -153,26 +143,23 @@ export function useMockExamPage() {
 
   function goToSession(sessionId, year = selectedYear.value) {
     if (!sessionId) return
-    router.push({
-      path: `/mock-exam/session/${sessionId}`,
-      query: buildYearQuery(year)
-    })
+    router.push(buildMockExamSessionLocation(sessionId, year))
   }
 
   function goToResult(sessionId, year = selectedYear.value) {
     if (!sessionId) return
-    router.push({
-      path: `/mock-exam/result/${sessionId}`,
-      query: buildYearQuery(year)
-    })
+    router.push(buildMockExamResultLocation(sessionId, year))
   }
 
   function goToReview(sessionId, scope = 'reviewable', from = 'landing', year = selectedYear.value) {
     if (!sessionId) return
-    router.push({
-      path: `/mock-exam/review/${sessionId}`,
-      query: buildYearQuery(year, { scope, from })
-    })
+    router.push(
+      buildMockExamReviewLocation(sessionId, {
+        scope,
+        from,
+        year
+      })
+    )
   }
 
   async function handlePrimaryAction() {

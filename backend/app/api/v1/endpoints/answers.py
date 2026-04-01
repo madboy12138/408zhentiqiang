@@ -12,9 +12,9 @@ router = APIRouter()
 
 
 class SubmitAnswerPayload(BaseModel):
-    question_uid: str
-    selected_option: str | None = None
-    subjective_answer: str | None = None
+    questionUid: str
+    selectedOption: str | None = None
+    subjectiveAnswer: str | None = None
 
 
 class UpsertTagPayload(BaseModel):
@@ -26,9 +26,9 @@ def list_tags(user=Depends(get_current_user), db: Session = Depends(get_db)) -> 
     return list_question_tags(db, user=user)
 
 
-@router.put("/{question_uid}/tag")
+@router.put("/{questionUid}/tag")
 def upsert_tag(
-    question_uid: str,
+    questionUid: str,
     payload: UpsertTagPayload,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -37,7 +37,7 @@ def upsert_tag(
         return upsert_question_tag(
             db,
             user=user,
-            question_uid=question_uid,
+            question_uid=questionUid,
             tag=payload.tag,
         )
     except ServiceError as error:
@@ -63,9 +63,9 @@ def submit_answer_endpoint(
         return submit_answer(
             db,
             user=user,
-            question_uid=payload.question_uid,
-            selected_option=payload.selected_option,
-            subjective_answer=payload.subjective_answer,
+            question_uid=payload.questionUid,
+            selected_option=payload.selectedOption,
+            subjective_answer=payload.subjectiveAnswer,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error

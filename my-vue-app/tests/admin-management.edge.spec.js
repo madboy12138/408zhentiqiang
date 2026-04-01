@@ -128,7 +128,7 @@ async function loadAuthoringDraftApi(request, accessToken, { year, questionId })
   return await fetchAdminJson(
     request,
     accessToken,
-    `/api/v1/admin/authoring/load?year=${encodeURIComponent(String(year))}&question_id=${encodeURIComponent(String(questionId))}`
+    `/api/v1/admin/authoring/load?year=${encodeURIComponent(String(year))}&questionId=${encodeURIComponent(String(questionId))}`
   )
 }
 

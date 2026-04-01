@@ -10,18 +10,18 @@ from app.api.error_mapping import to_http_exception
 from app.core.security import create_exam_stream_token, decode_exam_stream_token
 from app.db.session import get_db
 from app.services.exam_review_service import get_exam_result_payload_for_user, get_exam_review_payload_for_user
-from app.services.exam_session_service import (
+from app.services.exams import (
     create_exam_session,
-    resolve_session_or_404,
+    expire_user_in_progress_sessions,
     get_current_exam_session_payload,
     get_exam_session_detail_payload,
     list_exam_history_payload,
+    resolve_session_or_404,
     save_exam_answer,
     submit_exam_session_payload,
 )
 from app.services.exam_streams import stream_exam_events
 from app.services.exam_stats import build_exam_stats_payload
-from app.services.exam_session_service import expire_user_in_progress_sessions
 from app.services.service_errors import ServiceError
 from app.core.config import settings
 
@@ -72,22 +72,22 @@ def get_current_exam_session(
     return get_current_exam_session_payload(db, user=user)
 
 
-@router.get("/sessions/{session_id}")
+@router.get("/sessions/{sessionId}")
 def get_exam_session_detail(
-    session_id: int,
+    sessionId: int,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return get_exam_session_detail_payload(db, user=user, session_id=session_id)
+        return get_exam_session_detail_payload(db, user=user, session_id=sessionId)
     except ServiceError as error:
         raise to_http_exception(error) from error
 
 
-@router.put("/sessions/{session_id}/answers/{question_uid}")
+@router.put("/sessions/{sessionId}/answers/{questionUid}")
 def save_exam_answer_endpoint(
-    session_id: int,
-    question_uid: str,
+    sessionId: int,
+    questionUid: str,
     payload: SaveExamAnswerPayload,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -96,8 +96,8 @@ def save_exam_answer_endpoint(
         return save_exam_answer(
             db,
             user=user,
-            session_id=session_id,
-            question_uid=question_uid,
+            session_id=sessionId,
+            question_uid=questionUid,
             selected_option=payload.selectedOption,
             subjective_answer=payload.subjectiveAnswer,
             is_marked=payload.isMarked,
@@ -106,39 +106,39 @@ def save_exam_answer_endpoint(
         raise to_http_exception(error) from error
 
 
-@router.post("/sessions/{session_id}/submit")
+@router.post("/sessions/{sessionId}/submit")
 def submit_exam_session(
-    session_id: int,
+    sessionId: int,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return submit_exam_session_payload(db, user=user, session_id=session_id)
+        return submit_exam_session_payload(db, user=user, session_id=sessionId)
     except ServiceError as error:
         raise to_http_exception(error) from error
 
 
-@router.get("/sessions/{session_id}/result")
+@router.get("/sessions/{sessionId}/result")
 def get_exam_session_result(
-    session_id: int,
+    sessionId: int,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return get_exam_result_payload_for_user(db, user=user, session_id=session_id)
+        return get_exam_result_payload_for_user(db, user=user, session_id=sessionId)
     except ServiceError as error:
         raise to_http_exception(error) from error
 
 
-@router.get("/sessions/{session_id}/review")
+@router.get("/sessions/{sessionId}/review")
 def get_exam_session_review(
-    session_id: int,
+    sessionId: int,
     scope: str = Query(default="reviewable"),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return get_exam_review_payload_for_user(db, user=user, session_id=session_id, scope=scope)
+        return get_exam_review_payload_for_user(db, user=user, session_id=sessionId, scope=scope)
     except ServiceError as error:
         raise to_http_exception(error) from error
 
