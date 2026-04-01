@@ -199,7 +199,7 @@ def update_admin_question_payload(db: Session, *, question_uid: str, payload: di
     )
 
     return {
-        "message": "题目已更新，相关学习记录已同步。",
+        "message": "题目内容已更新。",
         "question": serialize_question_row(build_question_row_from_model(question)),
         "markdown": update_summary["markdown"],
         "targetPath": build_admin_question_target_path(build_question_row_from_model(question)),
@@ -209,11 +209,4 @@ def update_admin_question_payload(db: Session, *, question_uid: str, payload: di
             sync_status="synced",
         ),
         "relationSummary": relation_summary,
-        "migrationSummary": {
-            "identityChanged": bool(update_summary["identityChanged"]),
-            "markdownMoved": bool(update_summary["markdownMoved"]),
-            "oldPath": update_summary["oldPath"],
-            "newPath": update_summary["newPath"],
-            **update_summary["relatedChanges"],
-        },
     }

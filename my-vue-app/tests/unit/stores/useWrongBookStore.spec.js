@@ -32,6 +32,10 @@ describe('useWrongBookStore', () => {
 
     const addResult = await store.add(targetQuestion, { count: 2 })
     expect(addResult).toEqual({ ok: true, action: 'added' })
+    expect(wrongBookRepositoryMock.addWrongBookItem).toHaveBeenCalledWith({
+      questionUid: 'wrong-q-12',
+      count: 2
+    })
     expect(store.getMeta(targetQuestion)).toMatchObject({
       collected: true,
       count: 2
@@ -39,6 +43,9 @@ describe('useWrongBookStore', () => {
 
     const removeResult = await store.toggle(targetQuestion)
     expect(removeResult).toEqual({ ok: true, action: 'removed' })
+    expect(wrongBookRepositoryMock.removeWrongBookItem).toHaveBeenCalledWith({
+      questionUid: 'wrong-q-12'
+    })
     expect(store.getMeta(targetQuestion)).toBeNull()
   })
 

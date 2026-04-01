@@ -7,10 +7,6 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  questionId: {
-    type: [String, Number],
-    required: true
-  },
   currentUserName: {
     type: String,
     default: ''
@@ -33,10 +29,8 @@ const deleteLoading = ref(false)
 const deleteTarget = ref(null)
 let toastTimer = null
 
-// 评论列表与点赞/删除动作都以 questionUid 为主键，questionId 仅作为旧数据兼容兜底。
 const commentContext = computed(() => ({
-  questionUid: props.questionUid,
-  questionId: props.questionId
+  questionUid: props.questionUid
 }))
 
 const comments = computed(() => commentsStore.commentsFor(commentContext.value).value)
@@ -145,7 +139,6 @@ async function sendComment() {
     // 回复和主评论共用同一接口，只通过 parentId 区分挂载位置。
     await commentsStore.create({
       questionUid: props.questionUid,
-      questionId: props.questionId,
       content,
       parentId: replyTarget.value?.id || null
     })
@@ -172,7 +165,7 @@ async function loadComments() {
 }
 
 watch(
-  () => [props.questionUid, props.questionId],
+  () => props.questionUid,
   () => {
     // 切题后立即重载线程，并清空输入中的草稿与回复指向，避免串题评论。
     loadComments()

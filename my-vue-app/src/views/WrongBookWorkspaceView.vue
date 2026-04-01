@@ -153,13 +153,9 @@ watch(
 function findAdjacentWrongBookTarget(question) {
   if (!question || drawerSourceWorkspace.value !== 'wrongBook') return null
 
-  const currentKey = getQuestionKey(question, selectedQuestionYear.value || selectedYear.value)
-  const normalizedEntries = drawerIdList.value.map((entry) =>
-    buildQuestionNavEntry(entry, selectedQuestionYear.value || selectedYear.value)
-  )
-  const currentIndex = normalizedEntries.findIndex(
-    (entry) => getQuestionKey(entry, selectedQuestionYear.value || selectedYear.value) === currentKey
-  )
+  const currentKey = getQuestionKey(question)
+  const normalizedEntries = drawerIdList.value.map((entry) => buildQuestionNavEntry(entry))
+  const currentIndex = normalizedEntries.findIndex((entry) => getQuestionKey(entry) === currentKey)
   if (currentIndex < 0) return null
 
   return normalizedEntries[currentIndex + 1] || normalizedEntries[currentIndex - 1] || null
@@ -191,9 +187,7 @@ async function handleDrawerWrongToggle() {
 }
 
 async function handleWrongBookToggleFromList(question) {
-  const isCurrentSelection =
-    selectedQuestionUid.value === question.questionUid &&
-    Number(selectedQuestionYear.value || 0) === Number(question.year || 0)
+  const isCurrentSelection = selectedQuestionUid.value === question.questionUid
 
   const result = await boardActions.toggleWrongCollectionByYear(question)
   if (result?.ok === false || !isCurrentSelection) return

@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.question_identity import generate_question_uid
-from app.models import Question, UserAnswerSubmission, UserQuestionTag, WrongBookItem
+from app.models import Question
 
 SUBJECT_SET = {"ds", "co", "os", "cn"}
 TYPE_SET = {"choice", "subjective"}
@@ -570,40 +570,6 @@ def build_question_row_from_model(question: Question) -> dict:
     }
 
 
-def sync_related_question_identity(
-    db: Session,
-    *,
-    question_uid: str,
-    year: int,
-    question_id: int,
-) -> dict:
-    counters = {
-        "tags": 0,
-        "wrongBookItems": 0,
-        "submissions": 0,
-    }
-
-    for item in db.scalars(select(UserQuestionTag).where(UserQuestionTag.question_uid == question_uid)).all():
-        item.year = year
-        item.question_id = question_id
-        db.add(item)
-        counters["tags"] += 1
-
-    for item in db.scalars(select(WrongBookItem).where(WrongBookItem.question_uid == question_uid)).all():
-        item.year = year
-        item.question_id = question_id
-        db.add(item)
-        counters["wrongBookItems"] += 1
-
-    for item in db.scalars(select(UserAnswerSubmission).where(UserAnswerSubmission.question_uid == question_uid)).all():
-        item.year = year
-        item.question_id = question_id
-        db.add(item)
-        counters["submissions"] += 1
-
-    return counters
-
-
 def upsert_question_row(db: Session, row: dict) -> tuple[str, Question]:
     stmt = select(Question).where(
         Question.year == row["year"],
@@ -643,39 +609,19 @@ def update_question_row(
     if not existing:
         raise ValueError("题目不存在")
 
-    old_year = existing.year
-    old_question_id = existing.question_id
-    identity_changed = old_year != row["year"] or old_question_id != row["question_id"]
+    if existing.year != row["year"] or existing.question_id != row["question_id"]:
+        raise ValueError("题库管理台不支持调整年份或题号，请改回原编号后再保存")
 
-    collision = db.scalar(
-        select(Question).where(
-            Question.year == row["year"],
-            Question.question_id == row["question_id"],
-            Question.question_uid != question_uid,
-        )
-    )
-    if collision:
-        raise ValueError(f"{row['year']} 年第 {row['question_id']} 题已存在，请调整目标题号后再保存")
-
-    old_path = get_question_source_path(old_year, old_question_id, source_root=source_root)
-    new_path = get_question_source_path(row["year"], row["question_id"], source_root=source_root)
-
-    if identity_changed and new_path.exists() and old_path.resolve() != new_path.resolve():
-        raise FileExistsError(f"{new_path} 已存在，请先处理该源文件后再迁移")
+    target_path = get_question_source_path(existing.year, existing.question_id, source_root=source_root)
 
     merged_row = {
         "question_uid": existing.question_uid,
         **row,
+        "year": existing.year,
+        "question_id": existing.question_id,
     }
-    # 先写 Markdown 文件，让路径冲突尽早失败，避免数据库已经改了、
-    # 文件却落不下去；如果题目标识变了，再继续同步关联数据。
-    markdown = write_question_markdown_to_path(merged_row, new_path, overwrite=True)
+    markdown = write_question_markdown_to_path(merged_row, target_path, overwrite=True)
 
-    if identity_changed and old_path.exists() and old_path.resolve() != new_path.resolve():
-        old_path.unlink(missing_ok=True)
-
-    existing.year = row["year"]
-    existing.question_id = row["question_id"]
     existing.type = row["type"]
     existing.subject = row["subject"]
     existing.title = row["title"]
@@ -690,19 +636,7 @@ def update_question_row(
     db.add(existing)
     db.flush()
 
-    related_changes = sync_related_question_identity(
-        db,
-        question_uid=existing.question_uid,
-        year=existing.year,
-        question_id=existing.question_id,
-    )
-
     return existing, {
-        "identityChanged": identity_changed,
-        "oldPath": str(old_path.resolve()),
-        "newPath": str(new_path.resolve()),
-        "markdownMoved": identity_changed and old_path.resolve() != new_path.resolve(),
-        "relatedChanges": related_changes,
         "markdown": markdown,
     }
 

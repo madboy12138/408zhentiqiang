@@ -263,8 +263,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       expect(saveResponse.ok()).toBeTruthy()
       const savePayload = await saveResponse.json()
 
-      await expect(page.getByText('题目已更新，相关学习记录已同步。')).toBeVisible()
-      await expect(page.locator('.migration-card')).toContainText('更改已保存')
+      await expect(page.getByText('题目内容已更新。')).toBeVisible()
       await expect(page.locator('.editor-card')).toContainText(updatedTitle)
       await expect(page.locator('.question-card').filter({ hasText: updatedTitle }).first()).toBeVisible()
 
@@ -385,109 +384,62 @@ test.describe.serial('后台管理 Edge 测试', () => {
     }
   })
 
-  test('管理员可以在题库管理里迁移年份题号并保留 questionUid 和关联统计', async ({ page, request }) => {
-    test.slow()
-
-    const runStamp = createRunStamp()
+  test('管理员在题库管理里只能查看编号，不能迁移年份题号', async ({ page, request }) => {
     const adminToken = await loginAdminApi(request)
     const fixture = await getAdminQuestionFixture(request, adminToken)
     const originalQuestion = fixture.detail.question
-    const originalPayload = buildQuestionPayload(originalQuestion)
-    const originalRelationSummary = fixture.detail.relationSummary || {}
     const targetYear = Number(originalQuestion.year) === 2099 ? 2098 : 2099
-    const targetQuestionId = 90000 + Number(String(runStamp).replace(/\D/g, '').slice(-3) || 0)
-    let testError = null
+    const targetQuestionId = Number(originalQuestion.questionId) + 1000
 
-    try {
-      await loginAdminUi(page)
-      await page.getByRole('button', { name: '题库管理' }).click()
-      await expect(page.locator('h1', { hasText: '题库管理台' })).toBeVisible()
+    await loginAdminUi(page)
+    await page.getByRole('button', { name: '题库管理' }).click()
+    await expect(page.locator('h1', { hasText: '题库管理台' })).toBeVisible()
 
-      const questionCard = page
-        .locator('.question-card')
-        .filter({
-          hasText: new RegExp(`${originalQuestion.year}\\s*·\\s*第\\s*${originalQuestion.questionId}\\s*题`)
-        })
-        .first()
-      await expect(questionCard).toBeVisible()
-      const detailResponsePromise = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'GET' &&
-          response.url().includes(`/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`)
-      )
-      await questionCard.click()
-      await detailResponsePromise
-
-      const editorCard = page.locator('.editor-card')
-      const yearInput = editorCard.locator('label').filter({ hasText: '年份' }).locator('input[type="number"]')
-      const questionIdInput = editorCard.locator('label').filter({ hasText: '题号' }).locator('input[type="number"]')
-      await yearInput.fill(String(targetYear))
-      await expect(yearInput).toHaveValue(String(targetYear))
-      await questionIdInput.fill(String(targetQuestionId))
-      await expect(questionIdInput).toHaveValue(String(targetQuestionId))
-
-      await expect(page.locator('.warning-card')).toBeVisible()
-      await expect(page.locator('.warning-card')).toContainText(`${originalQuestion.year} / ${originalQuestion.questionId}`)
-      await expect(page.locator('.warning-card')).toContainText(`${targetYear} / ${targetQuestionId}`)
-
-      await page.getByRole('button', { name: '保存更改' }).click()
-      await expect(page.getByText('题目已更新，相关学习记录已同步。')).toBeVisible()
-      await expect(page.locator('.migration-card')).toContainText('题号已更新')
-
-      const migratedDetail = await fetchAdminJson(
-        request,
-        adminToken,
-        `/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`
-      )
-
-      expect(migratedDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
-      expect(Number(migratedDetail?.question?.year || 0)).toBe(targetYear)
-      expect(Number(migratedDetail?.question?.questionId || 0)).toBe(targetQuestionId)
-      expect(Number(migratedDetail?.relationSummary?.commentCount || 0)).toBeGreaterThanOrEqual(
-        Number(originalRelationSummary.commentCount || 0)
-      )
-      expect(Number(migratedDetail?.relationSummary?.tagCount || 0)).toBeGreaterThanOrEqual(
-        Number(originalRelationSummary.tagCount || 0)
-      )
-      expect(Number(migratedDetail?.relationSummary?.wrongBookCount || 0)).toBeGreaterThanOrEqual(
-        Number(originalRelationSummary.wrongBookCount || 0)
-      )
-      expect(Number(migratedDetail?.relationSummary?.submissionCount || 0)).toBeGreaterThanOrEqual(
-        Number(originalRelationSummary.submissionCount || 0)
-      )
-
-      const migratedDraft = await loadAuthoringDraftApi(request, adminToken, {
-        year: targetYear,
-        questionId: targetQuestionId
+    const questionCard = page
+      .locator('.question-card')
+      .filter({
+        hasText: new RegExp(`${originalQuestion.year}\\s*·\\s*第\\s*${originalQuestion.questionId}\\s*题`)
       })
-      expect(migratedDraft?.question?.questionUid).toBe(originalQuestion.questionUid)
-    } catch (error) {
-      testError = error
-      throw error
-    } finally {
-      try {
-        const currentDetail = await fetchAdminJson(
-          request,
-          adminToken,
-          `/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`
-        )
+      .first()
+    await expect(questionCard).toBeVisible()
+    const detailResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        response.url().includes(`/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`)
+    )
+    await questionCard.click()
+    await detailResponsePromise
 
-        if (
-          Number(currentDetail?.question?.year || 0) !== Number(originalQuestion.year) ||
-          Number(currentDetail?.question?.questionId || 0) !== Number(originalQuestion.questionId)
-        ) {
-          const restoredDetail = await updateAdminQuestionApi(request, adminToken, originalQuestion.questionUid, originalPayload)
-          expect(restoredDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
-          expect(Number(restoredDetail?.question?.year || 0)).toBe(Number(originalQuestion.year))
-          expect(Number(restoredDetail?.question?.questionId || 0)).toBe(Number(originalQuestion.questionId))
-        }
-      } catch (restoreError) {
-        if (!testError) {
-          throw restoreError
-        }
-        console.error('admin migration restore failed', restoreError)
+    const editorCard = page.locator('.editor-card')
+    const yearInput = editorCard.locator('label').filter({ hasText: '年份' }).locator('input[type="number"]')
+    const questionIdInput = editorCard.locator('label').filter({ hasText: '题号' }).locator('input[type="number"]')
+    await expect(yearInput).toHaveAttribute('readonly', '')
+    await expect(questionIdInput).toHaveAttribute('readonly', '')
+    await expect(yearInput).toHaveValue(String(originalQuestion.year))
+    await expect(questionIdInput).toHaveValue(String(originalQuestion.questionId))
+    await expect(page.locator('.warning-card')).toHaveCount(0)
+
+    const invalidPayload = buildQuestionPayload({
+      ...originalQuestion,
+      year: targetYear,
+      questionId: targetQuestionId
+    })
+    const failedResponse = await request.fetch(
+      `${BACKEND_BASE_URL}/api/v1/admin/questions/${encodeURIComponent(originalQuestion.questionUid)}`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`
+        },
+        data: JSON.stringify(invalidPayload)
       }
-    }
+    )
+
+    expect(failedResponse.status()).toBe(422)
+    expect(await failedResponse.json()).toEqual({
+      detail: '题库管理台不支持调整年份或题号，请改回原编号后再保存'
+    })
   })
 
   test('题库管理发布后的新题干会在学习端重新进入题目时立即可见', async ({ page, request }) => {

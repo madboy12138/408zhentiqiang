@@ -9,13 +9,11 @@ export async function fetchAnswerSubmissions({ year } = {}) {
   return Array.isArray(payload?.items) ? payload.items : []
 }
 
-export async function submitAnswerRecord({ year, questionId, questionUid = '', selectedOption = '', subjectiveAnswer = '' }) {
+export async function submitAnswerRecord({ questionUid = '', selectedOption = '', subjectiveAnswer = '' }) {
   return await requestJson('/api/v1/answers/submit', {
     method: 'POST',
     auth: true,
     data: {
-      year,
-      question_id: questionId,
       question_uid: questionUid,
       selected_option: selectedOption,
       subjective_answer: subjectiveAnswer

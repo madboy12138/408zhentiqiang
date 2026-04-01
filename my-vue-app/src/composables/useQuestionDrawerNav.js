@@ -10,7 +10,7 @@ export function useQuestionDrawerNav(props, emit) {
 
   function normalizeEntry(entry) {
     // 导航列表里的 entry 可能来自不同工作区，这里统一归一化成同一种身份结构。
-    const normalized = buildQuestionNavEntry(entry, props.currentYear)
+    const normalized = buildQuestionNavEntry(entry)
     return {
       questionUid: normalized.questionUid,
       id: normalized.id,
@@ -20,19 +20,11 @@ export function useQuestionDrawerNav(props, emit) {
   }
 
   function buildEntryKey(entry) {
-    return getQuestionKey(normalizeEntry(entry), props.currentYear)
+    return getQuestionKey(normalizeEntry(entry))
   }
 
   function buildCurrentKey() {
-    // 当前题也按同一套 key 规则生成，这样才能和 idList 中的 entry 精确对齐。
-    return getQuestionKey(
-      {
-        questionUid: props.currentQuestionUid,
-        id: props.currentId,
-        year: props.currentYear
-      },
-      props.currentYear
-    )
+    return getQuestionKey({ questionUid: props.currentQuestionUid })
   }
 
   const currentIndex = computed(() => props.idList.findIndex((entry) => buildEntryKey(entry) === localCurrentKey.value))
@@ -57,7 +49,7 @@ export function useQuestionDrawerNav(props, emit) {
 
   function emitNavigateTarget(entry) {
     const normalized = normalizeEntry(entry)
-    if (!normalized.questionUid && !Number.isFinite(normalized.id)) return
+    if (!normalized.questionUid) return
     emit('navigate-id', {
       questionUid: normalized.questionUid,
       id: normalized.id,

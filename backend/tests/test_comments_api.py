@@ -197,6 +197,17 @@ class CommentsApiTestCase(unittest.TestCase):
         self.assertEqual(second_response.status_code, 400)
         self.assertEqual(second_response.json()["detail"], "评论内容重复度过高，请补充有效信息后再发送")
 
+    def test_list_comments_rejects_legacy_camel_case_query_param(self) -> None:
+        headers = self._register("comments_query_user")
+
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/comments?questionUid=q_comments_choice",
+            headers=headers,
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "question_uid 不能为空")
+
 
 if __name__ == "__main__":
     unittest.main()

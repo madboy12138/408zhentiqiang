@@ -19,7 +19,7 @@ pip install -r requirements.txt
 
 ## 2. 首次初始化
 
-`backend.db` 是本地运行时数据库，不再作为仓库内容提交。新环境拉取代码后，请通过题库 Markdown 重新生成数据库内容。
+`backend.db` 是本地运行时数据库，不再作为仓库内容提交。新环境拉取代码后，请通过题库 Markdown 重新生成数据库内容。当前开发环境不保留旧 SQLite schema/backfill 兼容；如果后端 schema 更新，请先删除 `backend.db` 再重新导入。
 
 ```bash
 cd backend
@@ -162,7 +162,7 @@ cd backend
 - `admin-guides`
   - 讲解读取 / 校验预览 / 保存 Markdown / 上传讲解配图 / 同步发布
 - `admin-questions`
-  - 题库列表 / 题目详情 / 编辑保存 / 迁移关联数据
+  - 题库列表 / 题目详情 / 编辑保存 / 关联数据查看
 
 ## 6. 当前学习端可用业务能力
 
@@ -209,6 +209,7 @@ cd backend
 注意：
 
 - `backend.db` 是本地运行时数据文件，已被 `.gitignore` 忽略
+- schema 更新后请直接删除 `backend.db` 并重新执行 `python scripts/import_questions.py`
 - 题目源不在 `backend.db` 里维护，而在前端 Markdown：`../my-vue-app/content/questions`
 - 个人测试账号、评论、错题本、模考记录等都只应保留在本地数据库，不应进入 Git
 

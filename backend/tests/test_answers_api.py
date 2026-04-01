@@ -108,7 +108,7 @@ class AnswersApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
 
         tag_response = self.client.put(
-            f"{settings.api_v1_prefix}/answers/1/tag?year=2025&question_uid=q_answers_choice",
+            f"{settings.api_v1_prefix}/answers/q_answers_choice/tag",
             json={"tag": "answered"},
             headers=headers,
         )
@@ -121,8 +121,6 @@ class AnswersApiTestCase(unittest.TestCase):
         first_submit_response = self.client.post(
             f"{settings.api_v1_prefix}/answers/submit",
             json={
-                "year": 2025,
-                "question_id": 1,
                 "question_uid": "q_answers_choice",
                 "selected_option": "A",
                 "subjective_answer": "",
@@ -135,8 +133,6 @@ class AnswersApiTestCase(unittest.TestCase):
         second_submit_response = self.client.post(
             f"{settings.api_v1_prefix}/answers/submit",
             json={
-                "year": 2025,
-                "question_id": 1,
                 "question_uid": "q_answers_choice",
                 "selected_option": "B",
                 "subjective_answer": "",
@@ -149,8 +145,6 @@ class AnswersApiTestCase(unittest.TestCase):
         subjective_submit_response = self.client.post(
             f"{settings.api_v1_prefix}/answers/submit",
             json={
-                "year": 2025,
-                "question_id": 41,
                 "question_uid": "q_answers_subjective",
                 "selected_option": "",
                 "subjective_answer": "主观题答案",
@@ -175,14 +169,14 @@ class AnswersApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
 
         save_response = self.client.put(
-            f"{settings.api_v1_prefix}/answers/1/tag?year=2025&question_uid=q_answers_choice",
+            f"{settings.api_v1_prefix}/answers/q_answers_choice/tag",
             json={"tag": "wrong"},
             headers=headers,
         )
         self.assertEqual(save_response.status_code, 200)
 
         clear_response = self.client.put(
-            f"{settings.api_v1_prefix}/answers/1/tag?year=2025&question_uid=q_answers_choice",
+            f"{settings.api_v1_prefix}/answers/q_answers_choice/tag",
             json={"tag": "unanswered"},
             headers=headers,
         )

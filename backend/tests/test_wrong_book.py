@@ -149,14 +149,14 @@ class WrongBookApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers("wrong_book_manual_user")
 
         add_response = self.client.post(
-            f"{settings.api_v1_prefix}/wrong-book/2?year=2025&question_uid=q_wrong_book_choice_2&count=1",
+            f"{settings.api_v1_prefix}/wrong-book/q_wrong_book_choice_2?count=1",
             headers=headers,
         )
         self.assertEqual(add_response.status_code, 200)
         self.assertEqual(add_response.json()["questionUid"], "q_wrong_book_choice_2")
 
         add_again_response = self.client.post(
-            f"{settings.api_v1_prefix}/wrong-book/2?year=2025&question_uid=q_wrong_book_choice_2&count=3",
+            f"{settings.api_v1_prefix}/wrong-book/q_wrong_book_choice_2?count=3",
             headers=headers,
         )
         self.assertEqual(add_again_response.status_code, 200)
@@ -169,7 +169,7 @@ class WrongBookApiTestCase(unittest.TestCase):
         self.assertEqual(items[0]["count"], 3)
 
         remove_response = self.client.delete(
-            f"{settings.api_v1_prefix}/wrong-book/2?year=2025&question_uid=q_wrong_book_choice_2",
+            f"{settings.api_v1_prefix}/wrong-book/q_wrong_book_choice_2",
             headers=headers,
         )
         self.assertEqual(remove_response.status_code, 200)

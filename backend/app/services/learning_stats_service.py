@@ -79,7 +79,6 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
 
     questions = db.scalars(question_stmt.order_by(Question.year.desc(), Question.question_id.asc())).all()
     question_map_by_uid = {str(item.question_uid or "").strip(): item for item in questions if str(item.question_uid or "").strip()}
-    question_map_by_legacy = {(item.year, item.question_id): item for item in questions}
 
     # overview 是全量总览，subject_buckets 是按科目分桶；
     # 两者在后续聚合时同步累加，保证口径一致。
@@ -110,7 +109,7 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
 
     for item in tags:
         # 标签统计看的是“当前标签分布”，因此直接按标签表逐条计入即可。
-        question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
+        question = question_map_by_uid.get(str(item.question_uid or "").strip())
         if not question:
             continue
 
@@ -122,7 +121,7 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
         subject_buckets[question.subject]["statuses"][status_field] += 1
 
     for item in wrong_items:
-        question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
+        question = question_map_by_uid.get(str(item.question_uid or "").strip())
         if not question:
             continue
         overview["wrongCollected"] += 1
@@ -130,9 +129,11 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
 
     latest_by_key: dict[str, UserAnswerSubmission] = {}
     for item in submissions:
-        key = str(item.question_uid or "").strip() or f"{item.year}-{item.question_id}"
-        question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
+        key = str(item.question_uid or "").strip()
+        question = question_map_by_uid.get(key)
         if not question:
+            continue
+        if not key:
             continue
 
         bucket = subject_buckets[question.subject]
@@ -154,7 +155,7 @@ def build_overview_stats(db: Session, *, user: User, year: int | None = None) ->
     for item in latest_by_key.values():
         # “题目覆盖与当前正确率”按每题最新一次提交口径统计，
         # 防止同一题多次作答把已提交题数重复计算。
-        question = question_map_by_uid.get(str(item.question_uid or "").strip()) or question_map_by_legacy.get((item.year, item.question_id))
+        question = question_map_by_uid.get(str(item.question_uid or "").strip())
         if not question:
             continue
 

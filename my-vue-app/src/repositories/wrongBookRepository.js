@@ -7,33 +7,21 @@ export async function fetchWrongBook() {
   return Array.isArray(payload?.items) ? payload.items : []
 }
 
-export async function addWrongBookItem({ year, questionId, questionUid = '', count }) {
-  const query = new URLSearchParams({
-    year: String(year),
-    count: String(Math.max(1, Number(count) || 1))
-  })
-
-  if (questionUid) {
-    query.set('question_uid', String(questionUid))
-  }
-
-  await requestJson(`/api/v1/wrong-book/${questionId}`, {
+export async function addWrongBookItem({ questionUid = '', count }) {
+  const normalizedUid = String(questionUid || '').trim()
+  await requestJson(`/api/v1/wrong-book/${encodeURIComponent(normalizedUid)}`, {
     method: 'POST',
     auth: true,
-    query
+    query: {
+      count: String(Math.max(1, Number(count) || 1))
+    }
   })
 }
 
-export async function removeWrongBookItem({ year, questionId, questionUid = '' }) {
-  const query = new URLSearchParams({ year: String(year) })
-
-  if (questionUid) {
-    query.set('question_uid', String(questionUid))
-  }
-
-  await requestJson(`/api/v1/wrong-book/${questionId}`, {
+export async function removeWrongBookItem({ questionUid = '' }) {
+  const normalizedUid = String(questionUid || '').trim()
+  await requestJson(`/api/v1/wrong-book/${encodeURIComponent(normalizedUid)}`, {
     method: 'DELETE',
-    auth: true,
-    query
+    auth: true
   })
 }

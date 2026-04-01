@@ -4,16 +4,8 @@ import { getQuestionKey } from '../../utils/questionIdentity'
 export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
   const practiceStore = usePracticeStore()
 
-  function fallbackYearFor(input) {
-    // 某些题目上下文只给 questionUid 或局部对象，这里统一补足年份以生成稳定题目 key。
-    if (input && typeof input === 'object' && Number(input?.year || 0) > 0) {
-      return Number(input.year)
-    }
-    return Number(selectedYear?.value || 0) || null
-  }
-
   function questionKey(input) {
-    return getQuestionKey(input, fallbackYearFor(input))
+    return getQuestionKey(input)
   }
 
   async function syncQuestionStatusFromServer() {
@@ -28,48 +20,46 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
   }
 
   function selectedOptionFor(input) {
-    return practiceStore.selectedOptionFor(input, fallbackYearFor(input))
+    return practiceStore.selectedOptionFor(input)
   }
 
   function submittedFor(input) {
-    return practiceStore.submittedFor(input, fallbackYearFor(input))
+    return practiceStore.submittedFor(input)
   }
 
   function analysisVisibleFor(input) {
-    return practiceStore.analysisVisibleFor(input, fallbackYearFor(input))
+    return practiceStore.analysisVisibleFor(input)
   }
 
   function subjectiveDraftFor(input) {
-    return practiceStore.subjectiveDraftFor(input, fallbackYearFor(input))
+    return practiceStore.subjectiveDraftFor(input)
   }
 
   function subjectiveAnswerFor(input) {
-    return practiceStore.subjectiveAnswerFor(input, fallbackYearFor(input))
+    return practiceStore.subjectiveAnswerFor(input)
   }
 
   function submissionMetaFor(input) {
-    return practiceStore.submissionMetaFor(input, fallbackYearFor(input))
+    return practiceStore.submissionMetaFor(input)
   }
 
   function setChoiceFor(input, optionKey) {
-    practiceStore.setChoiceFor(input, optionKey, fallbackYearFor(input))
+    practiceStore.setChoiceFor(input, optionKey)
   }
 
   function setSubjectiveDraftFor(input, draftText) {
-    practiceStore.setSubjectiveDraftFor(input, draftText, fallbackYearFor(input))
+    practiceStore.setSubjectiveDraftFor(input, draftText)
   }
 
   function submitForQuestion(question, onMarkWrong, options = {}) {
-    // 桥接层把视图上下文补齐后再转交 store，避免每个页面都手动拼 fallbackYear / 登录态。
     return practiceStore.submitForQuestion(question, onMarkWrong, {
       ...options,
-      fallbackYear: fallbackYearFor(question),
       isLoggedIn: Boolean(isLoggedIn?.value)
     })
   }
 
   function toggleAnalysisFor(input) {
-    practiceStore.toggleAnalysisFor(input, fallbackYearFor(input))
+    practiceStore.toggleAnalysisFor(input)
   }
 
   return {

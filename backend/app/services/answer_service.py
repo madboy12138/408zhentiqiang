@@ -18,14 +18,6 @@ from app.services.service_errors import NotFoundError, ValidationError
 ALLOWED_TAGS = {"unanswered", "correct", "wrong", "answered"}
 
 
-def build_question_identity_key(*, question_uid: str | None, year: int, question_id: int) -> str:
-    """优先使用 question_uid 聚合题目身份，旧数据再回退到 year-question_id。"""
-    normalized_uid = str(question_uid or "").strip()
-    if normalized_uid:
-        return normalized_uid
-    return f"{year}-{question_id}"
-
-
 def list_question_tags(db: Session, *, user: User) -> dict:
     items = db.scalars(
         select(UserQuestionTag)
@@ -39,16 +31,14 @@ def upsert_question_tag(
     db: Session,
     *,
     user: User,
-    year: int,
-    question_id: int,
-    question_uid: str | None,
+    question_uid: str,
     tag: str,
 ) -> dict:
     normalized_tag = str(tag or "").strip()
     if normalized_tag not in ALLOWED_TAGS:
         raise ValidationError("标签不合法")
 
-    question = find_question_by_identity(db, question_uid=question_uid, year=year, question_id=question_id)
+    question = find_question_by_identity(db, question_uid=question_uid)
     if not question:
         raise NotFoundError("题目不存在")
 
@@ -115,7 +105,9 @@ def list_answer_submissions(db: Session, *, user: User, year: int | None = None)
     for item in submissions:
         # 同一题可能提交多次：列表里保留最新一条，但尝试次数仍要完整累计，
         # 供前端展示“第几次作答”等元信息。
-        key = build_question_identity_key(question_uid=item.question_uid, year=item.year, question_id=item.question_id)
+        key = str(item.question_uid or "").strip()
+        if not key:
+            continue
         attempt_counts[key] = attempt_counts.get(key, 0) + 1
         if key not in latest_by_key:
             latest_by_key[key] = item
@@ -123,7 +115,7 @@ def list_answer_submissions(db: Session, *, user: User, year: int | None = None)
     items = [
         serialize_submission(
             item,
-            attempt_counts[build_question_identity_key(question_uid=item.question_uid, year=item.year, question_id=item.question_id)],
+            attempt_counts[str(item.question_uid or "").strip()],
         )
         for item in latest_by_key.values()
     ]
@@ -135,14 +127,12 @@ def submit_answer(
     db: Session,
     *,
     user: User,
-    year: int,
-    question_id: int,
-    question_uid: str | None,
+    question_uid: str,
     selected_option: str | None,
     subjective_answer: str | None,
 ) -> dict:
     """校验题型约束后写入一条新的作答记录。"""
-    question = find_question_by_identity(db, question_uid=question_uid, year=year, question_id=question_id)
+    question = find_question_by_identity(db, question_uid=question_uid)
     if not question:
         raise NotFoundError("题目不存在")
 

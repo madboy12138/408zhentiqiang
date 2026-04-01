@@ -28,12 +28,10 @@ def add_wrong_book(
     db: Session,
     *,
     user: User,
-    year: int,
-    question_id: int,
-    question_uid: str | None,
+    question_uid: str,
     count: int,
 ) -> dict:
-    question = find_question_by_identity(db, question_uid=question_uid, year=year, question_id=question_id)
+    question = find_question_by_identity(db, question_uid=question_uid)
     if not question:
         raise NotFoundError("题目不存在")
 
@@ -78,38 +76,22 @@ def remove_wrong_book(
     db: Session,
     *,
     user: User,
-    year: int,
-    question_id: int,
-    question_uid: str | None,
+    question_uid: str,
 ) -> dict:
-    question = find_question_by_identity(db, question_uid=question_uid, year=year, question_id=question_id)
-    if question:
-        # 优先按 question_uid 删除，确保题目迁移后仍能命中同一条错题记录。
-        db.execute(
-            delete(WrongBookItem).where(
-                WrongBookItem.user_id == user.id,
-                WrongBookItem.question_uid == question.question_uid,
-            )
+    question = find_question_by_identity(db, question_uid=question_uid)
+    if not question:
+        raise NotFoundError("题目不存在")
+
+    db.execute(
+        delete(WrongBookItem).where(
+            WrongBookItem.user_id == user.id,
+            WrongBookItem.question_uid == question.question_uid,
         )
-        resolved_question_uid = question.question_uid
-        resolved_question_id = question.question_id
-        resolved_year = question.year
-    else:
-        # 旧数据兜底：如果题目已不存在，仍允许按调用方提供的 year/question_id 清理残留记录。
-        db.execute(
-            delete(WrongBookItem).where(
-                WrongBookItem.user_id == user.id,
-                WrongBookItem.year == year,
-                WrongBookItem.question_id == question_id,
-            )
-        )
-        resolved_question_uid = str(question_uid or "")
-        resolved_question_id = question_id
-        resolved_year = year
+    )
 
     db.commit()
     return serialize_wrong_book_result(
-        question_uid=resolved_question_uid,
-        question_id=resolved_question_id,
-        year=resolved_year,
+        question_uid=question.question_uid,
+        question_id=question.question_id,
+        year=question.year,
     )

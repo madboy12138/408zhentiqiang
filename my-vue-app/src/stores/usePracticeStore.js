@@ -60,14 +60,14 @@ function createPracticeStore() {
     }
   }
 
-  function resolveKey(input, fallbackYear = null) {
-    return getQuestionKey(input, fallbackYear)
+  function resolveKey(input) {
+    return getQuestionKey(input)
   }
 
-  function applySubmissionRecord(item, fallbackYear = null) {
+  function applySubmissionRecord(item) {
     // 把接口返回的提交记录统一收敛成前端按题缓存结构，
     // 让题板、抽屉和统计读取的都是同一套派生状态。
-    const key = resolveKey(item, fallbackYear)
+    const key = resolveKey(item)
     if (!key) return
 
     const selectedOption = String(item?.selectedOption || '').trim().toUpperCase()
@@ -116,45 +116,45 @@ function createPracticeStore() {
       const submissionItems = await fetchAnswerSubmissions(year ? { year } : {})
       clearRemotePracticeState()
       submissionItems.forEach((item) => {
-        applySubmissionRecord(item, year || null)
+        applySubmissionRecord(item)
       })
     } catch {
       clearRemotePracticeState()
     }
   }
 
-  function selectedOptionFor(input, fallbackYear = null) {
-    return choiceAnswers[resolveKey(input, fallbackYear)] || ''
+  function selectedOptionFor(input) {
+    return choiceAnswers[resolveKey(input)] || ''
   }
 
-  function submittedFor(input, fallbackYear = null) {
-    return Boolean(submittedMap[resolveKey(input, fallbackYear)])
+  function submittedFor(input) {
+    return Boolean(submittedMap[resolveKey(input)])
   }
 
-  function analysisVisibleFor(input, fallbackYear = null) {
-    return Boolean(analysisVisibleMap[resolveKey(input, fallbackYear)])
+  function analysisVisibleFor(input) {
+    return Boolean(analysisVisibleMap[resolveKey(input)])
   }
 
-  function subjectiveDraftFor(input, fallbackYear = null) {
-    return subjectiveDraftMap[resolveKey(input, fallbackYear)] || ''
+  function subjectiveDraftFor(input) {
+    return subjectiveDraftMap[resolveKey(input)] || ''
   }
 
-  function subjectiveAnswerFor(input, fallbackYear = null) {
-    return subjectiveAnswerMap[resolveKey(input, fallbackYear)] || ''
+  function subjectiveAnswerFor(input) {
+    return subjectiveAnswerMap[resolveKey(input)] || ''
   }
 
-  function submissionMetaFor(input, fallbackYear = null) {
-    return submissionMetaMap[resolveKey(input, fallbackYear)] || null
+  function submissionMetaFor(input) {
+    return submissionMetaMap[resolveKey(input)] || null
   }
 
-  function setChoiceFor(input, optionKey, fallbackYear = null) {
-    const key = resolveKey(input, fallbackYear)
+  function setChoiceFor(input, optionKey) {
+    const key = resolveKey(input)
     if (!key) return
     choiceAnswers[key] = String(optionKey || '').trim().toUpperCase()
   }
 
-  function setSubjectiveDraftFor(input, draftText, fallbackYear = null) {
-    const key = resolveKey(input, fallbackYear)
+  function setSubjectiveDraftFor(input, draftText) {
+    const key = resolveKey(input)
     if (!key) return
 
     const nextText = String(draftText || '').slice(0, 5000)
@@ -167,8 +167,8 @@ function createPracticeStore() {
     persistSubjectiveDrafts()
   }
 
-  function toggleAnalysisFor(input, fallbackYear = null) {
-    const key = resolveKey(input, fallbackYear)
+  function toggleAnalysisFor(input) {
+    const key = resolveKey(input)
     if (!key) return
     analysisVisibleMap[key] = !analysisVisibleMap[key]
   }
@@ -176,8 +176,7 @@ function createPracticeStore() {
   function submitForQuestion(question, onMarkWrong, options = {}) {
     if (!question) return false
 
-    const fallbackYear = Number(options?.fallbackYear || question?.year || 0) || null
-    const key = resolveKey(question, fallbackYear)
+    const key = resolveKey(question)
     if (!key) return false
 
     const draftText = String(options?.subjectiveAnswer ?? subjectiveDraftMap[key] ?? '').trim()
@@ -220,14 +219,12 @@ function createPracticeStore() {
       // 学习端提交接口走后台异步回放；这里不阻塞当前交互，
       // 成功后再用服务端记录覆盖本地元数据，失败则等待下次同步修正。
       submitAnswerRecord({
-        year: Number(question.year || fallbackYear),
-        questionId: question.id,
         questionUid: question.questionUid || '',
         selectedOption: submission.selectedOption,
         subjectiveAnswer: submission.subjectiveAnswer
       })
         .then((item) => {
-          applySubmissionRecord(item, fallbackYear)
+          applySubmissionRecord(item)
         })
         .catch(() => {})
     }

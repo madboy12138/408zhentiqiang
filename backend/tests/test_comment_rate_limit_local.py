@@ -44,12 +44,19 @@ class CommentRateLimitLocalTestCase(unittest.TestCase):
         if os.path.exists(self.temp_db.name):
             os.unlink(self.temp_db.name)
 
-    def _add_comment(self, *, content: str, question_uid: str = "thread_a", seconds_ago: int = 0) -> None:
+    def _add_comment(
+        self,
+        *,
+        content: str,
+        question_uid: str = "thread_a",
+        question_id: str = "1",
+        seconds_ago: int = 0,
+    ) -> None:
         created_at = datetime.now(timezone.utc) - timedelta(seconds=seconds_ago)
         with self.SessionLocal() as db:
             db.add(
                 Comment(
-                    question_id="1",
+                    question_id=question_id,
                     question_uid=question_uid,
                     user_id=self.user_id,
                     content=content,
@@ -96,6 +103,24 @@ class CommentRateLimitLocalTestCase(unittest.TestCase):
                 db=db,
                 user_id=self.user_id,
                 thread_key="thread_old",
+                normalized_content="这题先看边界条件",
+            )
+
+        self.assertIsNone(message)
+
+    def test_duplicate_check_only_matches_question_uid(self) -> None:
+        self._add_comment(
+            content="这题先看边界条件",
+            question_uid="another_thread",
+            question_id="thread_uid_only",
+            seconds_ago=5,
+        )
+
+        with self.SessionLocal() as db:
+            message = check_comment_rate_limit(
+                db=db,
+                user_id=self.user_id,
+                thread_key="thread_uid_only",
                 normalized_content="这题先看边界条件",
             )
 

@@ -325,7 +325,6 @@ const practicePanelListeners = computed(() => {
           <QuestionComments
             class="drawer-comments drawer-comments-tab"
             :question-uid="question.questionUid"
-            :question-id="question.id"
             :current-user-name="currentUserName"
             :current-user-avatar="currentUserAvatar"
           />

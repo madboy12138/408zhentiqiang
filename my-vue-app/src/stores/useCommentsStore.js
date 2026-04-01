@@ -17,11 +17,16 @@ function createCommentsStore() {
   const postingByQuestionKey = reactive({})
   const mutationErrorByQuestionKey = reactive({})
 
-  function resolveQuestionKey({ questionUid = '', questionId = '' } = {}) {
-    // 线程主键优先使用 questionUid，只有旧数据场景才回退到 questionId。
-    const normalizedUid = String(questionUid || '').trim()
-    if (normalizedUid) return normalizedUid
-    return `question-id:${String(questionId ?? '').trim()}`
+  function resolveQuestionKey({ questionUid = '' } = {}) {
+    return String(questionUid || '').trim()
+  }
+
+  function requireQuestionKey(context = {}) {
+    const questionKey = resolveQuestionKey(context)
+    if (!questionKey) {
+      throw new Error('缺少 questionUid，无法定位评论线程')
+    }
+    return questionKey
   }
 
   function ensureThread(questionKey) {
@@ -62,7 +67,7 @@ function createCommentsStore() {
   }
 
   async function load(context = {}) {
-    const questionKey = resolveQuestionKey(context)
+    const questionKey = requireQuestionKey(context)
     loadingByQuestionKey[questionKey] = true
     setMutationError(questionKey, '')
 
@@ -80,7 +85,7 @@ function createCommentsStore() {
   }
 
   async function create(context = {}) {
-    const questionKey = resolveQuestionKey(context)
+    const questionKey = requireQuestionKey(context)
     postingByQuestionKey[questionKey] = true
     setMutationError(questionKey, '')
 
@@ -113,7 +118,7 @@ function createCommentsStore() {
   }
 
   async function toggleLike(context = {}, { commentId, parentId = null } = {}) {
-    const questionKey = resolveQuestionKey(context)
+    const questionKey = requireQuestionKey(context)
     setMutationError(questionKey, '')
 
     const record = findCommentRecord(questionKey, commentId, parentId)
@@ -146,7 +151,7 @@ function createCommentsStore() {
   }
 
   async function remove(context = {}, { commentId, parentId = null } = {}) {
-    const questionKey = resolveQuestionKey(context)
+    const questionKey = requireQuestionKey(context)
     setMutationError(questionKey, '')
 
     const record = findCommentRecord(questionKey, commentId, parentId)

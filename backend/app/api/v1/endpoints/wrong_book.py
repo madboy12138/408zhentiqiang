@@ -15,11 +15,9 @@ def list_wrong_book_endpoint(user=Depends(get_current_user), db: Session = Depen
     return list_wrong_book(db, user=user)
 
 
-@router.post("/{question_id}")
+@router.post("/{question_uid}")
 def add_wrong_book_endpoint(
-    question_id: int,
-    year: int = Query(..., ge=2000, le=2100),
-    question_uid: str | None = Query(default=None),
+    question_uid: str,
     count: int = Query(1, ge=1, le=100000),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -28,8 +26,6 @@ def add_wrong_book_endpoint(
         return add_wrong_book(
             db,
             user=user,
-            year=year,
-            question_id=question_id,
             question_uid=question_uid,
             count=count,
         )
@@ -37,11 +33,9 @@ def add_wrong_book_endpoint(
         raise to_http_exception(error) from error
 
 
-@router.delete("/{question_id}")
+@router.delete("/{question_uid}")
 def remove_wrong_book_endpoint(
-    question_id: int,
-    year: int = Query(..., ge=2000, le=2100),
-    question_uid: str | None = Query(default=None),
+    question_uid: str,
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -49,8 +43,6 @@ def remove_wrong_book_endpoint(
         return remove_wrong_book(
             db,
             user=user,
-            year=year,
-            question_id=question_id,
             question_uid=question_uid,
         )
     except ServiceError as error:

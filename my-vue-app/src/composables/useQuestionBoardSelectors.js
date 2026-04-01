@@ -32,7 +32,7 @@ export function useQuestionBoardSelectors({
       return list.map((question) => ({
         ...question,
         year: question.year ?? year,
-        key: getQuestionKey(question, question.year ?? year)
+        key: getQuestionKey(question)
       }))
     })
   })
@@ -40,18 +40,7 @@ export function useQuestionBoardSelectors({
   const selectedQuestion = computed(() => {
     if (!selectedQuestionUid?.value) return null
 
-    // 优先按稳定 key 命中；如果当前还携带年份上下文，则继续按年份缩小范围，
-    // 避免同一题号跨年份场景下误选到别的题。
-    return (
-      allQuestions.value.find((question) => {
-        const sameUid = getQuestionKey(question) === selectedQuestionUid.value
-        if (!sameUid) return false
-
-        const activeYear = Number(selectedQuestionYear?.value || 0)
-        if (!Number.isFinite(activeYear) || activeYear <= 0) return true
-        return Number(question.year || 0) === activeYear
-      }) || null
-    )
+    return allQuestions.value.find((question) => question.questionUid === selectedQuestionUid.value) || null
   })
 
   const allQuestionsWithState = computed(() => {

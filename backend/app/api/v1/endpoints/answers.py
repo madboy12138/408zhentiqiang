@@ -12,9 +12,7 @@ router = APIRouter()
 
 
 class SubmitAnswerPayload(BaseModel):
-    year: int
-    question_id: int
-    question_uid: str | None = None
+    question_uid: str
     selected_option: str | None = None
     subjective_answer: str | None = None
 
@@ -28,12 +26,10 @@ def list_tags(user=Depends(get_current_user), db: Session = Depends(get_db)) -> 
     return list_question_tags(db, user=user)
 
 
-@router.put("/{question_id}/tag")
+@router.put("/{question_uid}/tag")
 def upsert_tag(
-    question_id: int,
+    question_uid: str,
     payload: UpsertTagPayload,
-    year: int = Query(..., ge=2000, le=2100),
-    question_uid: str | None = Query(default=None),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -41,8 +37,6 @@ def upsert_tag(
         return upsert_question_tag(
             db,
             user=user,
-            year=year,
-            question_id=question_id,
             question_uid=question_uid,
             tag=payload.tag,
         )
@@ -69,8 +63,6 @@ def submit_answer_endpoint(
         return submit_answer(
             db,
             user=user,
-            year=payload.year,
-            question_id=payload.question_id,
             question_uid=payload.question_uid,
             selected_option=payload.selected_option,
             subjective_answer=payload.subjective_answer,

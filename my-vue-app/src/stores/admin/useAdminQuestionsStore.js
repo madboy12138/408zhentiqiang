@@ -51,12 +51,10 @@ export function useAdminQuestionsStore() {
     subjectLabel
   } = useAdminQuestionDraftForm()
 
-  const originalIdentity = ref({ year: 0, questionId: 0 })
   const selectedQuestionUid = ref('')
   const selectedSummary = ref(null)
   const sourceSummary = ref(null)
   const relationSummary = ref(null)
-  const migrationSummary = ref(null)
   const markdownOutput = ref('')
   const targetPath = ref('')
   const preview = ref(null)
@@ -82,12 +80,6 @@ export function useAdminQuestionsStore() {
     return `评论 ${meta.commentCount} · 标签 ${meta.tagCount} · 错题 ${meta.wrongBookCount} · 作答 ${meta.submissionCount}`
   })
 
-  const identityChanged = computed(
-    () =>
-      Boolean(selectedQuestionUid.value) &&
-      (Number(form.year) !== Number(originalIdentity.value.year) ||
-        Number(form.questionId) !== Number(originalIdentity.value.questionId))
-  )
   const gradingRubricWarnings = computed(() => (isChoice.value ? [] : collectGradingRubricWarnings(form.gradingRubricDraft)))
 
   function clearFeedback() {
@@ -113,10 +105,6 @@ export function useAdminQuestionsStore() {
 
   function applyQuestion(question) {
     applyQuestionToForm(question)
-    originalIdentity.value = {
-      year: Number(question.year),
-      questionId: Number(question.questionId)
-    }
   }
 
   function formatSourceSummary(summary) {
@@ -149,7 +137,6 @@ export function useAdminQuestionsStore() {
         selectedSummary.value = null
         sourceSummary.value = null
         relationSummary.value = null
-        migrationSummary.value = null
         markdownOutput.value = ''
         targetPath.value = ''
         preview.value = null
@@ -175,7 +162,6 @@ export function useAdminQuestionsStore() {
       selectedSummary.value = response.question
       sourceSummary.value = response.sourceSummary || null
       relationSummary.value = response.relationSummary || null
-      migrationSummary.value = null
       markdownOutput.value = response.markdown || ''
       targetPath.value = response.targetPath || ''
       preview.value = response
@@ -216,12 +202,10 @@ export function useAdminQuestionsStore() {
     clearFeedback()
 
     try {
-      const previousYear = Number(originalIdentity.value.year)
       const response = await updateAdminQuestion(selectedQuestionUid.value, buildPayload(), auth.accessToken.value)
       selectedSummary.value = response.question
       sourceSummary.value = response.sourceSummary || null
       relationSummary.value = response.relationSummary || null
-      migrationSummary.value = response.migrationSummary || null
       markdownOutput.value = response.markdown || ''
       targetPath.value = response.targetPath || ''
       preview.value = response
@@ -229,7 +213,7 @@ export function useAdminQuestionsStore() {
       form.gradingRubricDraft = normalizeGradingRubricDraft(response?.question?.gradingRubricDraft)
 
       emitQuestionBankUpdate({
-        affectedYears: [previousYear, Number(response?.question?.year)],
+        affectedYears: [Number(response?.question?.year)].filter((year) => Number.isFinite(year) && year > 0),
         questionUid: response?.question?.questionUid || selectedQuestionUid.value,
         reason: 'admin-question-update'
       })
@@ -316,12 +300,10 @@ export function useAdminQuestionsStore() {
     form,
     options,
     subQuestionText,
-    originalIdentity,
     selectedQuestionUid,
     selectedSummary,
     sourceSummary,
     relationSummary,
-    migrationSummary,
     markdownOutput,
     targetPath,
     preview,
@@ -344,7 +326,6 @@ export function useAdminQuestionsStore() {
     isChoice,
     selectedQuestionLabel,
     countsLine,
-    identityChanged,
     formatSourceSummary,
     questionTypeLabel,
     subjectLabel,

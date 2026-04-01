@@ -30,7 +30,7 @@ function createWrongBookStore() {
 
   function ensureIdentity(input) {
     const identity = getQuestionIdentity(input)
-    if (!identity.questionUid && (!identity.year || !identity.questionId)) {
+    if (!identity.questionUid) {
       return null
     }
     return identity
@@ -48,12 +48,12 @@ function createWrongBookStore() {
     return itemsByKey[key]
   }
 
-  function getMeta(input, fallbackYear = null) {
-    return itemsByKey[getQuestionKey(input, fallbackYear)] || null
+  function getMeta(input) {
+    return itemsByKey[getQuestionKey(input)] || null
   }
 
-  function isCollected(input, fallbackYear = null) {
-    return Boolean(getMeta(input, fallbackYear)?.collected)
+  function isCollected(input) {
+    return Boolean(getMeta(input)?.collected)
   }
 
   function formatCollectionTime(timestamp) {
@@ -98,8 +98,8 @@ function createWrongBookStore() {
   }
 
   async function add(input, options = {}) {
-    const { fallbackYear = null, count = null } = options
-    const key = getQuestionKey(input, fallbackYear)
+    const { count = null } = options
+    const key = getQuestionKey(input)
     if (!key) return { ok: false, action: 'noop' }
 
     // 先做乐观更新，让题板上的收藏反馈立即生效；接口失败时再回滚快照。
@@ -119,8 +119,6 @@ function createWrongBookStore() {
 
     try {
       await addWrongBookItem({
-        year: identity.year,
-        questionId: identity.questionId,
         questionUid: identity.questionUid,
         count: nextCount
       })
@@ -139,8 +137,7 @@ function createWrongBookStore() {
   }
 
   async function remove(input, options = {}) {
-    const { fallbackYear = null } = options
-    const key = getQuestionKey(input, fallbackYear)
+    const key = getQuestionKey(input)
     if (!key) return { ok: false, action: 'noop' }
 
     // 移除同样走乐观更新，先从本地列表里摘掉，失败再恢复原状态。
@@ -156,8 +153,6 @@ function createWrongBookStore() {
 
     try {
       await removeWrongBookItem({
-        year: identity.year,
-        questionId: identity.questionId,
         questionUid: identity.questionUid
       })
       return { ok: true, action: 'removed' }
@@ -173,7 +168,7 @@ function createWrongBookStore() {
   }
 
   async function toggle(input, options = {}) {
-    if (isCollected(input, options.fallbackYear)) {
+    if (isCollected(input)) {
       return await remove(input, options)
     }
     return await add(input, options)

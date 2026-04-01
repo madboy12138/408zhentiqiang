@@ -33,17 +33,16 @@ describe('usePracticeStore', () => {
     const wrongMarker = vi.fn()
     const targetQuestion = question()
 
-    store.setChoiceFor(targetQuestion, 'A', 2024)
+    store.setChoiceFor(targetQuestion, 'A')
     const accepted = store.submitForQuestion(targetQuestion, wrongMarker, {
-      fallbackYear: 2024,
       isLoggedIn: false
     })
 
     expect(accepted).toBe(true)
     expect(wrongMarker).toHaveBeenCalledWith(targetQuestion)
-    expect(store.selectedOptionFor(targetQuestion, 2024)).toBe('A')
-    expect(store.submittedFor(targetQuestion, 2024)).toBe(true)
-    expect(store.analysisVisibleFor(targetQuestion, 2024)).toBe(true)
+    expect(store.selectedOptionFor(targetQuestion)).toBe('A')
+    expect(store.submittedFor(targetQuestion)).toBe(true)
+    expect(store.analysisVisibleFor(targetQuestion)).toBe(true)
     expect(store.questionStatus['practice-q-1']).toBe('wrong')
   })
 
@@ -55,18 +54,17 @@ describe('usePracticeStore', () => {
       type: 'subjective'
     })
 
-    store.setSubjectiveDraftFor(targetQuestion, '  先列步骤，再作答  ', 2024)
-    expect(store.subjectiveDraftFor(targetQuestion, 2024)).toBe('  先列步骤，再作答  ')
+    store.setSubjectiveDraftFor(targetQuestion, '  先列步骤，再作答  ')
+    expect(store.subjectiveDraftFor(targetQuestion)).toBe('  先列步骤，再作答  ')
     expect(localStorage.getItem('question.subjective-drafts.v1')).toContain('practice-q-2')
 
     const accepted = store.submitForQuestion(targetQuestion, vi.fn(), {
-      fallbackYear: 2024,
       isLoggedIn: false
     })
 
     expect(accepted).toBe(true)
-    expect(store.subjectiveDraftFor(targetQuestion, 2024)).toBe('')
-    expect(store.subjectiveAnswerFor(targetQuestion, 2024)).toBe('先列步骤，再作答')
+    expect(store.subjectiveDraftFor(targetQuestion)).toBe('')
+    expect(store.subjectiveAnswerFor(targetQuestion)).toBe('先列步骤，再作答')
     expect(localStorage.getItem('question.subjective-drafts.v1')).toBeNull()
   })
 
@@ -81,15 +79,13 @@ describe('usePracticeStore', () => {
 
     expect(
       store.submitForQuestion(choiceQuestion, vi.fn(), {
-        fallbackYear: 2024,
         isLoggedIn: false
       })
     ).toBe(false)
 
-    store.setSubjectiveDraftFor(subjectiveQuestion, '   ', 2024)
+    store.setSubjectiveDraftFor(subjectiveQuestion, '   ')
     expect(
       store.submitForQuestion(subjectiveQuestion, vi.fn(), {
-        fallbackYear: 2024,
         isLoggedIn: false
       })
     ).toBe(false)
@@ -110,9 +106,8 @@ describe('usePracticeStore', () => {
       submittedAt: 123456789
     })
 
-    store.setChoiceFor(targetQuestion, 'A', 2024)
+    store.setChoiceFor(targetQuestion, 'A')
     const accepted = store.submitForQuestion(targetQuestion, vi.fn(), {
-      fallbackYear: 2024,
       isLoggedIn: true
     })
 
@@ -121,9 +116,9 @@ describe('usePracticeStore', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(store.selectedOptionFor(targetQuestion, 2024)).toBe('B')
+    expect(store.selectedOptionFor(targetQuestion)).toBe('B')
     expect(store.questionStatus['practice-q-1']).toBe('correct')
-    expect(store.submissionMetaFor(targetQuestion, 2024)).toEqual({
+    expect(store.submissionMetaFor(targetQuestion)).toEqual({
       questionType: 'choice',
       attemptCount: 3,
       submittedAt: 123456789

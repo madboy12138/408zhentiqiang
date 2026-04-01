@@ -2,20 +2,12 @@ export function normalizeQuestionUid(value = '') {
   return String(value || '').trim()
 }
 
-export function buildLegacyQuestionKey(year, questionId) {
-  const normalizedYear = Number(year)
-  const normalizedQuestionId = Number(questionId)
-  if (!Number.isFinite(normalizedYear) || normalizedYear <= 0) return ''
-  if (!Number.isFinite(normalizedQuestionId) || normalizedQuestionId <= 0) return ''
-  return `${normalizedYear}-${normalizedQuestionId}`
-}
-
-export function getQuestionIdentity(input, fallbackYear = null) {
+export function getQuestionIdentity(input) {
   if (typeof input === 'string') {
     const questionUid = normalizeQuestionUid(input)
     return {
       questionUid,
-      year: Number(fallbackYear) || null,
+      year: null,
       questionId: null
     }
   }
@@ -23,13 +15,13 @@ export function getQuestionIdentity(input, fallbackYear = null) {
   if (!input || typeof input !== 'object') {
     return {
       questionUid: '',
-      year: Number(fallbackYear) || null,
+      year: null,
       questionId: null
     }
   }
 
   const questionUid = normalizeQuestionUid(input.questionUid ?? input.question_uid ?? '')
-  const year = Number(input.year ?? fallbackYear ?? 0)
+  const year = Number(input.year ?? 0)
   const questionId = Number(input.questionId ?? input.question_id ?? input.id ?? 0)
 
   return {
@@ -39,14 +31,12 @@ export function getQuestionIdentity(input, fallbackYear = null) {
   }
 }
 
-export function getQuestionKey(input, fallbackYear = null) {
-  const identity = getQuestionIdentity(input, fallbackYear)
-  if (identity.questionUid) return identity.questionUid
-  return buildLegacyQuestionKey(identity.year, identity.questionId)
+export function getQuestionKey(input) {
+  return getQuestionIdentity(input).questionUid
 }
 
-export function buildQuestionNavEntry(input, fallbackYear = null) {
-  const identity = getQuestionIdentity(input, fallbackYear)
+export function buildQuestionNavEntry(input) {
+  const identity = getQuestionIdentity(input)
   return {
     questionUid: identity.questionUid,
     year: identity.year,

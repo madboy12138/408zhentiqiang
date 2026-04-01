@@ -12,8 +12,7 @@ router = APIRouter()
 
 
 class CreateCommentPayload(BaseModel):
-    questionUid: str | None = None
-    questionId: str | int | None = None
+    questionUid: str
     content: str
     parentId: int | None = None
 
@@ -21,12 +20,11 @@ class CreateCommentPayload(BaseModel):
 @router.get("")
 def list_comments_endpoint(
     question_uid: str | None = Query(default=None),
-    question_id: str | None = Query(default=None),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return list_comments(db, user=user, question_uid=question_uid, question_id=question_id)
+        return list_comments(db, user=user, question_uid=question_uid)
     except ServiceError as error:
         raise to_http_exception(error) from error
 
@@ -42,7 +40,6 @@ def create_comment_endpoint(
             db,
             user=user,
             question_uid=payload.questionUid,
-            question_id=payload.questionId,
             content=payload.content,
             parent_id=payload.parentId,
         )

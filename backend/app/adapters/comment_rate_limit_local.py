@@ -42,7 +42,7 @@ def check_comment_rate_limit(*, db: Session, user_id: int, thread_key: str, norm
     recent_same_thread_comments = [
         comment
         for comment in recent_comments
-        if _ensure_utc(comment.created_at) >= dedupe_start and (comment.question_uid == thread_key or comment.question_id == thread_key)
+        if _ensure_utc(comment.created_at) >= dedupe_start and comment.question_uid == thread_key
     ]
     for comment in recent_same_thread_comments:
         stored_normalized = normalize_comment_content(comment.content).detection_text

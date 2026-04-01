@@ -1,8 +1,4 @@
-"""题目评论服务。
-
-评论线程允许以 `question_uid` 为主键挂接到题目，也兼容旧的 `question_id`
-线程键。这里负责评论树读取、创建、点赞和删除时的约束校验。
-"""
+"""题目评论服务。"""
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -15,17 +11,11 @@ from app.services.question_lookup import find_question_by_identity
 from app.services.service_errors import AuthorizationError, NotFoundError, ValidationError
 
 
-def normalize_comment_thread_key(question_uid: str | None = None, question_id: str | int | None = None) -> str:
-    """归一化评论线程主键，优先使用 question_uid，旧链路再回退到 questionId。"""
+def normalize_comment_thread_key(question_uid: str | None = None) -> str:
     normalized_uid = str(question_uid or "").strip()
     if normalized_uid:
         return normalized_uid
-
-    normalized_id = str(question_id or "").strip()
-    if normalized_id:
-        return normalized_id
-
-    raise ValidationError("question_uid 或 questionId 至少提供一个")
+    raise ValidationError("question_uid 不能为空")
 
 
 def list_comments(
@@ -33,16 +23,10 @@ def list_comments(
     *,
     user: User,
     question_uid: str | None = None,
-    question_id: str | None = None,
 ) -> dict:
-    normalized_uid = str(question_uid or "").strip()
-    thread_key = normalize_comment_thread_key(question_uid=question_uid, question_id=question_id)
+    thread_key = normalize_comment_thread_key(question_uid=question_uid)
 
-    stmt = select(Comment).order_by(Comment.created_at.asc())
-    if normalized_uid:
-        stmt = stmt.where(Comment.question_uid == normalized_uid)
-    else:
-        stmt = stmt.where(Comment.question_id == thread_key)
+    stmt = select(Comment).where(Comment.question_uid == thread_key).order_by(Comment.created_at.asc())
 
     all_comments = db.scalars(stmt).all()
     if not all_comments:
@@ -108,17 +92,14 @@ def create_comment(
     *,
     user: User,
     question_uid: str | None,
-    question_id: str | int | None,
     content: str,
     parent_id: int | None = None,
 ) -> dict:
-    question = None
-    if str(question_uid or "").strip():
-        question = find_question_by_identity(db, question_uid=question_uid)
-        if not question:
-            raise NotFoundError("题目不存在")
+    question = find_question_by_identity(db, question_uid=question_uid)
+    if not question:
+        raise NotFoundError("题目不存在")
 
-    thread_key = normalize_comment_thread_key(question_uid=question_uid, question_id=question_id)
+    thread_key = normalize_comment_thread_key(question_uid=question_uid)
     normalized_content = str(content or "").strip()
     if not normalized_content:
         raise ValidationError("请输入评论内容")
@@ -144,10 +125,7 @@ def create_comment(
     if parent_id is not None:
         # 当前只允许“回复主评论”，不支持继续回复回复，避免线程层级无限加深。
         parent_stmt = select(Comment).where(Comment.id == parent_id)
-        if question:
-            parent_stmt = parent_stmt.where(Comment.question_uid == question.question_uid)
-        else:
-            parent_stmt = parent_stmt.where(Comment.question_id == thread_key)
+        parent_stmt = parent_stmt.where(Comment.question_uid == question.question_uid)
         parent = db.scalar(parent_stmt)
         if not parent:
             raise NotFoundError("回复目标不存在")
@@ -155,8 +133,8 @@ def create_comment(
             raise ValidationError("仅支持回复主评论")
 
     comment = Comment(
-        question_id=str(question.question_id) if question else thread_key,
-        question_uid=question.question_uid if question else str(question_uid or "").strip(),
+        question_id=str(question.question_id),
+        question_uid=question.question_uid,
         user_id=user.id,
         parent_id=parent_id,
         content=normalized_payload.display_text,

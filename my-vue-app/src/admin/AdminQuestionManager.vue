@@ -11,12 +11,10 @@ const {
   form,
   options,
   subQuestionText,
-  originalIdentity,
   selectedQuestionUid,
   selectedSummary,
   sourceSummary,
   relationSummary,
-  migrationSummary,
   markdownOutput,
   targetPath,
   preview,
@@ -42,7 +40,6 @@ const {
   isChoice,
   selectedQuestionLabel,
   countsLine,
-  identityChanged,
   formatSourceSummary,
   questionTypeLabel,
   subjectLabel,
@@ -146,7 +143,7 @@ onMounted(async () => {
           <div>
             <p class="kicker">Edit Workspace</p>
             <h2>编辑题目</h2>
-            <p class="muted small">修改后可先预览，再保存。若调整年份或题号，相关学习记录会同步迁移。</p>
+            <p class="muted small">当前只维护题目内容与知识点。年份和题号由录题工作台负责，管理台内只读展示。</p>
           </div>
           <div class="row wrap">
             <button type="button" class="ghost-btn" :disabled="previewing || !selectedQuestionUid" @click="runPreview">
@@ -164,14 +161,15 @@ onMounted(async () => {
           <div><span>关联数据</span><strong>{{ countsLine }}</strong></div>
         </div>
 
-        <div v-if="identityChanged" class="warning-card">
-          <strong>题号调整中</strong>
-          <p>当前将从 {{ originalIdentity.year }} / {{ originalIdentity.questionId }} 调整为 {{ form.year }} / {{ form.questionId }}，相关标签、错题和作答记录会一并迁移。</p>
-        </div>
-
         <div class="form-grid">
-          <label><span>年份</span><input v-model.number="form.year" type="number" min="2000" max="2100" /></label>
-          <label><span>题号</span><input v-model.number="form.questionId" type="number" min="1" /></label>
+          <label>
+            <span>年份</span>
+            <input v-model.number="form.year" class="readonly-input" type="number" min="2000" max="2100" readonly />
+          </label>
+          <label>
+            <span>题号</span>
+            <input v-model.number="form.questionId" class="readonly-input" type="number" min="1" readonly />
+          </label>
           <label>
             <span>题型</span>
             <select v-model="form.type">
@@ -376,12 +374,6 @@ onMounted(async () => {
               <div class="info-line"><span>系统编号</span><strong>{{ selectedQuestionUid || '--' }}</strong></div>
               <div class="info-line"><span>保存位置</span><strong>{{ targetPath || '--' }}</strong></div>
               <div class="info-line"><span>内容状态</span><strong>{{ formatSourceSummary(sourceSummary) }}</strong></div>
-            </div>
-
-            <div v-if="migrationSummary" class="migration-card">
-              <strong>{{ migrationSummary.identityChanged ? '题号已更新' : '更改已保存' }}</strong>
-              <p>标签 {{ migrationSummary.tagCount || migrationSummary.tags || 0 }} · 错题 {{ migrationSummary.wrongBookCount || migrationSummary.wrongBookItems || 0 }} · 作答 {{ migrationSummary.submissionCount || migrationSummary.submissions || 0 }}</p>
-              <p class="muted small">{{ migrationSummary.oldPath }} → {{ migrationSummary.newPath }}</p>
             </div>
 
             <textarea class="markdown-output" :value="markdownOutput" readonly rows="18"></textarea>
@@ -715,27 +707,10 @@ textarea:focus {
   word-break: break-word;
 }
 
-.warning-card,
-.migration-card {
-  border-radius: 18px;
-  padding: 14px 16px;
-}
-
-.warning-card {
-  border: 1px solid #fdba74;
-  background: #fff7ed;
-  color: #9a3412;
-}
-
-.migration-card {
-  border: 1px solid #bfdbfe;
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-
-.warning-card p,
-.migration-card p {
-  margin: 6px 0 0;
+.readonly-input {
+  background: #f8fafc;
+  color: #475569;
+  cursor: default;
 }
 
 .sub-section {
