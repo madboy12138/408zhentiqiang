@@ -1,0 +1,9 @@
+{
+  "name": "@408zhentiqiang/frontend-shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./session": "./src/session/index.js"
+  }
+}

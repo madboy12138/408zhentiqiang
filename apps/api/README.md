@@ -1,0 +1,170 @@
+# FastAPI Backend
+
+本目录是 monorepo 下的后端应用，统一为学习端与管理端提供：
+
+- 学习侧 API
+- 管理侧 API
+- 鉴权与上传
+- 题图、讲解图、头像等静态资源服务
+
+## 1. 安装依赖
+
+```bash
+cd apps/api
+python -m venv .venv
+# Windows PowerShell
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+## 2. 首次初始化
+
+推荐先创建空的 PostgreSQL 数据库，再执行迁移和导题：
+
+```bash
+cd apps/api
+alembic upgrade head
+python scripts/import_questions.py --replace
+```
+
+这个流程会：
+
+- 通过 Alembic 创建或升级数据库 schema
+- 从仓库根 `content/questions` 导入题库
+- 保持 schema 迁移与题库导入解耦
+
+## 3. 环境变量
+
+复制 `.env.example` 为 `.env` 并按需修改。
+
+常用配置：
+
+- `HOST`
+  - 监听地址，默认 `127.0.0.1`
+- `PORT`
+  - 监听端口，默认 `8000`
+- `RELOAD`
+  - 开发热更新，默认 `true`
+- `DATABASE_URL`
+  - 默认 PostgreSQL：`postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang`
+- `QUESTION_CONTENT_ROOT`
+  - 题目 Markdown 根目录，默认指向仓库根 `content/questions`
+- `GUIDE_CONTENT_ROOT`
+  - 讲解 Markdown 根目录，默认指向仓库根 `content/guides`
+- `QUESTION_ASSET_ROOT`
+  - 题图资源根目录，默认指向仓库根 `assets/question-assets`
+- `GUIDE_ASSET_ROOT`
+  - 讲解配图根目录，默认指向仓库根 `assets/guide-assets`
+- `UPLOAD_ROOT`
+  - 上传资源根目录，默认 `uploads`
+- `ADMIN_SEED_*`
+  - 本地开发默认管理员账号，默认 `admin / admin123456`
+
+## 4. 启动开发服务
+
+```bash
+cd apps/api
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+如果希望把日志统一收纳到仓库根目录的 `artifacts/logs/`，可以在仓库根执行：
+
+```powershell
+npm run dev:api:logs
+```
+
+这个命令会后台启动后端，并将输出写入：
+
+- `artifacts/logs/backend-8000.out.log`
+- `artifacts/logs/backend-8000.err.log`
+
+也可以直接运行：
+
+```bash
+python app/main.py
+```
+
+常用地址：
+
+- 健康检查：`GET http://localhost:8000/api/v1/health`
+- OpenAPI 文档：`http://localhost:8000/docs`
+- 上传资源静态前缀：`http://localhost:8000/uploads/...`
+- 题图静态前缀：`http://localhost:8000/question-assets/...`
+- 讲解配图静态前缀：`http://localhost:8000/guide-assets/...`
+
+## 5. 运行测试与结构检查
+
+```bash
+cd apps/api
+.\.venv\Scripts\python.exe scripts/check_backend_boundaries.py
+.\.venv\Scripts\python.exe -m pytest tests -q
+.\.venv\Scripts\python.exe -m compileall app
+```
+
+可选 PostgreSQL smoke test：
+
+```bash
+# $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang_test"
+.\.venv\Scripts\python.exe -m pytest tests/test_postgresql_smoke.py -q
+```
+
+当前分层检查会约束：
+
+- endpoint 不直接 import `app.models`
+- endpoint 不直接执行 `db.commit / db.execute / db.scalar / db.scalars`
+- service 层不直接依赖 `HTTPException`
+
+## 6. 内容与资源目录
+
+运行时统一使用以下仓库根目录：
+
+- 题目源：`/content/questions`
+- 讲解源：`/content/guides`
+- 题图资源：`/assets/question-assets`
+- 讲解图片资源：`/assets/guide-assets`
+
+导题脚本默认读取 `QUESTION_CONTENT_ROOT`，采集脚本默认读取 `QUESTION_CONTENT_ROOT` 与 `QUESTION_ASSET_ROOT`，管理端上传接口默认写入对应 asset root。
+
+## 7. 题库导入与采集
+
+导入数据库：
+
+```bash
+cd apps/api
+alembic upgrade head
+python scripts/import_questions.py --replace
+```
+
+显式指定题库根目录：
+
+```bash
+python scripts/import_questions.py --source ../../content/questions --replace
+```
+
+抓取并生成某一年题库：
+
+```bash
+python scripts/scrape_csgraduates_408.py --year 2009 --overwrite
+```
+
+实验性脚本位于：
+
+- `experiments/subjective_grading_demo.py`
+
+## 8. 路由与托管约束
+
+后端继续暴露以下外部接口：
+
+- `/api/v1/*`
+- `/question-assets/*`
+- `/guide-assets/*`
+- `/uploads/*`
+
+同源部署时：
+
+- 这些后端与静态资源路径不能参与前端 SPA rewrite
+- `/admin/*` 需要回退到 admin 前端
+- `/practice`、`/wrong-book`、`/mock-exam*` 需要回退到学习端前端
+
+仓库当前只记录必须满足的路由行为，不绑定具体的网关或服务器实现。
