@@ -44,9 +44,9 @@ function wrongLevel(count) {
 </script>
 
 <template>
-  <section class="wrong-mode-head">
+  <section class="wrong-mode-head learn-glass-panel learn-hero-panel">
     <div class="head-left">
-      <span class="head-eyebrow">错题复盘</span>
+      <span class="head-eyebrow learn-eyebrow">错题复盘</span>
       <h2>按学科回看薄弱题，完成二次纠偏</h2>
       <p class="head-summary">把错题按学科集中整理，结合最近一次作答状态安排你的复盘顺序。</p>
       <p class="head-count">当前共有 <strong>{{ totalWrongCount }}</strong> 道待复盘错题</p>
@@ -54,7 +54,7 @@ function wrongLevel(count) {
   </section>
 
   <section class="wrong-group-wrap">
-    <article v-for="group in groups" :key="group.key" class="wrong-group-card">
+    <article v-for="group in groups" :key="group.key" class="wrong-group-card learn-glass-panel">
       <header class="wrong-group-head">
         <h3>{{ group.name }}</h3>
         <span>{{ group.count }} 题</span>
@@ -103,7 +103,7 @@ function wrongLevel(count) {
           </div>
 
           <div class="wrong-actions">
-            <button class="wrong-view-btn" @click="handleSelect(question)">开始复盘</button>
+            <button class="wrong-view-btn learn-btn learn-btn-primary" @click="handleSelect(question)">开始复盘</button>
             <button
               class="star-btn active"
               title="取消收录"
@@ -132,7 +132,11 @@ function wrongLevel(count) {
   justify-content: space-between;
   align-items: center;
   gap: 0.8rem;
-  padding: 0.36rem 0.1rem;
+  padding: 1rem 1.08rem;
+  background:
+    radial-gradient(circle at top left, rgba(96, 165, 250, 0.14), transparent 28%),
+    radial-gradient(circle at 86% 18%, rgba(165, 180, 252, 0.14), transparent 26%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 58%, rgba(238, 242, 255, 0.88) 100%);
 }
 
 .head-left {
@@ -141,30 +145,21 @@ function wrongLevel(count) {
 }
 
 .head-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  padding: 0.28rem 0.68rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, rgba(219, 234, 254, 0.94), rgba(224, 231, 255, 0.86));
-  color: #1d4ed8;
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
 }
 
 .head-left h2 {
   margin: 0;
-  font-size: clamp(1.2rem, 2vw, 1.5rem);
-  line-height: 1.18;
-  color: #0f172a;
+  font-size: clamp(1.32rem, 2.2vw, 1.8rem);
+  line-height: 1.14;
+  color: var(--learn-text-strong);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
 }
 
 .head-summary {
   margin: 0;
-  color: #64748b;
+  color: var(--learn-text-body);
   line-height: 1.62;
   font-size: 0.93rem;
 }
@@ -172,13 +167,13 @@ function wrongLevel(count) {
 .head-count {
   margin: 0;
   font-size: 0.86rem;
-  color: #64748b;
+  color: var(--learn-text-muted);
   line-height: 1.7;
 }
 
 .head-count strong {
-  color: #0f172a;
-  font-size: 1rem;
+  color: var(--learn-text-strong);
+  font-size: 1.04rem;
 }
 
 .clear-btn {
@@ -197,11 +192,8 @@ function wrongLevel(count) {
 }
 
 .wrong-group-card {
-  background: #fff;
-  border: none;
   border-radius: 16px;
   padding: 1rem 1.04rem;
-  box-shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.02);
 }
 
 .wrong-group-head {
@@ -214,13 +206,13 @@ function wrongLevel(count) {
 .wrong-group-head h3 {
   margin: 0;
   font-size: 1rem;
-  color: #0f172a;
+  color: var(--learn-text-strong);
   font-weight: 700;
 }
 
 .wrong-group-head span {
   font-size: 0.86rem;
-  color: #334155;
+  color: var(--learn-text-body);
   font-weight: 700;
 }
 
@@ -234,16 +226,16 @@ function wrongLevel(count) {
   position: relative;
   width: 100%;
   min-height: 4.2rem;
-  border: none;
-  border-bottom: 1px solid #f1f5f9;
+  border: 1px solid transparent;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.74);
   border-radius: 0;
-  background: #ffffff;
-  color: #334155;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.7) 100%);
+  color: var(--learn-text-body);
   display: flex;
   align-items: center;
   gap: 0.7rem;
   padding: 0.9rem 0.2rem;
-  transition: background-color 0.22s ease, box-shadow 0.22s ease;
+  transition: background-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease, border-color 0.22s ease;
 }
 
 .wrong-cell:first-child {
@@ -258,7 +250,10 @@ function wrongLevel(count) {
 }
 
 .wrong-cell:hover {
-  background: #f8fafc;
+  transform: translateY(-1px);
+  border-color: rgba(191, 219, 254, 0.76);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(241, 245, 249, 0.82) 100%);
+  box-shadow: 0 14px 24px rgba(15, 23, 42, 0.055);
 }
 
 .wrong-left {
@@ -273,11 +268,13 @@ function wrongLevel(count) {
   width: 100%;
   border-radius: 999px;
   padding: 0.34rem 0.62rem;
-  background: #f8fafc;
-  color: #64748b;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, rgba(241, 245, 249, 0.84) 100%);
+  color: var(--learn-text-muted);
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
 }
 
 .wrong-center {
@@ -291,12 +288,17 @@ function wrongLevel(count) {
 }
 
 .wrong-cell.chosen {
-  background: #eff6ff;
-  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.14);
+  border-color: rgba(191, 219, 254, 0.92);
+  background:
+    radial-gradient(circle at top left, rgba(219, 234, 254, 0.82), transparent 40%),
+    linear-gradient(180deg, rgba(239, 246, 255, 0.96) 0%, rgba(244, 247, 255, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 16px 26px rgba(37, 99, 235, 0.1);
 }
 
 .wrong-title {
-  color: #0f172a;
+  color: var(--learn-text-strong);
   font-size: 0.84rem;
   line-height: 1.4;
   display: -webkit-box;
@@ -324,7 +326,7 @@ function wrongLevel(count) {
   display: inline-flex;
   align-items: center;
   gap: 0.26rem;
-  color: #64748b;
+  color: var(--learn-text-muted);
   font-size: 0.72rem;
   line-height: 1.25;
 }
@@ -390,8 +392,8 @@ function wrongLevel(count) {
 }
 
 .status-chip.status-unanswered {
-  background: #f1f5f9;
-  color: #64748b;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.96) 0%, rgba(241, 245, 249, 0.9) 100%);
+  color: var(--learn-text-muted);
 }
 
 .status-chip.status-answered {
@@ -405,8 +407,8 @@ function wrongLevel(count) {
 }
 
 .status-chip.status-wrong {
-  background: #f1f5f9;
-  color: #64748b;
+  background: linear-gradient(180deg, rgba(255, 247, 247, 0.96) 0%, rgba(254, 226, 226, 0.9) 100%);
+  color: var(--learn-danger-text);
 }
 
 .wrong-actions {
@@ -417,35 +419,23 @@ function wrongLevel(count) {
 }
 
 .wrong-view-btn {
-  border: none;
-  border-radius: 999px;
-  background: #eff6ff;
-  color: #3b82f6;
-  font-weight: 600;
   font-size: 0.76rem;
-  padding: 0.42rem 0.74rem;
-  cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
-}
-
-.wrong-view-btn:hover {
-  background: #dbeafe;
-  color: #1d4ed8;
-  transform: translateY(-1px);
+  padding: 0.46rem 0.8rem;
 }
 
 .wrong-cell .star-btn {
   width: 1.32rem;
   height: 1.32rem;
-  border: none;
+  border: 1px solid var(--learn-line-muted);
   border-radius: 999px;
-  background: #f8fafc;
-  color: #94a3b8;
+  background: var(--learn-ghost-soft);
+  color: var(--learn-text-soft);
   font-size: 0.7rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: var(--learn-panel-shadow-soft);
 }
 
 .wrong-cell .star-btn:hover {
@@ -456,9 +446,9 @@ function wrongLevel(count) {
 
 .wrong-empty {
   min-height: 148px;
-  border: none;
   border-radius: 16px;
-  background: #ffffff;
+  border: 1px dashed rgba(148, 163, 184, 0.32);
+  background: rgba(248, 250, 252, 0.88);
   display: grid;
   place-items: center;
   gap: 0.62rem;
@@ -469,7 +459,7 @@ function wrongLevel(count) {
 .wrong-empty p {
   margin: 0;
   font-size: 0.875rem;
-  color: #94a3b8;
+  color: var(--learn-text-muted);
   line-height: 1.75;
 }
 

@@ -1,0 +1,210 @@
+:root {
+  --learn-page-bg:
+    radial-gradient(circle at top left, rgba(96, 165, 250, 0.1), transparent 24%),
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.22), transparent 26%),
+    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 40%, #f8fafc 100%);
+  --learn-text-strong: #0f172a;
+  --learn-text-body: #475569;
+  --learn-text-muted: #64748b;
+  --learn-text-soft: #94a3b8;
+  --learn-line-soft: rgba(255, 255, 255, 0.82);
+  --learn-line-muted: rgba(226, 232, 240, 0.88);
+  --learn-panel-bg: rgba(255, 255, 255, 0.82);
+  --learn-panel-bg-solid: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
+  --learn-panel-bg-accent:
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.18), transparent 28%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
+  --learn-panel-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 18px 38px rgba(15, 23, 42, 0.055);
+  --learn-panel-shadow-soft:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 10px 24px rgba(148, 163, 184, 0.08);
+  --learn-panel-shadow-strong:
+    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    0 24px 52px rgba(15, 23, 42, 0.09);
+  --learn-radius-xl: 28px;
+  --learn-radius-lg: 24px;
+  --learn-radius-md: 20px;
+  --learn-radius-sm: 16px;
+  --learn-primary: #2563eb;
+  --learn-primary-strong: #1d4ed8;
+  --learn-primary-soft: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.94) 100%);
+  --learn-ghost-soft: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%);
+  --learn-success-bg: #ecfdf5;
+  --learn-success-text: #047857;
+  --learn-danger-bg: #fef2f2;
+  --learn-danger-text: #b91c1c;
+  --learn-warning-bg: #fff7ed;
+  --learn-warning-text: #c2410c;
+}
+
+body {
+  background: var(--learn-page-bg);
+  color: var(--learn-text-body);
+}
+
+.learn-glass-panel,
+.learn-glass-card {
+  border: 1px solid var(--learn-line-soft);
+  border-radius: var(--learn-radius-lg);
+  background: var(--learn-panel-bg-solid);
+  box-shadow: var(--learn-panel-shadow);
+  backdrop-filter: blur(18px);
+}
+
+.learn-glass-card {
+  border-radius: var(--learn-radius-md);
+  box-shadow: var(--learn-panel-shadow-soft);
+}
+
+.learn-accent-panel {
+  background: var(--learn-panel-bg-accent);
+}
+
+.learn-hero-panel {
+  background:
+    radial-gradient(circle at top left, rgba(96, 165, 250, 0.14), transparent 28%),
+    radial-gradient(circle at 86% 18%, rgba(165, 180, 252, 0.14), transparent 26%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 58%, rgba(238, 242, 255, 0.88) 100%);
+}
+
+.learn-eyebrow,
+.learn-status-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.learn-eyebrow {
+  padding: 0.3rem 0.62rem;
+  background: var(--learn-primary-soft);
+  color: var(--learn-primary-strong);
+  letter-spacing: 0.03em;
+}
+
+.learn-eyebrow.is-muted {
+  background: linear-gradient(90deg, rgba(248, 250, 252, 0.94) 0%, rgba(241, 245, 249, 0.92) 100%);
+  color: var(--learn-text-body);
+}
+
+.learn-status-tag {
+  padding: 0.28rem 0.62rem;
+  background: var(--learn-ghost-soft);
+  color: var(--learn-text-body);
+}
+
+.learn-status-tag.is-primary {
+  background: var(--learn-primary-soft);
+  color: var(--learn-primary-strong);
+}
+
+.learn-status-tag.is-success {
+  background: linear-gradient(180deg, var(--learn-success-bg) 0%, #dcfce7 100%);
+  color: var(--learn-success-text);
+}
+
+.learn-status-tag.is-warning {
+  background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+  color: var(--learn-warning-text);
+}
+
+.learn-status-tag.is-danger {
+  background: linear-gradient(180deg, var(--learn-danger-bg) 0%, #fee2e2 100%);
+  color: var(--learn-danger-text);
+}
+
+.learn-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  border-radius: 999px;
+  padding: 0.56rem 0.96rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.1;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.learn-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.learn-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.learn-btn-primary {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 14px 28px rgba(37, 99, 235, 0.22);
+}
+
+.learn-btn-secondary {
+  border-color: var(--learn-line-muted);
+  background: var(--learn-ghost-soft);
+  color: var(--learn-text-strong);
+  box-shadow: var(--learn-panel-shadow-soft);
+}
+
+.learn-btn-ghost {
+  border-color: rgba(191, 219, 254, 0.78);
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.84) 0%, rgba(224, 231, 255, 0.74) 100%);
+  color: var(--learn-primary-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.76),
+    0 10px 20px rgba(96, 165, 250, 0.1);
+}
+
+.learn-btn-danger {
+  background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+  color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 24px rgba(239, 68, 68, 0.18);
+}
+
+.learn-inline-state {
+  border: 1px dashed rgba(148, 163, 184, 0.32);
+  border-radius: var(--learn-radius-md);
+  background: rgba(248, 250, 252, 0.88);
+  color: var(--learn-text-body);
+  padding: 0.95rem 1rem;
+}
+
+.learn-inline-state.is-error {
+  border-color: rgba(248, 113, 113, 0.4);
+  background: linear-gradient(180deg, rgba(255, 247, 247, 0.96) 0%, rgba(255, 255, 255, 0.92) 100%);
+  color: var(--learn-danger-text);
+}
+
+.learn-soft-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.5) transparent;
+}
+
+.learn-soft-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.learn-soft-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.learn-soft-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.44);
+}

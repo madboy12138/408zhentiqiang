@@ -49,11 +49,11 @@ watch(
 
 <template>
   <div class="bottom-action-bar">
-    <button class="nav-btn" :disabled="!hasPrev" @click="emit('prev')">上一题</button>
+    <button class="nav-btn learn-btn learn-btn-secondary" :disabled="!hasPrev" @click="emit('prev')">上一题</button>
     <span class="progress-text">{{ progressText }}</span>
     <div class="right-actions">
-      <button v-if="!isSubmitted" class="primary" :disabled="isSubmitDisabled" @click="emit('submit')">{{ submitText }}</button>
-      <button v-else ref="nextActionBtnRef" class="nav-btn" @click="emit('next')">{{ nextActionText }}</button>
+      <button v-if="!isSubmitted" class="primary learn-btn learn-btn-primary" :disabled="isSubmitDisabled" @click="emit('submit')">{{ submitText }}</button>
+      <button v-else ref="nextActionBtnRef" class="nav-btn learn-btn learn-btn-secondary" @click="emit('next')">{{ nextActionText }}</button>
     </div>
   </div>
 </template>
@@ -71,41 +71,31 @@ watch(
   justify-content: space-between;
   gap: 0.6rem;
   padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.97);
-  border-top: 1px solid #f1f5f9;
-  backdrop-filter: blur(4px);
-  box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 250, 252, 0.95) 100%);
+  border-top: 1px solid rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.76),
+    0 -10px 24px rgba(15, 23, 42, 0.08);
 }
 
 .progress-text {
-  color: #475569;
+  color: var(--learn-text-body);
   font-size: 0.86rem;
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .nav-btn {
-  border: 1px solid #e5e7eb;
-  background: #f8fafc;
-  color: #475569;
-  border-radius: 999px;
   padding: 0.45rem 0.88rem;
   font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .nav-btn:hover:not(:disabled) {
-  border-color: #dbeafe;
-  background: #eff6ff;
-  color: #1d4ed8;
+  color: var(--learn-primary-strong);
 }
 
 .nav-btn:disabled {
-  color: #94a3b8;
-  border-color: #e2e8f0;
-  background: #f8fafc;
-  cursor: not-allowed;
+  color: var(--learn-text-soft);
 }
 
 .right-actions {
@@ -115,28 +105,11 @@ watch(
 }
 
 .primary {
-  border-radius: 999px;
   padding: 0.5rem 0.96rem;
   font-size: 0.84rem;
-  font-weight: 700;
-  cursor: pointer;
-  border: none;
-  background: #3b82f6;
-  color: #fff;
-  box-shadow: 0 10px 20px rgba(59, 130, 246, 0.2);
-  transition: background-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-}
-
-.primary:hover:not(:disabled) {
-  background: #2563eb;
-  box-shadow: 0 12px 22px rgba(37, 99, 235, 0.24);
-  transform: translateY(-1px);
 }
 
 .primary:disabled {
-  background: #bfdbfe;
   color: #eff6ff;
-  box-shadow: none;
-  cursor: not-allowed;
 }
 </style>

@@ -71,13 +71,16 @@ const wrongToggleLabel = computed(() => (props.isWrongCollected ? '移出错题�
   justify-content: space-between;
   align-items: center;
   padding: 0.9rem 1rem;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.78);
   gap: 0.6rem;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
+  backdrop-filter: blur(18px);
 }
 
 .drawer-head h2 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
+  color: var(--learn-text-strong);
 }
 
 .head-title {
@@ -88,10 +91,10 @@ const wrongToggleLabel = computed(() => (props.isWrongCollected ? '移出错题�
 
 .wrong-toggle-btn {
   min-width: 6.25rem;
-  border: none;
+  border: 1px solid var(--learn-line-muted);
   border-radius: 999px;
-  background: #f8fafc;
-  color: #475569;
+  background: var(--learn-ghost-soft);
+  color: var(--learn-text-body);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -99,18 +102,20 @@ const wrongToggleLabel = computed(() => (props.isWrongCollected ? '移出错题�
   transition: all 0.2s ease;
   padding: 0.34rem 0.78rem;
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.1;
+  box-shadow: var(--learn-panel-shadow-soft);
 }
 
 .wrong-toggle-btn:hover {
-  background: #e2e8f0;
-  color: #334155;
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.84) 0%, rgba(224, 231, 255, 0.74) 100%);
+  color: var(--learn-primary-strong);
 }
 
 .wrong-toggle-btn.active {
-  background: #fef2f2;
-  color: #ef4444;
+  border-color: rgba(248, 113, 113, 0.34);
+  background: linear-gradient(180deg, rgba(255, 247, 247, 0.96) 0%, rgba(254, 226, 226, 0.9) 100%);
+  color: var(--learn-danger-text);
 }
 
 .wrong-toggle-btn.locked {
@@ -134,18 +139,20 @@ const wrongToggleLabel = computed(() => (props.isWrongCollected ? '移出错题�
 }
 
 .close-btn {
-  border: none;
+  border: 1px solid var(--learn-line-muted);
   border-radius: 999px;
   padding: 0.34rem 0.72rem;
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--learn-ghost-soft);
+  color: var(--learn-text-body);
   cursor: pointer;
   transition: all 0.2s ease;
+  box-shadow: var(--learn-panel-shadow-soft);
+  font-weight: 700;
 }
 
 .close-btn:hover {
-  background: #e2e8f0;
-  color: #334155;
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.84) 0%, rgba(224, 231, 255, 0.74) 100%);
+  color: var(--learn-text-strong);
 }
 
 .head-tools {
@@ -155,32 +162,33 @@ const wrongToggleLabel = computed(() => (props.isWrongCollected ? '移出错题�
 }
 
 .status-badge {
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.74);
   border-radius: 999px;
-  padding: 0.24rem 0.62rem;
-  font-size: 0.76rem;
-  font-weight: 700;
+  padding: 0.26rem 0.62rem;
+  font-size: 0.74rem;
+  font-weight: 800;
   line-height: 1.1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
 }
 
 .status-badge.status-unanswered {
-  background: #f1f5f9;
-  color: #475569;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.96) 0%, rgba(241, 245, 249, 0.9) 100%);
+  color: var(--learn-text-body);
 }
 
 .status-badge.status-answered {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--learn-primary-soft);
+  color: var(--learn-primary-strong);
 }
 
 .status-badge.status-correct {
-  background: #f0fdf4;
-  color: #16a34a;
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.96) 0%, rgba(220, 252, 231, 0.9) 100%);
+  color: var(--learn-success-text);
 }
 
 .status-badge.status-wrong {
-  background: #fef2f2;
-  color: #ef4444;
+  background: linear-gradient(180deg, rgba(255, 247, 247, 0.96) 0%, rgba(254, 226, 226, 0.9) 100%);
+  color: var(--learn-danger-text);
 }
 
 @media (max-width: 560px) {

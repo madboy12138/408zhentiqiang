@@ -49,23 +49,27 @@ const props = defineProps({
 <style scoped>
 .feedback {
   margin-top: 0.9rem;
-  border-radius: 10px;
+  border-radius: 18px;
   padding: 0.82rem 0.86rem;
-  background: #f8fafc;
+  background: var(--learn-panel-bg-solid);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow: var(--learn-panel-shadow-soft);
 }
 
 .feedback p {
   margin: 0.25rem 0;
-  color: #334155;
+  color: var(--learn-text-body);
   font-size: 0.88rem;
 }
 
 .feedback-correct {
-  background: #f0fdf4;
+  background: linear-gradient(180deg, rgba(240, 253, 244, 0.98) 0%, rgba(220, 252, 231, 0.92) 100%);
+  border-color: rgba(134, 239, 172, 0.88);
 }
 
 .feedback-wrong {
-  background: #fef2f2;
+  background: linear-gradient(180deg, rgba(254, 242, 242, 0.98) 0%, rgba(255, 241, 242, 0.92) 100%);
+  border-color: rgba(252, 165, 165, 0.88);
 }
 
 .feedback-title {
@@ -100,13 +104,13 @@ const props = defineProps({
 }
 
 .feedback-info-item span {
-  color: #64748b;
+  color: var(--learn-text-muted);
 }
 
 .feedback-info-item strong {
   font-size: 0.9rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--learn-text-strong);
 }
 
 .correct-toast {

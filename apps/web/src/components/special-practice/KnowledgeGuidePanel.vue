@@ -329,14 +329,14 @@ function formatStarRating(level) {
 
 <template>
   <section class="guide-panel">
-    <header class="guide-hero">
-      <span class="guide-eyebrow">知识点讲解</span>
+    <header class="guide-hero learn-glass-card learn-accent-panel">
+      <span class="guide-eyebrow learn-eyebrow">知识点讲解</span>
       <h3>{{ panelTitle }}</h3>
       <p>{{ panelSubtitle }}</p>
     </header>
 
     <div class="guide-stats">
-      <article v-for="item in quickStats" :key="item.label" class="guide-stat-card">
+      <article v-for="item in quickStats" :key="item.label" class="guide-stat-card learn-glass-card">
         <div class="guide-stat-copy">
           <small>{{ item.label }}</small>
           <strong :class="['guide-stat-value', `is-${item.kind}`]">{{ item.value }}</strong>
@@ -353,7 +353,7 @@ function formatStarRating(level) {
       </article>
     </div>
 
-    <section class="guide-callout" aria-label="讲师导读">
+    <section class="guide-callout learn-glass-card" aria-label="讲师导读">
       <div class="guide-callout-icon" aria-hidden="true">💡</div>
       <div class="guide-callout-copy">
         <small>讲师导读</small>
@@ -367,21 +367,21 @@ function formatStarRating(level) {
 
     <article
       v-if="hasGuideContent"
-      class="guide-content prose prose-slate max-w-none markdown-content"
+      class="guide-content learn-glass-panel prose prose-slate max-w-none markdown-content"
       v-html="renderMarkdown(articleMarkdown)"
     ></article>
 
-    <section v-else class="guide-empty" aria-live="polite">
+    <section v-else class="guide-empty learn-inline-state" aria-live="polite">
       <span class="guide-empty-badge">暂无正文</span>
       <h4>{{ emptyStateTitle }}</h4>
       <p>{{ emptyStateText }}</p>
     </section>
 
-    <article class="guide-content guide-outline prose prose-slate max-w-none markdown-content" v-html="renderMarkdown(outlineMarkdown)"></article>
+    <article class="guide-content guide-outline learn-glass-panel prose prose-slate max-w-none markdown-content" v-html="renderMarkdown(outlineMarkdown)"></article>
 
     <footer class="guide-footer">
       <div class="guide-divider" aria-hidden="true"></div>
-      <button type="button" class="guide-action-btn" :disabled="!hasRelatedQuestions" @click="emit('open-practice')">
+      <button type="button" class="guide-action-btn learn-btn learn-btn-primary" :disabled="!hasRelatedQuestions" @click="emit('open-practice')">
         <span class="guide-action-text">
           {{ hasRelatedQuestions ? '🎯 当前知识点已学完，去刷题测试' : '🎯 当前知识点暂无可刷题内容' }}
         </span>
@@ -403,27 +403,24 @@ function formatStarRating(level) {
 
 .guide-hero {
   display: grid;
-  gap: 0.3rem;
-  padding: 0.15rem 0.1rem 0;
+  gap: 0.34rem;
+  padding: 1rem 1.05rem;
 }
 
 .guide-eyebrow {
-  color: #2563eb;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
 }
 
 .guide-hero h3 {
   margin: 0;
-  color: #0f172a;
-  font-size: 1.22rem;
-  letter-spacing: -0.03em;
+  color: var(--learn-text-strong);
+  font-size: 1.24rem;
+  letter-spacing: -0.035em;
 }
 
 .guide-hero p {
   margin: 0;
-  color: #64748b;
+  color: var(--learn-text-body);
   font-size: 0.92rem;
   line-height: 1.75;
 }
@@ -442,10 +439,6 @@ function formatStarRating(level) {
   min-height: 8rem;
   padding: 1.1rem 1.15rem;
   border-radius: 24px;
-  background:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.28), transparent 30%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.98));
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.05);
 }
 
 .guide-stat-copy {
@@ -455,12 +448,12 @@ function formatStarRating(level) {
 }
 
 .guide-stat-copy small {
-  color: #64748b;
+  color: var(--learn-text-muted);
   font-size: 0.74rem;
 }
 
 .guide-stat-value {
-  color: #0f172a;
+  color: var(--learn-text-strong);
   line-height: 1.05;
 }
 
@@ -484,7 +477,7 @@ function formatStarRating(level) {
 
 .guide-stat-copy p {
   margin: 0;
-  color: #64748b;
+  color: var(--learn-text-body);
   font-size: 0.82rem;
   line-height: 1.68;
 }
@@ -527,7 +520,6 @@ function formatStarRating(level) {
   gap: 0.95rem;
   padding: 1.15rem 1.25rem;
   border-radius: 22px;
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.95), rgba(248, 250, 252, 0.96));
 }
 
 .guide-callout-icon {
@@ -548,7 +540,7 @@ function formatStarRating(level) {
 }
 
 .guide-callout-copy small {
-  color: #2563eb;
+  color: var(--learn-primary);
   font-size: 0.76rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -562,7 +554,7 @@ function formatStarRating(level) {
 
 .guide-callout-copy p {
   margin: 0;
-  color: #475569;
+  color: var(--learn-text-body);
   font-size: 0.9rem;
   line-height: 1.8;
 }
@@ -575,25 +567,19 @@ function formatStarRating(level) {
 }
 
 .guide-callout-copy li {
-  color: #334155;
+  color: var(--learn-text-body);
   font-size: 0.86rem;
   line-height: 1.72;
 }
 
 .guide-content {
-  background: #fff;
-  border-radius: 28px;
   padding: 2.25rem 2.5rem 2.4rem;
-  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.05);
 }
 
 .guide-empty {
   display: grid;
   gap: 0.65rem;
   padding: 1.65rem 1.75rem;
-  border: 1px dashed #cbd5e1;
-  border-radius: 24px;
-  background: rgba(248, 250, 252, 0.88);
 }
 
 .guide-empty-badge {
@@ -617,7 +603,7 @@ function formatStarRating(level) {
 
 .guide-empty p {
   margin: 0;
-  color: #475569;
+  color: var(--learn-text-body);
   font-size: 0.94rem;
   line-height: 1.85;
 }
@@ -649,7 +635,7 @@ function formatStarRating(level) {
 
 .guide-content :deep(p) {
   margin: 0 0 1rem;
-  color: #334155;
+  color: var(--learn-text-body);
   font-size: 1.02rem;
   line-height: 1.95;
 }
@@ -661,7 +647,7 @@ function formatStarRating(level) {
 }
 
 .guide-content :deep(li) {
-  color: #334155;
+  color: var(--learn-text-body);
   font-size: 0.98rem;
   line-height: 1.9;
   margin-bottom: 0.36rem;
@@ -717,26 +703,12 @@ function formatStarRating(level) {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  border: none;
   border-radius: 24px;
-  background: linear-gradient(135deg, #0f172a, #1e3a8a);
-  color: #fff;
   padding: 1.05rem 1.3rem;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-  box-shadow: 0 18px 34px rgba(15, 23, 42, 0.16);
-}
-
-.guide-action-btn:not(:disabled):hover {
-  transform: translateY(-1px);
-  box-shadow: 0 22px 40px rgba(15, 23, 42, 0.22);
 }
 
 .guide-action-btn:disabled {
-  background: #cbd5e1;
-  color: #475569;
-  cursor: not-allowed;
-  box-shadow: none;
+  color: var(--learn-text-body);
 }
 
 .guide-action-text {

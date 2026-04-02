@@ -223,7 +223,7 @@ const practicePanelListeners = computed(() => {
       <div v-if="canOpenDiscussion" class="drawer-tabbar" role="tablist" aria-label="题目详情分区">
         <button
           type="button"
-          class="drawer-tab"
+          class="drawer-tab learn-btn learn-btn-secondary"
           :class="{ active: activeTab === 'content' }"
           role="tab"
           :aria-selected="activeTab === 'content'"
@@ -234,7 +234,7 @@ const practicePanelListeners = computed(() => {
         </button>
         <button
           type="button"
-          class="drawer-tab"
+          class="drawer-tab learn-btn learn-btn-secondary"
           :class="{ active: activeTab === 'discussion' }"
           role="tab"
           :aria-selected="activeTab === 'discussion'"
@@ -366,13 +366,16 @@ const practicePanelListeners = computed(() => {
   right: 0;
   width: 100vw;
   height: 100vh;
-  background: #ffffff;
-  border-left: 1px solid #e2e8f0;
+  background:
+    radial-gradient(circle at top left, rgba(191, 219, 254, 0.14), transparent 24%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.94) 100%);
+  border-left: 1px solid var(--learn-line-soft);
   transform: translateX(100%);
   transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 35;
   display: flex;
   flex-direction: column;
+  box-shadow: -20px 0 48px rgba(15, 23, 42, 0.12);
 }
 
 .drawer.open {
@@ -383,6 +386,8 @@ const practicePanelListeners = computed(() => {
   padding: 40px;
   overflow: auto;
   padding-bottom: calc(var(--drawer-bottom-bar-height) + var(--drawer-comments-clearance));
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.46) transparent;
 }
 
 .drawer-tabbar {
@@ -393,34 +398,27 @@ const practicePanelListeners = computed(() => {
   padding: 0.9rem 40px 0.75rem;
   display: inline-flex;
   gap: 0.45rem;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 72%, rgba(255, 255, 255, 0.88) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 72%, rgba(248, 250, 252, 0.88) 100%);
   border-bottom: none;
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(16px);
 }
 
 .drawer-tab {
-  border: 1px solid #dbe3ee;
-  background: #ffffff;
-  color: #475569;
-  border-radius: 999px;
+  min-height: 2.2rem;
   padding: 0.42rem 0.94rem;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
 .drawer-tab:hover {
-  border-color: #bfdbfe;
-  background: #eff6ff;
-  color: #1d4ed8;
+  color: var(--learn-primary-strong);
 }
 
 .drawer-tab.active {
-  border-color: #2563eb;
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.22);
+  border-color: transparent;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 12px 22px rgba(37, 99, 235, 0.2);
 }
 
 .question-panel {
@@ -443,9 +441,9 @@ const practicePanelListeners = computed(() => {
 
 .stem {
   margin: 0 0 1rem;
-  color: #1f2937;
+  color: var(--learn-text-strong);
   line-height: 1.6;
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -457,16 +455,20 @@ const practicePanelListeners = computed(() => {
 
 .primary,
 .secondary {
-  border-radius: 8px;
-  padding: 0.4rem 0.75rem;
-  font-size: 0.86rem;
+  border-radius: 999px;
+  padding: 0.5rem 0.92rem;
+  font-size: 0.84rem;
   cursor: pointer;
+  font-weight: 800;
 }
 
 .primary {
-  border: 1px solid #2563eb;
-  background: #2563eb;
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
   color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 12px 22px rgba(37, 99, 235, 0.2);
 }
 
 .primary:disabled {
@@ -477,9 +479,10 @@ const practicePanelListeners = computed(() => {
 }
 
 .secondary {
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #0f172a;
+  border: 1px solid var(--learn-line-muted);
+  background: var(--learn-ghost-soft);
+  color: var(--learn-text-strong);
+  box-shadow: var(--learn-panel-shadow-soft);
 }
 
 .analysis-toggle-btn {
@@ -487,8 +490,8 @@ const practicePanelListeners = computed(() => {
   align-items: center;
   gap: 0.42rem;
   border: none;
-  background: #dcfce7;
-  color: #16a34a;
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.96) 0%, rgba(220, 252, 231, 0.9) 100%);
+  color: var(--learn-success-text);
   border-radius: 9999px;
   padding: 0.45rem 0.98rem;
   font-size: 14px;
@@ -513,11 +516,11 @@ const practicePanelListeners = computed(() => {
 .analysis {
   position: relative;
   margin-top: 1rem;
-  border: none;
-  border-radius: 14px;
+  border: 1px solid var(--learn-line-soft);
+  border-radius: 18px;
   padding: 0.92rem 0.96rem 0.92rem 1.08rem;
-  background: #f8fafc;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  background: var(--learn-panel-bg-solid);
+  box-shadow: var(--learn-panel-shadow-soft);
 }
 
 .analysis::before {
@@ -533,14 +536,14 @@ const practicePanelListeners = computed(() => {
 
 .analysis p {
   margin: 0.25rem 0;
-  color: #334155;
+  color: var(--learn-text-body);
   font-size: 0.88rem;
   line-height: 1.75;
 }
 
 .markdown-content :deep(p) {
   margin: 0.25rem 0;
-  color: #334155;
+  color: var(--learn-text-body);
   font-size: 0.88rem;
   line-height: 1.72;
 }
@@ -637,9 +640,9 @@ const practicePanelListeners = computed(() => {
   gap: 0.8rem;
   margin-top: 1rem;
   padding: 0.85rem 0.9rem;
-  border: 1px dashed #bfdbfe;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  border: 1px dashed rgba(191, 219, 254, 0.88);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(239, 246, 255, 0.96) 0%, rgba(248, 250, 252, 0.94) 100%);
 }
 
 .guest-lock-copy {
@@ -648,27 +651,30 @@ const practicePanelListeners = computed(() => {
 }
 
 .guest-lock-copy strong {
-  color: #1e3a8a;
+  color: var(--learn-primary-strong);
   font-size: 0.9rem;
 }
 
 .guest-lock-copy p {
   margin: 0;
-  color: #475569;
+  color: var(--learn-text-body);
   font-size: 0.82rem;
   line-height: 1.5;
 }
 
 .guest-login-btn {
   flex-shrink: 0;
-  border: 1px solid #2563eb;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: #2563eb;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
   color: #fff;
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 800;
   padding: 0.42rem 0.82rem;
   cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 12px 22px rgba(37, 99, 235, 0.2);
 }
 
 .empty {

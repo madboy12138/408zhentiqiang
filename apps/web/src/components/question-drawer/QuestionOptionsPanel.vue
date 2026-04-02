@@ -85,12 +85,13 @@ function onSelect(optionKey) {
   align-items: flex-start;
   gap: 0.55rem;
   text-align: left;
-  border: none;
-  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 18px;
   padding: 0.72rem 0.76rem;
-  background: #f8fafc;
+  background: var(--learn-panel-bg-solid);
   cursor: pointer;
   transition: all 0.2s ease;
+  box-shadow: var(--learn-panel-shadow-soft);
 }
 
 .option-btn:hover {
@@ -108,8 +109,8 @@ function onSelect(optionKey) {
   height: 1.7rem;
   flex-shrink: 0;
   border-radius: 999px;
-  background: #ffffff;
-  color: #334155;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--learn-text-body);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -122,7 +123,7 @@ function onSelect(optionKey) {
   display: grid;
   gap: 0.3rem;
   font-size: 0.88rem;
-  color: #334155;
+  color: var(--learn-text-body);
   flex: 1;
   min-width: 0;
 }
@@ -149,8 +150,13 @@ function onSelect(optionKey) {
 }
 
 .option-btn.is-active {
-  background: #eff6ff;
-  box-shadow: 0 12px 24px rgba(59, 130, 246, 0.08);
+  border-color: rgba(191, 219, 254, 0.92);
+  background:
+    radial-gradient(circle at top left, rgba(219, 234, 254, 0.8), transparent 38%),
+    linear-gradient(180deg, rgba(239, 246, 255, 0.96) 0%, rgba(244, 247, 255, 0.96) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 14px 26px rgba(37, 99, 235, 0.12);
 }
 
 .option-btn.is-active .option-key {
@@ -160,8 +166,9 @@ function onSelect(optionKey) {
 }
 
 .option-btn.is-correct {
-  background: #f0fdf4;
-  box-shadow: 0 12px 24px rgba(34, 197, 94, 0.08);
+  border-color: rgba(134, 239, 172, 0.88);
+  background: linear-gradient(180deg, rgba(240, 253, 244, 0.98) 0%, rgba(220, 252, 231, 0.92) 100%);
+  box-shadow: 0 14px 24px rgba(34, 197, 94, 0.08);
 }
 
 .option-btn.is-correct .option-key {
@@ -171,8 +178,9 @@ function onSelect(optionKey) {
 }
 
 .option-btn.is-wrong-selected {
-  background: #fef2f2;
-  box-shadow: 0 12px 24px rgba(239, 68, 68, 0.08);
+  border-color: rgba(252, 165, 165, 0.88);
+  background: linear-gradient(180deg, rgba(254, 242, 242, 0.98) 0%, rgba(255, 241, 242, 0.92) 100%);
+  box-shadow: 0 14px 24px rgba(239, 68, 68, 0.08);
 }
 
 .option-btn.is-wrong-selected .option-key {
@@ -191,7 +199,7 @@ function onSelect(optionKey) {
 }
 
 .option-btn.is-muted .option-text {
-  color: #64748b;
+  color: var(--learn-text-muted);
 }
 
 .option-btn.is-locked {

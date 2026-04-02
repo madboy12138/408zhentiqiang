@@ -56,7 +56,7 @@ function handleInput(event) {
 
 <template>
   <div class="subjective-panel">
-    <section class="subjective-workspace">
+    <section class="subjective-workspace learn-glass-card">
       <div class="subjective-head">
         <div>
           <span class="essay-label">我的作答</span>
@@ -79,7 +79,7 @@ function handleInput(event) {
         <button
           v-if="canResubmit"
           type="button"
-          class="secondary"
+          class="secondary learn-btn learn-btn-secondary"
           :disabled="submitDisabled"
           @click="emit('submit')"
         >
@@ -88,7 +88,7 @@ function handleInput(event) {
       </div>
     </section>
 
-    <section v-if="hasLatestAnswer" class="subjective-latest-card">
+    <section v-if="hasLatestAnswer" class="subjective-latest-card learn-glass-card">
       <div class="subjective-latest-head">
         <div>
           <h3>最近一次提交</h3>
@@ -110,19 +110,21 @@ function handleInput(event) {
   display: block;
   margin-bottom: 0.5rem;
   font-size: 0.88rem;
-  color: #334155;
+  color: var(--learn-text-body);
+  font-weight: 800;
 }
 
 .essay-input {
   width: 100%;
   min-height: 180px;
-  border: 1px solid #d1d5db;
-  border-radius: 10px;
-  padding: 0.7rem;
+  border: 1px solid rgba(226, 232, 240, 0.88);
+  border-radius: 16px;
+  padding: 0.82rem 0.9rem;
   resize: vertical;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   line-height: 1.7;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
 }
 
 .essay-input:disabled {
@@ -133,9 +135,6 @@ function handleInput(event) {
 
 .subjective-workspace,
 .subjective-latest-card {
-  border: 1px solid #dbe3ee;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
   padding: 0.9rem;
 }
 
@@ -157,20 +156,21 @@ function handleInput(event) {
 .subjective-latest-head p,
 .subjective-status {
   margin: 0.2rem 0 0;
-  color: #64748b;
+  color: var(--learn-text-muted);
   font-size: 0.82rem;
   line-height: 1.6;
 }
 
 .subjective-count {
   flex-shrink: 0;
-  border: 1px solid #dbeafe;
+  border: 1px solid rgba(255, 255, 255, 0.74);
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--learn-primary-soft);
+  color: var(--learn-primary-strong);
   padding: 0.28rem 0.62rem;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
 }
 
 .subjective-actions {
@@ -187,7 +187,7 @@ function handleInput(event) {
 
 .subjective-latest-head h3 {
   margin: 0;
-  color: #0f172a;
+  color: var(--learn-text-strong);
   font-size: 0.92rem;
 }
 
@@ -195,24 +195,14 @@ function handleInput(event) {
   margin: 0.75rem 0 0;
   white-space: pre-wrap;
   word-break: break-word;
-  color: #334155;
+  color: var(--learn-text-body);
   font-size: 0.88rem;
   line-height: 1.75;
 }
 
 .secondary {
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #fff;
-  color: #0f172a;
   padding: 0.4rem 0.75rem;
-  font-size: 0.86rem;
-  cursor: pointer;
-}
-
-.secondary:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
+  font-size: 0.82rem;
 }
 
 @media (max-width: 640px) {
