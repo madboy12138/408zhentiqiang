@@ -1,3 +1,16 @@
+#
+# 后台启动 apps/api 下的 FastAPI 服务。
+# 默认监听 127.0.0.1:8000，并把标准输出/错误输出写入 artifacts/logs/。
+#
+# 可选参数：
+# -Port       指定启动端口，默认 8000
+# -ListenHost 指定监听地址，默认 127.0.0.1
+# -NoReload   禁用 uvicorn 的开发热重载
+#
+# 脚本会先检查：
+# 1. apps/api/.venv/Scripts/python.exe 是否存在
+# 2. 目标端口是否已被占用
+#
 param(
     [int]$Port = 8000,
     [string]$ListenHost = "127.0.0.1",
