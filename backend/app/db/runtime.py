@@ -22,8 +22,11 @@ def resolve_database_url(raw_url: str) -> str:
 database_url = resolve_database_url(settings.database_url)
 is_sqlite = database_url.startswith("sqlite")
 connect_args = {"check_same_thread": False} if is_sqlite else {}
+engine_kwargs = {"pool_pre_ping": not is_sqlite}
+if connect_args:
+    engine_kwargs["connect_args"] = connect_args
 
-engine = create_engine(database_url, connect_args=connect_args)
+engine = create_engine(database_url, **engine_kwargs)
 SessionLocal = sessionmaker(bind=engine, autocommit=False, autoflush=False)
 
 

@@ -69,7 +69,7 @@ async function openExamReview(page, request, options = {}) {
   await page.getByRole('button', { name: '登录' }).click()
   await registerAccount(page, credentials)
 
-  await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+  await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
   const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模考`, exact: true })
   if (!(await startButton.isVisible().catch(() => false))) {
     await page.locator('.year-sidebar').getByRole('button', { name: new RegExp(String(year)) }).first().click()
@@ -119,7 +119,7 @@ test.describe.serial('Edge 考后复盘', () => {
     expect(Array.isArray(wrongBookPayload?.items)).toBeTruthy()
     expect(wrongBookPayload.items.some((item) => item.questionUid === question.questionUid)).toBeTruthy()
 
-    await page.locator('.segmented-nav').getByRole('button', { name: '错题本', exact: true }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true }).click()
     await expect(page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` })).toHaveCount(1)
 
     await deleteAccountByApi(request, token, credentials.password)
@@ -133,7 +133,7 @@ test.describe.serial('Edge 考后复盘', () => {
     await page.getByRole('button', { name: '登录' }).click()
     await registerAccount(page, credentials)
 
-    await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模考`, exact: true })
     if (!(await startButton.isVisible().catch(() => false))) {
       await page.locator('.year-sidebar').getByRole('button', { name: new RegExp(String(year)) }).first().click()

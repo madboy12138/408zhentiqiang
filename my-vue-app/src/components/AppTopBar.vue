@@ -42,9 +42,9 @@ function switchMode(mode) {
     </h1>
     <div class="top-actions">
       <nav class="segmented-nav">
-        <button type="button" :class="{ active: workspaceMode === 'practice' }" @click="switchMode('practice')">题库</button>
-        <button type="button" :class="{ active: workspaceMode === 'mockExam' }" @click="switchMode('mockExam')">整卷模拟</button>
-        <button type="button" :class="{ active: workspaceMode === 'wrongBook' }" @click="switchMode('wrongBook')">错题本</button>
+        <button type="button" :class="{ active: workspaceMode === 'practice' }" @click="switchMode('practice')">专项训练</button>
+        <button type="button" :class="{ active: workspaceMode === 'mockExam' }" @click="switchMode('mockExam')">真题模考</button>
+        <button type="button" :class="{ active: workspaceMode === 'wrongBook' }" @click="switchMode('wrongBook')">错题复盘</button>
       </nav>
       <button v-if="!isLoggedIn" type="button" class="login-link" @click="emit('login-click')">登录</button>
       <div v-else class="user-actions">

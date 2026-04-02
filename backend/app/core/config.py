@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 14
     exam_stream_token_expire_minutes: int = 15
     exam_stream_ping_seconds: int = 15
-    database_url: str = "sqlite:///./backend.db"
+    database_url: str = "postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang"
     upload_root: str = "uploads"
     avatar_upload_dir: str = "avatars"
     avatar_upload_max_bytes: int = 2 * 1024 * 1024

@@ -155,11 +155,11 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
     await expect(page.locator('.collect-star')).toHaveText('移出错题本')
 
     await closeDrawer(page)
-    await page.locator('.segmented-nav').getByRole('button', { name: '错题本', exact: true }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true }).click()
 
     const wrongCell = page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` }).first()
     await expect(wrongCell).toBeVisible()
-    await wrongCell.getByRole('button', { name: '去练习' }).click()
+    await wrongCell.getByRole('button', { name: '开始复盘' }).click()
     await expect(page.locator('.drawer.open')).toBeVisible()
     await expect(page.locator('.wrong-group-wrap')).toBeVisible()
     await expect(page.locator('.special-layout')).toHaveCount(0)
@@ -169,7 +169,7 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
     await expect(page.locator('.wrong-group-wrap')).toBeVisible()
     await expect(page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` })).toHaveCount(1)
 
-    await wrongCell.getByRole('button', { name: '去练习' }).click()
+    await wrongCell.getByRole('button', { name: '开始复盘' }).click()
     await expect(page.locator('.drawer.open')).toBeVisible()
 
     await optionButton(page, correctOption).click()
@@ -187,7 +187,7 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
     await expect(page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` })).toHaveCount(0)
 
     await page.reload()
-    await page.locator('.segmented-nav').getByRole('button', { name: '错题本', exact: true }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true }).click()
     await expect(page.locator('.head-count strong')).toHaveText('0')
     await expect(page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` })).toHaveCount(0)
   })

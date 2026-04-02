@@ -20,8 +20,8 @@ async function expectLandingFollowUpState(page, year) {
   await expect(
     page.locator('.hero-banner').getByRole('button', { name: /^(进入复盘|查看最新结果)$/ })
   ).toBeVisible()
-  await expect(page.locator('.year-nav-item.active')).toContainText(/待复盘|批改中/)
-  await expect(page.getByText(new RegExp(`${year} 年还没有已复盘记录`)).first()).toBeVisible()
+  await expect(page.locator('.year-nav-item.active')).toContainText(/可复盘|结果生成中/)
+  await expect(page.getByText(new RegExp(`${year} 年还没有形成复盘档案`)).first()).toBeVisible()
 }
 
 test.describe.serial('Edge 模拟考试超时体验', () => {
@@ -44,7 +44,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
         await route.continue()
       })
 
-      await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
@@ -72,7 +72,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       const currentSessionPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/sessions/current')
       expect(currentSessionPayload?.session).toBeFalsy()
 
-      await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
+      await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
       await expectLandingFollowUpState(page, year)
     } finally {
@@ -122,7 +122,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       expect(currentSessionPayload?.session).toBeFalsy()
 
       await page.goto('/')
-      await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()

@@ -273,7 +273,7 @@ function toggleDeleteSection() {
             </article>
           </div>
         </template>
-        <div v-else class="stats-placeholder">还没有模考整体水平数据，先去完成一场整卷模拟。</div>
+        <div v-else class="stats-placeholder">还没有模考整体水平数据，先去完成一场真题模考。</div>
       </section>
 
       <div v-if="deleteSectionExpanded" class="danger-panel">

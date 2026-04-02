@@ -81,7 +81,7 @@ describe('useMockExamLandingSelectors', () => {
       year: 2025
     })
     expect(selectors.selectedYearCard.value.status).toEqual({
-      label: '进行中',
+      label: '继续作答',
       tone: 'active'
     })
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(0)
@@ -162,8 +162,8 @@ describe('useMockExamLandingSelectors', () => {
     const card2024 = selectors.yearCards.value.find((item) => item.year === 2024)
     const card2026 = selectors.yearCards.value.find((item) => item.year === 2026)
 
-    expect(card2025.status).toEqual({ label: '待复盘', tone: 'review' })
-    expect(card2024.status).toEqual({ label: '批改中', tone: 'processing' })
+    expect(card2025.status).toEqual({ label: '可复盘', tone: 'review' })
+    expect(card2024.status).toEqual({ label: '结果生成中', tone: 'processing' })
     expect(card2026.status).toBeNull()
     expect(selectors.selectedYearHistoryRows.value).toEqual([])
   })
@@ -223,6 +223,6 @@ describe('useMockExamLandingSelectors', () => {
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(1)
     expect(selectors.selectedYearHistoryRows.value[0].id).toBe(100)
     expect(selectors.selectedYearHistoryRows.value[0].resultActionLabel).toBe('查看报告')
-    expect(selectors.selectedYearHistoryRows.value[0].reviewActionLabel).toBe('再次复盘')
+    expect(selectors.selectedYearHistoryRows.value[0].reviewActionLabel).toBe('重新复盘')
   })
 })

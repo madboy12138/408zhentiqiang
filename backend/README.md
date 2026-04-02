@@ -19,24 +19,25 @@ pip install -r requirements.txt
 
 ## 2. 首次初始化
 
-`backend.db` 是本地运行时数据库，不再作为仓库内容提交。新环境拉取代码后，请通过题库 Markdown 重新生成数据库内容。当前开发环境不保留旧 SQLite schema/backfill 兼容；如果后端 schema 更新，请先删除 `backend.db` 再重新导入。
+当前后端以 `PostgreSQL + Alembic` 为主运行路径。推荐先创建一个空数据库，再执行迁移和导题。
 
 ```bash
 cd backend
-python scripts/import_questions.py
-```
-
-这个命令会：
-
-- 初始化数据库表
-- 从 `../my-vue-app/content/questions` 导入题库
-- 保留后续本地运行产生的用户、评论、错题本、模考等数据在本机数据库中
-
-如果想重新生成一份纯净题库库表，可以执行：
-
-```bash
+alembic upgrade head
 python scripts/import_questions.py --replace
 ```
+
+这个流程会：
+
+- 通过 Alembic 创建或升级数据库 schema
+- 从 `../my-vue-app/content/questions` 导入题库
+- 保持 schema 迁移与题库导入解耦
+
+说明：
+
+- `scripts/import_questions.py` 不再负责建表；如果 schema 未初始化，会直接提示先执行 `alembic upgrade head`
+- 当前不再推荐“删 SQLite 文件后重建”的方式来演进 schema
+- SQLite 仍可用于测试或临时验证，但不是主开发数据库
 
 ## 3. 环境变量
 
@@ -51,7 +52,7 @@ python scripts/import_questions.py --replace
 - `RELOAD`
   - 开发热更新，默认 `true`
 - `DATABASE_URL`
-  - 数据库连接，默认 SQLite：`sqlite:///./backend.db`
+  - 数据库连接，默认 PostgreSQL：`postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang`
 - `UPLOAD_ROOT`
   - 上传资源根目录，默认 `uploads`
 - `AVATAR_UPLOAD_DIR`
@@ -60,8 +61,17 @@ python scripts/import_questions.py --replace
   - 头像上传大小限制，默认 `2097152`
 - `ADMIN_SEED_*`
   - 本地开发默认管理员账号，默认 `admin / admin123456`
+- `TEST_POSTGRES_URL`
+  - 可选，仅用于 `tests/test_postgresql_smoke.py`
+  - 需要指向一个可清空的独立 PostgreSQL 测试库
 
 ## 4. 启动开发服务
+
+启动前请先保证数据库已经升级到最新 schema：
+
+```bash
+alembic upgrade head
+```
 
 ```bash
 uvicorn app.main:app --reload --port 8000
@@ -86,6 +96,13 @@ python app/main.py
 ```bash
 # 运行后端测试
 .\.venv\Scripts\python.exe -m pytest tests -q
+
+# 仅运行迁移 smoke test
+.\.venv\Scripts\python.exe -m pytest tests/test_migration_smoke.py -q
+
+# 可选：运行 PostgreSQL smoke test（需要可清空的独立测试库）
+# $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang_test"
+# .\.venv\Scripts\python.exe -m pytest tests/test_postgresql_smoke.py -q
 
 # 检查后端分层边界
 .\.venv\Scripts\python.exe scripts/check_learning_boundaries.py
@@ -204,14 +221,15 @@ cd backend
 
 ## 8. 数据库说明
 
-默认数据库为 SQLite：`backend.db`。
+默认数据库建议使用 PostgreSQL。
 
 注意：
 
-- `backend.db` 是本地运行时数据文件，已被 `.gitignore` 忽略
-- schema 更新后请直接删除 `backend.db` 并重新执行 `python scripts/import_questions.py`
-- 题目源不在 `backend.db` 里维护，而在前端 Markdown：`../my-vue-app/content/questions`
+- schema 演进统一通过 `alembic upgrade head`
+- 题目源不在运行数据库里维护，而在前端 Markdown：`../my-vue-app/content/questions`
+- `scripts/import_questions.py` 只负责写入 `questions` 表，不负责创建表结构
 - 个人测试账号、评论、错题本、模考记录等都只应保留在本地数据库，不应进入 Git
+- SQLite 仅保留给测试和少量临时验证场景
 
 当前核心表包括：
 
@@ -227,11 +245,7 @@ cd backend
 - `exam_session_items`
 - `exam_session_answers`
 
-启动时会自动：
-
-- 初始化数据库表
-- 打开 SQLite 外键约束
-- 清理历史孤儿数据
+开发服务启动时只会尝试补齐本地开发管理员账号，不会再自动建表。
 
 静态目录：
 
@@ -256,7 +270,8 @@ cd backend
 
 ```bash
 cd backend
-python scripts/import_questions.py
+alembic upgrade head
+python scripts/import_questions.py --replace
 ```
 
 可选参数：
@@ -271,6 +286,13 @@ python scripts/import_questions.py --source ../my-vue-app/content/questions --re
   - 清空 `questions` 表后重导
 
 > 当前 `import_questions.py` 只导入题目，不导入知识点讲解。讲解内容通过 `/admin/` 下的“讲解工作台”保存和发布。
+>
+> 后续 schema 变更的标准流程是：
+>
+> 1. 修改 SQLAlchemy models
+> 2. `alembic revision --autogenerate -m "..."`
+> 3. 人工检查 migration
+> 4. `alembic upgrade head`
 
 ## 10. 当前仍未完成的后端闭环
 
@@ -293,3 +315,5 @@ python scripts/import_questions.py --source ../my-vue-app/content/questions --re
 - 密码：`admin123456`
 
 可通过 `.env` 中的 `ADMIN_SEED_*` 覆盖。
+
+管理员补齐只会在 schema 已经存在时执行，不会隐式建表。

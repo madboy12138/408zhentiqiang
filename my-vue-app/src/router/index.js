@@ -84,7 +84,7 @@ const routes = [
           backLabel:
             String(route.query.from || 'landing') === 'result'
               ? '返回考试结果'
-              : '返回整卷模拟首页'
+              : '返回真题模考首页'
         })
       }
     ]

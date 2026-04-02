@@ -26,7 +26,7 @@ const props = defineProps({
   },
   emptyText: {
     type: String,
-    default: '暂无题目数据。'
+    default: '当前筛选下还没有可训练题目，试试切换章节、考点或关键词。'
   }
 })
 
@@ -69,6 +69,14 @@ const {
 
 <template>
   <section class="special-layout">
+    <header class="workspace-head">
+      <span class="workspace-eyebrow">专项训练</span>
+      <div class="workspace-copy">
+        <h2>按学科拆解考点，连续推进刷题节奏</h2>
+        <p>从知识点讲解切到练题矩阵，围绕章节、考点与关键词快速定位你的薄弱点。</p>
+      </div>
+    </header>
+
     <div class="subject-switcher">
       <button
         v-for="subject in subjectConfig"
@@ -236,6 +244,55 @@ const {
 .special-layout {
   display: grid;
   gap: 1rem;
+}
+
+.workspace-head {
+  display: grid;
+  gap: 0.38rem;
+  padding: 1rem 1.08rem;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  background:
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.12), transparent 30%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    0 18px 40px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(18px);
+}
+
+.workspace-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(219, 234, 254, 0.94), rgba(224, 231, 255, 0.88));
+  color: #1d4ed8;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.workspace-copy {
+  display: grid;
+  gap: 0.32rem;
+}
+
+.workspace-copy h2 {
+  margin: 0;
+  color: #0f172a;
+  font-size: clamp(1.34rem, 2.2vw, 1.72rem);
+  line-height: 1.14;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.workspace-copy p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.62;
+  font-size: 0.95rem;
 }
 
 .subject-switcher {

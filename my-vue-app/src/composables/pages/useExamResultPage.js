@@ -81,7 +81,7 @@ export function useExamResultPage(sessionIdRef) {
     if (pageHeroMode.value === 'graded') {
       return {
         mode: 'graded',
-        eyebrow: `${session.year} 年整卷模拟`,
+        eyebrow: `${session.year} 年真题模考`,
         kicker: '本场模拟成绩已生成',
         title: '最终总分',
         status: '结果已更新',
@@ -94,7 +94,7 @@ export function useExamResultPage(sessionIdRef) {
     if (pageHeroMode.value === 'failed') {
       return {
         mode: 'failed',
-        eyebrow: `${session.year} 年整卷模拟`,
+        eyebrow: `${session.year} 年真题模考`,
         kicker: '部分主观题暂未成功生成结果',
         title: '主观题结果尚未全部生成',
         status: `已有 ${subjectiveStatusSummary.value.failed} 题暂未完成`,

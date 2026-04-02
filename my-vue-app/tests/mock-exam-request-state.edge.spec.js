@@ -39,7 +39,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
         await route.continue()
       })
 
-      await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await page.locator('.year-nav-item', { hasText: String(year) }).first().click()
       await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模考`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
@@ -119,7 +119,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     })
 
     await page.goto('/')
-    await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     const yearCard = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await yearCard.click()
     await expect(yearCard).toHaveClass(/active/)
@@ -129,9 +129,9 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     await expect(page.locator('.hero-banner').getByRole('button', { name: '继续当前模考', exact: true })).toBeVisible()
     await expect(page.getByText('数据看板暂时不可用').first()).toBeVisible()
     await expect(page.locator('.timeline-item')).toHaveCount(1)
-    await expect(page.locator('.timeline-item').first()).toContainText('整卷模拟')
+    await expect(page.locator('.timeline-item').first()).toContainText('真题模考')
     await expect(page.locator('.timeline-item').first()).toContainText('查看报告')
-    await expect(page.locator('.timeline-item').first()).toContainText('再次复盘')
+    await expect(page.locator('.timeline-item').first()).toContainText('重新复盘')
 
     await deleteAccountByApi(request, token, credentials.password)
   })

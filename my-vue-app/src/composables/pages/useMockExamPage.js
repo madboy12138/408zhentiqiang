@@ -132,8 +132,8 @@ export function useMockExamPage() {
   }
 
   const heroBannerStateLabel = computed(() => {
-    if (presentation.heroBannerActionMode.value === 'view_result') return '主观题批改中'
-    if (presentation.heroBannerActionMode.value === 'review') return '结果已生成'
+    if (presentation.heroBannerActionMode.value === 'view_result') return '结果生成中'
+    if (presentation.heroBannerActionMode.value === 'review') return '可立即复盘'
     return ''
   })
 

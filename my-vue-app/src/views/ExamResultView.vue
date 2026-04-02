@@ -43,8 +43,8 @@ const {
           </svg>
           <span>返回</span>
         </button>
-        <h2>模拟考试结果</h2>
-        <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年整卷模拟` }}</span>
+        <h2>真题模考结果</h2>
+        <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
       </div>
       <p>
         客观题成绩已经生成，主观题结果会在这里持续更新。
@@ -290,7 +290,7 @@ const {
       </section>
 
       <div class="result-exit-actions">
-        <button type="button" class="result-exit-btn" @click="goBackToMockExam">返回模拟考试首页</button>
+        <button type="button" class="result-exit-btn" @click="goBackToMockExam">返回真题模考首页</button>
       </div>
     </template>
   </section>
@@ -300,15 +300,22 @@ const {
 .exam-result-view {
   display: grid;
   gap: 0.95rem;
+  background:
+    radial-gradient(circle at top left, rgba(96, 165, 250, 0.08), transparent 18%),
+    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 42%, #f8fafc 100%);
 }
 
 .result-head {
-  border: 1px solid #dbe3ee;
-  border-radius: 22px;
-  padding: 0.96rem 1.08rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 24px;
+  padding: 1rem 1.12rem 1.04rem;
   background:
-    radial-gradient(circle at top right, rgba(37, 99, 235, 0.1), transparent 32%),
-    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.14), transparent 30%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    0 18px 40px rgba(15, 23, 42, 0.055);
+  backdrop-filter: blur(18px);
 }
 
 .result-head-row {
@@ -323,24 +330,30 @@ const {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.74) 100%);
   color: #64748b;
   cursor: pointer;
   min-height: 2.125rem;
-  padding: 0.42rem 0.64rem;
+  padding: 0.44rem 0.78rem;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
-    opacity 0.2s ease;
+    opacity 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 10px 18px rgba(148, 163, 184, 0.08);
 }
 
 .page-back-btn:hover {
-  background: rgba(226, 232, 240, 0.72);
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(239, 246, 255, 0.76) 100%);
   color: #0f172a;
 }
 
@@ -369,23 +382,30 @@ const {
   align-items: center;
   border-radius: 999px;
   padding: 0.3rem 0.62rem;
-  background: #eff6ff;
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
   color: #1d4ed8;
   font-size: 0.76rem;
   font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
 }
 
 .result-state {
-  border: 1px solid #dbe3ee;
-  border-radius: 18px;
-  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 100%);
   padding: 1rem 1.1rem;
   color: #334155;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 16px 32px rgba(15, 23, 42, 0.05);
 }
 
 .result-state.error {
-  border-color: #fecaca;
-  background: #fff7f7;
+  border-color: rgba(254, 202, 202, 0.92);
+  background:
+    radial-gradient(circle at top right, rgba(254, 202, 202, 0.24), transparent 28%),
+    linear-gradient(180deg, rgba(255, 247, 247, 0.96) 0%, rgba(255, 255, 255, 0.92) 100%);
 }
 
 .result-state p {
@@ -410,13 +430,16 @@ const {
 }
 
 .hero-score-card {
-  border: 1px solid #dbe3ee;
+  border: 1px solid rgba(255, 255, 255, 0.84);
   border-radius: 28px;
   padding: 1.35rem 1.4rem;
   background:
     radial-gradient(circle at top left, rgba(96, 165, 250, 0.16), transparent 26%),
     radial-gradient(circle at 85% 20%, rgba(20, 184, 166, 0.12), transparent 24%),
     linear-gradient(135deg, #ffffff 0%, #f8fbff 54%, #edf4ff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    0 24px 48px rgba(15, 23, 42, 0.075);
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) auto;
   gap: 1.2rem;
@@ -688,10 +711,12 @@ const {
   width: fit-content;
   padding: 0.32rem 0.62rem;
   border-radius: 999px;
-  background: rgba(219, 234, 254, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
   color: #1d4ed8;
   font-size: 0.74rem;
   font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
 }
 
 .hero-score-stack,
@@ -762,8 +787,11 @@ const {
   min-width: 132px;
   padding: 0.7rem 0.82rem;
   border-radius: 18px;
-  border: 1px solid rgba(191, 219, 254, 0.62);
-  background: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(248, 250, 252, 0.8) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 10px 22px rgba(148, 163, 184, 0.06);
 }
 
 .hero-meta-chip small {
@@ -884,21 +912,28 @@ const {
 .secondary-btn {
   border-radius: 999px;
   font-size: 0.84rem;
-  font-weight: 700;
+  font-weight: 800;
   cursor: pointer;
   padding: 0.56rem 0.92rem;
+  letter-spacing: -0.01em;
 }
 
 .primary-btn {
   border: 1px solid #2563eb;
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
   color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 14px 24px rgba(37, 99, 235, 0.18);
 }
 
 .secondary-btn {
-  border: 1px solid #dbe3ee;
-  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
   color: #334155;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 10px 20px rgba(148, 163, 184, 0.08);
 }
 
 .ghost-action-btn {
@@ -920,7 +955,7 @@ const {
 .track-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(219, 234, 254, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.84);
   border-radius: 24px;
   padding: 1.28rem 1.32rem;
   display: grid;
@@ -977,12 +1012,12 @@ const {
 }
 
 .track-rate-pill {
-  background: rgba(219, 234, 254, 0.95);
+  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.94) 100%);
   color: #1d4ed8;
 }
 
 .track-status-pill {
-  background: rgba(224, 231, 255, 0.98);
+  background: linear-gradient(90deg, rgba(224, 231, 255, 0.98) 0%, rgba(238, 242, 255, 0.96) 100%);
   color: #4338ca;
 }
 
@@ -1041,10 +1076,12 @@ const {
 }
 
 .result-panel {
-  border: 1px solid #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.82);
   border-radius: 24px;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.9) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 18px 38px rgba(15, 23, 42, 0.05);
   padding: 1.05rem 1.1rem;
   display: grid;
   gap: 0.88rem;
@@ -1110,10 +1147,12 @@ const {
   align-items: center;
   border-radius: 999px;
   padding: 0.28rem 0.62rem;
-  background: #eff6ff;
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
   color: #1d4ed8 !important;
   font-size: 0.72rem !important;
   font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
 }
 
 .heatmap-actions {
@@ -1130,10 +1169,12 @@ const {
 }
 
 .subject-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 18px;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.035);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 10px 24px rgba(15, 23, 42, 0.045);
   padding: 1rem 1.02rem;
   display: grid;
   gap: 0.76rem;
@@ -1240,10 +1281,12 @@ const {
 }
 
 .heatmap-shell {
-  border: 1px solid #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 24px;
-  background: #ffffff;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 12px 28px rgba(15, 23, 42, 0.045);
   padding: 1rem 1.02rem;
 }
 
@@ -1305,10 +1348,12 @@ const {
 }
 
 .subjective-band {
-  border: 1px solid #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.82);
   border-radius: 24px;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.9) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 18px 38px rgba(15, 23, 42, 0.05);
   padding: 1.04rem;
   display: grid;
   gap: 0.95rem;
@@ -1573,10 +1618,12 @@ const {
 
 .result-exit-btn {
   border: 1px solid #2563eb;
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
   color: #ffffff;
-  border-radius: 16px;
-  box-shadow: 0 10px 20px rgba(37, 99, 235, 0.16);
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 14px 26px rgba(37, 99, 235, 0.2);
   min-height: 2.8rem;
   padding: 0.84rem 1.7rem;
   font-size: 0.95rem;

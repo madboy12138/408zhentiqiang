@@ -159,9 +159,9 @@ watch(
             <svg class="back-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
               <path d="M11.5 5.5L7 10l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span>返回模拟考试首页</span>
+            <span>返回真题模考首页</span>
           </button>
-          <h2>{{ session.year }} 年整卷模拟</h2>
+          <h2>{{ session.year }} 年真题模考</h2>
         </div>
         <p>客观题自动判分，主观题会保留作答内容供你考后复盘。</p>
       </div>
@@ -257,15 +257,23 @@ watch(
 .exam-shell {
   display: grid;
   gap: 0.9rem;
+  background:
+    radial-gradient(circle at top left, rgba(96, 165, 250, 0.08), transparent 22%),
+    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 42%, #f8fafc 100%);
 }
 
 .exam-shell-head {
-  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 28px;
   background:
-    radial-gradient(circle at top left, rgba(37, 99, 235, 0.12), transparent 38%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%);
-  box-shadow: 0 22px 44px rgba(15, 23, 42, 0.07);
-  padding: 0.96rem 1.08rem 1rem;
+    radial-gradient(circle at top left, rgba(96, 165, 250, 0.16), transparent 34%),
+    radial-gradient(circle at 85% 18%, rgba(165, 180, 252, 0.14), transparent 24%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 56%, rgba(238, 242, 255, 0.86) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    0 24px 48px rgba(15, 23, 42, 0.075);
+  backdrop-filter: blur(18px);
+  padding: 1rem 1.12rem 1.04rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -282,8 +290,13 @@ watch(
 .exam-head-copy h2 {
   margin: 0;
   color: #0f172a;
-  font-size: 1.22rem;
-  line-height: 1.2;
+  font-size: clamp(1.24rem, 2vw, 1.42rem);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #4338ca 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .exam-head-copy p {
@@ -298,24 +311,30 @@ watch(
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.74) 100%);
   color: #64748b;
   cursor: pointer;
   min-height: 2.125rem;
-  padding: 0.42rem 0.64rem;
+  padding: 0.46rem 0.78rem;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1;
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
-    opacity 0.2s ease;
+    opacity 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 10px 18px rgba(148, 163, 184, 0.08);
 }
 
 .page-back-btn:hover {
-  background: rgba(226, 232, 240, 0.72);
+  transform: translateY(-1px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(239, 246, 255, 0.76) 100%);
   color: #0f172a;
 }
 
@@ -331,19 +350,24 @@ watch(
   justify-content: flex-end;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.34rem;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.74);
-  box-shadow: inset 0 0 0 1px rgba(219, 227, 238, 0.72), 0 14px 28px rgba(15, 23, 42, 0.06);
+  padding: 0.38rem;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.66) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 16px 28px rgba(15, 23, 42, 0.06);
 }
 
 .exam-progress-chip {
   display: inline-grid;
   gap: 0.12rem;
-  border-radius: 16px;
-  background: #f8fafc;
-  padding: 0.55rem 0.78rem;
+  border-radius: 18px;
+  border: 1px solid rgba(219, 234, 254, 0.86);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(239, 246, 255, 0.84) 100%);
+  padding: 0.58rem 0.82rem;
   min-width: 5.8rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
 .exam-progress-chip span {
@@ -362,16 +386,19 @@ watch(
 .primary-btn {
   border-radius: 999px;
   font-size: 0.84rem;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   cursor: pointer;
 }
 
 .submit-head-btn,
 .primary-btn {
   border: 1px solid #2563eb;
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
   color: #ffffff;
-  box-shadow: 0 10px 18px rgba(37, 99, 235, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 14px 24px rgba(37, 99, 235, 0.18);
 }
 
 .submit-head-btn {
@@ -398,13 +425,17 @@ watch(
 }
 
 .exam-side-summary {
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 250, 252, 0.74) 100%);
   padding: 0.88rem 0.95rem;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.7rem;
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 16px 30px rgba(15, 23, 42, 0.055);
+  backdrop-filter: blur(14px);
 }
 
 .exam-side-summary span {
@@ -421,14 +452,20 @@ watch(
 
 .exam-question-panel {
   min-width: 0;
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(248, 250, 252, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.16), transparent 28%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.9) 100%);
   display: flex;
   flex-direction: column;
   min-height: 72vh;
   max-height: calc(100vh - 1.8rem);
   overflow: hidden;
-  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.84),
+    0 24px 48px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(18px);
 }
 
 .question-panel-head {
@@ -444,10 +481,12 @@ watch(
   align-items: center;
   padding: 0.28rem 0.58rem;
   border-radius: 999px;
-  background: #eff6ff;
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
   color: #1d4ed8;
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
 }
 
 .question-head-copy {
@@ -457,7 +496,8 @@ watch(
 .question-panel-head h3 {
   margin: 0.5rem 0 0;
   color: #0f172a;
-  font-size: 1.06rem;
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
 }
 
 .question-head-side {
@@ -478,10 +518,12 @@ watch(
   align-items: center;
   border-radius: 999px;
   padding: 0.38rem 0.7rem;
-  background: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 249, 0.88) 100%);
   color: #475569;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
 }
 
 .save-status {
@@ -514,9 +556,11 @@ watch(
   position: sticky;
   bottom: 0;
   z-index: 2;
-  border-top: 1px solid #e2e8f0;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow: 0 -12px 28px rgba(15, 23, 42, 0.05);
+  border-top: 1px solid rgba(255, 255, 255, 0.82);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.76),
+    0 -12px 28px rgba(15, 23, 42, 0.05);
   padding: 0.9rem 1.1rem 1rem;
   display: flex;
   align-items: center;
@@ -532,10 +576,13 @@ watch(
 }
 
 .ghost-btn {
-  border: 1px solid #dbe3ee;
-  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
   color: #334155;
   padding: 0.52rem 0.9rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.76),
+    0 10px 18px rgba(148, 163, 184, 0.08);
 }
 
 .ghost-btn:disabled,
@@ -556,13 +603,18 @@ watch(
 }
 
 .exam-auto-submit-tip {
-  border: 1px solid #fecaca;
-  border-radius: 16px;
-  background: #fff1f2;
+  border: 1px solid rgba(254, 202, 202, 0.94);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at top right, rgba(254, 202, 202, 0.26), transparent 26%),
+    linear-gradient(180deg, rgba(255, 241, 242, 0.96) 0%, rgba(255, 255, 255, 0.92) 100%);
   color: #b91c1c;
   padding: 0.8rem 0.95rem;
   font-size: 0.86rem;
   font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 12px 24px rgba(248, 113, 113, 0.08);
 }
 
 .markdown-content :deep(p) {
@@ -576,8 +628,8 @@ watch(
   margin: 0.7rem 0;
   padding: 0.9rem 1rem;
   border-radius: 14px;
-  border: 1px solid #dbe3ee;
-  background: #f8fbff;
+  border: 1px solid rgba(219, 234, 254, 0.82);
+  background: linear-gradient(180deg, rgba(248, 251, 255, 0.92) 0%, rgba(255, 255, 255, 0.9) 100%);
   overflow-x: auto;
 }
 
@@ -592,8 +644,9 @@ watch(
 .markdown-content :deep(p:has(img)) {
   margin: 0.9rem 0;
   padding: 1rem;
-  border-radius: 18px;
-  background: #f8fafc;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.9) 0%, rgba(255, 255, 255, 0.84) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
 }
 
 .markdown-content :deep(code:not(pre code)) {

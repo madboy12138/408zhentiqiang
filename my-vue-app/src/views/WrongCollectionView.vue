@@ -46,6 +46,9 @@ function wrongLevel(count) {
 <template>
   <section class="wrong-mode-head">
     <div class="head-left">
+      <span class="head-eyebrow">错题复盘</span>
+      <h2>按学科回看薄弱题，完成二次纠偏</h2>
+      <p class="head-summary">把错题按学科集中整理，结合最近一次作答状态安排你的复盘顺序。</p>
       <p class="head-count">当前共有 <strong>{{ totalWrongCount }}</strong> 道待复盘错题</p>
     </div>
   </section>
@@ -100,7 +103,7 @@ function wrongLevel(count) {
           </div>
 
           <div class="wrong-actions">
-            <button class="wrong-view-btn" @click="handleSelect(question)">去练习</button>
+            <button class="wrong-view-btn" @click="handleSelect(question)">开始复盘</button>
             <button
               class="star-btn active"
               title="取消收录"
@@ -117,7 +120,7 @@ function wrongLevel(count) {
             <path d="M22 34l7 7 13-15" />
           </svg>
         </div>
-        <p>太棒了，该学科暂时没有错题</p>
+        <p>这一科暂时没有待复盘题，继续保持。</p>
       </div>
     </article>
   </section>
@@ -134,7 +137,36 @@ function wrongLevel(count) {
 
 .head-left {
   display: grid;
-  gap: 0.08rem;
+  gap: 0.14rem;
+}
+
+.head-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(219, 234, 254, 0.94), rgba(224, 231, 255, 0.86));
+  color: #1d4ed8;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.head-left h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 2vw, 1.5rem);
+  line-height: 1.18;
+  color: #0f172a;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.head-summary {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.62;
+  font-size: 0.93rem;
 }
 
 .head-count {

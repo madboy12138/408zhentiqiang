@@ -52,7 +52,7 @@ describe('useMockExamGlobalOverview', () => {
     expect(globalOverviewPanel.value.progress.value).toBe('0 / 2 套')
     expect(globalOverviewPanel.value.progress.percent).toBe(0)
     expect(globalOverviewPanel.value.diagnosis.value).toBe('待建立样本')
-    expect(globalOverviewPanel.value.diagnosis.detail).toContain('完成一些专项或题库作答后生成诊断')
+    expect(globalOverviewPanel.value.diagnosis.detail).toContain('完成一些专项训练作答后生成诊断')
   })
 
   it('keeps zero progress when no years are available', () => {

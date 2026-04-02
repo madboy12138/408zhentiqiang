@@ -80,13 +80,13 @@ export function useMockExamLandingSelectors({
     const numericYear = Number(year)
 
     if (session?.id && Number(session.year) === numericYear) {
-      return { label: '进行中', tone: 'active' }
+      return { label: '继续作答', tone: 'active' }
     }
     if (yearTaskState.value.updatingCandidateIdByYear.has(numericYear)) {
-      return { label: '批改中', tone: 'processing' }
+      return { label: '结果生成中', tone: 'processing' }
     }
     if (yearTaskState.value.reviewCandidateIdByYear.has(numericYear)) {
-      return { label: '待复盘', tone: 'review' }
+      return { label: '可复盘', tone: 'review' }
     }
     return null
   }
@@ -190,7 +190,7 @@ export function useMockExamLandingSelectors({
         ...item,
         displayDescription: `交卷时间：${formatDateTime(item.submittedAt || item.startedAt)}`,
         resultActionLabel: '查看报告',
-        reviewActionLabel: '再次复盘'
+        reviewActionLabel: '重新复盘'
       }))
       .slice(0, 6)
   })
@@ -200,7 +200,7 @@ export function useMockExamLandingSelectors({
     const year = selectedYearCard.value?.year || Number(unref(selectedYear) || 0)
 
     if (session?.id && Number(session.year) === Number(year)) {
-      return `本卷已作答 ${formatMinutesLong(session.usedMinutes)}，建议先完成当前模考。`
+      return `本卷已作答 ${formatMinutesLong(session.usedMinutes)}，建议优先完成本场模考。`
     }
     if (heroFallbackSnapshot.value?.summaryText) {
       return heroFallbackSnapshot.value.summaryText
@@ -209,15 +209,15 @@ export function useMockExamLandingSelectors({
       return ''
     }
     if (selectedYearUpdatingSession.value) {
-      return '主观题批改中，结果持续更新中。'
+      return '主观题结果生成中，稍后可直接进入复盘。'
     }
     if (selectedYearReviewSession.value) {
-      return '本场结果已生成，建议进入复盘查看逐题反馈。'
+      return '本场结果已归档，可以直接进入复盘查看逐题反馈。'
     }
     if (!selectedYearStats.value) {
       return `${year} 年还没有模考记录，建议先完成首场，建立能力基线。`
     }
-    return `${year} 年已完成 ${selectedYearStats.value.attemptCount} 场模考，当前没有待处理任务。`
+    return `${year} 年已完成 ${selectedYearStats.value.attemptCount} 场模考，当前可继续补练或回看历史表现。`
   })
 
   const selectedYearFocusFacts = computed(() => [
@@ -305,7 +305,7 @@ export function useMockExamLandingSelectors({
     const currentSelectedYear = Number(unref(selectedYear) || 0)
 
     if (session?.id && Number(session.year) === currentSelectedYear) {
-      return `${currentSelectedYear} 年模考仍在进行中。继续作答，保持答题节奏。`
+      return `${currentSelectedYear} 年模考仍在进行中。先把这一场收口，再看下一步。`
     }
     if (heroFallbackSnapshot.value?.bannerText) {
       return heroFallbackSnapshot.value.bannerText
@@ -314,10 +314,10 @@ export function useMockExamLandingSelectors({
       return ''
     }
     if (selectedYearUpdatingSession.value) {
-      return '结果持续更新中'
+      return '结果生成中，稍后回来查看最新批注。'
     }
     if (selectedYearReviewSession.value) {
-      return '本场结果已生成，建议进入复盘查看逐题反馈。'
+      return '本场结果已归档，建议立即进入复盘查看逐题反馈。'
     }
     if (session?.id) {
       return `还有一场 ${session.year} 年模考未完成，建议先收口，再开启新卷。`
@@ -325,7 +325,7 @@ export function useMockExamLandingSelectors({
     if (!selectedYearStats.value) {
       return `${currentSelectedYear} 年尚无模考记录。现在开始，先建立这一年的能力基线。`
     }
-    return `${currentSelectedYear} 年已完成 ${selectedYearStats.value.attemptCount} 场模考。继续练习，生成更精准的能力模型。`
+    return `${currentSelectedYear} 年已完成 ${selectedYearStats.value.attemptCount} 场模考。继续推进，能力画像会更稳定。`
   })
 
   const heroBannerActionLabel = computed(() => {

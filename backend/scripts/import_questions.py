@@ -5,13 +5,13 @@ import re
 import sys
 from pathlib import Path
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, inspect, select
 
 backend_root = Path(__file__).resolve().parents[1]
 if str(backend_root) not in sys.path:
     sys.path.insert(0, str(backend_root))
 
-from app.db.session import SessionLocal, init_db  # noqa: E402
+from app.db.session import SessionLocal, engine  # noqa: E402
 from app.models import Question  # noqa: E402
 from app.services.question_authoring import validate_and_transform_file  # noqa: E402
 
@@ -43,8 +43,15 @@ def collect_questions(source_root: Path) -> list[dict]:
     return all_rows
 
 
+def ensure_schema_ready() -> None:
+    if inspect(engine).has_table(Question.__tablename__):
+        return
+
+    raise RuntimeError("数据库 schema 尚未初始化，请先执行 `alembic upgrade head`。")
+
+
 def import_questions(rows: list[dict], replace: bool = False) -> tuple[int, int]:
-    init_db()
+    ensure_schema_ready()
     inserted = 0
     updated = 0
 

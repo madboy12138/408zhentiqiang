@@ -13,12 +13,12 @@ if __package__ in (None, ""):
 
 from app.api.router import api_router
 from app.core.config import settings
-from app.db.session import init_db
+from app.db.session import ensure_dev_data
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    init_db()
+    ensure_dev_data()
     yield
 
 

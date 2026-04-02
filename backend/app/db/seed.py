@@ -1,18 +1,21 @@
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 
 from app.core.config import settings
 from app.core.security import hash_password
 from app.models import User
 
 
-def seed_dev_admin(session_factory) -> None:
+def seed_dev_admin(*, engine, session_factory) -> bool:
     if settings.env != "dev" or not settings.admin_seed_enabled:
-        return
+        return False
+
+    if not inspect(engine).has_table(User.__tablename__):
+        return False
 
     account = str(settings.admin_seed_account or "").strip()
     password = str(settings.admin_seed_password or "")
     if not account or len(password) < 6:
-        return
+        return False
 
     with session_factory() as db:
         user = db.scalar(select(User).where(User.account == account))
@@ -21,7 +24,8 @@ def seed_dev_admin(session_factory) -> None:
                 user.role = "admin"
                 db.add(user)
                 db.commit()
-            return
+                return True
+            return False
 
         db.add(
             User(
@@ -32,3 +36,4 @@ def seed_dev_admin(session_factory) -> None:
             )
         )
         db.commit()
+        return True

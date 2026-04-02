@@ -73,7 +73,7 @@ test.describe.serial('Edge 冒烟测试', () => {
     await expect(loginDialog).toBeHidden()
 
     await closeDrawer(page)
-    await topNav(page).getByRole('button', { name: '错题本', exact: true }).click()
+    await topNav(page).getByRole('button', { name: '错题复盘', exact: true }).click()
     await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
   })
 
@@ -106,7 +106,7 @@ test.describe.serial('Edge 冒烟测试', () => {
     }
 
     await closeDrawer(page)
-    await topNav(page).getByRole('button', { name: '错题本', exact: true }).click()
+    await topNav(page).getByRole('button', { name: '错题复盘', exact: true }).click()
     await expect(page.locator('.wrong-cell').first()).toBeVisible()
 
     await page.locator('.user-pill').click()

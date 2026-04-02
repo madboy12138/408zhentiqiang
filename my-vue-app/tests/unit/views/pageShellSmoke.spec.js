@@ -112,7 +112,7 @@ describe('route page smoke', () => {
             subjectiveItems: []
           }),
           heroState: ref({
-            eyebrow: '2025 年整卷模拟',
+            eyebrow: '2025 年真题模考',
             kicker: '本场模拟成绩已生成',
             mode: 'graded',
             status: '结果已更新',
@@ -155,7 +155,7 @@ describe('route page smoke', () => {
     })
 
     expect(errorHandler).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('模拟考试结果')
+    expect(container.textContent).toContain('真题模考结果')
     app.unmount()
   })
 
@@ -250,7 +250,7 @@ describe('route page smoke', () => {
           yearCards: ref([
             {
               year: 2025,
-              status: { tone: 'review', label: '待复盘' },
+              status: { tone: 'review', label: '可复盘' },
               ringColor: '#2563eb',
               scoreRingPercent: 72,
               scoreRingLabel: '72%'
@@ -259,7 +259,7 @@ describe('route page smoke', () => {
           recommendation: ref({ year: 2025, action: 'start' }),
           selectedYear: ref(2025),
           selectedYearCard: ref({
-            status: { tone: 'review', label: '待复盘' }
+            status: { tone: 'review', label: '可复盘' }
           }),
           selectedYearHistoryRows: ref([
             {
@@ -269,12 +269,14 @@ describe('route page smoke', () => {
               finalTotalPossible: 80,
               objectiveScore: 30,
               objectiveTotalScore: 80,
+              subjectiveAwardedScore: 26,
+              subjectiveTotalScore: 40,
               subjectiveAnsweredCount: 1,
               subjectiveTotalCount: 1,
               usedMinutes: 120,
               displayDescription: '交卷时间：04/02 10:00',
               resultActionLabel: '查看报告',
-              reviewActionLabel: '再次复盘'
+              reviewActionLabel: '重新复盘'
             }
           ]),
           globalOverviewPanel: ref({
@@ -297,12 +299,12 @@ describe('route page smoke', () => {
               subjectiveText: '主观题 42'
             }
           }),
-          selectedYearSummary: ref('当前年份可直接开始整卷模拟。'),
+          selectedYearSummary: ref('当前年份可直接开始真题模考。'),
           selectedYearFocusFacts: ref([]),
-          heroBannerText: ref('本场结果已生成，建议进入复盘查看逐题反馈。'),
+          heroBannerText: ref('本场结果已归档，建议立即进入复盘查看逐题反馈。'),
           heroBannerActionLabel: ref('进入复盘'),
           heroBannerActionMode: ref('review'),
-          heroBannerStateLabel: ref('结果已生成'),
+          heroBannerStateLabel: ref('可立即复盘'),
           heroBannerVisible: ref(true),
           dashboardStats: ref([]),
           launchChecklist: ref(['进入考试', '保存进度']),
@@ -318,15 +320,16 @@ describe('route page smoke', () => {
     const { app, container, errorHandler } = await mountView(MockExamView)
 
     expect(errorHandler).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('整卷模拟')
+    expect(container.textContent).toContain('真题模考')
     expect(container.textContent).toContain('全局刷卷总览')
     expect(container.textContent).toContain('4 / 15 套')
     expect(container.textContent).toContain('计算机网络')
     expect(container.textContent).toContain('342 题')
-    expect(container.textContent).toContain('待复盘')
+    expect(container.textContent).toContain('可复盘')
     expect(container.textContent).toContain('进入复盘')
     expect(container.textContent).toContain('查看报告')
-    expect(container.textContent).toContain('再次复盘')
+    expect(container.textContent).toContain('重新复盘')
+    expect(container.textContent).toContain('26/40')
     expect(container.textContent).not.toContain('已完成')
     expect(container.textContent).not.toContain('建议复盘')
     expect(container.textContent).not.toContain('继续作答')

@@ -14,14 +14,14 @@ async function expectLandingFollowUpState(page, year) {
   await expect(
     page.locator('.hero-banner').getByRole('button', { name: /^(进入复盘|查看最新结果)$/ })
   ).toBeVisible()
-  await expect(page.locator('.year-nav-item.active')).toContainText(/待复盘|批改中/)
-  await expect(page.getByText(new RegExp(`${year} 年还没有已复盘记录`)).first()).toBeVisible()
+  await expect(page.locator('.year-nav-item.active')).toContainText(/可复盘|结果生成中/)
+  await expect(page.getByText(new RegExp(`${year} 年还没有形成复盘档案`)).first()).toBeVisible()
 }
 
 test.describe.serial('Edge 模拟考试', () => {
   test('游客点击模拟考试会触发登录', async ({ page }) => {
     await page.goto('/')
-    await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
   })
 
@@ -33,7 +33,7 @@ test.describe.serial('Edge 模拟考试', () => {
     await page.getByRole('button', { name: '登录' }).click()
     await registerAccount(page, credentials)
 
-    await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
 
     const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
@@ -73,7 +73,7 @@ test.describe.serial('Edge 模拟考试', () => {
       : null
     expect(savedAnswer?.selectedOption).toBe(String(question.answer || '').toUpperCase())
 
-    await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+    await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
     await expect(page.locator('.hero-banner').getByRole('button', { name: '继续当前模考', exact: true })).toBeVisible()
@@ -88,14 +88,14 @@ test.describe.serial('Edge 模拟考试', () => {
     await page.getByRole('button', { name: '确认交卷' }).click()
 
     await expect(page.locator('.exam-result-view')).toBeVisible()
-    await expect(page.getByText('模拟考试结果')).toBeVisible()
-    await expect(page.getByText(`${year} 年整卷模拟`).first()).toBeVisible()
+    await expect(page.getByText('真题模考结果')).toBeVisible()
+    await expect(page.getByText(`${year} 年真题模考`).first()).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/mock-exam/result/${sessionId}\\?year=${year}$`))
 
     const resultPayload = await fetchAuthedJson(request, token, `/api/v1/exams/sessions/${sessionId}/result`)
     expect(resultPayload?.session?.status).toBe('submitted')
 
-    await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
+    await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
     await expectLandingFollowUpState(page, year)
 
@@ -119,7 +119,7 @@ test.describe.serial('Edge 模拟考试', () => {
       token = await getAccessToken(page)
       expect(token).toBeTruthy()
 
-      await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
@@ -130,7 +130,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await expect(page.locator('.exam-shell')).toBeVisible()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?year=${year}$`))
 
-      await page.locator('.exam-shell').getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
+      await page.locator('.exam-shell').getByRole('button', { name: '返回真题模考首页', exact: true }).click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
       await expect(page.locator('.hero-copy h2')).toHaveText(`${year} 年真题模拟`)
     } finally {
@@ -153,7 +153,7 @@ test.describe.serial('Edge 模拟考试', () => {
       token = await getAccessToken(page)
       expect(token).toBeTruthy()
 
-      await page.locator('.segmented-nav').getByRole('button', { name: '整卷模拟', exact: true }).click()
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
@@ -168,7 +168,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await expect(page.locator('.exam-result-view')).toBeVisible()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/result/\\d+\\?year=${year}$`))
 
-      await page.getByRole('button', { name: '返回模拟考试首页', exact: true }).click()
+      await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
       await expect(page.locator('.hero-copy h2')).toHaveText(`${year} 年真题模拟`)
     } finally {

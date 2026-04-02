@@ -35,17 +35,17 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python scripts/import_questions.py
+alembic upgrade head
+python scripts/import_questions.py --replace
 uvicorn app.main:app --reload --port 8000
 ```
 
 说明：
 
-- `backend/backend.db` 不再作为仓库文件提交
-- 本地数据库 schema 变更后，不保留旧库兼容；请删除 `backend/backend.db` 后重新执行 `python scripts/import_questions.py`
-- 首次拉代码后，需要先执行 `python scripts/import_questions.py` 用 `content/questions/` 生成本地数据库题库
+- 后端默认按 `PostgreSQL + Alembic` 运行；`DATABASE_URL` 见 `../backend/.env.example`
+- 首次拉代码后，需要先执行 `alembic upgrade head` 再执行 `python scripts/import_questions.py --replace`
 - 知识点讲解源位于 `content/guides/`，但学习端只读取已发布讲解；如果还没有发布内容，讲解页会显示系统导读占位
-- 之后产生的用户、评论、错题本、模考等数据都只保留在本地数据库
+- 之后产生的用户、评论、错题本、模考等数据都只保留在你本地配置的数据库里
 
 ### 2. 启动前端
 

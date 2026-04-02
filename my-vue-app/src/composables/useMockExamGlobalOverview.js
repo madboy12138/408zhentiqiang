@@ -63,7 +63,7 @@ export function useMockExamGlobalOverview({
         : {
             label: '全局薄弱诊断',
             value: '待建立样本',
-            detail: '完成一些专项或题库作答后生成诊断'
+            detail: '完成一些专项训练作答后生成诊断'
           },
       accumulation: {
         label: '总练习题量',

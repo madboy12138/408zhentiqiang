@@ -73,7 +73,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
 
       await page.goto(`/mock-exam/result/${sessionId}?year=${year}`)
       await expect(page.locator('.exam-result-view')).toBeVisible()
-      await expect(page.getByText('模拟考试结果')).toBeVisible()
+      await expect(page.getByText('真题模考结果')).toBeVisible()
 
       await page.goto(`/mock-exam/review/${sessionId}?scope=all&from=result&year=${year}`)
       await expect(page.locator('.exam-review-view')).toBeVisible()

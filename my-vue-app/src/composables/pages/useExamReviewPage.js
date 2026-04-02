@@ -137,7 +137,7 @@ export function useExamReviewPage(props, emit) {
   }
 
   function footerBackText() {
-    return String(route.query.from || 'landing') === 'result' ? '返回考试结果' : '返回整卷模拟首页'
+    return String(route.query.from || 'landing') === 'result' ? '返回考试结果' : '返回真题模考首页'
   }
 
   onMounted(() => {
