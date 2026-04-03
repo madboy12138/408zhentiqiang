@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "dev:api:logs": "powershell -ExecutionPolicy Bypass -File .\\scripts\\start-backend.ps1",
+    "dev:api:stop": "powershell -ExecutionPolicy Bypass -File .\\scripts\\stop-backend.ps1",
     "dev:web": "npm --workspace apps/web run dev",
     "dev:admin": "npm --workspace apps/admin run dev",
     "build:web": "npm --workspace apps/web run build",

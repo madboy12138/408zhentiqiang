@@ -10,6 +10,7 @@
 # 脚本会先检查：
 # 1. apps/api/.venv/Scripts/python.exe 是否存在
 # 2. 目标端口是否已被占用
+#    - 给出 PID、可执行文件和命令行，方便快速定位
 #
 param(
     [int]$Port = 8000,
@@ -27,12 +28,45 @@ $logsDir = Join-Path $repoRoot "artifacts\\logs"
 $stdoutLog = Join-Path $logsDir ("backend-{0}.out.log" -f $Port)
 $stderrLog = Join-Path $logsDir ("backend-{0}.err.log" -f $Port)
 
+function Get-ListeningProcessDetails {
+    param(
+        [int]$LocalPort
+    )
+
+    $connection = Get-NetTCPConnection -LocalPort $LocalPort -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if (-not $connection) {
+        return $null
+    }
+
+    $processInfo = Get-CimInstance Win32_Process -Filter ("ProcessId = {0}" -f $connection.OwningProcess) -ErrorAction SilentlyContinue
+    [PSCustomObject]@{
+        ProcessId    = $connection.OwningProcess
+        LocalAddress = $connection.LocalAddress
+        LocalPort    = $connection.LocalPort
+        Name         = $processInfo.Name
+        Executable   = $processInfo.ExecutablePath
+        CommandLine  = $processInfo.CommandLine
+    }
+}
+
 if (-not (Test-Path -LiteralPath $pythonExe)) {
     throw "Backend virtualenv Python was not found: $pythonExe"
 }
 
-if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) {
-    throw "Port ${Port} is already in use. Stop the existing service or choose another port."
+$existingListener = Get-ListeningProcessDetails -LocalPort $Port
+if ($existingListener) {
+    $processName = if ($existingListener.Name) { $existingListener.Name } else { "unknown" }
+    $executablePath = if ($existingListener.Executable) { $existingListener.Executable } else { "unknown" }
+    $commandLine = if ($existingListener.CommandLine) { $existingListener.CommandLine } else { "unknown" }
+    $message = @(
+        ("Port {0} is already in use by PID {1} ({2})." -f $Port, $existingListener.ProcessId, $processName)
+        ("Executable: {0}" -f $executablePath)
+        ("CommandLine: {0}" -f $commandLine)
+        "If this is the repo backend, run npm run dev:api:stop and try again."
+        "Otherwise, stop the existing service or choose another port."
+    ) -join [Environment]::NewLine
+    throw $message
 }
 
 New-Item -ItemType Directory -Path $logsDir -Force | Out-Null

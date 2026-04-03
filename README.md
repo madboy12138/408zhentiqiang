@@ -32,6 +32,7 @@
 ```bash
 npm install
 npm run dev:api:logs
+npm run dev:api:stop
 npm run dev:web
 npm run dev:admin
 npm run build:web
@@ -41,6 +42,7 @@ npm run test:admin
 ```
 
 `npm run dev:api:logs` 会在后台启动后端，并把日志统一写到 `artifacts/logs/`。
+如果再次启动时提示 `Port 8000 is already in use`，通常说明后端已经在跑，或上一次进程还没退出；可以先执行 `npm run dev:api:stop`。
 
 后端命令统一在 `apps/api` 下执行，详细说明见 [apps/api/README.md](apps/api/README.md)。
 
