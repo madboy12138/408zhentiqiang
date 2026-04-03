@@ -19,6 +19,12 @@
 - `artifacts`
   - 非源码产物与调试输出
 
+## 文档入口
+
+- [项目文档总入口](docs/README.md)
+
+正式说明文档、跨端链路文档和内容生产流程文档统一从这里进入。
+
 ## 常用命令
 
 前端 workspace 统一从仓库根执行：
@@ -36,7 +42,7 @@ npm run test:admin
 
 `npm run dev:api:logs` 会在后台启动后端，并把日志统一写到 `artifacts/logs/`。
 
-后端命令统一在 `apps/api` 下执行，详细说明见 [apps/api/README.md](/d:/StudyProgram/408zhentiqiang/apps/api/README.md)。
+后端命令统一在 `apps/api` 下执行，详细说明见 [apps/api/README.md](apps/api/README.md)。
 
 ## 应用入口
 

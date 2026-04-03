@@ -43,8 +43,8 @@
 
 相关文件：
 
-- [admin_authoring.py](d:/StudyProgram/408zhentiqiang/apps/api/app/api/v1/endpoints/admin_authoring.py)
-- [subjective_grading_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/subjective_grading_service.py)
+- [admin_authoring.py](../../apps/api/app/api/v1/endpoints/admin_authoring.py)
+- [subjective_grading_service.py](../../apps/api/app/services/subjective_grading_service.py)
 
 ### 2.2 会话作答侧
 
@@ -60,7 +60,7 @@
 
 状态集合定义见：
 
-- [subjective_grading_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/subjective_grading_service.py#L17)
+- [subjective_grading_service.py](../../apps/api/app/services/subjective_grading_service.py#L17)
 
 ## 3. 评分依据来源
 
@@ -84,14 +84,14 @@
 
 相关文件：
 
-- [admin_authoring.py](d:/StudyProgram/408zhentiqiang/apps/api/app/api/v1/endpoints/admin_authoring.py#L217)
-- [grading_rubric_generation.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/grading_rubric_generation.py)
+- [admin_authoring.py](../../apps/api/app/api/v1/endpoints/admin_authoring.py#L217)
+- [grading_rubric_generation.py](../../apps/api/app/services/grading_rubric_generation.py)
 
 ## 4. 交卷后的状态初始化
 
 模考交卷入口在：
 
-- [lifecycle.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exams/lifecycle.py#L15)
+- [lifecycle.py](../../apps/api/app/services/exams/lifecycle.py#L15)
 
 `finalize_session(...)` 会做两件事：
 
@@ -114,8 +114,8 @@
 
 入口：
 
-- [exam_review_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exam_review_service.py#L199)
-- [exam_review_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exam_review_service.py#L207)
+- [exam_review_service.py](../../apps/api/app/services/exam_review_service.py#L199)
+- [exam_review_service.py](../../apps/api/app/services/exam_review_service.py#L207)
 
 逻辑：
 
@@ -131,13 +131,13 @@
 
 相关文件：
 
-- [subjective_grading_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/subjective_grading_service.py#L458)
+- [subjective_grading_service.py](../../apps/api/app/services/subjective_grading_service.py#L458)
 
 ## 6. 单题批改状态流转
 
 单题批改核心逻辑在：
 
-- [subjective_grading_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/subjective_grading_service.py#L359)
+- [subjective_grading_service.py](../../apps/api/app/services/subjective_grading_service.py#L359)
 
 ### 6.1 `pending`
 
@@ -208,7 +208,7 @@
 
 模型调用入口：
 
-- [subjective_grading_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/subjective_grading_service.py#L129)
+- [subjective_grading_service.py](../../apps/api/app/services/subjective_grading_service.py#L129)
 
 当前行为：
 
@@ -231,13 +231,13 @@
 
 相关文件：
 
-- [subjective_grading_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/subjective_grading_service.py#L183)
+- [subjective_grading_service.py](../../apps/api/app/services/subjective_grading_service.py#L183)
 
 ## 8. 结果页 payload 如何构造
 
 结果页 payload 在：
 
-- [exam_review_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exam_review_service.py#L68)
+- [exam_review_service.py](../../apps/api/app/services/exam_review_service.py#L68)
 
 后端会产出：
 
@@ -270,7 +270,7 @@
 
 复盘项序列化见：
 
-- [exam_serializers.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exam_serializers.py#L166)
+- [exam_serializers.py](../../apps/api/app/services/exam_serializers.py#L166)
 
 主观题复盘项会带上：
 
@@ -299,7 +299,7 @@
 
 前端会先把后端字段归一化到统一结构：
 
-- [examNormalizer.js](d:/StudyProgram/408zhentiqiang/apps/web/src/normalizers/examNormalizer.js)
+- [examNormalizer.js](../../apps/web/src/normalizers/examNormalizer.js)
 
 重点字段：
 
@@ -314,8 +314,8 @@
 
 结果页展示模型入口：
 
-- [useExamResultPage.js](d:/StudyProgram/408zhentiqiang/apps/web/src/composables/pages/useExamResultPage.js)
-- [subjective.js](d:/StudyProgram/408zhentiqiang/apps/web/src/question-types/subjective.js)
+- [useExamResultPage.js](../../apps/web/src/composables/pages/useExamResultPage.js)
+- [subjective.js](../../apps/web/src/question-types/subjective.js)
 
 结果页会根据主观题状态展示：
 
@@ -335,8 +335,8 @@
 
 复盘页展示模型入口：
 
-- [useExamReviewPage.js](d:/StudyProgram/408zhentiqiang/apps/web/src/composables/pages/useExamReviewPage.js)
-- [subjective.js](d:/StudyProgram/408zhentiqiang/apps/web/src/question-types/subjective.js#L86)
+- [useExamReviewPage.js](../../apps/web/src/composables/pages/useExamReviewPage.js)
+- [subjective.js](../../apps/web/src/question-types/subjective.js#L86)
 
 复盘页当前行为：
 
@@ -364,7 +364,7 @@
 
 `wrong_only` 过滤逻辑见：
 
-- [exam_review_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exam_review_service.py#L43)
+- [exam_review_service.py](../../apps/api/app/services/exam_review_service.py#L43)
 
 ## 12. 已知限制与后续建议
 
@@ -380,12 +380,12 @@
 ## 13. 快速定位
 
 - “为什么交卷后没有立刻出主观题结果？”
-  - 看 [lifecycle.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exams/lifecycle.py) 和 [exam_review_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exam_review_service.py)
+  - 看 [lifecycle.py](../../apps/api/app/services/exams/lifecycle.py) 和 [exam_review_service.py](../../apps/api/app/services/exam_review_service.py)
 - “为什么某题一直显示失败？”
-  - 看 [subjective_grading_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/subjective_grading_service.py)
+  - 看 [subjective_grading_service.py](../../apps/api/app/services/subjective_grading_service.py)
 - “为什么总分还没出来？”
-  - 看 [exam_review_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exam_review_service.py#L178)
+  - 看 [exam_review_service.py](../../apps/api/app/services/exam_review_service.py#L178)
 - “为什么复盘页没有把主观题放进 wrong_only？”
-  - 看 [exam_review_service.py](d:/StudyProgram/408zhentiqiang/apps/api/app/services/exam_review_service.py#L48)
+  - 看 [exam_review_service.py](../../apps/api/app/services/exam_review_service.py#L48)
 - “为什么前端没有展示逐评分点讲评？”
-  - 看 [subjective.js](d:/StudyProgram/408zhentiqiang/apps/web/src/question-types/subjective.js) 和 [useExamReviewPage.js](d:/StudyProgram/408zhentiqiang/apps/web/src/composables/pages/useExamReviewPage.js)
+  - 看 [subjective.js](../../apps/web/src/question-types/subjective.js) 和 [useExamReviewPage.js](../../apps/web/src/composables/pages/useExamReviewPage.js)

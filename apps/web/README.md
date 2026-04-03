@@ -47,10 +47,10 @@ npm run build
 
 ## 依赖关系
 
-- 后端 API 与静态资源由 [apps/api/README.md](/d:/StudyProgram/408zhentiqiang/apps/api/README.md) 说明
-- 管理端说明见 [apps/admin/README.md](/d:/StudyProgram/408zhentiqiang/apps/admin/README.md)
-- 学习端专属文档留在 `apps/web/docs/`
-- 跨端链路文档留在仓库根 `docs/`
+- 后端 API 与静态资源由 [apps/api/README.md](../api/README.md) 说明
+- 管理端说明见 [apps/admin/README.md](../admin/README.md)
+- 学习端专属文档入口见 [apps/web/docs/README.md](docs/README.md)
+- 跨端链路与正式说明文档入口见 [docs/README.md](../../docs/README.md)
 
 ## 内容与资源来源
 
