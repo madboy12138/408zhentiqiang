@@ -107,7 +107,7 @@ test.describe.serial('Edge 冒烟测试', () => {
 
     await closeDrawer(page)
     await topNav(page).getByRole('button', { name: '错题复盘', exact: true }).click()
-    await expect(page.locator('.wrong-cell').first()).toBeVisible()
+    await expect(page.locator('.wrong-book-item').first()).toBeVisible()
 
     await page.locator('.user-pill').click()
     const avatarDialog = page.getByRole('dialog', { name: '个人资料' })

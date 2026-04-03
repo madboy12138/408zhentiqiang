@@ -120,7 +120,7 @@ test.describe.serial('Edge 考后复盘', () => {
     expect(wrongBookPayload.items.some((item) => item.questionUid === question.questionUid)).toBeTruthy()
 
     await page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true }).click()
-    await expect(page.locator('.wrong-cell', { hasText: `第 ${question.questionId} 题` })).toHaveCount(1)
+    await expect(page.locator('.wrong-book-item', { hasText: `第 ${question.questionId} 题` })).toHaveCount(1)
 
     await deleteAccountByApi(request, token, credentials.password)
   })

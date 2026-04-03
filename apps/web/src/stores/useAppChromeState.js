@@ -8,6 +8,7 @@ import {
   isSameRouteTarget,
   normalizeMockExamYear
 } from '../router/mockExamRouteContext'
+import { isWrongBookRoute } from '../router/wrongBookRouteContext'
 import {
   clearPendingAuthRedirect,
   consumePendingAuthRedirect
@@ -19,7 +20,7 @@ import {
 // 根据当前路由推导顶栏应该高亮的工作区标识，
 // 让壳层 UI 不需要关心具体路径细节，只依赖统一的 mode 值。
 function resolveWorkspaceMode(route) {
-  if (route.name === 'wrong-book') return 'wrongBook'
+  if (isWrongBookRoute(route)) return 'wrongBook'
   if (isMockExamRoute(route)) return 'mockExam'
   return 'practice'
 }

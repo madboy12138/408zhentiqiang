@@ -18,6 +18,16 @@ export function useQuestionBoardSelectors({
   formatCollectionTime,
   getQuestionsForYear
 }) {
+  function compareWrongBookQuestion(left, right) {
+    const timeDiff = (Number(right?.wrongLastTriggeredAt || 0)) - (Number(left?.wrongLastTriggeredAt || 0))
+    if (timeDiff !== 0) return timeDiff
+
+    const yearDiff = Number(right?.year || 0) - Number(left?.year || 0)
+    if (yearDiff !== 0) return yearDiff
+
+    return Number(left?.id || 0) - Number(right?.id || 0)
+  }
+
   const yearList = computed(() => {
     if (Array.isArray(years)) return years
     if (Array.isArray(years?.value)) return years.value
@@ -94,19 +104,14 @@ export function useQuestionBoardSelectors({
       })
     })
 
-    return list
+    return list.sort(compareWrongBookQuestion)
   })
 
   const wrongGroupedBySubject = computed(() => {
     return subjectConfig.map((subject) => {
       const questions = wrongCollectedQuestions.value
         .filter((question) => question.subject === subject.key)
-        .sort((left, right) => {
-          // 错题本分组内优先按最近触发时间排序，同时间再按题号稳定兜底。
-          const timeDiff = (right.wrongLastTriggeredAt || 0) - (left.wrongLastTriggeredAt || 0)
-          if (timeDiff !== 0) return timeDiff
-          return left.id - right.id
-        })
+        .sort(compareWrongBookQuestion)
 
       return {
         ...subject,
@@ -131,6 +136,7 @@ export function useQuestionBoardSelectors({
     allQuestions,
     selectedQuestion,
     allQuestionsWithState,
+    wrongCollectedQuestions,
     wrongGroupedBySubject,
     specialEmptyText,
     drawerIdList

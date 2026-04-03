@@ -51,6 +51,7 @@ npm run test:admin
 - 学习端
   - `/practice`
   - `/wrong-book`
+  - `/wrong-book/review`
   - `/mock-exam`
   - `/mock-exam/session/:sessionId`
   - `/mock-exam/result/:sessionId`

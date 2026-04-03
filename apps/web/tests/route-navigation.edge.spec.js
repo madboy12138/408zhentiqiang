@@ -14,15 +14,15 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     let token = ''
 
     try {
-      await page.goto('/wrong-book')
+      await page.goto('/wrong-book/review')
       await expect(page).toHaveURL(/\/practice$/)
 
       const loginDialog = page.getByRole('dialog', { name: '登录' })
       await expect(loginDialog).toBeVisible()
 
       await registerAccount(page, credentials)
-      await expect(page).toHaveURL(/\/wrong-book$/)
-      await expect(page.locator('.wrong-mode-head')).toBeVisible()
+      await expect(page).toHaveURL(/\/wrong-book\/review$/)
+      await expect(page.locator('.wrong-book-review-view')).toBeVisible()
 
       token = await getAccessToken(page)
       expect(token).not.toBe('')
@@ -105,7 +105,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       expect(token).not.toBe('')
 
       await page.goto('/wrong-book')
-      await expect(page.locator('.wrong-mode-head')).toBeVisible()
+      await expect(page.locator('.wrong-book-page')).toBeVisible()
 
       await page.locator('.user-pill').click()
       const avatarDialog = page.getByRole('dialog', { name: '个人资料' })

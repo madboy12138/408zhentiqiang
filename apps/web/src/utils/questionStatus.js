@@ -7,9 +7,28 @@ const STATUS_MAP = {
 
 const STATUS_LABEL_MAP = {
   unanswered: '未做',
-  correct: '已做做对',
-  wrong: '已做做错',
+  correct: '已做对',
+  wrong: '已做错',
   answered: '已提交'
+}
+
+const WRONG_BOOK_STATUS_META = {
+  unanswered: {
+    label: '待复盘',
+    tone: 'pending'
+  },
+  wrong: {
+    label: '待复盘',
+    tone: 'pending'
+  },
+  answered: {
+    label: '已复盘',
+    tone: 'reviewed'
+  },
+  correct: {
+    label: '已掌握',
+    tone: 'mastered'
+  }
 }
 
 export function normalizeQuestionStatus(status) {
@@ -20,6 +39,11 @@ export function normalizeQuestionStatus(status) {
 export function getQuestionStatusLabel(status) {
   const normalized = normalizeQuestionStatus(status)
   return STATUS_LABEL_MAP[normalized] || '未做'
+}
+
+export function getWrongBookStatusMeta(status) {
+  const normalized = normalizeQuestionStatus(status)
+  return WRONG_BOOK_STATUS_META[normalized] || WRONG_BOOK_STATUS_META.unanswered
 }
 
 export function getQuestionStatusToneClass(status, prefix = 'status') {

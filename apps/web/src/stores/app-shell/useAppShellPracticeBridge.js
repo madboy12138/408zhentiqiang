@@ -8,10 +8,11 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
     return getQuestionKey(input)
   }
 
-  async function syncQuestionStatusFromServer() {
+  async function syncQuestionStatusFromServer(options = {}) {
+    const syncAllYears = Boolean(options?.allYears)
     // 练习端按年份增量同步，避免每次切换工作区都回放整站作答状态。
     await practiceStore.syncFromServer({
-      year: Number(selectedYear?.value || 0) || undefined
+      year: syncAllYears ? undefined : (Number(selectedYear?.value || 0) || undefined)
     })
   }
 

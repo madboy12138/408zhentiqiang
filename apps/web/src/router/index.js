@@ -8,6 +8,7 @@ import {
 const LearningShellLayout = () => import('../layouts/LearningShellLayout.vue')
 const PracticeWorkspaceView = () => import('../views/PracticeWorkspaceView.vue')
 const WrongBookWorkspaceView = () => import('../views/WrongBookWorkspaceView.vue')
+const WrongBookReviewView = () => import('../views/WrongBookReviewView.vue')
 const MockExamView = () => import('../views/MockExamView.vue')
 const ExamSessionView = () => import('../views/ExamSessionView.vue')
 const ExamResultView = () => import('../views/ExamResultView.vue')
@@ -31,6 +32,14 @@ const routes = [
         path: 'wrong-book',
         name: 'wrong-book',
         component: WrongBookWorkspaceView,
+        meta: {
+          requiresAuth: true
+        }
+      },
+      {
+        path: 'wrong-book/review',
+        name: 'wrong-book-review',
+        component: WrongBookReviewView,
         meta: {
           requiresAuth: true
         }
