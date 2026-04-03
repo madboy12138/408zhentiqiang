@@ -72,6 +72,31 @@ export async function saveExamAnswer(sessionId, questionUid, answerPayload) {
   }
 }
 
+export async function uploadExamSubjectiveAnswerOcr(sessionId, questionUid, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/answers/${questionUid}/ocr`, {
+    method: 'POST',
+    auth: true,
+    body: formData,
+    defaultErrorMessage: '主观题 OCR 识别失败，请稍后重试'
+  })
+
+  return {
+    message: String(payload?.message || ''),
+    recognizedText: String(payload?.recognizedText || ''),
+    warnings: Array.isArray(payload?.warnings)
+      ? payload.warnings.map((item) => String(item || '')).filter(Boolean)
+      : [],
+    attachment: normalizeExamAnswer({
+      questionUid,
+      subjectiveAnswerAttachment: payload?.attachment
+    }).subjectiveAnswerAttachment,
+    savedAt: String(payload?.savedAt || '')
+  }
+}
+
 export async function submitExamSession(sessionId) {
   return await requestJson(`/api/v1/exams/sessions/${sessionId}/submit`, {
     method: 'POST',

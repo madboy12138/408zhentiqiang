@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ from app.services.exams import (
     resolve_session_or_404,
     save_exam_answer,
     submit_exam_session_payload,
+    upload_exam_subjective_answer_ocr,
 )
 from app.services.exam_streams import stream_exam_events
 from app.services.exam_stats import build_exam_stats_payload
@@ -101,6 +102,31 @@ def save_exam_answer_endpoint(
             selected_option=payload.selectedOption,
             subjective_answer=payload.subjectiveAnswer,
             is_marked=payload.isMarked,
+        )
+    except ServiceError as error:
+        raise to_http_exception(error) from error
+
+
+@router.post("/sessions/{sessionId}/answers/{questionUid}/ocr")
+async def upload_exam_subjective_answer_ocr_endpoint(
+    sessionId: int,
+    questionUid: str,
+    request: Request,
+    file: UploadFile = File(...),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        content = await file.read()
+        return upload_exam_subjective_answer_ocr(
+            db,
+            user=user,
+            session_id=sessionId,
+            question_uid=questionUid,
+            request_base_url=str(request.base_url),
+            filename=file.filename,
+            content_type=file.content_type,
+            content=content,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error

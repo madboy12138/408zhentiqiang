@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     upload_root: str = "uploads"
     avatar_upload_dir: str = "avatars"
     avatar_upload_max_bytes: int = 2 * 1024 * 1024
+    exam_subjective_upload_dir: str = "exam-subjective-answers"
+    exam_subjective_upload_max_bytes: int = 5 * 1024 * 1024
     question_asset_upload_max_bytes: int = 5 * 1024 * 1024
     question_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "questions")
     guide_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "guides")
@@ -41,6 +43,10 @@ class Settings(BaseSettings):
     subjective_grading_base_url: str = "https://api.deepseek.com"
     subjective_grading_model: str = "deepseek-reasoner"
     subjective_grading_timeout_seconds: int = 180
+    subjective_ocr_api_key: str = ""
+    subjective_ocr_base_url: str = "https://openrouter.ai/api/v1"
+    subjective_ocr_model: str = "google/gemini-2.5-flash"
+    subjective_ocr_timeout_seconds: int = 90
     admin_seed_enabled: bool = True
     admin_seed_account: str = "admin"
     admin_seed_password: str = "admin123456"

@@ -280,6 +280,10 @@ const {
                 <div class="archive-score-wrap" :class="{ failed: item.variant === 'failed' }">
                   <strong>{{ item.statusText }}</strong>
                 </div>
+                <div v-if="item.hasAttachment" class="archive-image-block">
+                  <img :src="item.attachmentUrl" alt="主观题作答图片" class="archive-image-preview">
+                  <a :href="item.attachmentUrl" target="_blank" rel="noreferrer" class="archive-image-link">查看原图</a>
+                </div>
                 <span class="archive-tag" :class="`tone-${item.diagnosisTone}`">{{ item.diagnosisTag }}</span>
                 <p class="archive-summary">{{ item.archiveSummary }}</p>
                 <button type="button" class="archive-link-btn" @click="startReview('all')">查看详细批注 -></button>
@@ -1452,6 +1456,27 @@ const {
 .archive-score-wrap.failed strong {
   font-size: 1.35rem;
   letter-spacing: -0.02em;
+}
+
+.archive-image-block {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.archive-image-preview {
+  display: block;
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: 16px;
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  background: #f8fafc;
+}
+
+.archive-image-link {
+  color: #2563eb;
+  font-size: 0.8rem;
+  text-decoration: none;
 }
 
 .archive-tag {

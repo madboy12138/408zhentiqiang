@@ -32,6 +32,24 @@ def as_utc(value: datetime | None) -> datetime | None:
     return value.astimezone(UTC)
 
 
+def normalize_subjective_answer_attachment(value: object) -> dict:
+    attachment = value if isinstance(value, dict) else {}
+    url = str(attachment.get("url") or "").strip()
+    if not url:
+        return {}
+    try:
+        size = max(0, int(attachment.get("size") or 0))
+    except (TypeError, ValueError):
+        size = 0
+    return {
+        "url": url,
+        "filename": str(attachment.get("filename") or "").strip(),
+        "contentType": str(attachment.get("contentType") or "").strip(),
+        "size": size,
+        "uploadedAt": str(attachment.get("uploadedAt") or "").strip(),
+    }
+
+
 def serialize_exam_session(
     session: ExamSession,
     *,
@@ -132,6 +150,7 @@ def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
         "questionUid": answer.question_uid,
         "selectedOption": answer.selected_option,
         "subjectiveAnswer": answer.subjective_answer,
+        "subjectiveAnswerAttachment": normalize_subjective_answer_attachment(answer.subjective_answer_attachment),
         "isMarked": answer.is_marked,
         "savedAt": as_utc(answer.saved_at),
         "isCorrect": answer.is_correct,
@@ -180,6 +199,9 @@ def serialize_exam_review_item(question: Question, answer: ExamSessionAnswer | N
         "correctAnswer": question.answer,
         "selectedOption": answer.selected_option if answer else "",
         "subjectiveAnswer": answer.subjective_answer if answer else "",
+        "subjectiveAnswerAttachment": normalize_subjective_answer_attachment(
+            answer.subjective_answer_attachment if answer else {}
+        ),
         "scoreAwarded": answer.score_awarded if answer else 0,
         "subjectiveGradingStatus": answer.subjective_grading_status if answer else "not_applicable",
         "subjectiveGradingSummary": answer.subjective_grading_summary if answer else "",

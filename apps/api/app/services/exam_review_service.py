@@ -11,7 +11,13 @@ from collections import defaultdict
 from sqlalchemy.orm import Session
 
 from app.models import ExamSession, User
-from app.services.exam_serializers import SUBJECT_LABELS, now_utc, serialize_exam_review_item, serialize_exam_session
+from app.services.exam_serializers import (
+    SUBJECT_LABELS,
+    normalize_subjective_answer_attachment,
+    now_utc,
+    serialize_exam_review_item,
+    serialize_exam_session,
+)
 from app.services.exams import load_session_bundle, resolve_session_or_404
 from app.services.exam_streams import publish_exam_session_event
 from app.services.subjective_grading_service import queue_subjective_grading_for_session
@@ -163,6 +169,9 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
                 "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
                 "title": question.title,
                 "subjectiveAnswer": answer.subjective_answer if answer else "",
+                "subjectiveAnswerAttachment": normalize_subjective_answer_attachment(
+                    answer.subjective_answer_attachment if answer else {}
+                ),
                 "score": item.score,
                 "scoreAwarded": answer.score_awarded if answer else 0,
                 "gradingStatus": grading_status,

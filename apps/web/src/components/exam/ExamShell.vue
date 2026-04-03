@@ -53,6 +53,10 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  currentSubjectiveOcrState: {
+    type: Object,
+    default: () => ({})
+  },
   submitting: {
     type: Boolean,
     default: false
@@ -68,6 +72,9 @@ const emit = defineEmits([
   'select-question',
   'select-option',
   'update-subjective-answer',
+  'run-subjective-ocr',
+  'confirm-subjective-ocr',
+  'dismiss-subjective-ocr',
   'toggle-mark',
   'prev',
   'next',
@@ -110,7 +117,8 @@ const currentQuestionPanelProps = computed(() => {
   }
   return {
     question: props.currentQuestion,
-    answer: props.currentAnswer
+    answer: props.currentAnswer,
+    ocrState: props.currentSubjectiveOcrState
   }
 })
 const currentQuestionPanelListeners = computed(() => {
@@ -120,7 +128,10 @@ const currentQuestionPanelListeners = computed(() => {
     }
   }
   return {
-    'update-subjective-answer': (...args) => emit('update-subjective-answer', ...args)
+    'update-subjective-answer': (...args) => emit('update-subjective-answer', ...args),
+    'run-subjective-ocr': (...args) => emit('run-subjective-ocr', ...args),
+    'confirm-subjective-ocr': (...args) => emit('confirm-subjective-ocr', ...args),
+    'dismiss-subjective-ocr': (...args) => emit('dismiss-subjective-ocr', ...args)
   }
 })
 

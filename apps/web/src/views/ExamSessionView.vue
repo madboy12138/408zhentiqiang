@@ -37,6 +37,7 @@ const {
   markedCount,
   remainingSeconds,
   currentSaveMessage,
+  currentSubjectiveOcrState,
   timedOutSubmissionTriggered,
   loadSession,
   selectQuestion,
@@ -44,6 +45,9 @@ const {
   goNext,
   selectChoice,
   updateSubjectiveAnswer,
+  runSubjectiveOcr,
+  confirmOcrReplacement,
+  dismissSubjectiveOcrPreview,
   toggleMark,
   submit,
   markTimedOutSubmissionTriggered
@@ -114,12 +118,16 @@ watch(
       :remaining-seconds="remainingSeconds"
       :save-message="currentSaveMessage"
       :save-error-text="saveErrorText"
+      :current-subjective-ocr-state="currentSubjectiveOcrState"
       :submitting="submitting"
       :auto-submitting="autoSubmitting"
       @back="handleBack"
       @select-question="selectQuestion"
       @select-option="selectChoice"
       @update-subjective-answer="updateSubjectiveAnswer"
+      @run-subjective-ocr="runSubjectiveOcr"
+      @confirm-subjective-ocr="confirmOcrReplacement"
+      @dismiss-subjective-ocr="dismissSubjectiveOcrPreview"
       @toggle-mark="toggleMark"
       @prev="goPrev"
       @next="goNext"

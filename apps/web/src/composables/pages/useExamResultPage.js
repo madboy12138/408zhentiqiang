@@ -250,6 +250,8 @@ export function useExamResultPage(sessionIdRef) {
           tone,
           variant,
           statusText,
+          attachmentUrl: String(item?.subjectiveAnswerAttachment?.url || ''),
+          hasAttachment: Boolean(item?.subjectiveAnswerAttachment?.url),
           subjectBadge: item?.subjectLabel || '主观题',
           ratioPercent: Math.round(ratio * 100),
           diagnosisTag: diagnosis.text,

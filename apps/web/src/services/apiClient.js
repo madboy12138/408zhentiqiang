@@ -59,6 +59,13 @@ async function executeRequest(url, options) {
   return { response, payload }
 }
 
+function buildNetworkError(defaultErrorMessage, cause) {
+  const error = new Error(defaultErrorMessage)
+  error.cause = cause
+  error.isNetworkError = true
+  return error
+}
+
 async function requestTokenRefresh() {
   const session = readAuthSession()
   const refreshToken = session?.refreshToken || ''
@@ -137,27 +144,37 @@ export async function requestJson(path, options = {}) {
   const url = buildRequestUrl(path, query)
   const resolvedBody = createResolvedBody({ body, data, json })
 
-  const initialResult = await executeRequest(url, {
-    method,
-    headers: buildHeaders({ headers, accessToken, auth, json }),
-    body: resolvedBody
-  })
+  let initialResult
+  try {
+    initialResult = await executeRequest(url, {
+      method,
+      headers: buildHeaders({ headers, accessToken, auth, json }),
+      body: resolvedBody
+    })
+  } catch (error) {
+    throw buildNetworkError(defaultErrorMessage, error)
+  }
 
   if (initialResult.response.status === 401 && shouldUseAuth && path !== REFRESH_PATH) {
     try {
       const nextAccessToken = await refreshAccessTokenIfNeeded()
       if (nextAccessToken) {
         // 刷新成功后只重试当前这一轮请求一次，避免错误状态下无限循环。
-        const retryResult = await executeRequest(url, {
-          method,
-          headers: buildHeaders({
-            headers,
-            accessToken: nextAccessToken,
-            auth: true,
-            json
-          }),
-          body: resolvedBody
-        })
+        let retryResult
+        try {
+          retryResult = await executeRequest(url, {
+            method,
+            headers: buildHeaders({
+              headers,
+              accessToken: nextAccessToken,
+              auth: true,
+              json
+            }),
+            body: resolvedBody
+          })
+        } catch (error) {
+          throw buildNetworkError(defaultErrorMessage, error)
+        }
 
         if (retryResult.response.ok) {
           return retryResult.payload

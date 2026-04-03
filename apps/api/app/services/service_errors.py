@@ -22,3 +22,7 @@ class NotFoundError(ServiceError):
 
 class ConflictError(ServiceError):
     pass
+
+
+class UpstreamServiceError(ServiceError):
+    pass

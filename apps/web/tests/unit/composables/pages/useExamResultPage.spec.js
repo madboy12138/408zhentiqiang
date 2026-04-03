@@ -104,4 +104,32 @@ describe('useExamResultPage', () => {
 
     mounted.unmount()
   })
+
+  it('marks subjective archive cards with attachment previews when attachments exist', async () => {
+    resultStoreState.current.result.value.subjectiveItems = [
+      {
+        questionUid: 'q-subjective',
+        questionId: 41,
+        year: 2024,
+        subjectLabel: '操作系统',
+        gradingStatus: 'graded',
+        scoreAwarded: 10,
+        score: 12,
+        gradingSummary: '关键结论基本齐全',
+        subjectiveAnswerAttachment: {
+          url: 'http://test/image.png',
+          filename: 'image.png'
+        }
+      }
+    ]
+
+    const { useExamResultPage } = await import('../../../../src/composables/pages/useExamResultPage.js')
+    const mounted = await mountComposable(() => useExamResultPage(ref(12)))
+
+    expect(mounted.exposed.subjectiveHeatmapCards.value).toHaveLength(1)
+    expect(mounted.exposed.subjectiveHeatmapCards.value[0].hasAttachment).toBe(true)
+    expect(mounted.exposed.subjectiveHeatmapCards.value[0].attachmentUrl).toBe('http://test/image.png')
+
+    mounted.unmount()
+  })
 })

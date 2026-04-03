@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { isQuestionAnswered } from '../question-types/registry'
-import { fetchExamSessionDetail, saveExamAnswer, submitExamSession } from '../repositories/examRepository'
+import { fetchExamSessionDetail, saveExamAnswer, submitExamSession, uploadExamSubjectiveAnswerOcr } from '../repositories/examRepository'
 
 // 维护整卷进行中会话的完整状态。这里把本地乐观更新、按题自动保存、
 // 以及服务端时间偏移集中在一起，路由层恢复会话时就不用重复推导规则。
@@ -10,10 +10,20 @@ function createEmptyAnswer() {
     questionUid: '',
     selectedOption: '',
     subjectiveAnswer: '',
+    subjectiveAnswerAttachment: null,
     isMarked: false,
     savedAt: '',
     isCorrect: null,
     scoreAwarded: 0
+  }
+}
+
+function createEmptyOcrState() {
+  return {
+    uploading: false,
+    errorText: '',
+    previewText: '',
+    warnings: []
   }
 }
 
@@ -37,6 +47,7 @@ export function useMockExamSessionStore(sessionIdRef) {
   const serverOffsetMs = ref(0)
   const nowMs = ref(Date.now())
   const timedOutSubmissionTriggered = ref(false)
+  const ocrStateByUid = ref({})
 
   const saveTimers = new Map()
   let clockTimer = 0
@@ -70,6 +81,10 @@ export function useMockExamSessionStore(sessionIdRef) {
     return Math.max(Math.ceil((expiresAt - estimatedNow) / 1000), 0)
   })
   const currentSaveState = computed(() => saveStateByUid.value[currentQuestionUid.value] || 'idle')
+  const currentSubjectiveOcrState = computed(() => ({
+    ...createEmptyOcrState(),
+    ...(ocrStateByUid.value[currentQuestionUid.value] || {})
+  }))
   const currentSaveMessage = computed(() => {
     if (saveErrorText.value) return saveErrorText.value
     if (currentSaveState.value === 'saving') return '正在自动保存...'
@@ -125,6 +140,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       currentIndex.value = 0
       errorText.value = ''
       saveErrorText.value = ''
+      ocrStateByUid.value = {}
       setClockActive(false)
       return
     }
@@ -140,6 +156,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       session.value = payload.session
       items.value = payload.items
       replaceAnswers(payload.answers)
+      ocrStateByUid.value = {}
       lastSyncedAt.value = payload.serverNow || ''
       serverOffsetMs.value = payload.serverNow ? Date.parse(payload.serverNow) - Date.now() : 0
       timedOutSubmissionTriggered.value = false
@@ -159,6 +176,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       items.value = []
       answersByUid.value = {}
       answerRevisionByUid.value = {}
+      ocrStateByUid.value = {}
       setClockActive(false)
     } finally {
       loading.value = false
@@ -194,6 +212,17 @@ export function useMockExamSessionStore(sessionIdRef) {
     answerRevisionByUid.value = {
       ...answerRevisionByUid.value,
       [questionUid]: nextRevision
+    }
+  }
+
+  function updateOcrState(questionUid, patch) {
+    ocrStateByUid.value = {
+      ...ocrStateByUid.value,
+      [questionUid]: {
+        ...createEmptyOcrState(),
+        ...(ocrStateByUid.value[questionUid] || {}),
+        ...patch
+      }
     }
   }
 
@@ -264,6 +293,60 @@ export function useMockExamSessionStore(sessionIdRef) {
       subjectiveAnswer: String(text || '').slice(0, 5000)
     })
     scheduleSave(questionUid, 450)
+  }
+
+  async function runSubjectiveOcr(questionUid, file) {
+    if (!session.value?.id || session.value.status !== 'in_progress' || !questionUid || !file) return null
+
+    updateOcrState(questionUid, {
+      uploading: true,
+      errorText: '',
+      previewText: '',
+      warnings: []
+    })
+
+    try {
+      const response = await uploadExamSubjectiveAnswerOcr(session.value.id, questionUid, file)
+      updateLocalAnswer(questionUid, {
+        subjectiveAnswerAttachment: response.attachment || null,
+        savedAt: response.savedAt || answersByUid.value[questionUid]?.savedAt || ''
+      })
+      updateOcrState(questionUid, {
+        uploading: false,
+        errorText: response.recognizedText ? '' : 'OCR 未返回有效文本，你仍可保留图片并手动输入。',
+        previewText: response.recognizedText,
+        warnings: response.warnings || []
+      })
+      return response
+    } catch (error) {
+      updateOcrState(questionUid, {
+        uploading: false,
+        errorText: error?.message || 'OCR 识别失败，请稍后重试',
+        previewText: '',
+        warnings: []
+      })
+      return null
+    }
+  }
+
+  function confirmOcrReplacement(questionUid, recognizedText) {
+    const nextText = String(recognizedText || '').trim()
+    if (!questionUid || !nextText) return
+    updateSubjectiveAnswer(questionUid, nextText)
+    updateOcrState(questionUid, {
+      errorText: '',
+      previewText: '',
+      warnings: []
+    })
+  }
+
+  function dismissSubjectiveOcrPreview(questionUid) {
+    if (!questionUid) return
+    updateOcrState(questionUid, {
+      errorText: '',
+      previewText: '',
+      warnings: []
+    })
   }
 
   function toggleMark(questionUid) {
@@ -350,6 +433,7 @@ export function useMockExamSessionStore(sessionIdRef) {
     remainingCount,
     remainingSeconds,
     currentSaveState,
+    currentSubjectiveOcrState,
     currentSaveMessage,
     timedOutSubmissionTriggered,
     loadSession,
@@ -358,6 +442,9 @@ export function useMockExamSessionStore(sessionIdRef) {
     goNext,
     selectChoice,
     updateSubjectiveAnswer,
+    runSubjectiveOcr,
+    confirmOcrReplacement,
+    dismissSubjectiveOcrPreview,
     toggleMark,
     flushPendingSaves,
     submit,

@@ -85,6 +85,12 @@ export const subjectiveQuestionType = {
   },
   buildReviewModel(item = {}) {
     const subjectiveAnswer = String(item?.subjectiveAnswer || '').trim()
+    const subjectiveAnswerAttachment = item?.subjectiveAnswerAttachment?.url
+      ? {
+          url: String(item.subjectiveAnswerAttachment.url || ''),
+          filename: String(item.subjectiveAnswerAttachment.filename || '')
+        }
+      : null
     const referenceAnswer = String(item?.referenceAnswer || '').trim()
     const gradingStatus = normalizeGradingStatus(item)
     const scoreAwarded = Number(item?.scoreAwarded ?? 0)
@@ -122,6 +128,15 @@ export const subjectiveQuestionType = {
           value: subjectiveAnswer,
           emptyText: '这道主观题在考试中还没有填写作答内容。'
         },
+        ...(subjectiveAnswerAttachment
+          ? [{
+              key: 'subjective-answer-attachment',
+              title: '作答图片',
+              kind: 'image',
+              value: subjectiveAnswerAttachment.url,
+              filename: subjectiveAnswerAttachment.filename
+            }]
+          : []),
         ...(referenceAnswer
           ? [{ key: 'reference-answer', title: '参考答案', kind: 'markdown', value: referenceAnswer }]
           : [])

@@ -7,6 +7,7 @@ vi.mock('../services/apiClient', () => ({
 import { requestJson } from '../services/apiClient'
 import { submitAnswerRecord } from './answerRepository'
 import { fetchComments } from './commentsRepository'
+import { uploadExamSubjectiveAnswerOcr } from './examRepository'
 
 describe('repository API contracts', () => {
   beforeEach(() => {
@@ -45,6 +46,33 @@ describe('repository API contracts', () => {
     expect(options.auth).toBe(true)
     expect(options.query).toBeInstanceOf(URLSearchParams)
     expect(options.query.toString()).toBe('questionUid=q-comments')
+  })
+
+  it('uploads exam subjective OCR images with multipart payload', async () => {
+    requestJson.mockResolvedValue({
+      message: 'ok',
+      recognizedText: '识别文本',
+      warnings: ['字迹较浅'],
+      attachment: {
+        url: 'http://test/ocr.png',
+        filename: 'ocr.png',
+        contentType: 'image/png',
+        size: 12,
+        uploadedAt: '2026-04-02T00:00:00Z'
+      }
+    })
+
+    const file = new File(['png'], 'ocr.png', { type: 'image/png' })
+    await uploadExamSubjectiveAnswerOcr(7, 'q-subjective', file)
+
+    expect(requestJson).toHaveBeenCalledWith(
+      '/api/v1/exams/sessions/7/answers/q-subjective/ocr',
+      expect.objectContaining({
+        method: 'POST',
+        auth: true,
+        body: expect.any(FormData)
+      })
+    )
   })
 
 })

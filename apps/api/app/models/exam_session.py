@@ -55,6 +55,7 @@ class ExamSessionAnswer(Base):
     question_uid: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     selected_option: Mapped[str] = mapped_column(String(32), nullable=False, default="")
     subjective_answer: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    subjective_answer_attachment: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     is_marked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     is_correct: Mapped[bool] = mapped_column(Boolean, nullable=True, default=None)

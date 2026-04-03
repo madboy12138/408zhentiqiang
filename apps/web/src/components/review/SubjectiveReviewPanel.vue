@@ -25,6 +25,14 @@ defineProps({
     <template v-if="section.kind === 'markdown'">
       <div class="markdown-content" v-html="renderMarkdown(section.value || '')"></div>
     </template>
+    <template v-else-if="section.kind === 'image'">
+      <div class="subjective-image-wrap">
+        <img :src="section.value" :alt="section.title || '主观题作答图片'" class="subjective-answer-image">
+        <a :href="section.value" target="_blank" rel="noreferrer" class="subjective-image-link">
+          {{ section.filename || '查看原图' }}
+        </a>
+      </div>
+    </template>
     <template v-else>
       <p v-if="section.value" class="subjective-answer-text">{{ section.value }}</p>
       <p v-else class="subjective-empty-tip">{{ section.emptyText || '暂时还没有内容。' }}</p>
@@ -59,6 +67,27 @@ defineProps({
 
 .subjective-empty-tip {
   color: #64748b;
+}
+
+.subjective-image-wrap {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.subjective-answer-image {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 16px;
+  border: 1px solid #dbe3ee;
+  background: #f8fafc;
+}
+
+.subjective-image-link {
+  color: #2563eb;
+  font-size: 0.84rem;
+  text-decoration: none;
 }
 
 .markdown-content :deep(p) {

@@ -45,10 +45,11 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: '.\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000',
+      command: '.\\.venv\\Scripts\\python.exe scripts\\start_admin_e2e_backend.py --host 127.0.0.1 --port 8000',
       url: 'http://127.0.0.1:8000/api/v1/health',
       cwd: path.resolve(__dirname, '../api'),
-      reuseExistingServer: true,
+      // Always start the isolated E2E backend instead of accidentally reusing a real dev server.
+      reuseExistingServer: false,
       timeout: 120_000
     },
     {

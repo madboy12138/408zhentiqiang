@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizeExamReviewPayload, normalizeExamSession, normalizeExamYearlyStats } from './examNormalizer'
+import { normalizeExamAnswer, normalizeExamReviewPayload, normalizeExamSession, normalizeExamYearlyStats } from './examNormalizer'
 import { normalizeOverviewStats } from './overviewStatsNormalizer'
 import { normalizeQuestion } from './questionNormalizer'
 
@@ -131,6 +131,27 @@ describe('normalizeExamReviewPayload', () => {
     })
 
     expect(result.summary.totalReviewItems).toBe(0)
+  })
+
+  it('reads subjective answer attachments from camelCase payloads', () => {
+    const answer = normalizeExamAnswer({
+      questionUid: 'q-subjective',
+      subjectiveAnswerAttachment: {
+        url: 'http://test/image.png',
+        filename: 'image.png',
+        contentType: 'image/png',
+        size: 1024,
+        uploadedAt: '2026-04-02T00:00:00Z'
+      }
+    })
+
+    expect(answer.subjectiveAnswerAttachment).toEqual({
+      url: 'http://test/image.png',
+      filename: 'image.png',
+      contentType: 'image/png',
+      size: 1024,
+      uploadedAt: '2026-04-02T00:00:00Z'
+    })
   })
 })
 

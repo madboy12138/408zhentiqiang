@@ -1,5 +1,17 @@
 import { normalizeQuestion } from './questionNormalizer'
 
+function normalizeSubjectiveAnswerAttachment(attachment) {
+  const url = String(attachment?.url ?? '')
+  if (!url) return null
+  return {
+    url,
+    filename: String(attachment?.filename ?? ''),
+    contentType: String(attachment?.contentType ?? ''),
+    size: Number(attachment?.size ?? 0),
+    uploadedAt: String(attachment?.uploadedAt ?? '')
+  }
+}
+
 export function normalizeExamSession(session) {
   if (!session) return null
   return {
@@ -41,6 +53,7 @@ export function normalizeExamAnswer(answer) {
     questionUid: String(answer?.questionUid ?? ''),
     selectedOption: String(answer?.selectedOption ?? ''),
     subjectiveAnswer: String(answer?.subjectiveAnswer ?? ''),
+    subjectiveAnswerAttachment: normalizeSubjectiveAnswerAttachment(answer?.subjectiveAnswerAttachment),
     isMarked: Boolean(answer?.isMarked),
     savedAt: String(answer?.savedAt ?? ''),
     isCorrect: typeof answer?.isCorrect === 'boolean'
@@ -87,6 +100,7 @@ function normalizeExamReviewItem(item, fallbackType = 'choice') {
     questionId: Number(item?.questionId ?? normalizedQuestion.id ?? 0),
     selectedOption: String(item?.selectedOption ?? ''),
     subjectiveAnswer: String(item?.subjectiveAnswer ?? ''),
+    subjectiveAnswerAttachment: normalizeSubjectiveAnswerAttachment(item?.subjectiveAnswerAttachment),
     referenceAnswer: String(item?.referenceAnswer ?? ''),
     correctAnswer: String(item?.correctAnswer ?? normalizedQuestion.answer ?? ''),
     scoreAwarded: Number(item?.scoreAwarded ?? 0),
