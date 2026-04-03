@@ -1,0 +1,113 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, nextTick } from 'vue'
+
+import AuthoringPreviewPanel from '../../../src/admin/components/authoring/AuthoringPreviewPanel.vue'
+
+function createPreviewQuestion(overrides = {}) {
+  return {
+    title: '复杂度判断',
+    year: 2026,
+    questionId: 43,
+    subject: 'ds',
+    type: 'choice',
+    pointIds: ['DS-1-1'],
+    stem: '请判断时间复杂度。',
+    analysis: '先找主导操作。',
+    options: [
+      { key: 'A', text: 'O(1)' },
+      { key: 'B', text: 'O(n)' }
+    ],
+    answer: 'A',
+    subQuestions: [],
+    gradingRubric: {},
+    gradingRubricDraft: {},
+    ...overrides
+  }
+}
+
+function mountPreviewPanel(props = {}) {
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+
+  const app = createApp(AuthoringPreviewPanel, {
+    previewQuestion: null,
+    markdownOutput: '',
+    previewDirty: false,
+    copySuccess: '',
+    readinessSummary: {
+      completedCount: 0,
+      totalCount: 5,
+      summaryText: '待补充：基本信息、知识点，等 3 项待补充',
+      isComplete: false
+    },
+    copyMarkdown: vi.fn(),
+    subjectLabel: (subject) => subject,
+    questionTypeLabel: (type) => type,
+    renderMarkdown: (source) => `<p>${source}</p>`,
+    ...props
+  })
+
+  app.mount(container)
+
+  return {
+    app,
+    container,
+    unmount() {
+      app.unmount()
+      container.remove()
+    }
+  }
+}
+
+describe('AuthoringPreviewPanel', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('renders a compact readiness summary', () => {
+    const view = mountPreviewPanel({
+      readinessSummary: {
+        completedCount: 2,
+        totalCount: 5,
+        summaryText: '待补充：题干、解析，等 1 项待补充',
+        isComplete: false
+      }
+    })
+
+    expect(view.container.querySelector('.preview-summary')?.textContent).toContain('2/5')
+    expect(view.container.querySelector('.preview-summary')?.textContent).toContain('待补充：题干、解析，等 1 项待补充')
+
+    view.unmount()
+  })
+
+  it('keeps feedback visible and switches between preview and export tabs', async () => {
+    const copyMarkdown = vi.fn()
+    const view = mountPreviewPanel({
+      previewQuestion: createPreviewQuestion(),
+      markdownOutput: '# markdown export',
+      previewDirty: true,
+      copySuccess: '导出内容已复制到剪贴板',
+      readinessSummary: {
+        completedCount: 5,
+        totalCount: 5,
+        summaryText: '已满足发布前检查',
+        isComplete: true
+      },
+      copyMarkdown
+    })
+
+    expect(view.container.textContent).toContain('导出内容已复制到剪贴板')
+    expect(view.container.textContent).toContain('内容已更新，右侧预览尚未刷新，请重新生成预览。')
+    expect(view.container.querySelector('.tab-btn.active')?.textContent).toContain('预览')
+    expect(view.container.querySelector('.preview-block h3')?.textContent).toContain('复杂度判断')
+
+    view.container.querySelectorAll('.tab-btn')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+
+    expect(view.container.querySelector('.tab-btn.active')?.textContent).toContain('导出')
+    expect(view.container.querySelector('pre')?.textContent).toContain('# markdown export')
+    expect(view.container.textContent).toContain('复制导出内容')
+
+    view.unmount()
+  })
+})

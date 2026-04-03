@@ -5,7 +5,6 @@
 - `/admin/login`
 - `/admin/authoring`
 - `/admin/guides`
-- `/admin/questions`
 
 ## 常用命令
 

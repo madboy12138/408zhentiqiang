@@ -13,7 +13,7 @@ const adminUser = adminAuth.adminUser
 const booting = adminAuth.booting
 
 function switchView(mode) {
-  const targetPath = mode === 'guides' ? '/guides' : mode === 'questions' ? '/questions' : '/authoring'
+  const targetPath = mode === 'guides' ? '/guides' : '/authoring'
   if (targetPath === route.path) return
   router.push(targetPath)
 }
@@ -42,7 +42,6 @@ onMounted(() => {
       <nav class="workspace-nav">
         <button type="button" :class="{ active: activeMode === 'authoring' }" @click="switchView('authoring')">录题工作台</button>
         <button type="button" :class="{ active: activeMode === 'guides' }" @click="switchView('guides')">讲解工作台</button>
-        <button type="button" :class="{ active: activeMode === 'questions' }" @click="switchView('questions')">题库管理</button>
       </nav>
 
       <div class="toolbar">

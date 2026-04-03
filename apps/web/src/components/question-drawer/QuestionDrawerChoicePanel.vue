@@ -31,10 +31,6 @@ defineProps({
   isCorrect: {
     type: Boolean,
     default: false
-  },
-  correctToastVisible: {
-    type: Boolean,
-    default: false
   }
 })
 
@@ -58,7 +54,6 @@ const emit = defineEmits(['select'])
       :is-correct="isCorrect"
       :selected-option="selectedOption"
       :correct-answer="correctAnswer"
-      :correct-toast-visible="correctToastVisible"
     />
   </div>
 </template>

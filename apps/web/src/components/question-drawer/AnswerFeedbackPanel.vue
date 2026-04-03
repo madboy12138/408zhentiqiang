@@ -1,7 +1,7 @@
 <script setup>
 /**
  * AnswerFeedbackPanel
- * 抽屉答案反馈区，负责正误反馈与轻量提示。
+ * 抽屉答案反馈区，负责正误反馈展示。
  */
 const props = defineProps({
   isSubmitted: {
@@ -19,10 +19,6 @@ const props = defineProps({
   correctAnswer: {
     type: String,
     default: ''
-  },
-  correctToastVisible: {
-    type: Boolean,
-    default: false
   }
 })
 </script>
@@ -33,9 +29,6 @@ const props = defineProps({
     class="feedback"
     :class="isCorrect ? 'feedback-correct' : 'feedback-wrong'"
   >
-    <div v-if="correctToastVisible" class="correct-toast" role="status" aria-live="polite">
-      这道题本次回答正确，可以继续下一题。
-    </div>
     <p class="feedback-title" :class="isCorrect ? 'text-correct' : 'text-wrong'">
       {{ isCorrect ? '✅ 回答正确' : '❌ 回答错误' }}
     </p>
@@ -112,19 +105,4 @@ const props = defineProps({
   font-weight: 700;
   color: var(--learn-text-strong);
 }
-
-.correct-toast {
-  margin-bottom: 0.45rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  border: 1px solid #bbf7d0;
-  background: #ecfdf3;
-  color: #15803d;
-  border-radius: 999px;
-  padding: 0.18rem 0.56rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
-
 </style>

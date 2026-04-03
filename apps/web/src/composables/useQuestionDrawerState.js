@@ -1,16 +1,14 @@
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
 
 // 题目抽屉的本地交互状态集中在这里维护：题签切换、主观题草稿、
-// 解析展开、点赞动画和“本次答对”提示都由这一层统一编排。
+// 解析展开与点赞动画都由这一层统一编排。
 
 export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const starPop = ref(false)
-  const correctToastVisible = ref(false)
   const activeTab = ref('content')
   const subjectiveDraftText = ref('')
   const SUBJECTIVE_MAX_LENGTH = 5000
-  let correctToastTimer = null
 
   const selectedOption = computed(() => String(props.selectedOption || ''))
   const isSubmitted = computed(() => Boolean(props.submitted))
@@ -19,7 +17,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const isCorrect = computed(() => selectedOption.value === correctAnswer.value)
   const explanationToggleText = computed(() => (showExplanation.value ? '收起解析' : '查看解析'))
   const explanationPanelId = computed(() => `question-analysis-${props.question?.questionUid || props.question?.id || 'empty'}`)
-  const isPracticeMode = computed(() => props.mode === 'practice')
   const usesOptionSelection = computed(() => questionUsesOptionSelection(props.question?.type))
   const usesTextSubmission = computed(() => questionUsesTextSubmission(props.question?.type))
   const submitActionText = computed(() => {
@@ -84,12 +81,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     return isSubmitted.value
   })
 
-  function clearCorrectToastTimer() {
-    if (!correctToastTimer) return
-    clearTimeout(correctToastTimer)
-    correctToastTimer = null
-  }
-
   function triggerStarPop() {
     starPop.value = false
     requestAnimationFrame(() => {
@@ -98,11 +89,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
         starPop.value = false
       }, 240)
     })
-  }
-
-  function resetCorrectToast() {
-    correctToastVisible.value = false
-    clearCorrectToastTimer()
   }
 
   function chooseOption(optionKey) {
@@ -116,17 +102,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
       return
     }
     if (submitDisabled.value) return
-
-    // “本次答对”提示只在练习模式且本次答案正确时出现，
-    // 复盘模式或主观题提交通路都不触发这类即时反馈。
-    if (isPracticeMode.value && isCorrect.value) {
-      correctToastVisible.value = true
-      clearCorrectToastTimer()
-      correctToastTimer = setTimeout(() => {
-        correctToastVisible.value = false
-        correctToastTimer = null
-      }, 2200)
-    }
 
     emit('submit-answer', {
       subjectiveAnswer: usesTextSubmission.value ? subjectiveDraftText.value.trim() : ''
@@ -173,10 +148,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     }
   }
 
-  onBeforeUnmount(() => {
-    clearCorrectToastTimer()
-  })
-
   watch(
     () => props.isWrongCollected,
     (next, prev) => {
@@ -191,7 +162,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
       if (!props.question) return
       // 切题或模式变化时重置局部 UI，但不主动清空外层保存的作答结果。
       activeTab.value = 'content'
-      resetCorrectToast()
       syncSubjectiveDraftFromProps()
     },
     { immediate: true }
@@ -231,7 +201,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     selectedOption,
     isSubmitted,
     showExplanation,
-    correctToastVisible,
     correctAnswer,
     isCorrect,
     explanationToggleText,

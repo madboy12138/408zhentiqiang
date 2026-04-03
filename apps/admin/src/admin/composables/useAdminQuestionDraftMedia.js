@@ -7,6 +7,7 @@ export function useAdminQuestionDraftMedia({ form, uploadImage, onAuthExpired, c
   const stemImageInputRef = ref(null)
   const stemSelection = ref({ start: 0, end: 0 })
   const analysisSelection = ref({ start: 0, end: 0 })
+  const optionImageTarget = ref(null)
   // 上传按钮共用一套入口，因此需要记住最近一次激活的是题干还是解析输入框。
   const activeBodyField = ref('stem')
 
@@ -112,6 +113,21 @@ export function useAdminQuestionDraftMedia({ form, uploadImage, onAuthExpired, c
 
   function openStemImagePicker() {
     if (uploadingImage.value) return
+    optionImageTarget.value = null
+    stemImageInputRef.value?.click()
+  }
+
+  function openOptionImagePicker(option, textarea) {
+    if (uploadingImage.value) return
+
+    optionImageTarget.value = {
+      option,
+      textarea,
+      selection: {
+        start: Number.isInteger(textarea?.selectionStart) ? textarea.selectionStart : String(option?.text || '').length,
+        end: Number.isInteger(textarea?.selectionEnd) ? textarea.selectionEnd : String(option?.text || '').length
+      }
+    }
     stemImageInputRef.value?.click()
   }
 
@@ -141,10 +157,15 @@ export function useAdminQuestionDraftMedia({ form, uploadImage, onAuthExpired, c
     const input = event?.target
     const file = input?.files?.[0]
     if (!file) return
+    const pendingOptionTarget = optionImageTarget.value
 
     await uploadQuestionImageAndInsert({
       file,
       onSuccess(markdown) {
+        if (pendingOptionTarget?.option) {
+          insertMarkdownIntoOption(pendingOptionTarget.option, pendingOptionTarget.selection, markdown, pendingOptionTarget.textarea)
+          return
+        }
         // 工具栏入口跟随最近一次激活的正文区域，避免用户切到解析后仍插回题干。
         if (activeBodyField.value === 'analysis') {
           insertMarkdownIntoAnalysis(analysisSelection.value, markdown, analysisTextareaRef.value)
@@ -153,6 +174,7 @@ export function useAdminQuestionDraftMedia({ form, uploadImage, onAuthExpired, c
         insertMarkdownIntoStem(stemSelection.value, markdown, stemTextareaRef.value)
       }
     })
+    optionImageTarget.value = null
 
     if (input) {
       input.value = ''
@@ -229,6 +251,7 @@ export function useAdminQuestionDraftMedia({ form, uploadImage, onAuthExpired, c
     rememberStemSelection,
     rememberAnalysisSelection,
     openStemImagePicker,
+    openOptionImagePicker,
     handleStemImageSelected,
     handleStemPaste,
     handleAnalysisPaste,

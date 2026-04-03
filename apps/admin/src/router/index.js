@@ -5,7 +5,6 @@ const AdminShellLayout = () => import('../layouts/AdminShellLayout.vue')
 const AdminLoginView = () => import('../views/AdminLoginView.vue')
 const AdminAuthoringView = () => import('../admin/AdminAuthoringApp.vue')
 const AdminGuidesView = () => import('../admin/AdminGuideAuthoringApp.vue')
-const AdminQuestionsView = () => import('../admin/AdminQuestionManager.vue')
 
 const routes = [
   {
@@ -36,11 +35,6 @@ const routes = [
         path: 'guides',
         name: 'admin-guides',
         component: AdminGuidesView
-      },
-      {
-        path: 'questions',
-        name: 'admin-questions',
-        component: AdminQuestionsView
       }
     ]
   }

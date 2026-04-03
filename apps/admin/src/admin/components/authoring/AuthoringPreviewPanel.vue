@@ -1,6 +1,6 @@
 <script setup>
-// 预览面板负责展示草稿会生成的最终结果，包括渲染效果、导出 Markdown
-// 和源文件/数据库同步状态，不承担编辑行为。
+import { ref, watch } from 'vue'
+
 const props = defineProps({
   previewQuestion: {
     type: Object,
@@ -10,18 +10,6 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  targetPath: {
-    type: String,
-    default: ''
-  },
-  savedPath: {
-    type: String,
-    default: ''
-  },
-  sourceSummary: {
-    type: Object,
-    default: null
-  },
   previewDirty: {
     type: Boolean,
     default: false
@@ -30,9 +18,14 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  operationFacts: {
-    type: Array,
-    required: true
+  readinessSummary: {
+    type: Object,
+    default: () => ({
+      completedCount: 0,
+      totalCount: 0,
+      summaryText: '待补充：基本信息',
+      isComplete: false
+    })
   },
   copyMarkdown: {
     type: Function,
@@ -49,146 +42,171 @@ const props = defineProps({
   renderMarkdown: {
     type: Function,
     required: true
-  },
-  syncStatusTone: {
-    type: Function,
-    required: true
-  },
-  formatSyncStatus: {
-    type: Function,
-    required: true
   }
 })
+
+const activeView = ref('preview')
+
+watch(
+  () => props.markdownOutput,
+  (nextMarkdown) => {
+    if (!nextMarkdown && activeView.value === 'export') {
+      activeView.value = 'preview'
+    }
+  }
+)
 </script>
 
 <template>
-  <section class="panel card preview-card">
-    <div class="row between">
+  <section class="panel preview-card">
+    <div class="preview-head">
       <div>
         <p class="kicker">Preview</p>
         <h2>预览与导出</h2>
-        <p class="muted small">查看展示效果、保存位置和导出内容。</p>
       </div>
-      <button type="button" class="ghost-btn" :disabled="!props.markdownOutput" @click="props.copyMarkdown">复制导出内容</button>
+    </div>
+
+    <div class="preview-summary" :class="{ complete: props.readinessSummary.isComplete }">
+      <span class="summary-pill">
+        {{ props.readinessSummary.completedCount }}/{{ props.readinessSummary.totalCount }}
+      </span>
+      <p class="summary-text">{{ props.readinessSummary.summaryText }}</p>
+    </div>
+
+    <div class="preview-toolbar">
+      <div class="tab-list" role="tablist" aria-label="预览与导出切换">
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          :class="{ active: activeView === 'preview' }"
+          :aria-selected="activeView === 'preview'"
+          @click="activeView = 'preview'"
+        >
+          预览
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          :class="{ active: activeView === 'export' }"
+          :aria-selected="activeView === 'export'"
+          :disabled="!props.markdownOutput"
+          @click="activeView = 'export'"
+        >
+          导出
+        </button>
+      </div>
+      <button
+        v-if="activeView === 'export'"
+        type="button"
+        class="ghost-btn"
+        :disabled="!props.markdownOutput"
+        @click="props.copyMarkdown"
+      >
+        复制导出内容
+      </button>
     </div>
 
     <p v-if="props.copySuccess" class="feedback info">{{ props.copySuccess }}</p>
     <p v-if="props.previewDirty" class="feedback warn">内容已更新，右侧预览尚未刷新，请重新生成预览。</p>
 
-    <div class="preview-facts">
-      <article v-for="fact in props.operationFacts" :key="fact.label" class="fact" :class="fact.tone">
-        <span>{{ fact.label }}</span><strong>{{ fact.value }}</strong>
-      </article>
-    </div>
-
-    <div class="meta">
-      <div><span>保存位置</span><strong>{{ props.targetPath || '未生成' }}</strong></div>
-      <div v-if="props.savedPath"><span>最近保存</span><strong>{{ props.savedPath }}</strong></div>
-      <div v-if="props.previewQuestion">
-        <span>题目编号</span>
-        <strong>{{ props.previewQuestion.year }} / {{ props.previewQuestion.questionId }} / {{ props.subjectLabel(props.previewQuestion.subject) }}</strong>
-      </div>
-    </div>
-
-    <div v-if="props.sourceSummary" class="status-row">
-      <span class="status-chip" :class="props.sourceSummary.hasMarkdown ? 'success' : 'neutral'">
-        {{ props.sourceSummary.hasMarkdown ? '已找到源文件' : '暂无源文件' }}
-      </span>
-      <span class="status-chip" :class="props.sourceSummary.hasDatabase ? 'success' : 'neutral'">
-        {{ props.sourceSummary.hasDatabase ? '已发布' : '暂未发布' }}
-      </span>
-      <span class="status-chip" :class="props.syncStatusTone(props.sourceSummary.syncStatus)">
-        {{ props.formatSyncStatus(props.sourceSummary.syncStatus) }}
-      </span>
-    </div>
-
-    <template v-if="props.previewQuestion">
-      <div class="panel preview-block">
-        <div class="row between">
-          <div>
-            <h3>{{ props.previewQuestion.title }}</h3>
-            <p class="muted small">知识点：{{ props.previewQuestion.pointIds.join(' / ') }}</p>
+    <div class="preview-stage">
+      <template v-if="props.previewQuestion">
+        <div v-if="activeView === 'preview'" class="preview-scroll" role="tabpanel">
+          <div class="panel preview-block">
+            <div class="preview-block-head">
+              <div>
+                <h3>{{ props.previewQuestion.title }}</h3>
+                <p class="muted small">
+                  {{ props.previewQuestion.year }} / {{ props.previewQuestion.questionId }} / {{ props.subjectLabel(props.previewQuestion.subject) }}
+                </p>
+                <p class="muted small">知识点：{{ props.previewQuestion.pointIds.join(' / ') }}</p>
+              </div>
+              <span class="type-badge">{{ props.questionTypeLabel(props.previewQuestion.type) }}</span>
+            </div>
+            <section class="preview-section">
+              <h4>题干</h4>
+              <div class="markdown-content" v-html="props.renderMarkdown(props.previewQuestion.stem)"></div>
+            </section>
+            <section v-if="props.previewQuestion.type === 'choice'" class="preview-section">
+              <h4>选项</h4>
+              <div class="render-option-list">
+                <article v-for="option in props.previewQuestion.options" :key="option.key" class="render-option">
+                  <span class="option-key">{{ option.key }}</span>
+                  <div class="markdown-content" v-html="props.renderMarkdown(option.text)"></div>
+                </article>
+              </div>
+              <p class="muted small">答案：{{ props.previewQuestion.answer }}</p>
+            </section>
+            <section v-else-if="props.previewQuestion.subQuestions.length" class="preview-section">
+              <h4>小问列表</h4>
+              <ul class="sub-list"><li v-for="item in props.previewQuestion.subQuestions" :key="item.id">{{ item.stem }}</li></ul>
+            </section>
+            <section
+              v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubric?.subQuestions?.length"
+              class="preview-section"
+            >
+              <h4>正式评分依据摘要</h4>
+              <p class="muted small">
+                总分 {{ props.previewQuestion.gradingRubric.totalScore }} ·
+                {{ props.previewQuestion.gradingRubric.subQuestions.length }} 个评分小问
+              </p>
+              <ul class="sub-list">
+                <li v-for="item in props.previewQuestion.gradingRubric.subQuestions" :key="`${item.label}-${item.prompt}`">
+                  {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+                </li>
+              </ul>
+            </section>
+            <section
+              v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubricDraft?.subQuestions?.length"
+              class="preview-section"
+            >
+              <h4>评分依据草稿摘要</h4>
+              <p class="muted small">
+                总分 {{ props.previewQuestion.gradingRubricDraft.totalScore }} ·
+                {{ props.previewQuestion.gradingRubricDraft.subQuestions.length }} 个评分小项
+              </p>
+              <ul class="sub-list">
+                <li v-for="item in props.previewQuestion.gradingRubricDraft.subQuestions" :key="`${item.label}-${item.prompt}-draft`">
+                  {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+                </li>
+              </ul>
+            </section>
+            <section class="preview-section">
+              <h4>解析</h4>
+              <div class="markdown-content" v-html="props.renderMarkdown(props.previewQuestion.analysis)"></div>
+            </section>
           </div>
-          <span class="type-badge">{{ props.questionTypeLabel(props.previewQuestion.type) }}</span>
         </div>
-        <section class="preview-section">
-          <h4>题干</h4>
-          <div class="markdown-content" v-html="props.renderMarkdown(props.previewQuestion.stem)"></div>
-        </section>
-        <section v-if="props.previewQuestion.type === 'choice'" class="preview-section">
-          <h4>选项</h4>
-          <div class="render-option-list">
-            <article v-for="option in props.previewQuestion.options" :key="option.key" class="render-option">
-              <span class="option-key">{{ option.key }}</span>
-              <div class="markdown-content" v-html="props.renderMarkdown(option.text)"></div>
-            </article>
+
+        <div v-else class="preview-scroll" role="tabpanel">
+          <div class="panel preview-block export-block">
+            <div class="preview-block-head">
+              <h3>导出内容</h3>
+              <span class="muted small">默认折叠为二级视图，减少录入期的视觉噪音</span>
+            </div>
+            <pre>{{ props.markdownOutput }}</pre>
           </div>
-          <p class="muted small">答案：{{ props.previewQuestion.answer }}</p>
-        </section>
-        <section v-else-if="props.previewQuestion.subQuestions.length" class="preview-section">
-          <h4>小问列表</h4>
-          <ul class="sub-list"><li v-for="item in props.previewQuestion.subQuestions" :key="item.id">{{ item.stem }}</li></ul>
-        </section>
-        <section
-          v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubric?.subQuestions?.length"
-          class="preview-section"
-        >
-          <h4>正式评分依据摘要</h4>
-          <p class="muted small">
-            总分 {{ props.previewQuestion.gradingRubric.totalScore }} ·
-            {{ props.previewQuestion.gradingRubric.subQuestions.length }} 个评分小问
-          </p>
-          <ul class="sub-list">
-            <li v-for="item in props.previewQuestion.gradingRubric.subQuestions" :key="`${item.label}-${item.prompt}`">
-              {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
-            </li>
-          </ul>
-        </section>
-        <section
-          v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubricDraft?.subQuestions?.length"
-          class="preview-section"
-        >
-          <h4>评分依据草稿摘要</h4>
-          <p class="muted small">
-            总分 {{ props.previewQuestion.gradingRubricDraft.totalScore }} ·
-            {{ props.previewQuestion.gradingRubricDraft.subQuestions.length }} 个评分小项
-          </p>
-          <ul class="sub-list">
-            <li v-for="item in props.previewQuestion.gradingRubricDraft.subQuestions" :key="`${item.label}-${item.prompt}-draft`">
-              {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
-            </li>
-          </ul>
-        </section>
-        <section class="preview-section">
-          <h4>解析</h4>
-          <div class="markdown-content" v-html="props.renderMarkdown(props.previewQuestion.analysis)"></div>
-        </section>
-      </div>
-
-      <div class="panel preview-block">
-        <div class="row between">
-          <h3>导出内容</h3>
-          <span class="muted small">可直接保存到题库目录或用于发布</span>
         </div>
-        <pre>{{ props.markdownOutput }}</pre>
-      </div>
-    </template>
+      </template>
 
-    <div v-else class="empty">填写左侧内容后，点击“生成预览”查看效果。</div>
+      <div v-else class="empty">填写左侧内容后，点击“生成预览”查看最终效果。</div>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.panel,.card{padding:22px}.row,.between{display:flex;gap:12px}.between{justify-content:space-between;align-items:flex-start}.row{align-items:center}
+.panel{padding:20px;border:1px solid rgba(148,163,184,.18);border-radius:24px;background:rgba(255,255,255,.9)}
 .kicker{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb}
-.muted,.small,.fact span,.meta span{color:#64748b}.small{font-size:13px}
+.preview-card{display:flex;flex-direction:column;min-height:0;height:100%;padding:18px}.preview-head h2{margin:0;font-size:28px;line-height:1.1}.muted,.small{color:#64748b}.small{font-size:13px}
 .ghost-btn{cursor:pointer;border:1px solid #dbe3ee;border-radius:999px;background:#fff;color:#334155;padding:10px 16px;font-size:13px;font-weight:800;transition:all .18s ease}.ghost-btn:hover{transform:translateY(-1px)}.ghost-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
-.feedback{margin:14px 0 0;border-radius:14px;padding:12px 14px;font-size:13px}.feedback.info{background:#eff6ff;color:#1d4ed8}.feedback.warn{background:#fffbeb;color:#b45309}
-.preview-facts{display:grid;gap:12px;margin-top:14px}.fact,.preview-block,.meta,.render-option{border:1px solid #e5edf7;border-radius:18px;background:#fcfdff}.fact,.preview-block{padding:16px}.fact span,.meta span{font-size:12px;font-weight:700}.fact strong,.meta strong{display:block;margin-top:6px;color:#0f172a;line-height:1.6}
-.fact.success,.status-chip.success{background:#dcfce7;border-color:#bbf7d0;color:#166534}.fact.warn,.status-chip.warn{background:#ffedd5;border-color:#fdba74;color:#c2410c}.fact.info,.status-chip.info{background:#dbeafe;border-color:#bfdbfe;color:#1d4ed8}.fact.neutral,.status-chip.neutral{background:#f1f5f9;color:#475569}
-.meta{display:grid;gap:12px;margin-top:16px;padding:16px}.status-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.status-chip{display:inline-flex;align-items:center;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:800}
-.preview-block{margin-top:18px}.type-badge{border-radius:999px;padding:6px 10px;background:#e2e8f0;color:#334155;font-size:12px;font-weight:800}.preview-section+.preview-section{margin-top:18px}.render-option-list{display:grid;gap:10px}.render-option{display:flex;gap:10px;padding:12px;background:#fff}.option-key{width:28px;height:28px;flex-shrink:0;border-radius:999px;background:#dbeafe;color:#1d4ed8;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}.sub-list{margin:0;padding-left:18px;color:#334155;line-height:1.7}
+.preview-summary{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:16px;background:#f8fafc;border:1px solid rgba(219,227,238,.95)}.preview-summary.complete{background:#effcf3;border-color:#bbf7d0}.summary-pill{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:7px 12px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:800}.preview-summary.complete .summary-pill{background:#dcfce7;color:#166534}.summary-text{margin:0;font-size:13px;line-height:1.5;color:#475569}
+.preview-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:12px}.tab-list{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid #dbe3ee;border-radius:999px;background:#f8fafc}.tab-btn{border:none;background:transparent;color:#64748b;padding:8px 13px;border-radius:999px;font-size:13px;font-weight:800;cursor:pointer;transition:all .18s ease}.tab-btn.active{background:#eff6ff;color:#1d4ed8;box-shadow:0 10px 18px rgba(37,99,235,.12)}.tab-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.feedback{margin:10px 0 0;border-radius:14px;padding:10px 12px;font-size:13px}.feedback.info{background:#eff6ff;color:#1d4ed8}.feedback.warn{background:#fffbeb;color:#b45309}
+.preview-head,.preview-block-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.preview-stage{margin-top:12px;min-height:0;display:grid;flex:1 1 auto}.preview-scroll{min-height:0;overflow-y:auto;padding-right:6px;padding-bottom:96px;display:grid;gap:14px;scrollbar-gutter:stable}.preview-block,.render-option{border:1px solid #e5edf7;border-radius:18px;background:#fcfdff}.preview-block{padding:16px}.preview-block h3{margin:0}.type-badge{border-radius:999px;padding:6px 10px;background:#e2e8f0;color:#334155;font-size:12px;font-weight:800}.preview-section+.preview-section{margin-top:18px}.render-option-list{display:grid;gap:10px}.render-option{display:flex;gap:10px;padding:12px;background:#fff}.option-key{width:28px;height:28px;flex-shrink:0;border-radius:999px;background:#dbeafe;color:#1d4ed8;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}.sub-list{margin:0;padding-left:18px;color:#334155;line-height:1.7}
 .markdown-content :deep(pre){margin:.45rem 0;padding:.7rem .8rem;border-radius:12px;background:#0f172a;overflow-x:auto}.markdown-content :deep(pre code){color:#e2e8f0}.markdown-content :deep(code:not(pre code)){background:#e2e8f0;border-radius:6px;padding:.08rem .32rem}.markdown-content :deep(img){max-width:100%;border-radius:12px}
-.preview-block pre{margin:12px 0 0;max-height:420px;overflow:auto;border-radius:16px;background:#0f172a;color:#e2e8f0;padding:18px;white-space:pre-wrap;word-break:break-word}.empty{min-height:320px;display:grid;place-items:center;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:20px;background:#f8fafc;margin-top:18px}
-@media (max-width:860px){.row,.between{flex-direction:column;align-items:flex-start}.preview-facts{grid-template-columns:1fr}}
+.preview-block pre{margin:12px 0 0;overflow:auto;border-radius:16px;background:#0f172a;color:#e2e8f0;padding:18px;white-space:pre-wrap;word-break:break-word}.empty{min-height:220px;display:grid;place-items:center;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:20px;background:#f8fafc}
+.preview-scroll::-webkit-scrollbar{width:10px}.preview-scroll::-webkit-scrollbar-track{background:transparent}.preview-scroll::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:999px;background:rgba(148,163,184,.38);background-clip:padding-box}
+@media (max-width:860px){.preview-head,.preview-block-head,.preview-toolbar,.preview-summary{flex-direction:column;align-items:flex-start}.preview-card{padding:16px}.preview-head h2{font-size:24px}.preview-scroll{padding-right:0;padding-bottom:32px}}
 </style>

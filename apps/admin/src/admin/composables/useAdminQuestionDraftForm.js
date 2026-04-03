@@ -1,5 +1,5 @@
 import { computed, reactive, ref } from 'vue'
-import { getOrderedPointEntriesBySubject } from '../../data/questionBank/syllabus'
+import { getOrderedPointEntriesBySubject, getSyllabusPointName } from '../../data/questionBank/syllabus'
 import {
   createEmptyGradingRubric,
   createEmptyGradingRubricDraft,
@@ -46,6 +46,7 @@ export function subQuestionItemsToText(rawValue) {
 export function createDefaultDraftForm({ includeOverwrite = false, initialYear } = {}) {
   // 草稿结构同时服务“新建题目”和“继续编辑”，因此默认字段保持最小但稳定。
   const base = {
+    questionUid: '',
     year: Number(initialYear) || getDefaultYear(),
     questionId: 1,
     type: 'choice',
@@ -81,6 +82,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   const form = reactive(createDefaultDraftForm({ includeOverwrite, initialYear }))
   const options = reactive(createDefaultOptions())
   const subQuestionText = ref('')
+  const pointSearchQuery = ref('')
 
   // 知识点输入允许中英文逗号、分号和空白混输，统一在这里归一成后端需要的数组。
   const pointIds = computed(() =>
@@ -91,6 +93,36 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   )
 
   const pointSuggestions = computed(() => getOrderedPointEntriesBySubject(subjectNameMap[form.subject] || ''))
+  const selectedPointEntries = computed(() =>
+    pointIds.value.map((pointId) => {
+      const matchedPoint = pointSuggestions.value.find((item) => item.id === pointId)
+      if (matchedPoint) return matchedPoint
+
+      return {
+        id: pointId,
+        name: getSyllabusPointName(pointId),
+        displayLabel: getSyllabusPointName(pointId)
+      }
+    })
+  )
+  const filteredPointSuggestions = computed(() => {
+    const query = String(pointSearchQuery.value || '')
+      .trim()
+      .toLowerCase()
+
+    if (!query) {
+      return pointSuggestions.value.slice(0, 8)
+    }
+
+    return pointSuggestions.value
+      .filter((point) => {
+        const haystack = [point.id, point.name, point.displayLabel, point.chapterName]
+          .join(' ')
+          .toLowerCase()
+        return haystack.includes(query)
+      })
+      .slice(0, 12)
+  })
 
   // 主观题子问仍以多行文本编辑，只有在预览和提交前才转换成结构化列表。
   const subQuestions = computed(() =>
@@ -134,6 +166,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   function buildPayload() {
     // 所有提交都统一从这里组装请求体，避免视图层散落题型分支判断。
     const payload = {
+      questionUid: String(form.questionUid || '').trim(),
       year: Number(form.year),
       questionId: Number(form.questionId),
       type: form.type,
@@ -160,6 +193,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
     // 回填入口统一处理“读取已有题目”和“发布后重新编辑”，保证草稿形态一致。
     form.year = Number(question.year)
     form.questionId = Number(question.questionId)
+    form.questionUid = String(question.questionUid || '')
     form.type = question.type
     form.subject = question.subject
     form.title = question.title || ''
@@ -197,6 +231,9 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
     subQuestionText,
     pointIds,
     pointSuggestions,
+    selectedPointEntries,
+    pointSearchQuery,
+    filteredPointSuggestions,
     subQuestions,
     choiceOptions,
     availableAnswerKeys,

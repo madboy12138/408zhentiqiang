@@ -2,6 +2,32 @@ import { requestAdminJson } from './adminApiClient'
 
 const ADMIN_AUTHORING_BASE_PATH = '/api/v1/admin/authoring'
 
+export function searchExistingQuestions(
+  { year = '', questionId = '', subject = '', keyword = '', limit = 120 } = {},
+  accessToken = ''
+) {
+  const query = {
+    limit: String(limit)
+  }
+  if (year) query.year = String(year)
+  if (questionId) query.questionId = String(questionId)
+  if (subject) query.subject = String(subject)
+  if (keyword) query.keyword = String(keyword)
+
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/search`, {
+    query,
+    accessToken,
+    defaultErrorMessage: '题目检索失败，请稍后重试'
+  })
+}
+
+export function getExistingQuestionDraft(questionUid, accessToken = '') {
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/${encodeURIComponent(questionUid)}`, {
+    accessToken,
+    defaultErrorMessage: '读取题目失败，请稍后重试'
+  })
+}
+
 export function previewQuestionDraft(payload, accessToken = '') {
   return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/preview`, {
     method: 'POST',
@@ -26,17 +52,6 @@ export function publishQuestionDraft(payload, accessToken = '') {
     data: payload,
     accessToken,
     defaultErrorMessage: '录题请求失败，请稍后重试'
-  })
-}
-
-export function loadExistingQuestionDraft({ year, questionId }, accessToken = '') {
-  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/load`, {
-    query: {
-      year: String(year),
-      questionId: String(questionId)
-    },
-    accessToken,
-    defaultErrorMessage: '读取题目失败，请稍后重试'
   })
 }
 

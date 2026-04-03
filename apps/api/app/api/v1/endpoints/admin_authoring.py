@@ -2,7 +2,7 @@ import re
 import secrets
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.api.deps import get_current_admin_user
 from app.core.config import settings
 from app.db.session import get_db
 from app.services.authoring.question_workflow import (
+    search_existing_questions_payload,
     load_existing_question_draft_payload,
     preview_question_draft_payload,
     publish_question_draft_payload,
@@ -42,6 +43,7 @@ class QuestionSubQuestionInput(BaseModel):
 
 
 class QuestionDraftInput(BaseModel):
+    questionUid: str = Field(default="")
     year: int
     questionId: int
     type: str
@@ -170,14 +172,23 @@ async def upload_question_image(
     }
 
 
-@router.get("/load")
-def load_existing_question_draft(year: int, questionId: int, db: Session = Depends(get_db)) -> dict:
-    try:
-        return load_existing_question_draft_payload(db, year=year, question_id=questionId)
-    except NotFoundError as exc:
-        raise to_http_exception(exc) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+@router.get("/search")
+def search_existing_questions(
+    year: int | None = Query(default=None, ge=2000, le=2100),
+    questionId: int | None = Query(default=None, ge=1),
+    subject: str | None = Query(default=None),
+    keyword: str | None = Query(default=None),
+    limit: int = Query(default=120, ge=1, le=500),
+    db: Session = Depends(get_db),
+) -> dict:
+    return search_existing_questions_payload(
+        db,
+        year=year,
+        question_id=questionId,
+        subject=subject,
+        keyword=keyword,
+        limit=limit,
+    )
 
 
 @router.post("/preview")
@@ -189,9 +200,11 @@ def preview_question_draft(payload: QuestionDraftInput) -> dict:
 
 
 @router.post("/save-markdown")
-def save_question_draft(payload: QuestionDraftInput) -> dict:
+def save_question_draft(payload: QuestionDraftInput, db: Session = Depends(get_db)) -> dict:
     try:
-        return save_question_draft_payload(payload.model_dump(), overwrite=payload.overwrite)
+        return save_question_draft_payload(db, payload.model_dump(), overwrite=payload.overwrite)
+    except NotFoundError as exc:
+        raise to_http_exception(exc) from exc
     except FileExistsError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
@@ -243,3 +256,13 @@ def generate_question_grading_rubric(payload: QuestionRubricGenerationInput) -> 
         "reviewWarnings": review_warnings,
         "debug": debug,
     }
+
+
+@router.get("/{questionUid}")
+def load_existing_question_draft(questionUid: str, db: Session = Depends(get_db)) -> dict:
+    try:
+        return load_existing_question_draft_payload(db, question_uid=questionUid)
+    except NotFoundError as exc:
+        raise to_http_exception(exc) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc

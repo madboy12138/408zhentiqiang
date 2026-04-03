@@ -4,17 +4,17 @@ import {
   MAX_CHOICE_OPTIONS,
   createDefaultDraftForm,
   createDefaultOptions,
-  getDefaultYear,
   optionAlphabet,
   useAdminQuestionDraftForm
 } from '../../admin/composables/useAdminQuestionDraftForm'
 import { useAdminQuestionDraftMedia } from '../../admin/composables/useAdminQuestionDraftMedia'
 import {
-  loadExistingQuestionDraft,
   generateGradingRubricDraft,
+  getExistingQuestionDraft,
   previewQuestionDraft,
   publishQuestionDraft,
   saveQuestionMarkdown,
+  searchExistingQuestions,
   uploadQuestionImage
 } from '../../repositories/adminAuthoringRepository'
 import { useAdminAuthStore } from './useAdminAuthStore'
@@ -29,6 +29,15 @@ import {
 
 let adminAuthoringStore = null
 
+function createEmptyRelationSummary() {
+  return {
+    commentCount: 0,
+    tagCount: 0,
+    wrongBookCount: 0,
+    submissionCount: 0
+  }
+}
+
 export function useAdminAuthoringStore() {
   if (adminAuthoringStore) return adminAuthoringStore
 
@@ -39,6 +48,9 @@ export function useAdminAuthoringStore() {
     subQuestionText,
     pointIds,
     pointSuggestions,
+    selectedPointEntries,
+    pointSearchQuery,
+    filteredPointSuggestions,
     subQuestions,
     choiceOptions,
     availableAnswerKeys,
@@ -52,12 +64,16 @@ export function useAdminAuthoringStore() {
     subjectLabel
   } = useAdminQuestionDraftForm({ includeOverwrite: true })
 
-  const loadForm = ref({
-    year: form.year,
-    questionId: form.questionId
+  const filters = ref({
+    year: '',
+    questionId: '',
+    subject: '',
+    keyword: ''
   })
-  const loadingAction = ref('')
+  const items = ref([])
+  const loadingList = ref(false)
   const loadingExisting = ref(false)
+  const loadingAction = ref('')
   const errorText = ref('')
   const successText = ref('')
   const copySuccess = ref('')
@@ -69,15 +85,13 @@ export function useAdminAuthoringStore() {
 
   const previewQuestion = computed(() => preview.value?.question || null)
   const markdownOutput = computed(() => preview.value?.markdown || '')
-  const targetPath = computed(() => preview.value?.targetPath || '')
-  const savedPath = computed(() => preview.value?.savedPath || '')
-  const sourceSummary = computed(() => preview.value?.sourceSummary || null)
+  const selectedQuestionUid = computed(() => String(form.questionUid || '').trim())
+  const identityLocked = computed(() => Boolean(selectedQuestionUid.value))
   const currentPayloadSignature = computed(() => JSON.stringify(buildPayload()))
   const previewDirty = computed(
     () => Boolean(preview.value) && Boolean(lastPreviewSignature.value) && lastPreviewSignature.value !== currentPayloadSignature.value
   )
   const gradingRubricWarnings = computed(() => (isChoice.value ? [] : collectGradingRubricWarnings(form.gradingRubricDraft)))
-  const previewModeLabel = computed(() => (preview.value ? '完整预览' : '未生成'))
   const readinessChecklist = computed(() => [
     {
       label: '基本信息',
@@ -125,21 +139,41 @@ export function useAdminAuthoringStore() {
       label: '解析',
       ok: Boolean(form.analysis.trim()),
       detail: form.analysis.trim() ? `${form.analysis.trim().length} 字解析` : '可稍后补充解析'
-    }
+        }
   ])
+  const readinessSummary = computed(() => {
+    const checklist = readinessChecklist.value
+    const pendingItems = checklist.filter((item) => !item.ok)
+    const completedCount = checklist.length - pendingItems.length
+    const totalCount = checklist.length
+
+    if (!pendingItems.length) {
+      return {
+        completedCount,
+        totalCount,
+        summaryText: '已满足发布前检查',
+        isComplete: true
+      }
+    }
+
+    const visibleLabels = pendingItems.slice(0, 2).map((item) => item.label)
+    const remainingCount = pendingItems.length - visibleLabels.length
+    const summaryText =
+      remainingCount > 0
+        ? `待补充：${visibleLabels.join('、')}，等 ${remainingCount} 项待补充`
+        : `待补充：${visibleLabels.join('、')}`
+
+    return {
+      completedCount,
+      totalCount,
+      summaryText,
+      isComplete: false
+    }
+  })
   const heroMetrics = computed(() => [
-    { label: '流程', value: '录入 -> 预览 -> 保存 -> 发布' },
+    { label: '流程', value: '检索 -> 录入 -> 预览 -> 保存 -> 发布' },
     { label: '题型', value: isChoice.value ? '选择题' : '主观题' },
-    { label: '完成度', value: `${readinessChecklist.value.filter((item) => item.ok).length}/${readinessChecklist.value.length}` }
-  ])
-  const operationFacts = computed(() => [
-    { label: '预览方式', value: previewModeLabel.value, tone: 'info' },
-    { label: '保存位置', value: targetPath.value || '未生成', tone: targetPath.value ? 'success' : 'neutral' },
-    {
-      label: '发布状态',
-      value: sourceSummary.value ? formatSyncStatus(sourceSummary.value.syncStatus) : preview.value?.publishAction || '未发布',
-      tone: sourceSummary.value ? syncStatusTone(sourceSummary.value.syncStatus) : preview.value?.publishAction ? 'success' : 'neutral'
-    }
+    { label: '完成度', value: `${readinessSummary.value.completedCount}/${readinessSummary.value.totalCount}` }
   ])
 
   function clearFeedback() {
@@ -178,15 +212,41 @@ export function useAdminAuthoringStore() {
     return '待确认'
   }
 
-  function formatLoadedFrom(loadedFrom) {
-    if (loadedFrom === 'markdown') return '源文件'
-    if (loadedFrom === 'database') return '已发布内容'
-    return '当前内容'
+  function matchesFilters(question) {
+    const keyword = String(filters.value.keyword || '').trim().toLowerCase()
+    const normalizedTitle = String(question?.title || '').toLowerCase()
+    const normalizedStem = String(question?.stem || '').toLowerCase()
+    return (
+      (!filters.value.year || Number(question?.year) === Number(filters.value.year)) &&
+      (!filters.value.questionId || Number(question?.questionId) === Number(filters.value.questionId)) &&
+      (!filters.value.subject || String(question?.subject || '') === String(filters.value.subject)) &&
+      (!keyword || normalizedTitle.includes(keyword) || normalizedStem.includes(keyword))
+    )
   }
 
-  function syncLoaderWithCurrentForm() {
-    loadForm.value.year = Number(form.year) || getDefaultYear()
-    loadForm.value.questionId = Number(form.questionId) || 1
+  function buildSearchItemFromResponse(response) {
+    if (!response?.question) return null
+    return {
+      ...response.question,
+      targetPath: response.targetPath || '',
+      sourceSummary: response.sourceSummary || null,
+      relationSummary: response.relationSummary || createEmptyRelationSummary()
+    }
+  }
+
+  function syncResultItem(response) {
+    const nextItem = buildSearchItemFromResponse(response)
+    if (!nextItem) return
+
+    const index = items.value.findIndex((item) => item.questionUid === nextItem.questionUid)
+    if (index >= 0) {
+      items.value.splice(index, 1, nextItem)
+      return
+    }
+
+    if (matchesFilters(nextItem)) {
+      items.value.unshift(nextItem)
+    }
   }
 
   function markPreviewFresh() {
@@ -199,11 +259,11 @@ export function useAdminAuthoringStore() {
     form.gradingRubricDraft = createEmptyGradingRubricDraft()
     replaceOptions(createDefaultOptions(), 4)
     subQuestionText.value = ''
+    pointSearchQuery.value = ''
     preview.value = null
     lastPreviewSignature.value = ''
     gradingRubricDebug.value = null
     gradingRubricReviewWarnings.value = []
-    syncLoaderWithCurrentForm()
     clearFeedback()
   }
 
@@ -245,22 +305,36 @@ export function useAdminAuthoringStore() {
     setMessage
   })
 
-  async function loadExisting() {
+  async function loadQuestionResults() {
+    loadingList.value = true
+    clearFeedback()
+
+    try {
+      const response = await searchExistingQuestions(filters.value, auth.accessToken.value)
+      items.value = Array.isArray(response?.items) ? response.items : []
+    } catch (error) {
+      if (await handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
+      setMessage('error', error?.message || '题目检索失败，请稍后重试')
+    } finally {
+      loadingList.value = false
+    }
+  }
+
+  async function loadExistingByUid(questionUid) {
+    if (!questionUid) return
     clearFeedback()
     loadingExisting.value = true
 
     try {
-      const response = await loadExistingQuestionDraft(
-        { year: Number(loadForm.value.year), questionId: Number(loadForm.value.questionId) },
-        auth.accessToken.value
-      )
+      const response = await getExistingQuestionDraft(questionUid, auth.accessToken.value)
       applyQuestionToForm(response.question)
       preview.value = response
       markPreviewFresh()
       gradingRubricDebug.value = null
       gradingRubricReviewWarnings.value = []
-      syncLoaderWithCurrentForm()
+      pointSearchQuery.value = ''
       setMessage('success', response.message || '题目已载入，可继续编辑。')
+      syncResultItem(response)
     } catch (error) {
       if (await handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
       setMessage('error', error?.message || '读取题目失败，请稍后重试')
@@ -283,9 +357,13 @@ export function useAdminAuthoringStore() {
             : await publishQuestionDraft(payload, auth.accessToken.value)
 
       preview.value = response
+      if (response?.question) {
+        applyQuestionToForm(response.question)
+      }
       markPreviewFresh()
       form.gradingRubric = normalizeGradingRubric(response?.question?.gradingRubric)
       form.gradingRubricDraft = normalizeGradingRubricDraft(response?.question?.gradingRubricDraft)
+      syncResultItem(response)
 
       if (action === 'publish') {
         emitQuestionBankUpdate({
@@ -348,16 +426,16 @@ export function useAdminAuthoringStore() {
     setMessage('success', '评分依据草稿已转为当前正式版，请继续保存或发布题目。')
   }
 
-  syncLoaderWithCurrentForm()
-
   adminAuthoringStore = {
     MAX_CHOICE_OPTIONS,
     form,
-    loadForm: loadForm.value,
+    filters: filters.value,
+    items,
     options,
     subQuestionText,
-    loadingAction,
+    loadingList,
     loadingExisting,
+    loadingAction,
     errorText,
     successText,
     copySuccess,
@@ -367,25 +445,25 @@ export function useAdminAuthoringStore() {
     gradingRubricWarnings,
     previewQuestion,
     previewDirty,
-    readinessChecklist,
+    readinessSummary,
     heroMetrics,
-    operationFacts,
     markdownOutput,
-    targetPath,
-    savedPath,
-    sourceSummary,
     pointIds,
     pointSuggestions,
+    selectedPointEntries,
+    pointSearchQuery,
+    filteredPointSuggestions,
     availableAnswerKeys,
     isChoice,
+    identityLocked,
+    selectedQuestionUid,
     questionTypeLabel,
     subjectLabel,
     syncStatusTone,
     formatSyncStatus,
-    formatLoadedFrom,
     ensureAnswerStillValid,
-    syncLoaderWithCurrentForm,
-    loadExisting,
+    loadQuestionResults,
+    loadExistingByUid,
     runAction,
     generateGradingRubric,
     publishGradingRubricDraft,

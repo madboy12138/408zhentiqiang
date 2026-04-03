@@ -5,26 +5,42 @@ vi.mock('../../../src/repositories/adminApiClient.js', () => ({
 }))
 
 import { requestAdminJson } from '../../../src/repositories/adminApiClient.js'
-import { loadExistingQuestionDraft } from '../../../src/repositories/adminAuthoringRepository.js'
+import { getExistingQuestionDraft, searchExistingQuestions } from '../../../src/repositories/adminAuthoringRepository.js'
 
 describe('adminAuthoringRepository', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('loads authoring drafts with camelCase query parameters', async () => {
-    requestAdminJson.mockResolvedValue({ question: { questionId: 8 } })
+  it('searches existing questions through the authoring search endpoint', async () => {
+    requestAdminJson.mockResolvedValue({ items: [] })
 
-    await loadExistingQuestionDraft({ year: 2025, questionId: 8 }, 'token')
+    await searchExistingQuestions({ year: 2025, questionId: 8, subject: 'ds', keyword: '复杂度' }, 'token')
 
     expect(requestAdminJson).toHaveBeenCalledWith(
-      '/api/v1/admin/authoring/load',
+      '/api/v1/admin/authoring/search',
       expect.objectContaining({
         accessToken: 'token',
         query: {
           year: '2025',
-          questionId: '8'
+          questionId: '8',
+          subject: 'ds',
+          keyword: '复杂度',
+          limit: '120'
         }
+      })
+    )
+  })
+
+  it('loads existing drafts by questionUid', async () => {
+    requestAdminJson.mockResolvedValue({ question: { questionUid: 'q_admin_authoring_1' } })
+
+    await getExistingQuestionDraft('q_admin_authoring_1', 'token')
+
+    expect(requestAdminJson).toHaveBeenCalledWith(
+      '/api/v1/admin/authoring/q_admin_authoring_1',
+      expect.objectContaining({
+        accessToken: 'token'
       })
     )
   })

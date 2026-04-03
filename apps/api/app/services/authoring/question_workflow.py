@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Question
+from app.models import Comment, Question, UserAnswerSubmission, UserQuestionTag, WrongBookItem
 from app.services.question_authoring import (
     DEFAULT_QUESTION_SOURCE_ROOT,
     build_question_markdown,
@@ -16,6 +16,19 @@ from app.services.question_authoring import (
     validate_and_transform_payload,
 )
 from app.services.service_errors import NotFoundError
+
+
+def build_empty_relation_summary() -> dict:
+    return {
+        "commentCount": 0,
+        "tagCount": 0,
+        "wrongBookCount": 0,
+        "submissionCount": 0,
+    }
+
+
+def normalize_question_uid(question_uid: str | None = None) -> str:
+    return str(question_uid or "").strip()
 
 
 def build_question_target_path(row: dict, source_root: Path = DEFAULT_QUESTION_SOURCE_ROOT) -> str:
@@ -31,6 +44,41 @@ def build_question_source_summary(*, has_markdown: bool, has_database: bool, loa
     }
 
 
+def build_relation_counts(db: Session, question_uids: list[str]) -> dict[str, dict]:
+    base = {
+        question_uid: build_empty_relation_summary()
+        for question_uid in [normalize_question_uid(item) for item in question_uids]
+        if question_uid
+    }
+    if not base:
+        return {}
+
+    datasets = [
+        ("commentCount", Comment),
+        ("tagCount", UserQuestionTag),
+        ("wrongBookCount", WrongBookItem),
+        ("submissionCount", UserAnswerSubmission),
+    ]
+
+    for field_name, model in datasets:
+        rows = db.execute(
+            select(model.question_uid, func.count())
+            .where(model.question_uid.in_(list(base.keys())))
+            .group_by(model.question_uid)
+        ).all()
+        for question_uid, count in rows:
+            if question_uid in base:
+                base[question_uid][field_name] = int(count or 0)
+
+    return base
+
+
+def rows_match_for_sync(database_row: dict | None, markdown_row: dict | None) -> bool:
+    if not database_row or not markdown_row:
+        return False
+    return {**database_row, "question_uid": None} == {**markdown_row, "question_uid": None}
+
+
 def serialize_question_workflow_response(row: dict, markdown: str) -> dict:
     return {
         "question": serialize_question_row(row),
@@ -40,43 +88,97 @@ def serialize_question_workflow_response(row: dict, markdown: str) -> dict:
     }
 
 
-def load_existing_question_draft_payload(db: Session, *, year: int, question_id: int) -> dict:
-    file_path = get_question_source_path(year, question_id)
+def get_question_source_snapshot(question: Question) -> tuple[dict, str, dict]:
+    database_row = build_question_row_from_model(question)
+    file_path = get_question_source_path(question.year, question.question_id)
     markdown_row = None
     markdown_text = None
 
     if file_path.exists():
-        markdown_row = validate_and_transform_file(file_path, year)
+        markdown_row = validate_and_transform_file(file_path, question.year)
         markdown_text = file_path.read_text(encoding="utf-8")
 
-    stmt = select(Question).where(Question.year == year, Question.question_id == question_id)
-    database_question = db.scalar(stmt)
-    database_row = build_question_row_from_model(database_question) if database_question else None
-
-    if not markdown_row and not database_row:
-        raise NotFoundError("未找到对应题目，请先录入后再读取。")
-
     if markdown_row and database_row:
-        sync_status = "synced" if markdown_row == database_row else "mismatch"
+        sync_status = "synced" if rows_match_for_sync(database_row, markdown_row) else "mismatch"
     elif markdown_row:
         sync_status = "markdown-only"
     else:
         sync_status = "database-only"
 
-    row = markdown_row or database_row
-    if row is markdown_row and database_row and database_row.get("question_uid"):
-        row = {**row, "question_uid": database_row["question_uid"]}
+    row = database_row
+    if markdown_row:
+        row = {**markdown_row, "question_uid": database_row["question_uid"]}
+
     markdown = markdown_text or build_question_markdown(row)
-    loaded_from = "markdown" if markdown_row else "database"
+    source_summary = build_question_source_summary(
+        has_markdown=bool(markdown_row),
+        has_database=True,
+        loaded_from="markdown" if markdown_row else "database",
+        sync_status=sync_status,
+    )
+    return row, markdown, source_summary
+
+
+def search_existing_questions_payload(
+    db: Session,
+    *,
+    year: int | None = None,
+    question_id: int | None = None,
+    subject: str | None = None,
+    keyword: str | None = None,
+    limit: int = 120,
+) -> dict:
+    stmt = select(Question)
+    if year is not None:
+        stmt = stmt.where(Question.year == year)
+    if question_id is not None:
+        stmt = stmt.where(Question.question_id == question_id)
+    if subject:
+        stmt = stmt.where(Question.subject == subject)
+    if keyword:
+        like_keyword = f"%{keyword.strip()}%"
+        stmt = stmt.where(Question.title.like(like_keyword) | Question.stem.like(like_keyword))
+
+    questions = db.scalars(
+        stmt.order_by(Question.year.desc(), Question.question_id.asc(), Question.id.asc()).limit(limit)
+    ).all()
+    relation_counts = build_relation_counts(db, [question.question_uid for question in questions])
+
+    items = []
+    for question in questions:
+        row, _markdown, source_summary = get_question_source_snapshot(question)
+        items.append(
+            {
+                **serialize_question_row(row),
+                "targetPath": build_question_target_path(row),
+                "sourceSummary": source_summary,
+                "relationSummary": relation_counts.get(question.question_uid, build_empty_relation_summary()),
+            }
+        )
+
+    return {
+        "filters": {"year": year, "questionId": question_id, "subject": subject, "keyword": keyword},
+        "total": len(items),
+        "items": items,
+    }
+
+
+def load_existing_question_draft_payload(db: Session, *, question_uid: str) -> dict:
+    normalized_uid = normalize_question_uid(question_uid)
+    if not normalized_uid:
+        raise ValueError("questionUid 不能为空")
+
+    question = db.scalar(select(Question).where(Question.question_uid == normalized_uid))
+    if not question:
+        raise NotFoundError("题目不存在")
+
+    row, markdown, source_summary = get_question_source_snapshot(question)
+    relation_summary = build_relation_counts(db, [normalized_uid]).get(normalized_uid, build_empty_relation_summary())
 
     return {
         "message": "题目已载入，可继续编辑。",
-        "sourceSummary": build_question_source_summary(
-            has_markdown=bool(markdown_row),
-            has_database=bool(database_row),
-            loaded_from=loaded_from,
-            sync_status=sync_status,
-        ),
+        "sourceSummary": source_summary,
+        "relationSummary": relation_summary,
         **serialize_question_workflow_response(row, markdown),
     }
 
@@ -90,25 +192,64 @@ def preview_question_draft_payload(payload: dict) -> dict:
     }
 
 
-def save_question_draft_payload(payload: dict, *, overwrite: bool) -> dict:
+def save_question_draft_payload(db: Session, payload: dict, *, overwrite: bool) -> dict:
     row = validate_and_transform_payload(payload)
+    normalized_uid = normalize_question_uid(payload.get("questionUid"))
+
+    if normalized_uid:
+        question = db.scalar(select(Question).where(Question.question_uid == normalized_uid))
+        if not question:
+            raise NotFoundError("题目不存在")
+        row["question_uid"] = normalized_uid
+
     file_path, markdown = save_question_markdown(row, overwrite=overwrite)
+    source_summary = build_question_source_summary(
+        has_markdown=True,
+        has_database=bool(normalized_uid),
+        loaded_from="markdown",
+        sync_status="mismatch" if normalized_uid else "markdown-only",
+    )
+    relation_summary = build_relation_counts(db, [normalized_uid]).get(normalized_uid, build_empty_relation_summary())
+
     return {
         "message": "题目源文件已保存到 content/questions 目录。",
         "savedPath": str(file_path.resolve()),
+        "sourceSummary": source_summary,
+        "relationSummary": relation_summary,
         **serialize_question_workflow_response(row, markdown),
     }
 
 
 def publish_question_draft_payload(db: Session, payload: dict, *, overwrite: bool) -> dict:
     row = validate_and_transform_payload(payload)
+    normalized_uid = normalize_question_uid(payload.get("questionUid"))
+    previous_file_path = None
+    if normalized_uid:
+        existing_question = db.scalar(select(Question).where(Question.question_uid == normalized_uid))
+        if not existing_question:
+            raise NotFoundError("题目不存在")
+        previous_file_path = get_question_source_path(existing_question.year, existing_question.question_id)
+
     file_path, markdown = save_question_markdown(row, overwrite=overwrite)
     action, question = upsert_question_row(db, row)
     db.commit()
+    db.refresh(question)
+
+    if previous_file_path and previous_file_path.resolve() != file_path.resolve() and previous_file_path.exists():
+        previous_file_path.unlink()
+
+    relation_summary = build_relation_counts(db, [question.question_uid]).get(question.question_uid, build_empty_relation_summary())
 
     return {
         "message": "题目已保存并发布。",
         "savedPath": str(file_path.resolve()),
         "publishAction": action,
+        "sourceSummary": build_question_source_summary(
+            has_markdown=True,
+            has_database=True,
+            loaded_from="markdown",
+            sync_status="synced",
+        ),
+        "relationSummary": relation_summary,
         **serialize_question_workflow_response(build_question_row_from_model(question), markdown),
     }

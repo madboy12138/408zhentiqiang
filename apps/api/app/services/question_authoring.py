@@ -448,12 +448,16 @@ def validate_and_transform_payload(payload: dict) -> dict:
         "gradingRubric": payload.get("gradingRubric"),
         "gradingRubricDraft": payload.get("gradingRubricDraft"),
     }
-    return build_question_row_from_source(
+    row = build_question_row_from_source(
         data,
         stem=str(payload.get("stem") or ""),
         analysis=str(payload.get("analysis") or ""),
         source_label="录题草稿",
     )
+    question_uid = str(payload.get("questionUid") or payload.get("question_uid") or "").strip()
+    if question_uid:
+        row["question_uid"] = question_uid
+    return row
 
 
 def build_question_markdown(row: dict) -> str:
@@ -571,15 +575,28 @@ def build_question_row_from_model(question: Question) -> dict:
 
 
 def upsert_question_row(db: Session, row: dict) -> tuple[str, Question]:
-    stmt = select(Question).where(
-        Question.year == row["year"],
-        Question.question_id == row["question_id"],
-    )
-    existing = db.scalar(stmt)
-    if existing:
+    question_uid = str(row.get("question_uid") or "").strip()
+
+    if question_uid:
+        existing = db.scalar(select(Question).where(Question.question_uid == question_uid))
+        if not existing:
+            raise ValueError("题目不存在")
+
+        conflicting = db.scalar(
+            select(Question).where(
+                Question.year == row["year"],
+                Question.question_id == row["question_id"],
+                Question.question_uid != question_uid,
+            )
+        )
+        if conflicting:
+            raise ValueError("目标年份和题号已被其他题目占用，请先调整编号。")
+
         existing.type = row["type"]
         existing.subject = row["subject"]
         existing.title = row["title"]
+        existing.year = row["year"]
+        existing.question_id = row["question_id"]
         existing.stem = row["stem"]
         existing.analysis = row["analysis"]
         existing.point_ids = row["point_ids"]
@@ -591,6 +608,14 @@ def upsert_question_row(db: Session, row: dict) -> tuple[str, Question]:
         db.add(existing)
         db.flush()
         return "updated", existing
+
+    stmt = select(Question).where(
+        Question.year == row["year"],
+        Question.question_id == row["question_id"],
+    )
+    existing = db.scalar(stmt)
+    if existing:
+        raise ValueError("该编号已存在已发布题目，请先通过题库检索进入编辑。")
 
     question = Question(question_uid=generate_question_uid(), **row)
     db.add(question)
@@ -610,7 +635,7 @@ def update_question_row(
         raise ValueError("题目不存在")
 
     if existing.year != row["year"] or existing.question_id != row["question_id"]:
-        raise ValueError("题库管理台不支持调整年份或题号，请改回原编号后再保存")
+        raise ValueError("题目编号不匹配，请通过当前题目的唯一标识继续编辑。")
 
     target_path = get_question_source_path(existing.year, existing.question_id, source_root=source_root)
 

@@ -8,12 +8,12 @@ describe('adminGuards', () => {
     const redirect = await import('../../../src/router/adminAuthRedirect.js')
 
     const result = guards.handleAdminAuthGuard({
-      fullPath: '/questions',
+      fullPath: '/guides',
       meta: { requiresAdminAuth: true }
     })
 
     expect(result).toBe('/login')
-    expect(redirect.getPendingAdminAuthRedirect()).toBe('/questions')
+    expect(redirect.getPendingAdminAuthRedirect()).toBe('/guides')
   })
 
   it('allows protected admin routes when a stored admin session exists', async () => {
@@ -25,7 +25,7 @@ describe('adminGuards', () => {
 
     const guards = await import('../../../src/router/adminGuards.js')
     const result = guards.handleAdminAuthGuard({
-      fullPath: '/questions',
+      fullPath: '/authoring',
       meta: { requiresAdminAuth: true }
     })
 
@@ -52,7 +52,6 @@ describe('adminGuards', () => {
     const guards = await import('../../../src/router/adminGuards.js')
 
     expect(guards.resolveAdminNavMode({ name: 'admin-guides' })).toBe('guides')
-    expect(guards.resolveAdminNavMode({ name: 'admin-questions' })).toBe('questions')
     expect(guards.resolveAdminNavMode({ name: 'admin-authoring' })).toBe('authoring')
   })
 })

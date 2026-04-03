@@ -11,7 +11,6 @@ export function resolveAdminEntryPath() {
 
 export function resolveAdminNavMode(route) {
   if (route?.name === 'admin-guides') return 'guides'
-  if (route?.name === 'admin-questions') return 'questions'
   return 'authoring'
 }
 
