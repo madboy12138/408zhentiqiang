@@ -46,7 +46,6 @@ const {
   years: questionBankStore.years,
   selectedQuestionUid,
   selectedQuestionYear,
-  subjectConfig: learningSubjectConfig,
   questionStatus: practiceBridge.questionStatus,
   choiceAnswers: practiceBridge.choiceAnswers,
   submittedMap: practiceBridge.submittedMap,

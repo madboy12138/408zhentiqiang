@@ -43,38 +43,6 @@ async function getChoiceFixture(request) {
   throw new Error('未找到可用的选择题测试数据')
 }
 
-async function getChoiceFixtures(request, count = 2) {
-  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
-  const years = Array.isArray(yearsPayload?.years) ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0) : []
-  expect(years.length).toBeGreaterThan(0)
-
-  const fixtures = []
-  const seenQuestionUids = new Set()
-
-  for (const year of years) {
-    const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
-    const items = Array.isArray(listPayload?.items) ? listPayload.items : []
-    const choiceItems = items.filter((item) => item?.type === 'choice' && Array.isArray(item?.options) && item.options.length >= 2)
-
-    for (const targetQuestion of choiceItems) {
-      const questionUid = String(targetQuestion?.questionUid || '').trim()
-      if (!questionUid || seenQuestionUids.has(questionUid)) continue
-
-      seenQuestionUids.add(questionUid)
-      fixtures.push({
-        year,
-        question: targetQuestion
-      })
-
-      if (fixtures.length >= count) {
-        return fixtures
-      }
-    }
-  }
-
-  throw new Error(`未找到足够的选择题测试数据，期望 ${count} 道`)
-}
-
 async function ensurePracticeMatrix(page, subject) {
   const subjectLabel = SUBJECT_LABEL_MAP[subject]
   if (subjectLabel) {

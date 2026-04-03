@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { questionUsesOptionSelection } from '../question-types/registry'
-import { buildQuestionNavEntry, getQuestionKey } from '../utils/questionIdentity'
+import { getQuestionKey } from '../utils/questionIdentity'
 
 // 题板页面的纯派生选择器。这里不直接发请求，只负责把题库缓存、
 // 作答状态和错题本元数据组合成视图层可直接消费的结构。
@@ -9,7 +9,6 @@ export function useQuestionBoardSelectors({
   years,
   selectedQuestionUid,
   selectedQuestionYear,
-  subjectConfig,
   questionStatus,
   choiceAnswers,
   submittedMap,
@@ -107,38 +106,16 @@ export function useQuestionBoardSelectors({
     return list.sort(compareWrongBookQuestion)
   })
 
-  const wrongGroupedBySubject = computed(() => {
-    return subjectConfig.map((subject) => {
-      const questions = wrongCollectedQuestions.value
-        .filter((question) => question.subject === subject.key)
-        .sort(compareWrongBookQuestion)
-
-      return {
-        ...subject,
-        count: questions.length,
-        questions
-      }
-    })
-  })
-
   const specialEmptyText = computed(() => {
     if (allQuestionsWithState.value.length === 0) return '当前暂无可用于专项刷题的题目。'
     return '当前筛选条件下暂无题目。'
   })
-
-  const drawerIdList = computed(() =>
-    // 抽屉导航只关心题目身份，不需要整道题的完整结构，
-    // 因此在这里提前压缩为导航 entry。
-    wrongGroupedBySubject.value.flatMap((group) => group.questions.map((question) => buildQuestionNavEntry(question)))
-  )
 
   return {
     allQuestions,
     selectedQuestion,
     allQuestionsWithState,
     wrongCollectedQuestions,
-    wrongGroupedBySubject,
-    specialEmptyText,
-    drawerIdList
+    specialEmptyText
   }
 }

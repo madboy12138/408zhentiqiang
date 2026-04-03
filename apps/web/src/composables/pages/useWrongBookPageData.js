@@ -2,7 +2,6 @@ import { ref, watch } from 'vue'
 import { useAuth } from '../useAuth'
 import { useQuestionBankLoader } from '../useQuestionBankLoader'
 import { useQuestionBoardSelectors } from '../useQuestionBoardSelectors'
-import { learningSubjectConfig } from '../../constants/subjectConfig'
 import { useQuestionBankStore } from '../../stores/useQuestionBankStore'
 import { useAppShellPracticeBridge } from '../../stores/app-shell/useAppShellPracticeBridge'
 import { useAppShellWrongBookBridge } from '../../stores/app-shell/useAppShellWrongBookBridge'
@@ -26,7 +25,6 @@ export function useWrongBookPageData() {
     years: questionBankStore.years,
     selectedQuestionUid,
     selectedQuestionYear,
-    subjectConfig: learningSubjectConfig,
     questionStatus: practiceBridge.questionStatus,
     choiceAnswers: practiceBridge.choiceAnswers,
     submittedMap: practiceBridge.submittedMap,
