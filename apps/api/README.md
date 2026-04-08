@@ -106,12 +106,18 @@ cd apps/api
 .\.venv\Scripts\python.exe -m compileall app
 ```
 
-可选 PostgreSQL smoke test：
+可选 PostgreSQL smoke tests：
 
 ```bash
 # $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang_test"
+.\.venv\Scripts\python.exe -m pytest tests/test_migration_smoke.py -q
 .\.venv\Scripts\python.exe -m pytest tests/test_postgresql_smoke.py -q
 ```
+
+- `tests/test_migration_smoke.py`
+  - 只验证 Alembic 升级和题库导入流程
+- `tests/test_postgresql_smoke.py`
+  - 在迁移和导题后继续做 API 级 smoke 验证
 
 当前分层检查会约束：
 

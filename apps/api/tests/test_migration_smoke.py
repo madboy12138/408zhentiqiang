@@ -1,7 +1,6 @@
 import os
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -9,20 +8,14 @@ from sqlalchemy import create_engine, inspect, text
 
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
+TEST_POSTGRES_URL = os.getenv("TEST_POSTGRES_URL")
 
 
+@unittest.skipUnless(TEST_POSTGRES_URL, "Set TEST_POSTGRES_URL to a disposable PostgreSQL database.")
 class MigrationSmokeTestCase(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temp_dir = tempfile.TemporaryDirectory(prefix="migration-smoke-")
-        self.db_path = Path(self.temp_dir.name) / "migration-smoke.db"
-        self.database_url = f"sqlite:///{self.db_path.as_posix()}"
-
-    def tearDown(self) -> None:
-        self.temp_dir.cleanup()
-
     def _run_backend_command(self, *args: str) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
-        env["DATABASE_URL"] = self.database_url
+        env["DATABASE_URL"] = TEST_POSTGRES_URL
         result = subprocess.run(
             [sys.executable, *args],
             cwd=BACKEND_ROOT,
@@ -39,10 +32,20 @@ class MigrationSmokeTestCase(unittest.TestCase):
             )
         return result
 
+    def _reset_public_schema(self) -> None:
+        engine = create_engine(TEST_POSTGRES_URL, isolation_level="AUTOCOMMIT")
+        try:
+            with engine.connect() as connection:
+                connection.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+                connection.execute(text("CREATE SCHEMA public"))
+        finally:
+            engine.dispose()
+
     def test_alembic_upgrade_and_import_questions(self) -> None:
+        self._reset_public_schema()
         self._run_backend_command("-m", "alembic", "-c", "alembic.ini", "upgrade", "head")
 
-        engine = create_engine(self.database_url)
+        engine = create_engine(TEST_POSTGRES_URL)
         try:
             inspector = inspect(engine)
             for table_name in ("users", "questions", "exam_sessions", "alembic_version"):
