@@ -38,6 +38,7 @@ apps/admin/test-results/
 
 # Repository artifacts
 artifacts/
+output/
 
 # Logs
 *.log

@@ -1,6 +1,9 @@
 <script setup>
 import { computed, reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ReviewWorkspaceHeader from '../components/review/ReviewWorkspaceHeader.vue'
+import ReviewWorkspaceNavFooter from '../components/review/ReviewWorkspaceNavFooter.vue'
+import ReviewWorkspaceShell from '../components/review/ReviewWorkspaceShell.vue'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { useWrongBookPageData } from '../composables/pages/useWrongBookPageData'
 import QuestionDrawerChoicePanel from '../components/question-drawer/QuestionDrawerChoicePanel.vue'
@@ -109,6 +112,33 @@ const submitDisabled = computed(() => {
   }
   return true
 })
+const currentHeaderChips = computed(() => {
+  if (!currentQuestion.value) return []
+  return [
+    {
+      key: 'subject',
+      text: currentQuestion.value.subjectLabel || activeSubjectLabel.value,
+      className: 'wrong-book-chip'
+    },
+    {
+      key: 'knowledge',
+      text: currentKnowledgeLine.value,
+      tone: 'outline',
+      className: 'wrong-book-chip'
+    },
+    {
+      key: 'status',
+      text: currentStatusLabel.value,
+      className: `wrong-book-chip status-${currentStatusTone.value}`
+    },
+    {
+      key: 'wrong-count',
+      text: `错误 ${currentQuestion.value.wrongCount} 次`,
+      tone: 'warning',
+      className: 'wrong-book-chip'
+    }
+  ]
+})
 
 watch(
   () => reviewQuestions.value.map((question) => question.questionUid).join('::'),
@@ -213,32 +243,42 @@ async function handleRemoveCurrentQuestion() {
 
 <template>
   <section class="wrong-book-review-view">
-    <header class="wrong-book-review-toolbar learn-glass-panel">
-      <div class="wrong-book-review-toolbar-main">
-        <button type="button" class="wrong-book-back-btn" @click="goBackToList">返回错题列表</button>
-        <div>
-          <h2>连续复盘</h2>
-          <p>{{ activeSubjectLabel }} · {{ reviewQuestions.length }} 道题 · 当前进度 {{ progressText }}</p>
+    <ReviewWorkspaceShell
+      :has-items="Boolean(reviewQuestions.length)"
+      :has-workspace="Boolean(currentQuestion)"
+      toolbar-class="wrong-book-review-toolbar"
+      layout-class="wrong-book-review-layout"
+      list-class="wrong-book-review-list"
+      workspace-class="wrong-book-review-workspace"
+      empty-class="wrong-book-review-empty"
+    >
+      <template #toolbar>
+        <div class="wrong-book-review-toolbar-main">
+          <button type="button" class="wrong-book-back-btn" @click="goBackToList">返回错题列表</button>
+          <div>
+            <h2>连续复盘</h2>
+            <p>{{ activeSubjectLabel }} · {{ reviewQuestions.length }} 道题 · 当前进度 {{ progressText }}</p>
+          </div>
         </div>
-      </div>
-      <button
-        v-if="currentQuestion"
-        type="button"
-        class="wrong-book-remove-current learn-btn learn-btn-secondary"
-        @click="handleRemoveCurrentQuestion"
-      >
-        移出错题本
-      </button>
-    </header>
+        <button
+          v-if="currentQuestion"
+          type="button"
+          class="wrong-book-remove-current learn-btn learn-btn-secondary"
+          @click="handleRemoveCurrentQuestion"
+        >
+          移出错题本
+        </button>
+      </template>
 
-    <div v-if="!reviewQuestions.length" class="wrong-book-review-empty learn-glass-panel">
-      <strong>当前范围没有待复盘题</strong>
-      <p>这类错题已经清空，可以返回列表继续筛选其他学科。</p>
-      <button type="button" class="learn-btn learn-btn-primary" @click="goBackToList">返回错题列表</button>
-    </div>
+      <template #empty>
+        <div class="wrong-book-review-empty-copy">
+          <strong>当前范围没有待复盘题</strong>
+          <p>这类错题已经清空，可以返回列表继续筛选其他学科。</p>
+          <button type="button" class="learn-btn learn-btn-primary" @click="goBackToList">返回错题列表</button>
+        </div>
+      </template>
 
-    <div v-else class="wrong-book-review-layout">
-      <aside class="wrong-book-review-list learn-glass-panel">
+      <template #list>
         <button
           v-for="question in reviewQuestions"
           :key="question.questionUid"
@@ -256,21 +296,18 @@ async function handleRemoveCurrentQuestion() {
           <p class="wrong-book-review-item-title">{{ question.title }}</p>
           <p class="wrong-book-review-item-subline">{{ reviewSecondaryLine(question) }}</p>
         </button>
-      </aside>
+      </template>
 
-      <section v-if="currentQuestion" class="wrong-book-review-workspace learn-glass-panel">
+      <template #workspace>
         <header class="wrong-book-review-head">
-          <div class="wrong-book-review-head-copy">
-            <span class="wrong-book-question-order">第 {{ currentQuestion.id }} 题</span>
-            <h3>{{ currentQuestion.title }}</h3>
-            <div class="wrong-book-review-chips">
-            <span class="wrong-book-chip">{{ currentQuestion.subjectLabel || activeSubjectLabel }}</span>
-            <span class="wrong-book-chip outline">{{ currentKnowledgeLine }}</span>
-            <span class="wrong-book-chip" :class="`status-${currentStatusTone}`">{{ currentStatusLabel }}</span>
-            <span class="wrong-book-chip warning">错误 {{ currentQuestion.wrongCount }} 次</span>
-            </div>
-          </div>
-          <span class="wrong-book-review-time">最近触发 {{ currentQuestion.wrongLastTriggeredText }}</span>
+          <ReviewWorkspaceHeader
+            :order-text="`第 ${currentQuestion.id} 题`"
+            order-class="wrong-book-question-order"
+            :title="currentQuestion.title"
+            :chips="currentHeaderChips"
+            aside-class="wrong-book-review-time"
+            :aside-text="`最近触发 ${currentQuestion.wrongLastTriggeredText}`"
+          />
         </header>
 
         <div class="wrong-book-review-scroll">
@@ -325,7 +362,7 @@ async function handleRemoveCurrentQuestion() {
                 class="learn-btn learn-btn-secondary"
                 @click="handleToggleAnalysis"
               >
-                  {{ currentShowAnalysis ? '收起解析' : '查看解析' }}
+                {{ currentShowAnalysis ? '收起解析' : '查看解析' }}
               </button>
             </div>
           </article>
@@ -336,38 +373,37 @@ async function handleRemoveCurrentQuestion() {
           </article>
         </div>
 
-        <footer class="wrong-book-review-footer">
-          <button type="button" class="learn-btn learn-btn-secondary" :disabled="!hasPrev" @click="handlePrev">上一题</button>
-          <span class="wrong-book-review-progress">{{ progressText }}</span>
-          <button type="button" class="learn-btn learn-btn-primary" @click="handleNext">
-            {{ hasNext ? '下一题' : '返回列表' }}
-          </button>
-        </footer>
-      </section>
-    </div>
+        <ReviewWorkspaceNavFooter
+          root-class="wrong-book-review-footer"
+          prev-class="learn-btn learn-btn-secondary"
+          next-class="learn-btn learn-btn-primary"
+          prev-text="上一题"
+          :next-text="hasNext ? '下一题' : '返回列表'"
+          :progress-text="progressText"
+          :can-prev="hasPrev"
+          @prev="handlePrev"
+          @next="handleNext"
+        />
+      </template>
+    </ReviewWorkspaceShell>
   </section>
 </template>
 
 <style scoped>
 .wrong-book-review-view {
-  display: grid;
-  gap: 1rem;
-  min-height: calc(100dvh - 8rem);
-}
-
-.wrong-book-review-toolbar,
-.wrong-book-review-list,
-.wrong-book-review-workspace,
-.wrong-book-review-empty {
-  border-radius: 24px;
-}
-
-.wrong-book-review-toolbar {
-  padding: 0.92rem 1rem;
+  --review-shell-gap: 1rem;
+  --review-shell-toolbar-padding: 0.92rem 1rem;
+  --review-shell-layout-columns: minmax(280px, 320px) minmax(0, 1fr);
+  --review-shell-layout-min-height: 0;
+  --review-shell-layout-gap: 1rem;
+  --review-shell-list-padding: 0.55rem;
+  --review-shell-list-gap: 0.5rem;
+  --review-shell-list-max-height: none;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
+  flex-direction: column;
+  min-height: 0;
+  height: calc(100dvh - 7.5rem);
+  overflow: hidden;
 }
 
 .wrong-book-review-toolbar-main {
@@ -399,41 +435,24 @@ async function handleRemoveCurrentQuestion() {
   cursor: pointer;
 }
 
-.wrong-book-review-empty {
+.wrong-book-review-empty-copy {
   display: grid;
   justify-items: center;
   gap: 0.55rem;
   text-align: center;
-  padding: 3rem 1.2rem;
+  padding: 2rem 0.4rem;
 }
 
-.wrong-book-review-empty strong {
+.wrong-book-review-empty-copy strong {
   color: var(--learn-text-strong);
   font-size: 1rem;
 }
 
-.wrong-book-review-empty p {
+.wrong-book-review-empty-copy p {
   margin: 0;
   color: var(--learn-text-muted);
   font-size: 0.86rem;
   line-height: 1.65;
-}
-
-.wrong-book-review-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
-  gap: 1rem;
-  min-height: 0;
-  flex: 1 1 auto;
-}
-
-.wrong-book-review-list {
-  display: grid;
-  gap: 0.5rem;
-  align-content: start;
-  padding: 0.55rem;
-  max-height: calc(100dvh - 13rem);
-  overflow-y: auto;
 }
 
 .wrong-book-review-item {
@@ -508,92 +527,9 @@ async function handleRemoveCurrentQuestion() {
   line-height: 1.45;
 }
 
-.wrong-book-review-workspace {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
 .wrong-book-review-head {
   padding: 1rem 1.1rem 0.88rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.76);
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.9rem;
-}
-
-.wrong-book-review-head-copy {
-  display: grid;
-  gap: 0.48rem;
-}
-
-.wrong-book-question-order {
-  display: inline-flex;
-  justify-self: start;
-  align-items: center;
-  padding: 0.26rem 0.56rem;
-  border-radius: 999px;
-  background: rgba(219, 234, 254, 0.86);
-  color: #1d4ed8;
-  font-size: 0.74rem;
-  font-weight: 800;
-}
-
-.wrong-book-review-head h3 {
-  margin: 0;
-  color: var(--learn-text-strong);
-  font-size: 1.06rem;
-  line-height: 1.45;
-}
-
-.wrong-book-review-time {
-  color: var(--learn-text-muted);
-  font-size: 0.78rem;
-  white-space: nowrap;
-}
-
-.wrong-book-review-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.wrong-book-chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: 0.3rem 0.58rem;
-  background: rgba(239, 246, 255, 0.92);
-  color: #1d4ed8;
-  font-size: 0.74rem;
-  font-weight: 800;
-}
-
-.wrong-book-chip.outline {
-  background: rgba(248, 250, 252, 0.92);
-  color: var(--learn-text-body);
-}
-
-.wrong-book-chip.warning {
-  background: rgba(241, 245, 249, 0.96);
-  color: #64748b;
-}
-
-.wrong-book-chip.status-mastered {
-  background: #ecfdf5;
-  color: #15803d;
-}
-
-.wrong-book-chip.status-reviewed {
-  background: #eff6ff;
-  color: #1d4ed8;
-}
-
-.wrong-book-chip.status-pending {
-  background: #fff7ed;
-  color: #c2410c;
 }
 
 .wrong-book-review-scroll {
@@ -650,46 +586,28 @@ async function handleRemoveCurrentQuestion() {
 }
 
 .wrong-book-review-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
   padding: 0.88rem 1.02rem;
   border-top: 1px solid rgba(255, 255, 255, 0.76);
 }
 
-.wrong-book-review-progress {
-  color: var(--learn-text-muted);
-  font-size: 0.82rem;
-  font-weight: 800;
-}
-
 @media (max-width: 1100px) {
-  .wrong-book-review-layout {
-    grid-template-columns: 1fr;
+  .wrong-book-review-view {
+    --review-shell-list-padding-mobile: 0.35rem 0.1rem 0.55rem;
+    height: auto;
+    overflow: visible;
   }
 
-  .wrong-book-review-list {
-    display: flex;
-    grid-auto-flow: column;
-    grid-auto-columns: 240px;
-    max-height: none;
-    overflow-x: auto;
-    overflow-y: hidden;
+  .wrong-book-review-item {
+    flex: 0 0 240px;
+    scroll-snap-align: start;
   }
 }
 
 @media (max-width: 720px) {
-  .wrong-book-review-toolbar,
-  .wrong-book-review-head,
-  .wrong-book-review-footer,
   .wrong-book-review-actions {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .wrong-book-review-time {
-    white-space: normal;
   }
 }
 </style>

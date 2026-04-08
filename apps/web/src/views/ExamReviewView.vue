@@ -1,4 +1,7 @@
 <script setup>
+import { computed } from 'vue'
+import ReviewWorkspaceHeader from '../components/review/ReviewWorkspaceHeader.vue'
+import ReviewWorkspaceShell from '../components/review/ReviewWorkspaceShell.vue'
 import { useExamReviewPage } from '../composables/pages/useExamReviewPage'
 import {
   reviewResultLabel,
@@ -45,40 +48,74 @@ const {
   handleBack,
   footerBackText
 } = useExamReviewPage(props, emit)
+
+const selectedItemHeaderChips = computed(() => {
+  if (!selectedItem.value) return []
+  return [
+    {
+      key: 'subject',
+      text: selectedItem.value.subjectLabel || selectedItem.value.subject,
+      className: 'meta-chip'
+    },
+    {
+      key: 'type',
+      text: selectedItemTypeLabel.value,
+      tone: 'outline',
+      className: 'meta-chip'
+    },
+    {
+      key: 'answer-summary',
+      text: `${selectedItemReviewModel.value.answerSummaryLabel}：${selectedItemReviewModel.value.answerSummaryValue}`,
+      tone: 'answer',
+      className: 'meta-chip'
+    },
+    ...((selectedItemReviewModel.value.headerChips || []).map((chip) => ({
+      key: chip.key,
+      text: chip.text,
+      tone: chip.tone || 'outline',
+      className: 'meta-chip'
+    })))
+  ]
+})
 </script>
 
 <template>
   <section class="exam-review-view">
-    <div class="review-toolbar">
-      <div class="review-toolbar-main">
-        <div class="review-toolbar-row">
-          <button type="button" class="page-back-btn" @click="handleBack">
-            <svg class="back-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M11.5 5.5L7 10l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span>返回</span>
-          </button>
-          <h2>考试复盘</h2>
+    <ReviewWorkspaceShell
+      :loading="loading"
+      :has-items="Boolean(reviewItems.length)"
+      :has-workspace="Boolean(selectedItem)"
+      :error-text="errorText"
+      error-title="考试复盘加载失败"
+      loading-text="正在加载本场考试复盘内容..."
+      :action-error-text="actionErrorText"
+      toolbar-class="review-toolbar"
+      layout-class="review-layout"
+      list-class="review-list"
+      workspace-class="review-workspace"
+      empty-class="review-empty"
+      footer-class="review-exit-actions"
+      @retry="loadReviewWorkspace"
+    >
+      <template #toolbar>
+        <div class="review-toolbar-main">
+          <div class="review-toolbar-row">
+            <button type="button" class="page-back-btn" @click="handleBack">
+              <svg class="back-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M11.5 5.5L7 10l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>返回</span>
+            </button>
+            <h2>考试复盘</h2>
+          </div>
+          <div class="review-toolbar-facts">
+            <span>{{ reviewScopeLabel }}</span>
+            <span>当前题量 {{ summary.totalReviewItems }}</span>
+          </div>
         </div>
-        <div class="review-toolbar-facts">
-          <span>{{ reviewScopeLabel }}</span>
-          <span>当前题量 {{ summary.totalReviewItems }}</span>
-        </div>
-      </div>
-    </div>
+      </template>
 
-    <div v-if="loading && !reviewItems.length && !selectedItem" class="review-state">正在加载本场考试复盘内容...</div>
-    <div v-else-if="errorText" class="review-state error">
-      <strong>考试复盘加载失败</strong>
-      <p>{{ errorText }}</p>
-      <button type="button" class="retry-btn" @click="loadReviewWorkspace">重新获取</button>
-    </div>
-
-    <template v-else>
-      <div v-if="actionErrorText" class="action-state error">{{ actionErrorText }}</div>
-
-      <div v-if="reviewItems.length" class="review-layout">
-        <aside class="review-list">
+      <template #list>
           <button
             v-for="item in reviewItems"
             :key="item.questionUid"
@@ -98,29 +135,17 @@ const {
             </div>
             <p class="review-item-subline">{{ reviewSecondaryLine(item) }}</p>
           </button>
-        </aside>
+      </template>
 
-        <section v-if="selectedItem" class="review-workspace">
+      <template #workspace>
           <header class="workspace-head">
-            <div class="workspace-head-main">
-              <span class="question-order">第 {{ selectedItem.questionId }} 题</span>
-              <h3>{{ selectedItem.title || '错题复盘区' }}</h3>
-              <div class="workspace-meta">
-                <span class="meta-chip">{{ selectedItem.subjectLabel || selectedItem.subject }}</span>
-                <span class="meta-chip outline">{{ selectedItemTypeLabel }}</span>
-                <span class="meta-chip answer">
-                  {{ selectedItemReviewModel.answerSummaryLabel }}：{{ selectedItemReviewModel.answerSummaryValue }}
-                </span>
-                <span
-                  v-for="chip in selectedItemReviewModel.headerChips || []"
-                  :key="chip.key"
-                  class="meta-chip"
-                  :class="chip.tone || 'outline'"
-                >
-                  {{ chip.text }}
-                </span>
-              </div>
-            </div>
+            <ReviewWorkspaceHeader
+              :order-text="`第 ${selectedItem.questionId} 题`"
+              order-class="question-order"
+              :title="selectedItem.title || '错题复盘区'"
+              meta-class="workspace-meta"
+              :chips="selectedItemHeaderChips"
+            />
           </header>
 
           <div class="workspace-static">
@@ -151,18 +176,17 @@ const {
               {{ wrongBookButtonLabel(selectedItem) }}
             </button>
           </footer>
-        </section>
-      </div>
+      </template>
 
-      <div v-else class="review-empty">
+      <template #empty>
         <strong>这场考试暂时没有需要复盘的题目</strong>
         <p>这次状态不错，可以直接返回结果页查看成绩，或者继续下一场模拟。</p>
-      </div>
+      </template>
 
-      <div class="review-exit-actions">
+      <template #footer>
         <button type="button" class="review-exit-btn" @click="handleBack">{{ footerBackText() }}</button>
-      </div>
-    </template>
+      </template>
+    </ReviewWorkspaceShell>
   </section>
 </template>
 
@@ -170,41 +194,27 @@ const {
 .exam-review-view {
   --glass-border: rgba(255, 255, 255, 0.82);
   --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 100%);
+  --review-shell-border: var(--glass-border);
+  --review-shell-surface-bg: var(--glass-bg);
+  --review-shell-toolbar-bg:
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.22), transparent 28%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
+  --review-shell-layout-columns: minmax(280px, 336px) minmax(0, 1.45fr);
+  --review-shell-layout-min-height: 500px;
+  --review-shell-list-bg:
+    radial-gradient(circle at top left, rgba(191, 219, 254, 0.16), transparent 28%),
+    linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(241, 245, 249, 0.78) 100%);
+  --review-shell-workspace-bg:
+    radial-gradient(circle at top right, rgba(191, 219, 254, 0.14), transparent 26%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
   display: flex;
   flex-direction: column;
-  gap: 0.95rem;
   min-height: 0;
   height: calc(100dvh - 7.5rem);
   overflow: hidden;
   background:
     radial-gradient(circle at top left, rgba(96, 165, 250, 0.08), transparent 20%),
     linear-gradient(180deg, #f8fafc 0%, #f1f5f9 42%, #f8fafc 100%);
-}
-
-.review-toolbar,
-.review-list,
-.review-workspace,
-.review-state,
-.review-empty {
-  border: 1px solid var(--glass-border);
-  border-radius: 24px;
-  background: var(--glass-bg);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 18px 38px rgba(15, 23, 42, 0.055);
-  backdrop-filter: blur(18px);
-}
-
-.review-toolbar {
-  padding: 0.84rem 1.02rem 0.88rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  flex-shrink: 0;
-  background:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.22), transparent 28%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
 }
 
 .review-toolbar-main {
@@ -282,7 +292,6 @@ const {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
-.retry-btn,
 .primary-btn {
   border-radius: 999px;
   font-size: 0.82rem;
@@ -314,34 +323,6 @@ const {
   background: #dcfce7;
 }
 
-.review-state,
-.review-empty {
-  padding: 1rem 1.1rem;
-  color: #334155;
-}
-
-.review-state.error {
-  border-color: rgba(254, 202, 202, 0.92);
-  background:
-    radial-gradient(circle at top right, rgba(254, 202, 202, 0.24), transparent 28%),
-    linear-gradient(180deg, rgba(255, 247, 247, 0.96) 0%, rgba(255, 255, 255, 0.92) 100%);
-}
-
-.review-state p,
-.review-empty p {
-  margin: 0.3rem 0 0;
-  line-height: 1.65;
-  color: #475569;
-}
-
-.review-exit-actions {
-  margin-top: auto;
-  padding-top: 0.35rem;
-  display: flex;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
 .review-exit-btn {
   border: 1px solid #2563eb;
   background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
@@ -363,61 +344,6 @@ const {
 .review-exit-btn:hover {
   transform: translateY(-1px);
   box-shadow: 0 14px 24px rgba(37, 99, 235, 0.2);
-}
-
-.retry-btn {
-  border: 1px solid #dbe3ee;
-  background: #ffffff;
-  color: #334155;
-  cursor: pointer;
-  padding: 0.5rem 0.84rem;
-}
-
-.action-state {
-  border-radius: 16px;
-  padding: 0.72rem 0.86rem;
-  font-size: 0.84rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.action-state.error {
-  border: 1px solid #fecaca;
-  background: linear-gradient(180deg, #fff1f2 0%, #fff7f7 100%);
-  color: #b91c1c;
-}
-
-.action-state.success {
-  border: 1px solid #bbf7d0;
-  background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 100%);
-  color: #15803d;
-}
-
-.review-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 336px) minmax(0, 1.45fr);
-  gap: 1.08rem;
-  min-width: 0;
-  min-height: 500px;
-  flex: 1 1 0;
-  align-items: stretch;
-  overflow: hidden;
-}
-
-.review-list {
-  padding: 0.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-content: start;
-  align-self: stretch;
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background:
-    radial-gradient(circle at top left, rgba(191, 219, 254, 0.16), transparent 28%),
-    linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(241, 245, 249, 0.78) 100%);
 }
 
 .review-list-item {
@@ -588,23 +514,6 @@ const {
   color: #4b5563;
 }
 
-.review-workspace {
-  display: flex;
-  flex-direction: column;
-  align-self: stretch;
-  position: relative;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.14), transparent 26%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
-}
-
 .workspace-head {
   padding: 0.95rem 1.1rem 0.82rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.78);
@@ -615,67 +524,6 @@ const {
   z-index: 20;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
   backdrop-filter: blur(18px);
-}
-
-.workspace-head-main {
-  display: grid;
-  gap: 0.52rem;
-  min-width: 0;
-}
-
-.question-order {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.28rem 0.58rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
-  color: #1d4ed8;
-  font-size: 0.76rem;
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
-}
-
-.workspace-head h3 {
-  margin: 0;
-  color: #0f172a;
-  font-size: 1.06rem;
-  line-height: 1.45;
-}
-
-.workspace-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.meta-chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: 0.34rem 0.62rem;
-  border: 1px solid rgba(255, 255, 255, 0.74);
-  background: linear-gradient(180deg, rgba(239, 246, 255, 0.92) 0%, rgba(224, 231, 255, 0.88) 100%);
-  color: #1d4ed8;
-  font-size: 0.74rem;
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
-}
-
-.meta-chip.answer {
-  background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
-  color: #b45309;
-}
-
-.meta-chip.correct {
-  background: linear-gradient(180deg, #ecfdf5 0%, #dcfce7 100%);
-  color: #047857;
-}
-
-.meta-chip.outline {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
-  border: 1px solid rgba(226, 232, 240, 0.88);
-  color: #475569;
 }
 
 .workspace-static {
@@ -693,23 +541,6 @@ const {
   flex: 1 0 auto;
   padding: 0.82rem 1.02rem 0.68rem;
   overflow: visible;
-}
-
-.review-workspace::-webkit-scrollbar,
-.review-list::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-.review-workspace::-webkit-scrollbar-track,
-.review-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.review-workspace::-webkit-scrollbar-thumb,
-.review-list::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.4);
 }
 
 .review-block {
@@ -928,32 +759,6 @@ const {
     overflow: visible;
   }
 
-  .review-layout {
-    grid-template-columns: 1fr;
-    gap: 0.9rem;
-    min-height: 0;
-    height: auto;
-    overflow: visible;
-  }
-
-  .review-list,
-  .review-workspace {
-    position: static;
-    height: auto;
-  }
-
-  .review-list {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 0.35rem 0.1rem 0.55rem;
-    gap: 0.4rem;
-    scroll-snap-type: x proximity;
-  }
-
   .review-list-item {
     flex: 0 0 224px;
     min-height: 88px;
@@ -962,11 +767,6 @@ const {
 
   .review-option-list.compact {
     grid-template-columns: 1fr;
-  }
-
-  .review-workspace {
-    height: auto;
-    overflow: visible;
   }
 
   .workspace-static {
@@ -987,14 +787,9 @@ const {
 }
 
 @media (max-width: 720px) {
-  .review-toolbar,
   .workspace-actions {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .review-toolbar {
-    padding: 0.82rem 0.96rem;
   }
 
   .review-toolbar-main {
@@ -1020,15 +815,6 @@ const {
     padding-left: 0.96rem;
     padding-right: 0.96rem;
   }
-
-  .workspace-meta {
-    gap: 0.4rem;
-  }
-
-  .meta-chip {
-    font-size: 0.72rem;
-  }
-
   .workspace-actions {
     gap: 0.7rem;
   }
