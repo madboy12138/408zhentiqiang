@@ -2,22 +2,55 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "C/C++ Runner: Debug Session",
-      "type": "cppdbg",
+      "name": "API: FastAPI (uvicorn)",
+      "type": "debugpy",
       "request": "launch",
-      "args": [],
-      "stopAtEntry": false,
-      "externalConsole": true,
-      "cwd": "d:/StudyProgram/408zhentiqiang/backend/%USERPROFILE%",
-      "program": "d:/StudyProgram/408zhentiqiang/backend/%USERPROFILE%/build/Debug/outDebug",
-      "MIMode": "gdb",
-      "miDebuggerPath": "gdb",
-      "setupCommands": [
-        {
-          "description": "Enable pretty-printing for gdb",
-          "text": "-enable-pretty-printing",
-          "ignoreFailures": true
-        }
+      "module": "uvicorn",
+      "cwd": "${workspaceFolder}/apps/api",
+      "args": [
+        "app.main:app",
+        "--reload",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000"
+      ],
+      "jinja": true
+    },
+    {
+      "name": "API: app/main.py",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/apps/api/app/main.py",
+      "cwd": "${workspaceFolder}/apps/api",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Web: Vite dev server",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev:web"
+    },
+    {
+      "name": "Admin: Vite dev server",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev:admin"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full Stack: API + Web",
+      "configurations": [
+        "API: FastAPI (uvicorn)",
+        "Web: Vite dev server"
+      ]
+    },
+    {
+      "name": "Full Stack: API + Admin",
+      "configurations": [
+        "API: FastAPI (uvicorn)",
+        "Admin: Vite dev server"
       ]
     }
   ]

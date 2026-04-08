@@ -1,6 +1,8 @@
 {
-    "recommendations": [
-        "openai.chatgpt",
-        "github.copilot-chat"
-    ]
+  "recommendations": [
+    "vue.volar",
+    "ms-python.python",
+    "ms-python.debugpy",
+    "ms-playwright.playwright"
+  ]
 }
