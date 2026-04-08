@@ -56,6 +56,18 @@
   "C_Cpp_Runner.showCompilationTime": false,
   "C_Cpp_Runner.useLinkTimeOptimization": false,
   "C_Cpp_Runner.msvcSecureNoWarnings": false,
+  "git.autofetch": false,
+  "git.postCommitCommand": "none",
   "http.proxy": "",
-  "http.proxySupport": "off"
+  "http.proxySupport": "off",
+  "terminal.integrated.env.windows": {
+    "HTTP_PROXY": "",
+    "HTTPS_PROXY": "",
+    "ALL_PROXY": "",
+    "http_proxy": "",
+    "https_proxy": "",
+    "all_proxy": "",
+    "NO_PROXY": "localhost,127.0.0.1,::1",
+    "no_proxy": "localhost,127.0.0.1,::1"
+  }
 }
