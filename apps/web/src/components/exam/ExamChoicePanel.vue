@@ -84,7 +84,10 @@ const emit = defineEmits(['select-option'])
 }
 
 .option-text {
+  display: flex;
+  align-items: center;
   min-width: 0;
+  min-height: 2rem;
   color: #334155;
   font-size: 0.92rem;
   line-height: 1.75;
