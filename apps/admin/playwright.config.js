@@ -1,9 +1,11 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@playwright/test'
+import { buildBackendPythonCommand, resolveApiDir } from '../../scripts/backend-python.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const apiDir = resolveApiDir(path.resolve(__dirname, '../api'))
 const localNoProxyHosts = ['127.0.0.1', 'localhost']
 
 function ensureLocalNoProxy() {
@@ -45,9 +47,9 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: '.\\.venv\\Scripts\\python.exe scripts\\start_admin_e2e_backend.py --host 127.0.0.1 --port 8000',
+      command: buildBackendPythonCommand(['scripts/start_admin_e2e_backend.py', '--host', '127.0.0.1', '--port', '8000'], apiDir),
       url: 'http://127.0.0.1:8000/api/v1/health',
-      cwd: path.resolve(__dirname, '../api'),
+      cwd: apiDir,
       // Always start the isolated E2E backend instead of accidentally reusing a real dev server.
       reuseExistingServer: false,
       timeout: 120_000

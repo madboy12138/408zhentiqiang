@@ -15,7 +15,9 @@
     "dev:admin": "npm --workspace apps/admin run dev",
     "build:web": "npm --workspace apps/web run build",
     "build:admin": "npm --workspace apps/admin run build",
+    "test:api": "node ./scripts/test-api.mjs",
     "test:web": "npm --workspace apps/web run test:all",
-    "test:admin": "npm --workspace apps/admin run test:all"
+    "test:admin": "npm --workspace apps/admin run test:all",
+    "test": "npm run test:api && npm run test:web && npm run test:admin"
   }
 }

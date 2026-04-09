@@ -1,9 +1,11 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@playwright/test'
+import { buildBackendPythonCommand, resolveApiDir } from '../../scripts/backend-python.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
+const apiDir = resolveApiDir(path.resolve(__dirname, '../api'))
 const localNoProxyHosts = ['127.0.0.1', 'localhost']
 
 function ensureLocalNoProxy() {
@@ -45,9 +47,9 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: '.\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000',
+      command: buildBackendPythonCommand(['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '8000'], apiDir),
       url: 'http://127.0.0.1:8000/api/v1/health',
-      cwd: path.resolve(__dirname, '../api'),
+      cwd: apiDir,
       reuseExistingServer: true,
       timeout: 120_000
     },

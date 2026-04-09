@@ -99,6 +99,16 @@ python app/main.py
 
 ## 5. 运行测试与结构检查
 
+优先从仓库根执行完整后端校验：
+
+```bash
+npm run test:api
+```
+
+如果后端 Python 不在默认的 `apps/api/.venv` 下，可先通过 `API_PYTHON` 指向实际解释器路径。
+
+如果你正在 `apps/api` 目录里做单步调试，仍然可以分别执行：
+
 ```bash
 cd apps/api
 .\.venv\Scripts\python.exe scripts/check_backend_boundaries.py
@@ -110,14 +120,15 @@ cd apps/api
 
 ```bash
 # $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang_test"
-.\.venv\Scripts\python.exe -m pytest tests/test_migration_smoke.py -q
-.\.venv\Scripts\python.exe -m pytest tests/test_postgresql_smoke.py -q
+pytest apps/api/tests/test_migration_smoke.py -q
+pytest apps/api/tests/test_postgresql_smoke.py -q
 ```
 
 - `tests/test_migration_smoke.py`
   - 只验证 Alembic 升级和题库导入流程
 - `tests/test_postgresql_smoke.py`
   - 在迁移和导题后继续做 API 级 smoke 验证
+- 这些 smoke tests 需要在仓库根执行，并确保当前 Python 环境已经安装 `apps/api/requirements.txt` 中的依赖。
 
 当前分层检查会约束：
 

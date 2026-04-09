@@ -27,7 +27,7 @@
 
 ## 常用命令
 
-前端 workspace 统一从仓库根执行：
+常用命令统一从仓库根执行：
 
 ```bash
 npm install
@@ -37,14 +37,16 @@ npm run dev:web
 npm run dev:admin
 npm run build:web
 npm run build:admin
+npm run test:api
 npm run test:web
 npm run test:admin
+npm test
 ```
 
 `npm run dev:api:logs` 会在后台启动后端，并把日志统一写到 `artifacts/logs/`。
 如果再次启动时提示 `Port 8000 is already in use`，通常说明后端已经在跑，或上一次进程还没退出；可以先执行 `npm run dev:api:stop`。
 
-后端命令统一在 `apps/api` 下执行，详细说明见 [apps/api/README.md](apps/api/README.md)。
+开发、迁移和导题命令仍然主要在 `apps/api` 下执行；后端测试现在可以直接从仓库根运行。详细说明见 [apps/api/README.md](apps/api/README.md)。
 
 ## 应用入口
 
