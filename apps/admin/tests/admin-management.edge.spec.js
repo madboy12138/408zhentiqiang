@@ -283,6 +283,17 @@ test.describe.serial('后台管理 Edge 测试', () => {
       expect(['auto', 'scroll']).toContain(scrollMetrics.editor?.overflowY)
       expect(['auto', 'scroll']).toContain(scrollMetrics.preview?.overflowY)
 
+      const initialScrollOffsets = await page.evaluate(() => {
+        const result = document.querySelector('.result-list')
+        const editor = document.querySelector('.editor-content')
+        const preview = document.querySelector('.preview-scroll')
+        return {
+          result: result?.scrollTop || 0,
+          editor: editor?.scrollTop || 0,
+          preview: preview?.scrollTop || 0
+        }
+      })
+
       const afterLeftScroll = await page.evaluate(() => {
         const result = document.querySelector('.result-list')
         const editor = document.querySelector('.editor-content')
@@ -295,8 +306,8 @@ test.describe.serial('后台管理 Edge 测试', () => {
         }
       })
       expect(afterLeftScroll.result).toBeGreaterThan(0)
-      expect(afterLeftScroll.editor).toBe(0)
-      expect(afterLeftScroll.preview).toBe(0)
+      expect(afterLeftScroll.editor).toBe(initialScrollOffsets.editor)
+      expect(afterLeftScroll.preview).toBe(initialScrollOffsets.preview)
 
       const afterEditorScroll = await page.evaluate(() => {
         const result = document.querySelector('.result-list')
@@ -311,7 +322,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       })
       expect(afterEditorScroll.result).toBe(afterLeftScroll.result)
       expect(afterEditorScroll.editor).toBeGreaterThan(0)
-      expect(afterEditorScroll.preview).toBe(0)
+      expect(afterEditorScroll.preview).toBe(afterLeftScroll.preview)
 
       const afterPreviewScroll = await page.evaluate(() => {
         const result = document.querySelector('.result-list')

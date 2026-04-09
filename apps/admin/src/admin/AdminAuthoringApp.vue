@@ -285,7 +285,7 @@ label span {
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(280px, .95fr) minmax(0, 1.9fr) minmax(400px, 1.2fr);
   gap: 20px;
   align-items: stretch;
   overflow: hidden
@@ -419,7 +419,7 @@ select:focus {
   overflow: visible;
   text-align: right;
   border: 1px solid rgba(148, 163, 184, .18);
-  border-radius: 50px;
+  border-radius: 10px;
   padding: 30px 19px 16px;
   background: #fbfdff;
   cursor: pointer;
@@ -540,7 +540,7 @@ select:focus {
 
 @media (max-width:1440px) {
   .workspace {
-    grid-template-columns: minmax(260px, .95fr) minmax(0, 1.75fr) minmax(300px, .95fr)
+    grid-template-columns: minmax(260px, .92fr) minmax(0, 1.7fr) minmax(360px, 1.08fr)
   }
 }
 

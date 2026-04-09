@@ -166,7 +166,8 @@ ensureDraftRubric()
           <button type="button" class="ghost-btn" :disabled="props.generating" @click="props.generateRubric">
             {{ props.generating ? 'AI 生成中...' : 'AI 生成评分依据草稿' }}
           </button>
-          <button type="button" class="ghost-btn strong" :disabled="!draftRubric.subQuestions?.length" @click="props.publishDraft">
+          <button type="button" class="ghost-btn strong" :disabled="!draftRubric.subQuestions?.length"
+            @click="props.publishDraft">
             发布草稿为正式评分依据
           </button>
           <button type="button" class="ghost-btn" @click="syncDraftTotalScore">同步草稿总分</button>
@@ -253,30 +254,18 @@ ensureDraftRubric()
           <div class="rubric-card-grid">
             <label>
               <span>关联展示小问标签</span>
-              <input
-                :value="joinRubricAliases(item.sourceQuestionLabels)"
-                type="text"
-                placeholder="例如：(1), (2)"
-                @input="setAliasList(item, 'sourceQuestionLabels', $event.target.value)"
-              />
+              <input :value="joinRubricAliases(item.sourceQuestionLabels)" type="text" placeholder="例如：(1), (2)"
+                @input="setAliasList(item, 'sourceQuestionLabels', $event.target.value)" />
             </label>
             <label>
               <span>关联展示小问序号</span>
-              <input
-                :value="(item.sourceQuestionIndexes || []).join(', ')"
-                type="text"
-                placeholder="例如：1, 2"
-                @input="setIndexList(item, 'sourceQuestionIndexes', $event.target.value)"
-              />
+              <input :value="(item.sourceQuestionIndexes || []).join(', ')" type="text" placeholder="例如：1, 2"
+                @input="setIndexList(item, 'sourceQuestionIndexes', $event.target.value)" />
             </label>
             <label>
               <span>依赖规则</span>
-              <input
-                :value="joinRubricAliases(item.requires)"
-                type="text"
-                placeholder="依赖前置评分小项 label"
-                @input="setAliasList(item, 'requires', $event.target.value)"
-              />
+              <input :value="joinRubricAliases(item.requires)" type="text" placeholder="依赖前置评分小项 label"
+                @input="setAliasList(item, 'requires', $event.target.value)" />
             </label>
           </div>
 
@@ -301,12 +290,8 @@ ensureDraftRubric()
               </label>
               <label class="full">
                 <span>等价写法</span>
-                <input
-                  :value="joinRubricAliases(item.resultAliases)"
-                  type="text"
-                  placeholder="多个结果用逗号分隔"
-                  @input="setAliasList(item, 'resultAliases', $event.target.value)"
-                />
+                <input :value="joinRubricAliases(item.resultAliases)" type="text" placeholder="多个结果用逗号分隔"
+                  @input="setAliasList(item, 'resultAliases', $event.target.value)" />
               </label>
               <label class="full">
                 <span>判分备注</span>
@@ -318,7 +303,8 @@ ensureDraftRubric()
           <template v-else>
             <div class="point-list">
               <div v-if="!item.scoringPoints?.length" class="empty-inline">当前没有采分点。</div>
-              <article v-for="(point, pointIndex) in item.scoringPoints" :key="`${item.label}-${pointIndex}`" class="point-card">
+              <article v-for="(point, pointIndex) in item.scoringPoints" :key="`${item.label}-${pointIndex}`"
+                class="point-card">
                 <div class="rubric-card-grid compact">
                   <label>
                     <span>采分点</span>
@@ -341,22 +327,14 @@ ensureDraftRubric()
                 </label>
                 <label class="full">
                   <span>同义表述</span>
-                  <input
-                    :value="joinRubricAliases(point.acceptableAliases)"
-                    type="text"
-                    placeholder="多个表述用逗号分隔"
-                    @input="setAliasList(point, 'acceptableAliases', $event.target.value)"
-                  />
+                  <input :value="joinRubricAliases(point.acceptableAliases)" type="text" placeholder="多个表述用逗号分隔"
+                    @input="setAliasList(point, 'acceptableAliases', $event.target.value)" />
                 </label>
                 <div class="rubric-card-grid">
                   <label>
                     <span>依赖哪些前置评分小项</span>
-                    <input
-                      :value="joinRubricAliases(point.requires)"
-                      type="text"
-                      placeholder="例如：(1)-结果"
-                      @input="setAliasList(point, 'requires', $event.target.value)"
-                    />
+                    <input :value="joinRubricAliases(point.requires)" type="text" placeholder="例如：(1)-结果"
+                      @input="setAliasList(point, 'requires', $event.target.value)" />
                   </label>
                   <label class="checkline">
                     <span>前置未命中时直接不得分</span>
@@ -365,7 +343,8 @@ ensureDraftRubric()
                   <label>
                     <span>部分分策略</span>
                     <select v-model="point.partialPolicy">
-                      <option v-for="policy in RUBRIC_PARTIAL_POLICIES" :key="policy" :value="policy">{{ policy }}</option>
+                      <option v-for="policy in RUBRIC_PARTIAL_POLICIES" :key="policy" :value="policy">{{ policy }}
+                      </option>
                     </select>
                   </label>
                 </div>
@@ -395,49 +374,313 @@ ensureDraftRubric()
 </template>
 
 <style scoped>
-.rubric-shell{border:1px solid #dbe3ee;border-radius:20px;background:#fff}
-.rubric-summary{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 16px;cursor:pointer;list-style:none}
-.rubric-summary::-webkit-details-marker{display:none}
-.rubric-summary strong{color:#0f172a;font-size:15px}
-.rubric-summary p{margin:.28rem 0 0;color:#64748b;font-size:13px;line-height:1.6}
-.summary-badges{display:flex;gap:8px;flex-wrap:wrap}
-.summary-badge{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:800}
-.summary-badge.published{border:1px solid #bbf7d0;background:#f0fdf4;color:#166534}
-.summary-badge.draft{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8}
-.rubric-body{display:grid;gap:14px;padding:0 16px 16px}
-.workflow-grid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.status-card{display:grid;gap:4px;border:1px solid #e5edf7;border-radius:18px;padding:14px;background:#fcfdff}
-.status-card span{font-size:12px;font-weight:700;color:#64748b}
-.status-card strong{color:#0f172a}
-.status-card small{color:#64748b;line-height:1.6}
-.status-card.published{background:#f8fffb;border-color:#bbf7d0}
-.status-card.draft{background:#f8fbff;border-color:#bfdbfe}
-.rubric-toolbar,.rubric-actions,.rubric-card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.rubric-kicker{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb}
-.rubric-toolbar h4{margin:0;color:#0f172a}
-.rubric-top-grid,.rubric-card-grid{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
-.rubric-card-grid.compact{grid-template-columns:repeat(3,minmax(0,1fr))}
-.rubric-card,.point-card,.warning-box,.empty-box,.empty-inline,.debug-panel,.published-preview{border:1px solid #e5edf7;border-radius:18px;background:#fcfdff;padding:14px}
-.warning-box{background:#fffbeb;border-color:#fde68a;color:#92400e}
-.warning-box.review{background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8}
-.warning-box ul{margin:8px 0 0;padding-left:18px}
-.warning-box li+li{margin-top:4px}
-.empty-box,.empty-inline{color:#64748b}
-.rubric-list,.point-list{display:grid;gap:12px}
-.full{grid-column:1/-1}
-label{display:grid;gap:8px}
-label span{font-size:12px;font-weight:700;color:#64748b}
-.checkline{display:flex;justify-content:space-between;align-items:center;border:1px solid #dbe3ee;border-radius:16px;padding:11px 13px;background:#fff}
-.checkline input{width:auto;box-shadow:none}
-input,select,textarea{width:100%;border:1px solid #dbe3ee;border-radius:16px;background:#fff;color:#0f172a;font:inherit;padding:11px 13px}
-textarea{resize:vertical;min-height:72px}
-input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 4px rgba(96,165,250,.15)}
-.ghost-btn,.text-btn{cursor:pointer;border-radius:999px;font-weight:800}
-.ghost-btn{border:1px solid #dbe3ee;background:#fff;color:#334155;padding:10px 14px}
-.ghost-btn.strong{border-color:#2563eb;background:#eff6ff;color:#1d4ed8}
-.text-btn{border:none;background:transparent;color:#2563eb;padding:0}
-.published-preview summary,.debug-panel summary{cursor:pointer;font-weight:700;color:#334155}
-.sub-list{margin:10px 0 0;padding-left:18px;color:#334155;line-height:1.7}
-.debug-panel pre{margin:10px 0 0;max-height:280px;overflow:auto;border-radius:14px;background:#0f172a;color:#e2e8f0;padding:14px;white-space:pre-wrap;word-break:break-word}
-@media (max-width:860px){.rubric-summary,.rubric-toolbar,.rubric-actions,.rubric-card-head{flex-direction:column;align-items:flex-start}.workflow-grid,.rubric-top-grid,.rubric-card-grid{grid-template-columns:1fr}}
+.rubric-shell {
+  border: 1px solid #dbe3ee;
+  border-radius: 20px;
+  background: #fff
+}
+
+.rubric-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none
+}
+
+.rubric-summary::-webkit-details-marker {
+  display: none
+}
+
+.rubric-summary strong {
+  color: #0f172a;
+  font-size: 15px
+}
+
+.rubric-summary p {
+  margin: .28rem 0 0;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6
+}
+
+.summary-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap
+}
+
+.summary-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800
+}
+
+.summary-badge.published {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534
+}
+
+.summary-badge.draft {
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8
+}
+
+.rubric-body {
+  display: grid;
+  gap: 14px;
+  padding: 0 16px 16px
+}
+
+.workflow-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr))
+}
+
+.status-card {
+  display: grid;
+  gap: 4px;
+  border: 1px solid #e5edf7;
+  border-radius: 18px;
+  padding: 14px;
+  background: #fcfdff
+}
+
+.status-card span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b
+}
+
+.status-card strong {
+  color: #0f172a
+}
+
+.status-card small {
+  color: #64748b;
+  line-height: 1.6
+}
+
+.status-card.published {
+  background: #f8fffb;
+  border-color: #bbf7d0
+}
+
+.status-card.draft {
+  background: #f8fbff;
+  border-color: #bfdbfe
+}
+
+.rubric-toolbar,
+.rubric-actions,
+.rubric-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start
+}
+
+.rubric-kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #2563eb
+}
+
+.rubric-toolbar h4 {
+  margin: 0;
+  color: #0f172a
+}
+
+.rubric-top-grid,
+.rubric-card-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr))
+}
+
+.rubric-card-grid.compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr))
+}
+
+.rubric-card,
+.point-card,
+.warning-box,
+.empty-box,
+.empty-inline,
+.debug-panel,
+.published-preview {
+  border: 1px solid #e5edf7;
+  border-radius: 18px;
+  background: #fcfdff;
+  padding: 14px
+}
+
+.warning-box {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e
+}
+
+.warning-box.review {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8
+}
+
+.warning-box ul {
+  margin: 8px 0 0;
+  padding-left: 18px
+}
+
+.warning-box li+li {
+  margin-top: 4px
+}
+
+.empty-box,
+.empty-inline {
+  color: #64748b
+}
+
+.rubric-list,
+.point-list {
+  display: grid;
+  gap: 12px
+}
+
+.full {
+  grid-column: 1/-1
+}
+
+label {
+  display: grid;
+  gap: 8px
+}
+
+label span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b
+}
+
+.checkline {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border: 1px solid #dbe3ee;
+  border-radius: 16px;
+  padding: 11px 13px;
+  background: #fff
+}
+
+.checkline input {
+  width: auto;
+  box-shadow: none
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid #dbe3ee;
+  border-radius: 16px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  padding: 11px 13px
+}
+
+textarea {
+  resize: vertical;
+  min-height: 72px
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 4px rgba(96, 165, 250, .15)
+}
+
+.ghost-btn,
+.text-btn {
+  cursor: pointer;
+  border-radius: 999px;
+  font-weight: 800
+}
+
+.ghost-btn {
+  border: 1px solid #dbe3ee;
+  background: #fff;
+  color: #334155;
+  padding: 10px 14px
+}
+
+.ghost-btn.strong {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8
+}
+
+.text-btn {
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  padding: 0
+}
+
+.published-preview summary,
+.debug-panel summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #334155
+}
+
+.sub-list {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: #334155;
+  line-height: 1.7
+}
+
+.debug-panel pre {
+  margin: 10px 0 0;
+  max-height: 280px;
+  overflow: auto;
+  border-radius: 14px;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 14px;
+  white-space: pre-wrap;
+  word-break: break-word
+}
+
+@media (max-width:860px) {
+
+  .rubric-summary,
+  .rubric-toolbar,
+  .rubric-actions,
+  .rubric-card-head {
+    flex-direction: column;
+    align-items: flex-start
+  }
+
+  .workflow-grid,
+  .rubric-top-grid,
+  .rubric-card-grid {
+    grid-template-columns: 1fr
+  }
+}
 </style>

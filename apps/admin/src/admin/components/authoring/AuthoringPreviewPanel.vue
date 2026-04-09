@@ -87,39 +87,22 @@ watch(
 
     <div class="preview-toolbar">
       <div class="tab-list" role="tablist" aria-label="预览与导出切换">
-        <button
-          type="button"
-          class="tab-btn"
-          role="tab"
-          :class="{ active: activeView === 'preview' }"
-          :aria-selected="activeView === 'preview'"
-          @click="activeView = 'preview'"
-        >
+        <button type="button" class="tab-btn" role="tab" :class="{ active: activeView === 'preview' }"
+          :aria-selected="activeView === 'preview'" @click="activeView = 'preview'">
           预览
         </button>
-        <button
-          type="button"
-          class="tab-btn"
-          role="tab"
-          :class="{ active: activeView === 'export' }"
-          :aria-selected="activeView === 'export'"
-          :disabled="!props.markdownOutput"
-          @click="activeView = 'export'"
-        >
+        <button type="button" class="tab-btn" role="tab" :class="{ active: activeView === 'export' }"
+          :aria-selected="activeView === 'export'" :disabled="!props.markdownOutput" @click="activeView = 'export'">
           导出
         </button>
       </div>
       <div class="preview-toolbar-actions">
-        <button type="button" class="ghost-btn strong" :disabled="props.previewActionDisabled" @click="props.runPreviewAction">
+        <button type="button" class="ghost-btn strong" :disabled="props.previewActionDisabled"
+          @click="props.runPreviewAction">
           {{ props.previewActionLabel }}
         </button>
-        <button
-          v-if="activeView === 'export'"
-          type="button"
-          class="ghost-btn"
-          :disabled="!props.markdownOutput"
-          @click="props.copyMarkdown"
-        >
+        <button v-if="activeView === 'export'" type="button" class="ghost-btn" :disabled="!props.markdownOutput"
+          @click="props.copyMarkdown">
           复制导出内容
         </button>
       </div>
@@ -137,7 +120,8 @@ watch(
                 <div>
                   <h3>{{ props.previewQuestion.title }}</h3>
                   <p class="muted small">
-                    {{ props.previewQuestion.year }} / {{ props.previewQuestion.questionId }} / {{ props.subjectLabel(props.previewQuestion.subject) }}
+                    {{ props.previewQuestion.year }} / {{ props.previewQuestion.questionId }} / {{
+                      props.subjectLabel(props.previewQuestion.subject) }}
                   </p>
                   <p class="muted small">知识点：{{ props.previewQuestion.pointIds.join(' / ') }}</p>
                 </div>
@@ -159,34 +143,36 @@ watch(
               </section>
               <section v-else-if="props.previewQuestion.subQuestions.length" class="preview-section">
                 <h4>小问列表</h4>
-                <ul class="sub-list"><li v-for="item in props.previewQuestion.subQuestions" :key="item.id">{{ item.stem }}</li></ul>
+                <ul class="sub-list">
+                  <li v-for="item in props.previewQuestion.subQuestions" :key="item.id">{{ item.stem }}</li>
+                </ul>
               </section>
               <section
                 v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubric?.subQuestions?.length"
-                class="preview-section"
-              >
+                class="preview-section">
                 <h4>正式评分依据摘要</h4>
                 <p class="muted small">
                   总分 {{ props.previewQuestion.gradingRubric.totalScore }} ·
                   {{ props.previewQuestion.gradingRubric.subQuestions.length }} 个评分小问
                 </p>
                 <ul class="sub-list">
-                  <li v-for="item in props.previewQuestion.gradingRubric.subQuestions" :key="`${item.label}-${item.prompt}`">
+                  <li v-for="item in props.previewQuestion.gradingRubric.subQuestions"
+                    :key="`${item.label}-${item.prompt}`">
                     {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
                   </li>
                 </ul>
               </section>
               <section
                 v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubricDraft?.subQuestions?.length"
-                class="preview-section"
-              >
+                class="preview-section">
                 <h4>评分依据草稿摘要</h4>
                 <p class="muted small">
                   总分 {{ props.previewQuestion.gradingRubricDraft.totalScore }} ·
                   {{ props.previewQuestion.gradingRubricDraft.subQuestions.length }} 个评分小项
                 </p>
                 <ul class="sub-list">
-                  <li v-for="item in props.previewQuestion.gradingRubricDraft.subQuestions" :key="`${item.label}-${item.prompt}-draft`">
+                  <li v-for="item in props.previewQuestion.gradingRubricDraft.subQuestions"
+                    :key="`${item.label}-${item.prompt}-draft`">
                     {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
                   </li>
                 </ul>
@@ -216,16 +202,382 @@ watch(
 </template>
 
 <style scoped>
-.panel{padding:20px;border:1px solid rgba(148,163,184,.18);border-radius:24px;background:rgba(255,255,255,.9)}
-.kicker{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb}
-.preview-card{height:100%;min-height:0;display:flex;flex-direction:column;padding:18px;overflow:hidden}.preview-head h2{margin:0;font-size:28px;line-height:1.1}.muted,.small{color:#64748b}.small{font-size:13px}
-.ghost-btn{cursor:pointer;border:1px solid #dbe3ee;border-radius:999px;background:#fff;color:#334155;padding:10px 16px;font-size:13px;font-weight:800;transition:all .18s ease}.ghost-btn.strong{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}.ghost-btn:hover{transform:translateY(-1px)}.ghost-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
-.preview-summary{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 12px;border-radius:16px;background:#f8fafc;border:1px solid rgba(219,227,238,.95)}.preview-summary.complete{background:#effcf3;border-color:#bbf7d0}.summary-pill{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:7px 12px;border-radius:999px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:800}.preview-summary.complete .summary-pill{background:#dcfce7;color:#166534}.summary-text{margin:0;font-size:13px;line-height:1.5;color:#475569}
-.preview-toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:12px}.preview-toolbar-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.tab-list{display:inline-flex;align-items:center;gap:4px;padding:4px;border:1px solid #dbe3ee;border-radius:999px;background:#f8fafc}.tab-btn{border:none;background:transparent;color:#64748b;padding:8px 13px;border-radius:999px;font-size:13px;font-weight:800;cursor:pointer;transition:all .18s ease}.tab-btn.active{background:#eff6ff;color:#1d4ed8;box-shadow:0 10px 18px rgba(37,99,235,.12)}.tab-btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
-.feedback{margin:10px 0 0;border-radius:14px;padding:10px 12px;font-size:13px}.feedback.info{background:#eff6ff;color:#1d4ed8}.feedback.warn{background:#fffbeb;color:#b45309}
-.preview-head,.preview-block-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.preview-stage{margin-top:12px;min-height:0;display:grid;flex:1 1 auto;overflow:hidden}.preview-scroll{min-height:0;overflow-y:auto;padding-right:6px;padding-bottom:24px;display:grid;gap:14px;align-content:start;scrollbar-gutter:stable}.preview-scroll.preview-mode{justify-items:center}.preview-paper-frame{width:min(100%,460px);padding:20px;border-radius:32px;background:linear-gradient(180deg,#f8fbff 0%,#eef4fb 100%);border:1px solid rgba(219,227,238,.94);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 18px 36px rgba(15,23,42,.08)}.preview-block,.render-option{border:1px solid #e5edf7;border-radius:18px;background:#fcfdff}.preview-block{padding:16px}.preview-paper{width:100%;border-radius:24px;background:#fff;box-shadow:0 16px 30px rgba(15,23,42,.08)}.preview-block h3{margin:0}.type-badge{border-radius:999px;padding:6px 10px;background:#e2e8f0;color:#334155;font-size:12px;font-weight:800}.preview-section+.preview-section{margin-top:18px}.render-option-list{display:grid;gap:10px}.render-option{display:flex;gap:10px;padding:12px;background:#fff}.option-key{width:28px;height:28px;flex-shrink:0;border-radius:999px;background:#dbeafe;color:#1d4ed8;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:800}.sub-list{margin:0;padding-left:18px;color:#334155;line-height:1.7}
-.markdown-content :deep(pre){margin:.45rem 0;padding:.7rem .8rem;border-radius:12px;background:#0f172a;overflow-x:auto}.markdown-content :deep(pre code){color:#e2e8f0}.markdown-content :deep(code:not(pre code)){background:#e2e8f0;border-radius:6px;padding:.08rem .32rem}.markdown-content :deep(img){max-width:100%;border-radius:12px}
-.preview-block pre{margin:12px 0 0;overflow:auto;border-radius:16px;background:#0f172a;color:#e2e8f0;padding:18px;white-space:pre-wrap;word-break:break-word}.empty{min-height:220px;display:grid;place-items:center;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:20px;background:#f8fafc}
-.preview-scroll::-webkit-scrollbar{width:10px}.preview-scroll::-webkit-scrollbar-track{background:transparent}.preview-scroll::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:999px;background:rgba(148,163,184,.38);background-clip:padding-box}
-@media (max-width:860px){.preview-head,.preview-block-head,.preview-toolbar,.preview-summary,.preview-toolbar-actions{flex-direction:column;align-items:flex-start}.preview-card{min-height:0;padding:16px}.preview-head h2{font-size:24px}.preview-scroll{padding-right:0;padding-bottom:20px}.preview-paper-frame{width:100%;padding:14px}}
+.panel {
+  padding: 20px;
+  border: 1px solid rgba(148, 163, 184, .18);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .9)
+}
+
+.kicker {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #2563eb
+}
+
+.preview-card {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  overflow: hidden
+}
+
+.preview-head h2 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.1
+}
+
+.muted,
+.small {
+  color: #64748b
+}
+
+.small {
+  font-size: 13px
+}
+
+.ghost-btn {
+  cursor: pointer;
+  border: 1px solid #dbe3ee;
+  border-radius: 999px;
+  background: #fff;
+  color: #334155;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 800;
+  transition: all .18s ease
+}
+
+.ghost-btn.strong {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8
+}
+
+.ghost-btn:hover {
+  transform: translateY(-1px)
+}
+
+.ghost-btn:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+  transform: none
+}
+
+.preview-summary {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #f8fafc;
+  border: 1px solid rgba(219, 227, 238, .95)
+}
+
+.preview-summary.complete {
+  background: #effcf3;
+  border-color: #bbf7d0
+}
+
+.summary-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 800
+}
+
+.preview-summary.complete .summary-pill {
+  background: #dcfce7;
+  color: #166534
+}
+
+.summary-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #475569
+}
+
+.preview-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px
+}
+
+.preview-toolbar-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end
+}
+
+.tab-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #dbe3ee;
+  border-radius: 999px;
+  background: #f8fafc
+}
+
+.tab-btn {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  padding: 8px 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all .18s ease
+}
+
+.tab-btn.active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  box-shadow: 0 10px 18px rgba(37, 99, 235, .12)
+}
+
+.tab-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  box-shadow: none
+}
+
+.feedback {
+  margin: 10px 0 0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 13px
+}
+
+.feedback.info {
+  background: #eff6ff;
+  color: #1d4ed8
+}
+
+.feedback.warn {
+  background: #fffbeb;
+  color: #b45309
+}
+
+.preview-head,
+.preview-block-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start
+}
+
+.preview-stage {
+  margin-top: 12px;
+  min-height: 0;
+  display: grid;
+  flex: 1 1 auto;
+  overflow: hidden
+}
+
+.preview-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+  padding-bottom: 24px;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  scrollbar-gutter: stable
+}
+
+.preview-scroll.preview-mode {
+  justify-items: center
+}
+
+.preview-paper-frame {
+  width: min(100%, 620px);
+  padding: 20px;
+  border-radius: 32px;
+  background: linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
+  border: 1px solid rgba(219, 227, 238, .94);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), 0 18px 36px rgba(15, 23, 42, .08)
+}
+
+.preview-block,
+.render-option {
+  border: 1px solid #e5edf7;
+  border-radius: 18px;
+  background: #fcfdff
+}
+
+.preview-block {
+  padding: 16px
+}
+
+.preview-paper {
+  width: 100%;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 16px 30px rgba(15, 23, 42, .08)
+}
+
+.preview-block.export-block {
+  width: 100%
+}
+
+.preview-block h3 {
+  margin: 0
+}
+
+.type-badge {
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #e2e8f0;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 800
+}
+
+.preview-section+.preview-section {
+  margin-top: 18px
+}
+
+.render-option-list {
+  display: grid;
+  gap: 10px
+}
+
+.render-option {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  background: #fff
+}
+
+.option-key {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800
+}
+
+.sub-list {
+  margin: 0;
+  padding-left: 18px;
+  color: #334155;
+  line-height: 1.7
+}
+
+.markdown-content :deep(pre) {
+  margin: .45rem 0;
+  padding: .7rem .8rem;
+  border-radius: 12px;
+  background: #0f172a;
+  overflow-x: auto
+}
+
+.markdown-content :deep(pre code) {
+  color: #e2e8f0
+}
+
+.markdown-content :deep(code:not(pre code)) {
+  background: #e2e8f0;
+  border-radius: 6px;
+  padding: .08rem .32rem
+}
+
+.markdown-content :deep(img) {
+  max-width: 100%;
+  border-radius: 12px
+}
+
+.preview-block pre {
+  margin: 12px 0 0;
+  overflow: auto;
+  border-radius: 16px;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 18px;
+  white-space: pre-wrap;
+  word-break: break-word
+}
+
+.empty {
+  min-height: 220px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: #64748b;
+  border: 1px dashed #cbd5e1;
+  border-radius: 20px;
+  background: #f8fafc
+}
+
+.preview-scroll::-webkit-scrollbar {
+  width: 10px
+}
+
+.preview-scroll::-webkit-scrollbar-track {
+  background: transparent
+}
+
+.preview-scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, .38);
+  background-clip: padding-box
+}
+
+@media (max-width:860px) {
+
+  .preview-head,
+  .preview-block-head,
+  .preview-toolbar,
+  .preview-summary,
+  .preview-toolbar-actions {
+    flex-direction: column;
+    align-items: flex-start
+  }
+
+  .preview-card {
+    min-height: 0;
+    padding: 16px
+  }
+
+  .preview-head h2 {
+    font-size: 24px
+  }
+
+  .preview-scroll {
+    padding-right: 0;
+    padding-bottom: 20px
+  }
+
+  .preview-paper-frame {
+    width: 100%;
+    padding: 14px
+  }
+}
 </style>
