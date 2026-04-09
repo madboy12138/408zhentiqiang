@@ -18,10 +18,13 @@
 推荐从仓库根运行 workspace 命令：
 
 ```bash
+npm run dev
 npm run dev:web
 npm run build:web
 npm run test:web
 ```
+
+其中 `npm run dev` 会按固定端口同时启动后端、学习端和管理端；学习端入口为 `http://127.0.0.1:5173/practice`。
 
 如果只在当前目录操作，也可以执行：
 

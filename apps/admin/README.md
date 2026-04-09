@@ -11,12 +11,13 @@
 推荐从仓库根运行：
 
 ```bash
+npm run dev
 npm run dev:admin
 npm run build:admin
 npm run test:admin
 ```
 
-当前本地开发端口固定为 `5174`，Playwright 冒烟与后端联调也基于这个端口。
+当前本地开发端口固定为 `5174`，推荐通过 `npm run dev` 统一启动到 `http://127.0.0.1:5174/admin/`。Playwright 冒烟与后端联调也基于这个端口。
 
 ## 边界约束
 

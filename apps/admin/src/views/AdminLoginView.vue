@@ -8,8 +8,7 @@ const form = reactive({
   password: 'admin123456'
 })
 
-const showDevSeedHint =
-  typeof window !== 'undefined' && ['127.0.0.1', 'localhost', '::1'].includes(window.location.hostname)
+const showDevSeedHint = typeof window !== 'undefined' && window.location.hostname === '127.0.0.1'
 
 const errorText = computed(() => adminAuth.loginError.value)
 const loginLoading = adminAuth.loginLoading

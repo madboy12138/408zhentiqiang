@@ -31,6 +31,9 @@
 
 ```bash
 npm install
+npm run dev
+npm run dev:stop
+npm run dev:doctor
 npm run dev:api:logs
 npm run dev:api:stop
 npm run dev:web
@@ -42,6 +45,14 @@ npm run test:web
 npm run test:admin
 npm test
 ```
+
+推荐优先使用 `npm run dev`，它会固定启动：
+
+- 后端 `http://127.0.0.1:8000`
+- 学习端 `http://127.0.0.1:5173`
+- 管理端 `http://127.0.0.1:5174/admin/`
+
+`npm run dev:stop` 会清理当前仓库残余的固定端口进程，`npm run dev:doctor` 会打印开发链路诊断结果。
 
 `npm run dev:api:logs` 会在后台启动后端，并把日志统一写到 `artifacts/logs/`。
 如果再次启动时提示 `Port 8000 is already in use`，通常说明后端已经在跑，或上一次进程还没退出；可以先执行 `npm run dev:api:stop`。

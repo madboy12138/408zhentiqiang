@@ -9,6 +9,9 @@
     "packages/frontend-shared"
   ],
   "scripts": {
+    "dev": "node ./scripts/dev-stack.mjs start",
+    "dev:stop": "node ./scripts/dev-stack.mjs stop",
+    "dev:doctor": "node ./scripts/dev-stack.mjs doctor",
     "dev:api:logs": "powershell -ExecutionPolicy Bypass -File .\\scripts\\start-backend.ps1 -NoReload",
     "dev:api:stop": "powershell -ExecutionPolicy Bypass -File .\\scripts\\stop-backend.ps1",
     "dev:web": "npm --workspace apps/web run dev",

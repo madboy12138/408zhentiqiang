@@ -1,6 +1,7 @@
 #
 # 后台启动 apps/api 下的 FastAPI 服务。
 # 默认监听 127.0.0.1:8000，并把标准输出/错误输出写入 artifacts/logs/。
+# 启动后会等待 /api/v1/health 返回成功，再视为就绪。
 #
 # 可选参数：
 # -Port       指定启动端口，默认 8000
@@ -27,6 +28,7 @@ $pythonExe = Join-Path $apiDir ".venv\Scripts\python.exe"
 $logsDir = Join-Path $repoRoot "artifacts\logs"
 $stdoutLog = Join-Path $logsDir ("backend-{0}.out.log" -f $Port)
 $stderrLog = Join-Path $logsDir ("backend-{0}.err.log" -f $Port)
+$healthUrl = "http://{0}:{1}/api/v1/health" -f $ListenHost, $Port
 
 function Get-ListeningProcessDetails {
     param(
@@ -47,6 +49,63 @@ function Get-ListeningProcessDetails {
         Name         = $processInfo.Name
         Executable   = $processInfo.ExecutablePath
         CommandLine  = $processInfo.CommandLine
+    }
+}
+
+function Wait-BackendHealth {
+    param(
+        [string]$Url,
+        [System.Diagnostics.Process]$Process,
+        [int]$TimeoutMilliseconds = 20000
+    )
+
+    $existingNoProxy = [string]$env:NO_PROXY
+    $existingLowerNoProxy = [string]$env:no_proxy
+
+    try {
+        $mergedNoProxy = @($existingNoProxy, "127.0.0.1", "localhost") |
+            Where-Object { $_ } |
+            ForEach-Object { $_.Split(",") } |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ } |
+            Select-Object -Unique
+
+        if ($mergedNoProxy.Count -gt 0) {
+            $env:NO_PROXY = $mergedNoProxy -join ","
+            $env:no_proxy = $env:NO_PROXY
+        }
+
+        $deadline = (Get-Date).AddMilliseconds($TimeoutMilliseconds)
+        while ((Get-Date) -lt $deadline) {
+            $Process.Refresh()
+            if ($Process.HasExited) {
+                return $false
+            }
+
+            try {
+                $response = Invoke-WebRequest -UseBasicParsing -Uri $Url -TimeoutSec 2 -ErrorAction Stop
+                if ($response.StatusCode -ge 200 -and $response.StatusCode -lt 300) {
+                    return $true
+                }
+            } catch {
+            }
+
+            Start-Sleep -Milliseconds 500
+        }
+
+        return $false
+    } finally {
+        if ($existingNoProxy) {
+            $env:NO_PROXY = $existingNoProxy
+        } else {
+            Remove-Item Env:NO_PROXY -ErrorAction SilentlyContinue
+        }
+
+        if ($existingLowerNoProxy) {
+            $env:no_proxy = $existingLowerNoProxy
+        } else {
+            Remove-Item Env:no_proxy -ErrorAction SilentlyContinue
+        }
     }
 }
 
@@ -93,7 +152,24 @@ $process = Start-Process `
     -RedirectStandardError $stderrLog `
     -PassThru
 
+if (-not (Wait-BackendHealth -Url $healthUrl -Process $process)) {
+    try {
+        $process.Refresh()
+        if (-not $process.HasExited) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+        }
+    } catch {
+    }
+
+    throw @(
+        ("Backend failed to become healthy on {0}." -f $healthUrl)
+        ("stdout: {0}" -f $stdoutLog)
+        ("stderr: {0}" -f $stderrLog)
+    ) -join [Environment]::NewLine
+}
+
 Write-Host ("Backend started on http://{0}:{1}" -f $ListenHost, $Port)
 Write-Host ("PID: {0}" -f $process.Id)
+Write-Host ("health: {0}" -f $healthUrl)
 Write-Host ("stdout: {0}" -f $stdoutLog)
 Write-Host ("stderr: {0}" -f $stderrLog)

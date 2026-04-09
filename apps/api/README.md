@@ -66,10 +66,24 @@ python scripts/import_questions.py --replace
 
 ## 4. 启动开发服务
 
+推荐直接在仓库根执行：
+
+```bash
+npm run dev
+```
+
+这个命令会固定启动：
+
+- 后端 `http://127.0.0.1:8000`
+- 学习端 `http://127.0.0.1:5173`
+- 管理端 `http://127.0.0.1:5174/admin/`
+
+如果只想单独调试后端，再使用下面的方式：
+
 ```bash
 cd apps/api
 alembic upgrade head
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --host 127.0.0.1 --reload --port 8000
 ```
 
 如果希望把日志统一收纳到仓库根目录的 `artifacts/logs/`，可以在仓库根执行：
@@ -91,11 +105,11 @@ python app/main.py
 
 常用地址：
 
-- 健康检查：`GET http://localhost:8000/api/v1/health`
-- OpenAPI 文档：`http://localhost:8000/docs`
-- 上传资源静态前缀：`http://localhost:8000/uploads/...`
-- 题图静态前缀：`http://localhost:8000/question-assets/...`
-- 讲解配图静态前缀：`http://localhost:8000/guide-assets/...`
+- 健康检查：`GET http://127.0.0.1:8000/api/v1/health`
+- OpenAPI 文档：`http://127.0.0.1:8000/docs`
+- 上传资源静态前缀：`http://127.0.0.1:8000/uploads/...`
+- 题图静态前缀：`http://127.0.0.1:8000/question-assets/...`
+- 讲解配图静态前缀：`http://127.0.0.1:8000/guide-assets/...`
 
 ## 5. 运行测试与结构检查
 
