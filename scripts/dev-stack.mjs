@@ -351,10 +351,41 @@ async function waitForBackendHealth(backendChild, timeoutMs = 20_000) {
   throw new Error(`Backend health check did not pass within ${timeoutMs}ms.`)
 }
 
-function attachPrefixedLogs(stream, prefix, writer) {
+function createApiStderrLineFilter() {
+  let suppressingWindowsAsyncioReset = false
+
+  return (line) => {
+    const text = String(line || '')
+
+    if (suppressingWindowsAsyncioReset) {
+      if (text.includes('ConnectionResetError: [WinError 10054]')) {
+        suppressingWindowsAsyncioReset = false
+      }
+      return null
+    }
+
+    const isKnownWindowsAsyncioReset =
+      text.includes('Exception in callback _ProactorBasePipeTransport._call_connection_lost()')
+
+    if (isKnownWindowsAsyncioReset) {
+      suppressingWindowsAsyncioReset = true
+      return null
+    }
+
+    return text
+  }
+}
+
+function attachPrefixedLogs(stream, prefix, writer, lineFilter = null) {
   if (!stream) return
   const interfaceInstance = readline.createInterface({ input: stream })
-  interfaceInstance.on('line', (line) => writer(`${prefix} ${line}`))
+  interfaceInstance.on('line', (line) => {
+    const nextLine = typeof lineFilter === 'function' ? lineFilter(line) : line
+    if (nextLine == null) {
+      return
+    }
+    writer(`${prefix} ${nextLine}`)
+  })
 }
 
 function spawnManagedProcess({ key, prefix, command, args, cwd, env }) {
@@ -365,7 +396,7 @@ function spawnManagedProcess({ key, prefix, command, args, cwd, env }) {
   })
 
   attachPrefixedLogs(child.stdout, prefix, console.log)
-  attachPrefixedLogs(child.stderr, prefix, console.error)
+  attachPrefixedLogs(child.stderr, prefix, console.error, key === 'api' ? createApiStderrLineFilter() : null)
 
   child.on('error', (error) => {
     console.error(`${prefix} failed to start: ${error.message}`)

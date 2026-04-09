@@ -30,20 +30,20 @@
 常用命令统一从仓库根执行：
 
 ```bash
-npm install
-npm run dev
-npm run dev:stop
-npm run dev:doctor
-npm run dev:api:logs
-npm run dev:api:stop
-npm run dev:web
-npm run dev:admin
-npm run build:web
-npm run build:admin
-npm run test:api
-npm run test:web
-npm run test:admin
-npm test
+npm install        # 安装根工作区依赖
+npm run dev        # 一键启动固定端口开发栈：后端 8000、学习端 5173、管理端 5174
+npm run dev:stop   # 停止本仓库占用 8000/5173/5174 的开发进程
+npm run dev:doctor # 检查固定端口占用、后端健康状态、前端当前目标后端地址
+npm run dev:api:logs # 单独启动后端并持续输出日志，适合排查接口或数据库问题
+npm run dev:api:stop # 单独停止后端开发进程
+npm run dev:web    # 单独启动学习端开发服务器
+npm run dev:admin  # 单独启动管理端开发服务器
+npm run build:web  # 构建学习端生产包
+npm run build:admin # 构建管理端生产包
+npm run test:api   # 运行后端测试
+npm run test:web   # 运行学习端测试
+npm run test:admin # 运行管理端测试
+npm test           # 运行仓库统一测试入口
 ```
 
 推荐优先使用 `npm run dev`，它会固定启动：
