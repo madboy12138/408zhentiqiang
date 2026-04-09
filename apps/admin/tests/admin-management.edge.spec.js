@@ -193,13 +193,14 @@ test.describe.serial('后台管理 Edge 测试', () => {
     try {
       await loginAdminUi(page)
 
+      const searchPanel = page.getByRole('article', { name: '题目检索面板' })
       const searchResponsePromise = page.waitForResponse(
         (response) => response.request().method() === 'GET' && response.url().includes('/api/v1/admin/authoring/search?')
       )
-      await page.getByLabel('年份').nth(0).fill(String(originalQuestion.year))
-      await page.getByLabel('学科').selectOption(String(originalQuestion.subject))
-      await page.getByLabel('关键词').fill(keyword)
-      await page.getByRole('button', { name: '查询题目' }).click()
+      await searchPanel.getByLabel('年份').fill(String(originalQuestion.year))
+      await searchPanel.getByLabel('学科').selectOption(String(originalQuestion.subject))
+      await searchPanel.getByLabel('关键词').fill(keyword)
+      await searchPanel.getByRole('button', { name: '查询题目' }).click()
       await searchResponsePromise
 
       const questionCard = page.locator('.result-card').filter({ hasText: originalQuestion.questionUid }).first()

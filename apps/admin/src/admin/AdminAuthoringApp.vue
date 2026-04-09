@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
     <main class="workspace">
       <div class="left-column">
         <section class="utility-grid">
-          <article class="panel utility-card">
+          <article class="panel utility-card" aria-label="题目检索面板">
             <div class="utility-head">
               <div>
                 <p class="kicker">Question Search</p>
