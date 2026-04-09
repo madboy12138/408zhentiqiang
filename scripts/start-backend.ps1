@@ -22,9 +22,9 @@ $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $scriptDir
-$apiDir = Join-Path $repoRoot "apps\\api"
-$pythonExe = Join-Path $apiDir ".venv\\Scripts\\python.exe"
-$logsDir = Join-Path $repoRoot "artifacts\\logs"
+$apiDir = Join-Path $repoRoot "apps\api"
+$pythonExe = Join-Path $apiDir ".venv\Scripts\python.exe"
+$logsDir = Join-Path $repoRoot "artifacts\logs"
 $stdoutLog = Join-Path $logsDir ("backend-{0}.out.log" -f $Port)
 $stderrLog = Join-Path $logsDir ("backend-{0}.err.log" -f $Port)
 

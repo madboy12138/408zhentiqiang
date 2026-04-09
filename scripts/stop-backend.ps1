@@ -11,9 +11,38 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot = Split-Path -Parent $scriptDir
-$apiDir = Join-Path $repoRoot "apps\\api"
+$script:scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$script:repoRoot = Split-Path -Parent $script:scriptDir
+$script:apiDir = Join-Path $script:repoRoot "apps\api"
+
+function Get-RepoBackendProcesses {
+    param(
+        [int]$TargetPort
+    )
+
+    $allProcesses = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+    if (-not $allProcesses) {
+        return @()
+    }
+
+    return @(
+        $allProcesses | Where-Object {
+            $commandLine = [string]$_.CommandLine
+            $executablePath = [string]$_.ExecutablePath
+            $hasRepoPath = (
+                ($commandLine -and $commandLine.IndexOf($script:apiDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) -or
+                ($executablePath -and $executablePath.IndexOf($script:apiDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+            )
+
+            $hasRepoPath -and
+            $commandLine -and
+            $commandLine.IndexOf("uvicorn", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+            $commandLine.IndexOf("app.main:app", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+            $commandLine.IndexOf("--port $TargetPort", [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+        } |
+            Sort-Object ProcessId -Descending
+    )
+}
 
 function Get-ListeningProcessDetails {
     param(
@@ -32,6 +61,7 @@ function Get-ListeningProcessDetails {
         LocalAddress = $connection.LocalAddress
         LocalPort    = $connection.LocalPort
         Name         = $processInfo.Name
+        ExecutablePath = $processInfo.ExecutablePath
         Executable   = $processInfo.ExecutablePath
         CommandLine  = $processInfo.CommandLine
     }
@@ -43,17 +73,31 @@ if (-not $listener) {
     return
 }
 
-$commandLine = [string]$listener.CommandLine
-$isCurrentRepoBackend = $false
-if ($commandLine) {
-    $isCurrentRepoBackend = (
-        $commandLine.IndexOf($apiDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
-        $commandLine.IndexOf("uvicorn", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
-        $commandLine.IndexOf("app.main:app", [System.StringComparison]::OrdinalIgnoreCase) -ge 0
-    )
+$listenerCommandLine = [string]$listener.CommandLine
+$listenerExecutablePath = [string]$listener.ExecutablePath
+if (-not $listenerExecutablePath) {
+    $listenerExecutablePath = [string]$listener.Executable
 }
 
-if (-not $isCurrentRepoBackend) {
+$listenerHasRepoPath = (
+    ($listenerCommandLine -and $listenerCommandLine.IndexOf($script:apiDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) -or
+    ($listenerExecutablePath -and $listenerExecutablePath.IndexOf($script:apiDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+)
+
+$isCurrentRepoBackend = (
+    $listenerHasRepoPath -and
+    $listenerCommandLine -and
+    $listenerCommandLine.IndexOf("uvicorn", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+    $listenerCommandLine.IndexOf("app.main:app", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+    $listenerCommandLine.IndexOf("--port $Port", [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+)
+
+$backendProcesses = @()
+if ($isCurrentRepoBackend) {
+    $backendProcesses = Get-RepoBackendProcesses -TargetPort $Port
+}
+
+if (-not $isCurrentRepoBackend -or $backendProcesses.Count -eq 0) {
     $processName = if ($listener.Name) { $listener.Name } else { "unknown" }
     $executablePath = if ($listener.Executable) { $listener.Executable } else { "unknown" }
     $displayCommandLine = if ($listener.CommandLine) { $listener.CommandLine } else { "unknown" }
@@ -65,6 +109,6 @@ if (-not $isCurrentRepoBackend) {
     ) -join [Environment]::NewLine
 }
 
-Stop-Process -Id $listener.ProcessId -Force
+Stop-Process -Id ($backendProcesses | Select-Object -ExpandProperty ProcessId) -Force
 Write-Host ("Stopped backend process on port {0}." -f $Port)
-Write-Host ("PID: {0}" -f $listener.ProcessId)
+Write-Host ("PIDs: {0}" -f (($backendProcesses | Select-Object -ExpandProperty ProcessId) -join ", "))

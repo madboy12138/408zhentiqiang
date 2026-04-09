@@ -14,9 +14,11 @@ class Settings(BaseSettings):
         "http://localhost:5173,"
         "http://127.0.0.1:5173,"
         "http://[::1]:5173,"
+        "http://0.0.0.0:5173,"
         "http://localhost:5174,"
         "http://127.0.0.1:5174,"
-        "http://[::1]:5174"
+        "http://[::1]:5174,"
+        "http://0.0.0.0:5174"
     )
     secret_key: str = "change-this-in-production"
     jwt_algorithm: str = "HS256"

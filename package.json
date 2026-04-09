@@ -9,7 +9,7 @@
     "packages/frontend-shared"
   ],
   "scripts": {
-    "dev:api:logs": "powershell -ExecutionPolicy Bypass -File .\\scripts\\start-backend.ps1",
+    "dev:api:logs": "powershell -ExecutionPolicy Bypass -File .\\scripts\\start-backend.ps1 -NoReload",
     "dev:api:stop": "powershell -ExecutionPolicy Bypass -File .\\scripts\\stop-backend.ps1",
     "dev:web": "npm --workspace apps/web run dev",
     "dev:admin": "npm --workspace apps/admin run dev",
