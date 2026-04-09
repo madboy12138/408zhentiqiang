@@ -41,6 +41,9 @@ function mountPreviewPanel(props = {}) {
       isComplete: false
     },
     copyMarkdown: vi.fn(),
+    runPreviewAction: vi.fn(),
+    previewActionLabel: '生成预览',
+    previewActionDisabled: false,
     subjectLabel: (subject) => subject,
     questionTypeLabel: (type) => type,
     renderMarkdown: (source) => `<p>${source}</p>`,
@@ -80,8 +83,29 @@ describe('AuthoringPreviewPanel', () => {
     view.unmount()
   })
 
+  it('renders preview actions in the preview card header area', async () => {
+    const runPreviewAction = vi.fn()
+    const view = mountPreviewPanel({
+      previewQuestion: createPreviewQuestion(),
+      runPreviewAction,
+      previewActionLabel: '刷新预览',
+      previewDirty: true
+    })
+
+    const previewActionButton = Array.from(view.container.querySelectorAll('button')).find((button) => button.textContent?.includes('刷新预览'))
+    expect(previewActionButton).toBeTruthy()
+
+    previewActionButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await nextTick()
+
+    expect(runPreviewAction).toHaveBeenCalledTimes(1)
+
+    view.unmount()
+  })
+
   it('keeps feedback visible and switches between preview and export tabs', async () => {
     const copyMarkdown = vi.fn()
+    const runPreviewAction = vi.fn()
     const view = mountPreviewPanel({
       previewQuestion: createPreviewQuestion(),
       markdownOutput: '# markdown export',
@@ -93,13 +117,17 @@ describe('AuthoringPreviewPanel', () => {
         summaryText: '已满足发布前检查',
         isComplete: true
       },
-      copyMarkdown
+      copyMarkdown,
+      runPreviewAction,
+      previewActionLabel: '刷新预览'
     })
 
     expect(view.container.textContent).toContain('导出内容已复制到剪贴板')
     expect(view.container.textContent).toContain('内容已更新，右侧预览尚未刷新，请重新生成预览。')
     expect(view.container.querySelector('.tab-btn.active')?.textContent).toContain('预览')
     expect(view.container.querySelector('.preview-block h3')?.textContent).toContain('复杂度判断')
+    expect(view.container.querySelector('.preview-paper-frame')).toBeTruthy()
+    expect(view.container.textContent).toContain('刷新预览')
 
     view.container.querySelectorAll('.tab-btn')[1].dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()

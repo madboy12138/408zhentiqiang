@@ -192,6 +192,11 @@ test.describe.serial('后台管理 Edge 测试', () => {
 
     try {
       await loginAdminUi(page)
+      const publishButton = page.getByRole('button', { name: '发布到题库' })
+
+      await expect(publishButton).toBeDisabled()
+      await page.evaluate(() => window.scrollTo(0, 400))
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 
       const searchPanel = page.getByRole('article', { name: '题目检索面板' })
       const searchResponsePromise = page.waitForResponse(
@@ -213,6 +218,23 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await questionCard.click()
       await detailResponsePromise
 
+      const workspaceColumns = await page.locator('.workspace').evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean))
+      expect(workspaceColumns).toHaveLength(3)
+
+      const resultListMetrics = await page.locator('.result-list').evaluate((node) => ({
+        overflowY: getComputedStyle(node).overflowY,
+        clientHeight: node.clientHeight,
+        scrollHeight: node.scrollHeight
+      }))
+      expect(['auto', 'scroll']).toContain(resultListMetrics.overflowY)
+      expect(resultListMetrics.clientHeight).toBeGreaterThan(0)
+      expect(resultListMetrics.scrollHeight).toBeGreaterThanOrEqual(resultListMetrics.clientHeight)
+
+      const toolbarPosition = await page.locator('.editor-shell .toolbar-shell').evaluate((node) => getComputedStyle(node).position)
+      expect(toolbarPosition).toBe('static')
+      await expect(page.locator('.result-card.active')).toContainText(originalQuestion.questionUid)
+      await expect(publishButton).toBeEnabled()
+
       await expect(page.locator('.preview-card')).toHaveCount(1)
       await expect(page.getByRole('heading', { name: '发布前检查' })).toHaveCount(0)
       await expect(page.getByRole('heading', { name: '草稿状态' })).toHaveCount(0)
@@ -225,14 +247,86 @@ test.describe.serial('后台管理 Edge 测试', () => {
       const titleInput = page.getByPlaceholder('例如：时间复杂度 / 银行家算法 / AOE 网')
       await expect(titleInput).toHaveValue(originalTitle)
       await titleInput.fill(updatedTitle)
+      const stemInput = page.getByPlaceholder('请输入题干')
+      const longStem = `${await stemInput.inputValue()}\n\n${'录题工作台独立滚动检查。'.repeat(120)}`
+      await stemInput.fill(longStem)
+
+      const previewActionButton = page.locator('.preview-card').getByRole('button', { name: '刷新预览' })
+      await expect(previewActionButton).toBeVisible()
 
       const previewResponsePromise = page.waitForResponse(
         (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
       )
-      await page.getByRole('button', { name: '生成预览' }).click()
+      await previewActionButton.click()
       await previewResponsePromise
       await expect(page.locator('.preview-card')).toHaveCount(1)
       await expect(page.locator('.preview-block').first()).toContainText(updatedTitle)
+      await expect(page.locator('.preview-paper-frame')).toHaveCount(1)
+
+      const scrollMetrics = await page.locator('.workspace').evaluate(() => {
+        const result = document.querySelector('.result-list')
+        const editor = document.querySelector('.editor-content')
+        const preview = document.querySelector('.preview-scroll')
+        const root = document.scrollingElement
+        return {
+          page: root ? { clientHeight: root.clientHeight, scrollHeight: root.scrollHeight } : null,
+          result: result ? { clientHeight: result.clientHeight, scrollHeight: result.scrollHeight, overflowY: getComputedStyle(result).overflowY } : null,
+          editor: editor ? { clientHeight: editor.clientHeight, scrollHeight: editor.scrollHeight, overflowY: getComputedStyle(editor).overflowY } : null,
+          preview: preview ? { clientHeight: preview.clientHeight, scrollHeight: preview.scrollHeight, overflowY: getComputedStyle(preview).overflowY } : null
+        }
+      })
+      expect(scrollMetrics.page).toBeTruthy()
+      expect(scrollMetrics.page.scrollHeight).toBeLessThanOrEqual(scrollMetrics.page.clientHeight + 2)
+      expect(scrollMetrics.result?.scrollHeight).toBeGreaterThan(scrollMetrics.result?.clientHeight || 0)
+      expect(scrollMetrics.editor?.scrollHeight).toBeGreaterThan(scrollMetrics.editor?.clientHeight || 0)
+      expect(scrollMetrics.preview?.scrollHeight).toBeGreaterThan(scrollMetrics.preview?.clientHeight || 0)
+      expect(['auto', 'scroll']).toContain(scrollMetrics.editor?.overflowY)
+      expect(['auto', 'scroll']).toContain(scrollMetrics.preview?.overflowY)
+
+      const afterLeftScroll = await page.evaluate(() => {
+        const result = document.querySelector('.result-list')
+        const editor = document.querySelector('.editor-content')
+        const preview = document.querySelector('.preview-scroll')
+        result.scrollTop = 240
+        return {
+          result: result.scrollTop,
+          editor: editor.scrollTop,
+          preview: preview.scrollTop
+        }
+      })
+      expect(afterLeftScroll.result).toBeGreaterThan(0)
+      expect(afterLeftScroll.editor).toBe(0)
+      expect(afterLeftScroll.preview).toBe(0)
+
+      const afterEditorScroll = await page.evaluate(() => {
+        const result = document.querySelector('.result-list')
+        const editor = document.querySelector('.editor-content')
+        const preview = document.querySelector('.preview-scroll')
+        editor.scrollTop = 320
+        return {
+          result: result.scrollTop,
+          editor: editor.scrollTop,
+          preview: preview.scrollTop
+        }
+      })
+      expect(afterEditorScroll.result).toBe(afterLeftScroll.result)
+      expect(afterEditorScroll.editor).toBeGreaterThan(0)
+      expect(afterEditorScroll.preview).toBe(0)
+
+      const afterPreviewScroll = await page.evaluate(() => {
+        const result = document.querySelector('.result-list')
+        const editor = document.querySelector('.editor-content')
+        const preview = document.querySelector('.preview-scroll')
+        preview.scrollTop = 280
+        return {
+          result: result.scrollTop,
+          editor: editor.scrollTop,
+          preview: preview.scrollTop
+        }
+      })
+      expect(afterPreviewScroll.result).toBe(afterEditorScroll.result)
+      expect(afterPreviewScroll.editor).toBe(afterEditorScroll.editor)
+      expect(afterPreviewScroll.preview).toBeGreaterThan(0)
 
       const saveResponsePromise = page.waitForResponse(
         (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/save-markdown')
@@ -245,7 +339,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       const publishResponsePromise = page.waitForResponse(
         (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/publish')
       )
-      await page.getByRole('button', { name: '发布到题库' }).click()
+      await publishButton.click()
       const publishResponse = await publishResponsePromise
       expect(publishResponse.ok()).toBeTruthy()
       const publishPayload = await publishResponse.json()
@@ -264,6 +358,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await page.getByRole('button', { name: '新建题目' }).click()
       await expect(authoringYearInput).not.toHaveAttribute('readonly', '')
       await expect(authoringQuestionIdInput).not.toHaveAttribute('readonly', '')
+      await expect(publishButton).toBeDisabled()
     } catch (error) {
       testError = error
       throw error

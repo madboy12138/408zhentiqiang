@@ -123,6 +123,16 @@ describe('useAdminAuthoringStore', () => {
       summaryText: '已满足发布前检查',
       isComplete: true
     })
+    expect(store.canPublish.value).toBe(true)
+    expect(store.publishStatusText.value).toBe('已满足发布前检查，可直接发布。')
+    expect(store.publishDisabledReason.value).toBe('')
+    expect(store.previewActionLabel.value).toBe('生成预览')
+    expect(store.previewActionDisabled.value).toBe(false)
+
+    store.form.title = '复杂度判断（已修改）'
+
+    expect(store.previewDirty.value).toBe(true)
+    expect(store.previewActionLabel.value).toBe('刷新预览')
 
     store.resetForm()
 
@@ -141,6 +151,9 @@ describe('useAdminAuthoringStore', () => {
       summaryText: '待补充：基本信息、知识点，等 3 项待补充',
       isComplete: false
     })
+    expect(store.canPublish.value).toBe(false)
+    expect(store.publishStatusText.value).toBe('待补充：基本信息、知识点，等 3 项待补充')
+    expect(store.publishDisabledReason.value).toBe('待补充：基本信息、知识点，等 3 项待补充')
   })
 
   it('keeps knowledge point search and selected tags in sync with pointIdsText', async () => {

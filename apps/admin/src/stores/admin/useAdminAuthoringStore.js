@@ -170,6 +170,19 @@ export function useAdminAuthoringStore() {
       isComplete: false
     }
   })
+  const canPublish = computed(() => readinessSummary.value.isComplete)
+  const publishStatusText = computed(() => (
+    readinessSummary.value.isComplete ? '已满足发布前检查，可直接发布。' : readinessSummary.value.summaryText
+  ))
+  const publishDisabledReason = computed(() => (canPublish.value ? '' : readinessSummary.value.summaryText))
+  const previewActionLabel = computed(() => {
+    const hasPendingPreview = Boolean(preview.value) && previewDirty.value
+    if (loadingAction.value === 'preview') {
+      return hasPendingPreview ? '刷新中...' : '生成中...'
+    }
+    return hasPendingPreview ? '刷新预览' : '生成预览'
+  })
+  const previewActionDisabled = computed(() => loadingAction.value !== '')
   const heroMetrics = computed(() => [
     { label: '流程', value: '检索 -> 录入 -> 预览 -> 保存 -> 发布' },
     { label: '题型', value: isChoice.value ? '选择题' : '主观题' },
@@ -446,6 +459,11 @@ export function useAdminAuthoringStore() {
     previewQuestion,
     previewDirty,
     readinessSummary,
+    canPublish,
+    publishStatusText,
+    publishDisabledReason,
+    previewActionLabel,
+    previewActionDisabled,
     heroMetrics,
     markdownOutput,
     pointIds,

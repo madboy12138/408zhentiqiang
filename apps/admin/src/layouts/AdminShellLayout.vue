@@ -33,7 +33,7 @@ onMounted(() => {
     </section>
   </div>
 
-  <div v-else class="workspace-shell">
+  <div v-else class="workspace-shell" :class="{ 'authoring-shell': activeMode === 'authoring' }">
     <header class="workspace-topbar">
       <div>
         <p class="kicker">Admin Workspace</p>
@@ -51,7 +51,9 @@ onMounted(() => {
       </div>
     </header>
 
-    <RouterView />
+    <main class="workspace-content" :class="{ 'authoring-content': activeMode === 'authoring' }">
+      <RouterView />
+    </main>
   </div>
 </template>
 
@@ -85,6 +87,8 @@ onMounted(() => {
 
 .workspace-shell {
   min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   padding: 24px;
   background:
     radial-gradient(circle at top left, rgba(59, 130, 246, 0.12), transparent 22%),
@@ -92,11 +96,32 @@ onMounted(() => {
     linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
 }
 
+.workspace-shell.authoring-shell {
+  height: 100vh;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
 .workspace-topbar {
   width: min(1720px, 100%);
   margin: 0 auto 16px;
   display: grid;
   gap: 14px;
+}
+
+.workspace-content {
+  width: min(1720px, 100%);
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.workspace-content.authoring-content {
+  display: grid;
+  overflow: hidden;
+}
+
+.workspace-content.authoring-content > * {
+  min-height: 0;
 }
 
 .workspace-nav {
@@ -182,6 +207,17 @@ onMounted(() => {
 
   .workspace-nav button {
     flex: 1;
+  }
+}
+
+@media (max-width: 1280px) {
+  .workspace-shell.authoring-shell {
+    height: auto;
+    overflow: visible;
+  }
+
+  .workspace-content.authoring-content {
+    overflow: visible;
   }
 }
 </style>
