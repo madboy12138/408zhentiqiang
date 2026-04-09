@@ -3,7 +3,7 @@ import texmath from 'markdown-it-texmath'
 import katex from 'katex'
 import DOMPurify from 'dompurify'
 
-const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || '')
+const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000')
   .trim()
   .replace(/\/+$/, '')
 
