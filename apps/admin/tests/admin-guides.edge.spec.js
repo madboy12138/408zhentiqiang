@@ -58,6 +58,138 @@ function buildGuideResponse(payload, overrides = {}) {
   }
 }
 
+function createGuideSourceSummary(overrides = {}) {
+  return {
+    hasMarkdown: true,
+    hasDatabase: false,
+    loadedFrom: 'markdown',
+    syncStatus: 'markdown-only',
+    ...overrides
+  }
+}
+
+function buildGuideLoadQuery(requestUrl) {
+  const url = new URL(requestUrl)
+  return {
+    kind: url.searchParams.get('kind') || '',
+    subject: url.searchParams.get('subject') || '',
+    chapterNumber: url.searchParams.get('chapter_number') || '',
+    pointId: url.searchParams.get('point_id') || ''
+  }
+}
+
+async function setupGuideWorkspaceRoutes(page, { capturedActions = [], persistedGuideState }) {
+  await page.route('**/api/v1/admin/guides/preview', async (route) => {
+    const payload = JSON.parse(route.request().postData() || '{}')
+    capturedActions.push({ action: 'preview', payload })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        message: '预览已生成，可继续检查内容。',
+        ...buildGuideResponse(payload)
+      })
+    })
+  })
+
+  await page.route('**/api/v1/admin/guides/save-markdown', async (route) => {
+    const payload = JSON.parse(route.request().postData() || '{}')
+    capturedActions.push({ action: 'save', payload })
+    persistedGuideState.current = buildGuideResponse(payload, {
+      savedPath: buildTargetPath(payload),
+      sourceSummary: createGuideSourceSummary()
+    })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        message: '讲解源文件已保存到 guides 目录。',
+        ...persistedGuideState.current
+      })
+    })
+  })
+
+  await page.route('**/api/v1/admin/guides/publish', async (route) => {
+    const payload = JSON.parse(route.request().postData() || '{}')
+    capturedActions.push({ action: 'publish', payload })
+    persistedGuideState.current = buildGuideResponse(payload, {
+      savedPath: buildTargetPath(payload),
+      publishAction: 'created',
+      sourceSummary: createGuideSourceSummary({
+        hasDatabase: true,
+        syncStatus: 'synced'
+      })
+    })
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        message: '讲解已保存并发布。',
+        ...persistedGuideState.current
+      })
+    })
+  })
+
+  await page.route('**/api/v1/admin/guides/load?*', async (route) => {
+    capturedActions.push({
+      action: 'load',
+      query: buildGuideLoadQuery(route.request().url())
+    })
+
+    if (!persistedGuideState.current) {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ detail: '未找到对应讲解，请先录入后再读取。' })
+      })
+      return
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        message: '讲解已载入，可继续编辑。',
+        ...persistedGuideState.current
+      })
+    })
+  })
+
+  await page.route('**/api/v1/admin/guides/upload-image', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        message: '配图已上传并插入正文。',
+        markdown: '![配图1](/guide-assets/os/chapter/chapter-2/guide-diagram.png)'
+      })
+    })
+  })
+}
+
+async function selectGuideTarget(page, payload) {
+  const targetNodeSection = page.locator('.section').filter({ hasText: '目标节点' }).first()
+  await targetNodeSection.locator('select').nth(0).selectOption(payload.kind)
+  await targetNodeSection.locator('select').nth(1).selectOption(payload.subject)
+
+  if (payload.kind === 'chapter' || payload.kind === 'point') {
+    await targetNodeSection.locator('select').nth(2).selectOption(String(payload.chapterNumber || ''))
+  }
+
+  if (payload.kind === 'point') {
+    await targetNodeSection.locator('select').nth(3).selectOption(String(payload.pointId || ''))
+  }
+
+  return targetNodeSection
+}
+
+async function fillGuideWorkspace(page, payload) {
+  await selectGuideTarget(page, payload)
+  await page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读').fill(payload.title)
+  await page.getByPlaceholder('用于讲解页顶部导语、列表摘要和工作台快速识别。').fill(payload.summary)
+  await page.getByPlaceholder('请直接输入教辅式 Markdown 长文。').fill(payload.contentMarkdown)
+}
+
 async function loginAdminUi(page) {
   await page.goto('/admin/login')
   await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
@@ -80,109 +212,10 @@ async function openGuideWorkspace(page) {
 test.describe('讲解工作台 Edge 测试', () => {
   test('管理员可以在讲解工作台预览保存发布并回填已有讲解', async ({ page }) => {
     const capturedActions = []
-    let persistedGuide = null
+    const persistedGuideState = { current: null }
 
     await page.setViewportSize({ width: 1920, height: 1080 })
-
-    await page.route('**/api/v1/admin/guides/preview', async (route) => {
-      const payload = JSON.parse(route.request().postData() || '{}')
-      capturedActions.push({ action: 'preview', payload })
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          message: '预览已生成，可继续检查内容。',
-          ...buildGuideResponse(payload)
-        })
-      })
-    })
-
-    await page.route('**/api/v1/admin/guides/save-markdown', async (route) => {
-      const payload = JSON.parse(route.request().postData() || '{}')
-      capturedActions.push({ action: 'save', payload })
-      persistedGuide = buildGuideResponse(payload, {
-        savedPath: buildTargetPath(payload),
-        sourceSummary: {
-          hasMarkdown: true,
-          hasDatabase: false,
-          loadedFrom: 'markdown',
-          syncStatus: 'markdown-only'
-        }
-      })
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          message: '讲解源文件已保存到 guides 目录。',
-          ...persistedGuide
-        })
-      })
-    })
-
-    await page.route('**/api/v1/admin/guides/publish', async (route) => {
-      const payload = JSON.parse(route.request().postData() || '{}')
-      capturedActions.push({ action: 'publish', payload })
-      persistedGuide = buildGuideResponse(payload, {
-        savedPath: buildTargetPath(payload),
-        publishAction: 'created',
-        sourceSummary: {
-          hasMarkdown: true,
-          hasDatabase: true,
-          loadedFrom: 'markdown',
-          syncStatus: 'synced'
-        }
-      })
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          message: '讲解已保存并发布。',
-          ...persistedGuide
-        })
-      })
-    })
-
-    await page.route('**/api/v1/admin/guides/load?*', async (route) => {
-      const url = new URL(route.request().url())
-      capturedActions.push({
-        action: 'load',
-        query: {
-          kind: url.searchParams.get('kind') || '',
-          subject: url.searchParams.get('subject') || '',
-          chapterNumber: url.searchParams.get('chapter_number') || '',
-          pointId: url.searchParams.get('point_id') || ''
-        }
-      })
-
-      if (!persistedGuide) {
-        await route.fulfill({
-          status: 404,
-          contentType: 'application/json',
-          body: JSON.stringify({ detail: '未找到对应讲解，请先录入后再读取。' })
-        })
-        return
-      }
-
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          message: '讲解已载入，可继续编辑。',
-          ...persistedGuide
-        })
-      })
-    })
-
-    await page.route('**/api/v1/admin/guides/upload-image', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          message: '配图已上传并插入正文。',
-          markdown: '![配图1](/guide-assets/os/chapter/chapter-2/guide-diagram.png)'
-        })
-      })
-    })
+    await setupGuideWorkspaceRoutes(page, { capturedActions, persistedGuideState })
 
     await openGuideWorkspace(page)
 
@@ -191,10 +224,11 @@ test.describe('讲解工作台 Edge 测试', () => {
     expect(pageBox?.width || 0).toBeGreaterThan(1680)
     expect(pageBox?.x || 0).toBeGreaterThan(40)
 
-    const targetNodeSection = page.locator('.section').filter({ hasText: '目标节点' }).first()
-    await targetNodeSection.locator('select').nth(0).selectOption('chapter')
-    await targetNodeSection.locator('select').nth(1).selectOption('os')
-    await targetNodeSection.locator('select').nth(2).selectOption('2')
+    await selectGuideTarget(page, {
+      kind: 'chapter',
+      subject: 'os',
+      chapterNumber: '2'
+    })
 
     const titleInput = page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读')
     const summaryInput = page.getByPlaceholder('用于讲解页顶部导语、列表摘要和工作台快速识别。')
@@ -304,6 +338,177 @@ test.describe('讲解工作台 Edge 测试', () => {
             subject: 'os',
             chapterNumber: '2',
             pointId: ''
+          })
+        })
+      ])
+    )
+  })
+
+  test('讲解工作台支持学科总览讲解的预览保存与回填', async ({ page }) => {
+    const capturedActions = []
+    const persistedGuideState = { current: null }
+    const payload = {
+      kind: 'subject',
+      subject: 'cn',
+      chapterNumber: '',
+      pointId: '',
+      title: '计算机网络总览 [讲解工作台 E2E]',
+      summary: '面向学科总览的导读与回填测试。',
+      contentMarkdown: '## 学科总览\n\n先理解分层与协议，再回到题型。'
+    }
+
+    await setupGuideWorkspaceRoutes(page, { capturedActions, persistedGuideState })
+    await openGuideWorkspace(page)
+    const targetNodeSection = await selectGuideTarget(page, payload)
+
+    await expect(targetNodeSection.locator('select')).toHaveCount(2)
+
+    await fillGuideWorkspace(page, payload)
+
+    const previewResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/guides/preview')
+    )
+    await page.getByRole('button', { name: '生成预览' }).click()
+    const previewResponse = await previewResponsePromise
+    expect(previewResponse.ok()).toBeTruthy()
+
+    await expect(page.locator('.preview-card')).toContainText(buildTargetPath(payload))
+    await expect(page.locator('.guide-preview')).toContainText('学科总览')
+
+    const saveResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/guides/save-markdown')
+    )
+    await page.getByRole('button', { name: '保存源文件' }).click()
+    const saveResponse = await saveResponsePromise
+    expect(saveResponse.ok()).toBeTruthy()
+
+    await page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读').fill('临时学科草稿')
+    await page.getByPlaceholder('用于讲解页顶部导语、列表摘要和工作台快速识别。').fill('临时摘要')
+    await page.getByPlaceholder('请直接输入教辅式 Markdown 长文。').fill('# 临时内容')
+
+    const loadResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'GET' && response.url().includes('/api/v1/admin/guides/load?')
+    )
+    await page.getByRole('button', { name: '读取已有' }).click()
+    const loadResponse = await loadResponsePromise
+    expect(loadResponse.ok()).toBeTruthy()
+
+    await expect(page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读')).toHaveValue(payload.title)
+    await expect(page.getByPlaceholder('用于讲解页顶部导语、列表摘要和工作台快速识别。')).toHaveValue(payload.summary)
+    await expect(page.getByPlaceholder('请直接输入教辅式 Markdown 长文。')).toHaveValue(payload.contentMarkdown)
+
+    expect(capturedActions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'preview',
+          payload: expect.objectContaining({
+            kind: 'subject',
+            subject: 'cn',
+            chapterNumber: '',
+            pointId: '',
+            title: payload.title
+          })
+        }),
+        expect.objectContaining({
+          action: 'save',
+          payload: expect.objectContaining({
+            kind: 'subject',
+            subject: 'cn',
+            chapterNumber: '',
+            pointId: ''
+          })
+        }),
+        expect.objectContaining({
+          action: 'load',
+          query: expect.objectContaining({
+            kind: 'subject',
+            subject: 'cn',
+            chapterNumber: '',
+            pointId: ''
+          })
+        })
+      ])
+    )
+  })
+
+  test('讲解工作台支持考点讲解的预览保存与回填', async ({ page }) => {
+    const capturedActions = []
+    const persistedGuideState = { current: null }
+    const payload = {
+      kind: 'point',
+      subject: 'ds',
+      chapterNumber: '1',
+      pointId: 'DS-1-1',
+      title: '数据结构考点讲解 [讲解工作台 E2E]',
+      summary: '面向考点讲解的导读与回填测试。',
+      contentMarkdown: '## 考点拆解\n\n先抓定义，再抓典型操作。'
+    }
+
+    await setupGuideWorkspaceRoutes(page, { capturedActions, persistedGuideState })
+    await openGuideWorkspace(page)
+    await fillGuideWorkspace(page, payload)
+
+    const previewResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/guides/preview')
+    )
+    await page.getByRole('button', { name: '生成预览' }).click()
+    const previewResponse = await previewResponsePromise
+    expect(previewResponse.ok()).toBeTruthy()
+
+    await expect(page.locator('.preview-card')).toContainText(buildTargetPath(payload))
+    await expect(page.locator('.guide-preview')).toContainText('考点拆解')
+
+    const saveResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/guides/save-markdown')
+    )
+    await page.getByRole('button', { name: '保存源文件' }).click()
+    const saveResponse = await saveResponsePromise
+    expect(saveResponse.ok()).toBeTruthy()
+
+    await page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读').fill('临时考点草稿')
+    await page.getByPlaceholder('用于讲解页顶部导语、列表摘要和工作台快速识别。').fill('临时摘要')
+    await page.getByPlaceholder('请直接输入教辅式 Markdown 长文。').fill('# 临时内容')
+
+    const loadResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'GET' && response.url().includes('/api/v1/admin/guides/load?')
+    )
+    await page.getByRole('button', { name: '读取已有' }).click()
+    const loadResponse = await loadResponsePromise
+    expect(loadResponse.ok()).toBeTruthy()
+
+    await expect(page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读')).toHaveValue(payload.title)
+    await expect(page.getByPlaceholder('用于讲解页顶部导语、列表摘要和工作台快速识别。')).toHaveValue(payload.summary)
+    await expect(page.getByPlaceholder('请直接输入教辅式 Markdown 长文。')).toHaveValue(payload.contentMarkdown)
+    await expect(page.locator('.preview-card')).toContainText(buildTargetPath(payload))
+
+    expect(capturedActions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'preview',
+          payload: expect.objectContaining({
+            kind: 'point',
+            subject: 'ds',
+            chapterNumber: '',
+            pointId: 'DS-1-1',
+            title: payload.title
+          })
+        }),
+        expect.objectContaining({
+          action: 'save',
+          payload: expect.objectContaining({
+            kind: 'point',
+            subject: 'ds',
+            chapterNumber: '',
+            pointId: 'DS-1-1'
+          })
+        }),
+        expect.objectContaining({
+          action: 'load',
+          query: expect.objectContaining({
+            kind: 'point',
+            subject: 'ds',
+            chapterNumber: '',
+            pointId: 'DS-1-1'
           })
         })
       ])

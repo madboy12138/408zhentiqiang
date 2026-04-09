@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test'
 import { buildBackendPythonCommand, resolveApiDir } from '../../scripts/backend-python.mjs'
 import { createPlaywrightE2ERuntime, ensureLocalNoProxy } from '../../scripts/playwright-e2e-runtime.mjs'
 
@@ -13,7 +13,6 @@ const e2eRuntime = await createPlaywrightE2ERuntime({ label: 'web-playwright' })
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: /.*\.edge\.spec\.js$/,
   timeout: 120_000,
   expect: {
     timeout: 10_000
@@ -24,17 +23,32 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: 'http://127.0.0.1:5173',
-    browserName: 'chromium',
-    channel: 'msedge',
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'off',
-    viewport: {
-      width: 1440,
-      height: 1000
-    }
+    video: 'off'
   },
+  projects: [
+    {
+      name: 'desktop-edge',
+      testMatch: /.*\.edge\.spec\.js$/,
+      use: {
+        browserName: 'chromium',
+        channel: 'msedge',
+        viewport: {
+          width: 1440,
+          height: 1000
+        }
+      }
+    },
+    {
+      name: 'mobile-chromium',
+      testMatch: /.*\.mobile\.spec\.js$/,
+      use: {
+        ...devices['Pixel 7']
+      }
+    }
+  ],
   webServer: [
     {
       command: buildBackendPythonCommand(['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(e2eRuntime.backendPort)], apiDir),

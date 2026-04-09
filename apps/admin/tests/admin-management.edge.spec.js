@@ -162,6 +162,45 @@ async function getAdminAccessToken(page) {
   })
 }
 
+async function loadAuthoringQuestionInUi(page, question) {
+  const keyword = String(question?.title || '').slice(0, Math.min(String(question?.title || '').length, 8))
+  const searchPanel = page.getByRole('article', { name: '题目检索面板' })
+  const searchResponsePromise = page.waitForResponse(
+    (response) => response.request().method() === 'GET' && response.url().includes('/api/v1/admin/authoring/search?')
+  )
+
+  await searchPanel.getByLabel('年份').fill(String(question.year))
+  await searchPanel.getByLabel('学科').selectOption(String(question.subject))
+  await searchPanel.getByLabel('关键词').fill(keyword)
+  await searchPanel.getByRole('button', { name: '查询题目' }).click()
+  await searchResponsePromise
+
+  const questionCard = page.locator('.result-card').filter({ hasText: question.questionUid }).first()
+  await expect(questionCard).toBeVisible()
+
+  const detailResponsePromise = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      response.url().includes(`/api/v1/admin/authoring/${encodeURIComponent(question.questionUid)}`)
+  )
+  await questionCard.click()
+  await detailResponsePromise
+
+  await expect(page.locator('.result-card.active')).toContainText(question.questionUid)
+  return questionCard
+}
+
+async function refreshAuthoringPreview(page) {
+  const previewActionButton = page.locator('.preview-card').getByRole('button', { name: /^(刷新预览|生成预览)$/ })
+  await expect(previewActionButton).toBeVisible()
+
+  const previewResponsePromise = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
+  )
+  await previewActionButton.click()
+  return await previewResponsePromise
+}
+
 test.describe.serial('后台管理 Edge 测试', () => {
   test('未登录访问后台受保护页会跳转到登录页，登录后回到原目标页', async ({ page }) => {
     await page.goto('/admin/guides')
@@ -177,6 +216,19 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await expect(page.getByRole('button', { name: '讲解工作台' })).toHaveClass(/active/)
   })
 
+  test('已登录访问不存在的管理端地址会显示 404 并可回到录题工作台', async ({ page }) => {
+    await loginAdminUi(page)
+
+    await page.goto('/admin/does-not-exist')
+    await expect(page.locator('.workspace-nav')).toBeVisible()
+    await expect(page.locator('.not-found-card')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '管理端地址不存在' })).toBeVisible()
+
+    await page.getByRole('link', { name: '返回录题工作台' }).click()
+    await expect(page).toHaveURL(/\/admin\/authoring$/)
+    await expect(page.getByRole('button', { name: '录题工作台' })).toHaveClass(/active/)
+  })
+
   test('管理员可以在统一录题工作台搜索并编辑已有题目', async ({ page, request }) => {
     test.slow()
 
@@ -187,7 +239,6 @@ test.describe.serial('后台管理 Edge 测试', () => {
     const originalPayload = buildQuestionPayload(originalQuestion)
     const originalTitle = String(originalQuestion?.title || '')
     const updatedTitle = `${originalTitle} [录题统一页 ${runStamp}]`
-    const keyword = originalTitle.slice(0, Math.min(originalTitle.length, 8))
     let testError = null
 
     try {
@@ -198,25 +249,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await page.evaluate(() => window.scrollTo(0, 400))
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
 
-      const searchPanel = page.getByRole('article', { name: '题目检索面板' })
-      const searchResponsePromise = page.waitForResponse(
-        (response) => response.request().method() === 'GET' && response.url().includes('/api/v1/admin/authoring/search?')
-      )
-      await searchPanel.getByLabel('年份').fill(String(originalQuestion.year))
-      await searchPanel.getByLabel('学科').selectOption(String(originalQuestion.subject))
-      await searchPanel.getByLabel('关键词').fill(keyword)
-      await searchPanel.getByRole('button', { name: '查询题目' }).click()
-      await searchResponsePromise
-
-      const questionCard = page.locator('.result-card').filter({ hasText: originalQuestion.questionUid }).first()
-      await expect(questionCard).toBeVisible()
-      const detailResponsePromise = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'GET' &&
-          response.url().includes(`/api/v1/admin/authoring/${encodeURIComponent(originalQuestion.questionUid)}`)
-      )
-      await questionCard.click()
-      await detailResponsePromise
+      const questionCard = await loadAuthoringQuestionInUi(page, originalQuestion)
 
       const workspaceColumns = await page.locator('.workspace').evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean))
       expect(workspaceColumns).toHaveLength(3)
@@ -251,13 +284,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       const longStem = `${await stemInput.inputValue()}\n\n${'录题工作台独立滚动检查。'.repeat(120)}`
       await stemInput.fill(longStem)
 
-      const previewActionButton = page.locator('.preview-card').getByRole('button', { name: '刷新预览' })
-      await expect(previewActionButton).toBeVisible()
-
-      const previewResponsePromise = page.waitForResponse(
-        (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
-      )
-      await previewActionButton.click()
+      const previewResponsePromise = refreshAuthoringPreview(page)
       await previewResponsePromise
       await expect(page.locator('.preview-card')).toHaveCount(1)
       await expect(page.locator('.preview-block').first()).toContainText(updatedTitle)
@@ -387,6 +414,95 @@ test.describe.serial('后台管理 Edge 测试', () => {
           throw restoreError
         }
         console.error('admin authoring restore failed', restoreError)
+      }
+    }
+  })
+
+  test('录题发布失败时不会把草稿误显示为已发布', async ({ page, request }) => {
+    test.slow()
+
+    const runStamp = createRunStamp()
+    const adminToken = await loginAdminApi(request)
+    const fixture = await getAdminQuestionFixture(request, adminToken)
+    const originalQuestion = fixture.detail.question
+    const originalPayload = buildQuestionPayload(originalQuestion)
+    const updatedTitle = `${String(originalQuestion?.title || '')} [发布失败 ${runStamp}]`
+    const updatedStem = `${String(originalQuestion?.stem || '')}\n\n发布失败保留草稿 ${runStamp}`
+    let testError = null
+
+    try {
+      await loginAdminUi(page)
+      const questionCard = await loadAuthoringQuestionInUi(page, originalQuestion)
+
+      const titleInput = page.getByPlaceholder('例如：时间复杂度 / 银行家算法 / AOE 网')
+      const stemInput = page.getByPlaceholder('请输入题干')
+      const publishButton = page.getByRole('button', { name: '发布到题库' })
+
+      await titleInput.fill(updatedTitle)
+      await stemInput.fill(updatedStem)
+
+      const previewResponse = await refreshAuthoringPreview(page)
+      expect(previewResponse.ok()).toBeTruthy()
+      await expect(page.locator('.preview-block').first()).toContainText(updatedTitle)
+      await expect(page.locator('.preview-block').first()).toContainText(`发布失败保留草稿 ${runStamp}`)
+
+      const saveResponsePromise = page.waitForResponse(
+        (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/save-markdown')
+      )
+      await page.getByRole('button', { name: '保存源文件' }).click()
+      const saveResponse = await saveResponsePromise
+      expect(saveResponse.ok()).toBeTruthy()
+
+      await expect(page.getByText('源文件已保存到题库目录。')).toBeVisible()
+      await expect(questionCard).toContainText('源文件已更新，待发布')
+      await expect(questionCard).not.toContainText('源文件与已发布内容一致')
+
+      await page.route('**/api/v1/admin/authoring/publish', async (route) => {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ detail: '发布到题库失败，请稍后重试' })
+        })
+      })
+
+      const publishResponsePromise = page.waitForResponse(
+        (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/publish')
+      )
+      await publishButton.click()
+      const publishResponse = await publishResponsePromise
+
+      expect(publishResponse.status()).toBe(500)
+      await expect(page.locator('.dock-feedback.error')).toContainText('发布到题库失败，请稍后重试')
+      await expect(page.getByText('题目已保存并发布到题库。')).toHaveCount(0)
+      await expect(questionCard).toContainText('源文件已更新，待发布')
+      await expect(questionCard).not.toContainText('源文件与已发布内容一致')
+      await expect(titleInput).toHaveValue(updatedTitle)
+      await expect(stemInput).toHaveValue(updatedStem)
+      await expect(page.locator('.preview-block').first()).toContainText(updatedTitle)
+      await expect(page.locator('.preview-block').first()).toContainText(`发布失败保留草稿 ${runStamp}`)
+      await page.getByRole('tab', { name: '导出' }).click()
+      await expect(page.locator('.preview-block.export-block')).toContainText(updatedTitle)
+      await expect(page.locator('.preview-block.export-block')).toContainText(`发布失败保留草稿 ${runStamp}`)
+    } catch (error) {
+      testError = error
+      throw error
+    } finally {
+      try {
+        const currentDraft = await loadAuthoringQuestionApi(request, adminToken, originalQuestion.questionUid)
+        if (
+          String(currentDraft?.question?.title || '') !== String(originalQuestion?.title || '') ||
+          String(currentDraft?.question?.stem || '') !== String(originalQuestion?.stem || '')
+        ) {
+          const restoredDraft = await publishAuthoringDraftApi(request, adminToken, originalPayload)
+          expect(restoredDraft?.question?.questionUid).toBe(originalQuestion.questionUid)
+          expect(restoredDraft?.question?.title).toBe(String(originalQuestion?.title || ''))
+          expect(restoredDraft?.question?.stem).toBe(String(originalQuestion?.stem || ''))
+        }
+      } catch (restoreError) {
+        if (!testError) {
+          throw restoreError
+        }
+        console.error('admin publish failure restore failed', restoreError)
       }
     }
   })
