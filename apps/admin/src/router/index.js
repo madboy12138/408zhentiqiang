@@ -1,15 +1,25 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { handleAdminAuthGuard } from './adminGuards'
+import {
+  ADMIN_AUTHORING_PATH,
+  ADMIN_AUTHORING_ROUTE_NAME,
+  ADMIN_GUIDES_PATH,
+  ADMIN_GUIDES_ROUTE_NAME,
+  ADMIN_LOGIN_PATH,
+  ADMIN_LOGIN_ROUTE_NAME,
+  ADMIN_NOT_FOUND_ROUTE_NAME
+} from './adminRoutePaths'
 
 const AdminShellLayout = () => import('../layouts/AdminShellLayout.vue')
 const AdminLoginView = () => import('../views/AdminLoginView.vue')
 const AdminAuthoringView = () => import('../admin/AdminAuthoringApp.vue')
 const AdminGuidesView = () => import('../admin/AdminGuideAuthoringApp.vue')
+const AdminNotFoundView = () => import('../views/AdminNotFoundView.vue')
 
 const routes = [
   {
-    path: '/login',
-    name: 'admin-login',
+    path: ADMIN_LOGIN_PATH,
+    name: ADMIN_LOGIN_ROUTE_NAME,
     component: AdminLoginView,
     meta: {
       guestOnlyAdmin: true
@@ -24,17 +34,22 @@ const routes = [
     children: [
       {
         path: '',
-        redirect: '/authoring'
+        redirect: ADMIN_AUTHORING_PATH
       },
       {
-        path: 'authoring',
-        name: 'admin-authoring',
+        path: ADMIN_AUTHORING_PATH.slice(1),
+        name: ADMIN_AUTHORING_ROUTE_NAME,
         component: AdminAuthoringView
       },
       {
-        path: 'guides',
-        name: 'admin-guides',
+        path: ADMIN_GUIDES_PATH.slice(1),
+        name: ADMIN_GUIDES_ROUTE_NAME,
         component: AdminGuidesView
+      },
+      {
+        path: ':pathMatch(.*)*',
+        name: ADMIN_NOT_FOUND_ROUTE_NAME,
+        component: AdminNotFoundView
       }
     ]
   }

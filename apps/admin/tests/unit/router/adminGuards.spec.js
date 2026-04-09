@@ -16,6 +16,20 @@ describe('adminGuards', () => {
     expect(redirect.getPendingAdminAuthRedirect()).toBe('/guides')
   })
 
+  it('redirects invalid protected admin routes to /login without preserving a stale pending path', async () => {
+    const guards = await import('../../../src/router/adminGuards.js')
+    const redirect = await import('../../../src/router/adminAuthRedirect.js')
+    redirect.setPendingAdminAuthRedirect('/guides')
+
+    const result = guards.handleAdminAuthGuard({
+      fullPath: '/questions',
+      meta: { requiresAdminAuth: true }
+    })
+
+    expect(result).toBe('/login')
+    expect(redirect.getPendingAdminAuthRedirect()).toBe('')
+  })
+
   it('allows protected admin routes when a stored admin session exists', async () => {
     const storage = await import('../../../src/adapters/adminAuthSessionStorage.js')
     storage.writeAdminAuthSession({
@@ -53,5 +67,6 @@ describe('adminGuards', () => {
 
     expect(guards.resolveAdminNavMode({ name: 'admin-guides' })).toBe('guides')
     expect(guards.resolveAdminNavMode({ name: 'admin-authoring' })).toBe('authoring')
+    expect(guards.resolveAdminNavMode({ name: 'admin-not-found' })).toBe('')
   })
 })

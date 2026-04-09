@@ -11,6 +11,10 @@ import {
   consumePendingAdminAuthRedirect
 } from '../../router/adminAuthRedirect'
 import {
+  ADMIN_LOGIN_PATH,
+  resolveAdminPostLoginPath
+} from '../../router/adminRoutePaths'
+import {
   fetchCurrentAdminProfile,
   loginAdminWithPassword
 } from '../../repositories/adminAuthRepository'
@@ -65,7 +69,7 @@ function ensureAdminAuthSubscription() {
 
 async function navigateAfterLogin() {
   const pendingPath = consumePendingAdminAuthRedirect()
-  await router.replace(pendingPath || '/authoring')
+  await router.replace(resolveAdminPostLoginPath(pendingPath))
 }
 
 export function useAdminAuthStore() {
@@ -85,7 +89,7 @@ export function useAdminAuthStore() {
         if (!storedSession?.user || !storedSession?.accessToken) {
           clearSession()
           if (router.currentRoute.value.meta?.requiresAdminAuth) {
-            await router.replace('/login')
+            await router.replace(ADMIN_LOGIN_PATH)
           }
           return false
         }
@@ -97,7 +101,7 @@ export function useAdminAuthStore() {
       } catch {
         clearSession()
         if (router.currentRoute.value.meta?.requiresAdminAuth) {
-          await router.replace('/login')
+          await router.replace(ADMIN_LOGIN_PATH)
         }
         return false
       } finally {
@@ -136,15 +140,15 @@ export function useAdminAuthStore() {
     clearPendingAdminAuthRedirect()
     loginError.value = ''
     clearSession()
-    await router.replace('/login')
+    await router.replace(ADMIN_LOGIN_PATH)
   }
 
   async function handleAuthExpired(message = '登录已过期，请重新进入管理台') {
     clearPendingAdminAuthRedirect()
     clearSession()
     loginError.value = message
-    if (router.currentRoute.value.path !== '/login') {
-      await router.replace('/login')
+    if (router.currentRoute.value.path !== ADMIN_LOGIN_PATH) {
+      await router.replace(ADMIN_LOGIN_PATH)
     }
   }
 

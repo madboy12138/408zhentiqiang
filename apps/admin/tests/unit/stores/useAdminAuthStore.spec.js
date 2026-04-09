@@ -64,7 +64,7 @@ describe('useAdminAuthStore', () => {
 
     const { useAdminAuthStore } = await loadStoreModule()
     const redirect = await import('../../../src/router/adminAuthRedirect.js')
-    redirect.setPendingAdminAuthRedirect('/questions')
+    redirect.setPendingAdminAuthRedirect('/guides')
     const store = useAdminAuthStore()
     const success = await store.submitLogin({
       account: 'admin',
@@ -73,7 +73,26 @@ describe('useAdminAuthStore', () => {
 
     expect(success).toBe(true)
     expect(store.isLoggedIn.value).toBe(true)
-    expect(routerReplaceMock).toHaveBeenCalledWith('/questions')
+    expect(routerReplaceMock).toHaveBeenCalledWith('/guides')
+  })
+
+  it('falls back to /authoring when the pending admin path is stale', async () => {
+    loginAdminWithPasswordMock.mockResolvedValue({
+      user: { account: 'admin', role: 'admin', name: '题库管理员' },
+      accessToken: 'token-stale'
+    })
+
+    const { useAdminAuthStore } = await loadStoreModule()
+    const redirect = await import('../../../src/router/adminAuthRedirect.js')
+    redirect.setPendingAdminAuthRedirect('/questions')
+    const store = useAdminAuthStore()
+    const success = await store.submitLogin({
+      account: 'admin',
+      password: 'admin123456'
+    })
+
+    expect(success).toBe(true)
+    expect(routerReplaceMock).toHaveBeenCalledWith('/authoring')
   })
 
   it('clears session and redirects to /login when auth expires', async () => {
@@ -90,7 +109,7 @@ describe('useAdminAuthStore', () => {
     })
 
     routerReplaceMock.mockReset()
-    routerCurrentRouteState.value = { path: '/questions', meta: { requiresAdminAuth: true } }
+    routerCurrentRouteState.value = { path: '/guides', meta: { requiresAdminAuth: true } }
 
     await store.handleAuthExpired('登录已过期，请重新进入管理台')
 

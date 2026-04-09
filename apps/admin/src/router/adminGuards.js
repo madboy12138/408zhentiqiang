@@ -1,22 +1,30 @@
 import { readAdminAuthSession } from '../adapters/adminAuthSessionStorage'
-import { setPendingAdminAuthRedirect } from './adminAuthRedirect'
+import { clearPendingAdminAuthRedirect, setPendingAdminAuthRedirect } from './adminAuthRedirect'
+import {
+  ADMIN_AUTHORING_PATH,
+  ADMIN_AUTHORING_ROUTE_NAME,
+  ADMIN_GUIDES_ROUTE_NAME,
+  ADMIN_LOGIN_PATH,
+  isRecoverableAdminPath
+} from './adminRoutePaths'
 
 export function hasAdminSession() {
   return Boolean(readAdminAuthSession()?.accessToken)
 }
 
 export function resolveAdminEntryPath() {
-  return hasAdminSession() ? '/authoring' : '/login'
+  return hasAdminSession() ? ADMIN_AUTHORING_PATH : ADMIN_LOGIN_PATH
 }
 
 export function resolveAdminNavMode(route) {
-  if (route?.name === 'admin-guides') return 'guides'
-  return 'authoring'
+  if (route?.name === ADMIN_GUIDES_ROUTE_NAME) return 'guides'
+  if (route?.name === ADMIN_AUTHORING_ROUTE_NAME) return 'authoring'
+  return ''
 }
 
 export function handleAdminAuthGuard(to) {
   if (to.meta?.guestOnlyAdmin && hasAdminSession()) {
-    return '/authoring'
+    return ADMIN_AUTHORING_PATH
   }
 
   if (!to.meta?.requiresAdminAuth) {
@@ -27,6 +35,11 @@ export function handleAdminAuthGuard(to) {
     return true
   }
 
-  setPendingAdminAuthRedirect(to.fullPath)
-  return '/login'
+  if (isRecoverableAdminPath(to.fullPath)) {
+    setPendingAdminAuthRedirect(to.fullPath)
+  } else {
+    clearPendingAdminAuthRedirect()
+  }
+
+  return ADMIN_LOGIN_PATH
 }

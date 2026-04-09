@@ -60,7 +60,6 @@ npm run test:admin
   - `/admin/login`
   - `/admin/authoring`
   - `/admin/guides`
-  - `/admin/questions`
 - 后端与静态资源
   - `/api/v1/*`
   - `/question-assets/*`

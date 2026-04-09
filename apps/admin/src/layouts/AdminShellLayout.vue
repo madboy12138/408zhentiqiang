@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useAdminAuthStore } from '../stores/admin/useAdminAuthStore'
 import { resolveAdminNavMode } from '../router/adminGuards'
+import { ADMIN_AUTHORING_PATH, ADMIN_GUIDES_PATH } from '../router/adminRoutePaths'
 
 const route = useRoute()
 const router = useRouter()
@@ -13,7 +14,7 @@ const adminUser = adminAuth.adminUser
 const booting = adminAuth.booting
 
 function switchView(mode) {
-  const targetPath = mode === 'guides' ? '/guides' : '/authoring'
+  const targetPath = mode === 'guides' ? ADMIN_GUIDES_PATH : ADMIN_AUTHORING_PATH
   if (targetPath === route.path) return
   router.push(targetPath)
 }
