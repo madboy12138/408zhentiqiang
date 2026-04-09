@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
 
-const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
 const LEARNING_BASE_URL = 'http://127.0.0.1:5173'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'

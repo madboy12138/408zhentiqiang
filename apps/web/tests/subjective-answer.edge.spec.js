@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
 
-const BACKEND_BASE_URL = 'http://127.0.0.1:8000'
 const SUBJECT_LABEL_MAP = {
   ds: '数据结构',
   co: '计算机组成原理',
