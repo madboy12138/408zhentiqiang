@@ -604,7 +604,6 @@ function handlePointPickerBlur() {
       </div>
     </section>
 
-    <div class="dock-spacer" aria-hidden="true"></div>
     <div class="toolbar-shell">
       <div class="toolbar">
         <div class="toolbar-meta">
@@ -617,7 +616,7 @@ function handlePointPickerBlur() {
           </div>
           <p v-if="props.errorText" class="dock-feedback error">{{ props.errorText }}</p>
           <p v-else-if="props.successText" class="dock-feedback success">{{ props.successText }}</p>
-          <p v-else class="dock-feedback muted">操作区固定在底部，长题录入时可随时保存或发布。</p>
+          <p v-else class="dock-feedback muted">操作区吸附在编辑区底部，长题录入时依然可以随手预览、保存或发布。</p>
         </div>
         <div class="toolbar-actions">
           <button type="button" class="ghost-btn" :disabled="props.loadingAction !== ''" @click="props.runAction('preview')">
@@ -636,7 +635,7 @@ function handlePointPickerBlur() {
 </template>
 
 <style scoped>
-.editor-shell{display:grid;gap:20px}
+.editor-shell{display:grid;gap:20px;padding-bottom:18px}
 .editor-header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .editor-header h2{margin:0}.kicker{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb}
 .muted,.small,.section-copy{color:#64748b}.small{font-size:13px}
@@ -653,10 +652,9 @@ input,select,textarea{width:100%;border:1px solid #dbe3ee;border-radius:16px;bac
 .field-head{align-items:center}.field-head span{font-size:15px;font-weight:700;color:#334155}.markdown-toolbar{display:flex;gap:8px;flex-wrap:wrap;opacity:.3;pointer-events:none;transform:translateY(4px);transition:opacity .18s ease,transform .18s ease}.field-block:hover .markdown-toolbar,.field-block:focus-within .markdown-toolbar,.option-card:hover .markdown-toolbar,.option-card:focus-within .markdown-toolbar{opacity:1;pointer-events:auto;transform:none}.markdown-toolbar.mini{gap:6px}.toolbar-btn{border:1px solid #dbe3ee;border-radius:14px;background:#fff;color:#334155;padding:0;font-size:12px;font-weight:700}.toolbar-btn:hover,.toolbar-btn:focus-visible{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}.toolbar-btn:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(96,165,250,.16)}.toolbar-btn.accent{border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8}.icon-btn{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center}.icon-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
 .field-helper{margin:0}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.dock-spacer{height:132px}
-.toolbar-shell{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(1320px,calc(100vw - 40px));z-index:40}
+.toolbar-shell{position:sticky;bottom:18px;z-index:20;padding-top:6px}
 .toolbar{padding:14px 16px;border:1px solid rgba(148,163,184,.18);border-radius:24px;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);box-shadow:0 16px 36px rgba(15,23,42,.14);align-items:center}
 .toolbar-meta{display:grid;gap:8px;min-width:0}.toolbar-meta-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.toolbar-badge{display:inline-flex;align-items:center;border-radius:999px;padding:7px 12px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:800;letter-spacing:.04em}.toolbar-actions{align-items:center;flex-wrap:wrap}.checkbox-row{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#334155}.checkbox-row input{width:auto;margin:0}.dock-feedback{margin:0;font-size:13px;line-height:1.5}.dock-feedback.error{color:#b91c1c}.dock-feedback.success{color:#166534}
-@media (max-width:1080px){.form-grid,.option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.toolbar-shell{width:min(960px,calc(100vw - 24px))}}
-@media (max-width:860px){.editor-header,.section-head,.field-head,.option-card-head,.option-card-actions,.toolbar,.toolbar-actions{flex-direction:column;align-items:flex-start}.form-grid,.option-grid{grid-template-columns:1fr}.markdown-toolbar{opacity:1;pointer-events:auto;transform:none}.toolbar-shell{position:sticky;left:auto;bottom:12px;transform:none;width:100%}.toolbar{padding:14px}.dock-spacer{height:24px}}
+@media (max-width:1080px){.form-grid,.option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){.editor-shell{padding-bottom:0}.editor-header,.section-head,.field-head,.option-card-head,.option-card-actions,.toolbar,.toolbar-actions{flex-direction:column;align-items:flex-start}.form-grid,.option-grid{grid-template-columns:1fr}.markdown-toolbar{opacity:1;pointer-events:auto;transform:none}.toolbar-shell{bottom:12px;padding-top:0}.toolbar{padding:14px}}
 </style>
