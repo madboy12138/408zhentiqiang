@@ -8,14 +8,15 @@ from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.router import api_router
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
-from app.models import ExamSession, Question
+from app.models import ExamSession, Question, User
+from app.services.subjective_grading_service import run_subjective_grading_for_session
 
 
 class ExamsApiTestCase(unittest.TestCase):
@@ -597,6 +598,105 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         self.assertEqual(blocked_response.status_code, 409)
         self.assertIn("请先完成复盘后再开始下一轮", blocked_response.json()["detail"]["message"])
+
+    def test_subjective_grading_worker_ignores_deleted_account_mid_grading(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        with self.SessionLocal() as db:
+            question = db.scalar(select(Question).where(Question.question_uid == "q_exam_subjective_41"))
+            self.assertIsNotNone(question)
+            question.grading_rubric = {
+                "status": "published",
+                "totalScore": 15,
+                "subQuestions": [
+                    {
+                        "label": "(1)",
+                        "prompt": "说明关键步骤",
+                        "questionType": "reasoning",
+                        "maxScore": 15,
+                        "scoringPoints": [
+                            {
+                                "title": "关键步骤",
+                                "maxScore": 15,
+                                "description": "答出关键步骤即可得分",
+                            }
+                        ],
+                    }
+                ],
+            }
+            db.add(question)
+            db.commit()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        save_subjective_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41",
+            json={"selectedOption": "", "subjectiveAnswer": "这是用于并发删除测试的主观题答案", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(save_subjective_response.status_code, 200)
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        self.assertEqual(submit_response.status_code, 200)
+
+        def delete_user_during_grading(**_kwargs) -> dict:
+            with self.SessionLocal() as db:
+                user = db.scalar(select(User).where(User.account == "exam_user"))
+                self.assertIsNotNone(user)
+                db.delete(user)
+                db.commit()
+            return {
+                "parsedJson": {
+                    "totalScore": 15,
+                    "overallFeedback": "判分完成",
+                    "strengths": [],
+                    "missingPoints": [],
+                    "subQuestionResults": [
+                        {
+                            "label": "(1)",
+                            "awardedScore": 15,
+                            "summary": "命中要点",
+                            "evidenceQuote": "这是用于并发删除测试的主观题答案",
+                            "missingPoints": [],
+                            "resultEvaluation": {
+                                "matched": False,
+                                "matchedAnswer": "",
+                                "reason": "",
+                            },
+                            "scoringPointResults": [
+                                {
+                                    "title": "关键步骤",
+                                    "awardedScore": 15,
+                                    "reason": "回答完整",
+                                    "evidenceQuote": "这是用于并发删除测试的主观题答案",
+                                }
+                            ],
+                        }
+                    ],
+                },
+                "rawResponseText": "{}",
+                "model": "mock-model",
+                "baseUrl": "http://mock.local",
+                "requestId": "mock-request",
+            }
+
+        with (
+            patch("app.services.subjective_grading_service.SessionLocal", self.SessionLocal),
+            patch("app.services.subjective_grading_service.call_subjective_grading_model", side_effect=delete_user_during_grading),
+            patch("app.services.subjective_grading_service.publish_exam_session_event", return_value=None),
+        ):
+            run_subjective_grading_for_session(session_id)
+
+        with self.SessionLocal() as db:
+            self.assertIsNone(db.scalar(select(User).where(User.account == "exam_user")))
+            self.assertIsNone(db.scalar(select(ExamSession).where(ExamSession.id == session_id)))
 
     def test_same_year_new_session_is_allowed_after_review(self) -> None:
         headers = self._register_and_get_auth_headers()

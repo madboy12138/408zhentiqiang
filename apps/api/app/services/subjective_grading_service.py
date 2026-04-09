@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 
 from app.core.config import settings
 from app.db.session import SessionLocal
@@ -349,6 +350,14 @@ def _ensure_subjective_answer_row(
     return answer
 
 
+def _load_subjective_answer_by_id(db: Session, *, answer_id: int) -> ExamSessionAnswer | None:
+    return db.scalar(select(ExamSessionAnswer).where(ExamSessionAnswer.id == answer_id))
+
+
+def _exam_session_exists(db: Session, *, session_id: int) -> bool:
+    return db.scalar(select(ExamSession.id).where(ExamSession.id == session_id)) is not None
+
+
 def prepare_subjective_grading_for_session(db: Session, session: ExamSession, items: Iterable[ExamSessionItem], questions: dict[str, Question]) -> None:
     for item in items:
         question = questions.get(item.question_uid)
@@ -367,6 +376,7 @@ def _grade_single_subjective_answer(
     question: Question,
     item: ExamSessionItem,
 ) -> None:
+    answer_id = int(answer.id)
     grading_rubric = parse_grading_rubric(question.grading_rubric or {}, default_status="published")
     rubric_items = grading_rubric.get("subQuestions") if isinstance(grading_rubric.get("subQuestions"), list) else []
     if not rubric_items:
@@ -401,9 +411,17 @@ def _grade_single_subjective_answer(
     try:
         model_result = call_subjective_grading_model(question=question, grading_rubric=grading_rubric, answer_text=answer_text)
         coerced = coerce_grading_output(model_result["parsedJson"], grading_rubric)
-        answer.subjective_grading_status = "graded"
-        answer.subjective_grading_summary = coerced.get("overallFeedback") or "主观题已完成自动判分。"
-        answer.subjective_grading_result = {
+        latest_answer = _load_subjective_answer_by_id(db, answer_id=answer_id)
+        if not latest_answer:
+            return
+        if str(latest_answer.subjective_answer or "").strip() != answer_text:
+            mark_answer_as_subjective_pending(latest_answer)
+            db.add(latest_answer)
+            return
+
+        latest_answer.subjective_grading_status = "graded"
+        latest_answer.subjective_grading_summary = coerced.get("overallFeedback") or "主观题已完成自动判分。"
+        latest_answer.subjective_grading_result = {
             **coerced,
             "debug": {
                 "model": model_result.get("model"),
@@ -411,18 +429,26 @@ def _grade_single_subjective_answer(
                 "requestId": model_result.get("requestId"),
             },
         }
-        answer.subjective_graded_at = now_utc()
-        answer.subjective_grading_error = ""
-        answer.score_awarded = int(round(min(fnum(coerced.get("totalScore"), 0.0), float(item.score or 0))))
-        db.add(answer)
+        latest_answer.subjective_graded_at = now_utc()
+        latest_answer.subjective_grading_error = ""
+        latest_answer.score_awarded = int(round(min(fnum(coerced.get("totalScore"), 0.0), float(item.score or 0))))
+        db.add(latest_answer)
     except Exception as exc:  # noqa: BLE001
-        answer.subjective_grading_status = "failed"
-        answer.subjective_grading_summary = "主观题自动判分失败，请稍后重试。"
-        answer.subjective_grading_result = {}
-        answer.subjective_graded_at = now_utc()
-        answer.subjective_grading_error = clip_text(str(exc), max_length=800)
-        answer.score_awarded = 0
-        db.add(answer)
+        latest_answer = _load_subjective_answer_by_id(db, answer_id=answer_id)
+        if not latest_answer:
+            return
+        if str(latest_answer.subjective_answer or "").strip() != answer_text:
+            mark_answer_as_subjective_pending(latest_answer)
+            db.add(latest_answer)
+            return
+
+        latest_answer.subjective_grading_status = "failed"
+        latest_answer.subjective_grading_summary = "主观题自动判分失败，请稍后重试。"
+        latest_answer.subjective_grading_result = {}
+        latest_answer.subjective_graded_at = now_utc()
+        latest_answer.subjective_grading_error = clip_text(str(exc), max_length=800)
+        latest_answer.score_awarded = 0
+        db.add(latest_answer)
 
 
 def run_subjective_grading_for_session(session_id: int) -> None:
@@ -431,9 +457,12 @@ def run_subjective_grading_for_session(session_id: int) -> None:
             session = db.scalar(select(ExamSession).where(ExamSession.id == session_id))
             if not session or session.status not in {"submitted", "expired"}:
                 return
+            active_session_id = int(session.id)
 
             items = db.scalars(
-                select(ExamSessionItem).where(ExamSessionItem.session_id == session.id).order_by(ExamSessionItem.order_no.asc())
+                select(ExamSessionItem)
+                .where(ExamSessionItem.session_id == active_session_id)
+                .order_by(ExamSessionItem.order_no.asc())
             ).all()
             question_map = {
                 question.question_uid: question
@@ -446,10 +475,19 @@ def run_subjective_grading_for_session(session_id: int) -> None:
                 question = question_map.get(item.question_uid)
                 if not question or question.type != "subjective":
                     continue
-                answer = _ensure_subjective_answer_row(db, session_id=session.id, question_uid=item.question_uid)
-                _grade_single_subjective_answer(db, answer=answer, question=question, item=item)
-                db.commit()
-                publish_exam_session_event(db, session.id, event="session_updated")
+                answer = _ensure_subjective_answer_row(db, session_id=active_session_id, question_uid=item.question_uid)
+                try:
+                    _grade_single_subjective_answer(db, answer=answer, question=question, item=item)
+                    db.commit()
+                except (ObjectDeletedError, StaleDataError):
+                    db.rollback()
+                    if not _exam_session_exists(db, session_id=active_session_id):
+                        return
+                    if not _load_subjective_answer_by_id(db, answer_id=int(answer.id)):
+                        continue
+                    raise
+
+                publish_exam_session_event(db, active_session_id, event="session_updated")
     finally:
         with _running_session_lock:
             _running_session_ids.discard(session_id)
