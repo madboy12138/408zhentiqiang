@@ -241,6 +241,8 @@ const {
                           <strong>真题模考</strong>
                         </div>
                         <p>{{ item.displayDescription }}</p>
+                        <p v-if="item.durationText">{{ item.durationText }}</p>
+                        <p v-if="item.durationReasonSummary">{{ item.durationReasonSummary }}</p>
                       </div>
                       <div class="task-metrics timeline-metrics">
                         <div v-if="item.finalScoreReady" class="record-metric metric-total"><span>总分</span><strong>{{ formatScore(item.finalTotalScore, item.finalTotalPossible) }}</strong></div>

@@ -50,8 +50,8 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       const createPayload = await fetchAuthedJson(request, token, '/api/v1/exams/sessions', {
         method: 'POST',
         data: JSON.stringify({
-          year,
-          durationMinutes: 180
+          mode: 'year_full',
+          year
         }),
         headers: {
           'Content-Type': 'application/json'

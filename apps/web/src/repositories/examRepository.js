@@ -8,12 +8,12 @@ import {
 import { normalizeQuestionList } from '../normalizers/questionNormalizer'
 import { getApiBaseUrl, requestJson } from '../services/apiClient'
 
-export async function createExamSession({ mode = 'year_full', year, durationMinutes = 180 }) {
+export async function createExamSession({ mode = 'year_full', year }) {
   try {
     const payload = await requestJson('/api/v1/exams/sessions', {
       method: 'POST',
       auth: true,
-      data: { mode, year, durationMinutes },
+      data: { mode, year },
       defaultErrorMessage: '创建考试失败，请稍后重试'
     })
 

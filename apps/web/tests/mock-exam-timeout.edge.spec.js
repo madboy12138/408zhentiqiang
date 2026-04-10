@@ -99,8 +99,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
         method: 'POST',
         data: JSON.stringify({
           mode: 'year_full',
-          year,
-          durationMinutes: 180
+          year
         }),
         headers: { 'Content-Type': 'application/json' }
       })

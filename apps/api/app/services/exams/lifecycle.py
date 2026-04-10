@@ -6,7 +6,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import ExamSession, ExamSessionItem, Question, User
-from app.services.exam_stats import FINISHED_SESSION_STATUSES, build_session_metric_map
+from app.services.exam_duration import (
+    DURATION_SOURCE_DYNAMIC_V1,
+    DURATION_VERSION_V1,
+    FINISHED_SESSION_STATUSES,
+    build_duration_recommendation,
+)
+from app.services.exam_stats import build_session_metric_map, refresh_session_metric_snapshots
 from app.services.exam_serializers import as_utc, now_utc, serialize_exam_item, serialize_exam_session
 from app.services.exam_streams import publish_exam_session_event
 from app.services.service_errors import ConflictError, NotFoundError, ValidationError
@@ -50,6 +56,7 @@ def finalize_session(db: Session, session: ExamSession, status: str = "submitted
     session.submitted_at = now_utc()
     session.objective_score = objective_score
     session.objective_total_score = objective_total_score
+    refresh_session_metric_snapshots(db, session)
     db.add(session)
     db.commit()
     db.refresh(session)
@@ -83,7 +90,6 @@ def create_exam_session(
     user: User,
     mode: str,
     year: int,
-    duration_minutes: int,
 ) -> dict:
     normalized_mode = str(mode or "").strip() or "year_full"
     if normalized_mode not in ALLOWED_EXAM_MODES:
@@ -131,6 +137,20 @@ def create_exam_session(
     if not questions:
         raise NotFoundError("该年份暂无可用题目")
 
+    finished_same_year_sessions = db.scalars(
+        select(ExamSession)
+        .where(
+            ExamSession.user_id == user.id,
+            ExamSession.year == year,
+            ExamSession.status.in_(FINISHED_SESSION_STATUSES),
+        )
+        .order_by(ExamSession.submitted_at.desc(), ExamSession.id.desc())
+    ).all()
+    duration_plan = build_duration_recommendation(
+        round_no=len(finished_same_year_sessions) + 1,
+        previous_session=finished_same_year_sessions[0] if finished_same_year_sessions else None,
+    )
+    duration_minutes = duration_plan["recommendedDurationMinutes"]
     started_at = now_utc()
     session = ExamSession(
         user_id=user.id,
@@ -138,6 +158,12 @@ def create_exam_session(
         year=year,
         status="in_progress",
         duration_minutes=duration_minutes,
+        standard_duration_minutes=duration_plan["standardDurationMinutes"],
+        round_no=duration_plan["roundNo"],
+        duration_source=DURATION_SOURCE_DYNAMIC_V1,
+        duration_version=DURATION_VERSION_V1,
+        duration_snapshot=duration_plan["durationSnapshot"],
+        previous_session_id=duration_plan["previousSessionId"],
         started_at=started_at,
         expires_at=started_at + timedelta(minutes=duration_minutes),
     )

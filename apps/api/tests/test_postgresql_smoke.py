@@ -90,7 +90,7 @@ class PostgreSQLSmokeTestCase(unittest.TestCase):
 
                 exam_response = client.post(
                     f"{settings.api_v1_prefix}/exams/sessions",
-                    json={"mode": "year_full", "year": year, "durationMinutes": 180},
+                    json={"mode": "year_full", "year": year},
                     headers=headers,
                 )
                 assert exam_response.status_code == 200, exam_response.text

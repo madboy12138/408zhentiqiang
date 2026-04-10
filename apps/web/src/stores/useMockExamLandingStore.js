@@ -84,8 +84,7 @@ export function useMockExamLandingStore() {
 
     try {
       const payload = await createExamSession({
-        year: normalizedYear,
-        durationMinutes: 180
+        year: normalizedYear
       })
       currentSession.value = payload.session
       await loadLandingData()

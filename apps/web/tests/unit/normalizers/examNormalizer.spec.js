@@ -13,6 +13,11 @@ describe('examNormalizer', () => {
         id: 5,
         year: 2025,
         durationMinutes: 180,
+        standardDurationMinutes: 180,
+        roundNo: 2,
+        durationSource: 'dynamic_v1',
+        durationVersion: 'v1',
+        durationSnapshot: { reasonSummary: '第 2 轮压时。' },
         objectiveScore: 28,
         objectiveTotalScore: 40,
         subjectiveAnsweredCount: 2,
@@ -22,6 +27,11 @@ describe('examNormalizer', () => {
       id: 5,
       year: 2025,
       durationMinutes: 180,
+      standardDurationMinutes: 180,
+      roundNo: 2,
+      durationSource: 'dynamic_v1',
+      durationVersion: 'v1',
+      durationSnapshot: { reasonSummary: '第 2 轮压时。' },
       objectiveScore: 28,
       objectiveTotalScore: 40,
       subjectiveAnsweredCount: 2,
@@ -114,7 +124,21 @@ describe('examNormalizer', () => {
         averageObjectiveScore: 22,
         bestYear: 2024
       },
-      years: [{ year: 2024, attemptCount: 2, latestStatus: 'submitted' }],
+      years: [
+        {
+          year: 2024,
+          attemptCount: 2,
+          latestStatus: 'submitted',
+          durationRecommendation: {
+            standardDurationMinutes: 180,
+            recommendedDurationMinutes: 166,
+            durationVersion: 'v1',
+            reasonSummary: '第 2 轮压时。',
+            protectionTriggered: false,
+            snapshot: { roundNo: 2 }
+          }
+        }
+      ],
       trend: [{ sessionId: 1, year: 2024, objectiveAccuracy: 80 }]
     })
 
@@ -126,7 +150,15 @@ describe('examNormalizer', () => {
     expect(payload.years[0]).toMatchObject({
       year: 2024,
       attemptCount: 2,
-      latestStatus: 'submitted'
+      latestStatus: 'submitted',
+      durationRecommendation: {
+        standardDurationMinutes: 180,
+        recommendedDurationMinutes: 166,
+        durationVersion: 'v1',
+        reasonSummary: '第 2 轮压时。',
+        protectionTriggered: false,
+        snapshot: { roundNo: 2 }
+      }
     })
     expect(payload.trend[0]).toMatchObject({
       sessionId: 1,

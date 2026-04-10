@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
 from app.services.exam_serializers import now_utc
+from app.services.exam_stats import refresh_session_metric_snapshots
 from app.services.exam_streams import publish_exam_session_event
 from app.services.question_authoring import parse_grading_rubric
 
@@ -487,6 +488,12 @@ def run_subjective_grading_for_session(session_id: int) -> None:
                         continue
                     raise
 
+                publish_exam_session_event(db, active_session_id, event="session_updated")
+
+            refreshed_session = db.get(ExamSession, active_session_id)
+            if refreshed_session:
+                refresh_session_metric_snapshots(db, refreshed_session)
+                db.commit()
                 publish_exam_session_event(db, active_session_id, event="session_updated")
     finally:
         with _running_session_lock:

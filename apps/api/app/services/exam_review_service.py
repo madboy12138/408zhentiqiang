@@ -198,7 +198,12 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
     return {
         "session": serialize_exam_session(
             session,
-            subjective_answered_count=sum(1 for item in subjective_items if str(item.get("subjectiveAnswer") or "").strip()),
+            subjective_answered_count=sum(
+                1
+                for item in subjective_items
+                if str(item.get("subjectiveAnswer") or "").strip()
+                or str(((item.get("subjectiveAnswerAttachment") or {}).get("url") or "")).strip()
+            ),
             subjective_total_count=len(subjective_items),
             subjective_awarded_score=subjective_awarded_score,
             subjective_total_score=subjective_total_score,

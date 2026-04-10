@@ -89,8 +89,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
       method: 'POST',
       data: JSON.stringify({
         mode: 'year_full',
-        year,
-        durationMinutes: 180
+        year
       }),
       headers: { 'Content-Type': 'application/json' }
     })
@@ -103,8 +102,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
       method: 'POST',
       data: JSON.stringify({
         mode: 'year_full',
-        year,
-        durationMinutes: 180
+        year
       }),
       headers: { 'Content-Type': 'application/json' }
     })

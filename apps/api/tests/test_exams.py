@@ -1,6 +1,7 @@
 import json
 import os
 import tempfile
+import time
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -16,6 +17,7 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.models import ExamSession, Question, User
+from app.services import subjective_grading_service
 from app.services.subjective_grading_service import run_subjective_grading_for_session
 
 
@@ -32,6 +34,7 @@ class ExamsApiTestCase(unittest.TestCase):
         self.original_upload_root = settings.upload_root
         self.original_exam_subjective_upload_dir = settings.exam_subjective_upload_dir
         self.original_subjective_ocr_api_key = settings.subjective_ocr_api_key
+        self.original_subjective_session_local = subjective_grading_service.SessionLocal
         settings.upload_root = self.temp_upload_dir.name
         settings.exam_subjective_upload_dir = "subjective-ocr"
         self.engine = create_engine(f"sqlite:///{Path(self.temp_db.name).as_posix()}", connect_args={"check_same_thread": False})
@@ -43,6 +46,7 @@ class ExamsApiTestCase(unittest.TestCase):
             cursor.close()
 
         self.SessionLocal = sessionmaker(bind=self.engine, autocommit=False, autoflush=False)
+        subjective_grading_service.SessionLocal = self.SessionLocal
         Base.metadata.create_all(bind=self.engine)
         self._seed_questions()
 
@@ -61,10 +65,12 @@ class ExamsApiTestCase(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.client.close()
+        self._wait_for_subjective_workers()
         self.engine.dispose()
         settings.upload_root = self.original_upload_root
         settings.exam_subjective_upload_dir = self.original_exam_subjective_upload_dir
         settings.subjective_ocr_api_key = self.original_subjective_ocr_api_key
+        subjective_grading_service.SessionLocal = self.original_subjective_session_local
         self.temp_upload_dir.cleanup()
         if os.path.exists(self.temp_db.name):
             os.unlink(self.temp_db.name)
@@ -148,6 +154,14 @@ class ExamsApiTestCase(unittest.TestCase):
             )
             db.commit()
 
+    def _wait_for_subjective_workers(self, timeout_seconds: float = 2.0) -> None:
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            with subjective_grading_service._running_session_lock:
+                if not subjective_grading_service._running_session_ids:
+                    return
+            time.sleep(0.05)
+
     def _register_and_get_auth_headers(self) -> dict[str, str]:
         payload = {
             "account": "exam_user",
@@ -159,6 +173,54 @@ class ExamsApiTestCase(unittest.TestCase):
         token = response.json()["accessToken"]
         return {"Authorization": f"Bearer {token}"}
 
+    def _seed_reviewed_finished_session(
+        self,
+        *,
+        user_id: int,
+        year: int,
+        completion_rate: float,
+        final_accuracy: float,
+        duration_minutes: int = 180,
+    ) -> None:
+        started_at = datetime(2026, 4, 1, 9, 0, tzinfo=UTC)
+        submitted_at = started_at + timedelta(minutes=120)
+        with self.SessionLocal() as db:
+            db.add(
+                ExamSession(
+                    user_id=user_id,
+                    mode="year_full",
+                    year=year,
+                    status="submitted",
+                    duration_minutes=duration_minutes,
+                    standard_duration_minutes=180,
+                    round_no=1,
+                    duration_source="dynamic_v1",
+                    duration_version="v1",
+                    duration_snapshot={
+                        "reasonSummary": "首轮使用标准时长。",
+                        "reasonCodes": ["ROUND_1"],
+                        "roundNo": 1,
+                        "standardDurationMinutes": 180,
+                        "recommendedDurationMinutes": 180,
+                        "protectionTriggered": False,
+                        "roundFactor": 1.0,
+                        "basedOnSessionId": None,
+                        "basedOnMetrics": {},
+                    },
+                    previous_session_id=None,
+                    completion_rate_snapshot=completion_rate,
+                    final_accuracy_snapshot=final_accuracy,
+                    speed_ratio_snapshot=0.67,
+                    started_at=started_at,
+                    expires_at=started_at + timedelta(minutes=duration_minutes),
+                    submitted_at=submitted_at,
+                    reviewed_at=submitted_at + timedelta(minutes=5),
+                    objective_score=2,
+                    objective_total_score=4,
+                )
+            )
+            db.commit()
+
     def test_login_required_for_exam_endpoints(self) -> None:
         response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/current")
         self.assertEqual(response.status_code, 401)
@@ -168,7 +230,7 @@ class ExamsApiTestCase(unittest.TestCase):
 
         response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(response.status_code, 200)
@@ -184,6 +246,13 @@ class ExamsApiTestCase(unittest.TestCase):
             "expires_at",
         )
         self.assertEqual(data["session"]["status"], "in_progress")
+        self.assertEqual(data["session"]["durationMinutes"], 180)
+        self.assertEqual(data["session"]["standardDurationMinutes"], 180)
+        self.assertEqual(data["session"]["roundNo"], 1)
+        self.assertEqual(data["session"]["durationSource"], "dynamic_v1")
+        self.assertEqual(data["session"]["durationVersion"], "v1")
+        self.assertEqual(data["session"]["durationSnapshot"]["roundNo"], 1)
+        self.assertEqual(data["session"]["durationSnapshot"]["recommendedDurationMinutes"], 180)
         self.assertEqual(len(data["items"]), 3)
         self.assertEqual(data["items"][0]["questionUid"], "q_exam_choice_1")
 
@@ -193,17 +262,27 @@ class ExamsApiTestCase(unittest.TestCase):
 
         duplicate_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(duplicate_response.status_code, 409)
+
+    def test_create_exam_session_rejects_removed_duration_minutes_field(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 422)
 
     def test_save_answers_submit_and_fetch_result(self) -> None:
         headers = self._register_and_get_auth_headers()
 
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         session_id = create_response.json()["session"]["id"]
@@ -265,7 +344,17 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         self.assertEqual(result["session"]["objectiveScore"], 2)
         self.assertEqual(result["session"]["objectiveTotalScore"], 4)
-        self.assertEqual(result["summary"]["subjectivePendingCount"], 1)
+        self.assertEqual(result["session"]["standardDurationMinutes"], 180)
+        self.assertEqual(result["session"]["roundNo"], 1)
+        self.assertEqual(result["session"]["durationSource"], "dynamic_v1")
+        self.assertEqual(result["session"]["durationVersion"], "v1")
+        self.assertIn("reasonSummary", result["session"]["durationSnapshot"])
+        self.assertEqual(
+            result["summary"]["subjectivePendingCount"]
+            + result["summary"]["subjectiveFailedCount"]
+            + result["summary"]["subjectiveGradedCount"],
+            1,
+        )
         self.assertEqual(result["summary"]["reviewableCount"], 2)
         self.assertEqual(len(result["objectiveItems"]), 2)
         self.assertEqual(result["objectiveItems"][0]["status"], "correct")
@@ -279,6 +368,8 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(history_response.status_code, 200)
         self.assertEqual(len(history_response.json()["items"]), 1)
         self.assertGreaterEqual(history_response.json()["items"][0]["usedMinutes"], 0)
+        self.assertEqual(history_response.json()["items"][0]["standardDurationMinutes"], 180)
+        self.assertEqual(history_response.json()["items"][0]["roundNo"], 1)
         self.assertEqual(history_response.json()["items"][0]["subjectiveAnsweredCount"], 1)
         self.assertEqual(history_response.json()["items"][0]["subjectiveTotalCount"], 1)
         self.assertFalse(history_response.json()["items"][0]["hasReviewed"])
@@ -314,7 +405,7 @@ class ExamsApiTestCase(unittest.TestCase):
 
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
@@ -347,7 +438,7 @@ class ExamsApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
@@ -398,7 +489,7 @@ class ExamsApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         session_id = create_response.json()["session"]["id"]
@@ -415,7 +506,7 @@ class ExamsApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         session_id = create_response.json()["session"]["id"]
@@ -432,7 +523,7 @@ class ExamsApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         session_id = create_response.json()["session"]["id"]
@@ -451,7 +542,7 @@ class ExamsApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         session_id = create_response.json()["session"]["id"]
@@ -471,7 +562,7 @@ class ExamsApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         session_id = create_response.json()["session"]["id"]
@@ -491,7 +582,7 @@ class ExamsApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         session_id = create_response.json()["session"]["id"]
@@ -531,7 +622,7 @@ class ExamsApiTestCase(unittest.TestCase):
 
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
@@ -560,7 +651,7 @@ class ExamsApiTestCase(unittest.TestCase):
 
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
@@ -571,7 +662,7 @@ class ExamsApiTestCase(unittest.TestCase):
 
         blocked_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(blocked_response.status_code, 409)
@@ -582,18 +673,25 @@ class ExamsApiTestCase(unittest.TestCase):
 
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2024},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
         session_id = create_response.json()["session"]["id"]
+
+        save_choice_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_2024_choice_1",
+            json={"selectedOption": "A", "subjectiveAnswer": "", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(save_choice_response.status_code, 200)
 
         submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
         self.assertEqual(submit_response.status_code, 200)
 
         blocked_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2024},
             headers=headers,
         )
         self.assertEqual(blocked_response.status_code, 409)
@@ -629,7 +727,7 @@ class ExamsApiTestCase(unittest.TestCase):
 
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
@@ -703,11 +801,18 @@ class ExamsApiTestCase(unittest.TestCase):
 
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2024},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
         session_id = create_response.json()["session"]["id"]
+
+        save_choice_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_2024_choice_1",
+            json={"selectedOption": "A", "subjectiveAnswer": "", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(save_choice_response.status_code, 200)
 
         submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
         self.assertEqual(submit_response.status_code, 200)
@@ -721,18 +826,53 @@ class ExamsApiTestCase(unittest.TestCase):
 
         allowed_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2024},
             headers=headers,
         )
         self.assertEqual(allowed_response.status_code, 200)
         self.assertEqual(allowed_response.json()["session"]["year"], 2024)
+        self.assertEqual(allowed_response.json()["session"]["durationMinutes"], 166)
+        self.assertEqual(allowed_response.json()["session"]["roundNo"], 2)
+        self.assertEqual(allowed_response.json()["session"]["durationSnapshot"]["recommendedDurationMinutes"], 166)
+
+    def test_low_completion_rate_resets_next_duration_to_standard(self) -> None:
+        headers = self._register_and_get_auth_headers()
+        with self.SessionLocal() as db:
+            user_id = db.scalar(select(User.id).where(User.account == "exam_user"))
+        self.assertIsNotNone(user_id)
+        self._seed_reviewed_finished_session(user_id=int(user_id), year=2024, completion_rate=60.0, final_accuracy=88.0)
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2024},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["session"]["durationMinutes"], 180)
+        self.assertTrue(response.json()["session"]["durationSnapshot"]["protectionTriggered"])
+
+    def test_low_final_accuracy_resets_next_duration_to_standard(self) -> None:
+        headers = self._register_and_get_auth_headers()
+        with self.SessionLocal() as db:
+            user_id = db.scalar(select(User.id).where(User.account == "exam_user"))
+        self.assertIsNotNone(user_id)
+        self._seed_reviewed_finished_session(user_id=int(user_id), year=2025, completion_rate=95.0, final_accuracy=59.0)
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["session"]["durationMinutes"], 180)
+        self.assertTrue(response.json()["session"]["durationSnapshot"]["protectionTriggered"])
 
     def test_other_year_can_still_start_when_previous_year_is_pending_review(self) -> None:
         headers = self._register_and_get_auth_headers()
 
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2024, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2024},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
@@ -743,7 +883,7 @@ class ExamsApiTestCase(unittest.TestCase):
 
         other_year_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(other_year_response.status_code, 200)

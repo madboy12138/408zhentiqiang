@@ -116,6 +116,14 @@ export function useExamResultPage(sessionIdRef) {
     ]
   })
 
+  const durationSummaryText = computed(() => {
+    const session = result.value?.session
+    if (!session?.durationMinutes || !session?.standardDurationMinutes) return ''
+    const reasonSummary = String(session?.durationSnapshot?.reasonSummary || '').trim()
+    const baseText = `本场训练时长 ${session.durationMinutes} 分钟，标准时长 ${session.standardDurationMinutes} 分钟。`
+    return reasonSummary ? `${baseText}${reasonSummary}` : baseText
+  })
+
   const ringDisplay = computed(() => {
     const breakdown = scoreBreakdown.value
     if (!breakdown?.finalScoreReady) return null
@@ -368,6 +376,7 @@ export function useExamResultPage(sessionIdRef) {
     subjectiveStatusSummary,
     subjectiveHeatmapCards,
     subjectiveOverviewText,
+    durationSummaryText,
     startReview,
     goBackToMockExam,
     wrongObjectiveCount,

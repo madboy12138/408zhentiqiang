@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -14,6 +14,15 @@ class ExamSession(Base):
     year: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     status: Mapped[str] = mapped_column(String(32), index=True, nullable=False, default="in_progress")
     duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=180)
+    standard_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=180)
+    round_no: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    duration_source: Mapped[str] = mapped_column(String(32), nullable=False, default="dynamic_v1")
+    duration_version: Mapped[str] = mapped_column(String(16), nullable=False, default="v1")
+    duration_snapshot: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    previous_session_id: Mapped[int] = mapped_column(Integer, nullable=True)
+    completion_rate_snapshot: Mapped[float] = mapped_column(Float, nullable=True, default=None)
+    final_accuracy_snapshot: Mapped[float] = mapped_column(Float, nullable=True, default=None)
+    speed_ratio_snapshot: Mapped[float] = mapped_column(Float, nullable=True, default=None)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)

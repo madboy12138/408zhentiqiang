@@ -78,9 +78,18 @@ class ExamStatsApiTestCase(unittest.TestCase):
                         year=2025,
                         status="submitted",
                         duration_minutes=180,
+                        standard_duration_minutes=180,
+                        round_no=1,
+                        duration_source="dynamic_v1",
+                        duration_version="v1",
+                        duration_snapshot={"recommendedDurationMinutes": 180, "roundNo": 1},
+                        completion_rate_snapshot=100.0,
+                        final_accuracy_snapshot=100.0,
+                        speed_ratio_snapshot=0.67,
                         started_at=base_time,
                         expires_at=base_time + timedelta(minutes=180),
                         submitted_at=base_time + timedelta(minutes=120),
+                        reviewed_at=base_time + timedelta(minutes=140),
                         objective_score=4,
                         objective_total_score=4,
                     ),
@@ -90,9 +99,18 @@ class ExamStatsApiTestCase(unittest.TestCase):
                         year=2025,
                         status="expired",
                         duration_minutes=180,
+                        standard_duration_minutes=180,
+                        round_no=2,
+                        duration_source="dynamic_v1",
+                        duration_version="v1",
+                        duration_snapshot={"recommendedDurationMinutes": 166, "roundNo": 2},
+                        completion_rate_snapshot=75.0,
+                        final_accuracy_snapshot=50.0,
+                        speed_ratio_snapshot=1.0,
                         started_at=base_time + timedelta(days=1),
                         expires_at=base_time + timedelta(days=1, minutes=180),
                         submitted_at=base_time + timedelta(days=1, minutes=180),
+                        reviewed_at=base_time + timedelta(days=1, minutes=190),
                         objective_score=2,
                         objective_total_score=4,
                     ),
@@ -102,9 +120,18 @@ class ExamStatsApiTestCase(unittest.TestCase):
                         year=2024,
                         status="submitted",
                         duration_minutes=180,
+                        standard_duration_minutes=180,
+                        round_no=1,
+                        duration_source="dynamic_v1",
+                        duration_version="v1",
+                        duration_snapshot={"recommendedDurationMinutes": 180, "roundNo": 1},
+                        completion_rate_snapshot=100.0,
+                        final_accuracy_snapshot=75.0,
+                        speed_ratio_snapshot=0.56,
                         started_at=base_time + timedelta(days=2),
                         expires_at=base_time + timedelta(days=2, minutes=180),
                         submitted_at=base_time + timedelta(days=2, minutes=100),
+                        reviewed_at=base_time + timedelta(days=2, minutes=130),
                         objective_score=3,
                         objective_total_score=4,
                     ),
@@ -134,6 +161,11 @@ class ExamStatsApiTestCase(unittest.TestCase):
                     year=year,
                     status="in_progress",
                     duration_minutes=180,
+                    standard_duration_minutes=180,
+                    round_no=1,
+                    duration_source="dynamic_v1",
+                    duration_version="v1",
+                    duration_snapshot={"recommendedDurationMinutes": 180, "roundNo": 1},
                     started_at=stale_started_at,
                     expires_at=stale_started_at + timedelta(minutes=180),
                     submitted_at=None,
@@ -192,11 +224,15 @@ class ExamStatsApiTestCase(unittest.TestCase):
         self.assertEqual(years[0]["averageDurationMinutes"], 150.0)
         self.assertEqual(years[0]["latestUsedMinutes"], 180)
         self.assertEqual(years[0]["trendDelta"], -2.0)
+        self.assertEqual(years[0]["durationRecommendation"]["recommendedDurationMinutes"], 180)
+        self.assertTrue(years[0]["durationRecommendation"]["protectionTriggered"])
 
         self.assertEqual(years[1]["year"], 2024)
         self.assertEqual(years[1]["attemptCount"], 1)
         self.assertEqual(years[1]["averageObjectiveScore"], 3.0)
         self.assertEqual(years[1]["averageObjectiveAccuracy"], 75.0)
+        self.assertEqual(years[1]["durationRecommendation"]["recommendedDurationMinutes"], 166)
+        self.assertFalse(years[1]["durationRecommendation"]["protectionTriggered"])
 
         trend = payload["trend"]
         self.assertEqual(len(trend), 3)
@@ -219,6 +255,8 @@ class ExamStatsApiTestCase(unittest.TestCase):
         self.assertEqual(payload["overall"]["submittedSessionCount"], 0)
         self.assertEqual(payload["years"][0]["year"], 2022)
         self.assertEqual(payload["years"][0]["latestStatus"], "expired")
+        self.assertEqual(payload["years"][0]["durationRecommendation"]["recommendedDurationMinutes"], 180)
+        self.assertTrue(payload["years"][0]["durationRecommendation"]["protectionTriggered"])
         self.assertEqual(payload["trend"][0]["status"], "expired")
 
 

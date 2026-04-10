@@ -58,6 +58,11 @@ describe('normalizeExamSession', () => {
     const result = normalizeExamSession({
       id: 1,
       durationMinutes: 180,
+      standardDurationMinutes: 180,
+      roundNo: 3,
+      durationSource: 'dynamic_v1',
+      durationVersion: 'v1',
+      durationSnapshot: { reasonSummary: '进入第 3 轮压时。' },
       startedAt: '2026-04-02T00:00:00Z',
       hasReviewed: true,
       objectiveScore: 42,
@@ -68,6 +73,11 @@ describe('normalizeExamSession', () => {
     })
 
     expect(result.durationMinutes).toBe(180)
+    expect(result.standardDurationMinutes).toBe(180)
+    expect(result.roundNo).toBe(3)
+    expect(result.durationSource).toBe('dynamic_v1')
+    expect(result.durationVersion).toBe('v1')
+    expect(result.durationSnapshot).toEqual({ reasonSummary: '进入第 3 轮压时。' })
     expect(result.startedAt).toBe('2026-04-02T00:00:00Z')
     expect(result.hasReviewed).toBe(true)
     expect(result.objectiveScore).toBe(42)
@@ -107,6 +117,19 @@ describe('normalizeExamYearlyStats', () => {
         ended_session_count: 3,
         average_objective_score: 55
       },
+      years: [
+        {
+          year: 2025,
+          durationRecommendation: {
+            standardDurationMinutes: 180,
+            recommendedDurationMinutes: 153,
+            durationVersion: 'v1',
+            reasonSummary: '进入第 3 轮压时。',
+            protectionTriggered: false,
+            snapshot: { roundNo: 3 }
+          }
+        }
+      ],
       trend: [
         {
           session_id: 7,
@@ -117,6 +140,10 @@ describe('normalizeExamYearlyStats', () => {
 
     expect(result.overall.endedSessionCount).toBe(0)
     expect(result.overall.averageObjectiveScore).toBe(0)
+    expect(result.years[0].durationRecommendation).toMatchObject({
+      recommendedDurationMinutes: 153,
+      snapshot: { roundNo: 3 }
+    })
     expect(result.trend[0].sessionId).toBe(0)
     expect(result.trend[0].objectiveScore).toBe(0)
   })

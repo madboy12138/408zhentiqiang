@@ -22,6 +22,7 @@ const {
   ringDisplay,
   objectiveRatio,
   subjectiveOverviewText,
+  durationSummaryText,
   subjectCards,
   objectiveResultCells,
   wrongObjectiveCount,
@@ -52,6 +53,7 @@ const {
         <template v-else-if="subjectiveStatusSummary.failed > 0">部分主观题结果暂未生成，你仍可先查看已经完成的部分。</template>
         <template v-else>本场模拟结果已完整生成，可继续查看各题表现与复盘内容。</template>
       </p>
+      <p v-if="durationSummaryText" class="result-duration-summary">{{ durationSummaryText }}</p>
     </header>
 
     <div v-if="loading && !result?.session" class="result-state loading">正在加载本场模拟结果...</div>
@@ -379,6 +381,11 @@ const {
   color: #475569;
   font-size: 0.89rem;
   line-height: 1.62;
+}
+
+.result-duration-summary {
+  color: #1e3a8a;
+  font-weight: 600;
 }
 
 .result-session-chip {

@@ -1,5 +1,6 @@
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -13,12 +14,14 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.models import ExamSession, Question
+from app.services import subjective_grading_service
 
 
 class ExamReviewApiTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_db = tempfile.NamedTemporaryFile(prefix="exam-review-tests-", suffix=".db", delete=False)
         self.temp_db.close()
+        self.original_subjective_session_local = subjective_grading_service.SessionLocal
         self.engine = create_engine(f"sqlite:///{Path(self.temp_db.name).as_posix()}", connect_args={"check_same_thread": False})
 
         @event.listens_for(self.engine, "connect")
@@ -28,6 +31,7 @@ class ExamReviewApiTestCase(unittest.TestCase):
             cursor.close()
 
         self.SessionLocal = sessionmaker(bind=self.engine, autocommit=False, autoflush=False)
+        subjective_grading_service.SessionLocal = self.SessionLocal
         Base.metadata.create_all(bind=self.engine)
         self._seed_questions()
 
@@ -46,9 +50,19 @@ class ExamReviewApiTestCase(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.client.close()
+        self._wait_for_subjective_workers()
         self.engine.dispose()
+        subjective_grading_service.SessionLocal = self.original_subjective_session_local
         if os.path.exists(self.temp_db.name):
             os.unlink(self.temp_db.name)
+
+    def _wait_for_subjective_workers(self, timeout_seconds: float = 2.0) -> None:
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            with subjective_grading_service._running_session_lock:
+                if not subjective_grading_service._running_session_ids:
+                    return
+            time.sleep(0.05)
 
     def _seed_questions(self) -> None:
         with self.SessionLocal() as db:
@@ -124,7 +138,7 @@ class ExamReviewApiTestCase(unittest.TestCase):
     def _create_submitted_session(self, headers: dict[str, str]) -> int:
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)
@@ -181,7 +195,7 @@ class ExamReviewApiTestCase(unittest.TestCase):
         headers = self._register_and_get_auth_headers("review_user_three")
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025, "durationMinutes": 180},
+            json={"mode": "year_full", "year": 2025},
             headers=headers,
         )
         self.assertEqual(create_response.status_code, 200)

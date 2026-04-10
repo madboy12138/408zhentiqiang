@@ -1,8 +1,6 @@
-"""整卷模考年度统计服务。
+"""整卷模考年度统计服务。"""
 
-这里把已结束考试聚合成首页可直接消费的统计 payload，包括整体概览、
-按年份分桶的数据，以及最近几场考试的趋势序列。
-"""
+from __future__ import annotations
 
 from collections import defaultdict
 from datetime import UTC, datetime
@@ -10,17 +8,16 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem
-
-
-FINISHED_SESSION_STATUSES = ("submitted", "expired")
-
-
-def calculate_accuracy(score: int, total: int) -> float:
-    """把分数转换为百分比正确率，统一保留 1 位小数。"""
-    if not total:
-        return 0.0
-    return round((score / total) * 100, 1)
+from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
+from app.services.exam_duration import (
+    FINISHED_SESSION_STATUSES,
+    calculate_completion_rate,
+    calculate_final_accuracy,
+    calculate_percentage,
+    calculate_speed_ratio,
+    build_duration_recommendation,
+    is_answered_exam_item,
+)
 
 
 def normalize_utc(value: datetime | None) -> datetime | None:
@@ -32,7 +29,6 @@ def normalize_utc(value: datetime | None) -> datetime | None:
 
 
 def calculate_used_minutes(started_at: datetime | None, submitted_at: datetime | None, fallback_minutes: int = 0) -> int:
-    # 统一按“向上取整到分钟”计算耗时，避免 1 分钟内提交出现 0 分钟的展示。
     started = normalize_utc(started_at)
     ended = normalize_utc(submitted_at)
     if not started or not ended:
@@ -46,8 +42,6 @@ def calculate_used_minutes(started_at: datetime | None, submitted_at: datetime |
 
 
 def calculate_recent_delta(values: list[float]) -> float:
-    # 数据足够时比较“最近一段均值”和“前一段均值”，不足时退化为最近两次差值，
-    # 让趋势既能平滑，又能在样本很少时给出直观反馈。
     if len(values) >= 4:
         midpoint = min(3, len(values) // 2)
         recent = values[:midpoint]
@@ -63,37 +57,43 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
     if not sessions:
         return {}
 
-    session_ids = [session.id for session in sessions]
+    session_ids = [int(session.id) for session in sessions]
     items = db.scalars(select(ExamSessionItem).where(ExamSessionItem.session_id.in_(session_ids))).all()
     answers = db.scalars(select(ExamSessionAnswer).where(ExamSessionAnswer.session_id.in_(session_ids))).all()
 
+    items_by_session: dict[int, list[ExamSessionItem]] = defaultdict(list)
     subjective_question_uids: dict[int, set[str]] = defaultdict(set)
     subjective_total_scores: dict[int, int] = defaultdict(int)
     for item in items:
+        items_by_session[int(item.session_id)].append(item)
         if item.question_type == "subjective":
-            subjective_question_uids[item.session_id].add(item.question_uid)
-            subjective_total_scores[item.session_id] += int(item.score or 0)
+            subjective_question_uids[int(item.session_id)].add(item.question_uid)
+            subjective_total_scores[int(item.session_id)] += int(item.score or 0)
 
+    answer_map_by_session: dict[int, dict[str, ExamSessionAnswer]] = defaultdict(dict)
     answered_subjective_uids: dict[int, set[str]] = defaultdict(set)
-    subjective_answer_map: dict[int, dict[str, ExamSessionAnswer]] = defaultdict(dict)
     for answer in answers:
-        subjective_answer_map[answer.session_id][answer.question_uid] = answer
-        if str(answer.subjective_answer or "").strip():
-            answered_subjective_uids[answer.session_id].add(answer.question_uid)
+        session_id = int(answer.session_id)
+        answer_map_by_session[session_id][answer.question_uid] = answer
+        if is_answered_exam_item("subjective", answer):
+            answered_subjective_uids[session_id].add(answer.question_uid)
 
     metrics: dict[int, dict] = {}
     for session in sessions:
-        # 主观题覆盖度按“题目集合交集”来算，而不是按答案行数计数，
-        # 避免同一题重复保存把已答数量重复累计。
-        total_subjective = len(subjective_question_uids.get(session.id, set()))
-        answered_subjective = len(subjective_question_uids.get(session.id, set()) & answered_subjective_uids.get(session.id, set()))
-        answer_map = subjective_answer_map.get(session.id, {})
+        session_id = int(session.id)
+        answer_map = answer_map_by_session.get(session_id, {})
+        session_items = items_by_session.get(session_id, [])
+        total_count = len(session_items)
+        answered_count = sum(1 for item in session_items if is_answered_exam_item(item.question_type, answer_map.get(item.question_uid)))
+
+        total_subjective = len(subjective_question_uids.get(session_id, set()))
+        answered_subjective = len(subjective_question_uids.get(session_id, set()) & answered_subjective_uids.get(session_id, set()))
         subjective_awarded_score = 0
         subjective_graded_count = 0
         subjective_failed_count = 0
         subjective_pending_count = 0
         subjective_processing_count = 0
-        for question_uid in subjective_question_uids.get(session.id, set()):
+        for question_uid in subjective_question_uids.get(session_id, set()):
             answer = answer_map.get(question_uid)
             status = str(answer.subjective_grading_status if answer else "not_applicable").strip() or "not_applicable"
             subjective_awarded_score += int(answer.score_awarded or 0) if answer else 0
@@ -106,7 +106,7 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
             elif status == "pending":
                 subjective_pending_count += 1
 
-        subjective_total_score = int(subjective_total_scores.get(session.id, 0))
+        subjective_total_score = int(subjective_total_scores.get(session_id, 0))
         final_score_ready = total_subjective == 0 or (
             subjective_failed_count == 0 and subjective_pending_count == 0 and subjective_processing_count == 0
         )
@@ -117,9 +117,16 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
             session.submitted_at,
             session.duration_minutes if session.status == "expired" else 0,
         )
-        metrics[session.id] = {
+        completion_rate = calculate_completion_rate(answered_count, total_count)
+        final_accuracy = calculate_final_accuracy(final_total_score, final_total_possible) if final_score_ready else None
+        speed_ratio = calculate_speed_ratio(used_minutes, int(session.duration_minutes or 0))
+
+        metrics[session_id] = {
             "usedMinutes": used_minutes,
-            "objectiveAccuracy": calculate_accuracy(session.objective_score, session.objective_total_score),
+            "objectiveAccuracy": calculate_percentage(session.objective_score, session.objective_total_score, digits=1),
+            "completionRate": completion_rate,
+            "finalAccuracy": final_accuracy,
+            "speedRatio": speed_ratio,
             "subjectiveAnsweredCount": answered_subjective,
             "subjectiveTotalCount": total_subjective,
             "subjectiveAwardedScore": subjective_awarded_score,
@@ -136,8 +143,42 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
     return metrics
 
 
-def build_empty_exam_stats_payload() -> dict:
-    """返回前端约定好的空统计骨架，避免新用户场景下额外判空。"""
+def refresh_session_metric_snapshots(db: Session, session: ExamSession) -> dict:
+    metric_map = build_session_metric_map(db, [session])
+    metrics = metric_map.get(int(session.id), {})
+    session.completion_rate_snapshot = metrics.get("completionRate")
+    session.speed_ratio_snapshot = metrics.get("speedRatio")
+    session.final_accuracy_snapshot = metrics.get("finalAccuracy") if metrics.get("finalScoreReady") else None
+    db.add(session)
+    return metrics
+
+
+def build_empty_year_payload(year: int, duration_recommendation: dict) -> dict:
+    return {
+        "year": year,
+        "attemptCount": 0,
+        "submittedCount": 0,
+        "expiredCount": 0,
+        "averageObjectiveScore": 0.0,
+        "averageObjectiveAccuracy": 0.0,
+        "bestObjectiveScore": 0,
+        "bestObjectiveTotalScore": 0,
+        "latestObjectiveScore": 0,
+        "latestObjectiveTotalScore": 0,
+        "latestStatus": "",
+        "latestSubmittedAt": None,
+        "averageDurationMinutes": 0.0,
+        "latestUsedMinutes": 0,
+        "latestSubjectiveAnsweredCount": 0,
+        "latestSubjectiveTotalCount": 0,
+        "averageSubjectiveAnsweredCount": 0.0,
+        "averageSubjectiveTotalCount": 0.0,
+        "trendDelta": 0.0,
+        "durationRecommendation": duration_recommendation,
+    }
+
+
+def build_empty_exam_stats_payload(available_years: list[int]) -> dict:
     return {
         "overall": {
             "endedSessionCount": 0,
@@ -156,7 +197,13 @@ def build_empty_exam_stats_payload() -> dict:
             "latestUsedMinutes": 0,
             "recentTrendDelta": 0.0,
         },
-        "years": [],
+        "years": [
+            build_empty_year_payload(
+                year,
+                build_duration_recommendation(round_no=1, previous_session=None)["durationRecommendation"],
+            )
+            for year in available_years
+        ],
         "trend": [],
     }
 
@@ -164,31 +211,37 @@ def build_empty_exam_stats_payload() -> dict:
 def build_exam_stats_payload(db: Session, user_id: int) -> dict:
     sessions = db.scalars(
         select(ExamSession)
-        .where(
-            ExamSession.user_id == user_id,
-            ExamSession.status.in_(FINISHED_SESSION_STATUSES),
-        )
+        .where(ExamSession.user_id == user_id, ExamSession.status.in_(FINISHED_SESSION_STATUSES))
         .order_by(ExamSession.submitted_at.desc(), ExamSession.id.desc())
     ).all()
+    available_years = sorted(
+        {
+            *db.execute(select(Question.year).distinct()).scalars().all(),
+            *(int(session.year) for session in sessions),
+        },
+        reverse=True,
+    )
 
     if not sessions:
-        return build_empty_exam_stats_payload()
+        return build_empty_exam_stats_payload(available_years)
 
-    # sessions 已按提交时间倒序排列，后续 latest、trend 和每年 latest 都基于这份顺序。
     metric_map = build_session_metric_map(db, sessions)
     submitted_count = sum(1 for session in sessions if session.status == "submitted")
     expired_count = sum(1 for session in sessions if session.status == "expired")
     average_score = round(sum(session.objective_score for session in sessions) / len(sessions), 1)
     average_accuracy = round(
-        sum(calculate_accuracy(session.objective_score, session.objective_total_score) for session in sessions) / len(sessions), 1
+        sum(calculate_percentage(session.objective_score, session.objective_total_score, digits=1) for session in sessions)
+        / len(sessions),
+        1,
     )
     average_duration_minutes = round(
-        sum(metric_map.get(session.id, {}).get("usedMinutes", 0) for session in sessions) / len(sessions), 1
+        sum(metric_map.get(int(session.id), {}).get("usedMinutes", 0) for session in sessions) / len(sessions),
+        1,
     )
     best_session = max(
         sessions,
         key=lambda session: (
-            calculate_accuracy(session.objective_score, session.objective_total_score),
+            calculate_percentage(session.objective_score, session.objective_total_score, digits=1),
             session.objective_score,
             session.id,
         ),
@@ -198,18 +251,26 @@ def build_exam_stats_payload(db: Session, user_id: int) -> dict:
 
     year_buckets: dict[int, list[ExamSession]] = defaultdict(list)
     for session in sessions:
-        year_buckets[session.year].append(session)
+        year_buckets[int(session.year)].append(session)
 
     years_payload = []
-    for year in sorted(year_buckets.keys(), reverse=True):
-        year_sessions = year_buckets[year]
+    for year in available_years:
+        year_sessions = year_buckets.get(int(year), [])
+        previous_session = year_sessions[0] if year_sessions else None
+        duration_recommendation = build_duration_recommendation(
+            round_no=len(year_sessions) + 1,
+            previous_session=previous_session,
+        )["durationRecommendation"]
+
+        if not year_sessions:
+            years_payload.append(build_empty_year_payload(year, duration_recommendation))
+            continue
+
         latest_year_session = year_sessions[0]
-        # 每个年份同时保留“最近一场”和“最佳一场”两个视角，
-        # 前者用于首页当前状态，后者用于展示历史上限。
         best_year_session = max(
             year_sessions,
             key=lambda session: (
-                calculate_accuracy(session.objective_score, session.objective_total_score),
+                calculate_percentage(session.objective_score, session.objective_total_score, digits=1),
                 session.objective_score,
                 session.id,
             ),
@@ -220,11 +281,12 @@ def build_exam_stats_payload(db: Session, user_id: int) -> dict:
                 "attemptCount": len(year_sessions),
                 "submittedCount": sum(1 for session in year_sessions if session.status == "submitted"),
                 "expiredCount": sum(1 for session in year_sessions if session.status == "expired"),
-                "averageObjectiveScore": round(
-                    sum(session.objective_score for session in year_sessions) / len(year_sessions), 1
-                ),
+                "averageObjectiveScore": round(sum(session.objective_score for session in year_sessions) / len(year_sessions), 1),
                 "averageObjectiveAccuracy": round(
-                    sum(calculate_accuracy(session.objective_score, session.objective_total_score) for session in year_sessions)
+                    sum(
+                        calculate_percentage(session.objective_score, session.objective_total_score, digits=1)
+                        for session in year_sessions
+                    )
                     / len(year_sessions),
                     1,
                 ),
@@ -235,23 +297,25 @@ def build_exam_stats_payload(db: Session, user_id: int) -> dict:
                 "latestStatus": latest_year_session.status,
                 "latestSubmittedAt": latest_year_session.submitted_at,
                 "averageDurationMinutes": round(
-                    sum(metric_map.get(session.id, {}).get("usedMinutes", 0) for session in year_sessions) / len(year_sessions),
+                    sum(metric_map.get(int(session.id), {}).get("usedMinutes", 0) for session in year_sessions)
+                    / len(year_sessions),
                     1,
                 ),
-                "latestUsedMinutes": metric_map.get(latest_year_session.id, {}).get("usedMinutes", 0),
-                "latestSubjectiveAnsweredCount": metric_map.get(latest_year_session.id, {}).get("subjectiveAnsweredCount", 0),
-                "latestSubjectiveTotalCount": metric_map.get(latest_year_session.id, {}).get("subjectiveTotalCount", 0),
+                "latestUsedMinutes": metric_map.get(int(latest_year_session.id), {}).get("usedMinutes", 0),
+                "latestSubjectiveAnsweredCount": metric_map.get(int(latest_year_session.id), {}).get("subjectiveAnsweredCount", 0),
+                "latestSubjectiveTotalCount": metric_map.get(int(latest_year_session.id), {}).get("subjectiveTotalCount", 0),
                 "averageSubjectiveAnsweredCount": round(
-                    sum(metric_map.get(session.id, {}).get("subjectiveAnsweredCount", 0) for session in year_sessions)
+                    sum(metric_map.get(int(session.id), {}).get("subjectiveAnsweredCount", 0) for session in year_sessions)
                     / len(year_sessions),
                     1,
                 ),
                 "averageSubjectiveTotalCount": round(
-                    sum(metric_map.get(session.id, {}).get("subjectiveTotalCount", 0) for session in year_sessions)
+                    sum(metric_map.get(int(session.id), {}).get("subjectiveTotalCount", 0) for session in year_sessions)
                     / len(year_sessions),
                     1,
                 ),
                 "trendDelta": calculate_recent_delta([float(session.objective_score or 0) for session in year_sessions]),
+                "durationRecommendation": duration_recommendation,
             }
         )
 
@@ -262,11 +326,11 @@ def build_exam_stats_payload(db: Session, user_id: int) -> dict:
             "status": session.status,
             "objectiveScore": session.objective_score,
             "objectiveTotalScore": session.objective_total_score,
-            "objectiveAccuracy": metric_map.get(session.id, {}).get("objectiveAccuracy", 0.0),
+            "objectiveAccuracy": metric_map.get(int(session.id), {}).get("objectiveAccuracy", 0.0),
             "submittedAt": session.submitted_at,
-            "usedMinutes": metric_map.get(session.id, {}).get("usedMinutes", 0),
-            "subjectiveAnsweredCount": metric_map.get(session.id, {}).get("subjectiveAnsweredCount", 0),
-            "subjectiveTotalCount": metric_map.get(session.id, {}).get("subjectiveTotalCount", 0),
+            "usedMinutes": metric_map.get(int(session.id), {}).get("usedMinutes", 0),
+            "subjectiveAnsweredCount": metric_map.get(int(session.id), {}).get("subjectiveAnsweredCount", 0),
+            "subjectiveTotalCount": metric_map.get(int(session.id), {}).get("subjectiveTotalCount", 0),
         }
         for session in sessions[:8]
     ]
@@ -286,7 +350,7 @@ def build_exam_stats_payload(db: Session, user_id: int) -> dict:
             "latestObjectiveTotalScore": latest_session.objective_total_score,
             "latestYear": latest_session.year,
             "latestSubmittedAt": latest_session.submitted_at,
-            "latestUsedMinutes": metric_map.get(latest_session.id, {}).get("usedMinutes", 0),
+            "latestUsedMinutes": metric_map.get(int(latest_session.id), {}).get("usedMinutes", 0),
             "recentTrendDelta": recent_delta,
         },
         "years": years_payload,

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -30,9 +30,10 @@ router = APIRouter()
 
 
 class CreateExamSessionPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     mode: str = Field(default="year_full")
     year: int = Field(..., ge=2000, le=2100)
-    durationMinutes: int = Field(default=180, ge=30, le=300)
 
 
 class SaveExamAnswerPayload(BaseModel):
@@ -59,7 +60,6 @@ def create_exam_session_endpoint(
             user=user,
             mode=payload.mode,
             year=payload.year,
-            duration_minutes=payload.durationMinutes,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error

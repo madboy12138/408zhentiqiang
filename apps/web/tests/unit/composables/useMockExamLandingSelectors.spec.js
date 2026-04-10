@@ -47,7 +47,15 @@ describe('useMockExamLandingSelectors', () => {
           latestSubmittedAt: '2026-03-01T10:00:00Z',
           averageDurationMinutes: 120,
           latestUsedMinutes: 120,
-          trendDelta: 2
+          trendDelta: 2,
+          durationRecommendation: {
+            standardDurationMinutes: 180,
+            recommendedDurationMinutes: 166,
+            durationVersion: 'v1',
+            reasonSummary: '你已完成 1 轮训练，上一轮正确率和完成率达标，本轮进入第 2 轮压时。',
+            protectionTriggered: false,
+            snapshot: { roundNo: 2 }
+          }
         },
         {
           year: 2024,
@@ -62,7 +70,15 @@ describe('useMockExamLandingSelectors', () => {
           latestSubmittedAt: '2026-02-01T10:00:00Z',
           averageDurationMinutes: 125,
           latestUsedMinutes: 122,
-          trendDelta: -6
+          trendDelta: -6,
+          durationRecommendation: {
+            standardDurationMinutes: 180,
+            recommendedDurationMinutes: 153,
+            durationVersion: 'v1',
+            reasonSummary: '你已完成 2 轮训练，上一轮正确率和完成率达标，本轮进入第 3 轮压时。',
+            protectionTriggered: false,
+            snapshot: { roundNo: 3 }
+          }
         }
       ],
       trend: []
@@ -86,6 +102,10 @@ describe('useMockExamLandingSelectors', () => {
     })
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(0)
     expect(selectors.heroBannerActionLabel.value).toBe('继续当前模考')
+    expect(selectors.selectedYearFocusFacts.value[1]).toMatchObject({
+      label: '推荐时长',
+      value: '166 分钟'
+    })
   })
 
   it('uses task status as the only year-nav status and keeps non-reviewed items out of history', () => {

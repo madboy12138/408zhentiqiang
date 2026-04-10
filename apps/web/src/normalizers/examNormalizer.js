@@ -12,6 +12,18 @@ function normalizeSubjectiveAnswerAttachment(attachment) {
   }
 }
 
+function normalizeDurationRecommendation(item) {
+  if (!item) return null
+  return {
+    standardDurationMinutes: Number(item?.standardDurationMinutes ?? 0),
+    recommendedDurationMinutes: Number(item?.recommendedDurationMinutes ?? 0),
+    durationVersion: String(item?.durationVersion ?? ''),
+    reasonSummary: String(item?.reasonSummary ?? ''),
+    protectionTriggered: Boolean(item?.protectionTriggered),
+    snapshot: item?.snapshot ?? {}
+  }
+}
+
 export function normalizeExamSession(session) {
   if (!session) return null
   return {
@@ -20,6 +32,11 @@ export function normalizeExamSession(session) {
     year: Number(session?.year ?? 0),
     status: String(session?.status || 'in_progress'),
     durationMinutes: Number(session?.durationMinutes ?? 0),
+    standardDurationMinutes: Number(session?.standardDurationMinutes ?? 0),
+    roundNo: Number(session?.roundNo ?? 0),
+    durationSource: String(session?.durationSource ?? ''),
+    durationVersion: String(session?.durationVersion ?? ''),
+    durationSnapshot: session?.durationSnapshot ?? {},
     startedAt: String(session?.startedAt ?? ''),
     expiresAt: String(session?.expiresAt ?? ''),
     submittedAt: String(session?.submittedAt ?? ''),
@@ -88,7 +105,8 @@ export function normalizeExamYearStats(item) {
     latestSubjectiveTotalCount: Number(item?.latestSubjectiveTotalCount ?? 0),
     averageSubjectiveAnsweredCount: Number(item?.averageSubjectiveAnsweredCount ?? 0),
     averageSubjectiveTotalCount: Number(item?.averageSubjectiveTotalCount ?? 0),
-    trendDelta: Number(item?.trendDelta ?? 0)
+    trendDelta: Number(item?.trendDelta ?? 0),
+    durationRecommendation: normalizeDurationRecommendation(item?.durationRecommendation)
   }
 }
 
