@@ -15,6 +15,7 @@ import {
   normalizeWrongBookSubject,
   WRONG_BOOK_ALL_SUBJECT
 } from '../router/wrongBookRouteContext'
+import { navigateBackOrReplace } from '../router/backNavigation'
 import { getQuestionStatusLabel, getWrongBookStatusMeta, normalizeQuestionStatus } from '../utils/questionStatus'
 import { reviewPointLine, reviewSecondaryLine } from '../utils/examReviewPresentation'
 import { questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
@@ -181,7 +182,7 @@ function navigateToQuestion(questionUid) {
 }
 
 function goBackToList() {
-  router.push(buildWrongBookLocation(activeSubject.value))
+  navigateBackOrReplace(router, buildWrongBookLocation(activeSubject.value))
 }
 
 function handlePrev() {

@@ -5,6 +5,8 @@ const routeState = vi.hoisted(() => ({
   current: null
 }))
 const routerPushMock = vi.hoisted(() => vi.fn())
+const routerReplaceMock = vi.hoisted(() => vi.fn())
+const routerBackMock = vi.hoisted(() => vi.fn())
 const resultStoreState = vi.hoisted(() => ({
   current: null
 }))
@@ -16,7 +18,9 @@ const eventStreamState = vi.hoisted(() => ({
 vi.mock('vue-router', () => ({
   useRoute: () => routeState.current,
   useRouter: () => ({
-    push: routerPushMock
+    push: routerPushMock,
+    replace: routerReplaceMock,
+    back: routerBackMock
   })
 }))
 
@@ -56,8 +60,11 @@ describe('useExamResultPage', () => {
       query: { year: '2024' }
     })
     routerPushMock.mockReset()
+    routerReplaceMock.mockReset()
+    routerBackMock.mockReset()
     eventStreamState.connect.mockReset()
     eventStreamState.disconnect.mockReset()
+    window.history.replaceState(null, '', '/')
     resultStoreState.current = {
       loading: ref(false),
       errorText: ref(''),
@@ -96,8 +103,21 @@ describe('useExamResultPage', () => {
       query: { scope: 'all', from: 'result', year: '2024' }
     })
 
+    window.history.replaceState({ back: '/mock-exam' }, '', '/mock-exam/result/12?year=2024')
     mounted.exposed.goBackToMockExam()
-    expect(routerPushMock).toHaveBeenCalledWith({
+    expect(routerBackMock).toHaveBeenCalledTimes(1)
+    expect(routerReplaceMock).not.toHaveBeenCalled()
+
+    mounted.unmount()
+  })
+
+  it('falls back to replace when returning from a directly opened result page', async () => {
+    const { useExamResultPage } = await import('../../../../src/composables/pages/useExamResultPage.js')
+    const mounted = await mountComposable(() => useExamResultPage(ref(12)))
+
+    mounted.exposed.goBackToMockExam()
+    expect(routerBackMock).not.toHaveBeenCalled()
+    expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/mock-exam',
       query: { year: '2024' }
     })

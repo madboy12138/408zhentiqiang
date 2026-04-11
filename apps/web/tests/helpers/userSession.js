@@ -25,6 +25,20 @@ export async function fetchJson(request, url, options = {}) {
   return await response.json()
 }
 
+export async function registerAccountByApi(request, credentials) {
+  return await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/auth/register`, {
+    method: 'POST',
+    data: JSON.stringify({
+      account: credentials.account,
+      password: credentials.password,
+      name: credentials.nickname
+    }),
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  })
+}
+
 export async function fetchAuthedJson(request, token, path, options = {}) {
   return await fetchJson(request, `${BACKEND_BASE_URL}${path}`, {
     ...options,
@@ -178,4 +192,15 @@ export async function deleteAccountByApi(request, token, password) {
   })
 
   return response.ok()
+}
+
+export async function writeAuthSessionToPage(page, authPayload, startPath = '/practice') {
+  await page.goto(startPath)
+  await page.evaluate((session) => {
+    sessionStorage.setItem('auth.session.v1', JSON.stringify({
+      user: session.user,
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken || ''
+    }))
+  }, authPayload)
 }

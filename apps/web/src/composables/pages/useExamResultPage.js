@@ -7,6 +7,7 @@ import {
   buildMockExamReviewLocation,
   resolveMockExamContextYear
 } from '../../router/mockExamRouteContext'
+import { navigateBackOrReplace } from '../../router/backNavigation'
 import { useExamResultStore } from '../../stores/useExamResultStore'
 
 export function useExamResultPage(sessionIdRef) {
@@ -284,7 +285,7 @@ export function useExamResultPage(sessionIdRef) {
   }
 
   function goBackToMockExam() {
-    router.push(buildMockExamLandingLocation(contextYear.value))
+    navigateBackOrReplace(router, buildMockExamLandingLocation(contextYear.value))
   }
 
   async function loadResult() {

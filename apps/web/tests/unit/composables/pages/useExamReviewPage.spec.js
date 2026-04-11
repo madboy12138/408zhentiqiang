@@ -5,6 +5,8 @@ const routeState = vi.hoisted(() => ({
   current: null
 }))
 const routerPushMock = vi.hoisted(() => vi.fn())
+const routerReplaceMock = vi.hoisted(() => vi.fn())
+const routerBackMock = vi.hoisted(() => vi.fn())
 const reviewStoreState = vi.hoisted(() => ({
   current: null
 }))
@@ -12,7 +14,9 @@ const reviewStoreState = vi.hoisted(() => ({
 vi.mock('vue-router', () => ({
   useRoute: () => routeState.current,
   useRouter: () => ({
-    push: routerPushMock
+    push: routerPushMock,
+    replace: routerReplaceMock,
+    back: routerBackMock
   })
 }))
 
@@ -74,6 +78,9 @@ async function mountComposable(factory) {
 describe('useExamReviewPage', () => {
   beforeEach(() => {
     routerPushMock.mockReset()
+    routerReplaceMock.mockReset()
+    routerBackMock.mockReset()
+    window.history.replaceState(null, '', '/')
     reviewStoreState.current = {
       loading: ref(false),
       errorText: ref(''),
@@ -99,8 +106,25 @@ describe('useExamReviewPage', () => {
     const { useExamReviewPage } = await import('../../../../src/composables/pages/useExamReviewPage.js')
     const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
 
+    window.history.replaceState({ back: '/mock-exam/result/12?year=2024' }, '', '/mock-exam/review/12?scope=all&from=result&year=2024')
     mounted.exposed.handleBack()
-    expect(routerPushMock).toHaveBeenCalledWith({
+    expect(routerBackMock).toHaveBeenCalledTimes(1)
+    expect(routerReplaceMock).not.toHaveBeenCalled()
+
+    mounted.unmount()
+  })
+
+  it('uses the result fallback when the review page is opened directly', async () => {
+    routeState.current = reactive({
+      query: { from: 'result', year: '2024' }
+    })
+
+    const { useExamReviewPage } = await import('../../../../src/composables/pages/useExamReviewPage.js')
+    const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
+
+    mounted.exposed.handleBack()
+    expect(routerBackMock).not.toHaveBeenCalled()
+    expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/mock-exam/result/12',
       query: { year: '2024' }
     })
@@ -108,7 +132,7 @@ describe('useExamReviewPage', () => {
     mounted.unmount()
   })
 
-  it('uses the real session year for back navigation when the route query year is missing', async () => {
+  it('uses the real session year for result fallback when the route query year is missing', async () => {
     routeState.current = reactive({
       query: { from: 'result' }
     })
@@ -120,7 +144,7 @@ describe('useExamReviewPage', () => {
     const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
 
     mounted.exposed.handleBack()
-    expect(routerPushMock).toHaveBeenCalledWith({
+    expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/mock-exam/result/12',
       query: { year: '2024' }
     })
@@ -137,7 +161,7 @@ describe('useExamReviewPage', () => {
     const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 18, scope: 'reviewable' }, vi.fn()))
 
     mounted.exposed.handleBack()
-    expect(routerPushMock).toHaveBeenCalledWith({
+    expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/mock-exam',
       query: { year: '2025' }
     })

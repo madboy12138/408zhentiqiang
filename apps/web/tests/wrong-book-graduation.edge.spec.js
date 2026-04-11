@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
+import { registerAccountByApi, writeAuthSessionToPage } from './helpers/userSession'
 
 const SUBJECT_LABEL_MAP = {
   ds: '数据结构',
@@ -156,5 +157,49 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
     await page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true }).click()
     await expect(page.locator('.wrong-book-summary-stats strong')).toHaveText('0')
     await expect(page.locator('.wrong-book-item', { hasText: `第 ${question.questionId} 题` })).toHaveCount(0)
+  })
+
+  test('错题复盘里的页面返回与浏览器后退保持一致', async ({ page, request }) => {
+    const credentials = createCredentials()
+    const { year, question } = await getChoiceFixture(request)
+    const authPayload = await registerAccountByApi(request, credentials)
+    await writeAuthSessionToPage(page, authPayload)
+
+    await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/wrong-book/${question.questionUid}?count=1`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${authPayload.accessToken}`
+      }
+    })
+
+    await page.goto('/wrong-book')
+    await expect(page.locator('.wrong-book-page')).toBeVisible()
+
+    await page.locator('.wrong-book-item', { hasText: `第 ${question.questionId} 题` }).first().getByRole('button', { name: '复盘本题' }).click()
+    await expect(page.locator('.wrong-book-review-view')).toBeVisible()
+
+    await page.getByRole('button', { name: '返回错题列表' }).click()
+    await expect(page.locator('.wrong-book-page')).toBeVisible()
+    await expect(page.locator('.wrong-book-item', { hasText: `第 ${question.questionId} 题` })).toHaveCount(1)
+
+    await page.goBack()
+    await expect(page.locator('.special-layout')).toBeVisible()
+    await expect(page).toHaveURL(/\/practice$/)
+
+    await page.goForward()
+    await expect(page.locator('.wrong-book-page')).toBeVisible()
+    await expect(page).toHaveURL(/\/wrong-book$/)
+
+    await page.goto('/practice')
+    await page.goto(`/wrong-book/review?subject=${question.subject}&questionUid=${question.questionUid}`)
+    await expect(page.locator('.wrong-book-review-view')).toBeVisible()
+
+    await page.getByRole('button', { name: '返回错题列表' }).click()
+    await expect(page.locator('.wrong-book-page')).toBeVisible()
+    await expect(page).toHaveURL(new RegExp(`/wrong-book\\?subject=${question.subject}$`))
+
+    await page.goBack()
+    await expect(page.locator('.special-layout')).toBeVisible()
+    await expect(page).toHaveURL(/\/practice$/)
   })
 })

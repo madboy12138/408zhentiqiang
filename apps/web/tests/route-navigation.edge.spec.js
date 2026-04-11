@@ -5,7 +5,9 @@ import {
   fetchAuthedJson,
   getAccessToken,
   getChoiceFixture,
-  registerAccount
+  registerAccount,
+  registerAccountByApi,
+  writeAuthSessionToPage
 } from './helpers/userSession'
 
 test.describe.serial('路由化学习端 Edge 测试', () => {
@@ -85,6 +87,121 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       await page.goForward()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/review/${sessionId}\\?scope=all&from=result&year=${year}$`))
       await expect(page.locator('.exam-review-view')).toBeVisible()
+    } finally {
+      if (token) {
+        await deleteAccountByApi(request, token, credentials.password).catch(() => {})
+      }
+    }
+  })
+
+  test('模考正常链路里的页面返回与浏览器后退保持一致', async ({ page, request }) => {
+    const credentials = createCredentials('route_exam_back_user', '路由返回员')
+    let token = ''
+
+    try {
+      const { year } = await getChoiceFixture(request)
+      const authPayload = await registerAccountByApi(request, credentials)
+      token = authPayload.accessToken
+      expect(token).not.toBe('')
+
+      await writeAuthSessionToPage(page, authPayload)
+      await page.goto(`/mock-exam?year=${year}`)
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+
+      const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模考`, exact: true })
+      await startButton.click()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+
+      await page.getByRole('button', { name: '交卷' }).click()
+      await page.getByRole('button', { name: '确认交卷' }).click()
+      await expect(page.locator('.exam-result-view')).toBeVisible()
+
+      const resultUrl = new RegExp(`/mock-exam/result/\\d+\\?year=${year}$`)
+      const reviewUrl = new RegExp(`/mock-exam/review/\\d+\\?scope=all&from=result&year=${year}$`)
+
+      await expect(page).toHaveURL(resultUrl)
+      await page.getByRole('button', { name: '查看全卷解析' }).click()
+      await expect(page.locator('.exam-review-view')).toBeVisible()
+      await expect(page).toHaveURL(reviewUrl)
+
+      await page.getByRole('button', { name: '返回考试结果' }).click()
+      await expect(page.locator('.exam-result-view')).toBeVisible()
+      await expect(page).toHaveURL(resultUrl)
+
+      await page.goBack()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+
+      await page.goForward()
+      await expect(page.locator('.exam-result-view')).toBeVisible()
+      await expect(page).toHaveURL(resultUrl)
+
+      await page.goForward()
+      await expect(page.locator('.exam-review-view')).toBeVisible()
+      await expect(page).toHaveURL(reviewUrl)
+    } finally {
+      if (token) {
+        await deleteAccountByApi(request, token, credentials.password).catch(() => {})
+      }
+    }
+  })
+
+  test('直达模考子页时页面返回会 replace 到 fallback 页面', async ({ page, request }) => {
+    const credentials = createCredentials('route_exam_direct_user', '路由直达员')
+    let token = ''
+
+    try {
+      const { year } = await getChoiceFixture(request)
+      const authPayload = await registerAccountByApi(request, credentials)
+      token = authPayload.accessToken
+      expect(token).not.toBe('')
+
+      await writeAuthSessionToPage(page, authPayload)
+
+      const createPayload = await fetchAuthedJson(request, token, '/api/v1/exams/sessions', {
+        method: 'POST',
+        data: JSON.stringify({
+          mode: 'year_full',
+          year
+        }),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      })
+      const sessionId = Number(createPayload?.session?.id || 0)
+      expect(sessionId).toBeGreaterThan(0)
+
+      await fetchAuthedJson(request, token, `/api/v1/exams/sessions/${sessionId}/submit`, {
+        method: 'POST',
+        data: JSON.stringify({}),
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      })
+
+      await page.goto(`/mock-exam/result/${sessionId}?year=${year}`)
+      await expect(page.locator('.exam-result-view')).toBeVisible()
+      await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+      await page.goBack()
+      await expect(page).toHaveURL(/\/practice$/)
+
+      await page.goto(`/mock-exam/review/${sessionId}?scope=all&from=result&year=${year}`)
+      await expect(page.locator('.exam-review-view')).toBeVisible()
+      await page.getByRole('button', { name: '返回考试结果' }).click()
+      await expect(page.locator('.exam-result-view')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/result/${sessionId}\\?year=${year}$`))
+      await page.goBack()
+      await expect(page).toHaveURL(/\/practice$/)
+
+      await page.goto(`/mock-exam/review/${sessionId}?scope=all&from=landing&year=${year}`)
+      await expect(page.locator('.exam-review-view')).toBeVisible()
+      await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+      await page.goBack()
+      await expect(page).toHaveURL(/\/practice$/)
     } finally {
       if (token) {
         await deleteAccountByApi(request, token, credentials.password).catch(() => {})

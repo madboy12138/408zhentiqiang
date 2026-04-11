@@ -21,6 +21,7 @@ import {
   buildMockExamResultLocation,
   resolveMockExamContextYear
 } from '../../router/mockExamRouteContext'
+import { navigateBackOrReplace } from '../../router/backNavigation'
 
 export function useExamReviewPage(props, emit) {
   const route = useRoute()
@@ -130,10 +131,10 @@ export function useExamReviewPage(props, emit) {
 
   function handleBack() {
     if (String(route.query.from || 'landing') === 'result') {
-      router.push(buildMockExamResultLocation(props.sessionId, contextYear.value))
+      navigateBackOrReplace(router, buildMockExamResultLocation(props.sessionId, contextYear.value))
       return
     }
-    router.push(buildMockExamLandingLocation(contextYear.value))
+    navigateBackOrReplace(router, buildMockExamLandingLocation(contextYear.value))
   }
 
   function footerBackText() {
