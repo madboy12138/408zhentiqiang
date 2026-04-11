@@ -35,9 +35,15 @@ npm run dev          # 一键启动固定端口开发栈：后端 8000、学习�
 npm run dev:stop     # 停止本仓库占用 8000/5173/5174 的开发进程
 npm run dev:doctor   # 检查固定端口占用、后端健康状态、前端当前目标后端地址
 npm run dev:api:logs # 单独启动后端并持续输出日志，适合排查接口或数据库问题
+npm run dev:api:public -- -FrontendOrigin https://web-xxxx.ngrok-free.app
 npm run dev:api:stop # 单独停止后端开发进程
 npm run dev:web      # 单独启动学习端开发服务器
+npm run dev:web:public -- -ApiBaseUrl https://api-xxxx.ngrok-free.app
+npm run dev:web:public:dist # 构建学习端并以生产静态文件方式启动 5173
 npm run dev:admin    # 单独启动管理端开发服务器
+npm run dev:ngrok:auth -- -Authtoken <你的token>
+npm run dev:ngrok:api # 为本机 8000 端口创建 ngrok 临时公网入口
+npm run dev:ngrok:web # 为本机 5173 端口创建 ngrok 临时公网入口
 npm run build:web    # 构建学习端生产包
 npm run build:admin  # 构建管理端生产包
 npm run test:api     # 运行后端测试
@@ -58,6 +64,17 @@ npm test             # 运行仓库统一测试入口
 如果再次启动时提示 `Port 8000 is already in use`，通常说明后端已经在跑，或上一次进程还没退出；可以先执行 `npm run dev:api:stop`。
 
 开发、迁移和导题命令仍然主要在 `apps/api` 下执行；后端测试现在可以直接从仓库根运行。详细说明见 [apps/api/README.md](apps/api/README.md)。
+
+## 临时外网访问
+
+仓库默认开发脚本固定绑定 `127.0.0.1`，如果需要给外网用户临时访问，推荐用 `ngrok`：
+
+- 先跑 `npm run dev:ngrok:auth -- -Authtoken <你的token>`
+- 先跑 `npm run dev:api:public`
+- 优先跑 `npm run dev:web:public:dist`
+- 再跑 `npm run dev:ngrok:web`，拿到学习端公网地址
+
+详细步骤见 [临时外网访问（ngrok）说明](docs/dev/临时外网访问-ngrok.md)。
 
 ## 应用入口
 
