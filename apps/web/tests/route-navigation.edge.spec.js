@@ -1,14 +1,23 @@
 import { expect, test } from '@playwright/test'
 import {
+  closeDrawer,
   createCredentials,
   deleteAccountByApi,
   fetchAuthedJson,
   getAccessToken,
   getChoiceFixture,
+  getNonDefaultChoiceFixture,
   registerAccount,
   registerAccountByApi,
   writeAuthSessionToPage
 } from './helpers/userSession'
+
+const SUBJECT_LABEL_MAP = {
+  ds: '数据结构',
+  co: '计算机组成原理',
+  os: '操作系统',
+  cn: '计算机网络'
+}
 
 test.describe.serial('路由化学习端 Edge 测试', () => {
   async function expectPracticeContext(page) {
@@ -94,6 +103,68 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
 
       await page.goBack()
       await expectPracticeContext(page)
+    } finally {
+      if (token) {
+        await deleteAccountByApi(request, token, credentials.password).catch(() => {})
+      }
+    }
+  })
+
+  test('专项训练矩阵作答颜色在切换模考后保持', async ({ page, request }) => {
+    const credentials = createCredentials('route_practice_status_user', '矩阵保色员')
+    let token = ''
+
+    try {
+      const authPayload = await registerAccountByApi(request, credentials)
+      token = authPayload.accessToken
+      expect(token).not.toBe('')
+
+      const { year, question } = await getNonDefaultChoiceFixture(request)
+      const questionId = Number(question?.questionId || question?.id || 0)
+      const answerKey = String(question?.answer || '').trim()
+      const answerIndex = (question?.options || []).findIndex((option) => String(option?.key || '').trim() === answerKey)
+      expect(questionId).toBeGreaterThan(0)
+      expect(answerKey).not.toBe('')
+      expect(answerIndex).toBeGreaterThanOrEqual(0)
+
+      await writeAuthSessionToPage(page, authPayload)
+      await page.goto('/practice')
+      await expect(page.locator('.special-layout')).toBeVisible()
+
+      const subjectLabel = SUBJECT_LABEL_MAP[question?.subject]
+      if (subjectLabel) {
+        await page.locator('.subject-switcher .subject-chip').filter({ hasText: subjectLabel }).first().click()
+      }
+
+      const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
+      await practiceButton.click()
+      await expect(practiceButton).toHaveClass(/active/)
+
+      const questionCell = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
+      await questionCell.waitFor()
+      await questionCell.click()
+      await expect(page.locator('.drawer.open')).toBeVisible()
+
+      await page.locator('.option-grid .option-btn').nth(answerIndex).click()
+      await expect(page.getByRole('button', { name: '提交答案' })).toBeEnabled()
+
+      const submitResponse = page.waitForResponse((response) =>
+        response.url().includes('/api/v1/answers/submit') && response.request().method() === 'POST'
+      )
+      await page.getByRole('button', { name: '提交答案' }).click()
+      await submitResponse
+      await expect(questionCell).toHaveClass(/tone-correct/)
+
+      await closeDrawer(page)
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '专项训练', exact: true }).click()
+      await expect(page.locator('.special-layout')).toBeVisible()
+      await expect(page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })).toHaveClass(/active/)
+      await expect(
+        page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
+      ).toHaveClass(/tone-correct/)
     } finally {
       if (token) {
         await deleteAccountByApi(request, token, credentials.password).catch(() => {})

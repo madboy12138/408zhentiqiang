@@ -114,8 +114,8 @@ watch(
   () => auth.isLoggedIn.value,
   (loggedIn) => {
     if (loggedIn) {
-      // 登录后立即回放服务端状态，这样题板状态、抽屉作答和错题收录能一次对齐。
-      practiceBridge.syncQuestionStatusFromServer()
+      // 专项训练矩阵展示跨年份题目，进入时需要全量回放作答状态。
+      practiceBridge.syncQuestionStatusFromServer({ allYears: true })
       wrongBookBridge.syncWrongCollectionFromServer({ preserveOnError: true })
       return
     }
