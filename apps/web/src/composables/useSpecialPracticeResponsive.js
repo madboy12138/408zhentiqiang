@@ -1,7 +1,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, unref } from 'vue'
 
-export function useSpecialPracticeResponsive({ subjectConfig, currentSubject, mobileBreakpoint = 1024 } = {}) {
-  const contentMode = ref('guide')
+export function useSpecialPracticeResponsive({
+  subjectConfig,
+  currentSubject,
+  initialContentMode = 'guide',
+  mobileBreakpoint = 1024
+} = {}) {
+  const contentMode = ref(initialContentMode === 'practice' ? 'practice' : 'guide')
   const motionDirection = ref('right')
   const isMobileLayout = ref(false)
   const isSidebarOpen = ref(false)
@@ -25,12 +30,16 @@ export function useSpecialPracticeResponsive({ subjectConfig, currentSubject, mo
     }
   }
 
+  function setContentMode(mode) {
+    contentMode.value = mode === 'practice' ? 'practice' : 'guide'
+  }
+
   function showGuide() {
-    contentMode.value = 'guide'
+    setContentMode('guide')
   }
 
   function showPractice() {
-    contentMode.value = 'practice'
+    setContentMode('practice')
   }
 
   function setSubjectMotionDirection(subjectKey) {
@@ -41,14 +50,14 @@ export function useSpecialPracticeResponsive({ subjectConfig, currentSubject, mo
   }
 
   function resetAfterSubjectSwitch() {
-    contentMode.value = 'guide'
+    setContentMode('guide')
     isSidebarOpen.value = false
   }
 
   function focusGuidePanel({ preserveMode = false } = {}) {
     motionDirection.value = 'right'
     if (!preserveMode) {
-      contentMode.value = 'guide'
+      setContentMode('guide')
     }
     if (isMobileLayout.value) {
       isSidebarOpen.value = false
@@ -71,6 +80,7 @@ export function useSpecialPracticeResponsive({ subjectConfig, currentSubject, mo
     panelTransitionName,
     openSidebarDrawer,
     closeSidebarDrawer,
+    setContentMode,
     showGuide,
     showPractice,
     setSubjectMotionDirection,

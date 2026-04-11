@@ -1,3 +1,5 @@
+import { nextTick, reactive } from 'vue'
+
 const routeState = vi.hoisted(() => ({
   current: { name: 'practice', path: '/practice', fullPath: '/practice', query: {}, meta: {} }
 }))
@@ -136,5 +138,61 @@ describe('useAppChromeState', () => {
 
     await chrome.handleWorkspaceModeChange('mockExam')
     expect(routerPushMock).toHaveBeenCalledWith('/mock-exam')
+  })
+
+  it('restores the latest practice target when returning from protected workspaces', async () => {
+    authStateRef.proxy.isLoggedIn = true
+    routeState.current = reactive({
+      name: 'practice',
+      path: '/practice',
+      fullPath: '/practice?subject=cn&chapter=cn-chapter-3&point=CN-3-2&mode=practice',
+      query: {
+        subject: 'cn',
+        chapter: 'cn-chapter-3',
+        point: 'CN-3-2',
+        mode: 'practice'
+      },
+      meta: {}
+    })
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+    await nextTick()
+
+    routeState.current.name = 'mock-exam'
+    routeState.current.path = '/mock-exam'
+    routeState.current.fullPath = '/mock-exam'
+    routeState.current.query = {}
+    routeState.current.meta = { requiresAuth: true }
+    await nextTick()
+
+    await chrome.handleWorkspaceModeChange('practice')
+    expect(routerPushMock).toHaveBeenLastCalledWith({
+      path: '/practice',
+      query: {
+        subject: 'cn',
+        chapter: 'cn-chapter-3',
+        point: 'CN-3-2',
+        mode: 'practice'
+      }
+    })
+
+    routerPushMock.mockClear()
+    routeState.current.name = 'wrong-book'
+    routeState.current.path = '/wrong-book'
+    routeState.current.fullPath = '/wrong-book'
+    routeState.current.query = {}
+    await nextTick()
+
+    await chrome.handleWorkspaceModeChange('practice')
+    expect(routerPushMock).toHaveBeenLastCalledWith({
+      path: '/practice',
+      query: {
+        subject: 'cn',
+        chapter: 'cn-chapter-3',
+        point: 'CN-3-2',
+        mode: 'practice'
+      }
+    })
   })
 })

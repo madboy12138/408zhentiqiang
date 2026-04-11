@@ -1,4 +1,4 @@
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
 import { useExamStatsStore } from './useExamStatsStore'
@@ -8,6 +8,12 @@ import {
   isSameRouteTarget,
   normalizeMockExamYear
 } from '../router/mockExamRouteContext'
+import {
+  buildPracticeLocation,
+  isPracticeRoute,
+  isSamePracticeTarget,
+  readPracticeRouteSelection
+} from '../router/practiceRouteContext'
 import { isWrongBookRoute } from '../router/wrongBookRouteContext'
 import {
   clearPendingAuthRedirect,
@@ -27,9 +33,10 @@ function resolveWorkspaceMode(route) {
 
 // 把顶栏选择的工作区标识转换成实际要跳转的路由目标（string 或 { path, query }），
 // 作为“UI 选项 -> 路由地址”的单一映射入口。
-function resolveWorkspaceTarget(mode, route) {
+function resolveWorkspaceTarget(mode, route, lastPracticeTarget = null) {
+  if (mode === 'practice') return lastPracticeTarget || buildPracticeLocation()
   if (mode === 'wrongBook') return '/wrong-book'
-  if (mode !== 'mockExam') return '/practice'
+  if (mode !== 'mockExam') return buildPracticeLocation()
 
   // 只有当用户当前就在 mock-exam 子树内（session/result/review/landing），才允许把 year 作为上下文透传到 landing。
   // 从其它工作区（practice / wrong-book）切入 mock-exam 时，不继承 year，避免扩散 year 语义到非 mock-exam 工作区。
@@ -43,6 +50,14 @@ function resolveWorkspaceTarget(mode, route) {
   return '/mock-exam'
 }
 
+function isSameWorkspaceTarget(route, target) {
+  if (typeof target === 'object' && String(target?.path || '') === '/practice') {
+    return isSamePracticeTarget(route, target)
+  }
+
+  return isSameRouteTarget(route, target)
+}
+
 // 应用壳层的组合式状态入口：
 // 统一编排顶栏工作区切换、登录后回跳、登出回退，以及头像弹窗依赖的统计刷新。
 export function useAppChromeState() {
@@ -50,13 +65,14 @@ export function useAppChromeState() {
   const router = useRouter()
   const auth = useAuth()
   const examStatsStore = useExamStatsStore()
+  const lastPracticeTarget = ref(buildPracticeLocation())
 
   const workspaceMode = computed(() => resolveWorkspaceMode(route))
 
   async function handleWorkspaceModeChange(mode) {
     // 顶栏切工作区只做 route 级跳转，不直接碰各业务 store 内部状态。
-    const target = resolveWorkspaceTarget(mode, route)
-    if (isSameRouteTarget(route, target)) return
+    const target = resolveWorkspaceTarget(mode, route, lastPracticeTarget.value)
+    if (isSameWorkspaceTarget(route, target)) return
     await router.push(target)
   }
 
@@ -68,6 +84,21 @@ export function useAppChromeState() {
       await router.replace('/practice')
     }
   }
+
+  watch(
+    () => [
+      route.path,
+      route.query?.subject,
+      route.query?.chapter,
+      route.query?.point,
+      route.query?.mode
+    ],
+    () => {
+      if (!isPracticeRoute(route)) return
+      lastPracticeTarget.value = buildPracticeLocation(readPracticeRouteSelection(route.query))
+    },
+    { immediate: true }
+  )
 
   watch(
     () => auth.isLoggedIn.value,

@@ -1,15 +1,43 @@
-import { computed, toRef, watch } from 'vue'
+import { computed, nextTick, ref, toRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  buildPracticeLocation,
+  isSamePracticeSelection,
+  isSamePracticeTarget,
+  normalizePracticeRouteSelection,
+  readPracticeRouteSelection
+} from '../../router/practiceRouteContext'
 import { useKnowledgeGuideStore } from '../../stores/useKnowledgeGuideStore'
+import { buildSpecialPracticeTree } from '../../utils/specialPracticeTreeBuilder'
 import { useSpecialPracticeResponsive } from '../useSpecialPracticeResponsive'
 import { useSpecialPracticeTree } from '../useSpecialPracticeTree'
 
+function buildPracticeTreesBySubject(subjectConfig = [], questions = []) {
+  return (Array.isArray(subjectConfig) ? subjectConfig : []).reduce((map, subject) => {
+    const subjectKey = String(subject?.key || '').trim()
+    if (!subjectKey) return map
+
+    map[subjectKey] = buildSpecialPracticeTree({
+      subjectConfig,
+      subjectQuestions: (Array.isArray(questions) ? questions : []).filter((question) => question.subject === subjectKey),
+      currentSubject: subjectKey
+    })
+    return map
+  }, {})
+}
+
 export function useSpecialPracticePage(props, emit) {
+  const route = useRoute()
+  const router = useRouter()
   const subjectConfigRef = toRef(props, 'subjectConfig')
   const questionsRef = toRef(props, 'questions')
+  const initialRouteSelection = readPracticeRouteSelection(route.query)
+  const syncingFromRoute = ref(false)
 
   const treeState = useSpecialPracticeTree({
     subjectConfig: subjectConfigRef,
     questions: questionsRef,
+    initialSelection: initialRouteSelection,
     onSyncDrawerList: (entries) => emit('sync-drawer-list', entries)
   })
 
@@ -23,8 +51,52 @@ export function useSpecialPracticePage(props, emit) {
 
   const responsiveState = useSpecialPracticeResponsive({
     subjectConfig: subjectConfigRef,
-    currentSubject: treeState.currentSubject
+    currentSubject: treeState.currentSubject,
+    initialContentMode: initialRouteSelection.mode
   })
+
+  const practiceTreesBySubject = computed(() =>
+    buildPracticeTreesBySubject(subjectConfigRef.value, questionsRef.value)
+  )
+  const routeSelection = computed(() => readPracticeRouteSelection(route.query))
+  const canonicalRouteSelection = computed(() => {
+    const selection = routeSelection.value
+    return normalizePracticeRouteSelection(selection, practiceTreesBySubject.value[selection.subject])
+  })
+  const uiSelection = computed(() => ({
+    subject: treeState.currentSubject.value,
+    chapter: treeState.selectedChapterId.value,
+    point: treeState.selectedPointId.value,
+    mode: responsiveState.contentMode.value
+  }))
+
+  function buildCanonicalPracticeLocation(selection) {
+    return buildPracticeLocation(selection, practiceTreesBySubject.value[selection.subject])
+  }
+
+  async function replacePracticeRouteIfNeeded(selection) {
+    const target = buildCanonicalPracticeLocation(selection)
+    if (isSamePracticeTarget(route, target)) return
+    await router.replace(target)
+  }
+
+  function applyRouteSelection(selection) {
+    if (treeState.currentSubject.value !== selection.subject) {
+      responsiveState.setSubjectMotionDirection(selection.subject)
+    }
+
+    if (!isSamePracticeSelection(uiSelection.value, selection)) {
+      treeState.applySelection({
+        subject: selection.subject,
+        chapterId: selection.chapter,
+        pointId: selection.point
+      })
+    }
+
+    if (responsiveState.contentMode.value !== selection.mode) {
+      responsiveState.setContentMode(selection.mode)
+    }
+  }
 
   function pickSubject(subjectKey) {
     if (treeState.currentSubject.value === subjectKey) {
@@ -49,6 +121,33 @@ export function useSpecialPracticePage(props, emit) {
     treeState.choosePoint(chapterId, pointId)
     responsiveState.focusGuidePanel({ preserveMode: responsiveState.contentMode.value === 'practice' })
   }
+
+  watch(
+    canonicalRouteSelection,
+    async (selection) => {
+      syncingFromRoute.value = true
+      try {
+        applyRouteSelection(selection)
+        await replacePracticeRouteIfNeeded(selection)
+        await nextTick()
+      } finally {
+        syncingFromRoute.value = false
+      }
+    },
+    { immediate: true }
+  )
+
+  watch(
+    uiSelection,
+    (selection) => {
+      if (syncingFromRoute.value) return
+      const canonicalSelection = normalizePracticeRouteSelection(
+        selection,
+        practiceTreesBySubject.value[selection.subject]
+      )
+      void replacePracticeRouteIfNeeded(canonicalSelection)
+    }
+  )
 
   watch(
     currentGuideQuery,

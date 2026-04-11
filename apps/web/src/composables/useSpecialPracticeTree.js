@@ -3,15 +3,22 @@ import { specialPracticeSubjectNameMap, useSpecialPracticeTreeSelectors } from '
 
 export { specialPracticeSubjectNameMap }
 
-export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerList } = {}) {
-  const currentSubject = ref(unref(subjectConfig)?.[0]?.key || 'ds')
-  const selectedChapterId = ref('all')
-  const selectedPointId = ref('all')
+export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerList, initialSelection = {} } = {}) {
+  const initialSubject = String(initialSelection?.subject || unref(subjectConfig)?.[0]?.key || 'ds').trim() || 'ds'
+  const initialChapterId = String(initialSelection?.chapter || 'all').trim() || 'all'
+  const initialPointId = initialChapterId === 'all'
+    ? 'all'
+    : String(initialSelection?.point || 'all').trim() || 'all'
+
+  const currentSubject = ref(initialSubject)
+  const selectedChapterId = ref(initialChapterId)
+  const selectedPointId = ref(initialPointId)
   const keyword = ref('')
   const expandedChapterMap = ref({})
   const manualExpandedChapterMap = ref({})
 
   const {
+    currentTree,
     filteredTree,
     selectedChapter,
     selectedPoint,
@@ -37,12 +44,11 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
   }
 
   function pickSubject(subjectKey) {
-    currentSubject.value = subjectKey
-    selectedChapterId.value = 'all'
-    selectedPointId.value = 'all'
-    keyword.value = ''
-    manualExpandedChapterMap.value = {}
-    expandedChapterMap.value = {}
+    applySelection({
+      subject: subjectKey,
+      chapterId: 'all',
+      pointId: 'all'
+    })
   }
 
   function setChapterExpanded(chapterId, nextValue) {
@@ -106,6 +112,33 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     }
   }
 
+  function applySelection({
+    subject = currentSubject.value,
+    chapterId = selectedChapterId.value,
+    pointId = selectedPointId.value
+  } = {}) {
+    const nextSubject = String(subject || currentSubject.value || '').trim()
+    const nextChapterId = String(chapterId || 'all').trim() || 'all'
+    const nextPointId = nextChapterId === 'all'
+      ? 'all'
+      : String(pointId || 'all').trim() || 'all'
+
+    if (nextSubject && currentSubject.value !== nextSubject) {
+      currentSubject.value = nextSubject
+      keyword.value = ''
+      manualExpandedChapterMap.value = {}
+      expandedChapterMap.value = {}
+    }
+
+    selectedChapterId.value = nextChapterId
+    selectedPointId.value = nextPointId
+
+    const chapterExists = currentTree.value?.chapters?.some((chapter) => chapter.id === nextChapterId)
+    if (!keyword.value.trim() && nextChapterId !== 'all' && chapterExists) {
+      setChapterExpanded(nextChapterId, true)
+    }
+  }
+
   function syncExpandedChapterState(tree) {
     if (!tree) return
 
@@ -147,6 +180,7 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     keyword,
     expandedChapterMap,
     subjectNameMap: specialPracticeSubjectNameMap,
+    currentTree,
     filteredTree,
     selectedChapter,
     selectedPoint,
@@ -159,6 +193,7 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     clearKeyword,
     pointProgressText,
     pickSubject,
+    applySelection,
     toggleChapter,
     handleChapterClick,
     chooseChapter,

@@ -11,6 +11,31 @@ import {
 } from './helpers/userSession'
 
 test.describe.serial('路由化学习端 Edge 测试', () => {
+  async function expectPracticeContext(page) {
+    await expect(page).toHaveURL(/\/practice/)
+    await expect.poll(() => {
+      const params = new URL(page.url()).searchParams
+      return [
+        params.get('subject') || '',
+        params.get('chapter') || '',
+        params.get('point') || '',
+        params.get('mode') || ''
+      ].join('|')
+    }).toBe('cn|cn-chapter-3|CN-3-2|practice')
+
+    await expect(page.locator('.subject-switcher .subject-chip').filter({ hasText: '计算机网络' })).toHaveClass(/active/)
+    await expect(page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })).toHaveClass(/active/)
+    await expect(
+      page
+        .locator('.chapter-node')
+        .filter({ hasText: '第3章 数据链路层' })
+        .first()
+        .locator('.point-item')
+        .filter({ hasText: 'CN-3-2' })
+        .first()
+    ).toHaveClass(/active/)
+  }
+
   test('未登录访问受限路由会拉起登录并在登录后回跳', async ({ page, request }) => {
     const credentials = createCredentials('route_guard_user', '路由守卫员')
     let token = ''
@@ -28,6 +53,46 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
 
       token = await getAccessToken(page)
       expect(token).not.toBe('')
+    } finally {
+      if (token) {
+        await deleteAccountByApi(request, token, credentials.password).catch(() => {})
+      }
+    }
+  })
+
+  test('专项训练筛选在工作区切换和浏览器后退中保持路由化', async ({ page, request }) => {
+    const credentials = createCredentials('route_practice_restore_user', '专项返回员')
+    let token = ''
+
+    try {
+      const authPayload = await registerAccountByApi(request, credentials)
+      token = authPayload.accessToken
+      expect(token).not.toBe('')
+
+      await writeAuthSessionToPage(page, authPayload)
+      await page.goto('/practice')
+      await expect(page.locator('.special-layout')).toBeVisible()
+
+      await page.locator('.subject-switcher .subject-chip').filter({ hasText: '计算机网络' }).click()
+      const chapterNode = page.locator('.chapter-node').filter({ hasText: '第3章 数据链路层' }).first()
+      await chapterNode.locator('.chapter-main').click()
+      await chapterNode.locator('.point-item').filter({ hasText: 'CN-3-2' }).first().click()
+      await page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' }).click()
+      await expectPracticeContext(page)
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+      await expect(page).toHaveURL(/\/mock-exam$/)
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '专项训练', exact: true }).click()
+      await expectPracticeContext(page)
+
+      await page.goBack()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+      await expect(page).toHaveURL(/\/mock-exam$/)
+
+      await page.goBack()
+      await expectPracticeContext(page)
     } finally {
       if (token) {
         await deleteAccountByApi(request, token, credentials.password).catch(() => {})
