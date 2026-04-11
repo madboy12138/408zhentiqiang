@@ -3,11 +3,12 @@ import {
   readAuthSession,
   writeAuthSession
 } from '../adapters/authSessionStorage'
+import { resolveApiBaseUrl } from '../utils/apiBaseUrl'
 
 // 统一封装前端 API 请求行为：鉴权头拼装、401 自动刷新、错误消息提取，
 // 以及刷新成功后的会话回写都在这里完成，repository 层只关心接口语义。
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+const API_BASE_URL = resolveApiBaseUrl()
 const REFRESH_PATH = '/api/v1/auth/refresh'
 
 let refreshPromise = null

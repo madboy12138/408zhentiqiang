@@ -2,10 +2,9 @@ import MarkdownIt from 'markdown-it'
 import texmath from 'markdown-it-texmath'
 import katex from 'katex'
 import DOMPurify from 'dompurify'
+import { resolveApiBaseUrl } from './apiBaseUrl'
 
-const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000')
-  .trim()
-  .replace(/\/+$/, '')
+const API_BASE_URL = resolveApiBaseUrl()
 
 const md = new MarkdownIt({
   html: false,
