@@ -25,15 +25,16 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
 
     await expect(page.locator('.subject-switcher .subject-chip').filter({ hasText: '计算机网络' })).toHaveClass(/active/)
     await expect(page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })).toHaveClass(/active/)
-    await expect(
-      page
-        .locator('.chapter-node')
-        .filter({ hasText: '第3章 数据链路层' })
-        .first()
-        .locator('.point-item')
-        .filter({ hasText: 'CN-3-2' })
-        .first()
-    ).toHaveClass(/active/)
+    const selectedPoint = page
+      .locator('.chapter-node')
+      .filter({ hasText: '第3章 数据链路层' })
+      .first()
+      .locator('.point-item')
+      .filter({ hasText: 'CN-3-2' })
+      .first()
+
+    await expect(selectedPoint).toBeVisible()
+    await expect(selectedPoint).toHaveClass(/active/)
   }
 
   test('未登录访问受限路由会拉起登录并在登录后回跳', async ({ page, request }) => {

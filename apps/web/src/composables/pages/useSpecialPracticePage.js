@@ -91,6 +91,8 @@ export function useSpecialPracticePage(props, emit) {
         chapterId: selection.chapter,
         pointId: selection.point
       })
+    } else {
+      treeState.ensureChapterExpandedForSelection(selection.chapter)
     }
 
     if (responsiveState.contentMode.value !== selection.mode) {

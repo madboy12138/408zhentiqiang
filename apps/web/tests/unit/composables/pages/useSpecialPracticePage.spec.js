@@ -121,6 +121,7 @@ describe('useSpecialPracticePage route sync', () => {
     expect(mounted.exposed.selectedChapterId.value).toBe('cn-chapter-3')
     expect(mounted.exposed.selectedPointId.value).toBe('CN-3-2')
     expect(mounted.exposed.contentMode.value).toBe('practice')
+    expect(mounted.exposed.expandedChapterMap.value['cn-chapter-3']).toBe(true)
     expect(routerReplaceMock).not.toHaveBeenCalled()
 
     routeState.current.query = {
@@ -135,6 +136,7 @@ describe('useSpecialPracticePage route sync', () => {
     expect(mounted.exposed.selectedChapterId.value).toBe('ds-chapter-4')
     expect(mounted.exposed.selectedPointId.value).toBe('DS-4-2')
     expect(mounted.exposed.contentMode.value).toBe('guide')
+    expect(mounted.exposed.expandedChapterMap.value['ds-chapter-4']).toBe(true)
 
     mounted.unmount()
   })
@@ -151,6 +153,7 @@ describe('useSpecialPracticePage route sync', () => {
     expect(mounted.exposed.selectedChapterId.value).toBe('all')
     expect(mounted.exposed.selectedPointId.value).toBe('all')
     expect(mounted.exposed.contentMode.value).toBe('practice')
+    expect(mounted.exposed.expandedChapterMap.value.missing).toBeUndefined()
     expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/practice',
       query: {

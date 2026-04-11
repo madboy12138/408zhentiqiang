@@ -70,6 +70,16 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     setChapterExpanded(chapterId, nextValue)
   }
 
+  function ensureChapterExpandedForSelection(chapterId = selectedChapterId.value) {
+    const targetChapterId = String(chapterId || 'all').trim() || 'all'
+    if (targetChapterId === 'all' || keyword.value.trim()) return
+
+    const chapterExists = currentTree.value?.chapters?.some((chapter) => chapter.id === targetChapterId)
+    if (!chapterExists) return
+
+    setChapterExpanded(targetChapterId, true)
+  }
+
   function chooseChapter(chapterId) {
     selectedChapterId.value = chapterId
     selectedPointId.value = 'all'
@@ -132,11 +142,7 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
 
     selectedChapterId.value = nextChapterId
     selectedPointId.value = nextPointId
-
-    const chapterExists = currentTree.value?.chapters?.some((chapter) => chapter.id === nextChapterId)
-    if (!keyword.value.trim() && nextChapterId !== 'all' && chapterExists) {
-      setChapterExpanded(nextChapterId, true)
-    }
+    ensureChapterExpandedForSelection(nextChapterId)
   }
 
   function syncExpandedChapterState(tree) {
@@ -194,6 +200,7 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     pointProgressText,
     pickSubject,
     applySelection,
+    ensureChapterExpandedForSelection,
     toggleChapter,
     handleChapterClick,
     chooseChapter,
