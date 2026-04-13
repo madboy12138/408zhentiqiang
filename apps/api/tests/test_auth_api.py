@@ -80,12 +80,22 @@ class AuthApiTestCase(unittest.TestCase):
         dev_code = request_code_response.json()["devCode"]
         self.assertEqual(len(dev_code), 6)
 
-        reset_response = self.client.post(
+        legacy_reset_response = self.client.post(
             f"{settings.api_v1_prefix}/auth/reset-password",
             json={
                 "account": "auth_user",
                 "code": dev_code,
                 "new_password": "auth654321",
+            },
+        )
+        self.assertEqual(legacy_reset_response.status_code, 422)
+
+        reset_response = self.client.post(
+            f"{settings.api_v1_prefix}/auth/reset-password",
+            json={
+                "account": "auth_user",
+                "code": dev_code,
+                "newPassword": "auth654321",
             },
         )
         self.assertEqual(reset_response.status_code, 200)
@@ -136,7 +146,7 @@ class AuthApiTestCase(unittest.TestCase):
             json={
                 "account": "refresh_user",
                 "code": reset_code,
-                "new_password": "refresh654321",
+                "newPassword": "refresh654321",
             },
         )
         self.assertEqual(reset_response.status_code, 200)

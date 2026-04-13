@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, File, Header, Request, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -21,41 +21,45 @@ from app.services.service_errors import ServiceError
 router = APIRouter()
 
 
-class LoginPayload(BaseModel):
+class StrictPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class LoginPayload(StrictPayload):
     account: str
     password: str
 
 
-class RegisterPayload(BaseModel):
+class RegisterPayload(StrictPayload):
     account: str
     password: str
     name: str | None = None
 
 
-class RequestResetCodePayload(BaseModel):
+class RequestResetCodePayload(StrictPayload):
     account: str
 
 
-class ResetPasswordPayload(BaseModel):
+class ResetPasswordPayload(StrictPayload):
     account: str
     code: str
-    new_password: str
+    newPassword: str
 
 
-class UpdateAvatarPayload(BaseModel):
+class UpdateAvatarPayload(StrictPayload):
     avatar: str = ""
 
 
-class UpdateProfilePayload(BaseModel):
+class UpdateProfilePayload(StrictPayload):
     name: str = ""
     avatar: str = ""
 
 
-class DeleteAccountPayload(BaseModel):
+class DeleteAccountPayload(StrictPayload):
     password: str
 
 
-class RefreshPayload(BaseModel):
+class RefreshPayload(StrictPayload):
     refreshToken: str | None = None
 
 
@@ -147,6 +151,6 @@ def request_reset_code(payload: RequestResetCodePayload, db: Session = Depends(g
 @router.post("/reset-password")
 def reset_password_endpoint(payload: ResetPasswordPayload, db: Session = Depends(get_db)) -> dict:
     try:
-        return reset_password(db, account=payload.account, code=payload.code, new_password=payload.new_password)
+        return reset_password(db, account=payload.account, code=payload.code, new_password=payload.newPassword)
     except ServiceError as error:
         raise to_http_exception(error) from error

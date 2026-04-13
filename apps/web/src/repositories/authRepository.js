@@ -70,7 +70,7 @@ export async function resetPasswordWithCode({ account, code, newPassword }) {
     data: {
       account,
       code,
-      new_password: newPassword
+      newPassword
     },
     defaultErrorMessage: '重置密码失败，请稍后重试'
   })
@@ -83,7 +83,8 @@ export async function resetPasswordWithCode({ account, code, newPassword }) {
 export async function updateUserProfile({ name, avatar, accessToken }) {
   const payload = await requestJson('/api/v1/auth/profile', {
     method: 'PUT',
-    auth: accessToken ? { accessToken } : true,
+    auth: true,
+    accessToken,
     data: { name, avatar },
     defaultErrorMessage: '更新个人资料失败，请稍后重试'
   })
@@ -104,7 +105,8 @@ export async function uploadUserAvatarImage({ file, accessToken }) {
 
   const payload = await requestJson('/api/v1/auth/profile/avatar/upload', {
     method: 'POST',
-    auth: accessToken ? { accessToken } : true,
+    auth: true,
+    accessToken,
     body: formData,
     defaultErrorMessage: '上传头像失败，请稍后重试'
   })
@@ -122,7 +124,8 @@ export async function uploadUserAvatarImage({ file, accessToken }) {
 export async function deleteCurrentAccount({ password, accessToken }) {
   const payload = await requestJson('/api/v1/auth/account/delete', {
     method: 'POST',
-    auth: accessToken ? { accessToken } : true,
+    auth: true,
+    accessToken,
     data: { password },
     defaultErrorMessage: '注销账号失败，请稍后重试'
   })
