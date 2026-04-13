@@ -428,7 +428,10 @@ function formatStarRating(level) {
 .guide-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.85rem;
+  gap: 0;
+  padding: 0.85rem 0;
+  border-top: 1px solid rgba(226, 232, 240, 0.78);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.78);
 }
 
 .guide-stat-card {
@@ -436,9 +439,17 @@ function formatStarRating(level) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.9rem;
-  min-height: 8rem;
-  padding: 1.1rem 1.15rem;
-  border-radius: 24px;
+  min-height: 7rem;
+  padding: 0.2rem 1.15rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.guide-stat-card + .guide-stat-card {
+  border-left: 1px solid rgba(148, 163, 184, 0.22);
 }
 
 .guide-stat-copy {
@@ -483,24 +494,20 @@ function formatStarRating(level) {
 }
 
 .guide-stat-icon {
-  width: 2.95rem;
-  height: 2.95rem;
-  border-radius: 18px;
+  width: 2rem;
+  height: 2rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: rgba(239, 246, 255, 0.96);
   color: rgba(37, 99, 235, 0.72);
 }
 
 .guide-stat-card:nth-child(2) .guide-stat-icon {
-  background: rgba(255, 247, 237, 0.98);
   color: rgba(217, 119, 6, 0.78);
 }
 
 .guide-stat-card:nth-child(3) .guide-stat-icon {
-  background: rgba(236, 253, 245, 0.98);
   color: rgba(5, 150, 105, 0.76);
 }
 
@@ -518,19 +525,25 @@ function formatStarRating(level) {
   display: flex;
   align-items: flex-start;
   gap: 0.95rem;
-  padding: 1.15rem 1.25rem;
-  border-radius: 22px;
+  padding: 1rem 0;
+  border-top: 1px solid rgba(226, 232, 240, 0.78);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.78);
+  border-right: 0;
+  border-left: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 .guide-callout-icon {
   flex-shrink: 0;
-  width: 2.3rem;
-  height: 2.3rem;
+  width: 1.9rem;
+  height: 1.9rem;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.88);
   font-size: 1.08rem;
 }
 
@@ -735,8 +748,22 @@ function formatStarRating(level) {
     grid-template-columns: 1fr;
   }
 
+  .guide-stat-card {
+    min-height: auto;
+    padding: 0.85rem 0;
+  }
+
+  .guide-stat-card:first-child {
+    padding-top: 0;
+  }
+
+  .guide-stat-card + .guide-stat-card {
+    border-left: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+  }
+
   .guide-callout {
-    padding: 1rem 1.05rem;
+    padding: 1rem 0;
   }
 
   .guide-content {

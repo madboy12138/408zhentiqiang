@@ -198,13 +198,11 @@ function knowledgeLine(question) {
 .wrong-book-summary-stats {
   flex-shrink: 0;
   min-width: 10.5rem;
-  border-radius: 22px;
-  padding: 1rem 1.1rem;
-  background: linear-gradient(180deg, rgba(239, 246, 255, 0.94) 0%, rgba(224, 231, 255, 0.88) 100%);
+  padding: 0.2rem 0 0.2rem 1.25rem;
+  border-left: 1px solid rgba(148, 163, 184, 0.24);
   display: grid;
   align-content: center;
   justify-items: end;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 .wrong-book-summary-stats strong {
@@ -301,7 +299,7 @@ function knowledgeLine(question) {
 
 .wrong-book-list {
   display: grid;
-  gap: 0.55rem;
+  gap: 0;
 }
 
 .wrong-book-item {
@@ -310,12 +308,11 @@ function knowledgeLine(question) {
   gap: 0.72rem;
   align-items: center;
   padding: 0.74rem 0.84rem;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 250, 252, 0.84) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 12px 22px rgba(148, 163, 184, 0.05);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.72);
+}
+
+.wrong-book-item:last-child {
+  border-bottom: 0;
 }
 
 .wrong-book-item-main {
@@ -328,9 +325,7 @@ function knowledgeLine(question) {
   display: inline-flex;
   align-items: center;
   justify-self: start;
-  border-radius: 999px;
-  padding: 0.2rem 0.46rem;
-  background: rgba(241, 245, 249, 0.9);
+  padding: 0;
   color: var(--learn-text-muted);
   font-size: 0.74rem;
   font-weight: 800;
@@ -497,6 +492,9 @@ function knowledgeLine(question) {
   .wrong-book-summary-stats {
     width: 100%;
     justify-items: start;
+    padding: 0.8rem 0 0;
+    border-left: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
   }
 
   .wrong-book-list-toolbar {

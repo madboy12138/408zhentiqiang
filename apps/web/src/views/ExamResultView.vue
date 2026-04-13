@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import LearningBackButton from '../components/LearningBackButton.vue'
 import { useExamResultPage } from '../composables/pages/useExamResultPage'
 
 const props = defineProps({
@@ -38,12 +39,7 @@ const {
   <section class="exam-result-view">
     <header class="result-head">
       <div class="result-head-row">
-        <button type="button" class="page-back-btn" @click="goBackToMockExam">
-          <svg class="back-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M11.5 5.5L7 10l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-          </svg>
-          <span>返回</span>
-        </button>
+        <LearningBackButton class="page-back-btn" label="返回" @click="goBackToMockExam" />
         <h2>真题模考结果</h2>
         <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
       </div>
@@ -331,44 +327,6 @@ const {
   flex-wrap: wrap;
 }
 
-.page-back-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.74) 100%);
-  color: #64748b;
-  cursor: pointer;
-  min-height: 2.125rem;
-  padding: 0.44rem 0.78rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    opacity 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 10px 18px rgba(148, 163, 184, 0.08);
-}
-
-.page-back-btn:hover {
-  transform: translateY(-1px);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(239, 246, 255, 0.76) 100%);
-  color: #0f172a;
-}
-
-.back-icon {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex-shrink: 0;
-}
-
 .result-head h2 {
   margin: 0;
   color: #0f172a;
@@ -433,11 +391,15 @@ const {
 .result-summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.95rem;
+  gap: 0;
 }
 
 .dual-track-grid {
   align-items: stretch;
+  overflow: hidden;
+  border: 1px solid rgba(226, 232, 240, 0.72);
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.7) 100%);
 }
 
 .hero-score-card {
@@ -966,36 +928,18 @@ const {
 .track-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.84);
-  border-radius: 24px;
   padding: 1.28rem 1.32rem;
   display: grid;
   gap: 0.92rem;
-  box-shadow:
-    0 18px 36px rgba(148, 163, 184, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.82);
-}
-
-.track-card::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: 56px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.56) 100%);
-  pointer-events: none;
 }
 
 .objective-track-card {
-  background:
-    radial-gradient(circle at top right, rgba(96, 165, 250, 0.14), transparent 34%),
-    linear-gradient(180deg, rgba(239, 246, 255, 0.82) 0%, rgba(255, 255, 255, 0.98) 100%);
+  background: rgba(239, 246, 255, 0.24);
 }
 
 .subjective-track-card {
-  background:
-    radial-gradient(circle at top right, rgba(99, 102, 241, 0.16), transparent 34%),
-    linear-gradient(180deg, rgba(238, 242, 255, 0.92) 0%, rgba(255, 255, 255, 0.98) 100%);
-  border-color: rgba(199, 210, 254, 0.95);
+  border-left: 1px solid rgba(226, 232, 240, 0.72);
+  background: rgba(238, 242, 255, 0.24);
 }
 
 .track-card-head {
@@ -1023,12 +967,12 @@ const {
 }
 
 .track-rate-pill {
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.94) 100%);
+  background: rgba(219, 234, 254, 0.5);
   color: #1d4ed8;
 }
 
 .track-status-pill {
-  background: linear-gradient(90deg, rgba(224, 231, 255, 0.98) 0%, rgba(238, 242, 255, 0.96) 100%);
+  background: rgba(224, 231, 255, 0.5);
   color: #4338ca;
 }
 
@@ -1176,19 +1120,21 @@ const {
 .subject-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.78rem;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid rgba(226, 232, 240, 0.7);
+  border-radius: 18px;
+  background: rgba(248, 250, 252, 0.58);
 }
 
 .subject-card {
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 10px 24px rgba(15, 23, 42, 0.045);
   padding: 1rem 1.02rem;
   display: grid;
   gap: 0.76rem;
+}
+
+.subject-card + .subject-card {
+  border-left: 1px solid rgba(226, 232, 240, 0.7);
 }
 
 .subject-card-top {
@@ -1378,14 +1324,6 @@ const {
   border: 1px solid transparent;
   min-height: 220px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
-}
-
-.subjective-card:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 14px 26px rgba(15, 23, 42, 0.07);
 }
 
 .subjective-card-top {
@@ -1676,8 +1614,25 @@ const {
     grid-template-columns: 1fr;
   }
 
+  .subjective-track-card {
+    border-left: 0;
+    border-top: 1px solid rgba(226, 232, 240, 0.72);
+  }
+
   .subject-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .subject-card + .subject-card {
+    border-left: 0;
+  }
+
+  .subject-card:nth-child(even) {
+    border-left: 1px solid rgba(226, 232, 240, 0.7);
+  }
+
+  .subject-card:nth-child(n + 3) {
+    border-top: 1px solid rgba(226, 232, 240, 0.7);
   }
 
   .hero-score-card {
@@ -1760,6 +1715,14 @@ const {
 @media (max-width: 520px) {
   .subject-grid {
     grid-template-columns: 1fr;
+  }
+
+  .subject-card:nth-child(even) {
+    border-left: 0;
+  }
+
+  .subject-card:nth-child(n + 2) {
+    border-top: 1px solid rgba(226, 232, 240, 0.7);
   }
 
   .subjective-archive-grid {
