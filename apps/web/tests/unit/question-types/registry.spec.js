@@ -47,6 +47,7 @@ describe('question type registry', () => {
     })
     expect(reviewModel.answerSummaryValue).toBe('A')
     expect(reviewModel.headerChips).toEqual([
+      { key: 'choice-outcome', text: '判定：错误', tone: 'wrong' },
       { key: 'correct-answer', text: '正确答案：B', tone: 'correct' }
     ])
   })
@@ -92,10 +93,22 @@ describe('question type registry', () => {
       ...question,
       subjectiveAnswer: '先分析，再求解'
     })
-    expect(reviewModel.answerSummaryValue).toBe('已作答')
+    expect(reviewModel.answerSummaryValue).toBe('判分中')
     expect(reviewModel.contentSections.map((section) => section.key)).toEqual([
       'subjective-answer',
       'reference-answer'
+    ])
+
+    const gradedReviewModel = buildReviewViewModel({
+      ...question,
+      subjectiveAnswer: '先分析，再求解',
+      gradingStatus: 'graded',
+      scoreAwarded: 4,
+      score: 8
+    })
+    expect(gradedReviewModel.answerSummaryValue).toBe('部分正确')
+    expect(gradedReviewModel.headerChips).toEqual([
+      { key: 'grading-score', text: '本题得分 4/8', tone: 'subjective-partial' }
     ])
   })
 })

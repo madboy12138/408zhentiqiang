@@ -1,0 +1,130 @@
+function normalizeQuestionType(item = {}) {
+  return String(item?.type || '').trim().toLowerCase() === 'subjective' ? 'subjective' : 'choice'
+}
+
+function normalizeOption(value) {
+  return String(value || '').trim().toUpperCase()
+}
+
+function normalizeGradingStatus(item = {}) {
+  return String(item?.gradingStatus || item?.subjectiveGradingStatus || 'not_applicable').trim() || 'not_applicable'
+}
+
+function normalizeScore(value) {
+  const score = Number(value ?? 0)
+  return Number.isFinite(score) ? score : 0
+}
+
+function resolveChoiceOutcome(item = {}) {
+  const selectedOption = normalizeOption(item?.selectedOption)
+  const correctAnswer = normalizeOption(item?.correctAnswer || item?.answer)
+  const isCorrect = Boolean(selectedOption && correctAnswer && selectedOption === correctAnswer)
+
+  return {
+    type: 'choice',
+    key: isCorrect ? 'correct' : 'wrong',
+    label: isCorrect ? '正确' : '错误',
+    tone: isCorrect ? 'correct' : 'wrong',
+    chipTone: isCorrect ? 'correct' : 'wrong',
+    scoreText: '',
+    isAnswered: Boolean(selectedOption),
+    isFinal: true
+  }
+}
+
+function resolveSubjectiveGradedOutcome(item = {}) {
+  const scoreAwarded = normalizeScore(item?.scoreAwarded)
+  const totalScore = normalizeScore(item?.score)
+  const scoreText = totalScore > 0 ? `${scoreAwarded}/${totalScore}` : ''
+
+  if (totalScore > 0 && scoreAwarded >= totalScore) {
+    return {
+      key: 'subjective-correct',
+      label: '完全正确',
+      tone: 'correct',
+      chipTone: 'correct',
+      scoreText
+    }
+  }
+
+  if (scoreAwarded > 0) {
+    return {
+      key: 'subjective-partial',
+      label: '部分正确',
+      tone: 'subjective-partial',
+      chipTone: 'subjective-partial',
+      scoreText
+    }
+  }
+
+  return {
+    key: 'subjective-wrong',
+    label: '错误',
+    tone: 'wrong',
+    chipTone: 'wrong',
+    scoreText
+  }
+}
+
+function resolveSubjectiveOutcome(item = {}) {
+  const subjectiveAnswer = String(item?.subjectiveAnswer || '').trim()
+  const isAnswered = Boolean(subjectiveAnswer)
+
+  if (!isAnswered) {
+    return {
+      type: 'subjective',
+      key: 'subjective-unanswered',
+      label: '未答',
+      tone: 'unanswered',
+      chipTone: 'unanswered',
+      scoreText: '',
+      isAnswered: false,
+      isFinal: true,
+      isGraded: false
+    }
+  }
+
+  const gradingStatus = normalizeGradingStatus(item)
+
+  if (gradingStatus === 'graded') {
+    return {
+      type: 'subjective',
+      ...resolveSubjectiveGradedOutcome(item),
+      isAnswered: true,
+      isFinal: true,
+      isGraded: true
+    }
+  }
+
+  if (gradingStatus === 'failed') {
+    return {
+      type: 'subjective',
+      key: 'subjective-failed',
+      label: '判分失败',
+      tone: 'subjective-failed',
+      chipTone: 'subjective-failed',
+      scoreText: '',
+      isAnswered: true,
+      isFinal: false,
+      isGraded: false
+    }
+  }
+
+  return {
+    type: 'subjective',
+    key: 'subjective-pending',
+    label: '判分中',
+    tone: 'subjective-pending',
+    chipTone: 'pending',
+    scoreText: '',
+    isAnswered: true,
+    isFinal: false,
+    isGraded: false
+  }
+}
+
+export function resolveExamReviewOutcome(item = {}) {
+  return normalizeQuestionType(item) === 'subjective'
+    ? resolveSubjectiveOutcome(item)
+    : resolveChoiceOutcome(item)
+}

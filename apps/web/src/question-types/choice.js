@@ -1,4 +1,5 @@
 import { resolveSubmissionStatus } from '../utils/questionStatus'
+import { resolveExamReviewOutcome } from '../utils/examReviewOutcome'
 
 export const choiceQuestionType = {
   type: 'choice',
@@ -67,13 +68,20 @@ export const choiceQuestionType = {
   buildReviewModel(item = {}) {
     const selectedOption = String(item?.selectedOption || '').trim() || '未作答'
     const correctAnswer = String(item?.correctAnswer || item?.answer || '').trim()
+    const outcome = resolveExamReviewOutcome({
+      ...item,
+      type: 'choice'
+    })
     return {
       answerSummaryLabel: '你的答案',
       answerSummaryValue: selectedOption,
       correctAnswer,
-      headerChips: correctAnswer
-        ? [{ key: 'correct-answer', text: `正确答案：${correctAnswer}`, tone: 'correct' }]
-        : [],
+      headerChips: [
+        { key: 'choice-outcome', text: `判定：${outcome.label}`, tone: outcome.chipTone },
+        ...(correctAnswer
+          ? [{ key: 'correct-answer', text: `正确答案：${correctAnswer}`, tone: 'correct' }]
+          : [])
+      ],
       contentSections: []
     }
   }

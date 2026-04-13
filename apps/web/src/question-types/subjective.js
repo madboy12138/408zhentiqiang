@@ -1,4 +1,5 @@
 import { resolveSubmissionStatus } from '../utils/questionStatus'
+import { resolveExamReviewOutcome } from '../utils/examReviewOutcome'
 
 function normalizeGradingStatus(item = {}) {
   return String(item?.gradingStatus || item?.subjectiveGradingStatus || 'not_applicable')
@@ -92,32 +93,18 @@ export const subjectiveQuestionType = {
         }
       : null
     const referenceAnswer = String(item?.referenceAnswer || '').trim()
-    const gradingStatus = normalizeGradingStatus(item)
-    const scoreAwarded = Number(item?.scoreAwarded ?? 0)
-    const totalScore = Number(item?.score ?? 0)
+    const outcome = resolveExamReviewOutcome({
+      ...item,
+      type: 'subjective'
+    })
 
-    const gradingStatusLabelMap = {
-      graded: '已生成结果',
-      pending: '等待批改',
-      processing: '正在批改',
-      failed: '结果暂未生成',
-      not_applicable: subjectiveAnswer ? '已作答' : '未作答'
-    }
     return {
       answerSummaryLabel: '当前状态',
-      answerSummaryValue: gradingStatus === 'graded'
-        ? `${gradingStatusLabelMap[gradingStatus]} · ${scoreAwarded}/${totalScore || 0}`
-        : (gradingStatusLabelMap[gradingStatus] || (subjectiveAnswer ? '已作答' : '未作答')),
+      answerSummaryValue: outcome.label,
       correctAnswer: referenceAnswer,
       headerChips: [
-        ...(gradingStatus === 'graded'
-          ? [{ key: 'grading-score', text: `本题得分 ${scoreAwarded}/${totalScore || 0}`, tone: 'correct' }]
-          : []),
-        ...(gradingStatus === 'processing' || gradingStatus === 'pending'
-          ? [{ key: 'grading-pending', text: gradingStatusLabelMap[gradingStatus], tone: 'outline' }]
-          : []),
-        ...(gradingStatus === 'failed'
-          ? [{ key: 'grading-failed', text: '结果暂未生成', tone: 'outline' }]
+        ...(outcome.isGraded && outcome.scoreText
+          ? [{ key: 'grading-score', text: `本题得分 ${outcome.scoreText}`, tone: outcome.chipTone }]
           : [])
       ],
       contentSections: [

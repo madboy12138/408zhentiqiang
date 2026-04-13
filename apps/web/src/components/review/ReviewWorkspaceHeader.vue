@@ -126,6 +126,22 @@ defineProps({
   color: #047857;
 }
 
+.review-workspace-chip.wrong,
+.review-workspace-chip.subjective-failed {
+  background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+  color: #b91c1c;
+}
+
+.review-workspace-chip.unanswered {
+  background: linear-gradient(180deg, rgba(241, 245, 249, 0.96) 0%, rgba(226, 232, 240, 0.94) 100%);
+  color: #64748b;
+}
+
+.review-workspace-chip.subjective-partial {
+  background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+  color: #b45309;
+}
+
 .review-workspace-chip.reviewed,
 .review-workspace-chip.status-reviewed {
   background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);

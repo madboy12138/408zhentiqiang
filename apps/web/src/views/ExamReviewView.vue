@@ -472,6 +472,10 @@ const selectedItemHeaderChips = computed(() => {
   background: #0284c7;
 }
 
+.result-dot.subjective-partial {
+  background: #f59e0b;
+}
+
 .result-dot.subjective-pending {
   background: #f59e0b;
 }
@@ -517,6 +521,10 @@ const selectedItemHeaderChips = computed(() => {
 .review-item-status.subjective,
 .review-item-status.subjective-graded {
   color: #0369a1;
+}
+
+.review-item-status.subjective-partial {
+  color: #b45309;
 }
 
 .review-item-status.subjective-pending {
