@@ -15,10 +15,6 @@ import {
   readPracticeRouteSelection
 } from '../router/practiceRouteContext'
 import { isWrongBookRoute } from '../router/wrongBookRouteContext'
-import {
-  clearPendingAuthRedirect,
-  consumePendingAuthRedirect
-} from '../router/authRedirect'
 
 // 应用壳层状态只关心“当前工作区是什么、登录后该跳去哪里、顶栏需要展示什么”。
 // 题目选择和具体业务流转都留在各自 route feature 内处理。
@@ -68,6 +64,7 @@ export function useAppChromeState() {
   const lastPracticeTarget = ref(buildPracticeLocation())
 
   const workspaceMode = computed(() => resolveWorkspaceMode(route))
+  const requiresLoginGate = computed(() => Boolean(route.meta?.requiresAuth && !auth.isLoggedIn.value))
 
   async function handleWorkspaceModeChange(mode) {
     // 顶栏切工作区只做 route 级跳转，不直接碰各业务 store 内部状态。
@@ -78,11 +75,6 @@ export function useAppChromeState() {
 
   async function handleLogout() {
     auth.logout()
-
-    // 从受保护页面登出时，立刻回退到公开工作区，避免停留在无权限页面。
-    if (route.meta?.requiresAuth) {
-      await router.replace('/practice')
-    }
   }
 
   watch(
@@ -103,20 +95,10 @@ export function useAppChromeState() {
   watch(
     () => auth.isLoggedIn.value,
     async (loggedIn) => {
-      if (!loggedIn) {
-        // 登出后清掉统计缓存和待回跳地址，防止下一个用户继承上一个会话上下文。
+    if (!loggedIn) {
+        // 登出后清掉统计缓存；受保护页面会原地展示登录门禁。
         examStatsStore.reset()
-        clearPendingAuthRedirect()
-        if (route.meta?.requiresAuth && route.path !== '/practice') {
-          await router.replace('/practice')
-        }
         return
-      }
-
-      // 登录成功后消费一次待回跳地址，让路由守卫和壳层各司其职。
-      const pendingPath = consumePendingAuthRedirect()
-      if (pendingPath && pendingPath !== route.fullPath) {
-        await router.push(pendingPath)
       }
     }
   )
@@ -140,6 +122,7 @@ export function useAppChromeState() {
     workspaceMode,
     examStats: examStatsStore.statsPayload,
     examStatsLoading: examStatsStore.loading,
+    requiresLoginGate,
     handleWorkspaceModeChange,
     logout: handleLogout
   }

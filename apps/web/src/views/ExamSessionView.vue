@@ -40,6 +40,7 @@ const {
   currentSaveMessage,
   currentSubjectiveImageState,
   timedOutSubmissionTriggered,
+  submitSaveProgress,
   loadSession,
   selectQuestion,
   goPrev,
@@ -50,6 +51,7 @@ const {
   uploadSubjectiveAnswerImage,
   toggleMark,
   submit,
+  retryFailedSubmitSaves,
   markTimedOutSubmissionTriggered
 } = useMockExamSessionStore(sessionIdRef)
 
@@ -87,7 +89,7 @@ watch(
     if (seconds > 0 || timedOutSubmissionTriggered.value) return
     markTimedOutSubmissionTriggered()
     autoSubmitting.value = true
-    await handleSubmit()
+    await submit({ allowPartialSaves: true })
     autoSubmitting.value = false
   }
 )
@@ -121,6 +123,7 @@ watch(
       :current-subjective-image-state="currentSubjectiveImageState"
       :submitting="submitting"
       :auto-submitting="autoSubmitting"
+      :submit-save-progress="submitSaveProgress"
       @back="handleBack"
       @select-question="selectQuestion"
       @select-option="selectChoice"
@@ -131,6 +134,7 @@ watch(
       @prev="goPrev"
       @next="goNext"
       @submit="handleSubmit"
+      @retry-failed-saves="retryFailedSubmitSaves"
     />
   </section>
 </template>

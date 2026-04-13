@@ -35,6 +35,8 @@ export function useAppShellWrongBookBridge({ isLoggedIn } = {}) {
 
   return {
     wrongCollection: wrongBookStore.itemsByKey,
+    wrongCollectionSavingByKey: wrongBookStore.savingByKey,
+    wrongCollectionErrorText: wrongBookStore.errorText,
     markWrongCollectionByKey,
     toggleWrongByKey,
     formatCollectionTime: wrongBookStore.formatCollectionTime,

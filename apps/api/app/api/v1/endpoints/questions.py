@@ -1,12 +1,26 @@
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.error_mapping import to_http_exception
 from app.db.session import get_db
-from app.services.question_query_service import get_question_detail, list_question_years, list_questions as list_questions_service
+from app.services.question_query_service import (
+    get_question_detail,
+    list_question_years,
+    list_questions as list_questions_service,
+    list_questions_by_uids,
+)
 from app.services.service_errors import ServiceError
 
 router = APIRouter()
+
+
+class StrictPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class BatchQuestionPayload(StrictPayload):
+    questionUids: list[str] = Field(..., min_length=1, max_length=200)
 
 
 @router.get("/years")
@@ -23,6 +37,11 @@ def list_questions(
     db: Session = Depends(get_db),
 ) -> dict:
     return list_questions_service(db, year=year, subject=subject, keyword=keyword, limit=limit)
+
+
+@router.post("/batch")
+def batch_questions(payload: BatchQuestionPayload, db: Session = Depends(get_db)) -> dict:
+    return list_questions_by_uids(db, question_uids=payload.questionUids)
 
 
 @router.get("/{questionId}")

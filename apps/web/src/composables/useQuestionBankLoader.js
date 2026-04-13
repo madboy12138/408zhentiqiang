@@ -7,9 +7,15 @@ import { subscribeQuestionBankUpdates } from '../utils/questionBankSync'
 export function useQuestionBankLoader({
   questionBankStore,
   selectedYear,
-  refreshAffectedYears
+  selectedSubject,
+  refreshAffectedYears,
+  ensureSelectedYear = true,
+  warmupKnownYears = true,
+  warmupConcurrency = 2
 } = {}) {
   let unsubscribe = () => {}
+  let warmupTimer = 0
+  let warmupVersion = 0
 
   async function initQuestionYears() {
     try {
@@ -29,15 +35,50 @@ export function useQuestionBankLoader({
     }
   }
 
+  async function ensureVisibleSubject(subject) {
+    try {
+      await questionBankStore?.ensureSubject?.(subject)
+      scheduleBackgroundWarmup()
+    } catch {
+      // Preserve the current matrix while the subject-scoped request is retried by the user navigation path.
+    }
+  }
+
   async function ensureAllKnownYears() {
     const years = Array.isArray(questionBankStore?.years?.value)
       ? questionBankStore.years.value
       : []
 
-    // 已知年份会依次预热，这样跨年份切换时尽量直接命中缓存。
-    for (const year of years) {
-      await ensureVisibleYear(year)
+    const pendingYears = years.filter((year) => questionBankStore?.requestStateByYear?.[year] !== 'success')
+    const queue = [...pendingYears]
+    const workerCount = Math.max(1, Math.min(Number(warmupConcurrency) || 1, queue.length || 1))
+    const version = warmupVersion
+
+    async function worker() {
+      while (queue.length && version === warmupVersion) {
+        const year = queue.shift()
+        await ensureVisibleYear(year)
+      }
     }
+
+    await Promise.allSettled(Array.from({ length: workerCount }, () => worker()))
+  }
+
+  function clearWarmupTimer() {
+    if (!warmupTimer) return
+    window.clearTimeout(warmupTimer)
+    warmupTimer = 0
+  }
+
+  function scheduleBackgroundWarmup() {
+    if (!warmupKnownYears) return
+    clearWarmupTimer()
+    const version = ++warmupVersion
+    warmupTimer = window.setTimeout(() => {
+      warmupTimer = 0
+      if (version !== warmupVersion) return
+      ensureAllKnownYears()
+    }, 600)
   }
 
   function handleQuestionBankUpdate({ affectedYears } = {}) {
@@ -53,28 +94,41 @@ export function useQuestionBankLoader({
 
   onBeforeUnmount(() => {
     unsubscribe()
+    clearWarmupTimer()
+    warmupVersion += 1
   })
 
+  if (ensureSelectedYear) {
+    watch(
+      () => Number(selectedYear?.value || 0),
+      (year) => {
+        if (!year) return
+        ensureVisibleYear(year)
+      },
+      { immediate: true }
+    )
+  }
+
   watch(
-    () => Number(selectedYear?.value || 0),
-    (year) => {
-      if (!year) return
-      ensureVisibleYear(year)
+    () => String(selectedSubject?.value || '').trim(),
+    (subject) => {
+      if (!subject) return
+      ensureVisibleSubject(subject)
     },
     { immediate: true }
   )
 
   watch(
-    () => questionBankStore?.years?.value?.slice?.() || [],
+    () => questionBankStore?.years?.value?.join?.('|') || '',
     () => {
-      ensureAllKnownYears()
-    },
-    { immediate: true }
+      scheduleBackgroundWarmup()
+    }
   )
 
   return {
     initQuestionYears,
     ensureVisibleYear,
+    ensureVisibleSubject,
     ensureAllKnownYears
   }
 }

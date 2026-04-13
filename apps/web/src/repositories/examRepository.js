@@ -5,6 +5,7 @@ import {
   normalizeExamSession,
   normalizeExamYearlyStats
 } from '../normalizers/examNormalizer'
+import { normalizeOverviewStats } from '../normalizers/overviewStatsNormalizer'
 import { normalizeQuestionList } from '../normalizers/questionNormalizer'
 import { getApiBaseUrl, requestJson } from '../services/apiClient'
 
@@ -28,15 +29,6 @@ export async function createExamSession({ mode = 'year_full', year }) {
     }
     throw error
   }
-}
-
-export async function fetchCurrentExamSession() {
-  const payload = await requestJson('/api/v1/exams/sessions/current', {
-    auth: true,
-    defaultErrorMessage: '获取当前考试失败，请稍后重试'
-  })
-
-  return normalizeExamSession(payload?.session)
 }
 
 export async function fetchExamSessionDetail(sessionId) {
@@ -126,13 +118,18 @@ export async function fetchExamSessionResult(sessionId) {
   return normalizeExamResult(payload)
 }
 
-export async function fetchExamHistory() {
-  const payload = await requestJson('/api/v1/exams/history', {
+export async function fetchExamLandingData() {
+  const payload = await requestJson('/api/v1/exams/landing', {
     auth: true,
-    defaultErrorMessage: '获取考试记录失败，请稍后重试'
+    defaultErrorMessage: '获取模考首页失败，请稍后重试'
   })
 
-  return (Array.isArray(payload?.items) ? payload.items : []).map(normalizeExamSession)
+  return {
+    currentSession: normalizeExamSession(payload?.currentSession),
+    historyItems: (Array.isArray(payload?.historyItems) ? payload.historyItems : []).map(normalizeExamSession),
+    examStats: normalizeExamYearlyStats(payload?.examStats),
+    overviewStats: normalizeOverviewStats(payload?.overviewStats)
+  }
 }
 
 export async function fetchExamYearlyStats() {

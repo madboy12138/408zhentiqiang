@@ -65,6 +65,10 @@ const props = defineProps({
   autoSubmitting: {
     type: Boolean,
     default: false
+  },
+  submitSaveProgress: {
+    type: Object,
+    default: () => ({})
   }
 })
 
@@ -78,7 +82,8 @@ const emit = defineEmits([
   'toggle-mark',
   'prev',
   'next',
-  'submit'
+  'submit',
+  'retry-failed-saves'
 ])
 
 const submitDialogOpen = ref(false)
@@ -252,7 +257,7 @@ watch(
     </div>
 
     <div v-if="autoSubmitting" class="exam-auto-submit-tip" role="status" aria-live="polite">
-      考试已到时，正在自动保存并交卷...
+      考试已到时，正在保存并交卷<span v-if="submitSaveProgress?.total">（{{ submitSaveProgress.completed }}/{{ submitSaveProgress.total }}）</span>...
     </div>
 
     <ExamSubmitDialog
@@ -262,8 +267,10 @@ watch(
       :marked-count="markedCount"
       :submitting="submitting"
       :timed-out="autoSubmitting"
+      :save-progress="submitSaveProgress"
       @close="closeSubmitDialog"
       @confirm="confirmSubmit"
+      @retry-failed-saves="emit('retry-failed-saves')"
     />
   </section>
 </template>

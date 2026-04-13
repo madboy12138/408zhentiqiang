@@ -45,6 +45,7 @@ const {
   examStats,
   examStatsLoading,
   workspaceMode,
+  requiresLoginGate,
   handleWorkspaceModeChange
 } = useAppChromeState()
 
@@ -87,7 +88,15 @@ async function handleDeleteAccount(password) {
     />
 
     <main class="main">
-      <RouterView />
+      <section v-if="requiresLoginGate" class="protected-gate" aria-live="polite">
+        <div class="protected-gate-copy">
+          <span class="protected-gate-eyebrow">需要登录</span>
+          <h2>登录后继续前往当前页面</h2>
+          <p>你的目标页面已经保留在这里，登录完成后会直接解锁，不会跳去其他工作区。</p>
+        </div>
+        <button type="button" class="protected-gate-btn" @click="openLoginDialog">登录后继续</button>
+      </section>
+      <RouterView v-else />
     </main>
 
     <footer class="footer">

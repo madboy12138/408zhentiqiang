@@ -1,8 +1,7 @@
 import { ref } from 'vue'
 import {
   createExamSession,
-  fetchCurrentExamSession,
-  fetchExamHistory
+  fetchExamLandingData
 } from '../repositories/examRepository'
 import { useExamStatsStore } from './useExamStatsStore'
 
@@ -16,10 +15,12 @@ export function useMockExamLandingStore() {
   const historyHydratedOnce = ref(false)
   const currentSessionErrorText = ref('')
   const historyErrorText = ref('')
+  const landingErrorText = ref('')
   const actionErrorText = ref('')
   const creating = ref(false)
   const currentSession = ref(null)
   const historyItems = ref([])
+  const overviewStatsPayload = ref(null)
   const statsLoading = examStatsStore.loading
   const statsErrorText = examStatsStore.errorText
   const statsPayload = examStatsStore.statsPayload
@@ -30,51 +31,39 @@ export function useMockExamLandingStore() {
     historyHydratedOnce.value = false
     currentSessionErrorText.value = ''
     historyErrorText.value = ''
+    landingErrorText.value = ''
     actionErrorText.value = ''
+    overviewStatsPayload.value = null
     examStatsStore.reset()
   }
 
-  async function loadCurrentSession() {
+  async function loadLandingData(options = {}) {
     currentSessionLoading.value = true
-    currentSessionErrorText.value = ''
-
-    try {
-      currentSession.value = await fetchCurrentExamSession()
-    } catch (error) {
-      currentSessionErrorText.value = error?.message || '获取未完成考试失败，请稍后重试'
-    } finally {
-      currentSessionLoading.value = false
-    }
-  }
-
-  async function loadHistory() {
     historyLoading.value = true
+    historyHydratedOnce.value = false
+    currentSessionErrorText.value = ''
     historyErrorText.value = ''
+    landingErrorText.value = ''
 
     try {
-      historyItems.value = await fetchExamHistory()
+      const payload = await fetchExamLandingData(options)
+      currentSession.value = payload.currentSession
+      historyItems.value = payload.historyItems
+      overviewStatsPayload.value = payload.overviewStats
+      examStatsStore.applyPayload(payload.examStats)
+      return payload
     } catch (error) {
-      historyErrorText.value = error?.message || '获取考试记录失败，请稍后重试'
+      const message = error?.message || '获取模考首页失败，请稍后重试'
+      landingErrorText.value = message
+      currentSessionErrorText.value = message
+      historyErrorText.value = message
+      examStatsStore.setError(message, { preservePayload: true })
+      throw error
     } finally {
       historyHydratedOnce.value = true
+      currentSessionLoading.value = false
       historyLoading.value = false
     }
-  }
-
-  async function loadStats(options = {}) {
-    try {
-      return await examStatsStore.load(options)
-    } catch {
-      return statsPayload.value
-    }
-  }
-
-  async function loadLandingData(options = {}) {
-    const { forceStats = false } = options
-    // 先拿到可恢复的进行中考试，让主按钮尽快稳定下来；
-    // 历史记录和统计数据再并行补齐首页其余区域。
-    await loadCurrentSession()
-    await Promise.allSettled([loadHistory(), loadStats({ force: forceStats })])
   }
 
   async function startExam(year) {
@@ -112,15 +101,14 @@ export function useMockExamLandingStore() {
     currentSessionErrorText,
     historyErrorText,
     statsErrorText,
+    landingErrorText,
     actionErrorText,
     creating,
     currentSession,
     historyItems,
     statsPayload,
+    overviewStatsPayload,
     resetLandingState,
-    loadCurrentSession,
-    loadHistory,
-    loadStats,
     loadLandingData,
     startExam
   }

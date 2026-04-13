@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import QuestionDrawer from '../components/QuestionDrawer.vue'
 import { useAuth } from '../composables/useAuth'
 import { useBoardActions } from '../composables/useBoardActions'
@@ -7,12 +8,14 @@ import { useBoardUiState } from '../composables/useBoardUiState'
 import { useQuestionBankLoader } from '../composables/useQuestionBankLoader'
 import { useQuestionBoardSelectors } from '../composables/useQuestionBoardSelectors'
 import { learningSubjectConfig } from '../constants/subjectConfig'
+import { normalizePracticeSubject } from '../router/practiceRouteContext'
 import { useQuestionBankStore } from '../stores/useQuestionBankStore'
 import { useAppShellPracticeBridge } from '../stores/app-shell/useAppShellPracticeBridge'
 import { useAppShellWrongBookBridge } from '../stores/app-shell/useAppShellWrongBookBridge'
 import SpecialPracticeView from './SpecialPracticeView.vue'
 
 const auth = useAuth()
+const route = useRoute()
 const questionBankStore = useQuestionBankStore()
 const {
   selectedYear,
@@ -28,6 +31,7 @@ const {
 
 const questionMode = ref('review')
 const specialDrawerEntries = ref([])
+const selectedSubject = computed(() => normalizePracticeSubject(route.query?.subject))
 
 // 练习工作区通过 bridge 把页面上下文压成统一接口，避免视图直接耦合 store 内部结构。
 const practiceBridge = useAppShellPracticeBridge({
@@ -41,7 +45,7 @@ const wrongBookBridge = useAppShellWrongBookBridge({
 const {
   selectedQuestion,
   allQuestionsWithState,
-  specialEmptyText
+  specialEmptyText: selectorEmptyText
 } = useQuestionBoardSelectors({
   years: questionBankStore.years,
   selectedQuestionUid,
@@ -58,6 +62,8 @@ const {
 useQuestionBankLoader({
   questionBankStore,
   selectedYear,
+  selectedSubject,
+  ensureSelectedYear: false,
   refreshAffectedYears: questionBankStore.refreshAffectedYears
 })
 
@@ -109,6 +115,22 @@ const currentSubmissionMeta = computed(() => {
   if (!selectedQuestion.value) return null
   return practiceBridge.submissionMetaFor(selectedQuestion.value)
 })
+const currentSubmissionSyncState = computed(() => {
+  if (!selectedQuestion.value) return 'idle'
+  return practiceBridge.submissionSyncStateFor(selectedQuestion.value)
+})
+const currentSubmissionSyncError = computed(() => {
+  if (!selectedQuestion.value) return ''
+  return practiceBridge.submissionSyncErrorFor(selectedQuestion.value)
+})
+const specialEmptyText = computed(() => {
+  const state = questionBankStore.requestStateBySubject[selectedSubject.value]
+  if (state === 'loading' || questionBankStore.loading.value) return '正在加载当前学科题目...'
+  if (state === 'failed') {
+    return questionBankStore.requestErrorBySubject[selectedSubject.value] || '当前学科题目加载失败，请稍后重试。'
+  }
+  return selectorEmptyText.value
+})
 
 watch(
   () => auth.isLoggedIn.value,
@@ -135,6 +157,11 @@ function syncSpecialDrawerEntries(entries) {
 async function handleDrawerWrongToggle() {
   if (!selectedQuestion.value) return
   await boardActions.toggleWrongCollection(selectedQuestion.value)
+}
+
+function handleRetrySubmit() {
+  if (!selectedQuestion.value) return
+  practiceBridge.retrySubmissionForQuestion(selectedQuestion.value)
 }
 </script>
 
@@ -166,14 +193,19 @@ async function handleDrawerWrongToggle() {
       :subjective-draft="currentSubjectiveDraft"
       :subjective-answer="currentSubjectiveAnswer"
       :submission-meta="currentSubmissionMeta"
+      :submission-sync-state="currentSubmissionSyncState"
+      :submission-sync-error="currentSubmissionSyncError"
       :selected-tag="selectedTag"
       :is-logged-in="isLoggedIn"
       :is-wrong-collected="selectedQuestion ? Boolean(wrongBookBridge.wrongCollection[practiceBridge.questionKey(selectedQuestion)]?.collected) : false"
+      :wrong-book-saving="selectedQuestion ? Boolean(wrongBookBridge.wrongCollectionSavingByKey[practiceBridge.questionKey(selectedQuestion)]) : false"
+      :wrong-book-error="wrongBookBridge.wrongCollectionErrorText.value"
       @close="closeDrawer"
       @navigate-id="boardActions.navigateQuestionById"
       @select-option="boardActions.onSelectOption"
       @update-subjective-draft="boardActions.updateSubjectiveDraft"
       @submit-answer="boardActions.submitAnswer"
+      @retry-submit="handleRetrySubmit"
       @toggle-analysis="boardActions.toggleAnalysis"
       @toggle-wrong="handleDrawerWrongToggle"
       @require-login="auth.openLoginDialog"

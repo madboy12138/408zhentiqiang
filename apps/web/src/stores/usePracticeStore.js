@@ -24,6 +24,9 @@ function createPracticeStore() {
   const subjectiveDraftMap = reactive(readPracticeDrafts())
   const subjectiveAnswerMap = reactive({})
   const submissionMetaMap = reactive({})
+  const submissionSyncStateByKey = reactive({})
+  const submissionSyncErrorByKey = reactive({})
+  const pendingSubmissionByKey = reactive({})
 
   function clearReactiveMap(target) {
     Object.keys(target).forEach((key) => {
@@ -44,6 +47,9 @@ function createPracticeStore() {
     clearReactiveMap(analysisVisibleMap)
     clearReactiveMap(subjectiveAnswerMap)
     clearReactiveMap(submissionMetaMap)
+    clearReactiveMap(submissionSyncStateByKey)
+    clearReactiveMap(submissionSyncErrorByKey)
+    clearReactiveMap(pendingSubmissionByKey)
   }
 
   function clearSubjectiveDrafts() {
@@ -106,6 +112,9 @@ function createPracticeStore() {
       attemptCount: Math.max(Number(item?.attemptCount || 0), 1),
       submittedAt: Number(item?.submittedAt || 0)
     }
+    submissionSyncStateByKey[key] = 'synced'
+    submissionSyncErrorByKey[key] = ''
+    delete pendingSubmissionByKey[key]
   }
 
   async function syncFromServer(options = {}) {
@@ -147,6 +156,14 @@ function createPracticeStore() {
     return submissionMetaMap[resolveKey(input)] || null
   }
 
+  function submissionSyncStateFor(input) {
+    return submissionSyncStateByKey[resolveKey(input)] || 'idle'
+  }
+
+  function submissionSyncErrorFor(input) {
+    return submissionSyncErrorByKey[resolveKey(input)] || ''
+  }
+
   function setChoiceFor(input, optionKey) {
     const key = resolveKey(input)
     if (!key) return
@@ -171,6 +188,34 @@ function createPracticeStore() {
     const key = resolveKey(input)
     if (!key) return
     analysisVisibleMap[key] = !analysisVisibleMap[key]
+  }
+
+  function persistSubmission(key) {
+    const payload = pendingSubmissionByKey[key]
+    if (!payload) return Promise.resolve(false)
+
+    submissionSyncStateByKey[key] = 'syncing'
+    submissionSyncErrorByKey[key] = ''
+
+    return submitAnswerRecord(payload)
+      .then((item) => {
+        applySubmissionRecord(item)
+        submissionSyncStateByKey[key] = 'synced'
+        submissionSyncErrorByKey[key] = ''
+        delete pendingSubmissionByKey[key]
+        return true
+      })
+      .catch((error) => {
+        submissionSyncStateByKey[key] = 'failed'
+        submissionSyncErrorByKey[key] = error?.message || '答案同步失败，请稍后重试'
+        return false
+      })
+  }
+
+  function retrySubmissionForQuestion(question) {
+    const key = resolveKey(question)
+    if (!key || !pendingSubmissionByKey[key]) return Promise.resolve(false)
+    return persistSubmission(key)
   }
 
   function submitForQuestion(question, onMarkWrong, options = {}) {
@@ -217,16 +262,17 @@ function createPracticeStore() {
 
     if (options?.isLoggedIn) {
       // 学习端提交接口走后台异步回放；这里不阻塞当前交互，
-      // 成功后再用服务端记录覆盖本地元数据，失败则等待下次同步修正。
-      submitAnswerRecord({
+      // 成功后再用服务端记录覆盖本地元数据，失败时保留 payload 供用户重试。
+      pendingSubmissionByKey[key] = {
         questionUid: question.questionUid || '',
         selectedOption: submission.selectedOption,
         subjectiveAnswer: submission.subjectiveAnswer
-      })
-        .then((item) => {
-          applySubmissionRecord(item)
-        })
-        .catch(() => {})
+      }
+      persistSubmission(key)
+    } else {
+      submissionSyncStateByKey[key] = 'idle'
+      submissionSyncErrorByKey[key] = ''
+      delete pendingSubmissionByKey[key]
     }
 
     return true
@@ -240,15 +286,20 @@ function createPracticeStore() {
     subjectiveDraftMap,
     subjectiveAnswerMap,
     submissionMetaMap,
+    submissionSyncStateByKey,
+    submissionSyncErrorByKey,
     selectedOptionFor,
     submittedFor,
     analysisVisibleFor,
     subjectiveDraftFor,
     subjectiveAnswerFor,
     submissionMetaFor,
+    submissionSyncStateFor,
+    submissionSyncErrorFor,
     setChoiceFor,
     setSubjectiveDraftFor,
     submitForQuestion,
+    retrySubmissionForQuestion,
     toggleAnalysisFor,
     syncFromServer,
     reset,

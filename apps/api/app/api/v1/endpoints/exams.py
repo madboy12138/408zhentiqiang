@@ -14,6 +14,7 @@ from app.services.exams import (
     create_exam_session,
     expire_user_in_progress_sessions,
     get_current_exam_session_payload,
+    get_exam_landing_payload,
     get_exam_session_detail_payload,
     list_exam_history_payload,
     retry_exam_subjective_answer_ocr,
@@ -52,6 +53,14 @@ class CreateExamStreamTokenPayload(BaseModel):
     channel: str = Field(..., min_length=1)
     sessionId: int | None = Field(default=None, gt=0)
     year: int | None = Field(default=None, ge=2000, le=2100)
+
+
+@router.get("/landing")
+def get_exam_landing(
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    return get_exam_landing_payload(db, user=user)
 
 
 @router.post("/sessions")

@@ -72,6 +72,14 @@ const currentSubmissionMeta = computed(() => {
   if (!currentQuestion.value) return null
   return practiceBridge.submissionMetaFor(currentQuestion.value)
 })
+const currentSubmissionSyncState = computed(() => {
+  if (!currentQuestion.value) return 'idle'
+  return practiceBridge.submissionSyncStateFor(currentQuestion.value)
+})
+const currentSubmissionSyncError = computed(() => {
+  if (!currentQuestion.value) return ''
+  return practiceBridge.submissionSyncErrorFor(currentQuestion.value)
+})
 const currentSubmissionTimeText = computed(() => {
   const submittedAt = Number(currentSubmissionMeta.value?.submittedAt || 0)
   if (!submittedAt) return ''
@@ -228,6 +236,11 @@ function handleToggleAnalysis() {
   practiceBridge.toggleAnalysisFor(currentQuestion.value)
 }
 
+function handleRetrySubmit() {
+  if (!currentQuestion.value) return
+  practiceBridge.retrySubmissionForQuestion(currentQuestion.value)
+}
+
 async function handleRemoveCurrentQuestion() {
   if (!currentQuestion.value) return
   const nextQuestion = reviewQuestions.value[currentIndex.value + 1] || reviewQuestions.value[currentIndex.value - 1] || null
@@ -365,6 +378,25 @@ async function handleRemoveCurrentQuestion() {
                 @click="handleToggleAnalysis"
               >
                 {{ currentShowAnalysis ? '收起解析' : '查看解析' }}
+              </button>
+            </div>
+
+            <div
+              v-if="currentSubmitted && ['syncing', 'synced', 'failed'].includes(currentSubmissionSyncState)"
+              class="wrong-book-sync-tip"
+              :class="`state-${currentSubmissionSyncState}`"
+              role="status"
+            >
+              <span v-if="currentSubmissionSyncState === 'syncing'">正在同步本次复盘...</span>
+              <span v-else-if="currentSubmissionSyncState === 'synced'">本次复盘已同步</span>
+              <span v-else>{{ currentSubmissionSyncError || '复盘同步失败，请稍后重试' }}</span>
+              <button
+                v-if="currentSubmissionSyncState === 'failed'"
+                type="button"
+                class="learn-btn learn-btn-secondary"
+                @click="handleRetrySubmit"
+              >
+                重试
               </button>
             </div>
           </article>
@@ -550,6 +582,32 @@ async function handleRemoveCurrentQuestion() {
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 0.9rem;
+}
+
+.wrong-book-sync-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.72rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  padding: 0.58rem 0.72rem;
+  font-size: 0.82rem;
+}
+
+.wrong-book-sync-tip.state-synced {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.wrong-book-sync-tip.state-failed {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #be123c;
 }
 
 .analysis-block .markdown-content :deep(p),

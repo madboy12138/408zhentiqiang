@@ -18,6 +18,14 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  wrongBookSaving: {
+    type: Boolean,
+    default: false
+  },
+  wrongBookError: {
+    type: String,
+    default: ''
+  },
   starPop: {
     type: Boolean,
     default: false
@@ -41,7 +49,15 @@ function handleToggleWrong() {
 
 const statusLabel = computed(() => getQuestionStatusLabel(props.selectedTag))
 const statusToneClass = computed(() => getQuestionStatusToneClass(props.selectedTag, 'status'))
-const wrongToggleLabel = computed(() => (props.isWrongCollected ? '移出错题本' : '加入错题本'))
+const wrongToggleLabel = computed(() => {
+  if (props.wrongBookSaving) return '同步中...'
+  return props.isWrongCollected ? '移出错题本' : '加入错题本'
+})
+const wrongToggleTitle = computed(() => {
+  if (!props.isLoggedIn) return '登录后可管理错题本'
+  if (props.wrongBookError) return props.wrongBookError
+  return wrongToggleLabel.value
+})
 </script>
 
 <template>
@@ -53,8 +69,9 @@ const wrongToggleLabel = computed(() => (props.isWrongCollected ? '移出错题�
       <span class="status-badge" :class="statusToneClass">{{ statusLabel }}</span>
       <button
         class="collect-star wrong-toggle-btn"
-        :class="{ active: isWrongCollected, pop: starPop, locked: !isLoggedIn }"
-        :title="isLoggedIn ? wrongToggleLabel : '登录后可管理错题本'"
+        :class="{ active: isWrongCollected, pop: starPop, locked: !isLoggedIn, error: Boolean(wrongBookError) }"
+        :disabled="wrongBookSaving"
+        :title="wrongToggleTitle"
         @click="handleToggleWrong"
       >
         {{ wrongToggleLabel }}
@@ -118,8 +135,19 @@ const wrongToggleLabel = computed(() => (props.isWrongCollected ? '移出错题�
   color: var(--learn-danger-text);
 }
 
+.wrong-toggle-btn.error {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #be123c;
+}
+
 .wrong-toggle-btn.locked {
   opacity: 0.82;
+}
+
+.wrong-toggle-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
 }
 
 .wrong-toggle-btn.pop {

@@ -1,6 +1,5 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAuth } from '../useAuth'
-import { useQuestionBankLoader } from '../useQuestionBankLoader'
 import { useQuestionBoardSelectors } from '../useQuestionBoardSelectors'
 import { useQuestionBankStore } from '../../stores/useQuestionBankStore'
 import { useAppShellPracticeBridge } from '../../stores/app-shell/useAppShellPracticeBridge'
@@ -20,9 +19,20 @@ export function useWrongBookPageData() {
   const wrongBookBridge = useAppShellWrongBookBridge({
     isLoggedIn: auth.isLoggedIn
   })
+  const wrongQuestionUids = computed(() => {
+    return Object.entries(wrongBookBridge.wrongCollection || {})
+      .filter(([, meta]) => meta?.collected)
+      .map(([key]) => key)
+  })
+  const wrongQuestionYears = computed(() => {
+    const years = questionBankStore.getQuestionsByUidsCached(wrongQuestionUids.value)
+      .map((question) => Number(question?.year || 0))
+      .filter((year) => Number.isFinite(year) && year > 0)
+    return [...new Set(years)]
+  })
 
   const { wrongCollectedQuestions } = useQuestionBoardSelectors({
-    years: questionBankStore.years,
+    years: wrongQuestionYears,
     selectedQuestionUid,
     selectedQuestionYear,
     questionStatus: practiceBridge.questionStatus,
@@ -34,18 +44,13 @@ export function useWrongBookPageData() {
     getQuestionsForYear: questionBankStore.getQuestionsByYearCached
   })
 
-  useQuestionBankLoader({
-    questionBankStore,
-    selectedYear,
-    refreshAffectedYears: questionBankStore.refreshAffectedYears
-  })
-
   watch(
     () => auth.isLoggedIn.value,
-    (loggedIn) => {
+    async (loggedIn) => {
       if (loggedIn) {
         practiceBridge.syncQuestionStatusFromServer({ allYears: true })
-        wrongBookBridge.syncWrongCollectionFromServer({ preserveOnError: true })
+        await wrongBookBridge.syncWrongCollectionFromServer({ preserveOnError: true })
+        await questionBankStore.ensureQuestionUids(wrongQuestionUids.value).catch(() => {})
         return
       }
 
@@ -53,6 +58,14 @@ export function useWrongBookPageData() {
       wrongBookBridge.resetWrongCollection()
     },
     { immediate: true }
+  )
+
+  watch(
+    wrongQuestionUids,
+    (uids) => {
+      if (!auth.isLoggedIn.value || !uids.length) return
+      questionBankStore.ensureQuestionUids(uids).catch(() => {})
+    }
   )
 
   return {

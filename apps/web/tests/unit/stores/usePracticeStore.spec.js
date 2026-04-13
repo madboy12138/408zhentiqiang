@@ -123,5 +123,47 @@ describe('usePracticeStore', () => {
       attemptCount: 3,
       submittedAt: 123456789
     })
+    expect(store.submissionSyncStateFor(targetQuestion)).toBe('synced')
+  })
+
+  it('exposes failed submission sync and retries the preserved payload', async () => {
+    const store = await loadPracticeStore()
+    const targetQuestion = question()
+
+    answerRepositoryMock.submitAnswerRecord
+      .mockRejectedValueOnce(new Error('网络断开'))
+      .mockResolvedValueOnce({
+        year: 2024,
+        questionId: 1,
+        questionUid: 'practice-q-1',
+        questionType: 'choice',
+        selectedOption: 'A',
+        isCorrect: false,
+        attemptCount: 2,
+        submittedAt: 987654321
+      })
+
+    store.setChoiceFor(targetQuestion, 'A')
+    const accepted = store.submitForQuestion(targetQuestion, vi.fn(), {
+      isLoggedIn: true
+    })
+
+    expect(accepted).toBe(true)
+    expect(store.submissionSyncStateFor(targetQuestion)).toBe('syncing')
+
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(store.submissionSyncStateFor(targetQuestion)).toBe('failed')
+    expect(store.submissionSyncErrorFor(targetQuestion)).toBe('网络断开')
+
+    await store.retrySubmissionForQuestion(targetQuestion)
+
+    expect(store.submissionSyncStateFor(targetQuestion)).toBe('synced')
+    expect(store.submissionMetaFor(targetQuestion)).toEqual({
+      questionType: 'choice',
+      attemptCount: 2,
+      submittedAt: 987654321
+    })
   })
 })

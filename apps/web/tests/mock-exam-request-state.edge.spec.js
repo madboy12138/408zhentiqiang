@@ -74,7 +74,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     }
   })
 
-  test('统计接口失败时，继续考试和历史记录仍然可用', async ({ page, request }) => {
+  test('模考首页聚合接口失败时，显示统一错误并保留年份入口', async ({ page, request }) => {
     const credentials = createCredentials('edge_exam_state_user', '状态员')
     const { year } = await getChoiceFixture(request)
 
@@ -108,11 +108,11 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     })
     expect(Number(secondSession?.session?.id || 0)).toBeGreaterThan(0)
 
-    await page.route('**/api/v1/exams/stats/yearly', async (route) => {
+    await page.route('**/api/v1/exams/landing', async (route) => {
       await route.fulfill({
         status: 500,
         contentType: 'application/json',
-        body: JSON.stringify({ detail: '考试统计暂时不可用' })
+        body: JSON.stringify({ detail: '模考首页暂时不可用' })
       })
     })
 
@@ -122,14 +122,9 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     await yearCard.click()
     await expect(yearCard).toHaveClass(/active/)
 
-    await expect(page.locator('.hero-copy h2')).toHaveText(`${year} 年真题模拟`)
-    await expect(page.locator('.hero-banner')).toContainText(`${year} 年模考仍在进行中`)
-    await expect(page.locator('.hero-banner').getByRole('button', { name: '继续当前模考', exact: true })).toBeVisible()
     await expect(page.getByText('数据看板暂时不可用').first()).toBeVisible()
-    await expect(page.locator('.timeline-item')).toHaveCount(1)
-    await expect(page.locator('.timeline-item').first()).toContainText('真题模考')
-    await expect(page.locator('.timeline-item').first()).toContainText('查看报告')
-    await expect(page.locator('.timeline-item').first()).toContainText('重新复盘')
+    await expect(page.getByText('模考首页暂时不可用').first()).toBeVisible()
+    await expect(page.getByText('年份记录暂时不可用').first()).toBeVisible()
 
     await deleteAccountByApi(request, token, credentials.password)
   })

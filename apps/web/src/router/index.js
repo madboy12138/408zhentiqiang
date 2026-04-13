@@ -1,9 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuth } from '../composables/useAuth'
-import {
-  clearPendingAuthRedirect,
-  setPendingAuthRedirect
-} from './authRedirect'
 
 const LearningShellLayout = () => import('../layouts/LearningShellLayout.vue')
 const PracticeWorkspaceView = () => import('../views/PracticeWorkspaceView.vue')
@@ -97,21 +92,4 @@ const routes = [
 export const router = createRouter({
   history: createWebHistory(),
   routes
-})
-
-router.beforeEach((to) => {
-  if (!to.meta?.requiresAuth) return true
-
-  const auth = useAuth()
-  if (auth.isLoggedIn.value) {
-    clearPendingAuthRedirect()
-    return true
-  }
-
-  setPendingAuthRedirect(to.fullPath)
-  auth.openLoginDialog()
-
-  return {
-    name: 'practice'
-  }
 })

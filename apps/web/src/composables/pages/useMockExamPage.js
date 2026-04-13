@@ -10,7 +10,6 @@ import { useExamEventStream } from '../useExamEventStream'
 import { useMockExamGlobalOverview } from '../useMockExamGlobalOverview'
 import { useMockExamLandingPresentation } from '../useMockExamLandingPresentation'
 import { useQuestionBankLoader } from '../useQuestionBankLoader'
-import { fetchOverviewStats } from '../../repositories/statsRepository'
 import {
   buildMockExamLandingLocation,
   buildMockExamResultLocation,
@@ -27,9 +26,6 @@ export function useMockExamPage() {
   const auth = useAuth()
   const questionBankStore = useQuestionBankStore()
   const selectedYear = ref(normalizeMockExamYear(route.query.year))
-  const overviewStatsPayload = ref(null)
-  const overviewLoading = ref(false)
-  const overviewErrorText = ref('')
   const isLoggedIn = auth.isLoggedIn
   const userAccount = auth.userAccount
   const cachedHeroSnapshot = ref(null)
@@ -60,7 +56,7 @@ export function useMockExamPage() {
   })
   const { globalOverviewPanel } = useMockExamGlobalOverview({
     examStatsPayload: landingStore.statsPayload,
-    overviewStatsPayload,
+    overviewStatsPayload: landingStore.overviewStatsPayload,
     questionYears: questionBankStore.years
   })
 
@@ -68,39 +64,15 @@ export function useMockExamPage() {
     return router.replace(buildMockExamLandingLocation(year, route.query))
   }
 
-  function resetOverviewState() {
-    overviewStatsPayload.value = null
-    overviewLoading.value = false
-    overviewErrorText.value = ''
-  }
-
-  async function loadOverviewStats() {
-    overviewLoading.value = true
-    overviewErrorText.value = ''
-
-    try {
-      const payload = await fetchOverviewStats()
-      overviewStatsPayload.value = payload
-      return payload
-    } catch (error) {
-      overviewErrorText.value = error?.message || '获取学习总览失败，请稍后重试'
-      overviewStatsPayload.value = null
-      throw error
-    } finally {
-      overviewLoading.value = false
-    }
-  }
-
   watch(
     () => auth.isLoggedIn.value,
     (loggedIn) => {
       if (!loggedIn) {
         landingStore.resetLandingState()
-        resetOverviewState()
         return
       }
 
-      void Promise.allSettled([landingStore.loadLandingData({ forceStats: true }), loadOverviewStats()])
+      void landingStore.loadLandingData({ forceStats: true }).catch(() => {})
     },
     { immediate: true }
   )
@@ -298,22 +270,16 @@ export function useMockExamPage() {
   function scheduleLandingReload() {
     clearLandingReloadTimer()
     landingReloadTimer = window.setTimeout(() => {
-      void landingStore.loadLandingData({ forceStats: true })
+      void landingStore.loadLandingData({ forceStats: true }).catch(() => {})
     }, 180)
   }
 
   function scheduleLandingRetry() {
     clearLandingRetryTimer()
     if (!isLoggedIn.value) return
-    if (
-      !landingStore.currentSessionErrorText.value &&
-      !landingStore.historyErrorText.value &&
-      !landingStore.statsErrorText.value
-    ) {
-      return
-    }
+    if (!landingStore.landingErrorText.value) return
     landingRetryTimer = window.setTimeout(() => {
-      void landingStore.loadLandingData({ forceStats: true })
+      void landingStore.loadLandingData({ forceStats: true }).catch(() => {})
     }, 5000)
   }
 
@@ -333,13 +299,9 @@ export function useMockExamPage() {
   )
 
   watch(
-    () => [
-      landingStore.currentSessionErrorText.value,
-      landingStore.historyErrorText.value,
-      landingStore.statsErrorText.value
-    ],
-    ([currentError, historyError, statsError]) => {
-      if (currentError || historyError || statsError) {
+    () => landingStore.landingErrorText.value,
+    (landingError) => {
+      if (landingError) {
         scheduleLandingRetry()
         return
       }

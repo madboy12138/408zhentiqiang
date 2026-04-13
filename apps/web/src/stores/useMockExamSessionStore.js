@@ -47,11 +47,20 @@ export function useMockExamSessionStore(sessionIdRef) {
   const currentIndex = ref(0)
   const saveStateByUid = ref({})
   const answerRevisionByUid = ref({})
+  const syncedRevisionByUid = ref({})
   const lastSyncedAt = ref('')
   const serverOffsetMs = ref(0)
   const nowMs = ref(Date.now())
   const timedOutSubmissionTriggered = ref(false)
   const imageStateByUid = ref({})
+  const submitSaveProgress = ref({
+    active: false,
+    total: 0,
+    completed: 0,
+    failedUids: [],
+    timedOutUids: [],
+    allowPartial: false
+  })
 
   const saveTimers = new Map()
   let clockTimer = 0
@@ -123,6 +132,7 @@ export function useMockExamSessionStore(sessionIdRef) {
   function replaceAnswers(answers) {
     const nextAnswers = {}
     const nextRevisions = {}
+    const nextSyncedRevisions = {}
     answers.forEach((answer) => {
       if (!answer?.questionUid) return
       nextAnswers[answer.questionUid] = {
@@ -130,9 +140,11 @@ export function useMockExamSessionStore(sessionIdRef) {
         ...answer
       }
       nextRevisions[answer.questionUid] = answerRevisionByUid.value[answer.questionUid] || 0
+      nextSyncedRevisions[answer.questionUid] = nextRevisions[answer.questionUid]
     })
     answersByUid.value = nextAnswers
     answerRevisionByUid.value = nextRevisions
+    syncedRevisionByUid.value = nextSyncedRevisions
   }
 
   async function loadSession(sessionId) {
@@ -141,6 +153,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       items.value = []
       answersByUid.value = {}
       answerRevisionByUid.value = {}
+      syncedRevisionByUid.value = {}
       currentIndex.value = 0
       errorText.value = ''
       saveErrorText.value = ''
@@ -180,6 +193,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       items.value = []
       answersByUid.value = {}
       answerRevisionByUid.value = {}
+      syncedRevisionByUid.value = {}
       imageStateByUid.value = {}
       setClockActive(false)
     } finally {
@@ -217,6 +231,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       ...answerRevisionByUid.value,
       [questionUid]: nextRevision
     }
+    return nextRevision
   }
 
   function updateImageState(questionUid, patch) {
@@ -231,9 +246,9 @@ export function useMockExamSessionStore(sessionIdRef) {
   }
 
   async function persistAnswer(questionUid) {
-    if (!session.value?.id || session.value.status !== 'in_progress') return
+    if (!session.value?.id || session.value.status !== 'in_progress') return true
     const answer = answersByUid.value[questionUid]
-    if (!answer) return
+    if (!answer) return true
     const localRevision = answerRevisionByUid.value[questionUid] || 0
     const answerSnapshot = {
       selectedOption: answer.selectedOption || '',
@@ -254,24 +269,30 @@ export function useMockExamSessionStore(sessionIdRef) {
       const response = await saveExamAnswer(session.value.id, questionUid, answerSnapshot)
       const latestRevision = answerRevisionByUid.value[questionUid] || 0
       if (latestRevision !== localRevision) {
-        return
+        return true
       }
       lastSyncedAt.value = response.savedAt || lastSyncedAt.value
-      updateLocalAnswer(questionUid, response.answer)
+      const syncedRevision = updateLocalAnswer(questionUid, response.answer)
+      syncedRevisionByUid.value = {
+        ...syncedRevisionByUid.value,
+        [questionUid]: syncedRevision
+      }
       saveStateByUid.value = {
         ...saveStateByUid.value,
         [questionUid]: 'saved'
       }
+      return true
     } catch (error) {
       const latestRevision = answerRevisionByUid.value[questionUid] || 0
       if (latestRevision !== localRevision) {
-        return
+        return true
       }
       saveErrorText.value = error?.message || '自动保存失败，请稍后重试'
       saveStateByUid.value = {
         ...saveStateByUid.value,
         [questionUid]: 'error'
       }
+      return false
     }
   }
 
@@ -334,7 +355,7 @@ export function useMockExamSessionStore(sessionIdRef) {
 
     try {
       const response = await uploadExamSubjectiveAnswerImage(session.value.id, questionUid, file)
-      updateLocalAnswer(questionUid, response.answer?.questionUid
+      const syncedRevision = updateLocalAnswer(questionUid, response.answer?.questionUid
         ? response.answer
         : {
             subjectiveAnswerMode: 'image',
@@ -347,6 +368,10 @@ export function useMockExamSessionStore(sessionIdRef) {
             subjectiveOcrProcessedAt: '',
             savedAt: response.savedAt || answersByUid.value[questionUid]?.savedAt || ''
           })
+      syncedRevisionByUid.value = {
+        ...syncedRevisionByUid.value,
+        [questionUid]: syncedRevision
+      }
       updateImageState(questionUid, {
         uploading: false,
         errorText: ''
@@ -369,26 +394,150 @@ export function useMockExamSessionStore(sessionIdRef) {
     scheduleSave(questionUid, 120)
   }
 
-  async function flushPendingSaves() {
-    // 交卷前先清空所有防抖中的保存任务，确保后端判分时看到的状态
-    // 就是用户当前界面上的最终答案。
-    const pendingQuestionUids = Array.from(saveTimers.keys())
+  function getPendingSaveQuestionUids() {
+    const pendingQuestionUids = new Set(saveTimers.keys())
+    Object.entries(answerRevisionByUid.value).forEach(([questionUid, revision]) => {
+      if (Number(revision || 0) > Number(syncedRevisionByUid.value[questionUid] || 0)) {
+        pendingQuestionUids.add(questionUid)
+      }
+    })
+    return Array.from(pendingQuestionUids).filter((questionUid) => answersByUid.value[questionUid])
+  }
+
+  function setSubmitProgress(patch) {
+    submitSaveProgress.value = {
+      ...submitSaveProgress.value,
+      ...patch
+    }
+  }
+
+  function writeSubmitFallbackSnapshot(questionUids) {
+    if (!questionUids.length) return
+    try {
+      window.localStorage.setItem(
+        `mock-exam-submit-fallback:${session.value?.id || 'unknown'}`,
+        JSON.stringify({
+          savedAt: new Date().toISOString(),
+          sessionId: session.value?.id || null,
+          questionUids,
+          answers: questionUids.reduce((map, questionUid) => {
+            map[questionUid] = answersByUid.value[questionUid] || null
+            return map
+          }, {})
+        })
+      )
+    } catch {
+      // Best-effort local fallback only.
+    }
+  }
+
+  async function flushPendingSaves(options = {}) {
+    const { allowPartial = false, concurrency = 4, deadlineMs = 8000 } = options
+    const pendingQuestionUids = getPendingSaveQuestionUids()
     pendingQuestionUids.forEach((questionUid) => {
       window.clearTimeout(saveTimers.get(questionUid) || 0)
       saveTimers.delete(questionUid)
     })
-    for (const questionUid of pendingQuestionUids) {
-      await persistAnswer(questionUid)
+
+    setSubmitProgress({
+      active: pendingQuestionUids.length > 0,
+      total: pendingQuestionUids.length,
+      completed: 0,
+      failedUids: [],
+      timedOutUids: [],
+      allowPartial
+    })
+
+    if (!pendingQuestionUids.length) {
+      return { ok: true, failedUids: [], timedOutUids: [] }
+    }
+
+    const queue = [...pendingQuestionUids]
+    const failedUids = []
+    const timedOutUids = []
+    const deadline = Date.now() + Math.max(1000, Number(deadlineMs) || 8000)
+    const workerCount = Math.max(1, Math.min(Number(concurrency) || 4, queue.length))
+
+    async function saveWithDeadline(questionUid) {
+      const remainingMs = deadline - Date.now()
+      if (remainingMs <= 0) {
+        timedOutUids.push(questionUid)
+      } else {
+        const result = await Promise.race([
+          persistAnswer(questionUid).then((ok) => ({ ok: Boolean(ok) })),
+          new Promise((resolve) => {
+            window.setTimeout(() => resolve({ ok: false, timedOut: true }), remainingMs)
+          })
+        ])
+
+        if (result.timedOut) {
+          timedOutUids.push(questionUid)
+        } else if (!result.ok) {
+          failedUids.push(questionUid)
+        }
+      }
+
+      setSubmitProgress({
+        completed: submitSaveProgress.value.completed + 1,
+        failedUids: [...failedUids],
+        timedOutUids: [...timedOutUids]
+      })
+    }
+
+    async function worker() {
+      while (queue.length) {
+        await saveWithDeadline(queue.shift())
+      }
+    }
+
+    await Promise.all(Array.from({ length: workerCount }, () => worker()))
+    const unsyncedUids = [...new Set([...failedUids, ...timedOutUids])]
+    if (unsyncedUids.length && allowPartial) {
+      writeSubmitFallbackSnapshot(unsyncedUids)
+    }
+
+    if (unsyncedUids.length && !allowPartial) {
+      saveErrorText.value = `还有 ${unsyncedUids.length} 道题未同步，请重试后再交卷`
+    }
+    setSubmitProgress({ active: false })
+
+    return {
+      ok: unsyncedUids.length === 0 || allowPartial,
+      failedUids,
+      timedOutUids
     }
   }
 
-  async function submit() {
+  async function retryFailedSubmitSaves() {
+    const retryUids = [...new Set([
+      ...submitSaveProgress.value.failedUids,
+      ...submitSaveProgress.value.timedOutUids
+    ])]
+    if (!retryUids.length) return { ok: true, failedUids: [], timedOutUids: [] }
+
+    retryUids.forEach((questionUid) => {
+      answerRevisionByUid.value = {
+        ...answerRevisionByUid.value,
+        [questionUid]: Math.max(
+          Number(answerRevisionByUid.value[questionUid] || 0),
+          Number(syncedRevisionByUid.value[questionUid] || 0) + 1
+        )
+      }
+    })
+    return await flushPendingSaves({ allowPartial: false })
+  }
+
+  async function submit(options = {}) {
+    const { allowPartialSaves = false } = options
     if (!session.value?.id || session.value.status !== 'in_progress' || submitting.value) return null
 
     submitting.value = true
     saveErrorText.value = ''
     try {
-      await flushPendingSaves()
+      const flushResult = await flushPendingSaves({ allowPartial: allowPartialSaves })
+      if (!flushResult.ok) {
+        return null
+      }
       const response = await submitExamSession(session.value.id)
       session.value = {
         ...session.value,
@@ -401,6 +550,7 @@ export function useMockExamSessionStore(sessionIdRef) {
       return null
     } finally {
       submitting.value = false
+      setSubmitProgress({ active: false })
     }
   }
 
@@ -448,6 +598,7 @@ export function useMockExamSessionStore(sessionIdRef) {
     currentSubjectiveImageState,
     currentSaveMessage,
     timedOutSubmissionTriggered,
+    submitSaveProgress,
     loadSession,
     selectQuestion,
     goPrev,
@@ -458,6 +609,7 @@ export function useMockExamSessionStore(sessionIdRef) {
     uploadSubjectiveAnswerImage,
     toggleMark,
     flushPendingSaves,
+    retryFailedSubmitSaves,
     submit,
     markTimedOutSubmissionTriggered,
     clearTimedOutSubmissionTriggered

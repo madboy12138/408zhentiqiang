@@ -131,6 +131,39 @@ class QuestionsApiTestCase(unittest.TestCase):
         self.assertEqual(missing_response.status_code, 404)
         self.assertEqual(missing_response.json()["detail"], "题目不存在")
 
+    def test_batch_questions_returns_unique_requested_uids_in_order(self) -> None:
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/questions/batch",
+            json={
+                "questionUids": [
+                    "q_questions_os_2024_2",
+                    "missing-question",
+                    "q_questions_ds_2025_1",
+                    "q_questions_os_2024_2",
+                ]
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assert_not_contains_legacy_keys(payload, "question_uid", "question_id", "point_ids", "sub_questions")
+        self.assertEqual(
+            [item["questionUid"] for item in payload["items"]],
+            ["q_questions_os_2024_2", "q_questions_ds_2025_1"],
+        )
+
+    def test_batch_questions_validates_empty_and_too_large_payloads(self) -> None:
+        empty_response = self.client.post(
+            f"{settings.api_v1_prefix}/questions/batch",
+            json={"questionUids": []},
+        )
+        self.assertEqual(empty_response.status_code, 422)
+
+        large_response = self.client.post(
+            f"{settings.api_v1_prefix}/questions/batch",
+            json={"questionUids": [f"q-{index}" for index in range(201)]},
+        )
+        self.assertEqual(large_response.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

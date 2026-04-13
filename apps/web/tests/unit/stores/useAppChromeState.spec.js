@@ -59,11 +59,9 @@ describe('useAppChromeState', () => {
     logoutMock.mockReset()
     examStatsStoreMock.load.mockReset()
     examStatsStoreMock.reset.mockReset()
-    const authRedirect = await import('../../../src/router/authRedirect.js')
-    authRedirect.clearPendingAuthRedirect()
   })
 
-  it('redirects to practice when auth is lost on a protected route', async () => {
+  it('keeps protected routes in place and exposes the login gate when auth is lost', async () => {
     authStateRef.proxy.isLoggedIn = true
     routeState.current = {
       name: 'wrong-book',
@@ -74,33 +72,25 @@ describe('useAppChromeState', () => {
     }
 
     const { useAppChromeState } = await loadModule()
-    useAppChromeState()
+    const chrome = useAppChromeState()
 
+    expect(chrome.requiresLoginGate.value).toBe(false)
     authStateRef.proxy.isLoggedIn = false
     await Promise.resolve()
 
     expect(examStatsStoreMock.reset).toHaveBeenCalled()
-    expect(routerReplaceMock).toHaveBeenCalledWith('/practice')
+    expect(routerReplaceMock).not.toHaveBeenCalled()
+    expect(chrome.requiresLoginGate.value).toBe(true)
   })
 
-  it('consumes the pending redirect after login and clears it on logout', async () => {
-    const authRedirect = await import('../../../src/router/authRedirect.js')
-    authRedirect.setPendingAuthRedirect('/mock-exam/session/12')
-
+  it('does not navigate to stale protected paths after login', async () => {
     const { useAppChromeState } = await loadModule()
     useAppChromeState()
 
     authStateRef.proxy.isLoggedIn = true
     await Promise.resolve()
 
-    expect(routerPushMock).toHaveBeenCalledWith('/mock-exam/session/12')
-    expect(authRedirect.getPendingAuthRedirect()).toBe('')
-
-    authRedirect.setPendingAuthRedirect('/wrong-book')
-    authStateRef.proxy.isLoggedIn = false
-    await Promise.resolve()
-
-    expect(authRedirect.getPendingAuthRedirect()).toBe('')
+    expect(routerPushMock).not.toHaveBeenCalled()
   })
 
   it('preserves mock-exam year when returning to landing from a mock-exam sub route', async () => {

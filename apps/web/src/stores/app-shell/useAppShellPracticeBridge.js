@@ -44,6 +44,14 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
     return practiceStore.submissionMetaFor(input)
   }
 
+  function submissionSyncStateFor(input) {
+    return practiceStore.submissionSyncStateFor(input)
+  }
+
+  function submissionSyncErrorFor(input) {
+    return practiceStore.submissionSyncErrorFor(input)
+  }
+
   function setChoiceFor(input, optionKey) {
     practiceStore.setChoiceFor(input, optionKey)
   }
@@ -59,6 +67,10 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
     })
   }
 
+  function retrySubmissionForQuestion(question) {
+    return practiceStore.retrySubmissionForQuestion(question)
+  }
+
   function toggleAnalysisFor(input) {
     practiceStore.toggleAnalysisFor(input)
   }
@@ -71,6 +83,8 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
     subjectiveDraftMap: practiceStore.subjectiveDraftMap,
     subjectiveAnswerMap: practiceStore.subjectiveAnswerMap,
     submissionMetaMap: practiceStore.submissionMetaMap,
+    submissionSyncStateByKey: practiceStore.submissionSyncStateByKey,
+    submissionSyncErrorByKey: practiceStore.submissionSyncErrorByKey,
     questionKey,
     selectedOptionFor,
     submittedFor,
@@ -78,9 +92,12 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
     subjectiveDraftFor,
     subjectiveAnswerFor,
     submissionMetaFor,
+    submissionSyncStateFor,
+    submissionSyncErrorFor,
     setChoiceFor,
     setSubjectiveDraftFor,
     submitForQuestion,
+    retrySubmissionForQuestion,
     toggleAnalysisFor,
     syncQuestionStatusFromServer,
     resetQuestionStatus

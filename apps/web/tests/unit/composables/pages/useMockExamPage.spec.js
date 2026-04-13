@@ -25,7 +25,6 @@ const eventStreamState = vi.hoisted(() => ({
   connect: vi.fn(),
   disconnect: vi.fn()
 }))
-const loadOverviewStatsMock = vi.hoisted(() => vi.fn())
 
 vi.mock('vue-router', () => ({
   useRoute: () => routeState.current,
@@ -69,10 +68,6 @@ vi.mock('../../../../src/composables/useExamEventStream.js', () => ({
   useExamEventStream: () => eventStreamState
 }))
 
-vi.mock('../../../../src/repositories/statsRepository.js', () => ({
-  fetchOverviewStats: (...args) => loadOverviewStatsMock(...args)
-}))
-
 async function mountComposable(factory) {
   let exposed
   const el = document.createElement('div')
@@ -110,8 +105,6 @@ describe('useMockExamPage', () => {
     routerReplaceMock.mockReset()
     eventStreamState.connect.mockReset()
     eventStreamState.disconnect.mockReset()
-    loadOverviewStatsMock.mockReset()
-    loadOverviewStatsMock.mockResolvedValue(null)
     questionBankStoreState.current = {
       years: ref([2026, 2025, 2024])
     }
@@ -120,9 +113,11 @@ describe('useMockExamPage', () => {
       historyItems: ref([]),
       statsPayload: ref(null),
       historyHydratedOnce: ref(true),
+      overviewStatsPayload: ref(null),
       currentSessionErrorText: ref(''),
       historyErrorText: ref(''),
       statsErrorText: ref(''),
+      landingErrorText: ref(''),
       loadLandingData: vi.fn().mockResolvedValue(null),
       startExam: vi.fn().mockResolvedValue(99),
       resetLandingState: vi.fn()

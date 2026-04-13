@@ -235,6 +235,9 @@ class ExamsApiTestCase(unittest.TestCase):
         response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/current")
         self.assertEqual(response.status_code, 401)
 
+        landing_response = self.client.get(f"{settings.api_v1_prefix}/exams/landing")
+        self.assertEqual(landing_response.status_code, 401)
+
     def test_create_exam_session_and_resume_current(self) -> None:
         headers = self._register_and_get_auth_headers()
 
@@ -278,6 +281,14 @@ class ExamsApiTestCase(unittest.TestCase):
             headers=headers,
         )
         self.assertEqual(duplicate_response.status_code, 409)
+
+        landing_response = self.client.get(f"{settings.api_v1_prefix}/exams/landing", headers=headers)
+        self.assertEqual(landing_response.status_code, 200)
+        landing_payload = landing_response.json()
+        self.assertEqual(landing_payload["currentSession"]["id"], data["session"]["id"])
+        self.assertEqual(len(landing_payload["historyItems"]), 1)
+        self.assertIn("examStats", landing_payload)
+        self.assertIn("overviewStats", landing_payload)
 
     def test_create_exam_session_rejects_removed_duration_minutes_field(self) -> None:
         headers = self._register_and_get_auth_headers()
@@ -810,6 +821,13 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(len(history_items), 1)
         self.assertEqual(history_items[0]["id"], session_id)
         self.assertEqual(history_items[0]["status"], "expired")
+
+        landing_response = self.client.get(f"{settings.api_v1_prefix}/exams/landing", headers=headers)
+        self.assertEqual(landing_response.status_code, 200)
+        landing_payload = landing_response.json()
+        self.assertIsNone(landing_payload["currentSession"])
+        self.assertEqual(landing_payload["historyItems"][0]["id"], session_id)
+        self.assertEqual(landing_payload["historyItems"][0]["status"], "expired")
 
     def test_same_year_new_session_is_blocked_while_subjective_grading_is_pending(self) -> None:
         headers = self._register_and_get_auth_headers()

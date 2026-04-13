@@ -34,6 +34,7 @@ async function flushTimers() {
 describe('useMockExamSessionStore', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    window.localStorage.clear()
     examRepositoryMock.fetchExamSessionDetail.mockReset()
     examRepositoryMock.saveExamAnswer.mockReset()
     examRepositoryMock.submitExamSession.mockReset()
@@ -144,5 +145,42 @@ describe('useMockExamSessionStore', () => {
     expect(store.currentAnswer.value.selectedOption).toBe('B')
     expect(store.saveErrorText.value).toBe('')
     expect(store.currentSaveState.value).toBe('saved')
+  })
+
+  it('blocks manual submit when pending saves fail and exposes retry progress', async () => {
+    const store = await loadStore()
+    await nextTick()
+    await Promise.resolve()
+
+    examRepositoryMock.saveExamAnswer.mockRejectedValueOnce(new Error('保存作答失败，请稍后重试'))
+    examRepositoryMock.submitExamSession.mockResolvedValue({
+      status: 'submitted'
+    })
+
+    store.selectChoice('q1', 'A')
+    const result = await store.submit()
+
+    expect(result).toBeNull()
+    expect(examRepositoryMock.submitExamSession).not.toHaveBeenCalled()
+    expect(store.submitSaveProgress.value.failedUids).toEqual(['q1'])
+    expect(store.saveErrorText.value).toContain('未同步')
+  })
+
+  it('allows timed-out auto submit to continue with a local fallback snapshot', async () => {
+    const store = await loadStore()
+    await nextTick()
+    await Promise.resolve()
+
+    examRepositoryMock.saveExamAnswer.mockRejectedValueOnce(new Error('保存作答失败，请稍后重试'))
+    examRepositoryMock.submitExamSession.mockResolvedValue({
+      status: 'submitted'
+    })
+
+    store.selectChoice('q1', 'A')
+    const result = await store.submit({ allowPartialSaves: true })
+
+    expect(result).toEqual({ status: 'submitted' })
+    expect(examRepositoryMock.submitExamSession).toHaveBeenCalledWith(1)
+    expect(window.localStorage.getItem('mock-exam-submit-fallback:1')).toContain('q1')
   })
 })

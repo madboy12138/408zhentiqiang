@@ -25,20 +25,32 @@ const props = defineProps({
   timedOut: {
     type: Boolean,
     default: false
+  },
+  saveProgress: {
+    type: Object,
+    default: () => ({})
   }
 })
 
-const emit = defineEmits(['close', 'confirm'])
+const emit = defineEmits(['close', 'confirm', 'retry-failed-saves'])
 
 const pendingReviewCount = computed(() => Math.max(props.totalCount - props.answeredCount, 0))
+const unsyncedCount = computed(() => {
+  return (Array.isArray(props.saveProgress?.failedUids) ? props.saveProgress.failedUids.length : 0) +
+    (Array.isArray(props.saveProgress?.timedOutUids) ? props.saveProgress.timedOutUids.length : 0)
+})
 
 const dialogTitle = computed(() => (props.timedOut ? '考试已到时，准备交卷' : '确认现在交卷吗？'))
 
-const dialogCopy = computed(() =>
-  props.timedOut
+const dialogCopy = computed(() => {
+  if (props.saveProgress?.active) {
+    return `正在保存交卷前的最后修改：${Number(props.saveProgress?.completed || 0)} / ${Number(props.saveProgress?.total || 0)} 道题。`
+  }
+  if (unsyncedCount.value > 0) return `还有 ${unsyncedCount.value} 道题未同步，请先重试保存。`
+  return props.timedOut
     ? '系统会先把还没落库的答案补保存，再提交本场考试。'
     : '交卷后客观题会立即判分，主观题会保留作答内容供你后续复盘。'
-)
+})
 </script>
 
 <template>
@@ -77,13 +89,28 @@ const dialogCopy = computed(() =>
             <dd>{{ markedCount }}</dd>
           </div>
         </dl>
+
+        <div v-if="saveProgress?.active || unsyncedCount > 0" class="submit-save-progress" :class="{ error: unsyncedCount > 0 }">
+          <strong v-if="saveProgress?.active">保存进度 {{ saveProgress.completed || 0 }}/{{ saveProgress.total || 0 }}</strong>
+          <strong v-else>保存未完成</strong>
+          <p v-if="unsyncedCount > 0">未同步 {{ unsyncedCount }} 道题，重试成功后再交卷。</p>
+          <button
+            v-if="unsyncedCount > 0"
+            type="button"
+            class="secondary-btn"
+            :disabled="submitting"
+            @click="emit('retry-failed-saves')"
+          >
+            重试保存
+          </button>
+        </div>
       </div>
 
       <footer class="submit-dialog-actions">
         <button type="button" class="secondary-btn" :disabled="submitting" @click="emit('close')">
           继续作答
         </button>
-        <button type="button" class="primary-btn" :disabled="submitting" @click="emit('confirm')">
+        <button type="button" class="primary-btn" :disabled="submitting || unsyncedCount > 0" @click="emit('confirm')">
           {{ submitting ? '正在交卷...' : '确认交卷' }}
         </button>
       </footer>
@@ -200,6 +227,28 @@ const dialogCopy = computed(() =>
   gap: 0.8rem;
   border-radius: 18px;
   background: rgba(248, 250, 252, 0.92);
+}
+
+.submit-save-progress {
+  margin-top: 0.82rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  padding: 0.7rem 0.8rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+}
+
+.submit-save-progress.error {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.submit-save-progress p {
+  margin: 0;
 }
 
 .stats-item {

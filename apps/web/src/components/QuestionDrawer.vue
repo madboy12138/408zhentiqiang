@@ -71,6 +71,14 @@ const props = defineProps({
     type: Object,
     default: () => null
   },
+  submissionSyncState: {
+    type: String,
+    default: 'idle'
+  },
+  submissionSyncError: {
+    type: String,
+    default: ''
+  },
   submitted: {
     type: Boolean,
     default: false
@@ -87,6 +95,14 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  wrongBookSaving: {
+    type: Boolean,
+    default: false
+  },
+  wrongBookError: {
+    type: String,
+    default: ''
+  },
   isLoggedIn: {
     type: Boolean,
     default: false
@@ -101,6 +117,7 @@ const emit = defineEmits([
   'submit-answer',
   'toggle-analysis',
   'toggle-wrong',
+  'retry-submit',
   'require-login'
 ])
 
@@ -210,6 +227,8 @@ const practicePanelListeners = computed(() => {
       :question="question"
       :selected-tag="selectedTag"
       :is-wrong-collected="isWrongCollected"
+      :wrong-book-saving="wrongBookSaving"
+      :wrong-book-error="wrongBookError"
       :star-pop="starPop"
       :is-logged-in="isLoggedIn"
       @close="emit('close')"
@@ -296,6 +315,25 @@ const practicePanelListeners = computed(() => {
                 />
               </svg>
               {{ explanationToggleText }}
+            </button>
+          </div>
+
+          <div
+            v-if="isSubmitted && ['syncing', 'synced', 'failed'].includes(submissionSyncState)"
+            class="submission-sync-tip"
+            :class="`state-${submissionSyncState}`"
+            role="status"
+          >
+            <span v-if="submissionSyncState === 'syncing'">答案正在同步到云端...</span>
+            <span v-else-if="submissionSyncState === 'synced'">答案已同步</span>
+            <span v-else>{{ submissionSyncError || '答案同步失败，请稍后重试' }}</span>
+            <button
+              v-if="submissionSyncState === 'failed'"
+              type="button"
+              class="submission-sync-retry"
+              @click="emit('retry-submit')"
+            >
+              重试
             </button>
           </div>
 
@@ -519,6 +557,42 @@ const practicePanelListeners = computed(() => {
   padding: 0.92rem 0.96rem 0.92rem 1.08rem;
   background: var(--learn-panel-bg-solid);
   box-shadow: var(--learn-panel-shadow-soft);
+}
+
+.submission-sync-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  padding: 0.58rem 0.72rem;
+  font-size: 0.82rem;
+}
+
+.submission-sync-tip.state-synced {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
+.submission-sync-tip.state-failed {
+  border-color: #fecaca;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.submission-sync-retry {
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0.24rem 0.52rem;
 }
 
 .analysis::before {

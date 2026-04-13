@@ -62,11 +62,32 @@ function createExamStatsStore() {
     errorText.value = ''
   }
 
+  function applyPayload(payload) {
+    requestVersion += 1
+    pendingLoad = null
+    statsPayload.value = payload || null
+    loading.value = false
+    errorText.value = ''
+  }
+
+  function setError(message, options = {}) {
+    const { preservePayload = true } = options
+    requestVersion += 1
+    pendingLoad = null
+    loading.value = false
+    errorText.value = message || '获取考试统计失败，请稍后重试'
+    if (!preservePayload) {
+      statsPayload.value = null
+    }
+  }
+
   return {
     statsPayload,
     loading,
     errorText,
     load,
+    applyPayload,
+    setError,
     reset
   }
 }

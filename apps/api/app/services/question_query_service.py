@@ -44,6 +44,30 @@ def list_questions(
     }
 
 
+def list_questions_by_uids(db: Session, *, question_uids: list[str]) -> dict:
+    requested_uids = []
+    seen_uids = set()
+    for item in question_uids:
+        normalized_uid = str(item or "").strip()
+        if not normalized_uid or normalized_uid in seen_uids:
+            continue
+        requested_uids.append(normalized_uid)
+        seen_uids.add(normalized_uid)
+
+    if not requested_uids:
+        return {"items": []}
+
+    items = db.scalars(select(Question).where(Question.question_uid.in_(requested_uids))).all()
+    item_map = {str(item.question_uid or "").strip(): item for item in items}
+    return {
+        "items": [
+            serialize_question(item_map[question_uid])
+            for question_uid in requested_uids
+            if question_uid in item_map
+        ],
+    }
+
+
 def get_question_detail(db: Session, *, question_id: int, year: int) -> dict:
     stmt = select(Question).where(Question.question_id == question_id)
     item = db.scalar(stmt.where(Question.year == year))
