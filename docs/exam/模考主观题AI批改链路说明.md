@@ -15,6 +15,8 @@
 2. 生成结果页与复盘页需要的结构化反馈
 3. 为动态考试时间系统写入下一轮需要使用的 `final_accuracy_snapshot`
 
+图片作答遵循严格模考口径：考试中只保存原图，不在现场等待 OCR，也不让用户校对识别稿。交卷后系统使用计时内提交的同一张原图完成 OCR，并以 OCR 文本进入自动判分。
+
 ## 2. 当前流程
 
 ### 2.1 交卷阶段
@@ -39,18 +41,26 @@
 1. 读取主观题评分依据 `grading_rubric`
 2. 若无正式评分依据，则标记失败
 3. 若学生未作答，则直接记 0 分并完成
-4. 若有作答，则调用主观题判分模型
-5. 生成结构化评分结果并写回 `exam_session_answers`
+4. 若为图片作答，则先读取已提交原图并调用 OCR
+5. 若 OCR 成功，则把识别稿作为本场判分输入；若 OCR 失败，则标记失败并保留原图
+6. 若有可判分文本，则调用主观题判分模型
+7. 生成结构化评分结果并写回 `exam_session_answers`
 
 主观题答案当前支持两种输入：
 
 - 文本作答
-- 图片 OCR 识别后写入的作答图附件
+- 图片作答原图；交卷后异步生成 OCR 识别稿
 
 ## 3. 结果写回
 
 主观题批改结果写回以下字段：
 
+- `subjective_answer_mode`
+- `subjective_ocr_text`
+- `subjective_ocr_status`
+- `subjective_ocr_warnings`
+- `subjective_ocr_error`
+- `subjective_ocr_processed_at`
 - `subjective_grading_status`
 - `subjective_grading_summary`
 - `subjective_grading_result`
