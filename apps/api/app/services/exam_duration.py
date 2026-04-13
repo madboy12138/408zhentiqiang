@@ -5,12 +5,15 @@ from datetime import UTC, datetime
 from app.models import ExamSession
 
 STANDARD_DURATION_MINUTES = 180
-DURATION_SOURCE_DYNAMIC_V1 = "dynamic_v1"
-DURATION_VERSION_V1 = "v1"
+DURATION_SOURCE_DYNAMIC_V2 = "dynamic_v2"
+DURATION_VERSION_V2 = "v2"
 FINISHED_SESSION_STATUSES = ("submitted", "expired")
 
-PROTECTION_FINAL_ACCURACY_THRESHOLD = 60.0
-PROTECTION_COMPLETION_RATE_THRESHOLD = 70.0
+WEAK_FINAL_ACCURACY_THRESHOLD = 70.0
+WEAK_COMPLETION_RATE_THRESHOLD = 80.0
+STRONG_FINAL_ACCURACY_THRESHOLD = 85.0
+STRONG_COMPLETION_RATE_THRESHOLD = 95.0
+RECENT_SESSION_SAMPLE_SIZE = 3
 
 
 def resolve_round_factor(round_no: int) -> float:
@@ -109,86 +112,147 @@ def build_previous_session_metrics(session: ExamSession | None) -> dict | None:
     }
 
 
+def build_recent_session_metrics(sessions: list[ExamSession] | None) -> dict:
+    normalized_sessions = list(sessions or [])[:RECENT_SESSION_SAMPLE_SIZE]
+    if not normalized_sessions:
+        return {
+            "averageUsedMinutes": None,
+            "sampleSize": 0,
+        }
+
+    used_minutes_values = [
+        calculate_used_minutes(
+            session.started_at,
+            session.submitted_at,
+            int(session.duration_minutes or 0) if session.status == "expired" else 0,
+        )
+        for session in normalized_sessions
+    ]
+    return {
+        "averageUsedMinutes": round(sum(used_minutes_values) / len(used_minutes_values), 1),
+        "sampleSize": len(used_minutes_values),
+    }
+
+
+def resolve_performance_factor(metrics: dict | None) -> dict:
+    if not metrics:
+        return {
+            "performanceFactor": 1.0,
+            "performanceLevel": "neutral",
+            "reasonCodes": ["PERFORMANCE_NEUTRAL"],
+            "protectionTriggered": False,
+        }
+
+    final_accuracy = float(metrics.get("finalAccuracy") or 0.0)
+    completion_rate = float(metrics.get("completionRate") or 0.0)
+
+    if final_accuracy < WEAK_FINAL_ACCURACY_THRESHOLD or completion_rate < WEAK_COMPLETION_RATE_THRESHOLD:
+        reason_codes = ["PERFORMANCE_WEAK"]
+        if final_accuracy < WEAK_FINAL_ACCURACY_THRESHOLD:
+            reason_codes.append("LOW_FINAL_ACCURACY")
+        if completion_rate < WEAK_COMPLETION_RATE_THRESHOLD:
+            reason_codes.append("LOW_COMPLETION_RATE")
+        return {
+            "performanceFactor": 1.05,
+            "performanceLevel": "weak",
+            "reasonCodes": reason_codes,
+            "protectionTriggered": True,
+        }
+
+    if final_accuracy >= STRONG_FINAL_ACCURACY_THRESHOLD and completion_rate >= STRONG_COMPLETION_RATE_THRESHOLD:
+        return {
+            "performanceFactor": 0.95,
+            "performanceLevel": "strong",
+            "reasonCodes": ["PERFORMANCE_STRONG"],
+            "protectionTriggered": False,
+        }
+
+    return {
+        "performanceFactor": 1.0,
+        "performanceLevel": "neutral",
+        "reasonCodes": ["PERFORMANCE_NEUTRAL"],
+        "protectionTriggered": False,
+    }
+
+
 def build_reason_summary(
     *,
     round_no: int,
-    protection_triggered: bool,
-    protection_reasons: list[str],
+    performance_level: str,
+    has_previous_metrics: bool,
 ) -> str:
     completed_rounds = max(int(round_no or 1) - 1, 0)
     if round_no <= 1:
         return "这是你在该年份的首轮整卷训练，本轮使用标准 180 分钟。"
 
-    if not protection_triggered:
+    if not has_previous_metrics:
         return (
-            f"你已完成 {completed_rounds} 轮训练，上一轮正确率和完成率达标，"
-            f"本轮进入第 {round_no} 轮压时。"
+            f"你已完成 {completed_rounds} 轮训练，当前缺少上一轮完整表现快照，"
+            f"本轮按第 {round_no} 轮节奏训练。"
         )
 
-    if len(protection_reasons) >= 2:
+    if performance_level == "strong":
         return (
-            f"你已完成 {completed_rounds} 轮训练，但上一轮正确率和完成率未达标，"
-            "本轮暂不压时，恢复标准 180 分钟。"
+            f"你已完成 {completed_rounds} 轮训练，上一轮正确率和完成率表现突出，"
+            f"本轮按第 {round_no} 轮节奏继续压时。"
         )
-    if protection_reasons and protection_reasons[0] == "PROTECTION_FINAL_ACCURACY":
+
+    if performance_level == "weak":
         return (
-            f"你已完成 {completed_rounds} 轮训练，但上一轮正确率未达标，"
-            "本轮暂不压时，恢复标准 180 分钟。"
+            f"你已完成 {completed_rounds} 轮训练，但上一轮表现偏弱，"
+            f"本轮在第 {round_no} 轮基础上小幅放宽时间。"
         )
+
     return (
-        f"你已完成 {completed_rounds} 轮训练，但上一轮完成率未达标，"
-        "本轮暂不压时，恢复标准 180 分钟。"
+        f"你已完成 {completed_rounds} 轮训练，上一轮表现稳定，"
+        f"本轮按第 {round_no} 轮节奏训练。"
     )
 
 
-def build_duration_recommendation(*, round_no: int, previous_session: ExamSession | None) -> dict:
+def build_duration_recommendation(*, round_no: int, recent_sessions: list[ExamSession] | None = None) -> dict:
     normalized_round = max(int(round_no or 1), 1)
-    base_round_factor = resolve_round_factor(normalized_round)
+    normalized_sessions = list(recent_sessions or [])
+    previous_session = normalized_sessions[0] if normalized_sessions else None
+    round_factor = resolve_round_factor(normalized_round)
     previous_metrics = build_previous_session_metrics(previous_session)
-
-    protection_reasons: list[str] = []
-    if normalized_round > 1 and previous_metrics:
-        if previous_metrics["finalAccuracy"] < PROTECTION_FINAL_ACCURACY_THRESHOLD:
-            protection_reasons.append("PROTECTION_FINAL_ACCURACY")
-        if previous_metrics["completionRate"] < PROTECTION_COMPLETION_RATE_THRESHOLD:
-            protection_reasons.append("PROTECTION_COMPLETION_RATE")
-
-    protection_triggered = bool(protection_reasons)
-    applied_round_factor = 1.0 if protection_triggered else base_round_factor
-    recommended_duration_minutes = int(round(STANDARD_DURATION_MINUTES * applied_round_factor))
-
+    performance_config = resolve_performance_factor(previous_metrics)
+    performance_factor = float(performance_config["performanceFactor"])
+    recommended_duration_minutes = int(round(STANDARD_DURATION_MINUTES * round_factor * performance_factor))
     round_reason_code = "ROUND_4_PLUS" if normalized_round >= 4 else f"ROUND_{normalized_round}"
-    reason_codes = [round_reason_code, *protection_reasons]
+    reason_codes = [round_reason_code, *performance_config["reasonCodes"]]
     duration_snapshot = {
         "reasonSummary": build_reason_summary(
             round_no=normalized_round,
-            protection_triggered=protection_triggered,
-            protection_reasons=protection_reasons,
+            performance_level=str(performance_config["performanceLevel"]),
+            has_previous_metrics=bool(previous_metrics),
         ),
         "reasonCodes": reason_codes,
         "roundNo": normalized_round,
         "standardDurationMinutes": STANDARD_DURATION_MINUTES,
         "recommendedDurationMinutes": recommended_duration_minutes,
-        "protectionTriggered": protection_triggered,
-        "roundFactor": round(applied_round_factor, 2),
+        "protectionTriggered": bool(performance_config["protectionTriggered"]),
+        "roundFactor": round(round_factor, 2),
+        "performanceFactor": round(performance_factor, 2),
+        "performanceLevel": str(performance_config["performanceLevel"]),
         "basedOnSessionId": int(previous_session.id) if previous_session else None,
         "basedOnMetrics": previous_metrics or {},
+        "recentMetrics": build_recent_session_metrics(normalized_sessions),
     }
 
     return {
         "standardDurationMinutes": STANDARD_DURATION_MINUTES,
         "recommendedDurationMinutes": recommended_duration_minutes,
-        "durationSource": DURATION_SOURCE_DYNAMIC_V1,
-        "durationVersion": DURATION_VERSION_V1,
+        "durationSource": DURATION_SOURCE_DYNAMIC_V2,
+        "durationVersion": DURATION_VERSION_V2,
         "roundNo": normalized_round,
         "previousSessionId": int(previous_session.id) if previous_session else None,
         "durationSnapshot": duration_snapshot,
         "durationRecommendation": {
             "standardDurationMinutes": STANDARD_DURATION_MINUTES,
             "recommendedDurationMinutes": recommended_duration_minutes,
-            "durationVersion": DURATION_VERSION_V1,
+            "durationVersion": DURATION_VERSION_V2,
             "reasonSummary": duration_snapshot["reasonSummary"],
-            "protectionTriggered": protection_triggered,
+            "protectionTriggered": bool(performance_config["protectionTriggered"]),
             "snapshot": duration_snapshot,
         },
     }

@@ -15,9 +15,9 @@ describe('examNormalizer', () => {
         durationMinutes: 180,
         standardDurationMinutes: 180,
         roundNo: 2,
-        durationSource: 'dynamic_v1',
-        durationVersion: 'v1',
-        durationSnapshot: { reasonSummary: '第 2 轮压时。' },
+        durationSource: 'dynamic_v2',
+        durationVersion: 'v2',
+        durationSnapshot: { reasonSummary: '你已完成 1 轮训练，上一轮表现稳定，本轮按第 2 轮节奏训练。', performanceFactor: 1 },
         objectiveScore: 28,
         objectiveTotalScore: 40,
         subjectiveAnsweredCount: 2,
@@ -29,9 +29,9 @@ describe('examNormalizer', () => {
       durationMinutes: 180,
       standardDurationMinutes: 180,
       roundNo: 2,
-      durationSource: 'dynamic_v1',
-      durationVersion: 'v1',
-      durationSnapshot: { reasonSummary: '第 2 轮压时。' },
+      durationSource: 'dynamic_v2',
+      durationVersion: 'v2',
+      durationSnapshot: { reasonSummary: '你已完成 1 轮训练，上一轮表现稳定，本轮按第 2 轮节奏训练。', performanceFactor: 1 },
       objectiveScore: 28,
       objectiveTotalScore: 40,
       subjectiveAnsweredCount: 2,
@@ -132,10 +132,10 @@ describe('examNormalizer', () => {
           durationRecommendation: {
             standardDurationMinutes: 180,
             recommendedDurationMinutes: 166,
-            durationVersion: 'v1',
-            reasonSummary: '第 2 轮压时。',
+            durationVersion: 'v2',
+            reasonSummary: '你已完成 1 轮训练，上一轮表现稳定，本轮按第 2 轮节奏训练。',
             protectionTriggered: false,
-            snapshot: { roundNo: 2 }
+            snapshot: { roundNo: 2, performanceFactor: 1, performanceLevel: 'neutral' }
           }
         }
       ],
@@ -154,10 +154,10 @@ describe('examNormalizer', () => {
       durationRecommendation: {
         standardDurationMinutes: 180,
         recommendedDurationMinutes: 166,
-        durationVersion: 'v1',
-        reasonSummary: '第 2 轮压时。',
+        durationVersion: 'v2',
+        reasonSummary: '你已完成 1 轮训练，上一轮表现稳定，本轮按第 2 轮节奏训练。',
         protectionTriggered: false,
-        snapshot: { roundNo: 2 }
+        snapshot: { roundNo: 2, performanceFactor: 1, performanceLevel: 'neutral' }
       }
     })
     expect(payload.trend[0]).toMatchObject({

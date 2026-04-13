@@ -51,10 +51,10 @@ describe('useMockExamLandingSelectors', () => {
           durationRecommendation: {
             standardDurationMinutes: 180,
             recommendedDurationMinutes: 166,
-            durationVersion: 'v1',
-            reasonSummary: '你已完成 1 轮训练，上一轮正确率和完成率达标，本轮进入第 2 轮压时。',
+            durationVersion: 'v2',
+            reasonSummary: '你已完成 1 轮训练，上一轮表现稳定，本轮按第 2 轮节奏训练。',
             protectionTriggered: false,
-            snapshot: { roundNo: 2 }
+            snapshot: { roundNo: 2, performanceLevel: 'neutral' }
           }
         },
         {
@@ -74,10 +74,10 @@ describe('useMockExamLandingSelectors', () => {
           durationRecommendation: {
             standardDurationMinutes: 180,
             recommendedDurationMinutes: 153,
-            durationVersion: 'v1',
-            reasonSummary: '你已完成 2 轮训练，上一轮正确率和完成率达标，本轮进入第 3 轮压时。',
+            durationVersion: 'v2',
+            reasonSummary: '你已完成 2 轮训练，上一轮表现稳定，本轮按第 3 轮节奏训练。',
             protectionTriggered: false,
-            snapshot: { roundNo: 3 }
+            snapshot: { roundNo: 3, performanceLevel: 'neutral' }
           }
         }
       ],
@@ -105,6 +105,10 @@ describe('useMockExamLandingSelectors', () => {
     expect(selectors.selectedYearFocusFacts.value[1]).toMatchObject({
       label: '推荐时长',
       value: '166 分钟'
+    })
+    expect(selectors.selectedYearFocusFacts.value[2]).toMatchObject({
+      label: '训练轮次',
+      detail: '你已完成 1 轮训练，上一轮表现稳定，本轮按第 2 轮节奏训练。'
     })
   })
 
@@ -244,5 +248,43 @@ describe('useMockExamLandingSelectors', () => {
     expect(selectors.selectedYearHistoryRows.value[0].id).toBe(100)
     expect(selectors.selectedYearHistoryRows.value[0].resultActionLabel).toBe('查看报告')
     expect(selectors.selectedYearHistoryRows.value[0].reviewActionLabel).toBe('重新复盘')
+  })
+
+  it('uses weak-performance copy instead of the old no-pressure wording', () => {
+    const selectors = useMockExamLandingSelectors({
+      years: ref([2025]),
+      selectedYear: ref(2025),
+      currentSession: ref(null),
+      historyItems: ref([]),
+      statsPayload: ref({
+        overall: { averageObjectiveScore: 24 },
+        years: [
+          {
+            year: 2025,
+            attemptCount: 2,
+            averageObjectiveScore: 20,
+            averageObjectiveAccuracy: 50,
+            bestObjectiveScore: 28,
+            bestObjectiveTotalScore: 40,
+            latestObjectiveScore: 20,
+            latestObjectiveTotalScore: 40,
+            latestSubmittedAt: '2026-04-02T10:00:00Z',
+            averageDurationMinutes: 132,
+            trendDelta: -4,
+            durationRecommendation: {
+              standardDurationMinutes: 180,
+              recommendedDurationMinutes: 161,
+              durationVersion: 'v2',
+              reasonSummary: '你已完成 2 轮训练，但上一轮表现偏弱，本轮在第 3 轮基础上小幅放宽时间。',
+              protectionTriggered: true,
+              snapshot: { roundNo: 3, performanceLevel: 'weak' }
+            }
+          }
+        ],
+        trend: []
+      })
+    })
+
+    expect(selectors.selectedYearFocusFacts.value[2].detail).toBe('上一轮表现偏低，本轮小幅放宽时间')
   })
 })

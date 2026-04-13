@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.models import ExamSession, ExamSessionItem, Question, User
 from app.services.exam_duration import (
-    DURATION_SOURCE_DYNAMIC_V1,
-    DURATION_VERSION_V1,
+    DURATION_SOURCE_DYNAMIC_V2,
+    DURATION_VERSION_V2,
     FINISHED_SESSION_STATUSES,
     build_duration_recommendation,
 )
@@ -148,7 +148,7 @@ def create_exam_session(
     ).all()
     duration_plan = build_duration_recommendation(
         round_no=len(finished_same_year_sessions) + 1,
-        previous_session=finished_same_year_sessions[0] if finished_same_year_sessions else None,
+        recent_sessions=finished_same_year_sessions,
     )
     duration_minutes = duration_plan["recommendedDurationMinutes"]
     started_at = now_utc()
@@ -160,8 +160,8 @@ def create_exam_session(
         duration_minutes=duration_minutes,
         standard_duration_minutes=duration_plan["standardDurationMinutes"],
         round_no=duration_plan["roundNo"],
-        duration_source=DURATION_SOURCE_DYNAMIC_V1,
-        duration_version=DURATION_VERSION_V1,
+        duration_source=DURATION_SOURCE_DYNAMIC_V2,
+        duration_version=DURATION_VERSION_V2,
         duration_snapshot=duration_plan["durationSnapshot"],
         previous_session_id=duration_plan["previousSessionId"],
         started_at=started_at,

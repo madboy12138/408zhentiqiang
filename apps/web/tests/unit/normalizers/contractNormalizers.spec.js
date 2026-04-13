@@ -60,9 +60,9 @@ describe('normalizeExamSession', () => {
       durationMinutes: 180,
       standardDurationMinutes: 180,
       roundNo: 3,
-      durationSource: 'dynamic_v1',
-      durationVersion: 'v1',
-      durationSnapshot: { reasonSummary: '进入第 3 轮压时。' },
+      durationSource: 'dynamic_v2',
+      durationVersion: 'v2',
+      durationSnapshot: { reasonSummary: '你已完成 2 轮训练，上一轮表现稳定，本轮按第 3 轮节奏训练。' },
       startedAt: '2026-04-02T00:00:00Z',
       hasReviewed: true,
       objectiveScore: 42,
@@ -75,9 +75,9 @@ describe('normalizeExamSession', () => {
     expect(result.durationMinutes).toBe(180)
     expect(result.standardDurationMinutes).toBe(180)
     expect(result.roundNo).toBe(3)
-    expect(result.durationSource).toBe('dynamic_v1')
-    expect(result.durationVersion).toBe('v1')
-    expect(result.durationSnapshot).toEqual({ reasonSummary: '进入第 3 轮压时。' })
+    expect(result.durationSource).toBe('dynamic_v2')
+    expect(result.durationVersion).toBe('v2')
+    expect(result.durationSnapshot).toEqual({ reasonSummary: '你已完成 2 轮训练，上一轮表现稳定，本轮按第 3 轮节奏训练。' })
     expect(result.startedAt).toBe('2026-04-02T00:00:00Z')
     expect(result.hasReviewed).toBe(true)
     expect(result.objectiveScore).toBe(42)
@@ -123,10 +123,10 @@ describe('normalizeExamYearlyStats', () => {
           durationRecommendation: {
             standardDurationMinutes: 180,
             recommendedDurationMinutes: 153,
-            durationVersion: 'v1',
-            reasonSummary: '进入第 3 轮压时。',
+            durationVersion: 'v2',
+            reasonSummary: '你已完成 2 轮训练，上一轮表现稳定，本轮按第 3 轮节奏训练。',
             protectionTriggered: false,
-            snapshot: { roundNo: 3 }
+            snapshot: { roundNo: 3, performanceLevel: 'neutral' }
           }
         }
       ],

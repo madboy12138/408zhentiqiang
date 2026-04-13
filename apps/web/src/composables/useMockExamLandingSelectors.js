@@ -226,6 +226,13 @@ export function useMockExamLandingSelectors({
     return selectedYearDurationRecommendation.value.reasonSummary || `${year} 年可以按当前推荐时长继续训练。`
   })
 
+  function buildRecommendationDetail(recommendation) {
+    const performanceLevel = String(recommendation?.snapshot?.performanceLevel || '')
+    if (performanceLevel === 'weak') return '上一轮表现偏低，本轮小幅放宽时间'
+    if (performanceLevel === 'strong') return '上一轮表现突出，本轮继续轻压时'
+    return recommendation?.reasonSummary || '完成首轮后开始沉淀'
+  }
+
   const selectedYearFocusFacts = computed(() => [
     {
       label: '当前状态',
@@ -246,9 +253,7 @@ export function useMockExamLandingSelectors({
       value: selectedYearDurationRecommendation.value?.snapshot?.roundNo
         ? `第 ${selectedYearDurationRecommendation.value.snapshot.roundNo} 轮`
         : '--',
-      detail: selectedYearDurationRecommendation.value?.protectionTriggered
-        ? '上一轮未达压时条件，本轮不压时'
-        : (selectedYearDurationRecommendation.value?.reasonSummary || '完成首轮后开始沉淀')
+      detail: buildRecommendationDetail(selectedYearDurationRecommendation.value)
     }
   ])
 

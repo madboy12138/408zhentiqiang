@@ -179,7 +179,7 @@ def build_empty_exam_stats_payload(available_years: list[int]) -> dict:
         "years": [
             build_empty_year_payload(
                 year,
-                build_duration_recommendation(round_no=1, previous_session=None)["durationRecommendation"],
+                build_duration_recommendation(round_no=1, recent_sessions=[])["durationRecommendation"],
             )
             for year in available_years
         ],
@@ -235,10 +235,9 @@ def build_exam_stats_payload(db: Session, user_id: int) -> dict:
     years_payload = []
     for year in available_years:
         year_sessions = year_buckets.get(int(year), [])
-        previous_session = year_sessions[0] if year_sessions else None
         duration_recommendation = build_duration_recommendation(
             round_no=len(year_sessions) + 1,
-            previous_session=previous_session,
+            recent_sessions=year_sessions,
         )["durationRecommendation"]
 
         if not year_sessions:

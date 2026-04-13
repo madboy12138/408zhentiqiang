@@ -181,9 +181,13 @@ class ExamsApiTestCase(unittest.TestCase):
         completion_rate: float,
         final_accuracy: float,
         duration_minutes: int = 180,
+        round_no: int = 1,
+        started_at: datetime | None = None,
+        submitted_minutes: int = 120,
+        speed_ratio: float = 0.67,
     ) -> None:
-        started_at = datetime(2026, 4, 1, 9, 0, tzinfo=UTC)
-        submitted_at = started_at + timedelta(minutes=120)
+        resolved_started_at = started_at or datetime(2026, 4, 1, 9, 0, tzinfo=UTC)
+        submitted_at = resolved_started_at + timedelta(minutes=submitted_minutes)
         with self.SessionLocal() as db:
             db.add(
                 ExamSession(
@@ -193,26 +197,32 @@ class ExamsApiTestCase(unittest.TestCase):
                     status="submitted",
                     duration_minutes=duration_minutes,
                     standard_duration_minutes=180,
-                    round_no=1,
-                    duration_source="dynamic_v1",
-                    duration_version="v1",
+                    round_no=round_no,
+                    duration_source="dynamic_v2",
+                    duration_version="v2",
                     duration_snapshot={
                         "reasonSummary": "首轮使用标准时长。",
-                        "reasonCodes": ["ROUND_1"],
-                        "roundNo": 1,
+                        "reasonCodes": ["ROUND_4_PLUS" if round_no >= 4 else f"ROUND_{round_no}"],
+                        "roundNo": round_no,
                         "standardDurationMinutes": 180,
                         "recommendedDurationMinutes": 180,
                         "protectionTriggered": False,
                         "roundFactor": 1.0,
+                        "performanceFactor": 1.0,
+                        "performanceLevel": "neutral",
                         "basedOnSessionId": None,
                         "basedOnMetrics": {},
+                        "recentMetrics": {
+                            "averageUsedMinutes": round(float(submitted_minutes), 1),
+                            "sampleSize": 1,
+                        },
                     },
                     previous_session_id=None,
                     completion_rate_snapshot=completion_rate,
                     final_accuracy_snapshot=final_accuracy,
-                    speed_ratio_snapshot=0.67,
-                    started_at=started_at,
-                    expires_at=started_at + timedelta(minutes=duration_minutes),
+                    speed_ratio_snapshot=speed_ratio,
+                    started_at=resolved_started_at,
+                    expires_at=resolved_started_at + timedelta(minutes=duration_minutes),
                     submitted_at=submitted_at,
                     reviewed_at=submitted_at + timedelta(minutes=5),
                     objective_score=2,
@@ -249,10 +259,12 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(data["session"]["durationMinutes"], 180)
         self.assertEqual(data["session"]["standardDurationMinutes"], 180)
         self.assertEqual(data["session"]["roundNo"], 1)
-        self.assertEqual(data["session"]["durationSource"], "dynamic_v1")
-        self.assertEqual(data["session"]["durationVersion"], "v1")
+        self.assertEqual(data["session"]["durationSource"], "dynamic_v2")
+        self.assertEqual(data["session"]["durationVersion"], "v2")
         self.assertEqual(data["session"]["durationSnapshot"]["roundNo"], 1)
         self.assertEqual(data["session"]["durationSnapshot"]["recommendedDurationMinutes"], 180)
+        self.assertEqual(data["session"]["durationSnapshot"]["performanceFactor"], 1.0)
+        self.assertEqual(data["session"]["durationSnapshot"]["performanceLevel"], "neutral")
         self.assertEqual(len(data["items"]), 3)
         self.assertEqual(data["items"][0]["questionUid"], "q_exam_choice_1")
 
@@ -346,8 +358,8 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(result["session"]["objectiveTotalScore"], 4)
         self.assertEqual(result["session"]["standardDurationMinutes"], 180)
         self.assertEqual(result["session"]["roundNo"], 1)
-        self.assertEqual(result["session"]["durationSource"], "dynamic_v1")
-        self.assertEqual(result["session"]["durationVersion"], "v1")
+        self.assertEqual(result["session"]["durationSource"], "dynamic_v2")
+        self.assertEqual(result["session"]["durationVersion"], "v2")
         self.assertIn("reasonSummary", result["session"]["durationSnapshot"])
         self.assertEqual(
             result["summary"]["subjectivePendingCount"]
@@ -831,11 +843,13 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         self.assertEqual(allowed_response.status_code, 200)
         self.assertEqual(allowed_response.json()["session"]["year"], 2024)
-        self.assertEqual(allowed_response.json()["session"]["durationMinutes"], 166)
+        self.assertEqual(allowed_response.json()["session"]["durationMinutes"], 157)
         self.assertEqual(allowed_response.json()["session"]["roundNo"], 2)
-        self.assertEqual(allowed_response.json()["session"]["durationSnapshot"]["recommendedDurationMinutes"], 166)
+        self.assertEqual(allowed_response.json()["session"]["durationSnapshot"]["recommendedDurationMinutes"], 157)
+        self.assertEqual(allowed_response.json()["session"]["durationSnapshot"]["performanceFactor"], 0.95)
+        self.assertEqual(allowed_response.json()["session"]["durationSnapshot"]["performanceLevel"], "strong")
 
-    def test_low_completion_rate_resets_next_duration_to_standard(self) -> None:
+    def test_low_completion_rate_uses_weak_performance_factor(self) -> None:
         headers = self._register_and_get_auth_headers()
         with self.SessionLocal() as db:
             user_id = db.scalar(select(User.id).where(User.account == "exam_user"))
@@ -848,10 +862,12 @@ class ExamsApiTestCase(unittest.TestCase):
             headers=headers,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["session"]["durationMinutes"], 180)
+        self.assertEqual(response.json()["session"]["durationMinutes"], 174)
         self.assertTrue(response.json()["session"]["durationSnapshot"]["protectionTriggered"])
+        self.assertEqual(response.json()["session"]["durationSnapshot"]["performanceFactor"], 1.05)
+        self.assertEqual(response.json()["session"]["durationSnapshot"]["performanceLevel"], "weak")
 
-    def test_low_final_accuracy_resets_next_duration_to_standard(self) -> None:
+    def test_low_final_accuracy_uses_weak_performance_factor(self) -> None:
         headers = self._register_and_get_auth_headers()
         with self.SessionLocal() as db:
             user_id = db.scalar(select(User.id).where(User.account == "exam_user"))
@@ -864,8 +880,79 @@ class ExamsApiTestCase(unittest.TestCase):
             headers=headers,
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["session"]["durationMinutes"], 180)
+        self.assertEqual(response.json()["session"]["durationMinutes"], 174)
         self.assertTrue(response.json()["session"]["durationSnapshot"]["protectionTriggered"])
+        self.assertEqual(response.json()["session"]["durationSnapshot"]["performanceFactor"], 1.05)
+        self.assertEqual(response.json()["session"]["durationSnapshot"]["performanceLevel"], "weak")
+
+    def test_high_accuracy_but_sub_strong_completion_uses_neutral_factor(self) -> None:
+        headers = self._register_and_get_auth_headers()
+        with self.SessionLocal() as db:
+            user_id = db.scalar(select(User.id).where(User.account == "exam_user"))
+        self.assertIsNotNone(user_id)
+        self._seed_reviewed_finished_session(user_id=int(user_id), year=2025, completion_rate=90.0, final_accuracy=88.0)
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["session"]["durationMinutes"], 166)
+        self.assertFalse(response.json()["session"]["durationSnapshot"]["protectionTriggered"])
+        self.assertEqual(response.json()["session"]["durationSnapshot"]["performanceFactor"], 1.0)
+        self.assertEqual(response.json()["session"]["durationSnapshot"]["performanceLevel"], "neutral")
+
+    def test_recent_metrics_use_latest_three_finished_sessions(self) -> None:
+        headers = self._register_and_get_auth_headers()
+        with self.SessionLocal() as db:
+            user_id = db.scalar(select(User.id).where(User.account == "exam_user"))
+        self.assertIsNotNone(user_id)
+
+        self._seed_reviewed_finished_session(
+            user_id=int(user_id),
+            year=2025,
+            completion_rate=88.0,
+            final_accuracy=78.0,
+            round_no=1,
+            started_at=datetime(2026, 4, 1, 9, 0, tzinfo=UTC),
+            submitted_minutes=90,
+            speed_ratio=0.5,
+        )
+        self._seed_reviewed_finished_session(
+            user_id=int(user_id),
+            year=2025,
+            completion_rate=92.0,
+            final_accuracy=81.0,
+            round_no=2,
+            started_at=datetime(2026, 4, 2, 9, 0, tzinfo=UTC),
+            submitted_minutes=120,
+            speed_ratio=0.67,
+        )
+        self._seed_reviewed_finished_session(
+            user_id=int(user_id),
+            year=2025,
+            completion_rate=95.0,
+            final_accuracy=80.0,
+            round_no=3,
+            started_at=datetime(2026, 4, 3, 9, 0, tzinfo=UTC),
+            submitted_minutes=150,
+            speed_ratio=0.83,
+        )
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        snapshot = response.json()["session"]["durationSnapshot"]
+        self.assertEqual(response.json()["session"]["durationMinutes"], 140)
+        self.assertEqual(snapshot["roundNo"], 4)
+        self.assertEqual(snapshot["recentMetrics"]["averageUsedMinutes"], 120.0)
+        self.assertEqual(snapshot["recentMetrics"]["sampleSize"], 3)
+        self.assertEqual(snapshot["basedOnMetrics"]["usedMinutes"], 150)
+        self.assertEqual(snapshot["performanceFactor"], 1.0)
 
     def test_other_year_can_still_start_when_previous_year_is_pending_review(self) -> None:
         headers = self._register_and_get_auth_headers()
