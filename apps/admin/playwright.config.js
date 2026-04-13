@@ -21,9 +21,26 @@ const adminBaseUrl = await resolvePlaywrightFrontendBaseUrl({
   host,
   usedBaseUrls: [learningBaseUrl]
 })
+const aiMockBaseUrl = await resolvePlaywrightFrontendBaseUrl({
+  envName: 'PLAYWRIGHT_ADMIN_AI_MOCK_BASE_URL',
+  host,
+  usedBaseUrls: [learningBaseUrl, adminBaseUrl]
+})
 process.env.ADMIN_E2E_LEARNING_BASE_URL = learningBaseUrl
 const learningPort = new URL(learningBaseUrl).port
 const adminPort = new URL(adminBaseUrl).port
+const aiMockPort = new URL(aiMockBaseUrl).port
+const aiMockEnv = {
+  SUBJECTIVE_OCR_API_KEY: 'e2e-dummy-key',
+  SUBJECTIVE_OCR_BASE_URL: aiMockBaseUrl,
+  SUBJECTIVE_OCR_MODEL: 'e2e-ai-mock',
+  SUBJECTIVE_GRADING_API_KEY: 'e2e-dummy-key',
+  SUBJECTIVE_GRADING_BASE_URL: aiMockBaseUrl,
+  SUBJECTIVE_GRADING_MODEL: 'e2e-ai-mock',
+  RUBRIC_GENERATION_API_KEY: 'e2e-dummy-key',
+  RUBRIC_GENERATION_BASE_URL: aiMockBaseUrl,
+  RUBRIC_GENERATION_MODEL: 'e2e-ai-mock'
+}
 
 export default defineConfig({
   testDir: './tests',
@@ -51,6 +68,13 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: `node ../../scripts/e2e-ai-mock.mjs --host ${host} --port ${aiMockPort}`,
+      url: `${aiMockBaseUrl}/health`,
+      cwd: __dirname,
+      reuseExistingServer: false,
+      timeout: 120_000
+    },
+    {
       command: buildBackendPythonCommand(['scripts/start_admin_e2e_backend.py', '--host', '127.0.0.1', '--port', String(e2eRuntime.backendPort)], apiDir),
       url: e2eRuntime.healthcheckUrl,
       cwd: apiDir,
@@ -59,6 +83,7 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         ...e2eRuntime.serverEnv,
+        ...aiMockEnv,
         CORS_ORIGINS: `${learningBaseUrl},${adminBaseUrl}`
       }
     },

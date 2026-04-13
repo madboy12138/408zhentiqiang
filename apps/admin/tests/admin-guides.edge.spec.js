@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+const LEARNING_BASE_URL = process.env.ADMIN_E2E_LEARNING_BASE_URL || 'http://127.0.0.1:5173'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'
 const PNG_BUFFER = Buffer.from(
@@ -513,6 +514,36 @@ test.describe('讲解工作台 Edge 测试', () => {
         })
       ])
     )
+  })
+
+  test('管理员发布章节讲解后，学习端考点节点能看到真实回退内容', async ({ page }) => {
+    const stamp = Date.now()
+    const payload = {
+      kind: 'chapter',
+      subject: 'ds',
+      chapterNumber: '1',
+      pointId: '',
+      title: `E2E 跨端章节讲解 ${stamp}`,
+      summary: '学习端点选考点时应回退到这份章节讲解。',
+      contentMarkdown: `## 跨端发布章节正文\n\n这段内容来自讲解工作台真实发布链路 ${stamp}。`
+    }
+
+    await openGuideWorkspace(page)
+    await fillGuideWorkspace(page, payload)
+
+    const publishResponsePromise = page.waitForResponse(
+      (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/guides/publish')
+    )
+    await page.getByRole('button', { name: '发布讲解' }).click()
+    const publishResponse = await publishResponsePromise
+    expect(publishResponse.ok()).toBeTruthy()
+
+    await expect(page.getByText('讲解已保存并发布。')).toBeVisible()
+
+    await page.goto(`${LEARNING_BASE_URL}/practice?subject=ds&chapter=ds-chapter-1&point=DS-1-1&mode=guide`)
+    await expect(page.locator('.guide-panel')).toContainText(payload.title)
+    await expect(page.locator('.guide-panel')).toContainText('已自动回退到章节导读')
+    await expect(page.locator('.guide-panel')).toContainText('这段内容来自讲解工作台真实发布链路')
   })
 
   test('讲解工作台请求返回 401 时会清空会话并退回登录页', async ({ page }) => {

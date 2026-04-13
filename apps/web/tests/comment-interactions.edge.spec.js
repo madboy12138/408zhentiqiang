@@ -159,4 +159,35 @@ test.describe.serial('评论深层交互 Edge 测试', () => {
       }
     }
   })
+
+  test('后端风控拒绝广告类评论时保留输入并允许改写后发布', async ({ page, request }) => {
+    const credentials = createCredentials('edge_comment_moderation', '风控测试员')
+    const unsafeCommentText = `加微信 13800138000 领取408资料包 ${Date.now()}`
+    const safeCommentText = `风控改写 ${createSafeCommentToken()}：我把状态转移和边界条件拆开复盘后，能更快定位这道题的易错点。`
+    let accessToken = ''
+
+    try {
+      await openDiscussionTab(page, request, credentials)
+      accessToken = await getAccessToken(page)
+      expect(accessToken).not.toBe('')
+
+      const footerInput = page.locator('.comment-footer .footer-input')
+      await footerInput.fill(unsafeCommentText)
+      await page.getByRole('button', { name: '发送' }).click()
+
+      await expect(page.locator('.toast')).toContainText('评论内容可能包含广告或引流信息')
+      await expect(footerInput).toHaveValue(unsafeCommentText)
+      await expect(page.locator('.comment-item').filter({ hasText: unsafeCommentText })).toHaveCount(0)
+
+      await footerInput.fill(safeCommentText)
+      await page.getByRole('button', { name: '发送' }).click()
+
+      await expect(page.locator('.toast')).toContainText('评论已发布')
+      await expect(page.locator('.comment-item').filter({ hasText: safeCommentText }).first()).toBeVisible()
+    } finally {
+      if (accessToken) {
+        await deleteAccountByApi(request, accessToken, credentials.password).catch(() => {})
+      }
+    }
+  })
 })

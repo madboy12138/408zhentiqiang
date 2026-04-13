@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { openLoginDialogFromProtectedGate } from './helpers/userSession'
+import {
+  BACKEND_BASE_URL,
+  createCredentials,
+  deleteAccountByApi,
+  getChoiceFixture,
+  openLoginDialogFromProtectedGate,
+  registerAccountByApi,
+  writeAuthSessionToPage
+} from './helpers/userSession'
 
 const SUBJECT_LABELS = ['数据结构', '计算机组成原理', '操作系统', '计算机网络']
 
@@ -49,5 +57,34 @@ test.describe.serial('移动端 Chromium 冒烟', () => {
     const loginDialog = await openLoginDialogFromProtectedGate(page)
     await loginDialog.locator('button.close-btn').click()
     await expect(loginDialog).toHaveCount(0)
+  })
+
+  test('移动端登录后可以进入错题复盘业务流', async ({ page, request }) => {
+    const credentials = createCredentials('mobile_wrong_book_user', '移动复盘员')
+    const { question } = await getChoiceFixture(request)
+    const authPayload = await registerAccountByApi(request, credentials)
+
+    try {
+      const addResponse = await request.fetch(`${BACKEND_BASE_URL}/api/v1/wrong-book/${question.questionUid}?count=1`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${authPayload.accessToken}`
+        }
+      })
+      expect(addResponse.ok()).toBeTruthy()
+
+      await writeAuthSessionToPage(page, authPayload, '/wrong-book')
+      await page.goto('/wrong-book')
+      await expect(page.locator('.wrong-book-page')).toBeVisible()
+
+      const wrongBookItem = page.locator('.wrong-book-item', { hasText: `第 ${question.questionId} 题` }).first()
+      await expect(wrongBookItem).toBeVisible()
+      await wrongBookItem.getByRole('button', { name: '复盘本题' }).click()
+
+      await expect(page.locator('.wrong-book-review-view')).toBeVisible()
+      await expect(page.locator('.wrong-book-review-workspace')).toBeVisible()
+    } finally {
+      await deleteAccountByApi(request, authPayload.accessToken, credentials.password).catch(() => {})
+    }
   })
 })

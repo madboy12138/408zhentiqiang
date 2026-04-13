@@ -21,6 +21,7 @@ function createWrongBookStore() {
     Object.keys(itemsByKey).forEach((key) => {
       delete itemsByKey[key]
     })
+    errorText.value = ''
   }
 
   function clearSaving(key) {
@@ -101,6 +102,7 @@ function createWrongBookStore() {
     const { count = null } = options
     const key = getQuestionKey(input)
     if (!key) return { ok: false, action: 'noop' }
+    errorText.value = ''
 
     // 先做乐观更新，让题板上的收藏反馈立即生效；接口失败时再回滚快照。
     const snapshot = itemsByKey[key] ? { ...itemsByKey[key] } : null
@@ -139,6 +141,7 @@ function createWrongBookStore() {
   async function remove(input, options = {}) {
     const key = getQuestionKey(input)
     if (!key) return { ok: false, action: 'noop' }
+    errorText.value = ''
 
     // 移除同样走乐观更新，先从本地列表里摘掉，失败再恢复原状态。
     const snapshot = itemsByKey[key] ? { ...itemsByKey[key] } : null

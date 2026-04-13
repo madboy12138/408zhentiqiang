@@ -37,6 +37,8 @@ test.describe.serial('Edge 模拟考试', () => {
 
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
+    await expect(page.locator('.global-overview-panel')).toBeVisible()
+    await expect(page.locator('.dashboard-panel')).toContainText('本年数据概览')
 
     const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await expect(targetYearNavItem).toBeVisible()

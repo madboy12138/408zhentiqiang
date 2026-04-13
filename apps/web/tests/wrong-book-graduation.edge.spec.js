@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
-import { registerAccountByApi, writeAuthSessionToPage } from './helpers/userSession'
+import { deleteAccountByApi, registerAccountByApi, writeAuthSessionToPage } from './helpers/userSession'
 
 const SUBJECT_LABEL_MAP = {
   ds: '数据结构',
@@ -201,5 +201,113 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
     await page.goBack()
     await expect(page.locator('.special-layout')).toBeVisible()
     await expect(page).toHaveURL(/\/practice$/)
+  })
+
+  test('普通练题提交失败后保留结果态并可重试同步', async ({ page, request }) => {
+    const credentials = createCredentials()
+    const { year, question } = await getChoiceFixture(request)
+    const optionKeys = Array.isArray(question.options) ? question.options.map((item) => String(item?.key || '').trim()) : []
+    const selectedOption = optionKeys[0] || String(question.answer || '').trim()
+    const authPayload = await registerAccountByApi(request, credentials)
+    let failFirstSubmit = true
+
+    try {
+      await page.route('**/api/v1/answers/submit', async (route) => {
+        if (failFirstSubmit) {
+          failFirstSubmit = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ detail: '提交答案暂时失败，请稍后重试' })
+          })
+          return
+        }
+        await route.continue()
+      })
+
+      await writeAuthSessionToPage(page, authPayload, '/practice')
+      await openQuestion(page, year, question.questionId, question.subject)
+
+      await optionButton(page, selectedOption).click()
+      await page.getByRole('button', { name: '提交答案' }).click()
+
+      await expect(page.locator('.feedback')).toContainText(selectedOption)
+      await expect(page.locator('.submission-sync-tip')).toContainText('提交答案暂时失败，请稍后重试')
+      await expect(page.getByRole('button', { name: '重试' })).toBeVisible()
+
+      await page.getByRole('button', { name: '重试' }).click()
+      await expect(page.locator('.submission-sync-tip')).toContainText('答案已同步')
+
+      const submissions = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/answers/submissions`, {
+        headers: {
+          Authorization: `Bearer ${authPayload.accessToken}`
+        }
+      })
+      const currentItem = Array.isArray(submissions?.items)
+        ? submissions.items.find((item) => item.questionUid === question.questionUid)
+        : null
+      expect(currentItem?.selectedOption).toBe(selectedOption)
+    } finally {
+      await deleteAccountByApi(request, authPayload.accessToken, credentials.password).catch(() => {})
+    }
+  })
+
+  test('错题本加入与移出失败会回滚 UI，后续真实成功会清理错误态', async ({ page, request }) => {
+    const credentials = createCredentials()
+    const { year, question } = await getChoiceFixture(request)
+    const authPayload = await registerAccountByApi(request, credentials)
+    let failFirstAdd = true
+    let failFirstRemove = true
+
+    try {
+      await page.route('**/api/v1/wrong-book/**', async (route) => {
+        const method = route.request().method()
+        if (method === 'POST' && failFirstAdd) {
+          failFirstAdd = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ detail: '加入错题本暂时失败' })
+          })
+          return
+        }
+        if (method === 'DELETE' && failFirstRemove) {
+          failFirstRemove = false
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ detail: '移出错题本暂时失败' })
+          })
+          return
+        }
+        await route.continue()
+      })
+
+      await writeAuthSessionToPage(page, authPayload, '/practice')
+      await openQuestion(page, year, question.questionId, question.subject)
+
+      const wrongBookToggle = page.locator('.collect-star')
+      await expect(wrongBookToggle).toContainText('加入错题本')
+
+      await wrongBookToggle.click()
+      await expect(wrongBookToggle).toContainText('加入错题本')
+      await expect(wrongBookToggle).toHaveClass(/error/)
+      await expect(wrongBookToggle).toHaveAttribute('title', '加入错题本暂时失败')
+
+      await wrongBookToggle.click()
+      await expect(wrongBookToggle).toContainText('移出错题本')
+      await expect(wrongBookToggle).not.toHaveClass(/error/)
+
+      await wrongBookToggle.click()
+      await expect(wrongBookToggle).toContainText('移出错题本')
+      await expect(wrongBookToggle).toHaveClass(/error/)
+      await expect(wrongBookToggle).toHaveAttribute('title', '移出错题本暂时失败')
+
+      await wrongBookToggle.click()
+      await expect(wrongBookToggle).toContainText('加入错题本')
+      await expect(wrongBookToggle).not.toHaveClass(/error/)
+    } finally {
+      await deleteAccountByApi(request, authPayload.accessToken, credentials.password).catch(() => {})
+    }
   })
 })
