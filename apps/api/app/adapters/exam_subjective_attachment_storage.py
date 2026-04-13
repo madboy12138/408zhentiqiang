@@ -1,22 +1,20 @@
 from __future__ import annotations
 
-import re
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
+from app.adapters.image_uploads import (
+    ALLOWED_IMAGE_EXTENSIONS,
+    build_safe_segment,
+    is_valid_image_payload,
+    resolve_image_extension,
+)
 from app.core.config import settings
 
 
 backend_root = Path(__file__).resolve().parents[2]
-ALLOWED_IMAGE_CONTENT_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-}
-ALLOWED_IMAGE_EXTENSIONS = {extension: content_type for content_type, extension in ALLOWED_IMAGE_CONTENT_TYPES.items()}
 
 
 @dataclass(frozen=True)
@@ -36,32 +34,6 @@ def get_exam_subjective_upload_route_prefix() -> str:
     return f"/{settings.upload_root}/{settings.exam_subjective_upload_dir}/"
 
 
-def resolve_image_extension(content_type: str | None, filename: str | None) -> str:
-    normalized_content_type = str(content_type or "").lower()
-    extension = ALLOWED_IMAGE_CONTENT_TYPES.get(normalized_content_type)
-    if extension:
-        return extension
-
-    raw_suffix = Path(str(filename or "")).suffix.lower()
-    if raw_suffix == ".jpeg":
-        raw_suffix = ".jpg"
-    if raw_suffix in ALLOWED_IMAGE_EXTENSIONS:
-        return raw_suffix
-    return ""
-
-
-def is_valid_image_payload(extension: str, content: bytes) -> bool:
-    if extension == ".png":
-        return content.startswith(b"\x89PNG\r\n\x1a\n")
-    if extension in {".jpg", ".jpeg"}:
-        return content.startswith(b"\xff\xd8\xff")
-    if extension == ".gif":
-        return content.startswith((b"GIF87a", b"GIF89a"))
-    if extension == ".webp":
-        return content.startswith(b"RIFF") and content[8:12] == b"WEBP"
-    return False
-
-
 def ensure_exam_subjective_upload_dir() -> None:
     get_exam_subjective_upload_root().mkdir(parents=True, exist_ok=True)
 
@@ -72,8 +44,7 @@ def build_uploaded_attachment_url(base_url: str, filename: str) -> str:
 
 def build_safe_attachment_basename(question_uid: str, filename: str | None) -> str:
     stem = Path(str(filename or "")).stem or question_uid
-    normalized = re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip("-._")
-    return (normalized or "subjective-answer")[:64]
+    return build_safe_segment(stem, fallback="subjective-answer")
 
 
 def store_exam_subjective_attachment_bytes(

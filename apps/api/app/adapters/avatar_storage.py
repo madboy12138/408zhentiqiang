@@ -3,6 +3,12 @@ from pathlib import Path
 import secrets
 from urllib.parse import urlparse
 
+from app.adapters.image_uploads import (
+    ALLOWED_IMAGE_CONTENT_TYPES,
+    ALLOWED_IMAGE_EXTENSIONS,
+    is_valid_image_payload,
+    resolve_image_extension,
+)
 from app.core.config import settings
 
 
@@ -10,13 +16,8 @@ backend_root = Path(__file__).resolve().parents[2]
 upload_root = (backend_root / settings.upload_root).resolve()
 avatar_upload_root = (upload_root / settings.avatar_upload_dir).resolve()
 avatar_upload_route_prefix = f"/{settings.upload_root}/{settings.avatar_upload_dir}/"
-ALLOWED_AVATAR_CONTENT_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-}
-ALLOWED_AVATAR_EXTENSIONS = {extension: content_type for content_type, extension in ALLOWED_AVATAR_CONTENT_TYPES.items()}
+ALLOWED_AVATAR_CONTENT_TYPES = ALLOWED_IMAGE_CONTENT_TYPES
+ALLOWED_AVATAR_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS
 
 
 @dataclass(frozen=True)
@@ -26,29 +27,7 @@ class SavedAvatarFile:
 
 
 def resolve_avatar_extension(content_type: str | None, filename: str | None) -> str:
-    normalized_content_type = str(content_type or "").lower()
-    extension = ALLOWED_AVATAR_CONTENT_TYPES.get(normalized_content_type)
-    if extension:
-        return extension
-
-    raw_suffix = Path(str(filename or "")).suffix.lower()
-    if raw_suffix == ".jpeg":
-        raw_suffix = ".jpg"
-    if raw_suffix in ALLOWED_AVATAR_EXTENSIONS:
-        return raw_suffix
-    return ""
-
-
-def is_valid_image_payload(extension: str, content: bytes) -> bool:
-    if extension == ".png":
-        return content.startswith(b"\x89PNG\r\n\x1a\n")
-    if extension in {".jpg", ".jpeg"}:
-        return content.startswith(b"\xff\xd8\xff")
-    if extension == ".gif":
-        return content.startswith((b"GIF87a", b"GIF89a"))
-    if extension == ".webp":
-        return content.startswith(b"RIFF") and content[8:12] == b"WEBP"
-    return False
+    return resolve_image_extension(content_type, filename)
 
 
 def ensure_avatar_upload_dir() -> None:

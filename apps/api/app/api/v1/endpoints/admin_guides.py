@@ -1,11 +1,16 @@
-import re
 import secrets
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
+from app.adapters.image_uploads import (
+    ALLOWED_IMAGE_EXTENSIONS,
+    build_safe_segment,
+    is_valid_image_payload,
+    resolve_image_extension,
+)
 from app.api.error_mapping import to_http_exception
 from app.api.deps import get_current_admin_user
 from app.core.config import settings
@@ -20,16 +25,12 @@ from app.services.service_errors import NotFoundError
 
 router = APIRouter(dependencies=[Depends(get_current_admin_user)])
 guide_asset_root = Path(settings.guide_asset_root).resolve()
-ALLOWED_GUIDE_IMAGE_CONTENT_TYPES = {
-    "image/png": ".png",
-    "image/jpeg": ".jpg",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-}
-ALLOWED_GUIDE_IMAGE_EXTENSIONS = {extension: content_type for content_type, extension in ALLOWED_GUIDE_IMAGE_CONTENT_TYPES.items()}
+ALLOWED_GUIDE_IMAGE_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS
 
 
 class GuideDraftInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     kind: str
     subject: str
     chapterNumber: str = Field(default="")
@@ -38,37 +39,6 @@ class GuideDraftInput(BaseModel):
     summary: str = Field(default="")
     contentMarkdown: str = Field(default="")
     overwrite: bool = True
-
-
-def resolve_image_extension(file: UploadFile) -> str:
-    content_type = str(file.content_type or "").lower()
-    extension = ALLOWED_GUIDE_IMAGE_CONTENT_TYPES.get(content_type)
-    if extension:
-        return extension
-
-    raw_suffix = Path(str(file.filename or "")).suffix.lower()
-    if raw_suffix == ".jpeg":
-        raw_suffix = ".jpg"
-    if raw_suffix in ALLOWED_GUIDE_IMAGE_EXTENSIONS:
-        return raw_suffix
-    return ""
-
-
-def is_valid_image_payload(extension: str, content: bytes) -> bool:
-    if extension == ".png":
-        return content.startswith(b"\x89PNG\r\n\x1a\n")
-    if extension in {".jpg", ".jpeg"}:
-        return content.startswith(b"\xff\xd8\xff")
-    if extension == ".gif":
-        return content.startswith((b"GIF87a", b"GIF89a"))
-    if extension == ".webp":
-        return content.startswith(b"RIFF") and content[8:12] == b"WEBP"
-    return False
-
-
-def build_safe_segment(value: str, *, fallback: str) -> str:
-    normalized = re.sub(r"[^A-Za-z0-9._-]+", "-", str(value or "")).strip("-._")
-    return (normalized or fallback)[:64]
 
 
 def build_guide_asset_dir(subject: str, kind: str, target: str) -> Path:
@@ -154,7 +124,7 @@ async def upload_guide_image(
     target: str = Form(...),
     file: UploadFile = File(...),
 ) -> dict:
-    extension = resolve_image_extension(file)
+    extension = resolve_image_extension(file.content_type, file.filename)
     if not extension:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="仅支持 PNG、JPG、WebP、GIF 图片")
 
