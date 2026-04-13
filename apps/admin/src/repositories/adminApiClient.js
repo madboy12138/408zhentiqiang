@@ -1,8 +1,10 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
+import { createApiBaseUrlResolver } from '@408zhentiqiang/frontend-shared/api-base-url'
+
+export const resolveAdminApiBaseUrl = createApiBaseUrlResolver({ env: import.meta.env })
 
 function buildRequestUrl(path, query) {
   const search = query ? new URLSearchParams(query).toString() : ''
-  return `${API_BASE_URL}${path}${search ? `?${search}` : ''}`
+  return `${resolveAdminApiBaseUrl()}${path}${search ? `?${search}` : ''}`
 }
 
 function buildHeaders({ headers = {}, accessToken = '', json = false } = {}) {

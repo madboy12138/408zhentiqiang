@@ -4,16 +4,20 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
+    "./api-base-url": "./src/apiBaseUrl/index.js",
     "./markdown": "./src/markdown/index.js",
+    "./markdown/runtime": "./src/markdown/runtime.js",
     "./question-bank": "./src/questionBank/index.js",
     "./question-bank/syllabus": "./src/questionBank/syllabus.js",
     "./question-bank/sync": "./src/questionBank/questionBankSync.js",
-    "./session": "./src/session/index.js"
+    "./session": "./src/session/index.js",
+    "./vite": "./src/vite/index.js"
   },
   "peerDependencies": {
     "dompurify": "^3.3.1",
     "katex": "^0.16.33",
     "markdown-it": "^14.1.1",
-    "markdown-it-texmath": "^1.0.0"
+    "markdown-it-texmath": "^1.0.0",
+    "vue": "^3.5.25"
   }
 }
