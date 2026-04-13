@@ -1,14 +1,21 @@
 import { getSyllabusTreeBySubject } from '../../data/questionBank/syllabus'
 import { specialPracticeSubjectNameMap } from '../../utils/specialPracticeTreeBuilder'
+import {
+  getSectionLabel,
+  getSectionOptions,
+  getSectionTaxonomyKey,
+  normalizeExamCode
+} from './examConfig'
 
-export const SUBJECT_OPTIONS = Object.entries(specialPracticeSubjectNameMap).map(([value, label]) => ({ value, label }))
-
-export function createDefaultGuideForm() {
+export function createDefaultGuideForm(examCode = '') {
+  const normalizedExamCode = normalizeExamCode(examCode)
+  const defaultSection = String(getSectionOptions(normalizedExamCode)[0]?.value || '')
   return {
+    examCode: normalizedExamCode,
     kind: 'point',
-    subject: 'ds',
-    chapterNumber: '1',
-    pointId: 'DS-1-1',
+    section: defaultSection,
+    chapterNumber: '',
+    pointId: '',
     title: '',
     summary: '',
     contentMarkdown: '',
@@ -17,13 +24,14 @@ export function createDefaultGuideForm() {
 }
 
 export function buildGuideTargetLabel(form) {
+  const sectionLabel = getSectionLabel(form.examCode, form.section) || form.section || '未选择分册'
   if (form.kind === 'subject') {
-    return `${specialPracticeSubjectNameMap[form.subject] || form.subject} / 学科总览`
+    return `${sectionLabel} / 分册总览`
   }
   if (form.kind === 'chapter') {
-    return `${specialPracticeSubjectNameMap[form.subject] || form.subject} / 第 ${form.chapterNumber} 章`
+    return `${sectionLabel} / 第 ${form.chapterNumber || '-'} 章`
   }
-  return `${specialPracticeSubjectNameMap[form.subject] || form.subject} / ${form.pointId}`
+  return `${sectionLabel} / ${form.pointId || '未选择考点'}`
 }
 
 export function formatGuideLoadedFrom(loadedFrom) {
@@ -46,11 +54,21 @@ export function formatGuideSyncStatus(status) {
   return '待确认'
 }
 
-export function getGuideChapterOptions(subject) {
-  return getSyllabusTreeBySubject(specialPracticeSubjectNameMap[subject] || '')?.chapters || []
+function resolveSyllabusSubject(examCode, section) {
+  const taxonomyKey = getSectionTaxonomyKey(examCode, section)
+  return specialPracticeSubjectNameMap[taxonomyKey] || ''
 }
 
-export function getGuidePointOptions(subject, chapterNumber) {
-  const chapter = getGuideChapterOptions(subject).find((item) => item.chapterNumber === chapterNumber)
+export function getGuideSectionOptions(examCode) {
+  return getSectionOptions(examCode)
+}
+
+export function getGuideChapterOptions(examCode, section) {
+  const syllabusSubject = resolveSyllabusSubject(examCode, section)
+  return getSyllabusTreeBySubject(syllabusSubject)?.chapters || []
+}
+
+export function getGuidePointOptions(examCode, section, chapterNumber) {
+  const chapter = getGuideChapterOptions(examCode, section).find((item) => item.chapterNumber === chapterNumber)
   return chapter?.points || []
 }

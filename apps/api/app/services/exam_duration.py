@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from app.core.exam_fields import answer_type_uses_option_selection
 from app.models import ExamSession
 
 STANDARD_DURATION_MINUTES = 180
@@ -34,11 +35,11 @@ def answer_has_attachment(answer: object) -> bool:
     return bool(str(attachment.get("url") or "").strip())
 
 
-def is_answered_exam_item(question_type: str, answer: object | None) -> bool:
+def is_answered_exam_item(answer_type_or_kind: str, answer: object | None) -> bool:
     if answer is None:
         return False
-    normalized_type = str(question_type or "").strip()
-    if normalized_type == "choice":
+    normalized_type = str(answer_type_or_kind or "").strip().lower()
+    if normalized_type == "choice" or answer_type_uses_option_selection(normalized_type):
         return bool(str(getattr(answer, "selected_option", "") or "").strip())
     answer_mode = str(getattr(answer, "subjective_answer_mode", "") or "text").strip() or "text"
     if answer_mode == "image":
@@ -212,15 +213,21 @@ def build_reason_summary(
     )
 
 
-def build_duration_recommendation(*, round_no: int, recent_sessions: list[ExamSession] | None = None) -> dict:
+def build_duration_recommendation(
+    *,
+    round_no: int,
+    recent_sessions: list[ExamSession] | None = None,
+    standard_duration_minutes: int | None = None,
+) -> dict:
     normalized_round = max(int(round_no or 1), 1)
     normalized_sessions = list(recent_sessions or [])
     previous_session = normalized_sessions[0] if normalized_sessions else None
+    resolved_standard_duration = max(int(standard_duration_minutes or STANDARD_DURATION_MINUTES), 1)
     round_factor = resolve_round_factor(normalized_round)
     previous_metrics = build_previous_session_metrics(previous_session)
     performance_config = resolve_performance_factor(previous_metrics)
     performance_factor = float(performance_config["performanceFactor"])
-    recommended_duration_minutes = int(round(STANDARD_DURATION_MINUTES * round_factor * performance_factor))
+    recommended_duration_minutes = int(round(resolved_standard_duration * round_factor * performance_factor))
     round_reason_code = "ROUND_4_PLUS" if normalized_round >= 4 else f"ROUND_{normalized_round}"
     reason_codes = [round_reason_code, *performance_config["reasonCodes"]]
     duration_snapshot = {
@@ -231,7 +238,7 @@ def build_duration_recommendation(*, round_no: int, recent_sessions: list[ExamSe
         ),
         "reasonCodes": reason_codes,
         "roundNo": normalized_round,
-        "standardDurationMinutes": STANDARD_DURATION_MINUTES,
+        "standardDurationMinutes": resolved_standard_duration,
         "recommendedDurationMinutes": recommended_duration_minutes,
         "protectionTriggered": bool(performance_config["protectionTriggered"]),
         "roundFactor": round(round_factor, 2),
@@ -243,7 +250,7 @@ def build_duration_recommendation(*, round_no: int, recent_sessions: list[ExamSe
     }
 
     return {
-        "standardDurationMinutes": STANDARD_DURATION_MINUTES,
+        "standardDurationMinutes": resolved_standard_duration,
         "recommendedDurationMinutes": recommended_duration_minutes,
         "durationSource": DURATION_SOURCE_DYNAMIC_V2,
         "durationVersion": DURATION_VERSION_V2,

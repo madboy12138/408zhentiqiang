@@ -7,7 +7,8 @@ import { useBoardActions } from '../composables/useBoardActions'
 import { useBoardUiState } from '../composables/useBoardUiState'
 import { useQuestionBankLoader } from '../composables/useQuestionBankLoader'
 import { useQuestionBoardSelectors } from '../composables/useQuestionBoardSelectors'
-import { learningSubjectConfig } from '../constants/subjectConfig'
+import { getLearningSectionConfig } from '../constants/subjectConfig'
+import { normalizeExamCode } from '../router/examRouteContext'
 import { normalizePracticeSubject } from '../router/practiceRouteContext'
 import { useQuestionBankStore } from '../stores/useQuestionBankStore'
 import { useAppShellPracticeBridge } from '../stores/app-shell/useAppShellPracticeBridge'
@@ -31,14 +32,18 @@ const {
 
 const questionMode = ref('review')
 const specialDrawerEntries = ref([])
-const selectedSubject = computed(() => normalizePracticeSubject(route.query?.subject))
+const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
+const subjectConfig = computed(() => getLearningSectionConfig(selectedExamCode.value))
+const selectedSubject = computed(() => normalizePracticeSubject(route.query?.section ?? route.query?.subject, selectedExamCode.value))
 
 // 练习工作区通过 bridge 把页面上下文压成统一接口，避免视图直接耦合 store 内部结构。
 const practiceBridge = useAppShellPracticeBridge({
   selectedYear,
+  examCode: selectedExamCode,
   isLoggedIn: auth.isLoggedIn
 })
 const wrongBookBridge = useAppShellWrongBookBridge({
+  examCode: selectedExamCode,
   isLoggedIn: auth.isLoggedIn
 })
 
@@ -62,6 +67,7 @@ const {
 useQuestionBankLoader({
   questionBankStore,
   selectedYear,
+  selectedExamCode,
   selectedSubject,
   ensureSelectedYear: false,
   refreshAffectedYears: questionBankStore.refreshAffectedYears
@@ -124,10 +130,11 @@ const currentSubmissionSyncError = computed(() => {
   return practiceBridge.submissionSyncErrorFor(selectedQuestion.value)
 })
 const specialEmptyText = computed(() => {
-  const state = questionBankStore.requestStateBySubject[selectedSubject.value]
+  const requestKey = `${selectedExamCode.value}::${selectedSubject.value}`
+  const state = questionBankStore.requestStateBySubject[requestKey]
   if (state === 'loading' || questionBankStore.loading.value) return '正在加载当前学科题目...'
   if (state === 'failed') {
-    return questionBankStore.requestErrorBySubject[selectedSubject.value] || '当前学科题目加载失败，请稍后重试。'
+    return questionBankStore.requestErrorBySubject[requestKey] || '当前学科题目加载失败，请稍后重试。'
   }
   return selectorEmptyText.value
 })
@@ -168,7 +175,7 @@ function handleRetrySubmit() {
 <template>
   <section class="practice-workspace">
     <SpecialPracticeView
-      :subject-config="learningSubjectConfig"
+      :subject-config="subjectConfig"
       :questions="allQuestionsWithState"
       :selected-question-uid="selectedQuestionUid"
       :active-question-year="selectedQuestionYear"

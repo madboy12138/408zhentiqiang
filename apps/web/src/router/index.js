@@ -1,6 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import {
+  buildExamSelectionLocation,
+  isExamSelectionRoute,
+  normalizeExamCode
+} from './examRouteContext'
 
 const LearningShellLayout = () => import('../layouts/LearningShellLayout.vue')
+const ExamSelectionView = () => import('../views/ExamSelectionView.vue')
 const PracticeWorkspaceView = () => import('../views/PracticeWorkspaceView.vue')
 const WrongBookWorkspaceView = () => import('../views/WrongBookWorkspaceView.vue')
 const WrongBookReviewView = () => import('../views/WrongBookReviewView.vue')
@@ -19,16 +25,25 @@ const routes = [
         redirect: '/practice'
       },
       {
+        path: 'exam-select',
+        name: 'exam-select',
+        component: ExamSelectionView
+      },
+      {
         path: 'practice',
         name: 'practice',
-        component: PracticeWorkspaceView
+        component: PracticeWorkspaceView,
+        meta: {
+          requiresExam: true
+        }
       },
       {
         path: 'wrong-book',
         name: 'wrong-book',
         component: WrongBookWorkspaceView,
         meta: {
-          requiresAuth: true
+          requiresAuth: true,
+          requiresExam: true
         }
       },
       {
@@ -36,7 +51,8 @@ const routes = [
         name: 'wrong-book-review',
         component: WrongBookReviewView,
         meta: {
-          requiresAuth: true
+          requiresAuth: true,
+          requiresExam: true
         }
       },
       {
@@ -44,7 +60,8 @@ const routes = [
         name: 'mock-exam',
         component: MockExamView,
         meta: {
-          requiresAuth: true
+          requiresAuth: true,
+          requiresExam: true
         }
       },
       {
@@ -52,7 +69,8 @@ const routes = [
         name: 'mock-exam-session',
         component: ExamSessionView,
         meta: {
-          requiresAuth: true
+          requiresAuth: true,
+          requiresExam: true
         },
         props: (route) => ({
           sessionId: Number(route.params.sessionId || 0)
@@ -63,7 +81,8 @@ const routes = [
         name: 'mock-exam-result',
         component: ExamResultView,
         meta: {
-          requiresAuth: true
+          requiresAuth: true,
+          requiresExam: true
         },
         props: (route) => ({
           sessionId: Number(route.params.sessionId || 0)
@@ -74,7 +93,8 @@ const routes = [
         name: 'mock-exam-review',
         component: ExamReviewView,
         meta: {
-          requiresAuth: true
+          requiresAuth: true,
+          requiresExam: true
         },
         props: (route) => ({
           sessionId: Number(route.params.sessionId || 0),
@@ -92,4 +112,11 @@ const routes = [
 export const router = createRouter({
   history: createWebHistory(),
   routes
+})
+
+router.beforeEach((to) => {
+  if (isExamSelectionRoute(to)) return true
+  if (!to.matched.some((record) => record.meta?.requiresExam)) return true
+  if (normalizeExamCode(to.query?.exam)) return true
+  return buildExamSelectionLocation(to)
 })

@@ -5,6 +5,8 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.exam_config import require_exam_definition
+from app.core.exam_fields import answer_type_uses_option_selection
 from app.models import ExamSession, ExamSessionItem, Question, User
 from app.services.exam_duration import (
     DURATION_SOURCE_DYNAMIC_V2,
@@ -29,7 +31,7 @@ def finalize_session(db: Session, session: ExamSession, status: str = "submitted
 
     for item in bundle.items:
         question = bundle.question_map.get(item.question_uid)
-        if not question or question.type != "choice":
+        if not question or not answer_type_uses_option_selection(question.answer_type):
             continue
 
         objective_total_score += item.score
@@ -79,12 +81,15 @@ def expire_session_if_needed(db: Session, session: ExamSession) -> None:
     finalize_session(db, session, status="expired")
 
 
-def expire_user_in_progress_sessions(db: Session, user_id: int) -> list[ExamSession]:
-    sessions = db.scalars(
+def expire_user_in_progress_sessions(db: Session, user_id: int, exam_code: str | None = None) -> list[ExamSession]:
+    query = (
         select(ExamSession)
         .where(ExamSession.user_id == user_id, ExamSession.status == "in_progress")
         .order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
-    ).all()
+    )
+    if exam_code is not None:
+        query = query.where(ExamSession.exam_code == exam_code)
+    sessions = db.scalars(query).all()
     for session in sessions:
         expire_session_if_needed(db, session)
     return sessions
@@ -94,17 +99,23 @@ def create_exam_session(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     mode: str,
     year: int,
 ) -> dict:
     normalized_mode = str(mode or "").strip() or "year_full"
     if normalized_mode not in ALLOWED_EXAM_MODES:
         raise ValidationError("暂不支持的考试模式")
+    exam_definition = require_exam_definition(exam_code)
 
-    expire_user_in_progress_sessions(db, user.id)
+    expire_user_in_progress_sessions(db, user.id, exam_definition.code)
     existing = db.scalar(
         select(ExamSession)
-        .where(ExamSession.user_id == user.id, ExamSession.status == "in_progress")
+        .where(
+            ExamSession.user_id == user.id,
+            ExamSession.exam_code == exam_definition.code,
+            ExamSession.status == "in_progress",
+        )
         .order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
     )
     if existing and existing.status == "in_progress":
@@ -114,6 +125,7 @@ def create_exam_session(
         select(ExamSession)
         .where(
             ExamSession.user_id == user.id,
+            ExamSession.exam_code == exam_definition.code,
             ExamSession.year == year,
             ExamSession.status.in_(FINISHED_SESSION_STATUSES),
         )
@@ -138,7 +150,9 @@ def create_exam_session(
             )
 
     questions = db.scalars(
-        select(Question).where(Question.year == year).order_by(Question.question_id.asc(), Question.id.asc())
+        select(Question)
+        .where(Question.exam_code == exam_definition.code, Question.year == year)
+        .order_by(Question.question_id.asc(), Question.id.asc())
     ).all()
     if not questions:
         raise NotFoundError("该年份暂无可用题目")
@@ -147,6 +161,7 @@ def create_exam_session(
         select(ExamSession)
         .where(
             ExamSession.user_id == user.id,
+            ExamSession.exam_code == exam_definition.code,
             ExamSession.year == year,
             ExamSession.status.in_(FINISHED_SESSION_STATUSES),
         )
@@ -155,16 +170,18 @@ def create_exam_session(
     duration_plan = build_duration_recommendation(
         round_no=len(finished_same_year_sessions) + 1,
         recent_sessions=finished_same_year_sessions,
+        standard_duration_minutes=exam_definition.standard_duration_minutes,
     )
     duration_minutes = duration_plan["recommendedDurationMinutes"]
     started_at = now_utc()
     session = ExamSession(
         user_id=user.id,
+        exam_code=exam_definition.code,
         mode=normalized_mode,
         year=year,
         status="in_progress",
         duration_minutes=duration_minutes,
-        standard_duration_minutes=duration_plan["standardDurationMinutes"],
+        standard_duration_minutes=exam_definition.standard_duration_minutes,
         round_no=duration_plan["roundNo"],
         duration_source=DURATION_SOURCE_DYNAMIC_V2,
         duration_version=DURATION_VERSION_V2,
@@ -185,8 +202,9 @@ def create_exam_session(
                 year=question.year,
                 question_id=question.question_id,
                 order_no=index,
-                subject=question.subject,
-                question_type=question.type,
+                section=question.section,
+                answer_type=question.answer_type,
+                question_type=question.question_type,
                 score=score_question_item(question),
             )
         )

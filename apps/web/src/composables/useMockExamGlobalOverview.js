@@ -1,7 +1,4 @@
 import { computed, unref } from 'vue'
-import { learningSubjectConfig } from '../constants/subjectConfig'
-
-const subjectNameMap = Object.fromEntries(learningSubjectConfig.map((item) => [item.key, item.name]))
 
 function normalizeYears(items) {
   return [...new Set((Array.isArray(items) ? items : []).map((item) => Number(item)).filter((item) => item > 0))]
@@ -57,7 +54,7 @@ export function useMockExamGlobalOverview({
       diagnosis: weakest
         ? {
             label: '全局薄弱诊断',
-            value: weakest.label || subjectNameMap[weakest.subject] || '待建立样本',
+            value: weakest.label || weakest.section || weakest.subject || '待建立样本',
             detail: `综合正确率垫底 (${formatPercent(weakest.correctRate)}%)，建议专项攻克`
           }
         : {

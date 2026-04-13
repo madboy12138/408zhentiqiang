@@ -1,11 +1,21 @@
-const STORAGE_KEY = 'question.subjective-drafts.v1'
+const STORAGE_KEY = 'question.subjective-drafts.v2'
+const UNSCOPED_EXAM_BUCKET = '__default__'
 
 function resolveStorage() {
   if (typeof window === 'undefined') return null
   return window.localStorage
 }
 
-export function readPracticeDrafts() {
+function normalizeDraftMap(rawValue) {
+  if (!rawValue || typeof rawValue !== 'object') return {}
+  return Object.fromEntries(
+    Object.entries(rawValue)
+      .map(([key, value]) => [String(key || '').trim(), String(value || '')])
+      .filter(([key, value]) => key && value.length > 0)
+  )
+}
+
+export function readPracticeDraftBuckets() {
   const storage = resolveStorage()
   if (!storage) return {}
 
@@ -18,23 +28,32 @@ export function readPracticeDrafts() {
 
     return Object.fromEntries(
       Object.entries(parsed)
-        .map(([key, value]) => [String(key || '').trim(), String(value || '')])
-        .filter(([key, value]) => key && value.length > 0)
+        .map(([examCode, draftMap]) => [String(examCode || '').trim(), normalizeDraftMap(draftMap)])
+        .filter(([examCode, draftMap]) => examCode && Object.keys(draftMap).length > 0)
     )
   } catch {
     return {}
   }
 }
 
-export function writePracticeDrafts(draftMap) {
+export function readPracticeDrafts(examCode = '') {
+  const bucketKey = String(examCode || '').trim() || UNSCOPED_EXAM_BUCKET
+  return readPracticeDraftBuckets()[bucketKey] || {}
+}
+
+export function writePracticeDrafts(examCode, draftMap) {
   const storage = resolveStorage()
   if (!storage) return
 
-  const snapshot = Object.fromEntries(
-    Object.entries(draftMap || {})
-      .map(([key, value]) => [String(key || '').trim(), String(value || '')])
-      .filter(([key, value]) => key && value.length > 0)
-  )
+  const normalizedExamCode = String(examCode || '').trim() || UNSCOPED_EXAM_BUCKET
+
+  const snapshot = readPracticeDraftBuckets()
+  const normalizedDraftMap = normalizeDraftMap(draftMap)
+  if (Object.keys(normalizedDraftMap).length) {
+    snapshot[normalizedExamCode] = normalizedDraftMap
+  } else {
+    delete snapshot[normalizedExamCode]
+  }
 
   try {
     if (!Object.keys(snapshot).length) {

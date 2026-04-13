@@ -15,16 +15,17 @@ describe('adminAuthoringRepository', () => {
   it('searches existing questions through the authoring search endpoint', async () => {
     requestAdminJson.mockResolvedValue({ items: [] })
 
-    await searchExistingQuestions({ year: 2025, questionId: 8, subject: 'ds', keyword: '复杂度' }, 'token')
+    await searchExistingQuestions({ examCode: '408', year: 2025, questionId: 8, section: 'ds', keyword: '复杂度' }, 'token')
 
     expect(requestAdminJson).toHaveBeenCalledWith(
       '/api/v1/admin/authoring/search',
       expect.objectContaining({
         accessToken: 'token',
         query: {
+          examCode: '408',
           year: '2025',
           questionId: '8',
-          subject: 'ds',
+          section: 'ds',
           keyword: '复杂度',
           limit: '120'
         }

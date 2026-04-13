@@ -50,6 +50,7 @@ def create_exam_stream_token(
     *,
     user_id: int,
     channel: str,
+    exam_code: str | None = None,
     session_id: int | None = None,
     year: int | None = None,
     expires_minutes: int | None = None,
@@ -59,6 +60,8 @@ def create_exam_stream_token(
         "userId": int(user_id),
         "channel": str(channel or "").strip(),
     }
+    if exam_code:
+        extra_payload["examCode"] = str(exam_code or "").strip()
     if session_id:
         extra_payload["sessionId"] = int(session_id)
     if year:
@@ -137,6 +140,7 @@ def decode_exam_stream_token(token: str) -> dict:
         raise ValueError("无效流式令牌") from exc
 
     channel = str(payload.get("channel") or "").strip()
+    exam_code = str(payload.get("examCode") or "").strip()
     user_id = int(payload.get("userId") or 0)
     session_id = int(payload.get("sessionId") or 0)
     year = int(payload.get("year") or 0)
@@ -144,12 +148,13 @@ def decode_exam_stream_token(token: str) -> dict:
         raise ValueError("无效流式令牌")
     if channel == "session_result" and session_id <= 0:
         raise ValueError("无效流式令牌")
-    if channel == "landing_year" and year <= 0:
+    if channel == "landing_year" and (year <= 0 or not exam_code):
         raise ValueError("无效流式令牌")
     return {
         "subject": str(payload.get("sub") or "").strip(),
         "userId": user_id,
         "channel": channel,
+        "examCode": exam_code or None,
         "sessionId": session_id or None,
         "year": year or None,
     }

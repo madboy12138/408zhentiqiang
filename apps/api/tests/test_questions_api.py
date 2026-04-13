@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.models import Question
+from apps.api.tests.support import ExamAwareClient, build_question
 
 
 class QuestionsApiTestCase(unittest.TestCase):
@@ -48,7 +49,7 @@ class QuestionsApiTestCase(unittest.TestCase):
                 db.close()
 
         self.app.dependency_overrides[get_db] = override_get_db
-        self.client = TestClient(self.app)
+        self.client = ExamAwareClient(TestClient(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -60,7 +61,7 @@ class QuestionsApiTestCase(unittest.TestCase):
         with self.SessionLocal() as db:
             db.add_all(
                 [
-                    Question(
+                    build_question(
                         question_uid="q_questions_ds_2025_1",
                         year=2025,
                         question_id=1,
@@ -79,7 +80,7 @@ class QuestionsApiTestCase(unittest.TestCase):
                         answer="B",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_questions_os_2024_2",
                         year=2024,
                         question_id=2,
@@ -104,16 +105,18 @@ class QuestionsApiTestCase(unittest.TestCase):
 
         list_response = self.client.get(
             f"{settings.api_v1_prefix}/questions",
-            params={"year": 2025, "subject": "ds", "keyword": "链表"},
+            params={"year": 2025, "section": "ds", "keyword": "链表"},
         )
         self.assertEqual(list_response.status_code, 200)
 
         payload = list_response.json()
         self.assert_not_contains_legacy_keys(payload, "question_uid", "question_id", "point_ids", "sub_questions")
-        self.assertEqual(payload["filters"], {"year": 2025, "subject": "ds", "keyword": "链表"})
+        self.assertEqual(payload["filters"], {"examCode": "408", "year": 2025, "section": "ds", "keyword": "链表"})
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["items"][0]["questionUid"], "q_questions_ds_2025_1")
-        self.assertEqual(payload["items"][0]["type"], "choice")
+        self.assertEqual(payload["items"][0]["answerType"], "single_choice")
+        self.assertEqual(payload["items"][0]["questionType"], "choice")
+        self.assertEqual(payload["items"][0]["section"], "ds")
         self.assertNotIn("dbId", payload["items"][0])
 
     def test_get_question_detail_requires_year_and_missing_question_error(self) -> None:
@@ -122,6 +125,7 @@ class QuestionsApiTestCase(unittest.TestCase):
         self.assert_not_contains_legacy_keys(detail_response.json(), "question_uid", "question_id", "point_ids", "sub_questions")
         self.assertEqual(detail_response.json()["title"], "链表选择题")
         self.assertEqual(detail_response.json()["questionUid"], "q_questions_ds_2025_1")
+        self.assertEqual(detail_response.json()["examCode"], "408")
         self.assertNotIn("dbId", detail_response.json())
 
         missing_year_response = self.client.get(f"{settings.api_v1_prefix}/questions/1")

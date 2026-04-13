@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.models import Question, User, UserAnswerSubmission, UserQuestionTag, WrongBookItem
+from apps.api.tests.support import ExamAwareClient, build_question
 
 
 class LearningStatsApiTestCase(unittest.TestCase):
@@ -48,7 +49,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                 db.close()
 
         self.app.dependency_overrides[get_db] = override_get_db
-        self.client = TestClient(self.app)
+        self.client = ExamAwareClient(TestClient(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -60,7 +61,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
         with self.SessionLocal() as db:
             db.add_all(
                 [
-                    Question(
+                    build_question(
                         question_uid="q_stats_ds_choice",
                         year=2025,
                         question_id=1,
@@ -77,7 +78,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                         answer="A",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_stats_os_subjective",
                         year=2025,
                         question_id=2,
@@ -112,6 +113,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                 [
                     UserQuestionTag(
                         user_id=user_id,
+                        exam_code="408",
                         question_uid="q_stats_ds_choice",
                         year=2025,
                         question_id=1,
@@ -119,6 +121,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                     ),
                     UserQuestionTag(
                         user_id=user_id,
+                        exam_code="408",
                         question_uid="q_stats_os_subjective",
                         year=2025,
                         question_id=2,
@@ -126,6 +129,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                     ),
                     WrongBookItem(
                         user_id=user_id,
+                        exam_code="408",
                         question_uid="q_stats_os_subjective",
                         year=2025,
                         question_id=2,
@@ -133,6 +137,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                     ),
                     UserAnswerSubmission(
                         user_id=user_id,
+                        exam_code="408",
                         question_uid="q_stats_ds_choice",
                         year=2025,
                         question_id=1,
@@ -143,6 +148,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                     ),
                     UserAnswerSubmission(
                         user_id=user_id,
+                        exam_code="408",
                         question_uid="q_stats_os_subjective",
                         year=2025,
                         question_id=2,
@@ -181,7 +187,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
             "attempt_error_rate",
             "wrong_collected",
         )
-        self.assertEqual(payload["filters"], {"year": 2025})
+        self.assertEqual(payload["filters"], {"examCode": "408", "year": 2025})
 
         overview = payload["overview"]
         self.assertEqual(overview["totalQuestions"], 2)
@@ -195,13 +201,13 @@ class LearningStatsApiTestCase(unittest.TestCase):
         self.assertEqual(overview["statuses"]["unanswered"], 0)
         self.assertEqual(overview["coverageRate"], 100.0)
 
-        subjects = {item["subject"]: item for item in payload["subjects"]}
-        self.assertEqual(subjects["ds"]["label"], "数据结构")
-        self.assertEqual(subjects["ds"]["totalQuestions"], 1)
-        self.assertEqual(subjects["ds"]["objectiveAccuracy"], 100.0)
-        self.assertEqual(subjects["os"]["label"], "操作系统")
-        self.assertEqual(subjects["os"]["subjectiveSubmittedQuestions"], 1)
-        self.assertEqual(subjects["os"]["wrongCollected"], 1)
+        sections = {item["section"]: item for item in payload["sections"]}
+        self.assertEqual(sections["ds"]["label"], "数据结构")
+        self.assertEqual(sections["ds"]["totalQuestions"], 1)
+        self.assertEqual(sections["ds"]["objectiveAccuracy"], 100.0)
+        self.assertEqual(sections["os"]["label"], "操作系统")
+        self.assertEqual(sections["os"]["subjectiveSubmittedQuestions"], 1)
+        self.assertEqual(sections["os"]["wrongCollected"], 1)
 
 
 if __name__ == "__main__":

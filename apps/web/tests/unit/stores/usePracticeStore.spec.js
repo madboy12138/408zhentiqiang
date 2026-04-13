@@ -56,7 +56,7 @@ describe('usePracticeStore', () => {
 
     store.setSubjectiveDraftFor(targetQuestion, '  先列步骤，再作答  ')
     expect(store.subjectiveDraftFor(targetQuestion)).toBe('  先列步骤，再作答  ')
-    expect(localStorage.getItem('question.subjective-drafts.v1')).toContain('practice-q-2')
+    expect(localStorage.getItem('question.subjective-drafts.v2')).toContain('practice-q-2')
 
     const accepted = store.submitForQuestion(targetQuestion, vi.fn(), {
       isLoggedIn: false
@@ -65,7 +65,7 @@ describe('usePracticeStore', () => {
     expect(accepted).toBe(true)
     expect(store.subjectiveDraftFor(targetQuestion)).toBe('')
     expect(store.subjectiveAnswerFor(targetQuestion)).toBe('先列步骤，再作答')
-    expect(localStorage.getItem('question.subjective-drafts.v1')).toBeNull()
+    expect(localStorage.getItem('question.subjective-drafts.v2')).toBeNull()
   })
 
   it('rejects empty submissions via registry validation', async () => {

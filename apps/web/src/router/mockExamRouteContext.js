@@ -1,3 +1,5 @@
+import { buildExamScopedQuery, normalizeExamCode } from './examRouteContext'
+
 export function normalizeMockExamYear(value) {
   const numeric = Number(Array.isArray(value) ? value[0] : value || 0)
   return Number.isFinite(numeric) && numeric > 0 ? numeric : 0
@@ -9,8 +11,23 @@ export function resolveMockExamContextYear({ sessionYear = 0, routeYear = 0 } = 
   return normalizeMockExamYear(routeYear)
 }
 
-export function buildMockExamYearQuery(year, extraQuery = {}) {
-  const query = { ...extraQuery }
+function resolveMockExamQueryArgs(examCodeOrExtra = '', extraQuery = {}) {
+  if (examCodeOrExtra && typeof examCodeOrExtra === 'object' && !Array.isArray(examCodeOrExtra)) {
+    return {
+      examCode: '',
+      extraQuery: examCodeOrExtra
+    }
+  }
+
+  return {
+    examCode: examCodeOrExtra,
+    extraQuery
+  }
+}
+
+export function buildMockExamYearQuery(year, examCodeOrExtra = '', extraQuery = {}) {
+  const resolved = resolveMockExamQueryArgs(examCodeOrExtra, extraQuery)
+  const query = buildExamScopedQuery(normalizeExamCode(resolved.examCode), resolved.extraQuery)
   const normalizedYear = normalizeMockExamYear(year)
 
   delete query.year
@@ -21,24 +38,25 @@ export function buildMockExamYearQuery(year, extraQuery = {}) {
   return query
 }
 
-export function buildMockExamLandingLocation(year, extraQuery = {}) {
+export function buildMockExamLandingLocation(year, examCodeOrExtra = '', extraQuery = {}) {
+  const resolved = resolveMockExamQueryArgs(examCodeOrExtra, extraQuery)
   return {
     path: '/mock-exam',
-    query: buildMockExamYearQuery(year, extraQuery)
+    query: buildMockExamYearQuery(year, resolved.examCode, resolved.extraQuery)
   }
 }
 
-export function buildMockExamSessionLocation(sessionId, year) {
+export function buildMockExamSessionLocation(sessionId, year, examCode = '') {
   return {
     path: `/mock-exam/session/${Number(sessionId || 0)}`,
-    query: buildMockExamYearQuery(year)
+    query: buildMockExamYearQuery(year, examCode)
   }
 }
 
-export function buildMockExamResultLocation(sessionId, year) {
+export function buildMockExamResultLocation(sessionId, year, examCode = '') {
   return {
     path: `/mock-exam/result/${Number(sessionId || 0)}`,
-    query: buildMockExamYearQuery(year)
+    query: buildMockExamYearQuery(year, examCode)
   }
 }
 
@@ -47,6 +65,7 @@ export function buildMockExamReviewLocation(sessionId, options = {}) {
     scope = 'reviewable',
     from = 'landing',
     year = 0,
+    examCode = '',
     questionUid = ''
   } = options
 
@@ -61,7 +80,7 @@ export function buildMockExamReviewLocation(sessionId, options = {}) {
 
   return {
     path: `/mock-exam/review/${Number(sessionId || 0)}`,
-    query: buildMockExamYearQuery(year, reviewQuery)
+    query: buildMockExamYearQuery(year, examCode, reviewQuery)
   }
 }
 
@@ -83,5 +102,7 @@ export function isSameRouteTarget(route, target) {
 
   const targetYear = normalizeMockExamYear(target?.query?.year)
   const routeYear = normalizeMockExamYear(route?.query?.year)
-  return targetYear === routeYear
+  const targetExam = normalizeExamCode(target?.query?.exam)
+  const routeExam = normalizeExamCode(route?.query?.exam)
+  return targetYear === routeYear && targetExam === routeExam
 }

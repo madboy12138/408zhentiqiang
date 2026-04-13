@@ -111,7 +111,8 @@ describe('useSpecialPracticePage route sync', () => {
 
   it('hydrates full practice selection from the route and follows external route changes', async () => {
     const mounted = await mountSpecialPracticePage({
-      subject: 'cn',
+      exam: '408',
+      section: 'cn',
       chapter: 'cn-chapter-3',
       point: 'CN-3-2',
       mode: 'practice'
@@ -125,7 +126,8 @@ describe('useSpecialPracticePage route sync', () => {
     expect(routerReplaceMock).not.toHaveBeenCalled()
 
     routeState.current.query = {
-      subject: 'ds',
+      exam: '408',
+      section: 'ds',
       chapter: 'ds-chapter-4',
       point: 'DS-4-2',
       mode: 'guide'
@@ -143,7 +145,8 @@ describe('useSpecialPracticePage route sync', () => {
 
   it('canonicalizes invalid chapter and clears the point query', async () => {
     const mounted = await mountSpecialPracticePage({
-      subject: 'cn',
+      exam: '408',
+      section: 'cn',
       chapter: 'missing',
       point: 'CN-3-2',
       mode: 'practice'
@@ -157,7 +160,8 @@ describe('useSpecialPracticePage route sync', () => {
     expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/practice',
       query: {
-        subject: 'cn',
+        exam: '408',
+        section: 'cn',
         mode: 'practice'
       }
     })
@@ -166,7 +170,7 @@ describe('useSpecialPracticePage route sync', () => {
   })
 
   it('writes UI selection changes back through router.replace', async () => {
-    const mounted = await mountSpecialPracticePage()
+    const mounted = await mountSpecialPracticePage({ exam: '408' })
     routerReplaceMock.mockClear()
 
     mounted.exposed.pickSubject('cn')
@@ -179,7 +183,8 @@ describe('useSpecialPracticePage route sync', () => {
     expect(routerReplaceMock).toHaveBeenLastCalledWith({
       path: '/practice',
       query: {
-        subject: 'cn',
+        exam: '408',
+        section: 'cn',
         chapter: 'cn-chapter-3',
         point: 'CN-3-2',
         mode: 'practice'
@@ -190,7 +195,7 @@ describe('useSpecialPracticePage route sync', () => {
   })
 
   it('does not reopen a manually collapsed selected chapter during delayed route sync', async () => {
-    const mounted = await mountSpecialPracticePage()
+    const mounted = await mountSpecialPracticePage({ exam: '408' })
 
     mounted.exposed.handleChapterClick('ds-chapter-4')
     expect(mounted.exposed.expandedChapterMap.value['ds-chapter-4']).toBe(true)
@@ -199,7 +204,8 @@ describe('useSpecialPracticePage route sync', () => {
     expect(mounted.exposed.expandedChapterMap.value['ds-chapter-4']).toBe(false)
 
     routeState.current.query = {
-      subject: 'ds',
+      exam: '408',
+      section: 'ds',
       chapter: 'ds-chapter-4',
       mode: 'guide'
     }

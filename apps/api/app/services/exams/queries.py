@@ -21,27 +21,33 @@ def build_exam_detail_payload(db: Session, session: ExamSession) -> dict:
     }
 
 
-def get_current_exam_session_payload(db: Session, *, user: User, expire_sessions: bool = True) -> dict:
+def get_current_exam_session_payload(db: Session, *, user: User, exam_code: str, expire_sessions: bool = True) -> dict:
     if expire_sessions:
-        expire_user_in_progress_sessions(db, user.id)
+        expire_user_in_progress_sessions(db, user.id, exam_code)
     session = db.scalar(
         select(ExamSession)
-        .where(ExamSession.user_id == user.id, ExamSession.status == "in_progress")
+        .where(
+            ExamSession.user_id == user.id,
+            ExamSession.exam_code == exam_code,
+            ExamSession.status == "in_progress",
+        )
         .order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
     )
     return {"session": serialize_exam_session(session) if session else None}
 
 
-def get_exam_session_detail_payload(db: Session, *, user: User, session_id: int) -> dict:
-    session = resolve_session_or_404(db, session_id, user)
+def get_exam_session_detail_payload(db: Session, *, user: User, exam_code: str, session_id: int) -> dict:
+    session = resolve_session_or_404(db, session_id, user, exam_code)
     return build_exam_detail_payload(db, session)
 
 
-def _list_exam_history_sessions(db: Session, *, user: User, expire_sessions: bool = True) -> list[ExamSession]:
+def _list_exam_history_sessions(db: Session, *, user: User, exam_code: str, expire_sessions: bool = True) -> list[ExamSession]:
     if expire_sessions:
-        expire_user_in_progress_sessions(db, user.id)
+        expire_user_in_progress_sessions(db, user.id, exam_code)
     return db.scalars(
-        select(ExamSession).where(ExamSession.user_id == user.id).order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
+        select(ExamSession)
+        .where(ExamSession.user_id == user.id, ExamSession.exam_code == exam_code)
+        .order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
     ).all()
 
 
@@ -67,18 +73,18 @@ def _serialize_exam_history_sessions(db: Session, sessions: list[ExamSession]) -
     ]
 
 
-def list_exam_history_payload(db: Session, *, user: User, expire_sessions: bool = True) -> dict:
-    sessions = _list_exam_history_sessions(db, user=user, expire_sessions=expire_sessions)
+def list_exam_history_payload(db: Session, *, user: User, exam_code: str, expire_sessions: bool = True) -> dict:
+    sessions = _list_exam_history_sessions(db, user=user, exam_code=exam_code, expire_sessions=expire_sessions)
     return {"items": _serialize_exam_history_sessions(db, sessions)}
 
 
-def get_exam_landing_payload(db: Session, *, user: User) -> dict:
-    expire_user_in_progress_sessions(db, user.id)
-    current_session = get_current_exam_session_payload(db, user=user, expire_sessions=False)["session"]
-    history_sessions = _list_exam_history_sessions(db, user=user, expire_sessions=False)
+def get_exam_landing_payload(db: Session, *, user: User, exam_code: str) -> dict:
+    expire_user_in_progress_sessions(db, user.id, exam_code)
+    current_session = get_current_exam_session_payload(db, user=user, exam_code=exam_code, expire_sessions=False)["session"]
+    history_sessions = _list_exam_history_sessions(db, user=user, exam_code=exam_code, expire_sessions=False)
     return {
         "currentSession": current_session,
         "historyItems": _serialize_exam_history_sessions(db, history_sessions),
-        "examStats": build_exam_stats_payload(db, int(user.id)),
-        "overviewStats": build_overview_stats(db, user=user),
+        "examStats": build_exam_stats_payload(db, int(user.id), exam_code),
+        "overviewStats": build_overview_stats(db, user=user, exam_code=exam_code),
     }

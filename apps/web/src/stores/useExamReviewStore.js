@@ -26,7 +26,7 @@ function createExamReviewStore() {
     return reviewItems.value.find((item) => item.questionUid === selectedQuestionUid.value) || reviewItems.value[0]
   })
 
-  async function load({ sessionId, scope = 'reviewable', onLoad } = {}) {
+  async function load({ sessionId, examCode = '', scope = 'reviewable', onLoad } = {}) {
     const currentSessionId = Number(sessionId || 0)
     if (!currentSessionId) {
       errorText.value = ''
@@ -43,7 +43,7 @@ function createExamReviewStore() {
       // 比如同步错题本或准备页面上下文。
       const sideEffects = typeof onLoad === 'function' ? [Promise.resolve(onLoad())] : []
       const [reviewResult] = await Promise.all([
-        fetchExamSessionReview(currentSessionId, scope),
+        fetchExamSessionReview(currentSessionId, examCode, scope),
         ...sideEffects
       ])
 

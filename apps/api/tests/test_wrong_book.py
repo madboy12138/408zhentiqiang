@@ -15,6 +15,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.models import Question
 from app.services import subjective_grading_service
+from apps.api.tests.support import ExamAwareClient, build_question
 
 
 class WrongBookApiTestCase(unittest.TestCase):
@@ -46,7 +47,7 @@ class WrongBookApiTestCase(unittest.TestCase):
                 db.close()
 
         self.app.dependency_overrides[get_db] = override_get_db
-        self.client = TestClient(self.app)
+        self.client = ExamAwareClient(TestClient(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -68,7 +69,7 @@ class WrongBookApiTestCase(unittest.TestCase):
         with self.SessionLocal() as db:
             db.add_all(
                 [
-                    Question(
+                    build_question(
                         question_uid="q_wrong_book_choice_1",
                         year=2025,
                         question_id=1,
@@ -87,7 +88,7 @@ class WrongBookApiTestCase(unittest.TestCase):
                         answer="A",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_wrong_book_choice_2",
                         year=2025,
                         question_id=2,

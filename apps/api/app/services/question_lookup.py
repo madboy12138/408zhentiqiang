@@ -16,8 +16,13 @@ def find_question_by_identity(
     db: Session,
     *,
     question_uid: str | None = None,
+    exam_code: str | None = None,
 ) -> Question | None:
     normalized_uid = normalize_question_uid(question_uid)
     if not normalized_uid:
         return None
-    return db.scalar(select(Question).where(Question.question_uid == normalized_uid))
+    stmt = select(Question).where(Question.question_uid == normalized_uid)
+    normalized_exam_code = str(exam_code or "").strip()
+    if normalized_exam_code:
+        stmt = stmt.where(Question.exam_code == normalized_exam_code)
+    return db.scalar(stmt)

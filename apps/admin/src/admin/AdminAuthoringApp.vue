@@ -1,13 +1,20 @@
 <script setup>
 import { onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import AuthoringEditorPanel from './components/authoring/AuthoringEditorPanel.vue'
 import AuthoringPreviewPanel from './components/authoring/AuthoringPreviewPanel.vue'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { useAdminAuthoringStore } from '../stores/admin/useAdminAuthoringStore'
 
+const route = useRoute()
+const router = useRouter()
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const {
   MAX_CHOICE_OPTIONS,
+  examOptions,
+  activeExamCode,
+  activeExamName,
+  hasSelectedExam,
   form,
   filters,
   items,
@@ -40,6 +47,9 @@ const {
   filteredPointSuggestions,
   availableAnswerKeys,
   isChoice,
+  sectionOptions,
+  questionTypeOptions,
+  answerTypeOptions,
   identityLocked,
   selectedQuestionUid,
   uploadingImage,
@@ -55,7 +65,8 @@ const {
   handleAnalysisPaste,
   handleOptionPaste,
   questionTypeLabel,
-  subjectLabel,
+  sectionLabel,
+  answerTypeLabel,
   syncStatusTone,
   formatSyncStatus,
   ensureAnswerStillValid,
@@ -73,6 +84,24 @@ const {
 
 function runPreviewAction() {
   return runAction('preview')
+}
+
+function handleExamChange(event) {
+  const nextExamCode = String(event?.target?.value || '').trim()
+  const nextQuery = {
+    ...route.query
+  }
+
+  if (nextExamCode) {
+    nextQuery.exam = nextExamCode
+  } else {
+    delete nextQuery.exam
+  }
+
+  router.replace({
+    path: route.path,
+    query: nextQuery
+  })
 }
 
 onMounted(async () => {
@@ -102,6 +131,13 @@ onMounted(async () => {
           </div>
 
           <div class="search-grid">
+            <label class="full">
+              <span>考试</span>
+              <select :value="activeExamCode || ''" @change="handleExamChange">
+                <option value="">请选择考试</option>
+                <option v-for="option in examOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
             <label>
               <span>年份</span>
               <input v-model="filters.year" type="number" min="2000" max="2100" placeholder="不限年份" />
@@ -111,13 +147,10 @@ onMounted(async () => {
               <input v-model="filters.questionId" type="number" min="1" placeholder="不限题号" />
             </label>
             <label>
-              <span>学科</span>
-              <select v-model="filters.subject">
-                <option value="">全部学科</option>
-                <option value="ds">数据结构</option>
-                <option value="co">组成原理</option>
-                <option value="os">操作系统</option>
-                <option value="cn">计算机网络</option>
+              <span>分册</span>
+              <select v-model="filters.section" :disabled="!hasSelectedExam">
+                <option value="">{{ hasSelectedExam ? '全部分册' : '请先选择考试' }}</option>
+                <option v-for="section in sectionOptions" :key="section.value" :value="section.value">{{ section.label }}</option>
               </select>
             </label>
             <label class="full">
@@ -127,10 +160,10 @@ onMounted(async () => {
           </div>
 
           <div class="row wrap search-actions">
-            <button type="button" class="ghost-btn strong" :disabled="loadingList" @click="loadQuestionResults">
+            <button type="button" class="ghost-btn strong" :disabled="loadingList || !hasSelectedExam" @click="loadQuestionResults">
               {{ loadingList ? '检索中...' : '查询题目' }}
             </button>
-            <span class="muted small">共 {{ items.length }} 条结果</span>
+            <span class="muted small">{{ hasSelectedExam ? `共 ${items.length} 条结果` : '请选择考试后开始检索' }}</span>
           </div>
 
           <div class="result-pane">
@@ -139,13 +172,14 @@ onMounted(async () => {
                 :class="{ active: item.questionUid === selectedQuestionUid }" :disabled="loadingExisting"
                 @click="loadExistingByUid(item.questionUid)">
                 <div class="result-card-head">
-                  <strong class="result-label">{{ item.year }} · 第 {{ item.questionId }} 题</strong>
-                  <span class="type-pill">{{ questionTypeLabel(item.type) }}</span>
+                  <strong class="result-label">{{ item.examCode }} · {{ item.year }} · 第 {{ item.questionId }} 题</strong>
+                  <span class="type-pill">{{ questionTypeLabel(item.examCode, item.questionType) }}</span>
                 </div>
                 <p class="result-title">{{ item.title }}</p>
                 <p class="result-uid">{{ item.questionUid }}</p>
                 <div class="meta-row">
-                  <span>{{ subjectLabel(item.subject) }}</span>
+                  <span>{{ sectionLabel(item.examCode, item.section) }}</span>
+                  <span>{{ answerTypeLabel(item.answerType) }}</span>
                   <span :class="`tone-${syncStatusTone(item.sourceSummary?.syncStatus)}`">
                     {{ formatSyncStatus(item.sourceSummary?.syncStatus) }}
                   </span>
@@ -157,7 +191,9 @@ onMounted(async () => {
                   <span>作答 {{ item.relationSummary?.submissionCount || 0 }}</span>
                 </div>
               </button>
-              <p v-if="!items.length" class="muted small empty-results">还没有检索结果，输入筛选条件后点击“查询题目”。</p>
+              <p v-if="!items.length" class="muted small empty-results">
+                {{ hasSelectedExam ? '还没有检索结果，输入筛选条件后点击“查询题目”。' : '请选择考试后再进行检索。' }}
+              </p>
             </div>
 
             <p v-if="identityLocked" class="inline-note">当前草稿来自已存在题目；如需录入新题，请点击“新建题目”。</p>
@@ -171,7 +207,11 @@ onMounted(async () => {
           :form="form" :options="options" :point-suggestions="pointSuggestions"
           :selected-point-entries="selectedPointEntries" :filtered-point-suggestions="filteredPointSuggestions"
           :point-ids="pointIds" :is-choice="isChoice" :available-answer-keys="availableAnswerKeys"
-          :max-choice-options="MAX_CHOICE_OPTIONS" :identity-locked="identityLocked" :uploading-image="uploadingImage"
+          :section-options="sectionOptions" :question-type-options="questionTypeOptions"
+          :answer-type-options="answerTypeOptions" :max-choice-options="MAX_CHOICE_OPTIONS"
+          :identity-locked="identityLocked" :has-valid-exam="hasSelectedExam" :selected-exam-name="activeExamName"
+          :exam-required-message="'请选择考试'" :answer-type-label="answerTypeLabel"
+          :question-type-label="questionTypeLabel" :section-label="sectionLabel" :uploading-image="uploadingImage"
           :loading-action="loadingAction" :generating-rubric="generatingRubric" :error-text="errorText"
           :success-text="successText" :grading-rubric-warnings="gradingRubricWarnings"
           :grading-rubric-debug="gradingRubricDebug" :grading-rubric-review-warnings="gradingRubricReviewWarnings"
@@ -192,7 +232,8 @@ onMounted(async () => {
           :preview-dirty="previewDirty" :copy-success="copySuccess" :readiness-summary="readinessSummary"
           :copy-markdown="copyMarkdown" :run-preview-action="runPreviewAction"
           :preview-action-label="previewActionLabel" :preview-action-disabled="previewActionDisabled"
-          :subject-label="subjectLabel" :question-type-label="questionTypeLabel" :render-markdown="renderMarkdown" />
+          :section-label="sectionLabel" :answer-type-label="answerTypeLabel"
+          :question-type-label="questionTypeLabel" :render-markdown="renderMarkdown" />
       </aside>
     </main>
   </div>

@@ -1,0 +1,73 @@
+{
+  "exams": [
+    {
+      "code": "408",
+      "name": "计算机学科专业基础",
+      "standardDurationMinutes": 180,
+      "totalScore": 150,
+      "sections": [
+        { "code": "ds", "label": "数据结构", "order": 1, "knowledgeTaxonomyKey": "ds" },
+        { "code": "co", "label": "计算机组成原理", "order": 2, "knowledgeTaxonomyKey": "co" },
+        { "code": "os", "label": "操作系统", "order": 3, "knowledgeTaxonomyKey": "os" },
+        { "code": "cn", "label": "计算机网络", "order": 4, "knowledgeTaxonomyKey": "cn" }
+      ],
+      "questionTypes": [
+        {
+          "code": "choice",
+          "label": "选择题",
+          "allowedAnswerTypes": ["single_choice"],
+          "allowedSections": ["ds", "co", "os", "cn"]
+        },
+        {
+          "code": "comprehensive",
+          "label": "综合题",
+          "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["ds", "co", "os", "cn"]
+        }
+      ],
+      "durationPolicy": {
+        "standardRoundFactor": 1
+      }
+    },
+    {
+      "code": "396",
+      "name": "经济类综合能力",
+      "standardDurationMinutes": 180,
+      "totalScore": 150,
+      "sections": [
+        { "code": "math", "label": "数学基础", "order": 1, "knowledgeTaxonomyKey": "math" },
+        { "code": "logic", "label": "逻辑推理", "order": 2, "knowledgeTaxonomyKey": "logic" },
+        { "code": "writing", "label": "写作", "order": 3, "knowledgeTaxonomyKey": "" }
+      ],
+      "questionTypes": [
+        {
+          "code": "choice",
+          "label": "选择题",
+          "allowedAnswerTypes": ["single_choice", "multiple_choice"],
+          "allowedSections": ["math", "logic"]
+        },
+        {
+          "code": "logic_reasoning",
+          "label": "逻辑推理题",
+          "allowedAnswerTypes": ["single_choice", "multiple_choice"],
+          "allowedSections": ["logic"]
+        },
+        {
+          "code": "calculation",
+          "label": "数学题",
+          "allowedAnswerTypes": ["single_choice", "multiple_choice", "structured_text"],
+          "allowedSections": ["math"]
+        },
+        {
+          "code": "essay",
+          "label": "写作题",
+          "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["writing"]
+        }
+      ],
+      "durationPolicy": {
+        "standardRoundFactor": 1
+      }
+    }
+  ]
+}

@@ -3,8 +3,13 @@ import { resolveKnowledgeGuide } from '../repositories/knowledgeGuideRepository'
 
 let knowledgeGuideStore
 
-function buildGuideCacheKey({ subject = '', chapterId = '', pointId = '' } = {}) {
-  return [String(subject || '').trim(), String(chapterId || '').trim(), String(pointId || '').trim()].join('::')
+function buildGuideCacheKey({ examCode = '', section = '', chapterId = '', pointId = '' } = {}) {
+  return [
+    String(examCode || '').trim(),
+    String(section || '').trim(),
+    String(chapterId || '').trim(),
+    String(pointId || '').trim()
+  ].join('::')
 }
 
 function createKnowledgeGuideStore() {
@@ -16,7 +21,7 @@ function createKnowledgeGuideStore() {
   async function ensureGuide(params, options = {}) {
     const { force = false } = options
     const key = buildGuideCacheKey(params)
-    if (!params?.subject) {
+    if (!params?.examCode || !params?.section) {
       guideByKey[key] = { guide: null, resolvedKind: '', hasExactMatch: false }
       requestStateByKey[key] = 'idle'
       requestErrorByKey[key] = ''

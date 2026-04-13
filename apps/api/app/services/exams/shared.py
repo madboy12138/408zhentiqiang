@@ -6,7 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question, User
-from app.services.question_authoring import parse_grading_rubric
 from app.services.service_errors import NotFoundError
 
 
@@ -63,16 +62,16 @@ def normalize_choice_option_keys(question: Question) -> set[str]:
 
 
 def score_question_item(question: Question) -> int:
-    if question.type == "choice":
-        return 2
-    grading_rubric = parse_grading_rubric(question.grading_rubric or {}, default_status="published")
-    return max(0, int(round(float(grading_rubric.get("totalScore") or 0))))
+    return max(0, int(question.score or 0))
 
 
-def resolve_session_or_404(db: Session, session_id: int, user: User) -> ExamSession:
+def resolve_session_or_404(db: Session, session_id: int, user: User, exam_code: str | None = None) -> ExamSession:
     from .lifecycle import expire_session_if_needed
 
-    session = db.scalar(select(ExamSession).where(ExamSession.id == session_id, ExamSession.user_id == user.id))
+    query = select(ExamSession).where(ExamSession.id == session_id, ExamSession.user_id == user.id)
+    if exam_code is not None:
+        query = query.where(ExamSession.exam_code == exam_code)
+    session = db.scalar(query)
     if not session:
         raise NotFoundError("考试不存在")
     expire_session_if_needed(db, session)

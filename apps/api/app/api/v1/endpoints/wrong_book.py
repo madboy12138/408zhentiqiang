@@ -11,13 +11,18 @@ router = APIRouter()
 
 
 @router.get("")
-def list_wrong_book_endpoint(user=Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    return list_wrong_book(db, user=user)
+def list_wrong_book_endpoint(
+    examCode: str = Query(..., min_length=1),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    return list_wrong_book(db, user=user, exam_code=examCode)
 
 
 @router.post("/{questionUid}")
 def add_wrong_book_endpoint(
     questionUid: str,
+    examCode: str = Query(..., min_length=1),
     count: int = Query(1, ge=1, le=100000),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -26,6 +31,7 @@ def add_wrong_book_endpoint(
         return add_wrong_book(
             db,
             user=user,
+            exam_code=examCode,
             question_uid=questionUid,
             count=count,
         )
@@ -36,6 +42,7 @@ def add_wrong_book_endpoint(
 @router.delete("/{questionUid}")
 def remove_wrong_book_endpoint(
     questionUid: str,
+    examCode: str = Query(..., min_length=1),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -43,6 +50,7 @@ def remove_wrong_book_endpoint(
         return remove_wrong_book(
             db,
             user=user,
+            exam_code=examCode,
             question_uid=questionUid,
         )
     except ServiceError as error:

@@ -135,9 +135,9 @@ describe('useAppChromeState', () => {
     routeState.current = reactive({
       name: 'practice',
       path: '/practice',
-      fullPath: '/practice?subject=cn&chapter=cn-chapter-3&point=CN-3-2&mode=practice',
+      fullPath: '/practice?section=cn&chapter=cn-chapter-3&point=CN-3-2&mode=practice',
       query: {
-        subject: 'cn',
+        section: 'cn',
         chapter: 'cn-chapter-3',
         point: 'CN-3-2',
         mode: 'practice'
@@ -160,7 +160,7 @@ describe('useAppChromeState', () => {
     expect(routerPushMock).toHaveBeenLastCalledWith({
       path: '/practice',
       query: {
-        subject: 'cn',
+        section: 'cn',
         chapter: 'cn-chapter-3',
         point: 'CN-3-2',
         mode: 'practice'
@@ -178,7 +178,7 @@ describe('useAppChromeState', () => {
     expect(routerPushMock).toHaveBeenLastCalledWith({
       path: '/practice',
       query: {
-        subject: 'cn',
+        section: 'cn',
         chapter: 'cn-chapter-3',
         point: 'CN-3-2',
         mode: 'practice'

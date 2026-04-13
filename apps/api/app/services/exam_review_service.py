@@ -10,9 +10,10 @@ from collections import defaultdict
 
 from sqlalchemy.orm import Session
 
+from app.core.exam_fields import answer_type_uses_option_selection
 from app.models import ExamSession, User
 from app.services.exam_serializers import (
-    SUBJECT_LABELS,
+    get_section_label,
     normalize_subjective_answer_attachment,
     normalize_subjective_ocr_warnings,
     now_utc,
@@ -53,7 +54,7 @@ def get_reviewable_exam_items(
         answer = bundle.answer_map.get(item.question_uid)
         include_item = True
 
-        if question.type == "choice":
+        if answer_type_uses_option_selection(question.answer_type):
             # 客观题在 reviewable / wrong_only 下都只看“做错或未答”的题；
             # all 才会把整张卷子完整放出来。
             is_correct = bool(answer and answer.is_correct)
@@ -73,7 +74,7 @@ def session_needs_subjective_grading(db: Session, session: ExamSession) -> bool:
     bundle = load_session_bundle(db, session)
     for item in bundle.items:
         question = bundle.question_map.get(item.question_uid)
-        if not question or question.type != "subjective":
+        if not question or answer_type_uses_option_selection(question.answer_type):
             continue
         answer = bundle.answer_map.get(item.question_uid)
         status = str(answer.subjective_grading_status if answer else "not_applicable").strip() or "not_applicable"
@@ -84,8 +85,8 @@ def session_needs_subjective_grading(db: Session, session: ExamSession) -> bool:
 
 def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
     bundle = load_session_bundle(db, session)
-    subject_summary: dict[str, dict] = defaultdict(
-        lambda: {"subject": "", "label": "", "correct": 0, "submitted": 0, "total": 0}
+    section_summary: dict[str, dict] = defaultdict(
+        lambda: {"section": "", "label": "", "correct": 0, "submitted": 0, "total": 0}
     )
     objective_items: list[dict] = []
     wrong_items: list[dict] = []
@@ -105,12 +106,12 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
             continue
 
         answer = bundle.answer_map.get(item.question_uid)
-        bucket = subject_summary[question.subject]
-        bucket["subject"] = question.subject
-        bucket["label"] = SUBJECT_LABELS.get(question.subject, question.subject.upper())
+        bucket = section_summary[question.section]
+        bucket["section"] = question.section
+        bucket["label"] = get_section_label(question.exam_code, question.section)
         bucket["total"] += 1
 
-        if question.type == "choice":
+        if answer_type_uses_option_selection(question.answer_type):
             # 结果页里客观题既要生成逐题列表，也要同步累加分科统计和错题列表。
             objective_count += 1
             if answer and answer.selected_option:
@@ -120,10 +121,14 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
             objective_items.append(
                 {
                     "questionUid": item.question_uid,
+                    "examCode": question.exam_code,
                     "year": item.year,
                     "questionId": item.question_id,
-                    "subject": question.subject,
-                    "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+                    "section": question.section,
+                    "sectionLabel": get_section_label(question.exam_code, question.section),
+                    "answerType": question.answer_type,
+                    "questionType": question.question_type,
+                    "score": item.score,
                     "title": question.title,
                     "selectedOption": answer.selected_option if answer else "",
                     "correctAnswer": question.answer,
@@ -138,9 +143,14 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
                 wrong_items.append(
                     {
                         "questionUid": item.question_uid,
+                        "examCode": question.exam_code,
                         "year": item.year,
                         "questionId": item.question_id,
-                        "subject": question.subject,
+                        "section": question.section,
+                        "sectionLabel": get_section_label(question.exam_code, question.section),
+                        "answerType": question.answer_type,
+                        "questionType": question.question_type,
+                        "score": item.score,
                         "title": question.title,
                         "selectedOption": answer.selected_option if answer else "",
                         "correctAnswer": question.answer,
@@ -167,11 +177,14 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
         subjective_items.append(
             {
                 "questionUid": item.question_uid,
+                "examCode": question.exam_code,
                 "year": item.year,
                 "questionId": item.question_id,
-                "subject": question.subject,
-                "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+                "section": question.section,
+                "sectionLabel": get_section_label(question.exam_code, question.section),
                 "title": question.title,
+                "answerType": question.answer_type,
+                "questionType": question.question_type,
                 "subjectiveAnswer": answer.subjective_answer if answer else "",
                 "subjectiveAnswerMode": answer.subjective_answer_mode if answer else "text",
                 "subjectiveAnswerAttachment": normalize_subjective_answer_attachment(
@@ -226,7 +239,7 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
             final_score_ready=final_score_ready,
         ),
         "summary": summary,
-        "subjects": list(subject_summary.values()),
+        "sections": list(section_summary.values()),
         "objectiveItems": objective_items,
         "wrongItems": wrong_items,
         "subjectiveItems": subjective_items,

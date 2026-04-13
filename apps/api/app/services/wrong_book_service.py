@@ -15,10 +15,10 @@ from app.services.service_errors import NotFoundError
 from app.services.wrong_book_serializers import serialize_wrong_book_item, serialize_wrong_book_result
 
 
-def list_wrong_book(db: Session, *, user: User) -> dict:
+def list_wrong_book(db: Session, *, user: User, exam_code: str) -> dict:
     items = db.scalars(
         select(WrongBookItem)
-        .where(WrongBookItem.user_id == user.id)
+        .where(WrongBookItem.user_id == user.id, WrongBookItem.exam_code == exam_code)
         .order_by(WrongBookItem.last_triggered_at.desc())
     ).all()
     return {"items": [serialize_wrong_book_item(item) for item in items]}
@@ -28,10 +28,11 @@ def add_wrong_book(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     question_uid: str,
     count: int,
 ) -> dict:
-    question = find_question_by_identity(db, question_uid=question_uid)
+    question = find_question_by_identity(db, question_uid=question_uid, exam_code=exam_code)
     if not question:
         raise NotFoundError("题目不存在")
 
@@ -56,6 +57,7 @@ def add_wrong_book(
         db.add(
             WrongBookItem(
                 user_id=user.id,
+                exam_code=question.exam_code,
                 question_uid=question.question_uid,
                 year=question.year,
                 question_id=question.question_id,
@@ -66,6 +68,7 @@ def add_wrong_book(
 
     db.commit()
     return serialize_wrong_book_result(
+        exam_code=question.exam_code,
         question_uid=question.question_uid,
         question_id=question.question_id,
         year=question.year,
@@ -76,9 +79,10 @@ def remove_wrong_book(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     question_uid: str,
 ) -> dict:
-    question = find_question_by_identity(db, question_uid=question_uid)
+    question = find_question_by_identity(db, question_uid=question_uid, exam_code=exam_code)
     if not question:
         raise NotFoundError("题目不存在")
 
@@ -91,6 +95,7 @@ def remove_wrong_book(
 
     db.commit()
     return serialize_wrong_book_result(
+        exam_code=question.exam_code,
         question_uid=question.question_uid,
         question_id=question.question_id,
         year=question.year,

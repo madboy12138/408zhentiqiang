@@ -1,9 +1,11 @@
 import { requestJson } from '../services/apiClient'
 
-export async function fetchComments({ questionUid = '' } = {}) {
-  const query = new URLSearchParams({
-    questionUid: String(questionUid || '').trim()
-  })
+export async function fetchComments({ examCode = '', questionUid = '' } = {}) {
+  const query = new URLSearchParams()
+  if (examCode) {
+    query.set('examCode', String(examCode || '').trim())
+  }
+  query.set('questionUid', String(questionUid || '').trim())
 
   const payload = await requestJson('/api/v1/comments', {
     query,
@@ -13,15 +15,17 @@ export async function fetchComments({ questionUid = '' } = {}) {
   return Array.isArray(payload?.items) ? payload.items : []
 }
 
-export async function createComment({ questionUid = '', content, parentId = null }) {
+export async function createComment({ examCode = '', questionUid = '', content, parentId = null }) {
+  const data = {
+    ...(examCode ? { examCode: String(examCode || '').trim() } : {}),
+    questionUid,
+    content,
+    parentId
+  }
   return await requestJson('/api/v1/comments', {
     method: 'POST',
     auth: true,
-    data: {
-      questionUid,
-      content,
-      parentId
-    }
+    data
   })
 }
 

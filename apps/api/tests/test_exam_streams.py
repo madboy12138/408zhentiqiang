@@ -19,6 +19,7 @@ from app.models import ExamSession
 from app.models import Question
 from app.services import subjective_grading_service
 from app.services.exam_streams import publish_exam_session_event, stream_exam_events
+from apps.api.tests.support import ExamAwareClient, build_question
 
 
 class ExamStreamsApiTestCase(unittest.TestCase):
@@ -50,7 +51,7 @@ class ExamStreamsApiTestCase(unittest.TestCase):
                 db.close()
 
         self.app.dependency_overrides[get_db] = override_get_db
-        self.client = TestClient(self.app)
+        self.client = ExamAwareClient(TestClient(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -72,7 +73,7 @@ class ExamStreamsApiTestCase(unittest.TestCase):
         with self.SessionLocal() as db:
             db.add_all(
                 [
-                    Question(
+                    build_question(
                         question_uid="q_stream_choice_1",
                         year=2025,
                         question_id=1,
@@ -91,7 +92,7 @@ class ExamStreamsApiTestCase(unittest.TestCase):
                         answer="A",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_stream_subjective_41",
                         year=2025,
                         question_id=41,
@@ -167,12 +168,13 @@ class ExamStreamsApiTestCase(unittest.TestCase):
         token = token_response.json()["token"]
         decoded_payload = decode_exam_stream_token(token)
         self.assertEqual(decoded_payload["channel"], "session_result")
+        self.assertEqual(decoded_payload["examCode"], "408")
         self.assertEqual(decoded_payload["sessionId"], session_id)
 
         with self.SessionLocal() as db:
             session = db.get(ExamSession, session_id)
             self.assertIsNotNone(session)
-            stream = stream_exam_events(channel="session_result", user_id=int(session.user_id), session_id=session_id)
+            stream = stream_exam_events(channel="session_result", user_id=int(session.user_id), session_id=session_id, exam_code="408")
             first_chunk = next(stream)
             self.assertIn("event: ping", first_chunk)
             publish_exam_session_event(db, session_id, event="session_updated")

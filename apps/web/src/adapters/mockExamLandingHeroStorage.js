@@ -5,11 +5,12 @@ function resolveStorage() {
   return window.sessionStorage
 }
 
-function buildSnapshotKey(account, year) {
+function buildSnapshotKey(account, examCode, year) {
   const normalizedAccount = String(account || '').trim()
+  const normalizedExamCode = String(examCode || '').trim()
   const normalizedYear = Number(year || 0)
-  if (!normalizedAccount || !normalizedYear) return ''
-  return `${normalizedAccount}:${normalizedYear}`
+  if (!normalizedAccount || !normalizedExamCode || !normalizedYear) return ''
+  return `${normalizedAccount}:${normalizedExamCode}:${normalizedYear}`
 }
 
 function readSnapshotMap() {
@@ -56,16 +57,16 @@ function normalizeSnapshot(snapshot) {
   }
 }
 
-export function readMockExamLandingHeroSnapshot(account, year) {
-  const snapshotKey = buildSnapshotKey(account, year)
+export function readMockExamLandingHeroSnapshot(account, examCode, year) {
+  const snapshotKey = buildSnapshotKey(account, examCode, year)
   if (!snapshotKey) return null
 
   const snapshot = readSnapshotMap()[snapshotKey]
   return normalizeSnapshot(snapshot)
 }
 
-export function writeMockExamLandingHeroSnapshot(account, year, snapshot) {
-  const snapshotKey = buildSnapshotKey(account, year)
+export function writeMockExamLandingHeroSnapshot(account, examCode, year, snapshot) {
+  const snapshotKey = buildSnapshotKey(account, examCode, year)
   if (!snapshotKey) return
 
   const normalized = normalizeSnapshot({
@@ -84,8 +85,8 @@ export function writeMockExamLandingHeroSnapshot(account, year, snapshot) {
   writeSnapshotMap(snapshotMap)
 }
 
-export function clearMockExamLandingHeroSnapshot(account, year) {
-  const snapshotKey = buildSnapshotKey(account, year)
+export function clearMockExamLandingHeroSnapshot(account, examCode, year) {
+  const snapshotKey = buildSnapshotKey(account, examCode, year)
   if (!snapshotKey) return
 
   const snapshotMap = readSnapshotMap()

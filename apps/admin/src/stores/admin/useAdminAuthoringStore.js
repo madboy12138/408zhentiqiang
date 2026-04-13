@@ -1,5 +1,6 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { emitQuestionBankUpdate } from '../../utils/questionBankSync'
+import { router } from '../../router'
 import {
   MAX_CHOICE_OPTIONS,
   createDefaultDraftForm,
@@ -8,6 +9,11 @@ import {
   useAdminQuestionDraftForm
 } from '../../admin/composables/useAdminQuestionDraftForm'
 import { useAdminQuestionDraftMedia } from '../../admin/composables/useAdminQuestionDraftMedia'
+import {
+  ADMIN_EXAM_OPTIONS,
+  getExamName,
+  normalizeExamCode
+} from '../../admin/utils/examConfig'
 import {
   generateGradingRubricDraft,
   getExistingQuestionDraft,
@@ -42,6 +48,9 @@ export function useAdminAuthoringStore() {
   if (adminAuthoringStore) return adminAuthoringStore
 
   const auth = useAdminAuthStore()
+  const activeExamCode = computed(() => normalizeExamCode(router.currentRoute.value.query?.exam))
+  const hasSelectedExam = computed(() => Boolean(activeExamCode.value))
+  const activeExamName = computed(() => getExamName(activeExamCode.value))
   const {
     form,
     options,
@@ -55,19 +64,23 @@ export function useAdminAuthoringStore() {
     choiceOptions,
     availableAnswerKeys,
     isChoice,
+    sectionOptions,
+    questionTypeOptions,
+    answerTypeOptions,
     ensureAnswerStillValid,
     replaceOptions,
     buildPayload,
     applyQuestionToForm,
     setSubQuestionsFromItems,
     questionTypeLabel,
-    subjectLabel
-  } = useAdminQuestionDraftForm({ includeOverwrite: true })
+    sectionLabel,
+    getAnswerTypeLabel
+  } = useAdminQuestionDraftForm({ includeOverwrite: true, examCodeRef: activeExamCode })
 
   const filters = ref({
     year: '',
     questionId: '',
-    subject: '',
+    section: '',
     keyword: ''
   })
   const items = ref([])
@@ -95,8 +108,25 @@ export function useAdminAuthoringStore() {
   const readinessChecklist = computed(() => [
     {
       label: '基本信息',
-      ok: Number(form.year) > 0 && Number(form.questionId) > 0 && Boolean(form.title.trim()),
-      detail: `${form.year || '-'} / ${form.questionId || '-'} / ${form.title.trim() ? '已填写标题' : '待填写标题'}`
+      ok:
+        hasSelectedExam.value &&
+        Number(form.year) > 0 &&
+        Number(form.questionId) > 0 &&
+        Boolean(form.section) &&
+        Boolean(form.questionType) &&
+        Boolean(form.answerType) &&
+        Boolean(form.title.trim()),
+      detail: hasSelectedExam.value
+        ? `${form.year || '-'} / ${form.questionId || '-'} / ${form.title.trim() ? '已填写标题' : '待填写标题'}`
+        : '请选择考试'
+    },
+    {
+      label: '题型与分值',
+      ok: Boolean(form.answerType) && Boolean(form.questionType) && Boolean(form.section) && Number(form.score) > 0,
+      detail:
+        Number(form.score) > 0
+          ? `${questionTypeLabel(form.examCode, form.questionType)} / ${getAnswerTypeLabel(form.answerType)} / ${form.score} 分`
+          : '请明确填写分值'
     },
     {
       label: '知识点',
@@ -170,11 +200,19 @@ export function useAdminAuthoringStore() {
       isComplete: false
     }
   })
-  const canPublish = computed(() => readinessSummary.value.isComplete)
+  const canPublish = computed(() => hasSelectedExam.value && readinessSummary.value.isComplete)
   const publishStatusText = computed(() => (
-    readinessSummary.value.isComplete ? '已满足发布前检查，可直接发布。' : readinessSummary.value.summaryText
+    !hasSelectedExam.value
+      ? '请选择考试'
+      : readinessSummary.value.isComplete
+        ? '已满足发布前检查，可直接发布。'
+        : readinessSummary.value.summaryText
   ))
-  const publishDisabledReason = computed(() => (canPublish.value ? '' : readinessSummary.value.summaryText))
+  const publishDisabledReason = computed(() => {
+    if (canPublish.value) return ''
+    if (!hasSelectedExam.value) return '请选择考试'
+    return readinessSummary.value.summaryText
+  })
   const previewActionLabel = computed(() => {
     const hasPendingPreview = Boolean(preview.value) && previewDirty.value
     if (loadingAction.value === 'preview') {
@@ -182,9 +220,9 @@ export function useAdminAuthoringStore() {
     }
     return hasPendingPreview ? '刷新预览' : '生成预览'
   })
-  const previewActionDisabled = computed(() => loadingAction.value !== '')
+  const previewActionDisabled = computed(() => loadingAction.value !== '' || !hasSelectedExam.value)
   const heroMetrics = computed(() => [
-    { label: '流程', value: '检索 -> 录入 -> 预览 -> 保存 -> 发布' },
+    { label: '考试', value: hasSelectedExam.value ? `${activeExamCode.value} · ${activeExamName.value}` : '未选择' },
     { label: '题型', value: isChoice.value ? '选择题' : '主观题' },
     { label: '完成度', value: `${readinessSummary.value.completedCount}/${readinessSummary.value.totalCount}` }
   ])
@@ -230,9 +268,10 @@ export function useAdminAuthoringStore() {
     const normalizedTitle = String(question?.title || '').toLowerCase()
     const normalizedStem = String(question?.stem || '').toLowerCase()
     return (
+      (!activeExamCode.value || String(question?.examCode || '') === activeExamCode.value) &&
       (!filters.value.year || Number(question?.year) === Number(filters.value.year)) &&
       (!filters.value.questionId || Number(question?.questionId) === Number(filters.value.questionId)) &&
-      (!filters.value.subject || String(question?.subject || '') === String(filters.value.subject)) &&
+      (!filters.value.section || String(question?.section || '') === String(filters.value.section)) &&
       (!keyword || normalizedTitle.includes(keyword) || normalizedStem.includes(keyword))
     )
   }
@@ -266,8 +305,13 @@ export function useAdminAuthoringStore() {
     lastPreviewSignature.value = currentPayloadSignature.value
   }
 
+  function blockActionWithoutExam() {
+    setMessage('error', '请选择考试')
+    return false
+  }
+
   function resetForm() {
-    Object.assign(form, createDefaultDraftForm({ includeOverwrite: true }))
+    Object.assign(form, createDefaultDraftForm({ includeOverwrite: true, examCode: activeExamCode.value }))
     form.gradingRubric = createEmptyGradingRubric()
     form.gradingRubricDraft = createEmptyGradingRubricDraft()
     replaceOptions(createDefaultOptions(), 4)
@@ -304,6 +348,7 @@ export function useAdminAuthoringStore() {
     uploadImage(file) {
       return uploadQuestionImage(
         {
+          examCode: activeExamCode.value,
           year: Number(form.year),
           questionId: Number(form.questionId),
           file
@@ -319,11 +364,23 @@ export function useAdminAuthoringStore() {
   })
 
   async function loadQuestionResults() {
+    if (!hasSelectedExam.value) {
+      items.value = []
+      blockActionWithoutExam()
+      return
+    }
+
     loadingList.value = true
     clearFeedback()
 
     try {
-      const response = await searchExistingQuestions(filters.value, auth.accessToken.value)
+      const response = await searchExistingQuestions(
+        {
+          examCode: activeExamCode.value,
+          ...filters.value
+        },
+        auth.accessToken.value
+      )
       items.value = Array.isArray(response?.items) ? response.items : []
     } catch (error) {
       if (await handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
@@ -335,6 +392,10 @@ export function useAdminAuthoringStore() {
 
   async function loadExistingByUid(questionUid) {
     if (!questionUid) return
+    if (!hasSelectedExam.value) {
+      blockActionWithoutExam()
+      return
+    }
     clearFeedback()
     loadingExisting.value = true
 
@@ -357,6 +418,11 @@ export function useAdminAuthoringStore() {
   }
 
   async function runAction(action) {
+    if (!hasSelectedExam.value) {
+      blockActionWithoutExam()
+      return
+    }
+
     clearFeedback()
     loadingAction.value = action
 
@@ -414,7 +480,11 @@ export function useAdminAuthoringStore() {
 
   async function generateGradingRubric() {
     clearFeedback()
-    if (form.type !== 'subjective') {
+    if (!hasSelectedExam.value) {
+      blockActionWithoutExam()
+      return
+    }
+    if (isChoice.value) {
       setMessage('error', '只有主观题支持生成评分依据。')
       return
     }
@@ -439,8 +509,23 @@ export function useAdminAuthoringStore() {
     setMessage('success', '评分依据草稿已转为当前正式版，请继续保存或发布题目。')
   }
 
+  watch(
+    () => activeExamCode.value,
+    (examCode, previousExamCode) => {
+      if (examCode === previousExamCode) return
+      filters.value.section = ''
+      items.value = []
+      resetForm()
+    },
+    { immediate: true }
+  )
+
   adminAuthoringStore = {
     MAX_CHOICE_OPTIONS,
+    examOptions: ADMIN_EXAM_OPTIONS,
+    activeExamCode,
+    activeExamName,
+    hasSelectedExam,
     form,
     filters: filters.value,
     items,
@@ -473,10 +558,14 @@ export function useAdminAuthoringStore() {
     filteredPointSuggestions,
     availableAnswerKeys,
     isChoice,
+    sectionOptions,
+    questionTypeOptions,
+    answerTypeOptions,
     identityLocked,
     selectedQuestionUid,
     questionTypeLabel,
-    subjectLabel,
+    sectionLabel,
+    answerTypeLabel: getAnswerTypeLabel,
     syncStatusTone,
     formatSyncStatus,
     ensureAnswerStillValid,

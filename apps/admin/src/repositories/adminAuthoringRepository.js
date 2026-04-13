@@ -3,15 +3,16 @@ import { requestAdminJson } from './adminApiClient'
 const ADMIN_AUTHORING_BASE_PATH = '/api/v1/admin/authoring'
 
 export function searchExistingQuestions(
-  { year = '', questionId = '', subject = '', keyword = '', limit = 120 } = {},
+  { examCode = '', year = '', questionId = '', section = '', keyword = '', limit = 120 } = {},
   accessToken = ''
 ) {
   const query = {
     limit: String(limit)
   }
+  if (examCode) query.examCode = String(examCode)
   if (year) query.year = String(year)
   if (questionId) query.questionId = String(questionId)
-  if (subject) query.subject = String(subject)
+  if (section) query.section = String(section)
   if (keyword) query.keyword = String(keyword)
 
   return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/search`, {
@@ -64,8 +65,9 @@ export function generateGradingRubricDraft(payload, accessToken = '') {
   })
 }
 
-export async function uploadQuestionImage({ year, questionId, file }, accessToken = '') {
+export async function uploadQuestionImage({ examCode, year, questionId, file }, accessToken = '') {
   const body = new FormData()
+  body.append('examCode', String(examCode || ''))
   body.append('year', String(year))
   body.append('questionId', String(questionId))
   body.append('file', file)

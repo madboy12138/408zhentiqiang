@@ -10,6 +10,7 @@ def serialize_submission(item: UserAnswerSubmission, attempt_count: int) -> dict
 
     return {
         "id": item.id,
+        "examCode": item.exam_code,
         "questionUid": item.question_uid,
         "year": item.year,
         "questionId": item.question_id,
@@ -24,6 +25,7 @@ def serialize_submission(item: UserAnswerSubmission, attempt_count: int) -> dict
 
 def serialize_tag_item(item: UserQuestionTag) -> dict:
     return {
+        "examCode": item.exam_code,
         "questionUid": item.question_uid,
         "year": item.year,
         "questionId": item.question_id,
@@ -31,9 +33,10 @@ def serialize_tag_item(item: UserQuestionTag) -> dict:
     }
 
 
-def serialize_tag_result(*, question_uid: str, year: int, question_id: int, tag: str) -> dict:
+def serialize_tag_result(*, exam_code: str, question_uid: str, year: int, question_id: int, tag: str) -> dict:
     return {
         "message": "ok",
+        "examCode": exam_code,
         "questionUid": question_uid,
         "year": year,
         "questionId": question_id,

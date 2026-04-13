@@ -30,6 +30,9 @@ describe('practiceRouteContext', () => {
     expect(normalizePracticeMode('oops')).toBe('guide')
 
     expect(readPracticeRouteSelection({})).toEqual({
+      examCode: '',
+      exam: '',
+      section: 'ds',
       subject: 'ds',
       chapter: 'all',
       point: 'all',
@@ -54,7 +57,7 @@ describe('practiceRouteContext', () => {
     ).toEqual({
       path: '/practice',
       query: {
-        subject: 'cn',
+        section: 'cn',
         chapter: 'cn-chapter-3',
         point: 'CN-3-2',
         mode: 'practice'
@@ -69,6 +72,9 @@ describe('practiceRouteContext', () => {
         mode: 'practice'
       }, sampleTree)
     ).toEqual({
+      examCode: '',
+      exam: '',
+      section: 'cn',
       subject: 'cn',
       chapter: 'cn-chapter-3',
       point: 'all',
@@ -83,6 +89,9 @@ describe('practiceRouteContext', () => {
         mode: 'practice'
       }, sampleTree)
     ).toEqual({
+      examCode: '',
+      exam: '',
+      section: 'cn',
       subject: 'cn',
       chapter: 'all',
       point: 'all',
@@ -99,7 +108,7 @@ describe('practiceRouteContext', () => {
         {
           path: '/practice',
           query: {
-            subject: 'cn',
+            section: 'cn',
             chapter: 'cn-chapter-3',
             point: 'CN-3-2',
             mode: 'practice'
@@ -119,7 +128,7 @@ describe('practiceRouteContext', () => {
         {
           path: '/practice',
           query: {
-            subject: 'cn',
+            section: 'cn',
             chapter: 'cn-chapter-3',
             point: 'CN-3-1',
             mode: 'practice'

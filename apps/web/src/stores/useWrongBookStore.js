@@ -68,13 +68,13 @@ function createWrongBookStore() {
   }
 
   async function sync(options = {}) {
-    const { preserveOnError = false } = options
+    const { examCode = '', preserveOnError = false } = options
     loading.value = true
     errorText.value = ''
 
     try {
       // 同步时以服务端快照为准，重建整份错题本映射，避免本地残留脏状态。
-      const items = await fetchWrongBook()
+      const items = await fetchWrongBook(examCode)
       reset()
 
       items.forEach((item) => {
@@ -99,7 +99,7 @@ function createWrongBookStore() {
   }
 
   async function add(input, options = {}) {
-    const { count = null } = options
+    const { count = null, examCode = '' } = options
     const key = getQuestionKey(input)
     if (!key) return { ok: false, action: 'noop' }
     errorText.value = ''
@@ -121,6 +121,7 @@ function createWrongBookStore() {
 
     try {
       await addWrongBookItem({
+        ...(examCode ? { examCode } : {}),
         questionUid: identity.questionUid,
         count: nextCount
       })
@@ -139,6 +140,7 @@ function createWrongBookStore() {
   }
 
   async function remove(input, options = {}) {
+    const { examCode = '' } = options
     const key = getQuestionKey(input)
     if (!key) return { ok: false, action: 'noop' }
     errorText.value = ''
@@ -156,6 +158,7 @@ function createWrongBookStore() {
 
     try {
       await removeWrongBookItem({
+        ...(examCode ? { examCode } : {}),
         questionUid: identity.questionUid
       })
       return { ok: true, action: 'removed' }

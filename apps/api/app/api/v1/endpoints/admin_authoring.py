@@ -47,10 +47,13 @@ class QuestionSubQuestionInput(StrictPayload):
 
 class QuestionDraftInput(StrictPayload):
     questionUid: str = Field(default="")
+    examCode: str
     year: int
     questionId: int
-    type: str
-    subject: str
+    answerType: str
+    questionType: str
+    section: str
+    score: int
     title: str
     pointIds: list[str] = Field(default_factory=list)
     options: list[QuestionOptionInput] = Field(default_factory=list)
@@ -64,8 +67,12 @@ class QuestionDraftInput(StrictPayload):
 
 
 class QuestionRubricGenerationInput(StrictPayload):
+    examCode: str = Field(default="408")
     title: str = Field(default="")
-    type: str = Field(default="subjective")
+    answerType: str = Field(default="structured_text")
+    questionType: str = Field(default="comprehensive")
+    section: str = Field(default="ds")
+    score: int = Field(default=0)
     answer: str = Field(default="")
     stem: str = Field(default="")
     analysis: str = Field(default="")
@@ -77,8 +84,8 @@ def build_safe_asset_basename(filename: str) -> str:
     return build_safe_segment(stem, fallback="image", max_length=48)
 
 
-def build_question_asset_dir(year: int, question_id: int) -> Path:
-    target = (question_asset_root / str(year) / str(question_id)).resolve()
+def build_question_asset_dir(exam_code: str, year: int, question_id: int) -> Path:
+    target = (question_asset_root / str(exam_code) / str(year) / str(question_id)).resolve()
     try:
         target.relative_to(question_asset_root)
     except ValueError as exc:
@@ -97,10 +104,13 @@ def get_next_asset_alt_text(asset_dir: Path) -> str:
 
 @router.post("/upload-image")
 async def upload_question_image(
+    exam_code: str = Form(..., alias="examCode"),
     year: int = Form(...),
     question_id: int = Form(..., alias="questionId"),
     file: UploadFile = File(...),
 ) -> dict:
+    if not str(exam_code or "").strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="examCode 不能为空")
     if year <= 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="year 必须是正整数")
     if question_id <= 0:
@@ -121,7 +131,7 @@ async def upload_question_image(
     if not is_valid_image_payload(extension, content):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="上传的文件不是有效图片")
 
-    asset_dir = build_question_asset_dir(year, question_id)
+    asset_dir = build_question_asset_dir(exam_code, year, question_id)
     asset_dir.mkdir(parents=True, exist_ok=True)
 
     alt_text = get_next_asset_alt_text(asset_dir)
@@ -134,11 +144,12 @@ async def upload_question_image(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="题图路径非法") from exc
 
     target.write_bytes(content)
-    asset_url = f"/question-assets/{year}/{question_id}/{filename}"
+    asset_url = f"/question-assets/{exam_code}/{year}/{question_id}/{filename}"
     markdown = f"![{alt_text}]({asset_url})"
 
     return {
         "message": "图片已上传，可直接插入到题干或解析。",
+        "examCode": exam_code,
         "year": year,
         "questionId": question_id,
         "assetUrl": asset_url,
@@ -150,18 +161,20 @@ async def upload_question_image(
 
 @router.get("/search")
 def search_existing_questions(
+    examCode: str = Query(..., min_length=1),
     year: int | None = Query(default=None, ge=2000, le=2100),
     questionId: int | None = Query(default=None, ge=1),
-    subject: str | None = Query(default=None),
+    section: str | None = Query(default=None),
     keyword: str | None = Query(default=None),
     limit: int = Query(default=120, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> dict:
     return search_existing_questions_payload(
         db,
+        exam_code=examCode,
         year=year,
         question_id=questionId,
-        subject=subject,
+        section=section,
         keyword=keyword,
         limit=limit,
     )
@@ -204,7 +217,7 @@ def publish_question_draft(payload: QuestionDraftInput, db: Session = Depends(ge
 
 @router.post("/generate-grading-rubric")
 def generate_question_grading_rubric(payload: QuestionRubricGenerationInput) -> dict:
-    if str(payload.type or "").strip() != "subjective":
+    if str(payload.answerType or "").strip() not in {"text", "structured_text"}:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="只有主观题支持生成评分依据。")
 
     try:

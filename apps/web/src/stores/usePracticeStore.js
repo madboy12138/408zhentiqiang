@@ -8,20 +8,21 @@ import {
   shouldAutoCollectWrong,
   validatePracticeSubmission
 } from '../question-types/registry'
-import { readPracticeDrafts, writePracticeDrafts } from '../adapters/practiceDraftStorage'
+import { readPracticeDraftBuckets, writePracticeDrafts } from '../adapters/practiceDraftStorage'
 import { getQuestionKey } from '../utils/questionIdentity'
 
 // 学习端作答状态的单一真相源。这里同时维护本地草稿、已提交结果、
 // 解析展开状态以及服务端回放后的提交元数据，避免不同工作区各管一份。
 
 let practiceStore
+const UNSCOPED_EXAM_BUCKET = '__default__'
 
 function createPracticeStore() {
   const questionStatus = reactive({})
   const choiceAnswers = reactive({})
   const submittedMap = reactive({})
   const analysisVisibleMap = reactive({})
-  const subjectiveDraftMap = reactive(readPracticeDrafts())
+  const subjectiveDraftMap = reactive(readPracticeDraftBuckets())
   const subjectiveAnswerMap = reactive({})
   const submissionMetaMap = reactive({})
   const submissionSyncStateByKey = reactive({})
@@ -34,8 +35,17 @@ function createPracticeStore() {
     })
   }
 
-  function persistSubjectiveDrafts() {
-    writePracticeDrafts(subjectiveDraftMap)
+  function ensureDraftBucket(examCode = '') {
+    const normalizedExamCode = String(examCode || '').trim() || UNSCOPED_EXAM_BUCKET
+    if (!subjectiveDraftMap[normalizedExamCode] || typeof subjectiveDraftMap[normalizedExamCode] !== 'object') {
+      subjectiveDraftMap[normalizedExamCode] = {}
+    }
+    return subjectiveDraftMap[normalizedExamCode]
+  }
+
+  function persistSubjectiveDrafts(examCode = '') {
+    const normalizedExamCode = String(examCode || '').trim() || UNSCOPED_EXAM_BUCKET
+    writePracticeDrafts(normalizedExamCode, ensureDraftBucket(normalizedExamCode))
   }
 
   function clearRemotePracticeState() {
@@ -52,22 +62,39 @@ function createPracticeStore() {
     clearReactiveMap(pendingSubmissionByKey)
   }
 
-  function clearSubjectiveDrafts() {
-    clearReactiveMap(subjectiveDraftMap)
-    persistSubjectiveDrafts()
+  function clearSubjectiveDrafts(examCode = '') {
+    const normalizedExamCode = String(examCode || '').trim()
+    if (!normalizedExamCode) {
+      Object.keys(subjectiveDraftMap).forEach((bucketKey) => {
+        clearReactiveMap(subjectiveDraftMap[bucketKey] || {})
+        delete subjectiveDraftMap[bucketKey]
+        writePracticeDrafts(bucketKey, {})
+      })
+      return
+    }
+
+    clearReactiveMap(ensureDraftBucket(normalizedExamCode))
+    persistSubjectiveDrafts(normalizedExamCode)
   }
 
   function reset(options = {}) {
-    const { preserveDrafts = false } = options
+    const { preserveDrafts = false, examCode = '' } = options
     clearRemotePracticeState()
 
     if (!preserveDrafts) {
-      clearSubjectiveDrafts()
+      clearSubjectiveDrafts(examCode)
     }
   }
 
   function resolveKey(input) {
     return getQuestionKey(input)
+  }
+
+  function resolveDraftEntryKey(input, examCode = '') {
+    const key = resolveKey(input)
+    const normalizedExamCode = String(examCode || '').trim()
+    if (!key) return ''
+    return normalizedExamCode ? `${normalizedExamCode}:${key}` : key
   }
 
   function applySubmissionRecord(item) {
@@ -118,11 +145,13 @@ function createPracticeStore() {
   }
 
   async function syncFromServer(options = {}) {
-    const { year } = options
+    const { examCode = '', year } = options
     try {
       // 同步时只重建“已提交/已判定”的远端状态，本地草稿继续保留，
       // 这样用户正在写的主观题不会被登录回放覆盖。
-      const submissionItems = await fetchAnswerSubmissions(year ? { year } : {})
+      const submissionItems = await fetchAnswerSubmissions(
+        year ? { examCode, year } : { examCode }
+      )
       clearRemotePracticeState()
       submissionItems.forEach((item) => {
         applySubmissionRecord(item)
@@ -144,8 +173,8 @@ function createPracticeStore() {
     return Boolean(analysisVisibleMap[resolveKey(input)])
   }
 
-  function subjectiveDraftFor(input) {
-    return subjectiveDraftMap[resolveKey(input)] || ''
+  function subjectiveDraftFor(input, examCode = '') {
+    return ensureDraftBucket(examCode)[resolveDraftEntryKey(input, examCode)] || ''
   }
 
   function subjectiveAnswerFor(input) {
@@ -170,18 +199,19 @@ function createPracticeStore() {
     choiceAnswers[key] = String(optionKey || '').trim().toUpperCase()
   }
 
-  function setSubjectiveDraftFor(input, draftText) {
-    const key = resolveKey(input)
+  function setSubjectiveDraftFor(input, draftText, examCode = '') {
+    const key = resolveDraftEntryKey(input, examCode)
     if (!key) return
+    const draftBucket = ensureDraftBucket(examCode)
 
     const nextText = String(draftText || '').slice(0, 5000)
     if (nextText.length > 0) {
-      subjectiveDraftMap[key] = nextText
+      draftBucket[key] = nextText
     } else {
-      delete subjectiveDraftMap[key]
+      delete draftBucket[key]
     }
 
-    persistSubjectiveDrafts()
+    persistSubjectiveDrafts(examCode)
   }
 
   function toggleAnalysisFor(input) {
@@ -224,7 +254,9 @@ function createPracticeStore() {
     const key = resolveKey(question)
     if (!key) return false
 
-    const draftText = String(options?.subjectiveAnswer ?? subjectiveDraftMap[key] ?? '').trim()
+    const examCode = String(options?.examCode || '').trim()
+    const draftEntryKey = resolveDraftEntryKey(question, examCode)
+    const draftText = String(options?.subjectiveAnswer ?? ensureDraftBucket(examCode)[draftEntryKey] ?? '').trim()
     const submission = buildPracticeSubmission(question, {
       selectedOption: choiceAnswers[key] || '',
       subjectiveAnswer: draftText
@@ -256,14 +288,15 @@ function createPracticeStore() {
     if (usesTextSubmission) {
       // 主观题提交后，草稿职责结束，后续展示改为“已提交答案”视角。
       subjectiveAnswerMap[key] = submission.subjectiveAnswer
-      delete subjectiveDraftMap[key]
-      persistSubjectiveDrafts()
+      delete ensureDraftBucket(examCode)[draftEntryKey]
+      persistSubjectiveDrafts(examCode)
     }
 
     if (options?.isLoggedIn) {
       // 学习端提交接口走后台异步回放；这里不阻塞当前交互，
       // 成功后再用服务端记录覆盖本地元数据，失败时保留 payload 供用户重试。
       pendingSubmissionByKey[key] = {
+        ...(examCode ? { examCode } : {}),
         questionUid: question.questionUid || '',
         selectedOption: submission.selectedOption,
         subjectiveAnswer: submission.subjectiveAnswer

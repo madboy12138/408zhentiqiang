@@ -9,7 +9,8 @@ import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { useWrongBookPageData } from '../composables/pages/useWrongBookPageData'
 import QuestionDrawerChoicePanel from '../components/question-drawer/QuestionDrawerChoicePanel.vue'
 import QuestionDrawerSubjectivePanel from '../components/question-drawer/QuestionDrawerSubjectivePanel.vue'
-import { learningSubjectConfig } from '../constants/subjectConfig'
+import { getLearningSectionConfig } from '../constants/subjectConfig'
+import { normalizeExamCode } from '../router/examRouteContext'
 import {
   buildWrongBookLocation,
   buildWrongBookReviewLocation,
@@ -25,17 +26,19 @@ const route = useRoute()
 const router = useRouter()
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const replaySubmittedByKey = reactive({})
+const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
+const sectionConfig = computed(() => getLearningSectionConfig(selectedExamCode.value))
 
 const {
   practiceBridge,
   wrongBookBridge,
   wrongCollectedQuestions
-} = useWrongBookPageData()
+} = useWrongBookPageData(selectedExamCode)
 
-const activeSubject = computed(() => normalizeWrongBookSubject(route.query.subject))
+const activeSubject = computed(() => normalizeWrongBookSubject(route.query.section ?? route.query.subject, selectedExamCode.value))
 const activeSubjectLabel = computed(() => {
   if (activeSubject.value === WRONG_BOOK_ALL_SUBJECT) return '全部错题'
-  return learningSubjectConfig.find((subject) => subject.key === activeSubject.value)?.name || '当前分类'
+  return sectionConfig.value.find((subject) => subject.key === activeSubject.value)?.name || '当前分类'
 })
 const reviewQuestions = computed(() => {
   if (activeSubject.value === WRONG_BOOK_ALL_SUBJECT) return wrongCollectedQuestions.value
@@ -157,7 +160,8 @@ watch(
     if (!reviewQuestions.value.length) return
     if (currentQuestion.value) return
     router.replace(buildWrongBookReviewLocation({
-      subject: activeSubject.value,
+      examCode: selectedExamCode.value,
+      section: activeSubject.value,
       questionUid: firstQuestionUid
     }))
   },
@@ -185,13 +189,14 @@ watch(
 
 function navigateToQuestion(questionUid) {
   router.replace(buildWrongBookReviewLocation({
-    subject: activeSubject.value,
+    examCode: selectedExamCode.value,
+    section: activeSubject.value,
     questionUid
   }))
 }
 
 function goBackToList() {
-  navigateBackOrReplace(router, buildWrongBookLocation(activeSubject.value))
+  navigateBackOrReplace(router, buildWrongBookLocation({ examCode: selectedExamCode.value, section: activeSubject.value }))
 }
 
 function handlePrev() {

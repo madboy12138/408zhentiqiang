@@ -43,7 +43,11 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
-  subjectLabel: {
+  sectionLabel: {
+    type: Function,
+    required: true
+  },
+  answerTypeLabel: {
     type: Function,
     required: true
   },
@@ -58,6 +62,9 @@ const props = defineProps({
 })
 
 const activeView = ref('preview')
+function isChoiceQuestion(question) {
+  return ['single_choice', 'multiple_choice'].includes(String(question?.answerType || '').trim())
+}
 
 watch(
   () => props.markdownOutput,
@@ -120,18 +127,21 @@ watch(
                 <div>
                   <h3>{{ props.previewQuestion.title }}</h3>
                   <p class="muted small">
-                    {{ props.previewQuestion.year }} / {{ props.previewQuestion.questionId }} / {{
-                      props.subjectLabel(props.previewQuestion.subject) }}
+                    {{ props.previewQuestion.examCode }} / {{ props.previewQuestion.year }} / {{ props.previewQuestion.questionId }} / {{
+                      props.sectionLabel(props.previewQuestion.examCode, props.previewQuestion.section) }}
+                  </p>
+                  <p class="muted small">
+                    {{ props.questionTypeLabel(props.previewQuestion.examCode, props.previewQuestion.questionType) }} / {{ props.answerTypeLabel(props.previewQuestion.answerType) }} / {{ props.previewQuestion.score }} 分
                   </p>
                   <p class="muted small">知识点：{{ props.previewQuestion.pointIds.join(' / ') }}</p>
                 </div>
-                <span class="type-badge">{{ props.questionTypeLabel(props.previewQuestion.type) }}</span>
+                <span class="type-badge">{{ props.questionTypeLabel(props.previewQuestion.examCode, props.previewQuestion.questionType) }}</span>
               </div>
               <section class="preview-section">
                 <h4>题干</h4>
                 <div class="markdown-content" v-html="props.renderMarkdown(props.previewQuestion.stem)"></div>
               </section>
-              <section v-if="props.previewQuestion.type === 'choice'" class="preview-section">
+              <section v-if="isChoiceQuestion(props.previewQuestion)" class="preview-section">
                 <h4>选项</h4>
                 <div class="render-option-list">
                   <article v-for="option in props.previewQuestion.options" :key="option.key" class="render-option">
@@ -148,7 +158,7 @@ watch(
                 </ul>
               </section>
               <section
-                v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubric?.subQuestions?.length"
+                v-if="!isChoiceQuestion(props.previewQuestion) && props.previewQuestion.gradingRubric?.subQuestions?.length"
                 class="preview-section">
                 <h4>正式评分依据摘要</h4>
                 <p class="muted small">
@@ -163,7 +173,7 @@ watch(
                 </ul>
               </section>
               <section
-                v-if="props.previewQuestion.type === 'subjective' && props.previewQuestion.gradingRubricDraft?.subQuestions?.length"
+                v-if="!isChoiceQuestion(props.previewQuestion) && props.previewQuestion.gradingRubricDraft?.subQuestions?.length"
                 class="preview-section">
                 <h4>评分依据草稿摘要</h4>
                 <p class="muted small">

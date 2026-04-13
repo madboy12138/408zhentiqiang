@@ -9,6 +9,7 @@ class Comment(Base):
     __tablename__ = "comments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    exam_code: Mapped[str] = mapped_column(String(16), index=True, nullable=False, default="")
     question_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
     question_uid: Mapped[str] = mapped_column(String(64), index=True, nullable=False, default="")
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)

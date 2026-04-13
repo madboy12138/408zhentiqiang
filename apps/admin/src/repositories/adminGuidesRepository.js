@@ -29,11 +29,12 @@ export function publishGuideDraft(payload, accessToken = '') {
   })
 }
 
-export function loadExistingGuideDraft({ kind, subject, chapterNumber = '', pointId = '' }, accessToken = '') {
+export function loadExistingGuideDraft({ examCode, kind, section, chapterNumber = '', pointId = '' }, accessToken = '') {
   return requestAdminJson(`${ADMIN_GUIDES_BASE_PATH}/load`, {
     query: {
+      exam_code: examCode,
       kind,
-      subject,
+      section,
       chapter_number: chapterNumber,
       point_id: pointId
     },
@@ -42,9 +43,10 @@ export function loadExistingGuideDraft({ kind, subject, chapterNumber = '', poin
   })
 }
 
-export async function uploadGuideImage({ subject, kind, target, file }, accessToken = '') {
+export async function uploadGuideImage({ examCode, section, kind, target, file }, accessToken = '') {
   const body = new FormData()
-  body.append('subject', String(subject))
+  body.append('examCode', String(examCode))
+  body.append('section', String(section))
   body.append('kind', String(kind))
   body.append('target', String(target))
   body.append('file', file)

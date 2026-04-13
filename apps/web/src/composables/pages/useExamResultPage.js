@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useExamEventStream } from '../useExamEventStream'
 import { buildResultCell } from '../../question-types/registry'
+import { normalizeExamCode } from '../../router/examRouteContext'
 import {
   buildMockExamLandingLocation,
   buildMockExamReviewLocation,
@@ -15,11 +16,13 @@ export function useExamResultPage(sessionIdRef) {
   const route = useRoute()
   const router = useRouter()
   const { loading, errorText, result, load } = useExamResultStore()
+  const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
   const retryingOcrByUid = ref({})
   const retryOcrErrorText = ref('')
   const resultStream = useExamEventStream({
     onEvent(eventName, payload) {
       if (eventName === 'ping') return
+      if (String(payload?.examCode || '') !== String(selectedExamCode.value || '')) return
       if (Number(payload?.sessionId || 0) !== Number(sessionIdRef.value)) return
       scheduleResultReload()
     }
@@ -282,13 +285,14 @@ export function useExamResultPage(sessionIdRef) {
         scope,
         from: 'result',
         year: contextYear.value,
+        examCode: selectedExamCode.value,
         questionUid
       })
     )
   }
 
   function goBackToMockExam() {
-    navigateBackOrReplace(router, buildMockExamLandingLocation(contextYear.value))
+    navigateBackOrReplace(router, buildMockExamLandingLocation(contextYear.value, selectedExamCode.value))
   }
 
   function isRetryingSubjectiveOcr(questionUid) {
@@ -306,7 +310,7 @@ export function useExamResultPage(sessionIdRef) {
       [questionUid]: true
     }
     try {
-      await retryExamSubjectiveAnswerOcr(sessionId, questionUid)
+      await retryExamSubjectiveAnswerOcr(sessionId, questionUid, selectedExamCode.value)
       await loadResult()
     } catch (error) {
       retryOcrErrorText.value = error?.message || '重新识别作答图片失败，请稍后重试'
@@ -320,7 +324,7 @@ export function useExamResultPage(sessionIdRef) {
 
   async function loadResult() {
     try {
-      await load(sessionIdRef.value)
+      await load(sessionIdRef.value, selectedExamCode.value)
     } catch {
       scheduleResultRetry()
     }
@@ -354,7 +358,7 @@ export function useExamResultPage(sessionIdRef) {
   }
 
   watch(
-    () => sessionIdRef.value,
+    () => [sessionIdRef.value, selectedExamCode.value],
     () => {
       void loadResult()
     },
@@ -362,10 +366,14 @@ export function useExamResultPage(sessionIdRef) {
   )
 
   watch(
-    () => [sessionIdRef.value, hasActiveSubjectiveGrading.value],
-    ([sessionId, active]) => {
-      if (active && sessionIdRef.value > 0) {
-        void resultStream.connect({ channel: 'session_result', sessionId: Number(sessionId || 0) })
+    () => [sessionIdRef.value, selectedExamCode.value, hasActiveSubjectiveGrading.value],
+    ([sessionId, examCode, active]) => {
+      if (active && sessionIdRef.value > 0 && examCode) {
+        void resultStream.connect({
+          channel: 'session_result',
+          examCode,
+          sessionId: Number(sessionId || 0)
+        })
         return
       }
       resultStream.disconnect()

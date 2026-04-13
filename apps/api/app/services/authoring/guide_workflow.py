@@ -26,8 +26,9 @@ def build_guide_source_summary(*, has_markdown: bool, has_database: bool, loaded
 def build_guide_target_path(row: dict) -> str:
     return str(
         get_guide_source_path(
+            row["exam_code"],
             row["kind"],
-            row["subject"],
+            row["section"],
             chapter_number=row["chapter_number"],
             point_id=row["point_id"],
         ).resolve()
@@ -46,15 +47,17 @@ def serialize_guide_workflow_response(row: dict, markdown: str) -> dict:
 def load_existing_guide_draft_payload(
     db: Session,
     *,
+    exam_code: str,
     kind: str,
-    subject: str,
+    section: str,
     chapter_number: str = "",
     point_id: str = "",
 ) -> dict:
     normalized_target = validate_and_transform_payload(
         {
+            "examCode": exam_code,
             "kind": kind,
-            "subject": subject,
+            "section": section,
             "chapterNumber": chapter_number,
             "pointId": point_id,
             "title": "__placeholder__",
@@ -64,8 +67,9 @@ def load_existing_guide_draft_payload(
     )
 
     file_path = get_guide_source_path(
+        normalized_target["exam_code"],
         normalized_target["kind"],
-        normalized_target["subject"],
+        normalized_target["section"],
         chapter_number=normalized_target["chapter_number"],
         point_id=normalized_target["point_id"],
     )
@@ -77,8 +81,9 @@ def load_existing_guide_draft_payload(
 
     database_guide = find_guide_by_target(
         db,
+        exam_code=normalized_target["exam_code"],
         kind=normalized_target["kind"],
-        subject=normalized_target["subject"],
+        section=normalized_target["section"],
         chapter_number=normalized_target["chapter_number"],
         point_id=normalized_target["point_id"],
     )

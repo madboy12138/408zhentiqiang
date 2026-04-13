@@ -15,6 +15,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.models import ExamSession, Question
 from app.services import subjective_grading_service
+from apps.api.tests.support import ExamAwareClient, build_question
 
 
 class ExamReviewApiTestCase(unittest.TestCase):
@@ -46,7 +47,7 @@ class ExamReviewApiTestCase(unittest.TestCase):
                 db.close()
 
         self.app.dependency_overrides[get_db] = override_get_db
-        self.client = TestClient(self.app)
+        self.client = ExamAwareClient(TestClient(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -68,7 +69,7 @@ class ExamReviewApiTestCase(unittest.TestCase):
         with self.SessionLocal() as db:
             db.add_all(
                 [
-                    Question(
+                    build_question(
                         question_uid="q_review_choice_correct",
                         year=2025,
                         question_id=1,
@@ -87,7 +88,7 @@ class ExamReviewApiTestCase(unittest.TestCase):
                         answer="A",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_review_choice_wrong",
                         year=2025,
                         question_id=2,
@@ -106,7 +107,7 @@ class ExamReviewApiTestCase(unittest.TestCase):
                         answer="B",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_review_subjective",
                         year=2025,
                         question_id=41,
@@ -180,7 +181,8 @@ class ExamReviewApiTestCase(unittest.TestCase):
             ["q_review_choice_wrong", "q_review_subjective"],
         )
         self.assertEqual(payload["items"][0]["selectedOption"], "C")
-        self.assertEqual(payload["items"][1]["type"], "subjective")
+        self.assertEqual(payload["items"][1]["answerType"], "structured_text")
+        self.assertEqual(payload["items"][1]["questionType"], "comprehensive")
         self.assertNotIn("reviewStatus", payload["items"][0])
         self.assertEqual(payload["summary"], {"totalReviewItems": 2})
         self.assertTrue(payload["session"]["hasReviewed"])

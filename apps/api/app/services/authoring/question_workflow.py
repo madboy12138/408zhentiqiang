@@ -32,7 +32,7 @@ def normalize_question_uid(question_uid: str | None = None) -> str:
 
 
 def build_question_target_path(row: dict, source_root: Path = DEFAULT_QUESTION_SOURCE_ROOT) -> str:
-    return str((source_root / str(row["year"]) / f"{row['question_id']}.md").resolve())
+    return str((source_root / str(row["exam_code"]) / str(row["year"]) / f"{row['question_id']}.md").resolve())
 
 
 def build_question_source_summary(*, has_markdown: bool, has_database: bool, loaded_from: str, sync_status: str) -> dict:
@@ -90,12 +90,12 @@ def serialize_question_workflow_response(row: dict, markdown: str) -> dict:
 
 def get_question_source_snapshot(question: Question) -> tuple[dict, str, dict]:
     database_row = build_question_row_from_model(question)
-    file_path = get_question_source_path(question.year, question.question_id)
+    file_path = get_question_source_path(question.exam_code, question.year, question.question_id)
     markdown_row = None
     markdown_text = None
 
     if file_path.exists():
-        markdown_row = validate_and_transform_file(file_path, question.year)
+        markdown_row = validate_and_transform_file(file_path, question.year, question.exam_code)
         markdown_text = file_path.read_text(encoding="utf-8")
 
     if markdown_row and database_row:
@@ -122,19 +122,20 @@ def get_question_source_snapshot(question: Question) -> tuple[dict, str, dict]:
 def search_existing_questions_payload(
     db: Session,
     *,
+    exam_code: str,
     year: int | None = None,
     question_id: int | None = None,
-    subject: str | None = None,
+    section: str | None = None,
     keyword: str | None = None,
     limit: int = 120,
 ) -> dict:
-    stmt = select(Question)
+    stmt = select(Question).where(Question.exam_code == exam_code)
     if year is not None:
         stmt = stmt.where(Question.year == year)
     if question_id is not None:
         stmt = stmt.where(Question.question_id == question_id)
-    if subject:
-        stmt = stmt.where(Question.subject == subject)
+    if section:
+        stmt = stmt.where(Question.section == section)
     if keyword:
         like_keyword = f"%{keyword.strip()}%"
         stmt = stmt.where(Question.title.like(like_keyword) | Question.stem.like(like_keyword))
@@ -157,7 +158,7 @@ def search_existing_questions_payload(
         )
 
     return {
-        "filters": {"year": year, "questionId": question_id, "subject": subject, "keyword": keyword},
+        "filters": {"examCode": exam_code, "year": year, "questionId": question_id, "section": section, "keyword": keyword},
         "total": len(items),
         "items": items,
     }
@@ -228,7 +229,11 @@ def publish_question_draft_payload(db: Session, payload: dict, *, overwrite: boo
         existing_question = db.scalar(select(Question).where(Question.question_uid == normalized_uid))
         if not existing_question:
             raise NotFoundError("题目不存在")
-        previous_file_path = get_question_source_path(existing_question.year, existing_question.question_id)
+        previous_file_path = get_question_source_path(
+            existing_question.exam_code,
+            existing_question.year,
+            existing_question.question_id,
+        )
 
     file_path, markdown = save_question_markdown(row, overwrite=overwrite)
     action, question = upsert_question_row(db, row)

@@ -1,5 +1,18 @@
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { getOrderedPointEntriesBySubject, getSyllabusPointName } from '../../data/questionBank/syllabus'
+import { specialPracticeSubjectNameMap } from '../../utils/specialPracticeTreeBuilder'
+import {
+  answerTypeUsesOptions,
+  createQuestionDraftDefaults,
+  getAnswerTypeLabel,
+  getAnswerTypeOptions,
+  getQuestionTypeLabel as resolveQuestionTypeLabel,
+  getQuestionTypeOptions,
+  getSectionLabel as resolveSectionLabel,
+  getSectionOptions,
+  getSectionTaxonomyKey,
+  normalizeExamCode
+} from '../utils/examConfig'
 import {
   createEmptyGradingRubric,
   createEmptyGradingRubricDraft,
@@ -7,7 +20,6 @@ import {
   normalizeGradingRubricDraft
 } from '../utils/gradingRubric'
 
-export const subjectNameMap = { ds: '数据结构', co: '组成原理', os: '操作系统', cn: '计算机网络' }
 export const optionAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 export const MAX_CHOICE_OPTIONS = 6
 
@@ -43,14 +55,17 @@ export function subQuestionItemsToText(rawValue) {
   return normalizeSubQuestionItems(rawValue).map((item) => item.stem).join('\n')
 }
 
-export function createDefaultDraftForm({ includeOverwrite = false, initialYear } = {}) {
-  // 草稿结构同时服务“新建题目”和“继续编辑”，因此默认字段保持最小但稳定。
+export function createDefaultDraftForm({ includeOverwrite = false, initialYear, examCode = '' } = {}) {
+  const defaults = createQuestionDraftDefaults(examCode)
   const base = {
     questionUid: '',
+    examCode: defaults.examCode,
     year: Number(initialYear) || getDefaultYear(),
     questionId: 1,
-    type: 'choice',
-    subject: 'ds',
+    answerType: defaults.answerType,
+    questionType: defaults.questionType,
+    section: defaults.section,
+    score: defaults.score,
     title: '',
     pointIdsText: '',
     stem: '',
@@ -70,21 +85,16 @@ export function createDefaultDraftForm({ includeOverwrite = false, initialYear }
   return base
 }
 
-export function questionTypeLabel(type) {
-  return type === 'subjective' ? '主观题' : '选择题'
-}
-
-export function subjectLabel(subject) {
-  return subjectNameMap[subject] || subject
-}
-
-export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYear } = {}) {
-  const form = reactive(createDefaultDraftForm({ includeOverwrite, initialYear }))
+export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYear, examCodeRef } = {}) {
+  const form = reactive(createDefaultDraftForm({ includeOverwrite, initialYear, examCode: examCodeRef?.value }))
   const options = reactive(createDefaultOptions())
   const subQuestionText = ref('')
   const pointSearchQuery = ref('')
 
-  // 知识点输入允许中英文逗号、分号和空白混输，统一在这里归一成后端需要的数组。
+  const sectionOptions = computed(() => getSectionOptions(form.examCode))
+  const questionTypeOptions = computed(() => getQuestionTypeOptions(form.examCode, form.section))
+  const answerTypeOptions = computed(() => getAnswerTypeOptions(form.examCode, form.questionType, form.section))
+
   const pointIds = computed(() =>
     String(form.pointIdsText || '')
       .split(/[\s,，;；]+/)
@@ -92,7 +102,11 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
       .filter(Boolean)
   )
 
-  const pointSuggestions = computed(() => getOrderedPointEntriesBySubject(subjectNameMap[form.subject] || ''))
+  const pointSuggestions = computed(() => {
+    const taxonomyKey = getSectionTaxonomyKey(form.examCode, form.section)
+    const syllabusSubject = specialPracticeSubjectNameMap[taxonomyKey] || ''
+    return syllabusSubject ? getOrderedPointEntriesBySubject(syllabusSubject) : []
+  })
   const selectedPointEntries = computed(() =>
     pointIds.value.map((pointId) => {
       const matchedPoint = pointSuggestions.value.find((item) => item.id === pointId)
@@ -124,7 +138,6 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
       .slice(0, 12)
   })
 
-  // 主观题子问仍以多行文本编辑，只有在预览和提交前才转换成结构化列表。
   const subQuestions = computed(() =>
     normalizeSubQuestionItems(
       subQuestionText.value
@@ -133,7 +146,6 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
     )
   )
 
-  // 占位选项会保留在界面上，但不会随着提交一起写入后端。
   const choiceOptions = computed(() =>
     options
       .map((item) => ({ key: item.key, text: item.text }))
@@ -141,10 +153,10 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   )
 
   const availableAnswerKeys = computed(() => choiceOptions.value.filter((item) => item.text.trim()).map((item) => item.key))
-  const isChoice = computed(() => form.type === 'choice')
+  const isChoice = computed(() => answerTypeUsesOptions(form.answerType))
 
   function ensureAnswerStillValid() {
-    // 删除或清空选项后，答案键必须同步回收到当前仍然存在的候选项里。
+    if (!isChoice.value) return
     if (!availableAnswerKeys.value.includes(form.answer)) {
       form.answer = availableAnswerKeys.value[0] || 'A'
     }
@@ -152,7 +164,6 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
 
   function replaceOptions(nextOptions, minimumCount = 4) {
     const sourceItems = Array.isArray(nextOptions) ? nextOptions : []
-    // 编辑已有题目时既要保留真实选项数，也要维持界面的最小输入位和最大上限。
     const count = Math.max(Math.min(Math.max(sourceItems.length, minimumCount), MAX_CHOICE_OPTIONS), 2)
     const next = optionAlphabet.slice(0, count).map((key, index) => ({
       key,
@@ -163,14 +174,48 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
     ensureAnswerStillValid()
   }
 
+  function syncExamSemantics() {
+    const examCode = normalizeExamCode(form.examCode)
+    if (!examCode) {
+      form.examCode = ''
+      form.section = ''
+      form.questionType = ''
+      form.answerType = ''
+      return
+    }
+
+    if (form.examCode !== examCode) {
+      form.examCode = examCode
+    }
+
+    const normalizedSection = String(form.section || '').trim()
+    if (!sectionOptions.value.some((section) => section.value === normalizedSection)) {
+      form.section = String(sectionOptions.value[0]?.value || '')
+    }
+
+    const normalizedQuestionType = String(form.questionType || '').trim()
+    if (!questionTypeOptions.value.some((questionType) => questionType.value === normalizedQuestionType)) {
+      form.questionType = String(questionTypeOptions.value[0]?.value || '')
+    }
+
+    const normalizedAnswerType = String(form.answerType || '').trim()
+    if (!answerTypeOptions.value.some((answerType) => answerType.value === normalizedAnswerType)) {
+      form.answerType = String(answerTypeOptions.value[0]?.value || '')
+    }
+
+    ensureAnswerStillValid()
+  }
+
   function buildPayload() {
-    // 所有提交都统一从这里组装请求体，避免视图层散落题型分支判断。
     const payload = {
       questionUid: String(form.questionUid || '').trim(),
+      examCode: String(form.examCode || '').trim(),
       year: Number(form.year),
       questionId: Number(form.questionId),
-      type: form.type,
-      subject: form.subject,
+      answerType: String(form.answerType || '').trim(),
+      questionType: String(form.questionType || '').trim(),
+      section: String(form.section || '').trim(),
+      score: Number(form.score),
       title: form.title.trim(),
       pointIds: pointIds.value,
       options: isChoice.value ? choiceOptions.value : [],
@@ -190,12 +235,19 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   }
 
   function applyQuestionToForm(question) {
-    // 回填入口统一处理“读取已有题目”和“发布后重新编辑”，保证草稿形态一致。
+    const nextExamCode = normalizeExamCode(question.examCode || form.examCode)
+    const nextSection = String(question.section || '').trim()
+    const nextQuestionType = String(question.questionType || '').trim()
+    const nextAnswerType = String(question.answerType || '').trim()
+
+    form.examCode = nextExamCode
     form.year = Number(question.year)
     form.questionId = Number(question.questionId)
     form.questionUid = String(question.questionUid || '')
-    form.type = question.type
-    form.subject = question.subject
+    form.answerType = nextAnswerType
+    form.questionType = nextQuestionType
+    form.section = nextSection
+    form.score = Number(question.score || 0)
     form.title = question.title || ''
     form.pointIdsText = Array.isArray(question.pointIds) ? question.pointIds.join(', ') : ''
     form.stem = question.stem || ''
@@ -208,7 +260,7 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
       form.overwrite = true
     }
 
-    if (question.type === 'choice') {
+    if (answerTypeUsesOptions(nextAnswerType)) {
       replaceOptions(question.options || [], 4)
       subQuestionText.value = ''
       form.gradingRubric = createEmptyGradingRubric()
@@ -218,12 +270,40 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
       subQuestionText.value = subQuestionItemsToText(question.subQuestions)
     }
 
+    syncExamSemantics()
     ensureAnswerStillValid()
   }
 
   function setSubQuestionsFromItems(items) {
     subQuestionText.value = subQuestionItemsToText(items)
   }
+
+  function questionTypeLabel(examCode, questionType) {
+    return resolveQuestionTypeLabel(examCode, questionType)
+  }
+
+  function sectionLabel(examCode, section) {
+    return resolveSectionLabel(examCode, section)
+  }
+
+  watch(
+    () => examCodeRef?.value,
+    (examCode) => {
+      const normalizedExamCode = normalizeExamCode(examCode)
+      if (normalizedExamCode === normalizeExamCode(form.examCode)) return
+      form.examCode = normalizedExamCode
+      syncExamSemantics()
+    },
+    { immediate: true }
+  )
+
+  watch(
+    () => [form.examCode, form.section, form.questionType],
+    () => {
+      syncExamSemantics()
+    },
+    { immediate: true }
+  )
 
   return {
     form,
@@ -238,12 +318,16 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
     choiceOptions,
     availableAnswerKeys,
     isChoice,
+    sectionOptions,
+    questionTypeOptions,
+    answerTypeOptions,
     ensureAnswerStillValid,
     replaceOptions,
     buildPayload,
     applyQuestionToForm,
     setSubQuestionsFromItems,
     questionTypeLabel,
-    subjectLabel
+    sectionLabel,
+    getAnswerTypeLabel
   }
 }

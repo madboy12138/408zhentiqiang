@@ -10,6 +10,7 @@ class ExamSession(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    exam_code: Mapped[str] = mapped_column(String(16), index=True, nullable=False)
     mode: Mapped[str] = mapped_column(String(32), nullable=False, default="year_full")
     year: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
     status: Mapped[str] = mapped_column(String(32), index=True, nullable=False, default="in_progress")
@@ -47,10 +48,21 @@ class ExamSessionItem(Base):
     year: Mapped[int] = mapped_column(Integer, nullable=False)
     question_id: Mapped[int] = mapped_column(Integer, nullable=False)
     order_no: Mapped[int] = mapped_column(Integer, nullable=False)
-    subject: Mapped[str] = mapped_column(String(16), nullable=False)
+    section: Mapped[str] = mapped_column(String(32), nullable=False)
+    answer_type: Mapped[str] = mapped_column(String(32), nullable=False)
     question_type: Mapped[str] = mapped_column(String(32), nullable=False)
     score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    @property
+    def subject(self) -> str:
+        return self.section
+
+    @property
+    def type(self) -> str:
+        from app.core.exam_fields import to_legacy_question_kind
+
+        return to_legacy_question_kind(self.answer_type)
 
 
 class ExamSessionAnswer(Base):

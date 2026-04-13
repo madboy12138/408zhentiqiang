@@ -1,3 +1,5 @@
+import { getLearningSectionLabel } from '../constants/subjectConfig'
+
 function normalizeQuestionOption(option) {
   return {
     key: String(option?.key || ''),
@@ -12,15 +14,49 @@ function normalizeSubQuestion(item) {
   }
 }
 
+function normalizeToken(value) {
+  return String(value || '').trim()
+}
+
+function normalizeAnswerType(value) {
+  return normalizeToken(value).toLowerCase()
+}
+
+function normalizeLegacyQuestionType(answerType, explicitType) {
+  const normalizedAnswerType = normalizeAnswerType(answerType)
+  if (normalizedAnswerType === 'structured_text') return 'subjective'
+  if (normalizedAnswerType === 'single_choice' || normalizedAnswerType === 'multiple_choice') return 'choice'
+
+  const normalizedExplicitType = normalizeToken(explicitType).toLowerCase()
+  if (normalizedExplicitType === 'choice' || normalizedExplicitType === 'subjective') {
+    return normalizedExplicitType
+  }
+  return 'unsupported'
+}
+
 export function normalizeQuestion(item) {
+  const examCode = normalizeToken(item?.examCode ?? item?.exam_code)
+  const answerType = normalizeToken(item?.answerType ?? item?.answer_type)
+  const questionType = normalizeToken(item?.questionType ?? item?.question_type)
+  const section = normalizeToken(item?.section ?? item?.subject)
+  const sectionLabel = section
+    ? getLearningSectionLabel(examCode, section)
+    : normalizeToken(item?.subjectLabel)
+  const legacyType = normalizeLegacyQuestionType(answerType, item?.type)
   return {
     questionUid: String(item?.questionUid ?? ''),
     questionNo: Number(item?.questionId ?? 0),
     id: Number(item?.questionId ?? 0),
+    questionId: Number(item?.questionId ?? item?.id ?? 0),
+    examCode,
     year: Number(item?.year ?? 0),
-    type: String(item?.type || 'choice'),
-    subject: String(item?.subject || 'ds'),
-    subjectLabel: String(item?.subjectLabel ?? ''),
+    answerType,
+    questionType,
+    section,
+    sectionLabel,
+    type: legacyType,
+    subject: section,
+    subjectLabel: sectionLabel,
     title: String(item?.title || ''),
     stem: String(item?.stem || ''),
     analysis: String(item?.analysis || ''),
@@ -35,7 +71,8 @@ export function normalizeQuestion(item) {
       ? item.subQuestions.map(normalizeSubQuestion)
       : [],
     orderNo: Number(item?.orderNo ?? 0),
-    score: Number(item?.score ?? 0)
+    score: Number(item?.score ?? 0),
+    gradingRubric: item?.gradingRubric ?? item?.grading_rubric ?? {}
   }
 }
 

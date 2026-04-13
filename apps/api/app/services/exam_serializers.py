@@ -8,16 +8,18 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+from app.core.exam_config import get_exam_definition
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
 from app.services.exam_duration import calculate_used_minutes
 
-
-SUBJECT_LABELS = {
-    "ds": "数据结构",
-    "co": "计算机组成原理",
-    "os": "操作系统",
-    "cn": "计算机网络",
-}
+def get_section_label(exam_code: str, section_code: str) -> str:
+    definition = get_exam_definition(exam_code)
+    if not definition:
+        return section_code
+    for section in definition.sections:
+        if section.code == section_code:
+            return section.label
+    return section_code
 
 
 def now_utc() -> datetime:
@@ -83,6 +85,8 @@ def serialize_exam_session(
 
     return {
         "id": session.id,
+        "examCode": session.exam_code,
+        "examName": get_exam_definition(session.exam_code).name if get_exam_definition(session.exam_code) else session.exam_code,
         "mode": session.mode,
         "year": session.year,
         "status": session.status,
@@ -119,10 +123,13 @@ def serialize_question(question: Question) -> dict:
     return {
         "id": question.id,
         "questionUid": question.question_uid,
+        "examCode": question.exam_code,
         "year": question.year,
         "questionId": question.question_id,
-        "type": question.type,
-        "subject": question.subject,
+        "answerType": question.answer_type,
+        "questionType": question.question_type,
+        "section": question.section,
+        "score": question.score,
         "title": question.title,
         "stem": question.stem,
         "analysis": question.analysis,
@@ -137,12 +144,14 @@ def serialize_question(question: Question) -> dict:
 def serialize_exam_item(item: ExamSessionItem, question: Question | None) -> dict:
     payload = {
         "questionUid": item.question_uid,
+        "examCode": question.exam_code if question else "",
         "year": item.year,
         "questionId": item.question_id,
         "orderNo": item.order_no,
-        "subject": item.subject,
-        "subjectLabel": SUBJECT_LABELS.get(item.subject, item.subject.upper()),
-        "type": item.question_type,
+        "section": item.section,
+        "sectionLabel": get_section_label(question.exam_code if question else "", item.section),
+        "answerType": item.answer_type,
+        "questionType": item.question_type,
         "score": item.score,
     }
     if question:
@@ -201,13 +210,16 @@ def serialize_exam_review_item(question: Question, answer: ExamSessionAnswer | N
     # 复盘项会同时携带原题信息、用户作答和参考答案，避免前端再拼装多份数据源。
     return {
         "questionUid": question.question_uid,
+        "examCode": question.exam_code,
         "year": question.year,
         "questionId": question.question_id,
-        "subject": question.subject,
-        "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
+        "section": question.section,
+        "sectionLabel": get_section_label(question.exam_code, question.section),
         "pointIds": question.point_ids,
         "title": question.title,
-        "type": question.type,
+        "answerType": question.answer_type,
+        "questionType": question.question_type,
+        "score": question.score,
         "stem": question.stem,
         "analysis": question.analysis,
         "options": question.options,

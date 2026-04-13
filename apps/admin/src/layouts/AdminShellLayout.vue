@@ -16,7 +16,12 @@ const booting = adminAuth.booting
 function switchView(mode) {
   const targetPath = mode === 'guides' ? ADMIN_GUIDES_PATH : ADMIN_AUTHORING_PATH
   if (targetPath === route.path) return
-  router.push(targetPath)
+  router.push({
+    path: targetPath,
+    query: {
+      ...route.query
+    }
+  })
 }
 
 onMounted(() => {

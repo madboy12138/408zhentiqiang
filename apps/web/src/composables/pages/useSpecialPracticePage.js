@@ -1,5 +1,6 @@
 import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { normalizeExamCode } from '../../router/examRouteContext'
 import {
   buildPracticeLocation,
   isSamePracticeSelection,
@@ -31,6 +32,7 @@ export function useSpecialPracticePage(props, emit) {
   const router = useRouter()
   const subjectConfigRef = toRef(props, 'subjectConfig')
   const questionsRef = toRef(props, 'questions')
+  const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
   const initialRouteSelection = readPracticeRouteSelection(route.query)
   const syncingFromRoute = ref(false)
   const routeSelectionAppliedOnce = ref(false)
@@ -44,7 +46,8 @@ export function useSpecialPracticePage(props, emit) {
 
   const knowledgeGuideStore = useKnowledgeGuideStore()
   const currentGuideQuery = computed(() => ({
-    subject: treeState.currentSubject.value,
+    examCode: selectedExamCode.value,
+    section: treeState.currentSubject.value,
     chapterId: treeState.selectedChapter.value?.id || '',
     pointId: treeState.selectedPoint.value?.pointId || ''
   }))
@@ -65,6 +68,7 @@ export function useSpecialPracticePage(props, emit) {
     return normalizePracticeRouteSelection(selection, practiceTreesBySubject.value[selection.subject])
   })
   const uiSelection = computed(() => ({
+    examCode: selectedExamCode.value,
     subject: treeState.currentSubject.value,
     chapter: treeState.selectedChapterId.value,
     point: treeState.selectedPointId.value,

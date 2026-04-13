@@ -9,6 +9,9 @@ const saveQuestionMarkdownMock = vi.hoisted(() => vi.fn())
 const uploadQuestionImageMock = vi.hoisted(() => vi.fn())
 const emitQuestionBankUpdateMock = vi.hoisted(() => vi.fn())
 const handleAuthExpiredMock = vi.hoisted(() => vi.fn())
+const routerState = vi.hoisted(() => ({
+  currentRoute: { value: { query: { exam: '408' } } }
+}))
 
 vi.mock('../../../src/repositories/adminAuthoringRepository.js', () => ({
   searchExistingQuestions: searchExistingQuestionsMock,
@@ -31,6 +34,10 @@ vi.mock('../../../src/stores/admin/useAdminAuthStore.js', () => ({
   })
 }))
 
+vi.mock('../../../src/router/index.js', () => ({
+  router: routerState
+}))
+
 async function loadStoreModule() {
   vi.resetModules()
   return await import('../../../src/stores/admin/useAdminAuthoringStore.js')
@@ -38,6 +45,7 @@ async function loadStoreModule() {
 
 describe('useAdminAuthoringStore', () => {
   beforeEach(() => {
+    routerState.currentRoute.value = { query: { exam: '408' } }
     searchExistingQuestionsMock.mockReset()
     getExistingQuestionDraftMock.mockReset()
     generateGradingRubricDraftMock.mockReset()
@@ -54,10 +62,13 @@ describe('useAdminAuthoringStore', () => {
       items: [
         {
           questionUid: 'q_admin_authoring_1',
+          examCode: '408',
           year: 2025,
           questionId: 8,
-          type: 'choice',
-          subject: 'ds',
+          answerType: 'single_choice',
+          questionType: 'choice',
+          section: 'ds',
+          score: 2,
           title: '复杂度判断',
           sourceSummary: { syncStatus: 'synced' },
           relationSummary: { commentCount: 1, tagCount: 2, wrongBookCount: 3, submissionCount: 4 }
@@ -68,10 +79,13 @@ describe('useAdminAuthoringStore', () => {
       message: '题目已载入，可继续编辑。',
       question: {
         questionUid: 'q_admin_authoring_1',
+        examCode: '408',
         year: 2025,
         questionId: 8,
-        type: 'choice',
-        subject: 'ds',
+        answerType: 'single_choice',
+        questionType: 'choice',
+        section: 'ds',
+        score: 2,
         title: '复杂度判断',
         pointIds: ['DS-1-1'],
         options: [
@@ -108,6 +122,7 @@ describe('useAdminAuthoringStore', () => {
 
     expect(searchExistingQuestionsMock).toHaveBeenCalledWith(
       expect.objectContaining({
+        examCode: '408',
         year: 2025,
         questionId: 8
       }),
@@ -118,8 +133,8 @@ describe('useAdminAuthoringStore', () => {
     expect(store.form.questionUid).toBe('q_admin_authoring_1')
     expect(store.form.questionId).toBe(8)
     expect(store.readinessSummary.value).toEqual({
-      completedCount: 5,
-      totalCount: 5,
+      completedCount: 6,
+      totalCount: 6,
       summaryText: '已满足发布前检查',
       isComplete: true
     })
@@ -139,6 +154,7 @@ describe('useAdminAuthoringStore', () => {
     expect(store.identityLocked.value).toBe(false)
     expect(store.form.questionUid).toBe('')
     expect(store.form.questionId).toBe(1)
+    expect(store.form.examCode).toBe('408')
   })
 
   it('builds a compact readiness summary for incomplete drafts', async () => {
@@ -147,13 +163,13 @@ describe('useAdminAuthoringStore', () => {
 
     expect(store.readinessSummary.value).toEqual({
       completedCount: 0,
-      totalCount: 5,
-      summaryText: '待补充：基本信息、知识点，等 3 项待补充',
+      totalCount: 6,
+      summaryText: '待补充：基本信息、题型与分值，等 4 项待补充',
       isComplete: false
     })
     expect(store.canPublish.value).toBe(false)
-    expect(store.publishStatusText.value).toBe('待补充：基本信息、知识点，等 3 项待补充')
-    expect(store.publishDisabledReason.value).toBe('待补充：基本信息、知识点，等 3 项待补充')
+    expect(store.publishStatusText.value).toBe('待补充：基本信息、题型与分值，等 4 项待补充')
+    expect(store.publishDisabledReason.value).toBe('待补充：基本信息、题型与分值，等 4 项待补充')
   })
 
   it('keeps knowledge point search and selected tags in sync with pointIdsText', async () => {

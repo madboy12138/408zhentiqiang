@@ -5,11 +5,14 @@ import AuthoringPreviewPanel from '../../../src/admin/components/authoring/Autho
 
 function createPreviewQuestion(overrides = {}) {
   return {
+    examCode: '408',
     title: '复杂度判断',
     year: 2026,
     questionId: 43,
-    subject: 'ds',
-    type: 'choice',
+    section: 'ds',
+    answerType: 'single_choice',
+    questionType: 'choice',
+    score: 2,
     pointIds: ['DS-1-1'],
     stem: '请判断时间复杂度。',
     analysis: '先找主导操作。',
@@ -44,8 +47,9 @@ function mountPreviewPanel(props = {}) {
     runPreviewAction: vi.fn(),
     previewActionLabel: '生成预览',
     previewActionDisabled: false,
-    subjectLabel: (subject) => subject,
-    questionTypeLabel: (type) => type,
+    sectionLabel: (_examCode, section) => section,
+    answerTypeLabel: (answerType) => answerType,
+    questionTypeLabel: (_examCode, questionType) => questionType,
     renderMarkdown: (source) => `<p>${source}</p>`,
     ...props
   })

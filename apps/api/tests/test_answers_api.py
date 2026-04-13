@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.models import Question, UserQuestionTag
+from apps.api.tests.support import ExamAwareClient, build_question
 
 
 class AnswersApiTestCase(unittest.TestCase):
@@ -48,7 +49,7 @@ class AnswersApiTestCase(unittest.TestCase):
                 db.close()
 
         self.app.dependency_overrides[get_db] = override_get_db
-        self.client = TestClient(self.app)
+        self.client = ExamAwareClient(TestClient(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -60,7 +61,7 @@ class AnswersApiTestCase(unittest.TestCase):
         with self.SessionLocal() as db:
             db.add_all(
                 [
-                    Question(
+                    build_question(
                         question_uid="q_answers_choice",
                         year=2025,
                         question_id=1,
@@ -79,7 +80,7 @@ class AnswersApiTestCase(unittest.TestCase):
                         answer="A",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_answers_subjective",
                         year=2025,
                         question_id=41,

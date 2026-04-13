@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {
   buildGuideTargetLabel,
   formatGuideLoadedFrom,
@@ -9,11 +10,15 @@ import {
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { useAdminGuidesStore } from '../stores/admin/useAdminGuidesStore'
 
+const route = useRoute()
+const router = useRouter()
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const contentImageInputRef = ref(null)
 const contentTextareaRef = ref(null)
 const {
-  SUBJECT_OPTIONS,
+  examOptions,
+  activeExamCode,
+  hasSelectedExam,
   form,
   loadingAction,
   loadingExisting,
@@ -29,6 +34,7 @@ const {
   targetPath,
   savedPath,
   sourceSummary,
+  sectionOptions,
   chapterOptions,
   pointOptions,
   loadExisting,
@@ -38,6 +44,24 @@ const {
   uploadContentImage,
   resetForm
 } = useAdminGuidesStore()
+
+function handleExamChange(event) {
+  const nextExamCode = String(event?.target?.value || '').trim()
+  const nextQuery = {
+    ...route.query
+  }
+
+  if (nextExamCode) {
+    nextQuery.exam = nextExamCode
+  } else {
+    delete nextQuery.exam
+  }
+
+  router.replace({
+    path: route.path,
+    query: nextQuery
+  })
+}
 
 function openContentImagePicker() {
   contentImageInputRef.value?.click()
@@ -62,7 +86,7 @@ onMounted(async () => {
       <div>
         <p class="kicker">Guide Authoring</p>
         <h2>录入知识点讲解</h2>
-        <p class="muted">支持学科、章节、考点三级文档，正文直接以 Markdown 长文方式维护。</p>
+        <p class="muted">支持分册、章节、考点三级文档，正文直接以 Markdown 长文方式维护。</p>
       </div>
       <div class="metric-grid">
         <article v-for="metric in heroMetrics" :key="metric.label" class="metric">
@@ -90,25 +114,31 @@ onMounted(async () => {
 
           <div class="form-grid">
             <label>
+              <span>考试</span>
+              <select :value="activeExamCode || ''" @change="handleExamChange">
+                <option value="">请选择考试</option>
+                <option v-for="option in examOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+            <label>
               <span>层级</span>
-              <select v-model="form.kind">
-                <option value="subject">学科总览</option>
+              <select v-model="form.kind" :disabled="!hasSelectedExam">
+                <option value="subject">分册总览</option>
                 <option value="chapter">章节导读</option>
                 <option value="point">考点讲解</option>
               </select>
             </label>
 
             <label>
-              <span>学科</span>
-              <select v-model="form.subject">
-                <option v-for="option in SUBJECT_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}
-                </option>
+              <span>分册</span>
+              <select v-model="form.section" :disabled="!hasSelectedExam">
+                <option v-for="option in sectionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
               </select>
             </label>
 
             <label v-if="form.kind !== 'subject'">
               <span>章节</span>
-              <select v-model="form.chapterNumber">
+              <select v-model="form.chapterNumber" :disabled="!hasSelectedExam || !chapterOptions.length">
                 <option v-for="chapter in chapterOptions" :key="chapter.id" :value="chapter.chapterNumber">
                   {{ chapter.displayName || chapter.name }}
                 </option>
@@ -117,7 +147,7 @@ onMounted(async () => {
 
             <label v-if="form.kind === 'point'" class="full">
               <span>考点</span>
-              <select v-model="form.pointId">
+              <select v-model="form.pointId" :disabled="!hasSelectedExam || !pointOptions.length">
                 <option v-for="point in pointOptions" :key="point.id" :value="point.id">
                   {{ point.displayLabel || `${point.id} ${point.name}` }}
                 </option>
@@ -149,7 +179,7 @@ onMounted(async () => {
           <input :ref="contentImageInputRef" class="sr-only" type="file"
             accept="image/png,image/jpeg,image/webp,image/gif" @change="handleContentImageSelected" />
           <p class="muted small field-helper">
-            配图会保存到 <code>assets/guide-assets/{{ form.subject }}/{{ form.kind }}/...</code>，并自动生成 Markdown 图片语法。
+            配图会保存到 <code>assets/guide-assets/{{ form.examCode }}/{{ form.section }}/{{ form.kind }}/...</code>，并自动生成 Markdown 图片语法。
           </p>
           <label class="full">
             <span>正文内容</span>
@@ -161,7 +191,7 @@ onMounted(async () => {
 
         <div class="toolbar">
           <div class="row wrap">
-            <button type="button" class="ghost-btn strong" :disabled="loadingExisting" @click="loadExisting">
+            <button type="button" class="ghost-btn strong" :disabled="loadingExisting || !hasSelectedExam" @click="loadExisting">
               {{ loadingExisting ? '读取中...' : '读取已有' }}
             </button>
             <button type="button" class="ghost-btn" @click="resetForm">清空重置</button>
@@ -169,18 +199,19 @@ onMounted(async () => {
           <div class="row wrap">
             <label class="row checkbox-row"><input v-model="form.overwrite"
                 type="checkbox" /><span>覆盖同名源文件</span></label>
-            <button type="button" class="ghost-btn" :disabled="loadingAction !== ''" @click="runAction('preview')">
+            <button type="button" class="ghost-btn" :disabled="loadingAction !== '' || !hasSelectedExam" @click="runAction('preview')">
               {{ loadingAction === 'preview' ? '生成中...' : '生成预览' }}
             </button>
-            <button type="button" class="ghost-btn strong" :disabled="loadingAction !== ''" @click="runAction('save')">
+            <button type="button" class="ghost-btn strong" :disabled="loadingAction !== '' || !hasSelectedExam" @click="runAction('save')">
               {{ loadingAction === 'save' ? '保存中...' : '保存源文件' }}
             </button>
-            <button type="button" class="primary-btn" :disabled="loadingAction !== ''" @click="runAction('publish')">
+            <button type="button" class="primary-btn" :disabled="loadingAction !== '' || !hasSelectedExam" @click="runAction('publish')">
               {{ loadingAction === 'publish' ? '发布中...' : '发布讲解' }}
             </button>
           </div>
         </div>
 
+        <p v-if="!hasSelectedExam" class="feedback warn">请选择考试</p>
         <p v-if="errorText" class="feedback error">{{ errorText }}</p>
         <p v-if="successText" class="feedback success">{{ successText }}</p>
       </section>

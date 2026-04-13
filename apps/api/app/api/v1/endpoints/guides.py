@@ -9,12 +9,19 @@ router = APIRouter()
 
 @router.get("/resolve")
 def resolve_guide(
-    subject: str = Query(...),
+    examCode: str = Query(..., min_length=1),
+    section: str = Query(..., min_length=1),
     chapter_id: str = Query(default=""),
     point_id: str = Query(default=""),
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        return resolve_guide_for_selection(db, subject=subject, chapter_id=chapter_id, point_id=point_id)
+        return resolve_guide_for_selection(
+            db,
+            exam_code=examCode,
+            section=section,
+            chapter_id=chapter_id,
+            point_id=point_id,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -17,6 +17,7 @@ import {
   buildMockExamSessionLocation,
   normalizeMockExamYear
 } from '../../router/mockExamRouteContext'
+import { normalizeExamCode } from '../../router/examRouteContext'
 import { useMockExamLandingStore } from '../../stores/useMockExamLandingStore'
 import { useQuestionBankStore } from '../../stores/useQuestionBankStore'
 
@@ -25,6 +26,7 @@ export function useMockExamPage() {
   const router = useRouter()
   const auth = useAuth()
   const questionBankStore = useQuestionBankStore()
+  const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
   const selectedYear = ref(normalizeMockExamYear(route.query.year))
   const isLoggedIn = auth.isLoggedIn
   const userAccount = auth.userAccount
@@ -32,6 +34,7 @@ export function useMockExamPage() {
   const landingStream = useExamEventStream({
     onEvent(eventName, payload) {
       if (eventName === 'ping') return
+      if (String(payload?.examCode || '') !== String(selectedExamCode.value || '')) return
       if (Number(payload?.year || 0) !== Number(selectedYear.value)) return
       scheduleLandingReload()
     }
@@ -41,7 +44,8 @@ export function useMockExamPage() {
 
   useQuestionBankLoader({
     questionBankStore,
-    selectedYear
+    selectedYear,
+    selectedExamCode
   })
 
   const landingStore = useMockExamLandingStore()
@@ -61,7 +65,7 @@ export function useMockExamPage() {
   })
 
   function replaceLandingYearQuery(year) {
-    return router.replace(buildMockExamLandingLocation(year, route.query))
+    return router.replace(buildMockExamLandingLocation(year, selectedExamCode.value, route.query))
   }
 
   watch(
@@ -72,7 +76,19 @@ export function useMockExamPage() {
         return
       }
 
-      void landingStore.loadLandingData({ forceStats: true }).catch(() => {})
+      void landingStore.loadLandingData({ examCode: selectedExamCode.value, forceStats: true }).catch(() => {})
+    },
+    { immediate: true }
+  )
+
+  watch(
+    () => selectedExamCode.value,
+    (examCode) => {
+      if (!auth.isLoggedIn.value || !examCode) {
+        landingStore.resetLandingState()
+        return
+      }
+      void landingStore.loadLandingData({ examCode, forceStats: true }).catch(() => {})
     },
     { immediate: true }
   )
@@ -115,12 +131,12 @@ export function useMockExamPage() {
 
   function goToSession(sessionId, year = selectedYear.value) {
     if (!sessionId) return
-    router.push(buildMockExamSessionLocation(sessionId, year))
+    router.push(buildMockExamSessionLocation(sessionId, year, selectedExamCode.value))
   }
 
   function goToResult(sessionId, year = selectedYear.value) {
     if (!sessionId) return
-    router.push(buildMockExamResultLocation(sessionId, year))
+    router.push(buildMockExamResultLocation(sessionId, year, selectedExamCode.value))
   }
 
   function goToReview(sessionId, scope = 'reviewable', from = 'landing', year = selectedYear.value) {
@@ -129,7 +145,8 @@ export function useMockExamPage() {
       buildMockExamReviewLocation(sessionId, {
         scope,
         from,
-        year
+        year,
+        examCode: selectedExamCode.value
       })
     )
   }
@@ -142,7 +159,7 @@ export function useMockExamPage() {
       goToSession(landingStore.currentSession.value.id, landingStore.currentSession.value.year)
       return
     }
-    const sessionId = await landingStore.startExam(selectedYear.value)
+    const sessionId = await landingStore.startExam(selectedYear.value, selectedExamCode.value)
     goToSession(sessionId, selectedYear.value)
   }
 
@@ -154,7 +171,7 @@ export function useMockExamPage() {
       )
       return
     }
-    const sessionId = await landingStore.startExam(presentation.recommendation.value.year)
+    const sessionId = await landingStore.startExam(presentation.recommendation.value.year, selectedExamCode.value)
     goToSession(sessionId, presentation.recommendation.value.year)
   }
 
@@ -195,13 +212,17 @@ export function useMockExamPage() {
   }
 
   watch(
-    () => [isLoggedIn.value, userAccount.value, selectedYear.value],
+    () => [isLoggedIn.value, userAccount.value, selectedExamCode.value, selectedYear.value],
     () => {
       if (!isLoggedIn.value) {
         cachedHeroSnapshot.value = null
         return
       }
-      cachedHeroSnapshot.value = readMockExamLandingHeroSnapshot(userAccount.value, selectedYear.value)
+      cachedHeroSnapshot.value = readMockExamLandingHeroSnapshot(
+        userAccount.value,
+        selectedExamCode.value,
+        selectedYear.value
+      )
     },
     { immediate: true }
   )
@@ -210,6 +231,7 @@ export function useMockExamPage() {
     () => [
       isLoggedIn.value,
       userAccount.value,
+      selectedExamCode.value,
       selectedYear.value,
       presentation.heroActionResolved.value,
       presentation.heroBannerActionMode.value,
@@ -244,13 +266,13 @@ export function useMockExamPage() {
             sessionId
           }
           cachedHeroSnapshot.value = nextSnapshot
-          writeMockExamLandingHeroSnapshot(userAccount.value, selectedYear.value, nextSnapshot)
+          writeMockExamLandingHeroSnapshot(userAccount.value, selectedExamCode.value, selectedYear.value, nextSnapshot)
           return
         }
       }
 
       cachedHeroSnapshot.value = null
-      clearMockExamLandingHeroSnapshot(userAccount.value, selectedYear.value)
+      clearMockExamLandingHeroSnapshot(userAccount.value, selectedExamCode.value, selectedYear.value)
     },
     { immediate: true }
   )
@@ -270,7 +292,7 @@ export function useMockExamPage() {
   function scheduleLandingReload() {
     clearLandingReloadTimer()
     landingReloadTimer = window.setTimeout(() => {
-      void landingStore.loadLandingData({ forceStats: true }).catch(() => {})
+      void landingStore.loadLandingData({ examCode: selectedExamCode.value, forceStats: true }).catch(() => {})
     }, 180)
   }
 
@@ -279,19 +301,20 @@ export function useMockExamPage() {
     if (!isLoggedIn.value) return
     if (!landingStore.landingErrorText.value) return
     landingRetryTimer = window.setTimeout(() => {
-      void landingStore.loadLandingData({ forceStats: true }).catch(() => {})
+      void landingStore.loadLandingData({ examCode: selectedExamCode.value, forceStats: true }).catch(() => {})
     }, 5000)
   }
 
   watch(
-    () => [isLoggedIn.value, selectedYear.value],
-    ([loggedIn, year]) => {
-      if (!loggedIn || !year) {
+    () => [isLoggedIn.value, selectedExamCode.value, selectedYear.value],
+    ([loggedIn, examCode, year]) => {
+      if (!loggedIn || !examCode || !year) {
         landingStream.disconnect()
         return
       }
       void landingStream.connect({
         channel: 'landing_year',
+        examCode,
         year: Number(year)
       })
     },

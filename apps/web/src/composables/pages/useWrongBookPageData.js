@@ -5,7 +5,7 @@ import { useQuestionBankStore } from '../../stores/useQuestionBankStore'
 import { useAppShellPracticeBridge } from '../../stores/app-shell/useAppShellPracticeBridge'
 import { useAppShellWrongBookBridge } from '../../stores/app-shell/useAppShellWrongBookBridge'
 
-export function useWrongBookPageData() {
+export function useWrongBookPageData(examCode) {
   const auth = useAuth()
   const questionBankStore = useQuestionBankStore()
   const selectedYear = ref(2026)
@@ -14,9 +14,11 @@ export function useWrongBookPageData() {
 
   const practiceBridge = useAppShellPracticeBridge({
     selectedYear,
+    examCode,
     isLoggedIn: auth.isLoggedIn
   })
   const wrongBookBridge = useAppShellWrongBookBridge({
+    examCode,
     isLoggedIn: auth.isLoggedIn
   })
   const wrongQuestionUids = computed(() => {
@@ -50,7 +52,9 @@ export function useWrongBookPageData() {
       if (loggedIn) {
         practiceBridge.syncQuestionStatusFromServer({ allYears: true })
         await wrongBookBridge.syncWrongCollectionFromServer({ preserveOnError: true })
-        await questionBankStore.ensureQuestionUids(wrongQuestionUids.value).catch(() => {})
+        await questionBankStore.ensureQuestionUids(wrongQuestionUids.value, {
+          examCode: String(examCode?.value || '')
+        }).catch(() => {})
         return
       }
 
@@ -64,7 +68,9 @@ export function useWrongBookPageData() {
     wrongQuestionUids,
     (uids) => {
       if (!auth.isLoggedIn.value || !uids.length) return
-      questionBankStore.ensureQuestionUids(uids).catch(() => {})
+      questionBankStore.ensureQuestionUids(uids, {
+        examCode: String(examCode?.value || '')
+      }).catch(() => {})
     }
   )
 

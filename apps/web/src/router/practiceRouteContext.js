@@ -1,13 +1,10 @@
-import { learningSubjectConfig } from '../constants/subjectConfig'
+import { getDefaultLearningSection, getLearningSectionConfig, learningSubjectConfig } from '../constants/subjectConfig'
+import { buildExamScopedQuery, getDefaultExamCode, normalizeExamCode } from './examRouteContext'
 
-export const PRACTICE_DEFAULT_SUBJECT = String(learningSubjectConfig[0]?.key || 'ds').trim() || 'ds'
+export const PRACTICE_DEFAULT_SUBJECT = String(learningSubjectConfig[0]?.key || getDefaultExamCode() || 'ds').trim() || 'ds'
 export const PRACTICE_ALL_CHAPTER = 'all'
 export const PRACTICE_ALL_POINT = 'all'
 export const PRACTICE_DEFAULT_MODE = 'guide'
-
-const allowedSubjects = new Set(
-  learningSubjectConfig.map((subject) => String(subject?.key || '').trim()).filter(Boolean)
-)
 const allowedModes = new Set([PRACTICE_DEFAULT_MODE, 'practice'])
 
 function normalizePracticeToken(input, fallback) {
@@ -15,9 +12,30 @@ function normalizePracticeToken(input, fallback) {
   return normalized || fallback
 }
 
-export function normalizePracticeSubject(input) {
-  const normalized = normalizePracticeToken(input, PRACTICE_DEFAULT_SUBJECT)
-  return allowedSubjects.has(normalized) ? normalized : PRACTICE_DEFAULT_SUBJECT
+function resolvePracticeExamCode(input = {}) {
+  return normalizeExamCode(input?.examCode ?? input?.exam)
+}
+
+function resolveAllowedSections(examCode) {
+  return new Set(
+    getLearningSectionConfig(examCode)
+      .map((subject) => String(subject?.key || '').trim())
+      .filter(Boolean)
+  )
+}
+
+export function normalizePracticeSubject(input, examCode = '') {
+  const normalizedExamCode = normalizeExamCode(examCode)
+  const fallback = getDefaultLearningSection(normalizedExamCode) || PRACTICE_DEFAULT_SUBJECT
+  const allowedSections = resolveAllowedSections(normalizedExamCode || getDefaultExamCode())
+  const normalized = normalizePracticeToken(input, fallback)
+  return allowedSections.has(normalized) ? normalized : fallback
+}
+
+export const normalizePracticeSection = normalizePracticeSubject
+
+export function getPracticeDefaultSection(examCode = '') {
+  return getDefaultLearningSection(normalizeExamCode(examCode)) || PRACTICE_DEFAULT_SUBJECT
 }
 
 export function normalizePracticeMode(input) {
@@ -26,7 +44,8 @@ export function normalizePracticeMode(input) {
 }
 
 export function readPracticeRouteSelection(input = {}) {
-  const subject = normalizePracticeSubject(input?.subject)
+  const examCode = resolvePracticeExamCode(input)
+  const subject = normalizePracticeSubject(input?.section ?? input?.subject, examCode)
   const chapter = normalizePracticeToken(input?.chapter, PRACTICE_ALL_CHAPTER)
   const mode = normalizePracticeMode(input?.mode)
   const point = chapter === PRACTICE_ALL_CHAPTER
@@ -34,6 +53,9 @@ export function readPracticeRouteSelection(input = {}) {
     : normalizePracticeToken(input?.point, PRACTICE_ALL_POINT)
 
   return {
+    examCode,
+    exam: examCode,
+    section: subject,
     subject,
     chapter,
     point,
@@ -74,6 +96,7 @@ export function isSamePracticeSelection(left = {}, right = {}) {
   const normalizedRight = readPracticeRouteSelection(right)
 
   return (
+    normalizedLeft.examCode === normalizedRight.examCode &&
     normalizedLeft.subject === normalizedRight.subject &&
     normalizedLeft.chapter === normalizedRight.chapter &&
     normalizedLeft.point === normalizedRight.point &&
@@ -86,9 +109,9 @@ export function buildPracticeQuery(input = {}, tree = null) {
     ? normalizePracticeRouteSelection(input, tree)
     : readPracticeRouteSelection(input)
 
-  const query = {}
-  if (selection.subject !== PRACTICE_DEFAULT_SUBJECT) {
-    query.subject = selection.subject
+  const query = buildExamScopedQuery(selection.examCode)
+  if (selection.subject !== getPracticeDefaultSection(selection.examCode)) {
+    query.section = selection.subject
   }
   if (selection.chapter !== PRACTICE_ALL_CHAPTER) {
     query.chapter = selection.chapter

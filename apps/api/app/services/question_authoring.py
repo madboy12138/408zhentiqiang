@@ -1,8 +1,4 @@
-"""录题场景下 Markdown 与数据库之间的转换辅助工具。
-
-管理端会把题目写回 Markdown 源文件，而运行时接口读取的是数据库中的规范化行。
-这里负责让这两种表示始终通过同一套校验与转换流程保持一致。
-"""
+"""录题场景下 Markdown 与数据库之间的转换辅助工具。"""
 
 from __future__ import annotations
 
@@ -14,11 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.exam_config import require_exam_definition
+from app.core.exam_fields import answer_type_uses_option_selection, normalize_answer_type
 from app.core.question_identity import generate_question_uid
 from app.models import Question
 
-SUBJECT_SET = {"ds", "co", "os", "cn"}
-TYPE_SET = {"choice", "subjective"}
 STRICTNESS_SET = {"strict", "normal", "loose"}
 RUBRIC_STATUS_SET = {"draft", "published"}
 PARTIAL_POLICY_SET = {"allow_partial", "all_or_nothing", "half_if_partial"}
@@ -71,8 +67,7 @@ def parse_sections(markdown: str) -> dict[str, str]:
 
         start = current.end()
         end = next_heading.start() if next_heading else len(content)
-        body = content[start:end].strip()
-        sections[title] = body
+        sections[title] = content[start:end].strip()
 
     return {
         "stem": sections.get("stem", ""),
@@ -123,6 +118,25 @@ def parse_options(raw_options) -> list[dict]:
     return options
 
 
+def normalize_answer_value(raw_value, *, answer_type: str) -> str:
+    normalized_answer_type = normalize_answer_type(answer_type)
+    if normalized_answer_type == "multiple_choice":
+        if isinstance(raw_value, list):
+            tokens = raw_value
+        else:
+            tokens = re.split(r"[\s,，;；]+", str(raw_value or ""))
+        seen: set[str] = set()
+        normalized_tokens: list[str] = []
+        for token in tokens:
+            item = str(token or "").strip().upper()
+            if not item or item in seen:
+                continue
+            normalized_tokens.append(item)
+            seen.add(item)
+        return ",".join(normalized_tokens)
+    return str(raw_value or "").strip().upper()
+
+
 def parse_sub_questions(raw_value) -> list[dict]:
     if raw_value in (None, "", []):
         return []
@@ -132,7 +146,7 @@ def parse_sub_questions(raw_value) -> list[dict]:
     if isinstance(raw_value, str):
         items = [line.strip() for line in normalize_line_endings(raw_value).split("\n") if line.strip()]
         for index, stem in enumerate(items, start=1):
-            normalized.append({"id": index, "stem": stem})
+            normalized.append({"id": str(index), "stem": stem})
         return normalized
 
     if not isinstance(raw_value, list):
@@ -143,7 +157,7 @@ def parse_sub_questions(raw_value) -> list[dict]:
             stem = item.strip()
             if not stem:
                 continue
-            normalized.append({"id": index, "stem": stem})
+            normalized.append({"id": str(index), "stem": stem})
             continue
 
         if not isinstance(item, dict):
@@ -153,21 +167,24 @@ def parse_sub_questions(raw_value) -> list[dict]:
         if not stem:
             raise ValueError(f"subQuestions[{index - 1}] 缺少 stem")
 
-        entry = {"id": int(item.get("id") or index), "stem": stem}
+        entry = {"id": str(item.get("id") or index), "stem": stem}
         answer = str(item.get("answer") or "").strip()
         if answer:
             entry["answer"] = answer
+        raw_max_score = item.get("maxScore")
+        if raw_max_score not in (None, ""):
+            entry["maxScore"] = parse_score_value(raw_max_score, default=0)
         normalized.append(entry)
 
     return normalized
 
 
-def parse_score_value(raw_value, *, default: float = 0.0) -> float:
+def parse_score_value(raw_value, *, default: int = 0) -> int:
     try:
         value = float(raw_value)
     except (TypeError, ValueError):
-        return float(default)
-    return round(max(value, 0.0), 2)
+        return int(default)
+    return max(int(round(value)), 0)
 
 
 def parse_alias_list(raw_value) -> list[str]:
@@ -281,7 +298,7 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
             "label": str(item.get("label") or f"({index})").strip() or f"({index})",
             "prompt": str(item.get("prompt") or item.get("stem") or "").strip(),
             "questionType": question_type,
-            "maxScore": parse_score_value(item.get("maxScore"), default=0.0),
+            "maxScore": parse_score_value(item.get("maxScore"), default=0),
             "sourceQuestionLabels": parse_label_list(item.get("sourceQuestionLabels") or []),
             "sourceQuestionIndexes": parse_index_list(item.get("sourceQuestionIndexes") or []),
             **normalize_dependency_fields(item),
@@ -306,7 +323,7 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
                 scoring_points.append(
                     {
                         "title": str(point.get("title") or "").strip(),
-                        "maxScore": parse_score_value(point.get("maxScore"), default=0.0),
+                        "maxScore": parse_score_value(point.get("maxScore"), default=0),
                         "description": str(point.get("description") or "").strip(),
                         "acceptableAliases": parse_alias_list(point.get("acceptableAliases") or []),
                         "deductionNotes": str(point.get("deductionNotes") or "").strip(),
@@ -321,9 +338,9 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
 
         sub_questions.append(normalized_item)
 
-    total_score = parse_score_value(raw_value.get("totalScore"), default=0.0)
+    total_score = parse_score_value(raw_value.get("totalScore"), default=0)
     if total_score <= 0 and sub_questions:
-        total_score = round(sum(parse_score_value(item.get("maxScore"), default=0.0) for item in sub_questions), 2)
+        total_score = sum(parse_score_value(item.get("maxScore"), default=0) for item in sub_questions)
 
     normalized_status = str(raw_value.get("status") or default_status).strip().lower()
 
@@ -337,33 +354,70 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
     }
 
 
+def _resolve_score(data: dict, *, answer_type: str, sub_questions: list[dict], grading_rubric: dict, source_label: str) -> int:
+    score = parse_score_value(data.get("score"), default=0)
+    if score > 0:
+        return score
+    if answer_type_uses_option_selection(answer_type):
+        raise ValueError(f"{source_label} score 必须是正整数")
+    rubric_total = parse_score_value(grading_rubric.get("totalScore"), default=0)
+    if rubric_total > 0:
+        return rubric_total
+    if sub_questions:
+        score = sum(parse_score_value(item.get("maxScore"), default=0) for item in sub_questions if isinstance(item, dict))
+        if score > 0:
+            return score
+    raise ValueError(f"{source_label} score 必须是正整数")
+
+
+def _validate_exam_semantics(*, exam_code: str, section: str, answer_type: str, question_type: str, source_label: str) -> None:
+    definition = require_exam_definition(exam_code)
+    if not any(item.code == section for item in definition.sections):
+        raise ValueError(f"{source_label} section 不属于考试 {exam_code}")
+    question_type_definition = next(
+        (item for item in definition.question_types if item.code == question_type),
+        None,
+    )
+    if question_type_definition is None:
+        raise ValueError(f"{source_label} questionType 不属于考试 {exam_code}")
+    if answer_type not in question_type_definition.allowed_answer_types:
+        raise ValueError(f"{source_label} answerType 与 questionType 不匹配")
+    if section not in question_type_definition.allowed_sections:
+        raise ValueError(f"{source_label} section 与 questionType 不匹配")
+
+
 def build_question_row_from_source(
     data: dict,
     *,
     stem: str,
     analysis: str,
     source_label: str,
+    expected_exam_code: str | None = None,
     expected_year: int | None = None,
 ) -> dict:
-    # 这里是 Markdown 导入和管理端草稿保存共用的 schema 入口，
-    # 所有录题路径都会经过同一套校验规则。
-    question_id = int(data.get("id") or data.get("questionId") or 0)
+    exam_code = str(data.get("examCode") or expected_exam_code or "").strip()
+    question_id = int(data.get("questionId") or 0)
     year = int(data.get("year") or expected_year or 0)
-    question_type = str(data.get("type") or "").strip()
-    subject = str(data.get("subject") or "").strip()
+    answer_type = normalize_answer_type(data.get("answerType"))
+    question_type = str(data.get("questionType") or "").strip()
+    section = str(data.get("section") or "").strip()
     title = str(data.get("title") or "").strip()
     point_ids = parse_point_ids(data.get("pointIds") or [])
     stem_text = str(stem or "").strip()
     analysis_text = str(analysis or data.get("analysis") or "").strip()
 
+    if not exam_code:
+        raise ValueError(f"{source_label} 缺少合法 examCode")
     if question_id <= 0:
-        raise ValueError(f"{source_label} 缺少合法 id")
+        raise ValueError(f"{source_label} 缺少合法 questionId")
     if year <= 0:
         raise ValueError(f"{source_label} 缺少合法 year")
-    if question_type not in TYPE_SET:
-        raise ValueError(f"{source_label} type 必须是 choice/subjective")
-    if subject not in SUBJECT_SET:
-        raise ValueError(f"{source_label} subject 必须是 ds/co/os/cn")
+    if not answer_type:
+        raise ValueError(f"{source_label} answerType 非法")
+    if not question_type:
+        raise ValueError(f"{source_label} questionType 不能为空")
+    if not section:
+        raise ValueError(f"{source_label} section 不能为空")
     if not title:
         raise ValueError(f"{source_label} title 不能为空")
     if not point_ids:
@@ -377,30 +431,52 @@ def build_question_row_from_source(
     grading_rubric: dict = {}
     grading_rubric_draft: dict = {}
 
-    if question_type == "choice":
+    _validate_exam_semantics(
+        exam_code=exam_code,
+        section=section,
+        answer_type=answer_type,
+        question_type=question_type,
+        source_label=source_label,
+    )
+
+    if answer_type_uses_option_selection(answer_type):
         options = parse_options(data.get("options"))
-        answer = str(data.get("answer") or "").strip().upper()
+        answer = normalize_answer_value(data.get("answer"), answer_type=answer_type)
         if len(options) < 2:
-            raise ValueError(f"{source_label} 选择题 options 至少 2 项")
+            raise ValueError(f"{source_label} 客观题 options 至少 2 项")
         option_keys = {item["key"] for item in options}
-        if answer not in option_keys:
-            raise ValueError(f"{source_label} answer 必须命中 options.key")
+        if answer_type == "multiple_choice":
+            answer_keys = {item for item in answer.split(",") if item}
+            if not answer_keys or not answer_keys.issubset(option_keys):
+                raise ValueError(f"{source_label} answer 必须命中 options.key")
+        else:
+            if answer not in option_keys:
+                raise ValueError(f"{source_label} answer 必须命中 options.key")
     else:
+        answer = str(data.get("answer") or "").strip()
         sub_questions = parse_sub_questions(data.get("subQuestions"))
-        grading_rubric = parse_grading_rubric(
-            data.get("gradingRubric") or {},
-            default_status="published",
-        )
+        grading_rubric = parse_grading_rubric(data.get("gradingRubric") or {}, default_status="published")
         grading_rubric_draft = parse_grading_rubric(
             data.get("gradingRubricDraft") or {},
             default_status="draft",
         )
 
+    score = _resolve_score(
+        data,
+        answer_type=answer_type,
+        sub_questions=sub_questions,
+        grading_rubric=grading_rubric,
+        source_label=source_label,
+    )
+
     return {
+        "exam_code": exam_code,
         "year": year,
         "question_id": question_id,
-        "type": question_type,
-        "subject": subject,
+        "answer_type": answer_type,
+        "question_type": question_type,
+        "section": section,
+        "score": score,
         "title": title,
         "stem": stem_text,
         "analysis": analysis_text,
@@ -413,7 +489,7 @@ def build_question_row_from_source(
     }
 
 
-def validate_and_transform_file(file_path: Path, expected_year: int) -> dict:
+def validate_and_transform_file(file_path: Path, expected_year: int, expected_exam_code: str) -> dict:
     raw_text = file_path.read_text(encoding="utf-8")
     data, markdown_body = parse_front_matter(raw_text, str(file_path))
     sections = parse_sections(markdown_body)
@@ -423,15 +499,19 @@ def validate_and_transform_file(file_path: Path, expected_year: int) -> dict:
         analysis=sections.get("analysis", ""),
         source_label=str(file_path),
         expected_year=expected_year,
+        expected_exam_code=expected_exam_code,
     )
 
 
 def validate_and_transform_payload(payload: dict) -> dict:
     data = {
-        "id": payload.get("questionId") or payload.get("id"),
+        "examCode": payload.get("examCode"),
+        "questionId": payload.get("questionId") or payload.get("id"),
         "year": payload.get("year"),
-        "type": payload.get("type"),
-        "subject": payload.get("subject"),
+        "answerType": payload.get("answerType"),
+        "questionType": payload.get("questionType"),
+        "section": payload.get("section"),
+        "score": payload.get("score"),
         "title": payload.get("title"),
         "pointIds": payload.get("pointIds"),
         "options": payload.get("options"),
@@ -454,18 +534,23 @@ def validate_and_transform_payload(payload: dict) -> dict:
 
 def build_question_markdown(row: dict) -> str:
     front_matter = {
-        "id": row["question_id"],
+        "examCode": row["exam_code"],
         "year": row["year"],
-        "type": row["type"],
-        "subject": row["subject"],
+        "questionId": row["question_id"],
+        "answerType": row["answer_type"],
+        "questionType": row["question_type"],
+        "section": row["section"],
+        "score": row["score"],
         "title": row["title"],
         "pointIds": row["point_ids"],
     }
 
-    if row["type"] == "choice":
+    if answer_type_uses_option_selection(row["answer_type"]):
         front_matter["options"] = row["options"]
         front_matter["answer"] = row["answer"]
     else:
+        if row["answer"]:
+            front_matter["answer"] = row["answer"]
         if row["sub_questions"]:
             front_matter["subQuestions"] = row["sub_questions"]
         if row["grading_rubric"]:
@@ -480,19 +565,14 @@ def build_question_markdown(row: dict) -> str:
         default_flow_style=False,
     ).strip()
 
-    stem = row["stem"].strip()
-    analysis = row["analysis"].strip()
-
     body_parts = [
         f"---\n{yaml_text}\n---",
         "## 题干",
-        stem,
+        row["stem"].strip(),
         "## 解析",
-        analysis,
+        row["analysis"].strip(),
     ]
     markdown = "\n\n".join(body_parts).strip() + "\n"
-    # 生成后的 Markdown 会立刻再走一遍解析和校验，
-    # 避免写出一份之后导入流程反而无法接受的源文件。
     metadata, body = parse_front_matter(markdown, "生成的 Markdown")
     sections = parse_sections(body)
     validated = build_question_row_from_source(
@@ -501,7 +581,11 @@ def build_question_markdown(row: dict) -> str:
         analysis=sections["analysis"],
         source_label="生成的 Markdown",
     )
-    if validated["question_id"] != row["question_id"] or validated["year"] != row["year"]:
+    if (
+        validated["exam_code"] != row["exam_code"]
+        or validated["question_id"] != row["question_id"]
+        or validated["year"] != row["year"]
+    ):
         raise ValueError("生成的 Markdown 与原始题目数据不一致")
     return markdown
 
@@ -512,7 +596,7 @@ def save_question_markdown(
     overwrite: bool = True,
     source_root: Path = DEFAULT_QUESTION_SOURCE_ROOT,
 ) -> tuple[Path, str]:
-    year_dir = source_root / str(row["year"])
+    year_dir = source_root / row["exam_code"] / str(row["year"])
     year_dir.mkdir(parents=True, exist_ok=True)
     file_path = year_dir / f"{row['question_id']}.md"
     if file_path.exists() and not overwrite:
@@ -524,12 +608,13 @@ def save_question_markdown(
 
 
 def get_question_source_path(
+    exam_code: str,
     year: int,
     question_id: int,
     *,
     source_root: Path = DEFAULT_QUESTION_SOURCE_ROOT,
 ) -> Path:
-    return source_root / str(year) / f"{question_id}.md"
+    return source_root / str(exam_code) / str(year) / f"{question_id}.md"
 
 
 def write_question_markdown_to_path(
@@ -550,10 +635,13 @@ def write_question_markdown_to_path(
 def build_question_row_from_model(question: Question) -> dict:
     return {
         "question_uid": question.question_uid,
+        "exam_code": question.exam_code,
         "year": question.year,
         "question_id": question.question_id,
-        "type": question.type,
-        "subject": question.subject,
+        "answer_type": question.answer_type,
+        "question_type": question.question_type,
+        "section": question.section,
+        "score": question.score,
         "title": question.title,
         "stem": question.stem,
         "analysis": question.analysis,
@@ -576,16 +664,20 @@ def upsert_question_row(db: Session, row: dict) -> tuple[str, Question]:
 
         conflicting = db.scalar(
             select(Question).where(
+                Question.exam_code == row["exam_code"],
                 Question.year == row["year"],
                 Question.question_id == row["question_id"],
                 Question.question_uid != question_uid,
             )
         )
         if conflicting:
-            raise ValueError("目标年份和题号已被其他题目占用，请先调整编号。")
+            raise ValueError("目标考试、年份和题号已被其他题目占用，请先调整编号。")
 
-        existing.type = row["type"]
-        existing.subject = row["subject"]
+        existing.exam_code = row["exam_code"]
+        existing.answer_type = row["answer_type"]
+        existing.question_type = row["question_type"]
+        existing.section = row["section"]
+        existing.score = row["score"]
         existing.title = row["title"]
         existing.year = row["year"]
         existing.question_id = row["question_id"]
@@ -602,12 +694,13 @@ def upsert_question_row(db: Session, row: dict) -> tuple[str, Question]:
         return "updated", existing
 
     stmt = select(Question).where(
+        Question.exam_code == row["exam_code"],
         Question.year == row["year"],
         Question.question_id == row["question_id"],
     )
     existing = db.scalar(stmt)
     if existing:
-        raise ValueError("该编号已存在已发布题目，请先通过题库检索进入编辑。")
+        raise ValueError("该考试下此编号已存在已发布题目，请先通过题库检索进入编辑。")
 
     question = Question(question_uid=generate_question_uid(), **row)
     db.add(question)
@@ -626,21 +719,28 @@ def update_question_row(
     if not existing:
         raise ValueError("题目不存在")
 
-    if existing.year != row["year"] or existing.question_id != row["question_id"]:
+    if (
+        existing.exam_code != row["exam_code"]
+        or existing.year != row["year"]
+        or existing.question_id != row["question_id"]
+    ):
         raise ValueError("题目编号不匹配，请通过当前题目的唯一标识继续编辑。")
 
-    target_path = get_question_source_path(existing.year, existing.question_id, source_root=source_root)
+    target_path = get_question_source_path(existing.exam_code, existing.year, existing.question_id, source_root=source_root)
 
     merged_row = {
         "question_uid": existing.question_uid,
         **row,
+        "exam_code": existing.exam_code,
         "year": existing.year,
         "question_id": existing.question_id,
     }
     markdown = write_question_markdown_to_path(merged_row, target_path, overwrite=True)
 
-    existing.type = row["type"]
-    existing.subject = row["subject"]
+    existing.answer_type = row["answer_type"]
+    existing.question_type = row["question_type"]
+    existing.section = row["section"]
+    existing.score = row["score"]
     existing.title = row["title"]
     existing.stem = row["stem"]
     existing.analysis = row["analysis"]
@@ -661,10 +761,13 @@ def update_question_row(
 def serialize_question_row(row: dict) -> dict:
     return {
         "questionUid": row.get("question_uid") or row.get("questionUid") or "",
+        "examCode": row["exam_code"],
         "year": row["year"],
         "questionId": row["question_id"],
-        "type": row["type"],
-        "subject": row["subject"],
+        "answerType": row["answer_type"],
+        "questionType": row["question_type"],
+        "section": row["section"],
+        "score": row["score"],
         "title": row["title"],
         "stem": row["stem"],
         "analysis": row["analysis"],

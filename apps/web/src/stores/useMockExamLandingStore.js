@@ -38,6 +38,7 @@ export function useMockExamLandingStore() {
   }
 
   async function loadLandingData(options = {}) {
+    const examCode = String(options?.examCode || '').trim()
     currentSessionLoading.value = true
     historyLoading.value = true
     historyHydratedOnce.value = false
@@ -46,11 +47,11 @@ export function useMockExamLandingStore() {
     landingErrorText.value = ''
 
     try {
-      const payload = await fetchExamLandingData(options)
+      const payload = await fetchExamLandingData(examCode)
       currentSession.value = payload.currentSession
       historyItems.value = payload.historyItems
       overviewStatsPayload.value = payload.overviewStats
-      examStatsStore.applyPayload(payload.examStats)
+      examStatsStore.applyPayload(payload.examStats, { examCode })
       return payload
     } catch (error) {
       const message = error?.message || '获取模考首页失败，请稍后重试'
@@ -66,23 +67,25 @@ export function useMockExamLandingStore() {
     }
   }
 
-  async function startExam(year) {
+  async function startExam(year, examCode = '') {
     const normalizedYear = Number(year)
+    const normalizedExamCode = String(examCode || '').trim()
     creating.value = true
     actionErrorText.value = ''
 
     try {
       const payload = await createExamSession({
+        examCode: normalizedExamCode,
         year: normalizedYear
       })
       currentSession.value = payload.session
-      await loadLandingData()
+      await loadLandingData({ examCode: normalizedExamCode })
       return Number(payload.session?.id || 0)
     } catch (error) {
       // 后端保证同一时间只有一场进行中的模考。遇到冲突时应直接恢复那场考试，
       // 而不是把用户卡在一个无法继续的错误态里。
       if (error?.status === 409 && Number(error?.sessionId || 0) > 0) {
-        await loadLandingData()
+        await loadLandingData({ examCode: normalizedExamCode })
         return Number(error.sessionId)
       }
 

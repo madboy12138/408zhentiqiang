@@ -1,13 +1,19 @@
 import { computed, reactive, ref, watch } from 'vue'
 import {
-  SUBJECT_OPTIONS,
+  ADMIN_EXAM_OPTIONS,
+  getExamName,
+  normalizeExamCode
+} from '../../admin/utils/examConfig'
+import {
   buildGuideTargetLabel,
   createDefaultGuideForm,
   formatGuideSyncStatus,
   getGuideChapterOptions,
   getGuidePointOptions,
+  getGuideSectionOptions,
   syncGuideStatusTone
 } from '../../admin/utils/guideAuthoring'
+import { router } from '../../router'
 import {
   loadExistingGuideDraft,
   previewGuideDraft,
@@ -23,7 +29,10 @@ export function useAdminGuidesStore() {
   if (adminGuidesStore) return adminGuidesStore
 
   const auth = useAdminAuthStore()
-  const form = reactive(createDefaultGuideForm())
+  const activeExamCode = computed(() => normalizeExamCode(router.currentRoute.value.query?.exam))
+  const hasSelectedExam = computed(() => Boolean(activeExamCode.value))
+  const activeExamName = computed(() => getExamName(activeExamCode.value))
+  const form = reactive(createDefaultGuideForm(activeExamCode.value))
   const loadingAction = ref('')
   const loadingExisting = ref(false)
   const uploadingImage = ref(false)
@@ -34,8 +43,9 @@ export function useAdminGuidesStore() {
   const lastPreviewSignature = ref('')
   const contentSelection = reactive({ start: 0, end: 0 })
 
-  const chapterOptions = computed(() => getGuideChapterOptions(form.subject))
-  const pointOptions = computed(() => getGuidePointOptions(form.subject, form.chapterNumber))
+  const sectionOptions = computed(() => getGuideSectionOptions(form.examCode))
+  const chapterOptions = computed(() => getGuideChapterOptions(form.examCode, form.section))
+  const pointOptions = computed(() => getGuidePointOptions(form.examCode, form.section, form.chapterNumber))
   const previewGuide = computed(() => preview.value?.guide || null)
   const markdownOutput = computed(() => preview.value?.markdown || '')
   const targetPath = computed(() => preview.value?.targetPath || '')
@@ -47,8 +57,8 @@ export function useAdminGuidesStore() {
     () => Boolean(preview.value) && Boolean(lastPreviewSignature.value) && lastPreviewSignature.value !== currentPayloadSignature.value
   )
   const heroMetrics = computed(() => [
-    { label: '链路', value: '录入 -> 预览 -> 保存 -> 发布' },
-    { label: '目标层级', value: form.kind === 'subject' ? '学科' : form.kind === 'chapter' ? '章节' : '考点' },
+    { label: '考试', value: hasSelectedExam.value ? `${activeExamCode.value} · ${activeExamName.value}` : '未选择' },
+    { label: '目标层级', value: form.kind === 'subject' ? '分册总览' : form.kind === 'chapter' ? '章节导读' : '考点讲解' },
     { label: '当前目标', value: buildGuideTargetLabel(form) }
   ])
   const operationFacts = computed(() => [
@@ -107,8 +117,9 @@ export function useAdminGuidesStore() {
 
   function buildPayload() {
     return {
+      examCode: form.examCode,
       kind: form.kind,
-      subject: form.subject,
+      section: form.section,
       chapterNumber: form.kind === 'chapter' ? form.chapterNumber : '',
       pointId: form.kind === 'point' ? form.pointId : '',
       title: form.title.trim(),
@@ -118,23 +129,54 @@ export function useAdminGuidesStore() {
     }
   }
 
+  function blockActionWithoutExam() {
+    setMessage('error', '请选择考试')
+    return false
+  }
+
   function syncDependentFields() {
+    const normalizedExamCode = normalizeExamCode(form.examCode)
+    if (form.examCode !== normalizedExamCode) {
+      form.examCode = normalizedExamCode
+    }
+
+    if (!normalizedExamCode) {
+      form.section = ''
+      form.chapterNumber = ''
+      form.pointId = ''
+      return
+    }
+
+    if (!sectionOptions.value.some((item) => item.value === form.section)) {
+      form.section = sectionOptions.value[0]?.value || ''
+    }
+
     if (!chapterOptions.value.length) {
       form.chapterNumber = ''
       form.pointId = ''
       return
     }
 
-    if (!chapterOptions.value.some((item) => item.chapterNumber === form.chapterNumber)) {
+    if (form.kind !== 'subject' && !chapterOptions.value.some((item) => item.chapterNumber === form.chapterNumber)) {
       form.chapterNumber = chapterOptions.value[0]?.chapterNumber || ''
     }
 
-    if (form.kind === 'point' && !pointOptions.value.some((item) => item.id === form.pointId)) {
-      form.pointId = pointOptions.value[0]?.id || ''
+    if (form.kind === 'point') {
+      if (!pointOptions.value.some((item) => item.id === form.pointId)) {
+        form.pointId = pointOptions.value[0]?.id || ''
+      }
+      return
     }
+
+    form.pointId = ''
   }
 
   async function runAction(action) {
+    if (!hasSelectedExam.value) {
+      blockActionWithoutExam()
+      return
+    }
+
     clearFeedback()
     loadingAction.value = action
 
@@ -159,6 +201,11 @@ export function useAdminGuidesStore() {
   }
 
   async function loadExisting() {
+    if (!hasSelectedExam.value) {
+      blockActionWithoutExam()
+      return
+    }
+
     clearFeedback()
     loadingExisting.value = true
 
@@ -167,10 +214,11 @@ export function useAdminGuidesStore() {
       preview.value = response
       markPreviewFresh()
       Object.assign(form, {
+        examCode: response.guide.examCode,
         kind: response.guide.kind,
-        subject: response.guide.subject,
-        chapterNumber: response.guide.chapterNumber || form.chapterNumber,
-        pointId: response.guide.pointId || form.pointId,
+        section: response.guide.section,
+        chapterNumber: response.guide.chapterNumber || '',
+        pointId: response.guide.pointId || '',
         title: response.guide.title,
         summary: response.guide.summary,
         contentMarkdown: response.guide.contentMarkdown,
@@ -198,6 +246,10 @@ export function useAdminGuidesStore() {
 
   async function uploadContentImage(file) {
     if (!file) return
+    if (!hasSelectedExam.value) {
+      blockActionWithoutExam()
+      return
+    }
 
     clearFeedback()
     uploadingImage.value = true
@@ -206,7 +258,8 @@ export function useAdminGuidesStore() {
       const target = form.kind === 'subject' ? 'subject' : form.kind === 'chapter' ? `chapter-${form.chapterNumber}` : form.pointId
       const response = await uploadGuideImage(
         {
-          subject: form.subject,
+          examCode: form.examCode,
+          section: form.section,
           kind: form.kind,
           target,
           file
@@ -224,7 +277,7 @@ export function useAdminGuidesStore() {
   }
 
   function resetForm() {
-    Object.assign(form, createDefaultGuideForm())
+    Object.assign(form, createDefaultGuideForm(activeExamCode.value))
     preview.value = null
     lastPreviewSignature.value = ''
     clearFeedback()
@@ -232,7 +285,16 @@ export function useAdminGuidesStore() {
   }
 
   watch(
-    () => [form.subject, form.kind, form.chapterNumber],
+    () => activeExamCode.value,
+    (examCode, previousExamCode) => {
+      if (examCode === previousExamCode) return
+      resetForm()
+    },
+    { immediate: true }
+  )
+
+  watch(
+    () => [form.examCode, form.section, form.kind, form.chapterNumber],
     () => {
       syncDependentFields()
     },
@@ -240,7 +302,10 @@ export function useAdminGuidesStore() {
   )
 
   adminGuidesStore = {
-    SUBJECT_OPTIONS,
+    examOptions: ADMIN_EXAM_OPTIONS,
+    activeExamCode,
+    activeExamName,
+    hasSelectedExam,
     form,
     loadingAction,
     loadingExisting,
@@ -256,6 +321,7 @@ export function useAdminGuidesStore() {
     targetPath,
     savedPath,
     sourceSummary,
+    sectionOptions,
     chapterOptions,
     pointOptions,
     loadExisting,

@@ -36,7 +36,7 @@ function hasAnswered(answer, question) {
   return isQuestionAnswered(question, answer)
 }
 
-export function useMockExamSessionStore(sessionIdRef) {
+export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
   const loading = ref(false)
   const errorText = ref('')
   const saveErrorText = ref('')
@@ -169,7 +169,10 @@ export function useMockExamSessionStore(sessionIdRef) {
     try {
       // 重新加载时一次性恢复整场考试快照，并尽量停留在用户刚才所在的题目，
       // 这样断线重连或重试后不会打断当前作答位置。
-      const payload = await fetchExamSessionDetail(sessionId)
+      const examCode = String(examCodeRef?.value || '')
+      const payload = examCode
+        ? await fetchExamSessionDetail(sessionId, examCode)
+        : await fetchExamSessionDetail(sessionId)
       session.value = payload.session
       items.value = payload.items
       replaceAnswers(payload.answers)
@@ -266,7 +269,11 @@ export function useMockExamSessionStore(sessionIdRef) {
     saveErrorText.value = ''
 
     try {
-      const response = await saveExamAnswer(session.value.id, questionUid, answerSnapshot)
+      const examCode = String(examCodeRef?.value || '')
+      const response = await saveExamAnswer(session.value.id, questionUid, {
+        ...answerSnapshot,
+        ...(examCode ? { examCode } : {})
+      })
       const latestRevision = answerRevisionByUid.value[questionUid] || 0
       if (latestRevision !== localRevision) {
         return true
@@ -354,7 +361,10 @@ export function useMockExamSessionStore(sessionIdRef) {
     })
 
     try {
-      const response = await uploadExamSubjectiveAnswerImage(session.value.id, questionUid, file)
+      const examCode = String(examCodeRef?.value || '')
+      const response = examCode
+        ? await uploadExamSubjectiveAnswerImage(session.value.id, questionUid, examCode, file)
+        : await uploadExamSubjectiveAnswerImage(session.value.id, questionUid, file)
       const syncedRevision = updateLocalAnswer(questionUid, response.answer?.questionUid
         ? response.answer
         : {
@@ -538,7 +548,10 @@ export function useMockExamSessionStore(sessionIdRef) {
       if (!flushResult.ok) {
         return null
       }
-      const response = await submitExamSession(session.value.id)
+      const examCode = String(examCodeRef?.value || '')
+      const response = examCode
+        ? await submitExamSession(session.value.id, examCode)
+        : await submitExamSession(session.value.id)
       session.value = {
         ...session.value,
         status: response?.status || 'submitted'
@@ -563,8 +576,8 @@ export function useMockExamSessionStore(sessionIdRef) {
   }
 
   watch(
-    sessionIdRef,
-    (sessionId) => {
+    () => [sessionIdRef?.value, examCodeRef?.value],
+    ([sessionId]) => {
       loadSession(Number(sessionId || 0))
     },
     { immediate: true }

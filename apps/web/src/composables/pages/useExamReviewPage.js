@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useExamReviewWrongBook } from '../useExamReviewWrongBook'
 import { useMarkdownRuntime } from '../useMarkdownRuntime'
+import { normalizeExamCode } from '../../router/examRouteContext'
 import {
   buildReviewViewModel,
   getQuestionReviewComponent,
@@ -30,6 +31,7 @@ export function useExamReviewPage(props, emit) {
   const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
   const reviewStore = useExamReviewStore()
   const wrongBookStore = useWrongBookStore()
+  const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
   const reviewComponentMap = { ChoiceReviewPanel, SubjectiveReviewPanel }
   const retryingSubjectiveOcr = ref(false)
   const retrySubjectiveOcrErrorText = ref('')
@@ -50,6 +52,7 @@ export function useExamReviewPage(props, emit) {
     addObjectiveWrongItemsToWrongBook
   } = useExamReviewWrongBook({
     wrongBookStore,
+    examCode: selectedExamCode.value,
     onUpdated(payload) {
       emit('wrong-book-updated', payload)
     }
@@ -145,6 +148,7 @@ export function useExamReviewPage(props, emit) {
     try {
       const reviewPayload = await reviewStore.load({
         sessionId: props.sessionId,
+        examCode: selectedExamCode.value,
         scope: props.scope,
         onLoad: syncWrongBookState
       })
@@ -184,7 +188,7 @@ export function useExamReviewPage(props, emit) {
     retrySubjectiveOcrErrorText.value = ''
     retryingSubjectiveOcr.value = true
     try {
-      await retryExamSubjectiveAnswerOcr(props.sessionId, questionUid)
+      await retryExamSubjectiveAnswerOcr(props.sessionId, questionUid, selectedExamCode.value)
       await loadReviewWorkspace()
     } catch (error) {
       retrySubjectiveOcrErrorText.value = error?.message || '重新识别作答图片失败，请稍后重试'
@@ -195,10 +199,10 @@ export function useExamReviewPage(props, emit) {
 
   function handleBack() {
     if (String(route.query.from || 'landing') === 'result') {
-      navigateBackOrReplace(router, buildMockExamResultLocation(props.sessionId, contextYear.value))
+      navigateBackOrReplace(router, buildMockExamResultLocation(props.sessionId, contextYear.value, selectedExamCode.value))
       return
     }
-    navigateBackOrReplace(router, buildMockExamLandingLocation(contextYear.value))
+    navigateBackOrReplace(router, buildMockExamLandingLocation(contextYear.value, selectedExamCode.value))
   }
 
   function footerBackText() {
@@ -216,7 +220,7 @@ export function useExamReviewPage(props, emit) {
   })
 
   watch(
-    () => [props.sessionId, props.scope],
+    () => [props.sessionId, props.scope, selectedExamCode.value],
     () => {
       appliedRouteQuestionUid = ''
       loadReviewWorkspace()

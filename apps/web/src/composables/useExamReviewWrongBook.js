@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue'
 import { isChoiceQuestionType } from '../question-types/registry'
 
-export function useExamReviewWrongBook({ wrongBookStore, onUpdated } = {}) {
+export function useExamReviewWrongBook({ wrongBookStore, examCode = '', onUpdated } = {}) {
   const store = wrongBookStore
+  const normalizedExamCode = String(examCode || '').trim()
   const actionErrorText = ref('')
   const isBatchAddingWrongBook = ref(false)
   const batchHintText = '仅加入已作答且判错的客观题；主观题、未答题和正确题不会加入错题本。'
@@ -76,7 +77,10 @@ export function useExamReviewWrongBook({ wrongBookStore, onUpdated } = {}) {
 
   async function syncWrongBookState() {
     try {
-      await store.sync({ preserveOnError: true })
+      await store.sync({
+        ...(normalizedExamCode ? { examCode: normalizedExamCode } : {}),
+        preserveOnError: true
+      })
     } catch {
       // Keep current state if sync fails.
     }
@@ -87,7 +91,12 @@ export function useExamReviewWrongBook({ wrongBookStore, onUpdated } = {}) {
 
     actionErrorText.value = ''
     const wasInWrongBook = isInWrongBook(item.questionUid)
-    const result = await (wasInWrongBook ? store.remove(item) : store.add(item, { count: 1 }))
+    const result = await (wasInWrongBook
+      ? store.remove(item, normalizedExamCode ? { examCode: normalizedExamCode } : undefined)
+      : store.add(item, {
+          ...(normalizedExamCode ? { examCode: normalizedExamCode } : {}),
+          count: 1
+        }))
 
     if (result?.ok === false) {
       actionErrorText.value = result?.error?.message || (wasInWrongBook ? '取消加入错题本失败，请稍后重试' : '加入错题本失败，请稍后重试')
@@ -114,7 +123,12 @@ export function useExamReviewWrongBook({ wrongBookStore, onUpdated } = {}) {
     isBatchAddingWrongBook.value = true
 
     try {
-      const results = await Promise.allSettled(targets.map((item) => store.add(item, { count: 1 })))
+      const results = await Promise.allSettled(
+        targets.map((item) => store.add(item, {
+          ...(normalizedExamCode ? { examCode: normalizedExamCode } : {}),
+          count: 1
+        }))
+      )
       let successCount = 0
       let failedCount = 0
 

@@ -22,11 +22,16 @@ def list_comments(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     question_uid: str | None = None,
 ) -> dict:
     thread_key = normalize_comment_thread_key(question_uid=question_uid)
 
-    stmt = select(Comment).where(Comment.question_uid == thread_key).order_by(Comment.created_at.asc())
+    stmt = (
+        select(Comment)
+        .where(Comment.exam_code == exam_code, Comment.question_uid == thread_key)
+        .order_by(Comment.created_at.asc())
+    )
 
     all_comments = db.scalars(stmt).all()
     if not all_comments:
@@ -91,11 +96,12 @@ def create_comment(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     question_uid: str | None,
     content: str,
     parent_id: int | None = None,
 ) -> dict:
-    question = find_question_by_identity(db, question_uid=question_uid)
+    question = find_question_by_identity(db, question_uid=question_uid, exam_code=exam_code)
     if not question:
         raise NotFoundError("题目不存在")
 
@@ -125,7 +131,10 @@ def create_comment(
     if parent_id is not None:
         # 当前只允许“回复主评论”，不支持继续回复回复，避免线程层级无限加深。
         parent_stmt = select(Comment).where(Comment.id == parent_id)
-        parent_stmt = parent_stmt.where(Comment.question_uid == question.question_uid)
+        parent_stmt = parent_stmt.where(
+            Comment.exam_code == question.exam_code,
+            Comment.question_uid == question.question_uid,
+        )
         parent = db.scalar(parent_stmt)
         if not parent:
             raise NotFoundError("回复目标不存在")
@@ -133,6 +142,7 @@ def create_comment(
             raise ValidationError("仅支持回复主评论")
 
     comment = Comment(
+        exam_code=question.exam_code,
         question_id=str(question.question_id),
         question_uid=question.question_uid,
         user_id=user.id,

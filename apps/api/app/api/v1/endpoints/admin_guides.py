@@ -31,8 +31,9 @@ ALLOWED_GUIDE_IMAGE_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS
 class GuideDraftInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    examCode: str
     kind: str
-    subject: str
+    section: str
     chapterNumber: str = Field(default="")
     pointId: str = Field(default="")
     title: str
@@ -41,11 +42,12 @@ class GuideDraftInput(BaseModel):
     overwrite: bool = True
 
 
-def build_guide_asset_dir(subject: str, kind: str, target: str) -> Path:
-    safe_subject = build_safe_segment(subject, fallback="misc")
+def build_guide_asset_dir(exam_code: str, section: str, kind: str, target: str) -> Path:
+    safe_exam_code = build_safe_segment(exam_code, fallback="exam")
+    safe_section = build_safe_segment(section, fallback="misc")
     safe_kind = build_safe_segment(kind, fallback="guide")
     safe_target = build_safe_segment(target, fallback="target")
-    asset_dir = (guide_asset_root / safe_subject / safe_kind / safe_target).resolve()
+    asset_dir = (guide_asset_root / safe_exam_code / safe_section / safe_kind / safe_target).resolve()
     try:
         asset_dir.relative_to(guide_asset_root)
     except ValueError as exc:
@@ -64,8 +66,9 @@ def get_next_asset_alt_text(asset_dir: Path) -> str:
 
 @router.get("/load")
 def load_existing_guide_draft(
+    exam_code: str,
     kind: str,
-    subject: str,
+    section: str,
     chapter_number: str = "",
     point_id: str = "",
     db: Session = Depends(get_db),
@@ -73,8 +76,9 @@ def load_existing_guide_draft(
     try:
         return load_existing_guide_draft_payload(
             db,
+            exam_code=exam_code,
             kind=kind,
-            subject=subject,
+            section=section,
             chapter_number=chapter_number,
             point_id=point_id,
         )
@@ -119,7 +123,8 @@ def publish_guide_draft(payload: GuideDraftInput, db: Session = Depends(get_db))
 
 @router.post("/upload-image")
 async def upload_guide_image(
-    subject: str = Form(...),
+    examCode: str = Form(...),
+    section: str = Form(...),
     kind: str = Form(...),
     target: str = Form(...),
     file: UploadFile = File(...),
@@ -139,7 +144,7 @@ async def upload_guide_image(
     if not is_valid_image_payload(extension, content):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="上传的文件不是有效图片")
 
-    asset_dir = build_guide_asset_dir(subject, kind, target)
+    asset_dir = build_guide_asset_dir(examCode, section, kind, target)
     asset_dir.mkdir(parents=True, exist_ok=True)
 
     alt_text = get_next_asset_alt_text(asset_dir)
@@ -152,12 +157,18 @@ async def upload_guide_image(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="讲解配图路径非法") from exc
 
     target_path.write_bytes(content)
-    asset_url = f"/guide-assets/{build_safe_segment(subject, fallback='misc')}/{build_safe_segment(kind, fallback='guide')}/{build_safe_segment(target, fallback='target')}/{filename}"
+    asset_url = (
+        f"/guide-assets/{build_safe_segment(examCode, fallback='exam')}/"
+        f"{build_safe_segment(section, fallback='misc')}/"
+        f"{build_safe_segment(kind, fallback='guide')}/"
+        f"{build_safe_segment(target, fallback='target')}/{filename}"
+    )
     markdown = f"![{alt_text}]({asset_url})"
 
     return {
         "message": "图片已上传，可直接插入到讲解正文中。",
-        "subject": subject,
+        "examCode": examCode,
+        "section": section,
         "kind": kind,
         "target": target,
         "assetUrl": asset_url,

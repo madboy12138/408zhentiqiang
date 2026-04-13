@@ -3,6 +3,10 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useCommentsStore } from '../stores/useCommentsStore'
 
 const props = defineProps({
+  examCode: {
+    type: String,
+    default: ''
+  },
   questionUid: {
     type: String,
     default: ''
@@ -30,6 +34,7 @@ const deleteTarget = ref(null)
 let toastTimer = null
 
 const commentContext = computed(() => ({
+  examCode: props.examCode,
   questionUid: props.questionUid
 }))
 

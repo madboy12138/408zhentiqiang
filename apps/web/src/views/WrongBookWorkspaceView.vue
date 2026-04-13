@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WrongBookCollectionPanel from '../components/wrong-book/WrongBookCollectionPanel.vue'
 import { useWrongBookPageData } from '../composables/pages/useWrongBookPageData'
-import { learningSubjectConfig } from '../constants/subjectConfig'
+import { getLearningSectionConfig } from '../constants/subjectConfig'
+import { normalizeExamCode } from '../router/examRouteContext'
 import {
   buildWrongBookLocation,
   buildWrongBookReviewLocation,
@@ -13,11 +14,13 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
+const sectionConfig = computed(() => getLearningSectionConfig(selectedExamCode.value))
 
 const {
   wrongBookBridge,
   wrongCollectedQuestions
-} = useWrongBookPageData()
+} = useWrongBookPageData(selectedExamCode)
 
 const subjectTabs = computed(() => {
   const counts = wrongCollectedQuestions.value.reduce((map, question) => {
@@ -32,7 +35,7 @@ const subjectTabs = computed(() => {
       label: '全部',
       count: wrongCollectedQuestions.value.length
     },
-    ...learningSubjectConfig.map((subject) => ({
+    ...sectionConfig.value.map((subject) => ({
       key: subject.key,
       label: subject.name,
       count: Number(counts[subject.key] || 0)
@@ -40,7 +43,7 @@ const subjectTabs = computed(() => {
   ]
 })
 
-const activeSubject = computed(() => normalizeWrongBookSubject(route.query.subject))
+const activeSubject = computed(() => normalizeWrongBookSubject(route.query.section ?? route.query.subject, selectedExamCode.value))
 const activeSubjectLabel = computed(() => {
   const matched = subjectTabs.value.find((tab) => tab.key === activeSubject.value)
   return matched?.label || '全部'
@@ -51,12 +54,13 @@ const filteredWrongQuestions = computed(() => {
 })
 
 function handleSubjectChange(subjectKey) {
-  router.replace(buildWrongBookLocation(subjectKey))
+  router.replace(buildWrongBookLocation({ examCode: selectedExamCode.value, section: subjectKey }))
 }
 
 function handleStartReview(questionUid = '') {
   router.push(buildWrongBookReviewLocation({
-    subject: activeSubject.value,
+    examCode: selectedExamCode.value,
+    section: activeSubject.value,
     questionUid
   }))
 }

@@ -28,6 +28,7 @@ def format_relative_time(created_at: datetime) -> str:
 def serialize_comment(comment: Comment, *, user_name: str, user_account: str, user_avatar: str | None, is_liked: bool, is_owner: bool) -> dict:
     return {
         "id": comment.id,
+        "examCode": comment.exam_code,
         "questionId": comment.question_id,
         "questionUid": comment.question_uid,
         "parentId": comment.parent_id,

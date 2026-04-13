@@ -8,13 +8,14 @@ import {
   isSameRouteTarget,
   normalizeMockExamYear
 } from '../router/mockExamRouteContext'
+import { normalizeExamCode } from '../router/examRouteContext'
 import {
   buildPracticeLocation,
   isPracticeRoute,
   isSamePracticeTarget,
   readPracticeRouteSelection
 } from '../router/practiceRouteContext'
-import { isWrongBookRoute } from '../router/wrongBookRouteContext'
+import { buildWrongBookLocation, isWrongBookRoute, normalizeWrongBookSubject } from '../router/wrongBookRouteContext'
 
 // 应用壳层状态只关心“当前工作区是什么、登录后该跳去哪里、顶栏需要展示什么”。
 // 题目选择和具体业务流转都留在各自 route feature 内处理。
@@ -30,20 +31,30 @@ function resolveWorkspaceMode(route) {
 // 把顶栏选择的工作区标识转换成实际要跳转的路由目标（string 或 { path, query }），
 // 作为“UI 选项 -> 路由地址”的单一映射入口。
 function resolveWorkspaceTarget(mode, route, lastPracticeTarget = null) {
+  const examCode = normalizeExamCode(route?.query?.exam)
   if (mode === 'practice') return lastPracticeTarget || buildPracticeLocation()
-  if (mode === 'wrongBook') return '/wrong-book'
+  if (mode === 'wrongBook') {
+    if (!examCode) return '/wrong-book'
+    return buildWrongBookLocation({
+      examCode,
+      section: normalizeWrongBookSubject(route?.query?.section ?? route?.query?.subject, examCode)
+    })
+  }
   if (mode !== 'mockExam') return buildPracticeLocation()
 
   // 只有当用户当前就在 mock-exam 子树内（session/result/review/landing），才允许把 year 作为上下文透传到 landing。
   // 从其它工作区（practice / wrong-book）切入 mock-exam 时，不继承 year，避免扩散 year 语义到非 mock-exam 工作区。
-  if (!isMockExamRoute(route)) return '/mock-exam'
+  if (!isMockExamRoute(route)) {
+    if (!examCode) return '/mock-exam'
+    return buildMockExamLandingLocation(0, examCode)
+  }
 
   const year = normalizeMockExamYear(route?.query?.year)
   if (year > 0) {
-    return buildMockExamLandingLocation(year)
+    return buildMockExamLandingLocation(year, examCode)
   }
 
-  return '/mock-exam'
+  return examCode ? buildMockExamLandingLocation(0, examCode) : '/mock-exam'
 }
 
 function isSameWorkspaceTarget(route, target) {
@@ -80,6 +91,8 @@ export function useAppChromeState() {
   watch(
     () => [
       route.path,
+      route.query?.exam,
+      route.query?.section,
       route.query?.subject,
       route.query?.chapter,
       route.query?.point,
@@ -110,7 +123,7 @@ export function useAppChromeState() {
 
       try {
         // 头像/资料弹窗里会展示整卷统计摘要，因此打开时主动刷新一次统计快照。
-        await examStatsStore.load()
+        await examStatsStore.load({ examCode: normalizeExamCode(route.query?.exam) })
       } catch {
         // Keep the latest cached stats snapshot when refresh fails.
       }

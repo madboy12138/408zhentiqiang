@@ -22,24 +22,29 @@ def collect_questions(source_root: Path) -> list[dict]:
         raise ValueError(f"题库目录不存在: {source_root}")
 
     all_rows: list[dict] = []
-    dedupe_keys: set[tuple[int, int]] = set()
+    dedupe_keys: set[tuple[str, int, int]] = set()
 
-    year_dirs = sorted(
-        [p for p in source_root.iterdir() if p.is_dir() and re.fullmatch(r"\d{4}", p.name)],
-        key=lambda p: p.name,
-        reverse=True,
-    )
+    exam_dirs = sorted([p for p in source_root.iterdir() if p.is_dir()], key=lambda p: p.name)
 
-    for year_dir in year_dirs:
-        expected_year = int(year_dir.name)
-        md_files = sorted([p for p in year_dir.glob("*.md") if p.is_file()], key=lambda p: p.name)
-        for file_path in md_files:
-            row = validate_and_transform_file(file_path, expected_year)
-            key = (row["year"], row["question_id"])
-            if key in dedupe_keys:
-                raise ValueError(f"发现重复题号: year={row['year']} id={row['question_id']} ({file_path})")
-            dedupe_keys.add(key)
-            all_rows.append(row)
+    for exam_dir in exam_dirs:
+        expected_exam_code = str(exam_dir.name).strip()
+        year_dirs = sorted(
+            [p for p in exam_dir.iterdir() if p.is_dir() and re.fullmatch(r"\d{4}", p.name)],
+            key=lambda p: p.name,
+            reverse=True,
+        )
+        for year_dir in year_dirs:
+            expected_year = int(year_dir.name)
+            md_files = sorted([p for p in year_dir.glob("*.md") if p.is_file()], key=lambda p: p.name)
+            for file_path in md_files:
+                row = validate_and_transform_file(file_path, expected_year, expected_exam_code)
+                key = (row["exam_code"], row["year"], row["question_id"])
+                if key in dedupe_keys:
+                    raise ValueError(
+                        f"发现重复题号: exam={row['exam_code']} year={row['year']} id={row['question_id']} ({file_path})"
+                    )
+                dedupe_keys.add(key)
+                all_rows.append(row)
 
     return all_rows
 
@@ -63,13 +68,17 @@ def import_questions(rows: list[dict], replace: bool = False) -> tuple[int, int]
 
         for row in rows:
             stmt = select(Question).where(
+                Question.exam_code == row["exam_code"],
                 Question.year == row["year"],
                 Question.question_id == row["question_id"],
             )
             existing = db.scalar(stmt)
             if existing:
-                existing.type = row["type"]
-                existing.subject = row["subject"]
+                existing.exam_code = row["exam_code"]
+                existing.answer_type = row["answer_type"]
+                existing.question_type = row["question_type"]
+                existing.section = row["section"]
+                existing.score = row["score"]
                 existing.title = row["title"]
                 existing.stem = row["stem"]
                 existing.analysis = row["analysis"]
@@ -77,6 +86,8 @@ def import_questions(rows: list[dict], replace: bool = False) -> tuple[int, int]
                 existing.options = row["options"]
                 existing.answer = row["answer"]
                 existing.sub_questions = row["sub_questions"]
+                existing.grading_rubric = row["grading_rubric"]
+                existing.grading_rubric_draft = row["grading_rubric_draft"]
                 updated += 1
             else:
                 db.add(Question(**row))

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ExamShell from '../components/exam/ExamShell.vue'
+import { normalizeExamCode } from '../router/examRouteContext'
 import {
   buildMockExamLandingLocation,
   buildMockExamResultLocation,
@@ -21,6 +22,7 @@ const route = useRoute()
 const router = useRouter()
 
 const sessionIdRef = computed(() => props.sessionId)
+const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
 const autoSubmitting = ref(false)
 
 const {
@@ -53,7 +55,7 @@ const {
   submit,
   retryFailedSubmitSaves,
   markTimedOutSubmissionTriggered
-} = useMockExamSessionStore(sessionIdRef)
+} = useMockExamSessionStore(sessionIdRef, selectedExamCode)
 
 async function handleSubmit() {
   await submit()
@@ -67,7 +69,7 @@ function resolveContextYear() {
 }
 
 function handleBack() {
-  navigateBackOrReplace(router, buildMockExamLandingLocation(resolveContextYear()))
+  navigateBackOrReplace(router, buildMockExamLandingLocation(resolveContextYear(), selectedExamCode.value))
 }
 
 watch(
@@ -76,7 +78,7 @@ watch(
     // 考试结束后直接替换到结果页，避免浏览器后退回到已结束的 session
     // 又被立刻推回结果页，形成“看似无法返回”的死 history entry。
     if (!status || status === 'in_progress' || !session.value?.id) return
-    router.replace(buildMockExamResultLocation(session.value.id, resolveContextYear()))
+    router.replace(buildMockExamResultLocation(session.value.id, resolveContextYear(), selectedExamCode.value))
   }
 )
 

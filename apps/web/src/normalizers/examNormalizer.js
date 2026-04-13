@@ -1,4 +1,5 @@
 import { normalizeQuestion } from './questionNormalizer'
+import { getLearningSectionLabel } from '../constants/subjectConfig'
 
 function normalizeSubjectiveAnswerAttachment(attachment) {
   const url = String(attachment?.url ?? '')
@@ -34,6 +35,8 @@ export function normalizeExamSession(session) {
   if (!session) return null
   return {
     id: Number(session?.id ?? 0),
+    examCode: String(session?.examCode || ''),
+    examName: String(session?.examName || ''),
     mode: String(session?.mode || 'year_full'),
     year: Number(session?.year ?? 0),
     status: String(session?.status || 'in_progress'),
@@ -124,10 +127,26 @@ export function normalizeExamYearStats(item) {
 
 function normalizeExamReviewItem(item, fallbackType = 'choice') {
   const normalizedQuestion = normalizeQuestion(item)
+  const legacyType = String(item?.type || fallbackType || normalizedQuestion.type)
   return {
     ...normalizedQuestion,
-    type: String(item?.type || fallbackType || normalizedQuestion.type),
+    type: legacyType,
     questionId: Number(item?.questionId ?? normalizedQuestion.id ?? 0),
+    examCode: String(item?.examCode || normalizedQuestion.examCode || ''),
+    answerType: String(item?.answerType || normalizedQuestion.answerType || ''),
+    questionType: String(item?.questionType || normalizedQuestion.questionType || ''),
+    section: String(item?.section || normalizedQuestion.section || ''),
+    sectionLabel: String(
+      item?.sectionLabel ||
+      normalizedQuestion.sectionLabel ||
+      getLearningSectionLabel(item?.examCode || normalizedQuestion.examCode, item?.section || normalizedQuestion.section)
+    ),
+    subject: String(item?.section || normalizedQuestion.section || ''),
+    subjectLabel: String(
+      item?.sectionLabel ||
+      normalizedQuestion.sectionLabel ||
+      getLearningSectionLabel(item?.examCode || normalizedQuestion.examCode, item?.section || normalizedQuestion.section)
+    ),
     selectedOption: String(item?.selectedOption ?? ''),
     subjectiveAnswer: String(item?.subjectiveAnswer ?? ''),
     subjectiveAnswerMode: String(item?.subjectiveAnswerMode ?? 'text'),
@@ -186,6 +205,7 @@ export function normalizeExamYearlyStats(payload) {
 }
 
 export function normalizeExamResult(payload) {
+  const sectionItems = Array.isArray(payload?.sections) ? payload.sections : payload?.subjects
   return {
     session: normalizeExamSession(payload?.session),
     summary: {
@@ -197,9 +217,20 @@ export function normalizeExamResult(payload) {
       subjectiveGradedCount: Number(payload?.summary?.subjectiveGradedCount ?? 0),
       reviewableCount: Number(payload?.summary?.reviewableCount ?? 0)
     },
-    subjects: Array.isArray(payload?.subjects)
-      ? payload.subjects.map((item) => ({
-          subject: String(item?.subject || ''),
+    sections: Array.isArray(sectionItems)
+      ? sectionItems.map((item) => ({
+          section: String(item?.section || item?.subject || ''),
+          subject: String(item?.section || item?.subject || ''),
+          label: String(item?.label || ''),
+          correct: Number(item?.correct ?? 0),
+          submitted: Number(item?.submitted ?? 0),
+          total: Number(item?.total ?? 0)
+        }))
+      : [],
+    subjects: Array.isArray(sectionItems)
+      ? sectionItems.map((item) => ({
+          section: String(item?.section || item?.subject || ''),
+          subject: String(item?.section || item?.subject || ''),
           label: String(item?.label || ''),
           correct: Number(item?.correct ?? 0),
           submitted: Number(item?.submitted ?? 0),

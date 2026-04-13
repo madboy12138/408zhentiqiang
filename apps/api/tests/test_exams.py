@@ -19,6 +19,7 @@ from app.db.session import get_db
 from app.models import ExamSession, ExamSessionAnswer, Question, User
 from app.services import subjective_grading_service
 from app.services.subjective_grading_service import run_subjective_grading_for_session
+from apps.api.tests.support import ExamAwareClient, build_question
 
 
 class ExamsApiTestCase(unittest.TestCase):
@@ -61,7 +62,7 @@ class ExamsApiTestCase(unittest.TestCase):
                 db.close()
 
         self.app.dependency_overrides[get_db] = override_get_db
-        self.client = TestClient(self.app)
+        self.client = ExamAwareClient(TestClient(self.app))
 
     def tearDown(self) -> None:
         self.client.close()
@@ -79,7 +80,7 @@ class ExamsApiTestCase(unittest.TestCase):
         with self.SessionLocal() as db:
             db.add_all(
                 [
-                    Question(
+                    build_question(
                         question_uid="q_exam_2024_choice_1",
                         year=2024,
                         question_id=1,
@@ -98,7 +99,7 @@ class ExamsApiTestCase(unittest.TestCase):
                         answer="A",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_exam_choice_1",
                         year=2025,
                         question_id=1,
@@ -117,7 +118,7 @@ class ExamsApiTestCase(unittest.TestCase):
                         answer="A",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_exam_choice_2",
                         year=2025,
                         question_id=2,
@@ -136,7 +137,7 @@ class ExamsApiTestCase(unittest.TestCase):
                         answer="B",
                         sub_questions=[],
                     ),
-                    Question(
+                    build_question(
                         question_uid="q_exam_subjective_41",
                         year=2025,
                         question_id=41,
@@ -192,6 +193,7 @@ class ExamsApiTestCase(unittest.TestCase):
             db.add(
                 ExamSession(
                     user_id=user_id,
+                    exam_code="408",
                     mode="year_full",
                     year=year,
                     status="submitted",
@@ -508,7 +510,9 @@ class ExamsApiTestCase(unittest.TestCase):
                 headers=headers,
             )
         self.assertEqual(review_response.status_code, 200)
-        review_subjective = next(item for item in review_response.json()["items"] if item["type"] == "subjective")
+        review_subjective = next(
+            item for item in review_response.json()["items"] if item["answerType"] == "structured_text"
+        )
         self.assertEqual(review_subjective["subjectiveAnswerAttachment"]["url"], upload_payload["attachment"]["url"])
         self.assertEqual(review_subjective["subjectiveAnswerMode"], "image")
 
@@ -652,6 +656,7 @@ class ExamsApiTestCase(unittest.TestCase):
                     }
                 ],
             }
+            question.score = 15
             db.add(question)
             db.commit()
 
@@ -740,6 +745,7 @@ class ExamsApiTestCase(unittest.TestCase):
                 "totalScore": 15,
                 "subQuestions": [{"label": "(1)", "prompt": "说明关键步骤", "questionType": "reasoning", "maxScore": 15}],
             }
+            question.score = 15
             db.add(question)
             db.commit()
 
@@ -905,6 +911,7 @@ class ExamsApiTestCase(unittest.TestCase):
                     }
                 ],
             }
+            question.score = 15
             db.add(question)
             db.commit()
 

@@ -4,180 +4,60 @@ import SubjectiveGradingRubricPanel from './SubjectiveGradingRubricPanel.vue'
 import { applyMarkdownToolbarAction } from '../../utils/markdownToolbar'
 
 const props = defineProps({
-  form: {
-    type: Object,
-    required: true
-  },
-  options: {
-    type: Array,
-    required: true
-  },
-  pointSuggestions: {
-    type: Array,
-    required: true
-  },
-  selectedPointEntries: {
-    type: Array,
-    required: true
-  },
-  filteredPointSuggestions: {
-    type: Array,
-    required: true
-  },
-  pointIds: {
-    type: Array,
-    required: true
-  },
-  isChoice: {
-    type: Boolean,
-    default: true
-  },
-  availableAnswerKeys: {
-    type: Array,
-    required: true
-  },
-  maxChoiceOptions: {
-    type: Number,
-    default: 6
-  },
-  identityLocked: {
-    type: Boolean,
-    default: false
-  },
-  uploadingImage: {
-    type: Boolean,
-    default: false
-  },
-  loadingAction: {
-    type: String,
-    default: ''
-  },
-  generatingRubric: {
-    type: Boolean,
-    default: false
-  },
-  errorText: {
-    type: String,
-    default: ''
-  },
-  successText: {
-    type: String,
-    default: ''
-  },
-  canPublish: {
-    type: Boolean,
-    default: false
-  },
-  publishStatusText: {
-    type: String,
-    default: ''
-  },
-  publishDisabledReason: {
-    type: String,
-    default: ''
-  },
-  gradingRubricWarnings: {
-    type: Array,
-    default: () => []
-  },
-  gradingRubricDebug: {
-    type: Object,
-    default: null
-  },
-  gradingRubricReviewWarnings: {
-    type: Array,
-    default: () => []
-  },
-  togglePoint: {
-    type: Function,
-    required: true
-  },
-  ensureAnswerStillValid: {
-    type: Function,
-    required: true
-  },
-  addOption: {
-    type: Function,
-    required: true
-  },
-  removeOption: {
-    type: Function,
-    required: true
-  },
-  openStemImagePicker: {
-    type: Function,
-    required: true
-  },
-  openOptionImagePicker: {
-    type: Function,
-    required: true
-  },
-  handleStemImageSelected: {
-    type: Function,
-    required: true
-  },
-  rememberStemSelection: {
-    type: Function,
-    required: true
-  },
-  rememberAnalysisSelection: {
-    type: Function,
-    required: true
-  },
-  handleStemPaste: {
-    type: Function,
-    required: true
-  },
-  handleAnalysisPaste: {
-    type: Function,
-    required: true
-  },
-  handleOptionPaste: {
-    type: Function,
-    required: true
-  },
-  setStemImageInputRef: {
-    type: Function,
-    required: true
-  },
-  setStemTextareaRef: {
-    type: Function,
-    required: true
-  },
-  setAnalysisTextareaRef: {
-    type: Function,
-    required: true
-  },
-  generateGradingRubric: {
-    type: Function,
-    required: true
-  },
-  publishGradingRubricDraft: {
-    type: Function,
-    required: true
-  },
-  runAction: {
-    type: Function,
-    required: true
-  }
+  form: { type: Object, required: true },
+  options: { type: Array, required: true },
+  pointSuggestions: { type: Array, required: true },
+  selectedPointEntries: { type: Array, required: true },
+  filteredPointSuggestions: { type: Array, required: true },
+  pointIds: { type: Array, required: true },
+  sectionOptions: { type: Array, required: true },
+  questionTypeOptions: { type: Array, required: true },
+  answerTypeOptions: { type: Array, required: true },
+  isChoice: { type: Boolean, default: true },
+  availableAnswerKeys: { type: Array, required: true },
+  maxChoiceOptions: { type: Number, default: 6 },
+  identityLocked: { type: Boolean, default: false },
+  hasValidExam: { type: Boolean, default: false },
+  selectedExamName: { type: String, default: '' },
+  examRequiredMessage: { type: String, default: '请选择考试' },
+  uploadingImage: { type: Boolean, default: false },
+  loadingAction: { type: String, default: '' },
+  generatingRubric: { type: Boolean, default: false },
+  errorText: { type: String, default: '' },
+  successText: { type: String, default: '' },
+  canPublish: { type: Boolean, default: false },
+  publishStatusText: { type: String, default: '' },
+  publishDisabledReason: { type: String, default: '' },
+  answerTypeLabel: { type: Function, default: (value) => value },
+  questionTypeLabel: { type: Function, default: (_examCode, value) => value },
+  sectionLabel: { type: Function, default: (_examCode, value) => value },
+  gradingRubricWarnings: { type: Array, default: () => [] },
+  gradingRubricDebug: { type: Object, default: null },
+  gradingRubricReviewWarnings: { type: Array, default: () => [] },
+  togglePoint: { type: Function, required: true },
+  ensureAnswerStillValid: { type: Function, required: true },
+  addOption: { type: Function, required: true },
+  removeOption: { type: Function, required: true },
+  openStemImagePicker: { type: Function, required: true },
+  openOptionImagePicker: { type: Function, required: true },
+  handleStemImageSelected: { type: Function, required: true },
+  rememberStemSelection: { type: Function, required: true },
+  rememberAnalysisSelection: { type: Function, required: true },
+  handleStemPaste: { type: Function, required: true },
+  handleAnalysisPaste: { type: Function, required: true },
+  handleOptionPaste: { type: Function, required: true },
+  setStemImageInputRef: { type: Function, required: true },
+  setStemTextareaRef: { type: Function, required: true },
+  setAnalysisTextareaRef: { type: Function, required: true },
+  generateGradingRubric: { type: Function, required: true },
+  publishGradingRubricDraft: { type: Function, required: true },
+  runAction: { type: Function, required: true }
 })
 
-const subQuestionText = defineModel('subQuestionText', {
-  type: String,
-  default: ''
-})
-const gradingRubric = defineModel('gradingRubric', {
-  type: Object,
-  default: () => ({})
-})
-const gradingRubricDraft = defineModel('gradingRubricDraft', {
-  type: Object,
-  default: () => ({})
-})
-const pointSearchQuery = defineModel('pointSearchQuery', {
-  type: String,
-  default: ''
-})
+const subQuestionText = defineModel('subQuestionText', { type: String, default: '' })
+const gradingRubric = defineModel('gradingRubric', { type: Object, default: () => ({}) })
+const gradingRubricDraft = defineModel('gradingRubricDraft', { type: Object, default: () => ({}) })
+const pointSearchQuery = defineModel('pointSearchQuery', { type: String, default: '' })
 
 const stemTextareaElement = ref(null)
 const analysisTextareaElement = ref(null)
@@ -185,41 +65,13 @@ const optionTextareaRefs = ref({})
 const pointPickerOpen = ref(false)
 
 const markdownActions = [
-  {
-    key: 'bold',
-    label: '粗体',
-    paths: ['M7 5h6a4 4 0 0 1 0 8H7z', 'M7 13h7a4 4 0 0 1 0 8H7z']
-  },
-  {
-    key: 'italic',
-    label: '斜体',
-    paths: ['M19 4h-5', 'M10 20H5', 'M14 4L10 20']
-  },
-  {
-    key: 'inlineCode',
-    label: '行内代码',
-    paths: ['M16 18l6-6-6-6', 'M8 6l-6 6 6 6', 'M14 4l-4 16']
-  },
-  {
-    key: 'codeBlock',
-    label: '代码块',
-    paths: ['M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M10 10l-2 2 2 2', 'M14 10l2 2-2 2']
-  },
-  {
-    key: 'formula',
-    label: '公式',
-    paths: ['M18 6H7l6 6-6 6h11', 'M9 12h7']
-  },
-  {
-    key: 'bulletList',
-    label: '无序列表',
-    paths: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M5 6h.01', 'M5 12h.01', 'M5 18h.01']
-  },
-  {
-    key: 'orderedList',
-    label: '有序列表',
-    paths: ['M10 6h11', 'M10 12h11', 'M10 18h11', 'M4 7h2v4', 'M4 11h4', 'M4 14h4l-4 4h4']
-  }
+  { key: 'bold', label: '粗体', paths: ['M7 5h6a4 4 0 0 1 0 8H7z', 'M7 13h7a4 4 0 0 1 0 8H7z'] },
+  { key: 'italic', label: '斜体', paths: ['M19 4h-5', 'M10 20H5', 'M14 4L10 20'] },
+  { key: 'inlineCode', label: '行内代码', paths: ['M16 18l6-6-6-6', 'M8 6l-6 6 6 6', 'M14 4l-4 16'] },
+  { key: 'codeBlock', label: '代码块', paths: ['M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M10 10l-2 2 2 2', 'M14 10l2 2-2 2'] },
+  { key: 'formula', label: '公式', paths: ['M18 6H7l6 6-6 6h11', 'M9 12h7'] },
+  { key: 'bulletList', label: '无序列表', paths: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M5 6h.01', 'M5 12h.01', 'M5 18h.01'] },
+  { key: 'orderedList', label: '有序列表', paths: ['M10 6h11', 'M10 12h11', 'M10 18h11', 'M4 7h2v4', 'M4 11h4', 'M4 14h4l-4 4h4'] }
 ]
 
 const imageActionPaths = ['M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M8.5 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', 'M21 15l-4.6-4.6a1 1 0 0 0-1.4 0L8 15.4 6.6 14a1 1 0 0 0-1.4 0L3 16.2']
@@ -312,153 +164,104 @@ function handlePointPickerBlur() {
       </div>
     </section>
 
-    <div class="editor-content">
-      <section class="section surface">
-        <div class="section-head">
-          <div>
-            <h3>基本信息</h3>
-            <p class="section-copy">题号身份在读取已有题目后自动锁定，避免误改旧题编号。</p>
+    <p v-if="!props.hasValidExam" class="exam-required-note">{{ props.examRequiredMessage }}</p>
+
+    <fieldset class="editor-fieldset" :disabled="!props.hasValidExam">
+      <div class="editor-content">
+        <section class="section surface">
+          <div class="section-head">
+            <div>
+              <h3>基本信息</h3>
+              <p class="section-copy">题号身份在读取已有题目后自动锁定，避免误改旧题编号。</p>
+            </div>
+            <span v-if="props.identityLocked" class="section-badge">编号已锁定</span>
           </div>
-          <span v-if="props.identityLocked" class="section-badge">编号已锁定</span>
-        </div>
-        <div class="form-grid">
-          <label>
-            <span>年份</span>
-            <input v-model.number="props.form.year" type="number" min="2000" max="2100" :readonly="props.identityLocked" />
-          </label>
-          <label>
-            <span>题号</span>
-            <input v-model.number="props.form.questionId" type="number" min="1" :readonly="props.identityLocked" />
-          </label>
-          <label>
-            <span>题型</span>
-            <select v-model="props.form.type">
-              <option value="choice">选择题</option>
-              <option value="subjective">主观题</option>
-            </select>
-          </label>
-          <label>
-            <span>学科</span>
-            <select v-model="props.form.subject">
-              <option value="ds">数据结构</option>
-              <option value="co">组成原理</option>
-              <option value="os">操作系统</option>
-              <option value="cn">计算机网络</option>
-            </select>
-          </label>
-          <label class="full">
-            <span>标题</span>
-            <input v-model="props.form.title" type="text" placeholder="例如：时间复杂度 / 银行家算法 / AOE 网" />
-          </label>
-        </div>
-      </section>
-
-      <section class="section surface">
-        <div class="section-head">
-          <div>
-            <h3>题干输入</h3>
-            <p class="section-copy">先把题目主体写完整，再继续补选项、解析和知识点。</p>
+          <div class="form-grid">
+            <label>
+              <span>考试</span>
+              <input :value="props.selectedExamName ? `${props.form.examCode} · ${props.selectedExamName}` : props.examRequiredMessage" type="text" readonly />
+            </label>
+            <label>
+              <span>年份</span>
+              <input v-model.number="props.form.year" type="number" min="2000" max="2100" :readonly="props.identityLocked" />
+            </label>
+            <label>
+              <span>题号</span>
+              <input v-model.number="props.form.questionId" type="number" min="1" :readonly="props.identityLocked" />
+            </label>
+            <label>
+              <span>分册</span>
+              <select v-model="props.form.section">
+                <option v-for="option in props.sectionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+            <label>
+              <span>题目类型</span>
+              <select v-model="props.form.questionType">
+                <option v-for="option in props.questionTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+            <label>
+              <span>作答方式</span>
+              <select v-model="props.form.answerType">
+                <option v-for="option in props.answerTypeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+              </select>
+            </label>
+            <label>
+              <span>分值</span>
+              <input v-model.number="props.form.score" type="number" min="1" />
+            </label>
+            <label class="full">
+              <span>标题</span>
+              <input v-model="props.form.title" type="text" placeholder="例如：时间复杂度 / 银行家算法 / AOE 网" />
+            </label>
+            <label class="full">
+              <span>结构摘要</span>
+              <input
+                :value="`${props.sectionLabel(props.form.examCode, props.form.section)} / ${props.questionTypeLabel(props.form.examCode, props.form.questionType)} / ${props.answerTypeLabel(props.form.answerType)}`"
+                type="text"
+                readonly
+              />
+            </label>
           </div>
-        </div>
+        </section>
 
-        <input
-          :ref="props.setStemImageInputRef"
-          class="sr-only"
-          type="file"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          @change="props.handleStemImageSelected"
-        />
-
-        <p class="muted small field-helper">
-          素材会保存到对应题目的资源目录：
-          <code>assets/question-assets/{{ props.form.year }}/{{ props.form.questionId }}/</code>。
-        </p>
-
-        <div class="field-block">
-          <div class="field-head">
-            <span>题干</span>
-            <div class="markdown-toolbar" aria-label="题干 Markdown 工具栏">
-              <button
-                v-for="item in markdownActions"
-                :key="`stem-${item.key}`"
-                type="button"
-                class="toolbar-btn icon-btn"
-                :title="item.label"
-                :aria-label="item.label"
-                @click="applyToolbarToBody('stem', item.key)"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path v-for="(path, pathIndex) in item.paths" :key="`stem-${item.key}-${pathIndex}`" :d="path" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="toolbar-btn accent icon-btn"
-                :disabled="props.uploadingImage"
-                :title="props.uploadingImage ? '图片上传中' : '插入图片'"
-                :aria-label="props.uploadingImage ? '图片上传中' : '插入图片'"
-                @click="openBodyImagePicker('stem')"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path v-for="(path, pathIndex) in imageActionPaths" :key="`stem-image-${pathIndex}`" :d="path" />
-                </svg>
-              </button>
+        <section class="section surface">
+          <div class="section-head">
+            <div>
+              <h3>题干输入</h3>
+              <p class="section-copy">先把题目主体写完整，再继续补选项、解析和知识点。</p>
             </div>
           </div>
-          <textarea
-            :ref="bindStemTextareaRef"
-            v-model="props.form.stem"
-            rows="10"
-            placeholder="请输入题干"
-            @focus="props.rememberStemSelection"
-            @click="props.rememberStemSelection"
-            @keyup="props.rememberStemSelection"
-            @paste="props.handleStemPaste"
-            @select="props.rememberStemSelection"
-          ></textarea>
-        </div>
-      </section>
 
-      <section class="section surface">
-        <div class="section-head">
-          <div>
-            <h3>{{ props.isChoice ? '选项与答案' : '主观题结构' }}</h3>
-            <p class="section-copy">{{ props.isChoice ? '答案直接绑定在选项卡上，审题时不需要再对照额外下拉框。' : '默认由 AI 根据完整题干自动识别小问。' }}</p>
-          </div>
-          <button v-if="props.isChoice" type="button" class="ghost-btn" :disabled="props.options.length >= props.maxChoiceOptions" @click="props.addOption">
-            添加选项
-          </button>
-        </div>
+          <input
+            :ref="props.setStemImageInputRef"
+            class="sr-only"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            @change="props.handleStemImageSelected"
+          />
 
-        <template v-if="props.isChoice">
-          <div class="option-grid">
-            <article v-for="(option, index) in props.options" :key="option.key" class="option-card" :class="{ correct: props.form.answer === option.key }">
-              <div class="option-card-head">
-                <div>
-                  <strong>选项 {{ option.key }}</strong>
-                  <p class="muted small">{{ props.form.answer === option.key ? '✓ 正确答案' : '可直接设为正确答案' }}</p>
-                </div>
-                <div class="option-card-actions">
-                  <label class="answer-toggle">
-                    <input v-model="props.form.answer" type="radio" name="correct-answer" :value="option.key" />
-                    <span>{{ props.form.answer === option.key ? '已选中' : '设为正确' }}</span>
-                  </label>
-                  <button type="button" class="link-btn" :disabled="props.options.length <= 2" @click="props.removeOption(index)">删除</button>
-                </div>
-              </div>
+          <p class="muted small field-helper">
+            素材会保存到对应题目的资源目录：
+            <code>assets/question-assets/{{ props.form.examCode }}/{{ props.form.year }}/{{ props.form.questionId }}/</code>。
+          </p>
 
-              <div class="markdown-toolbar mini" aria-label="选项 Markdown 工具栏">
+          <div class="field-block">
+            <div class="field-head">
+              <span>题干</span>
+              <div class="markdown-toolbar" aria-label="题干 Markdown 工具栏">
                 <button
                   v-for="item in markdownActions"
-                  :key="`${option.key}-${item.key}`"
+                  :key="`stem-${item.key}`"
                   type="button"
                   class="toolbar-btn icon-btn"
                   :title="item.label"
                   :aria-label="item.label"
-                  @click="applyToolbarToOption(option, item.key)"
+                  @click="applyToolbarToBody('stem', item.key)"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path v-for="(path, pathIndex) in item.paths" :key="`${option.key}-${item.key}-${pathIndex}`" :d="path" />
+                    <path v-for="(path, pathIndex) in item.paths" :key="`stem-${item.key}-${pathIndex}`" :d="path" />
                   </svg>
                 </button>
                 <button
@@ -467,201 +270,274 @@ function handlePointPickerBlur() {
                   :disabled="props.uploadingImage"
                   :title="props.uploadingImage ? '图片上传中' : '插入图片'"
                   :aria-label="props.uploadingImage ? '图片上传中' : '插入图片'"
-                  @click="openOptionImage(option)"
+                  @click="openBodyImagePicker('stem')"
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path v-for="(path, pathIndex) in imageActionPaths" :key="`${option.key}-image-${pathIndex}`" :d="path" />
+                    <path v-for="(path, pathIndex) in imageActionPaths" :key="`stem-image-${pathIndex}`" :d="path" />
                   </svg>
                 </button>
               </div>
-
-              <textarea
-                :ref="(element) => setOptionTextareaRef(option.key, element)"
-                v-model="option.text"
-                rows="4"
-                :placeholder="`请输入选项 ${option.key}`"
-                @input="props.ensureAnswerStillValid"
-                @paste="props.handleOptionPaste(option, $event)"
-              ></textarea>
-            </article>
+            </div>
+            <textarea
+              :ref="bindStemTextareaRef"
+              v-model="props.form.stem"
+              rows="10"
+              placeholder="请输入题干"
+              @focus="props.rememberStemSelection"
+              @click="props.rememberStemSelection"
+              @keyup="props.rememberStemSelection"
+              @paste="props.handleStemPaste"
+              @select="props.rememberStemSelection"
+            ></textarea>
           </div>
-        </template>
+        </section>
 
-        <template v-else>
-          <details class="manual-subquestions">
-            <summary>高级编辑：手动微调题目小问</summary>
-            <label class="full">
-              <span>主观题小问（可选，每行一条）</span>
-              <textarea
-                v-model="subQuestionText"
-                rows="5"
-                placeholder="通常无需预先填写。AI 生成评分依据时会根据完整题干自动拆出全部小问；这里只用于生成后人工微调。"
-              ></textarea>
-            </label>
-          </details>
-          <SubjectiveGradingRubricPanel
-            v-model:grading-rubric="gradingRubric"
-            v-model:grading-rubric-draft="gradingRubricDraft"
-            :generating="props.generatingRubric"
-            :debug-data="props.gradingRubricDebug"
-            :warnings="props.gradingRubricWarnings"
-            :review-warnings="props.gradingRubricReviewWarnings"
-            :generate-rubric="props.generateGradingRubric"
-            :publish-draft="props.publishGradingRubricDraft"
-          />
-        </template>
-      </section>
-
-      <section class="section surface">
-        <div class="section-head">
-          <div>
-            <h3>解析</h3>
-            <p class="section-copy">解析作为单独一步补充，方便和题干、选项分开思考与校对。</p>
+        <section class="section surface">
+          <div class="section-head">
+            <div>
+              <h3>{{ props.isChoice ? '选项与答案' : '主观题结构' }}</h3>
+              <p class="section-copy">{{ props.isChoice ? '答案直接绑定在选项卡上，审题时不需要再对照额外下拉框。' : '默认由 AI 根据完整题干自动识别小问。' }}</p>
+            </div>
+            <button v-if="props.isChoice" type="button" class="ghost-btn" :disabled="props.options.length >= props.maxChoiceOptions" @click="props.addOption">
+              添加选项
+            </button>
           </div>
-        </div>
 
-        <div class="field-block">
-          <div class="field-head">
-            <span>解析</span>
-            <div class="markdown-toolbar" aria-label="解析 Markdown 工具栏">
-              <button
-                v-for="item in markdownActions"
-                :key="`analysis-${item.key}`"
-                type="button"
-                class="toolbar-btn icon-btn"
-                :title="item.label"
-                :aria-label="item.label"
-                @click="applyToolbarToBody('analysis', item.key)"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path v-for="(path, pathIndex) in item.paths" :key="`analysis-${item.key}-${pathIndex}`" :d="path" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="toolbar-btn accent icon-btn"
-                :disabled="props.uploadingImage"
-                :title="props.uploadingImage ? '图片上传中' : '插入图片'"
-                :aria-label="props.uploadingImage ? '图片上传中' : '插入图片'"
-                @click="openBodyImagePicker('analysis')"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path v-for="(path, pathIndex) in imageActionPaths" :key="`analysis-image-${pathIndex}`" :d="path" />
-                </svg>
-              </button>
+          <template v-if="props.isChoice">
+            <div class="option-grid">
+              <article v-for="(option, index) in props.options" :key="option.key" class="option-card" :class="{ correct: props.form.answer === option.key }">
+                <div class="option-card-head">
+                  <div>
+                    <strong>选项 {{ option.key }}</strong>
+                    <p class="muted small">{{ props.form.answer === option.key ? '✓ 正确答案' : '可直接设为正确答案' }}</p>
+                  </div>
+                  <div class="option-card-actions">
+                    <label class="answer-toggle">
+                      <input v-model="props.form.answer" type="radio" name="correct-answer" :value="option.key" />
+                      <span>{{ props.form.answer === option.key ? '已选中' : '设为正确' }}</span>
+                    </label>
+                    <button type="button" class="link-btn" :disabled="props.options.length <= 2" @click="props.removeOption(index)">删除</button>
+                  </div>
+                </div>
+
+                <div class="markdown-toolbar mini" aria-label="选项 Markdown 工具栏">
+                  <button
+                    v-for="item in markdownActions"
+                    :key="`${option.key}-${item.key}`"
+                    type="button"
+                    class="toolbar-btn icon-btn"
+                    :title="item.label"
+                    :aria-label="item.label"
+                    @click="applyToolbarToOption(option, item.key)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path v-for="(path, pathIndex) in item.paths" :key="`${option.key}-${item.key}-${pathIndex}`" :d="path" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="toolbar-btn accent icon-btn"
+                    :disabled="props.uploadingImage"
+                    :title="props.uploadingImage ? '图片上传中' : '插入图片'"
+                    :aria-label="props.uploadingImage ? '图片上传中' : '插入图片'"
+                    @click="openOptionImage(option)"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path v-for="(path, pathIndex) in imageActionPaths" :key="`${option.key}-image-${pathIndex}`" :d="path" />
+                    </svg>
+                  </button>
+                </div>
+
+                <textarea
+                  :ref="(element) => setOptionTextareaRef(option.key, element)"
+                  v-model="option.text"
+                  rows="4"
+                  :placeholder="`请输入选项 ${option.key}`"
+                  @input="props.ensureAnswerStillValid"
+                  @paste="props.handleOptionPaste(option, $event)"
+                ></textarea>
+              </article>
+            </div>
+          </template>
+
+          <template v-else>
+            <details class="manual-subquestions">
+              <summary>高级编辑：手动微调题目小问</summary>
+              <label class="full">
+                <span>主观题小问（可选，每行一条）</span>
+                <textarea
+                  v-model="subQuestionText"
+                  rows="5"
+                  placeholder="通常无需预先填写。AI 生成评分依据时会根据完整题干自动拆出全部小问；这里只用于生成后人工微调。"
+                ></textarea>
+              </label>
+            </details>
+            <SubjectiveGradingRubricPanel
+              v-model:grading-rubric="gradingRubric"
+              v-model:grading-rubric-draft="gradingRubricDraft"
+              :generating="props.generatingRubric"
+              :debug-data="props.gradingRubricDebug"
+              :warnings="props.gradingRubricWarnings"
+              :review-warnings="props.gradingRubricReviewWarnings"
+              :generate-rubric="props.generateGradingRubric"
+              :publish-draft="props.publishGradingRubricDraft"
+            />
+          </template>
+        </section>
+        <section class="section surface">
+          <div class="section-head">
+            <div>
+              <h3>解析</h3>
+              <p class="section-copy">解析作为单独一步补充，方便和题干、选项分开思考与校对。</p>
             </div>
           </div>
-          <textarea
-            :ref="bindAnalysisTextareaRef"
-            v-model="props.form.analysis"
-            rows="8"
-            placeholder="请输入解析内容"
-            @focus="props.rememberAnalysisSelection"
-            @click="props.rememberAnalysisSelection"
-            @keyup="props.rememberAnalysisSelection"
-            @paste="props.handleAnalysisPaste"
-            @select="props.rememberAnalysisSelection"
-          ></textarea>
-        </div>
-      </section>
 
-      <section class="section surface">
-        <div class="section-head">
-          <div>
-            <h3>知识点</h3>
-            <p class="section-copy">最后补上知识点标签，优先用搜索多选；只有特殊场景再手动输入编号。</p>
+          <div class="field-block">
+            <div class="field-head">
+              <span>解析</span>
+              <div class="markdown-toolbar" aria-label="解析 Markdown 工具栏">
+                <button
+                  v-for="item in markdownActions"
+                  :key="`analysis-${item.key}`"
+                  type="button"
+                  class="toolbar-btn icon-btn"
+                  :title="item.label"
+                  :aria-label="item.label"
+                  @click="applyToolbarToBody('analysis', item.key)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path v-for="(path, pathIndex) in item.paths" :key="`analysis-${item.key}-${pathIndex}`" :d="path" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="toolbar-btn accent icon-btn"
+                  :disabled="props.uploadingImage"
+                  :title="props.uploadingImage ? '图片上传中' : '插入图片'"
+                  :aria-label="props.uploadingImage ? '图片上传中' : '插入图片'"
+                  @click="openBodyImagePicker('analysis')"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path v-for="(path, pathIndex) in imageActionPaths" :key="`analysis-image-${pathIndex}`" :d="path" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <textarea
+              :ref="bindAnalysisTextareaRef"
+              v-model="props.form.analysis"
+              rows="8"
+              placeholder="请输入解析内容"
+              @focus="props.rememberAnalysisSelection"
+              @click="props.rememberAnalysisSelection"
+              @keyup="props.rememberAnalysisSelection"
+              @paste="props.handleAnalysisPaste"
+              @select="props.rememberAnalysisSelection"
+            ></textarea>
           </div>
-        </div>
+        </section>
 
-        <div class="point-field">
-          <label class="full">
-            <span>搜索知识点</span>
-            <input
-              v-model="pointSearchQuery"
-              type="text"
-              placeholder="搜索知识点编号或名称"
-              @focus="pointPickerOpen = true"
-              @blur="handlePointPickerBlur"
-            />
-          </label>
-
-          <div v-if="props.selectedPointEntries.length" class="tag-list">
-            <button
-              v-for="point in props.selectedPointEntries"
-              :key="point.id"
-              type="button"
-              class="tag-chip"
-              @click="props.togglePoint(point.id)"
-            >
-              <strong>{{ point.id }}</strong>
-              <span>{{ point.name }}</span>
-            </button>
-          </div>
-          <p v-else class="muted small">尚未选择知识点，可通过搜索快速添加。</p>
-
-          <div v-if="pointPickerOpen || pointSearchQuery" class="point-results">
-            <button
-              v-for="point in props.filteredPointSuggestions"
-              :key="point.id"
-              type="button"
-              class="point-result"
-              :class="{ active: props.pointIds.includes(point.id) }"
-              @mousedown.prevent
-              @click="props.togglePoint(point.id)"
-            >
-              <strong>{{ point.id }}</strong>
-              <span>{{ point.name }}</span>
-              <small>{{ point.chapterName }}</small>
-            </button>
-            <p v-if="!props.filteredPointSuggestions.length" class="empty-results">没有匹配的知识点，请尝试更短的编号或关键词。</p>
+        <section class="section surface">
+          <div class="section-head">
+            <div>
+              <h3>知识点</h3>
+              <p class="section-copy">最后补上知识点标签，优先用搜索多选；只有特殊场景再手动输入编号。</p>
+            </div>
           </div>
 
-          <details class="manual-points">
-            <summary>高级方式：手动输入知识点编号</summary>
+          <div class="point-field">
             <label class="full">
-              <span>知识点编号</span>
-              <textarea v-model="props.form.pointIdsText" rows="2" placeholder="例如：DS-1-1, DS-5-5"></textarea>
+              <span>搜索知识点</span>
+              <input
+                v-model="pointSearchQuery"
+                type="text"
+                placeholder="搜索知识点编号或名称"
+                @focus="pointPickerOpen = true"
+                @blur="handlePointPickerBlur"
+              />
             </label>
-          </details>
-        </div>
-      </section>
-    </div>
 
-    <div class="toolbar-shell">
-      <div class="toolbar">
-        <div class="toolbar-meta">
-          <div class="toolbar-meta-top">
-            <span class="toolbar-badge">保存与发布</span>
-            <label class="checkbox-row">
-              <input v-model="props.form.overwrite" type="checkbox" />
-              <span>覆盖同名源文件</span>
-            </label>
+            <div v-if="props.selectedPointEntries.length" class="tag-list">
+              <button
+                v-for="point in props.selectedPointEntries"
+                :key="point.id"
+                type="button"
+                class="tag-chip"
+                @click="props.togglePoint(point.id)"
+              >
+                <strong>{{ point.id }}</strong>
+                <span>{{ point.name }}</span>
+              </button>
+            </div>
+            <p v-else class="muted small">尚未选择知识点，可通过搜索快速添加。</p>
+
+            <div v-if="pointPickerOpen || pointSearchQuery" class="point-results">
+              <button
+                v-for="point in props.filteredPointSuggestions"
+                :key="point.id"
+                type="button"
+                class="point-result"
+                :class="{ active: props.pointIds.includes(point.id) }"
+                @mousedown.prevent
+                @click="props.togglePoint(point.id)"
+              >
+                <strong>{{ point.id }}</strong>
+                <span>{{ point.name }}</span>
+                <small>{{ point.chapterName }}</small>
+              </button>
+              <p v-if="!props.filteredPointSuggestions.length" class="empty-results">没有匹配的知识点，请尝试更短的编号或关键词。</p>
+            </div>
+
+            <details class="manual-points">
+              <summary>高级方式：手动输入知识点编号</summary>
+              <label class="full">
+                <span>知识点编号</span>
+                <textarea v-model="props.form.pointIdsText" rows="2" placeholder="例如：DS-1-1, DS-5-5"></textarea>
+              </label>
+            </details>
           </div>
-          <p v-if="props.errorText" class="dock-feedback error">{{ props.errorText }}</p>
-          <p v-else-if="props.successText" class="dock-feedback success">{{ props.successText }}</p>
-          <p v-else class="dock-feedback" :class="props.canPublish ? 'ready' : 'muted'">{{ props.publishStatusText }}</p>
-        </div>
-        <div class="toolbar-actions">
-          <button type="button" class="ghost-btn strong" :disabled="props.loadingAction !== ''" @click="props.runAction('save')">
-            {{ props.loadingAction === 'save' ? '保存中...' : '保存源文件' }}
-          </button>
-          <button
-            type="button"
-            class="primary-btn"
-            :disabled="props.loadingAction !== '' || !props.canPublish"
-            :title="props.publishDisabledReason"
-            @click="props.runAction('publish')"
-          >
-            {{ props.loadingAction === 'publish' ? '发布中...' : '发布到题库' }}
-          </button>
+        </section>
+      </div>
+
+      <div class="toolbar-shell">
+        <div class="toolbar">
+          <div class="toolbar-meta">
+            <div class="toolbar-meta-top">
+              <span class="toolbar-badge">保存与发布</span>
+              <label class="checkbox-row">
+                <input v-model="props.form.overwrite" type="checkbox" />
+                <span>覆盖同名源文件</span>
+              </label>
+            </div>
+            <p v-if="props.errorText" class="dock-feedback error">{{ props.errorText }}</p>
+            <p v-else-if="props.successText" class="dock-feedback success">{{ props.successText }}</p>
+            <p v-else class="dock-feedback" :class="props.canPublish ? 'ready' : 'muted'">{{ props.publishStatusText }}</p>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="ghost-btn strong" :disabled="props.loadingAction !== ''" @click="props.runAction('save')">
+              {{ props.loadingAction === 'save' ? '保存中...' : '保存源文件' }}
+            </button>
+            <button
+              type="button"
+              class="primary-btn"
+              :disabled="props.loadingAction !== '' || !props.canPublish"
+              :title="props.publishDisabledReason"
+              @click="props.runAction('publish')"
+            >
+              {{ props.loadingAction === 'publish' ? '发布中...' : '发布到题库' }}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </fieldset>
   </section>
 </template>
 
 <style scoped>
-.editor-shell{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:20px}
+.editor-shell{height:100%;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:20px}
+.editor-fieldset{min-height:0;border:none;padding:0;margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto}
+.editor-fieldset:disabled{opacity:1}
+.exam-required-note{margin:0;padding:12px 14px;border-radius:16px;background:#fff7ed;color:#c2410c;font-size:13px;font-weight:700}
 .editor-header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .editor-content{min-height:0;overflow-y:auto;padding-right:6px;padding-bottom:6px;display:grid;gap:20px;align-content:start;scrollbar-gutter:stable}
 .editor-header h2{margin:0}.kicker{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb}
@@ -684,5 +560,5 @@ input,select,textarea{width:100%;border:1px solid #dbe3ee;border-radius:16px;bac
 .toolbar{padding:14px 16px;border:1px solid rgba(148,163,184,.18);border-radius:24px;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);box-shadow:0 16px 36px rgba(15,23,42,.14);align-items:center}
 .toolbar-meta{display:grid;gap:8px;min-width:0}.toolbar-meta-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.toolbar-badge{display:inline-flex;align-items:center;border-radius:999px;padding:7px 12px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:800;letter-spacing:.04em}.toolbar-actions{align-items:center;flex-wrap:wrap;justify-content:flex-end}.checkbox-row{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#334155}.checkbox-row input{width:auto;margin:0}.dock-feedback{margin:0;font-size:13px;line-height:1.5}.dock-feedback.error{color:#b91c1c}.dock-feedback.success,.dock-feedback.ready{color:#166534}
 @media (max-width:1080px){.form-grid,.option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:860px){.editor-shell{height:auto;min-height:unset}.editor-content{min-height:unset;overflow:visible;padding-right:0;padding-bottom:0}.editor-header,.section-head,.field-head,.option-card-head,.option-card-actions,.toolbar,.toolbar-actions{flex-direction:column;align-items:flex-start}.form-grid,.option-grid{grid-template-columns:1fr}.markdown-toolbar{opacity:1;pointer-events:auto;transform:none}.toolbar{padding:14px}}
+@media (max-width:860px){.editor-shell{height:auto;min-height:unset;grid-template-rows:auto auto auto}.editor-content{min-height:unset;overflow:visible;padding-right:0;padding-bottom:0}.editor-header,.section-head,.field-head,.option-card-head,.option-card-actions,.toolbar,.toolbar-actions{flex-direction:column;align-items:flex-start}.form-grid,.option-grid{grid-template-columns:1fr}.markdown-toolbar{opacity:1;pointer-events:auto;transform:none}.toolbar{padding:14px}}
 </style>

@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     exam_subjective_upload_dir: str = "exam-subjective-answers"
     exam_subjective_upload_max_bytes: int = 5 * 1024 * 1024
     question_asset_upload_max_bytes: int = 5 * 1024 * 1024
+    exam_config_path: str = str(Path(__file__).resolve().parents[4] / "config" / "exams" / "index.json")
     question_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "questions")
     guide_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "guides")
     question_asset_root: str = str(Path(__file__).resolve().parents[4] / "assets" / "question-assets")

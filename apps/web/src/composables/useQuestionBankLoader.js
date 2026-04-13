@@ -7,6 +7,7 @@ import { subscribeQuestionBankUpdates } from '../utils/questionBankSync'
 export function useQuestionBankLoader({
   questionBankStore,
   selectedYear,
+  selectedExamCode,
   selectedSubject,
   refreshAffectedYears,
   ensureSelectedYear = true,
@@ -20,7 +21,12 @@ export function useQuestionBankLoader({
   async function initQuestionYears() {
     try {
       // 初始化失败时保留当前缓存，避免页面因为一次网络抖动直接清空年份目录。
-      await questionBankStore?.initYears?.(selectedYear)
+      const examCode = String(selectedExamCode?.value || '')
+      if (examCode) {
+        await questionBankStore?.initYears?.(selectedYear, examCode)
+      } else {
+        await questionBankStore?.initYears?.(selectedYear)
+      }
     } catch {
       // Keep cached years on initialization failure.
     }
@@ -29,7 +35,12 @@ export function useQuestionBankLoader({
   async function ensureVisibleYear(year) {
     try {
       // “可见年份”按需加载，失败时保留当前快照，避免列表闪空。
-      await questionBankStore?.ensureYear?.(year)
+      const examCode = String(selectedExamCode?.value || '')
+      if (examCode) {
+        await questionBankStore?.ensureYear?.(year, { examCode })
+      } else {
+        await questionBankStore?.ensureYear?.(year)
+      }
     } catch {
       // Preserve current snapshot on transient fetch failure.
     }
@@ -37,7 +48,12 @@ export function useQuestionBankLoader({
 
   async function ensureVisibleSubject(subject) {
     try {
-      await questionBankStore?.ensureSubject?.(subject)
+      const examCode = String(selectedExamCode?.value || '')
+      if (examCode) {
+        await questionBankStore?.ensureSubject?.(subject, { examCode })
+      } else {
+        await questionBankStore?.ensureSubject?.(subject)
+      }
       scheduleBackgroundWarmup()
     } catch {
       // Preserve the current matrix while the subject-scoped request is retried by the user navigation path.
@@ -45,11 +61,14 @@ export function useQuestionBankLoader({
   }
 
   async function ensureAllKnownYears() {
+    const examCode = String(selectedExamCode?.value || '')
     const years = Array.isArray(questionBankStore?.years?.value)
       ? questionBankStore.years.value
       : []
 
-    const pendingYears = years.filter((year) => questionBankStore?.requestStateByYear?.[year] !== 'success')
+    const pendingYears = years.filter(
+      (year) => questionBankStore?.requestStateByYear?.[`${examCode}::${year}`] !== 'success'
+    )
     const queue = [...pendingYears]
     const workerCount = Math.max(1, Math.min(Number(warmupConcurrency) || 1, queue.length || 1))
     const version = warmupVersion
@@ -84,7 +103,7 @@ export function useQuestionBankLoader({
   function handleQuestionBankUpdate({ affectedYears } = {}) {
     // 题库内容发生同步后，先刷新年份目录，再按受影响年份做局部强刷。
     initQuestionYears()
-    refreshAffectedYears?.(affectedYears)
+    refreshAffectedYears?.(affectedYears, { examCode: String(selectedExamCode?.value || '') })
   }
 
   onMounted(() => {
@@ -100,14 +119,23 @@ export function useQuestionBankLoader({
 
   if (ensureSelectedYear) {
     watch(
-      () => Number(selectedYear?.value || 0),
-      (year) => {
-        if (!year) return
+      () => [String(selectedExamCode?.value || ''), Number(selectedYear?.value || 0)],
+      ([examCode, year]) => {
+        if (!examCode || !year) return
         ensureVisibleYear(year)
       },
       { immediate: true }
     )
   }
+
+  watch(
+    () => String(selectedExamCode?.value || ''),
+    (examCode) => {
+      if (!examCode) return
+      initQuestionYears()
+    },
+    { immediate: true }
+  )
 
   watch(
     () => String(selectedSubject?.value || '').trim(),
@@ -119,7 +147,7 @@ export function useQuestionBankLoader({
   )
 
   watch(
-    () => questionBankStore?.years?.value?.join?.('|') || '',
+    () => `${String(selectedExamCode?.value || '')}:${questionBankStore?.years?.value?.join?.('|') || ''}`,
     () => {
       scheduleBackgroundWarmup()
     }

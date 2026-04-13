@@ -16,6 +16,7 @@ class StrictPayload(BaseModel):
 
 
 class SubmitAnswerPayload(StrictPayload):
+    examCode: str
     questionUid: str
     selectedOption: str | None = None
     subjectiveAnswer: str | None = None
@@ -26,14 +27,19 @@ class UpsertTagPayload(StrictPayload):
 
 
 @router.get("/tags")
-def list_tags(user=Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    return list_question_tags(db, user=user)
+def list_tags(
+    examCode: str = Query(..., min_length=1),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    return list_question_tags(db, user=user, exam_code=examCode)
 
 
 @router.put("/{questionUid}/tag")
 def upsert_tag(
     questionUid: str,
     payload: UpsertTagPayload,
+    examCode: str = Query(..., min_length=1),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -41,6 +47,7 @@ def upsert_tag(
         return upsert_question_tag(
             db,
             user=user,
+            exam_code=examCode,
             question_uid=questionUid,
             tag=payload.tag,
         )
@@ -50,11 +57,12 @@ def upsert_tag(
 
 @router.get("/submissions")
 def list_submissions(
+    examCode: str = Query(..., min_length=1),
     year: int | None = Query(default=None, ge=2000, le=2100),
     user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    return list_answer_submissions(db, user=user, year=year)
+    return list_answer_submissions(db, user=user, exam_code=examCode, year=year)
 
 
 @router.post("/submit")
@@ -67,6 +75,7 @@ def submit_answer_endpoint(
         return submit_answer(
             db,
             user=user,
+            exam_code=payload.examCode,
             question_uid=payload.questionUid,
             selected_option=payload.selectedOption,
             subjective_answer=payload.subjectiveAnswer,

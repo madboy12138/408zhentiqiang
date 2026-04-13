@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.core.exam_fields import answer_type_uses_option_selection
 from app.models import User, UserAnswerSubmission, UserQuestionTag
 from app.services.answer_serializers import serialize_submission, serialize_tag_item, serialize_tag_result
 from app.services.question_lookup import find_question_by_identity
@@ -18,10 +19,10 @@ from app.services.service_errors import NotFoundError, ValidationError
 ALLOWED_TAGS = {"unanswered", "correct", "wrong", "answered"}
 
 
-def list_question_tags(db: Session, *, user: User) -> dict:
+def list_question_tags(db: Session, *, user: User, exam_code: str) -> dict:
     items = db.scalars(
         select(UserQuestionTag)
-        .where(UserQuestionTag.user_id == user.id)
+        .where(UserQuestionTag.user_id == user.id, UserQuestionTag.exam_code == exam_code)
         .order_by(UserQuestionTag.updated_at.desc())
     ).all()
     return {"items": [serialize_tag_item(item) for item in items]}
@@ -31,6 +32,7 @@ def upsert_question_tag(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     question_uid: str,
     tag: str,
 ) -> dict:
@@ -38,7 +40,7 @@ def upsert_question_tag(
     if normalized_tag not in ALLOWED_TAGS:
         raise ValidationError("标签不合法")
 
-    question = find_question_by_identity(db, question_uid=question_uid)
+    question = find_question_by_identity(db, question_uid=question_uid, exam_code=exam_code)
     if not question:
         raise NotFoundError("题目不存在")
 
@@ -52,6 +54,7 @@ def upsert_question_tag(
         )
         db.commit()
         return serialize_tag_result(
+            exam_code=question.exam_code,
             question_uid=question.question_uid,
             year=question.year,
             question_id=question.question_id,
@@ -75,6 +78,7 @@ def upsert_question_tag(
         db.add(
             UserQuestionTag(
                 user_id=user.id,
+                exam_code=question.exam_code,
                 question_uid=question.question_uid,
                 year=question.year,
                 question_id=question.question_id,
@@ -84,6 +88,7 @@ def upsert_question_tag(
 
     db.commit()
     return serialize_tag_result(
+        exam_code=question.exam_code,
         question_uid=question.question_uid,
         year=question.year,
         question_id=question.question_id,
@@ -91,8 +96,11 @@ def upsert_question_tag(
     )
 
 
-def list_answer_submissions(db: Session, *, user: User, year: int | None = None) -> dict:
-    stmt = select(UserAnswerSubmission).where(UserAnswerSubmission.user_id == user.id)
+def list_answer_submissions(db: Session, *, user: User, exam_code: str, year: int | None = None) -> dict:
+    stmt = select(UserAnswerSubmission).where(
+        UserAnswerSubmission.user_id == user.id,
+        UserAnswerSubmission.exam_code == exam_code,
+    )
     if year is not None:
         stmt = stmt.where(UserAnswerSubmission.year == year)
 
@@ -127,12 +135,13 @@ def submit_answer(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     question_uid: str,
     selected_option: str | None,
     subjective_answer: str | None,
 ) -> dict:
     """校验题型约束后写入一条新的作答记录。"""
-    question = find_question_by_identity(db, question_uid=question_uid)
+    question = find_question_by_identity(db, question_uid=question_uid, exam_code=exam_code)
     if not question:
         raise NotFoundError("题目不存在")
 
@@ -140,7 +149,7 @@ def submit_answer(
     normalized_subjective_answer = str(subjective_answer or "").strip()
     is_correct: bool | None = None
 
-    if question.type == "choice":
+    if answer_type_uses_option_selection(question.answer_type):
         # 选择题必须提交合法选项，且文本答案字段会被强制清空，
         # 防止前端混传历史草稿时污染客观题记录。
         option_keys = {
@@ -162,10 +171,11 @@ def submit_answer(
 
     submission = UserAnswerSubmission(
         user_id=user.id,
+        exam_code=question.exam_code,
         question_uid=question.question_uid,
         year=question.year,
         question_id=question.question_id,
-        question_type=question.type,
+        question_type=question.question_type,
         selected_option=normalized_selected_option,
         subjective_answer=normalized_subjective_answer,
         is_correct=is_correct,

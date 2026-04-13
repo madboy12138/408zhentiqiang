@@ -15,12 +15,19 @@ const answerCardSectionLabelMap = {
 
 function normalizeQuestionType(type) {
   const normalized = String(type || '').trim().toLowerCase()
-  // 未识别题型默认回落到 choice，兼容历史数据里缺省 type 的情况。
   return registry[normalized] ? normalized : 'choice'
 }
 
 export function inferQuestionType(input = {}) {
-  const explicitType = String(input?.questionType || input?.type || '').trim().toLowerCase()
+  const answerType = String(input?.answerType || '').trim().toLowerCase()
+  if (answerType === 'structured_text') {
+    return 'subjective'
+  }
+  if (answerType === 'single_choice' || answerType === 'multiple_choice') {
+    return 'choice'
+  }
+
+  const explicitType = String(input?.type || '').trim().toLowerCase()
   if (registry[explicitType]) {
     return explicitType
   }

@@ -1,7 +1,7 @@
 import { usePracticeStore } from '../usePracticeStore'
 import { getQuestionKey } from '../../utils/questionIdentity'
 
-export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
+export function useAppShellPracticeBridge({ selectedYear, examCode, isLoggedIn } = {}) {
   const practiceStore = usePracticeStore()
 
   function questionKey(input) {
@@ -12,6 +12,7 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
     const syncAllYears = Boolean(options?.allYears)
     // 练习端按年份增量同步，避免每次切换工作区都回放整站作答状态。
     await practiceStore.syncFromServer({
+      examCode: String(examCode?.value || ''),
       year: syncAllYears ? undefined : (Number(selectedYear?.value || 0) || undefined)
     })
   }
@@ -33,7 +34,7 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
   }
 
   function subjectiveDraftFor(input) {
-    return practiceStore.subjectiveDraftFor(input)
+    return practiceStore.subjectiveDraftFor(input, String(examCode?.value || ''))
   }
 
   function subjectiveAnswerFor(input) {
@@ -57,12 +58,13 @@ export function useAppShellPracticeBridge({ selectedYear, isLoggedIn } = {}) {
   }
 
   function setSubjectiveDraftFor(input, draftText) {
-    practiceStore.setSubjectiveDraftFor(input, draftText)
+    practiceStore.setSubjectiveDraftFor(input, draftText, String(examCode?.value || ''))
   }
 
   function submitForQuestion(question, onMarkWrong, options = {}) {
     return practiceStore.submitForQuestion(question, onMarkWrong, {
       ...options,
+      examCode: String(examCode?.value || ''),
       isLoggedIn: Boolean(isLoggedIn?.value)
     })
   }

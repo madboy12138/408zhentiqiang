@@ -7,6 +7,7 @@ from collections import defaultdict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.exam_fields import answer_type_uses_text_submission
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
 from app.services.exam_duration import (
     FINISHED_SESSION_STATUSES,
@@ -45,7 +46,7 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
     subjective_total_scores: dict[int, int] = defaultdict(int)
     for item in items:
         items_by_session[int(item.session_id)].append(item)
-        if item.question_type == "subjective":
+        if answer_type_uses_text_submission(item.answer_type):
             subjective_question_uids[int(item.session_id)].add(item.question_uid)
             subjective_total_scores[int(item.session_id)] += int(item.score or 0)
 
@@ -63,7 +64,7 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
         answer_map = answer_map_by_session.get(session_id, {})
         session_items = items_by_session.get(session_id, [])
         total_count = len(session_items)
-        answered_count = sum(1 for item in session_items if is_answered_exam_item(item.question_type, answer_map.get(item.question_uid)))
+        answered_count = sum(1 for item in session_items if is_answered_exam_item(item.answer_type, answer_map.get(item.question_uid)))
 
         total_subjective = len(subjective_question_uids.get(session_id, set()))
         answered_subjective = len(subjective_question_uids.get(session_id, set()) & answered_subjective_uids.get(session_id, set()))
@@ -187,15 +188,19 @@ def build_empty_exam_stats_payload(available_years: list[int]) -> dict:
     }
 
 
-def build_exam_stats_payload(db: Session, user_id: int) -> dict:
+def build_exam_stats_payload(db: Session, user_id: int, exam_code: str) -> dict:
     sessions = db.scalars(
         select(ExamSession)
-        .where(ExamSession.user_id == user_id, ExamSession.status.in_(FINISHED_SESSION_STATUSES))
+        .where(
+            ExamSession.user_id == user_id,
+            ExamSession.exam_code == exam_code,
+            ExamSession.status.in_(FINISHED_SESSION_STATUSES),
+        )
         .order_by(ExamSession.submitted_at.desc(), ExamSession.id.desc())
     ).all()
     available_years = sorted(
         {
-            *db.execute(select(Question.year).distinct()).scalars().all(),
+            *db.execute(select(Question.year).where(Question.exam_code == exam_code).distinct()).scalars().all(),
             *(int(session.year) for session in sessions),
         },
         reverse=True,

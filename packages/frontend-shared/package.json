@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./api-base-url": "./src/apiBaseUrl/index.js",
+    "./exams": "./src/exams/index.js",
     "./markdown": "./src/markdown/index.js",
     "./markdown/runtime": "./src/markdown/runtime.js",
     "./question-bank": "./src/questionBank/index.js",

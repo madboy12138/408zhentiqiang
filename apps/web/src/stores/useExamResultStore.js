@@ -7,7 +7,7 @@ export function useExamResultStore() {
   const errorText = ref('')
   const result = ref(null)
 
-  async function load(sessionId) {
+  async function load(sessionId, examCode = '') {
     if (!sessionId) {
       result.value = null
       errorText.value = ''
@@ -19,7 +19,7 @@ export function useExamResultStore() {
 
     try {
       // 每次切换 sessionId 都直接用最新结果覆盖旧快照，避免上一场考试数据残留。
-      result.value = await fetchExamSessionResult(sessionId)
+      result.value = await fetchExamSessionResult(sessionId, examCode)
       return result.value
     } catch (error) {
       errorText.value = error?.message || '加载考试结果失败，请稍后重试'

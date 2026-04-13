@@ -17,8 +17,11 @@ function createCommentsStore() {
   const postingByQuestionKey = reactive({})
   const mutationErrorByQuestionKey = reactive({})
 
-  function resolveQuestionKey({ questionUid = '' } = {}) {
-    return String(questionUid || '').trim()
+  function resolveQuestionKey({ examCode = '', questionUid = '' } = {}) {
+    const normalizedQuestionUid = String(questionUid || '').trim()
+    const normalizedExamCode = String(examCode || '').trim()
+    if (!normalizedQuestionUid) return ''
+    return normalizedExamCode ? `${normalizedExamCode}:${normalizedQuestionUid}` : normalizedQuestionUid
   }
 
   function requireQuestionKey(context = {}) {

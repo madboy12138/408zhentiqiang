@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { getWrongBookStatusMeta } from '../../utils/questionStatus'
 import { reviewPointLine } from '../../utils/examReviewPresentation'
-import { learningSubjectConfig } from '../../constants/subjectConfig'
 
 const props = defineProps({
   tabs: {
@@ -34,7 +33,7 @@ const primaryActionLabel = computed(() => {
   if (props.activeSubject === 'all') return '开始复盘全部错题'
   return `开始复盘${props.activeSubjectLabel}`
 })
-const subjectNameMap = Object.fromEntries(learningSubjectConfig.map((subject) => [subject.key, subject.name]))
+const subjectNameMap = computed(() => Object.fromEntries(props.tabs.map((subject) => [subject.key, subject.label])))
 
 function wrongLevel(count) {
   const times = Number(count) || 0
@@ -48,7 +47,7 @@ function subjectLine(question) {
   if (explicitLabel) return explicitLabel
 
   const subjectKey = String(question?.subject || '').trim()
-  return subjectNameMap[subjectKey] || '未分类'
+  return subjectNameMap.value[subjectKey] || '未分类'
 }
 
 function knowledgeLine(question) {

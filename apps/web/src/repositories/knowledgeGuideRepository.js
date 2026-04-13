@@ -1,4 +1,5 @@
 import { requestJson } from '../services/apiClient'
+import { getLearningSectionLabel } from '../constants/subjectConfig'
 
 function normalizeGuide(payload) {
   const guide = payload?.guide
@@ -6,8 +7,10 @@ function normalizeGuide(payload) {
     guide: guide
       ? {
           guideUid: String(guide.guideUid || ''),
+          examCode: String(guide.examCode || ''),
           kind: String(guide.kind || ''),
-          subject: String(guide.subject || ''),
+          section: String(guide.section || guide.subject || ''),
+          sectionLabel: getLearningSectionLabel(guide?.examCode, guide?.section || guide?.subject),
           chapterNumber: String(guide.chapterNumber || ''),
           pointId: String(guide.pointId || ''),
           title: String(guide.title || ''),
@@ -20,10 +23,11 @@ function normalizeGuide(payload) {
   }
 }
 
-export async function resolveKnowledgeGuide({ subject, chapterId = '', pointId = '' }) {
+export async function resolveKnowledgeGuide({ examCode = '', section, chapterId = '', pointId = '' }) {
   const payload = await requestJson('/api/v1/guides/resolve', {
     query: {
-      subject: String(subject || ''),
+      examCode: String(examCode || '').trim(),
+      section: String(section || '').trim(),
       ...(chapterId ? { chapter_id: String(chapterId) } : {}),
       ...(pointId ? { point_id: String(pointId) } : {})
     },

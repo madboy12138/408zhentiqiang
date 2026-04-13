@@ -13,12 +13,14 @@ if __package__ in (None, ""):
 
 from app.api.router import api_router
 from app.core.config import settings
+from app.core.exam_config import load_exam_definitions
 from app.core.upload_paths import resolve_upload_route_prefix, resolve_upload_storage_root
 from app.db.session import ensure_dev_data
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    load_exam_definitions()
     ensure_dev_data()
     yield
 
