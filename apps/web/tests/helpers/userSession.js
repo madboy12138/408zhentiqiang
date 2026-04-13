@@ -9,6 +9,7 @@ const SUBJECT_LABEL_MAP = {
   os: '操作系统',
   cn: '计算机网络'
 }
+const SUBJECTIVE_FIXTURE_YEAR = 2026
 
 export function createCredentials(prefix = 'edge_user', nicknamePrefix = '测试员') {
   const seed = `${Date.now()}${Math.floor(Math.random() * 1000)}`
@@ -56,13 +57,18 @@ async function getQuestionFixtureByType(request, type) {
     : []
 
   expect(years.length).toBeGreaterThan(0)
+  const candidateYears = type === 'subjective'
+    ? years.filter((year) => year === SUBJECTIVE_FIXTURE_YEAR)
+    : years
 
-  for (const year of years) {
+  expect(candidateYears.length).toBeGreaterThan(0)
+
+  for (const year of candidateYears) {
     const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
     const targetQuestion = items.find((item) => {
       if (type === 'subjective') {
-        return item?.type === 'subjective'
+        return item?.type === 'subjective' && (item?.gradingRubric?.subQuestions?.length || 0) > 0
       }
       return item?.type === 'choice' && Array.isArray(item?.options) && item.options.length >= 2
     })
@@ -73,6 +79,10 @@ async function getQuestionFixtureByType(request, type) {
         question: targetQuestion
       }
     }
+  }
+
+  if (type === 'subjective') {
+    throw new Error(`未找到 ${SUBJECTIVE_FIXTURE_YEAR} 年已配置评分依据的主观题测试数据`)
   }
 
   throw new Error(`未找到可用的 ${type} 题测试数据`)

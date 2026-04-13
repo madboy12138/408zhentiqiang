@@ -7,6 +7,7 @@ const SUBJECT_LABEL_MAP = {
   os: '操作系统',
   cn: '计算机网络'
 }
+const SUBJECTIVE_FIXTURE_YEAR = 2026
 
 function createCredentials() {
   const seed = `${Date.now()}${Math.floor(Math.random() * 1000)}`
@@ -36,12 +37,15 @@ async function fetchAuthedJson(request, token, path, options = {}) {
 async function getSubjectiveFixture(request) {
   const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
   const years = Array.isArray(yearsPayload?.years) ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0) : []
-  expect(years.length).toBeGreaterThan(0)
+  const candidateYears = years.filter((year) => year === SUBJECTIVE_FIXTURE_YEAR)
+  expect(candidateYears.length).toBeGreaterThan(0)
 
-  for (const year of years) {
+  for (const year of candidateYears) {
     const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
-    const targetQuestion = items.find((item) => item?.type === 'subjective')
+    const targetQuestion = items.find(
+      (item) => item?.type === 'subjective' && (item?.gradingRubric?.subQuestions?.length || 0) > 0
+    )
     if (targetQuestion) {
       return {
         year,
@@ -50,7 +54,7 @@ async function getSubjectiveFixture(request) {
     }
   }
 
-  throw new Error('未找到可用的主观题测试数据')
+  throw new Error(`未找到 ${SUBJECTIVE_FIXTURE_YEAR} 年已配置评分依据的主观题测试数据`)
 }
 
 async function ensurePracticeMatrix(page, subject) {
