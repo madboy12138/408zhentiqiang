@@ -17,6 +17,22 @@ async function readLikeCount(likeButton) {
   return extractLikeCount(await likeButton.textContent())
 }
 
+const COMMENT_TOKEN_ALPHABET = 'bcdfhjkmnprstuwyz'
+const REPEATED_TOKEN_PATTERN = /(.{1,8}?)\1{2,}/
+
+function createSafeCommentToken(length = 12) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const token = Array.from(
+      { length },
+      () => COMMENT_TOKEN_ALPHABET[Math.floor(Math.random() * COMMENT_TOKEN_ALPHABET.length)]
+    ).join('')
+
+    if (!REPEATED_TOKEN_PATTERN.test(token)) return token
+  }
+
+  return 'bdfhjkmnprst'
+}
+
 async function openDiscussionTab(page, request, credentials) {
   const { year, question } = await getChoiceFixture(request)
 
@@ -38,7 +54,7 @@ async function openDiscussionTab(page, request, credentials) {
 test.describe.serial('评论深层交互 Edge 测试', () => {
   test('支持回复、点赞失败回滚、删除确认与失败提示', async ({ page, request }) => {
     const credentials = createCredentials('edge_comment_flow', '评论测试员')
-    const uniqueToken = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${Math.random().toString(36).slice(2, 8)}`
+    const uniqueToken = createSafeCommentToken()
     const rootCommentText = `评论测试 ${uniqueToken}：我这次把题意、状态定义、边界条件和回退路径分开写，复盘时明显更容易定位失分点。`
     const replyText = `回复测试 ${uniqueToken}：补一条记录，真正容易卡住的不是公式本身，而是中间状态切换时机和判空分支。`
     let accessToken = ''

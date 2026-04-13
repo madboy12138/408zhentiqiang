@@ -2,14 +2,28 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@playwright/test'
 import { buildBackendPythonCommand, resolveApiDir } from '../../scripts/backend-python.mjs'
-import { createPlaywrightE2ERuntime, ensureLocalNoProxy } from '../../scripts/playwright-e2e-runtime.mjs'
+import {
+  createPlaywrightE2ERuntime,
+  ensureLocalNoProxy,
+  resolvePlaywrightFrontendBaseUrl
+} from '../../scripts/playwright-e2e-runtime.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const apiDir = resolveApiDir(path.resolve(__dirname, '../api'))
+const host = '127.0.0.1'
 
 ensureLocalNoProxy()
 const e2eRuntime = await createPlaywrightE2ERuntime({ label: 'admin-playwright' })
+const learningBaseUrl = await resolvePlaywrightFrontendBaseUrl({ envName: 'PLAYWRIGHT_ADMIN_LEARNING_BASE_URL', host })
+const adminBaseUrl = await resolvePlaywrightFrontendBaseUrl({
+  envName: 'PLAYWRIGHT_ADMIN_BASE_URL',
+  host,
+  usedBaseUrls: [learningBaseUrl]
+})
+process.env.ADMIN_E2E_LEARNING_BASE_URL = learningBaseUrl
+const learningPort = new URL(learningBaseUrl).port
+const adminPort = new URL(adminBaseUrl).port
 
 export default defineConfig({
   testDir: './tests',
@@ -23,7 +37,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://127.0.0.1:5174',
+    baseURL: adminBaseUrl,
     browserName: 'chromium',
     channel: 'msedge',
     headless: true,
@@ -43,11 +57,14 @@ export default defineConfig({
       // Always start the isolated E2E backend instead of accidentally reusing a real dev server.
       reuseExistingServer: false,
       timeout: 120_000,
-      env: e2eRuntime.serverEnv
+      env: {
+        ...e2eRuntime.serverEnv,
+        CORS_ORIGINS: `${learningBaseUrl},${adminBaseUrl}`
+      }
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
-      url: 'http://127.0.0.1:5173',
+      command: `npm run dev -- --host ${host} --port ${learningPort} --strictPort`,
+      url: learningBaseUrl,
       cwd: path.resolve(__dirname, '../web'),
       reuseExistingServer: false,
       timeout: 120_000,
@@ -57,8 +74,8 @@ export default defineConfig({
       }
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 5174 --strictPort',
-      url: 'http://127.0.0.1:5174/admin/login',
+      command: `npm run dev -- --host ${host} --port ${adminPort} --strictPort`,
+      url: `${adminBaseUrl}/admin/login`,
       cwd: __dirname,
       reuseExistingServer: false,
       timeout: 120_000,

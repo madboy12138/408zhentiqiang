@@ -2,14 +2,21 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 import { buildBackendPythonCommand, resolveApiDir } from '../../scripts/backend-python.mjs'
-import { createPlaywrightE2ERuntime, ensureLocalNoProxy } from '../../scripts/playwright-e2e-runtime.mjs'
+import {
+  createPlaywrightE2ERuntime,
+  ensureLocalNoProxy,
+  resolvePlaywrightFrontendBaseUrl
+} from '../../scripts/playwright-e2e-runtime.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const apiDir = resolveApiDir(path.resolve(__dirname, '../api'))
+const host = '127.0.0.1'
 
 ensureLocalNoProxy()
 const e2eRuntime = await createPlaywrightE2ERuntime({ label: 'web-playwright' })
+const webBaseUrl = await resolvePlaywrightFrontendBaseUrl({ envName: 'PLAYWRIGHT_WEB_BASE_URL', host })
+const webPort = new URL(webBaseUrl).port
 
 export default defineConfig({
   testDir: './tests',
@@ -22,7 +29,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: webBaseUrl,
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -56,11 +63,14 @@ export default defineConfig({
       cwd: apiDir,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: e2eRuntime.serverEnv
+      env: {
+        ...e2eRuntime.serverEnv,
+        CORS_ORIGINS: webBaseUrl
+      }
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
-      url: 'http://127.0.0.1:5173',
+      command: `npm run dev -- --host ${host} --port ${webPort} --strictPort`,
+      url: webBaseUrl,
       cwd: __dirname,
       reuseExistingServer: false,
       timeout: 120_000,

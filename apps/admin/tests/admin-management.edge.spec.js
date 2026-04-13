@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
 
-const LEARNING_BASE_URL = 'http://127.0.0.1:5173'
+const LEARNING_BASE_URL = process.env.ADMIN_E2E_LEARNING_BASE_URL || 'http://127.0.0.1:5173'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'
 const SUBJECT_LABEL_MAP = {

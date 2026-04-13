@@ -2,15 +2,29 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 import { buildBackendPythonCommand, resolveApiDir } from './scripts/backend-python.mjs'
-import { createPlaywrightE2ERuntime, ensureLocalNoProxy } from './scripts/playwright-e2e-runtime.mjs'
+import {
+  createPlaywrightE2ERuntime,
+  ensureLocalNoProxy,
+  resolvePlaywrightFrontendBaseUrl
+} from './scripts/playwright-e2e-runtime.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const apiDir = resolveApiDir(path.resolve(__dirname, 'apps/api'))
+const host = '127.0.0.1'
 
 ensureLocalNoProxy()
 const e2eRuntime = await createPlaywrightE2ERuntime({ label: 'root-playwright' })
 process.env.ADMIN_E2E_RUNTIME_ID = `port-${e2eRuntime.backendPort}`
+const webBaseUrl = await resolvePlaywrightFrontendBaseUrl({ envName: 'PLAYWRIGHT_WEB_BASE_URL', host })
+const adminBaseUrl = await resolvePlaywrightFrontendBaseUrl({
+  envName: 'PLAYWRIGHT_ADMIN_BASE_URL',
+  host,
+  usedBaseUrls: [webBaseUrl]
+})
+process.env.ADMIN_E2E_LEARNING_BASE_URL = webBaseUrl
+const webPort = new URL(webBaseUrl).port
+const adminPort = new URL(adminBaseUrl).port
 
 const sharedUse = {
   headless: true,
@@ -35,7 +49,7 @@ export default defineConfig({
       testMatch: /.*\.edge\.spec\.js$/,
       use: {
         ...sharedUse,
-        baseURL: 'http://127.0.0.1:5173',
+        baseURL: webBaseUrl,
         browserName: 'chromium',
         channel: 'msedge',
         viewport: {
@@ -51,7 +65,7 @@ export default defineConfig({
       use: {
         ...sharedUse,
         ...devices['Pixel 7'],
-        baseURL: 'http://127.0.0.1:5173'
+        baseURL: webBaseUrl
       }
     },
     {
@@ -60,7 +74,7 @@ export default defineConfig({
       testMatch: /.*\.edge\.spec\.js$/,
       use: {
         ...sharedUse,
-        baseURL: 'http://127.0.0.1:5174',
+        baseURL: adminBaseUrl,
         browserName: 'chromium',
         channel: 'msedge',
         viewport: {
@@ -80,11 +94,14 @@ export default defineConfig({
       cwd: apiDir,
       reuseExistingServer: false,
       timeout: 120_000,
-      env: e2eRuntime.serverEnv
+      env: {
+        ...e2eRuntime.serverEnv,
+        CORS_ORIGINS: `${webBaseUrl},${adminBaseUrl}`
+      }
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort',
-      url: 'http://127.0.0.1:5173',
+      command: `npm run dev -- --host ${host} --port ${webPort} --strictPort`,
+      url: webBaseUrl,
       cwd: path.resolve(__dirname, 'apps/web'),
       reuseExistingServer: false,
       timeout: 120_000,
@@ -94,8 +111,8 @@ export default defineConfig({
       }
     },
     {
-      command: 'npm run dev -- --host 127.0.0.1 --port 5174 --strictPort',
-      url: 'http://127.0.0.1:5174/admin/login',
+      command: `npm run dev -- --host ${host} --port ${adminPort} --strictPort`,
+      url: `${adminBaseUrl}/admin/login`,
       cwd: path.resolve(__dirname, 'apps/admin'),
       reuseExistingServer: false,
       timeout: 120_000,

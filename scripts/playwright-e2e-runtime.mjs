@@ -22,6 +22,21 @@ export function getPlaywrightBackendBaseUrl() {
     .replace(/\/+$/, '')
 }
 
+function normalizeBaseUrl(rawValue = '') {
+  return String(rawValue || '')
+    .trim()
+    .replace(/\/+$/, '')
+}
+
+function readPortFromBaseUrl(baseUrl) {
+  try {
+    const url = new URL(baseUrl)
+    return Number(url.port || (url.protocol === 'https:' ? 443 : 80))
+  } catch {
+    return 0
+  }
+}
+
 export async function findAvailablePort(host = DEFAULT_LOCAL_HOST) {
   return await new Promise((resolve, reject) => {
     const server = net.createServer()
@@ -49,6 +64,38 @@ export async function findAvailablePort(host = DEFAULT_LOCAL_HOST) {
       })
     })
   })
+}
+
+export async function resolvePlaywrightFrontendBaseUrl({
+  envName,
+  host = DEFAULT_LOCAL_HOST,
+  usedBaseUrls = []
+} = {}) {
+  if (!envName) {
+    throw new Error('resolvePlaywrightFrontendBaseUrl requires an envName.')
+  }
+
+  const existingBaseUrl = normalizeBaseUrl(process.env[envName])
+  if (existingBaseUrl) {
+    return existingBaseUrl
+  }
+
+  const usedPorts = new Set(
+    usedBaseUrls
+      .map((baseUrl) => readPortFromBaseUrl(normalizeBaseUrl(baseUrl)))
+      .filter((port) => Number.isFinite(port) && port > 0)
+  )
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const port = await findAvailablePort(host)
+    if (usedPorts.has(port)) continue
+
+    const baseUrl = `http://${host}:${port}`
+    process.env[envName] = baseUrl
+    return baseUrl
+  }
+
+  throw new Error(`Failed to allocate a distinct frontend E2E port for ${envName}.`)
 }
 
 export async function createPlaywrightE2ERuntime({ host = DEFAULT_LOCAL_HOST, label = 'playwright-e2e' } = {}) {
