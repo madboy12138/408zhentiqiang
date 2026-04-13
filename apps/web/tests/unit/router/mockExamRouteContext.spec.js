@@ -59,12 +59,29 @@ describe('mockExamRouteContext', () => {
       buildMockExamReviewLocation(12, {
         scope: 'wrong_only',
         from: 'result',
-        year: 2024
+        year: 2024,
+        questionUid: 'q-12'
       })
     ).toEqual({
       path: '/mock-exam/review/12',
       query: {
         scope: 'wrong_only',
+        from: 'result',
+        questionUid: 'q-12',
+        year: '2024'
+      }
+    })
+
+    expect(
+      buildMockExamReviewLocation(12, {
+        scope: 'all',
+        from: 'result',
+        year: 2024
+      })
+    ).toEqual({
+      path: '/mock-exam/review/12',
+      query: {
+        scope: 'all',
         from: 'result',
         year: '2024'
       }

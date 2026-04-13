@@ -238,15 +238,18 @@ const {
             </div>
           </div>
           <div v-if="objectiveResultCells.length" class="heatmap-grid">
-            <div
+            <button
               v-for="item in objectiveResultCells"
               :key="item.questionUid"
+              type="button"
               class="heatmap-cell"
               :class="item.tone"
               :title="`${item.year} 年第 ${item.questionId} 题 · ${item.description}`"
+              :aria-label="`查看 ${item.year} 年第 ${item.questionId} 题全卷解析`"
+              @click="startReview('all', item.questionUid)"
             >
               <span>{{ item.questionId }}</span>
-            </div>
+            </button>
           </div>
           <div v-else class="empty-tip result-list-empty">当前还没有可展示的客观题作答情况。</div>
         </div>
@@ -264,9 +267,15 @@ const {
               <article
                 v-for="item in subjectiveHeatmapCards"
                 :key="item.questionUid"
+                role="button"
+                tabindex="0"
                 class="subjective-card subjective-archive-card"
                 :class="item.tone"
                 :title="`${item.year} 年第 ${item.questionId} 题 · ${item.summary}`"
+                :aria-label="`查看 ${item.year} 年第 ${item.questionId} 题全卷解析`"
+                @click="startReview('all', item.questionUid)"
+                @keydown.enter.prevent="startReview('all', item.questionUid)"
+                @keydown.space.prevent="startReview('all', item.questionUid)"
               >
                 <div class="subjective-card-top archive-card-top">
                   <div class="archive-question-label">
@@ -278,13 +287,8 @@ const {
                 <div class="archive-score-wrap" :class="{ failed: item.variant === 'failed' }">
                   <strong>{{ item.statusText }}</strong>
                 </div>
-                <div v-if="item.hasAttachment" class="archive-image-block">
-                  <img :src="item.attachmentUrl" alt="主观题作答图片" class="archive-image-preview">
-                  <a :href="item.attachmentUrl" target="_blank" rel="noreferrer" class="archive-image-link">查看原图</a>
-                </div>
                 <span class="archive-tag" :class="`tone-${item.diagnosisTone}`">{{ item.diagnosisTag }}</span>
                 <p class="archive-summary">{{ item.archiveSummary }}</p>
-                <button type="button" class="archive-link-btn" @click="startReview('all')">查看详细批注 -></button>
               </article>
           </div>
           <div v-else class="empty-tip result-list-empty">当前还没有可展示的主观题结果。</div>
@@ -1261,12 +1265,34 @@ const {
 .heatmap-cell {
   aspect-ratio: 1 / 1;
   min-height: 2.18rem;
+  border: 0;
   border-radius: 11px;
   display: grid;
   place-items: center;
+  padding: 0;
+  font-family: inherit;
   font-size: 0.72rem;
   font-weight: 800;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+
+button.heatmap-cell {
+  appearance: none;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+button.heatmap-cell:hover {
+  transform: translateY(-1px);
+  filter: saturate(1.08);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+    0 10px 18px rgba(15, 23, 42, 0.08);
+}
+
+button.heatmap-cell:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 
 .heatmap-cell.correct {
@@ -1324,6 +1350,25 @@ const {
   border: 1px solid transparent;
   min-height: 220px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.subjective-archive-card[role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+
+.subjective-archive-card[role="button"]:hover {
+  transform: translateY(-2px);
+  filter: saturate(1.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 16px 28px rgba(15, 23, 42, 0.08);
+}
+
+.subjective-archive-card[role="button"]:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
 }
 
 .subjective-card-top {
@@ -1403,27 +1448,6 @@ const {
   letter-spacing: -0.02em;
 }
 
-.archive-image-block {
-  display: grid;
-  gap: 0.45rem;
-}
-
-.archive-image-preview {
-  display: block;
-  width: 100%;
-  max-height: 160px;
-  object-fit: cover;
-  border-radius: 16px;
-  border: 1px solid rgba(226, 232, 240, 0.95);
-  background: #f8fafc;
-}
-
-.archive-image-link {
-  color: #2563eb;
-  font-size: 0.8rem;
-  text-decoration: none;
-}
-
 .archive-tag {
   display: inline-flex;
   width: fit-content;
@@ -1464,24 +1488,6 @@ const {
   min-height: 3.7rem;
   color: #334155;
   max-width: 18rem;
-}
-
-.archive-link-btn {
-  margin-top: auto;
-  width: fit-content;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: #2563eb;
-  font-size: 0.8rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform 0.18s ease, color 0.18s ease;
-}
-
-.archive-link-btn:hover {
-  transform: translateX(2px);
-  color: #1d4ed8;
 }
 
 .subjective-card.subjective-high {

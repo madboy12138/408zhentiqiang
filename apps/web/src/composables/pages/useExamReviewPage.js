@@ -30,6 +30,7 @@ export function useExamReviewPage(props, emit) {
   const reviewStore = useExamReviewStore()
   const wrongBookStore = useWrongBookStore()
   const reviewComponentMap = { ChoiceReviewPanel, SubjectiveReviewPanel }
+  let appliedRouteQuestionUid = ''
 
   const {
     actionErrorText,
@@ -105,14 +106,41 @@ export function useExamReviewPage(props, emit) {
     return resolveOptionStateIcon(selectedItem.value, optionKey)
   }
 
+  function resolveRouteQuestionUid() {
+    const value = route.query.questionUid
+    return String(Array.isArray(value) ? value[0] : value || '').trim()
+  }
+
+  function applyRouteQuestionTarget(items = reviewItems.value, { markMissing = false } = {}) {
+    const routeQuestionUid = resolveRouteQuestionUid()
+    if (!routeQuestionUid) {
+      appliedRouteQuestionUid = ''
+      return
+    }
+    if (routeQuestionUid === appliedRouteQuestionUid) return
+
+    const hasTarget = (Array.isArray(items) ? items : []).some((item) => item.questionUid === routeQuestionUid)
+    if (hasTarget) {
+      appliedRouteQuestionUid = routeQuestionUid
+      reviewStore.selectItem(routeQuestionUid)
+      clearActionError()
+      return
+    }
+
+    if (markMissing) {
+      appliedRouteQuestionUid = routeQuestionUid
+    }
+  }
+
   async function loadReviewWorkspace() {
     clearActionError()
     try {
-      await reviewStore.load({
+      const reviewPayload = await reviewStore.load({
         sessionId: props.sessionId,
         scope: props.scope,
         onLoad: syncWrongBookState
       })
+      applyRouteQuestionTarget(reviewPayload?.items, { markMissing: true })
     } catch {
       // Error state is already exposed through the review store.
     }
@@ -166,9 +194,17 @@ export function useExamReviewPage(props, emit) {
   watch(
     () => [props.sessionId, props.scope],
     () => {
+      appliedRouteQuestionUid = ''
       loadReviewWorkspace()
     },
     { immediate: true }
+  )
+
+  watch(
+    () => route.query.questionUid,
+    () => {
+      applyRouteQuestionTarget()
+    }
   )
 
   watch(

@@ -29,6 +29,10 @@ function stripMarkdownText(value) {
     .trim()
 }
 
+async function expectReviewQuestionUid(page, questionUid) {
+  await expect.poll(() => new URL(page.url()).searchParams.get('questionUid') || '').toBe(questionUid)
+}
+
 async function getCompactChoiceFixture(request) {
   const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
   const years = Array.isArray(yearsPayload?.years)
@@ -84,8 +88,10 @@ async function openExamReview(page, request, options = {}) {
   await page.getByRole('button', { name: '交卷' }).click()
   await page.getByRole('button', { name: '确认交卷' }).click()
   await expect(page.locator('.exam-result-view')).toBeVisible()
-  await page.getByRole('button', { name: options.reviewEntryButtonName || '仅查看错题解析' }).click()
-  await expect(page.locator('.exam-review-view')).toBeVisible()
+  if (options.clickReviewEntry !== false) {
+    await page.getByRole('button', { name: options.reviewEntryButtonName || '仅查看错题解析' }).click()
+    await expect(page.locator('.exam-review-view')).toBeVisible()
+  }
 
   const token = await getAccessToken(page)
   expect(token).toBeTruthy()
@@ -93,6 +99,7 @@ async function openExamReview(page, request, options = {}) {
   return {
     credentials,
     token,
+    year,
     question
   }
 }
@@ -126,6 +133,21 @@ test.describe.serial('Edge 考后复盘', () => {
     await deleteAccountByApi(request, token, credentials.password)
   })
 
+  test('结果页客观题方格可以直达全卷解析中的对应题目', async ({ page, request }) => {
+    const { credentials, token, year, question } = await openExamReview(page, request, {
+      clickReviewEntry: false
+    })
+
+    await page
+      .getByRole('button', { name: `查看 ${year} 年第 ${question.questionId} 题全卷解析` })
+      .click()
+    await expect(page.locator('.exam-review-view')).toBeVisible()
+    await expectReviewQuestionUid(page, question.questionUid)
+    await expect(page.locator('.review-list-item.active')).toContainText(`第 ${question.questionId} 题`)
+
+    await deleteAccountByApi(request, token, credentials.password)
+  })
+
   test('结果页和复盘页会纳入主观题', async ({ page, request }) => {
     const credentials = createCredentials('edge_exam_review_subjective_user', '主观复盘员')
     const { year, question } = await getSubjectiveFixture(request)
@@ -155,10 +177,12 @@ test.describe.serial('Edge 考后复盘', () => {
     await expect(
       page.locator('.heatmap-cell.subjective', { hasText: new RegExp(`^${question.questionId}$`) }).first()
     ).toBeVisible()
-    await page.getByRole('button', { name: '查看全卷解析' }).click()
+    await page
+      .getByRole('button', { name: `查看 ${year} 年第 ${question.questionId} 题全卷解析` })
+      .click()
     await expect(page.locator('.exam-review-view')).toBeVisible()
+    await expectReviewQuestionUid(page, question.questionUid)
 
-    await page.locator('.review-list-item').filter({ hasText: `第 ${question.questionId} 题` }).first().click()
     await expect(page.locator('.review-list-item.active .review-item-status')).toContainText('已作答')
     await expect(page.locator('.workspace-meta')).toContainText('主观题')
     await expect(page.locator('.subjective-answer-block')).toContainText('主观题测试作答内容')

@@ -80,6 +80,12 @@ async function mountComposable(factory) {
   }
 }
 
+async function flushAsyncWork() {
+  await Promise.resolve()
+  await Promise.resolve()
+  await nextTick()
+}
+
 describe('useExamReviewPage', () => {
   beforeEach(() => {
     routerPushMock.mockReset()
@@ -170,6 +176,71 @@ describe('useExamReviewPage', () => {
       path: '/mock-exam',
       query: { year: '2025' }
     })
+
+    mounted.unmount()
+  })
+
+  it('selects the route question after review data loads', async () => {
+    routeState.current = reactive({
+      query: { from: 'result', year: '2024', questionUid: 'target-question' }
+    })
+    reviewStoreState.current.load = vi.fn().mockResolvedValue({
+      items: [
+        { questionUid: 'other-question' },
+        { questionUid: 'target-question' }
+      ]
+    })
+
+    const { useExamReviewPage } = await import('../../../../src/composables/pages/useExamReviewPage.js')
+    const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
+
+    await flushAsyncWork()
+    expect(reviewStoreState.current.selectItem).toHaveBeenCalledWith('target-question')
+
+    mounted.unmount()
+  })
+
+  it('falls back without selecting when the route question is absent', async () => {
+    routeState.current = reactive({
+      query: { from: 'result', year: '2024', questionUid: 'missing-question' }
+    })
+    reviewStoreState.current.load = vi.fn().mockResolvedValue({
+      items: [{ questionUid: 'other-question' }]
+    })
+
+    const { useExamReviewPage } = await import('../../../../src/composables/pages/useExamReviewPage.js')
+    const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
+
+    await flushAsyncWork()
+    expect(reviewStoreState.current.selectItem).not.toHaveBeenCalled()
+
+    mounted.unmount()
+  })
+
+  it('does not reapply the route question after the user manually selects another item', async () => {
+    routeState.current = reactive({
+      query: { from: 'result', year: '2024', questionUid: 'target-question' }
+    })
+    reviewStoreState.current.load = vi.fn().mockResolvedValue({
+      items: [
+        { questionUid: 'target-question' },
+        { questionUid: 'manual-question' }
+      ]
+    })
+
+    const { useExamReviewPage } = await import('../../../../src/composables/pages/useExamReviewPage.js')
+    const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
+
+    await flushAsyncWork()
+    expect(reviewStoreState.current.selectItem).toHaveBeenCalledWith('target-question')
+
+    reviewStoreState.current.selectItem.mockClear()
+    mounted.exposed.handleSelectItem('manual-question')
+    expect(reviewStoreState.current.selectItem).toHaveBeenCalledWith('manual-question')
+
+    reviewStoreState.current.selectItem.mockClear()
+    await mounted.exposed.loadReviewWorkspace()
+    expect(reviewStoreState.current.selectItem).not.toHaveBeenCalled()
 
     mounted.unmount()
   })

@@ -259,8 +259,6 @@ export function useExamResultPage(sessionIdRef) {
           tone,
           variant,
           statusText,
-          attachmentUrl: String(item?.subjectiveAnswerAttachment?.url || ''),
-          hasAttachment: Boolean(item?.subjectiveAnswerAttachment?.url),
           subjectBadge: item?.subjectLabel || '主观题',
           ratioPercent: Math.round(ratio * 100),
           diagnosisTag: diagnosis.text,
@@ -273,13 +271,14 @@ export function useExamResultPage(sessionIdRef) {
       .sort((left, right) => left.questionId - right.questionId)
   )
 
-  function startReview(scope) {
+  function startReview(scope, questionUid = '') {
     if (!result.value?.session?.id) return
     router.push(
       buildMockExamReviewLocation(result.value.session.id, {
         scope,
         from: 'result',
-        year: contextYear.value
+        year: contextYear.value,
+        questionUid
       })
     )
   }

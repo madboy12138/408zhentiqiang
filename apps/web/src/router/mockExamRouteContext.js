@@ -46,15 +46,22 @@ export function buildMockExamReviewLocation(sessionId, options = {}) {
   const {
     scope = 'reviewable',
     from = 'landing',
-    year = 0
+    year = 0,
+    questionUid = ''
   } = options
+
+  const reviewQuery = {
+    scope,
+    from
+  }
+  const normalizedQuestionUid = String(questionUid || '').trim()
+  if (normalizedQuestionUid) {
+    reviewQuery.questionUid = normalizedQuestionUid
+  }
 
   return {
     path: `/mock-exam/review/${Number(sessionId || 0)}`,
-    query: buildMockExamYearQuery(year, {
-      scope,
-      from
-    })
+    query: buildMockExamYearQuery(year, reviewQuery)
   }
 }
 

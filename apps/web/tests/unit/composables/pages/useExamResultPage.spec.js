@@ -103,6 +103,12 @@ describe('useExamResultPage', () => {
       query: { scope: 'all', from: 'result', year: '2024' }
     })
 
+    mounted.exposed.startReview('all', 'q-12')
+    expect(routerPushMock).toHaveBeenLastCalledWith({
+      path: '/mock-exam/review/12',
+      query: { scope: 'all', from: 'result', questionUid: 'q-12', year: '2024' }
+    })
+
     window.history.replaceState({ back: '/mock-exam' }, '', '/mock-exam/result/12?year=2024')
     mounted.exposed.goBackToMockExam()
     expect(routerBackMock).toHaveBeenCalledTimes(1)
@@ -125,7 +131,7 @@ describe('useExamResultPage', () => {
     mounted.unmount()
   })
 
-  it('marks subjective archive cards with attachment previews when attachments exist', async () => {
+  it('does not expose attachment preview metadata on subjective archive cards', async () => {
     resultStoreState.current.result.value.subjectiveItems = [
       {
         questionUid: 'q-subjective',
@@ -147,8 +153,8 @@ describe('useExamResultPage', () => {
     const mounted = await mountComposable(() => useExamResultPage(ref(12)))
 
     expect(mounted.exposed.subjectiveHeatmapCards.value).toHaveLength(1)
-    expect(mounted.exposed.subjectiveHeatmapCards.value[0].hasAttachment).toBe(true)
-    expect(mounted.exposed.subjectiveHeatmapCards.value[0].attachmentUrl).toBe('http://test/image.png')
+    expect(mounted.exposed.subjectiveHeatmapCards.value[0]).not.toHaveProperty('hasAttachment')
+    expect(mounted.exposed.subjectiveHeatmapCards.value[0]).not.toHaveProperty('attachmentUrl')
 
     mounted.unmount()
   })
