@@ -93,8 +93,8 @@ def build_guide_row_from_source(data: dict, *, body: str, source_label: str) -> 
     chapter_number, point_id = normalize_guide_target(
         kind=kind,
         subject=subject,
-        chapter_number=str(data.get("chapterNumber") or data.get("chapter_number") or "").strip(),
-        point_id=str(data.get("pointId") or data.get("point_id") or "").strip(),
+        chapter_number=str(data.get("chapterNumber") or "").strip(),
+        point_id=str(data.get("pointId") or "").strip(),
         source_label=source_label,
     )
 

@@ -1,0 +1,150 @@
+import unittest
+from pathlib import Path
+
+import yaml
+
+from app.services import knowledge_authoring, question_authoring
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+LEGACY_SOURCE_KEYS = {
+    "acceptable_aliases",
+    "chapter_number",
+    "content_markdown",
+    "deduction_notes",
+    "grading_rubric",
+    "grading_rubric_draft",
+    "max_score",
+    "partial_policy",
+    "point_id",
+    "point_ids",
+    "question_type",
+    "question_uid",
+    "result_aliases",
+    "result_answer",
+    "result_grading_notes",
+    "scoring_points",
+    "source_question_indexes",
+    "source_question_labels",
+    "sub_questions",
+    "total_score",
+    "updated_at",
+    "updated_by",
+}
+
+
+def iter_front_matter_payloads(root: Path):
+    if not root.exists():
+        return
+    for file_path in root.rglob("*.md"):
+        raw_text = file_path.read_text(encoding="utf-8")
+        normalized = raw_text.replace("\r\n", "\n")
+        if not normalized.startswith("---\n"):
+            continue
+        end_index = normalized.find("\n---\n", 4)
+        if end_index < 0:
+            continue
+        payload = yaml.safe_load(normalized[4:end_index]) or {}
+        yield file_path, payload
+
+
+def collect_legacy_keys(value, *, path: str = "") -> list[str]:
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            key_path = f"{path}.{key}" if path else str(key)
+            if str(key) in LEGACY_SOURCE_KEYS:
+                found.append(key_path)
+            found.extend(collect_legacy_keys(nested, path=key_path))
+    elif isinstance(value, list):
+        for index, nested in enumerate(value):
+            found.extend(collect_legacy_keys(nested, path=f"{path}[{index}]"))
+    return found
+
+
+class SourceContractTestCase(unittest.TestCase):
+    def test_question_source_requires_camel_case_metadata_keys(self) -> None:
+        with self.assertRaisesRegex(ValueError, "pointIds"):
+            question_authoring.build_question_row_from_source(
+                {
+                    "id": 1,
+                    "year": 2025,
+                    "type": "choice",
+                    "subject": "ds",
+                    "title": "旧字段题",
+                    "point_ids": ["DS-1-1"],
+                    "options": [{"key": "A", "text": "A"}, {"key": "B", "text": "B"}],
+                    "answer": "A",
+                },
+                stem="题干",
+                analysis="解析",
+                source_label="旧字段题",
+            )
+
+    def test_grading_rubric_ignores_legacy_snake_case_keys(self) -> None:
+        rubric = question_authoring.parse_grading_rubric(
+            {
+                "total_score": 10,
+                "updated_by": "legacy",
+                "sub_questions": [
+                    {
+                        "label": "(1)",
+                        "question_type": "result",
+                        "max_score": 10,
+                        "result_answer": "A",
+                    }
+                ],
+            }
+        )
+
+        self.assertEqual(rubric["totalScore"], 0)
+        self.assertEqual(rubric["updatedBy"], "")
+        self.assertEqual(rubric["subQuestions"], [])
+
+    def test_question_payload_ignores_legacy_question_uid_key(self) -> None:
+        row = question_authoring.validate_and_transform_payload(
+            {
+                "question_uid": "legacy-uid",
+                "year": 2025,
+                "questionId": 1,
+                "type": "choice",
+                "subject": "ds",
+                "title": "payload 题",
+                "pointIds": ["DS-1-1"],
+                "options": [{"key": "A", "text": "A"}, {"key": "B", "text": "B"}],
+                "answer": "A",
+                "stem": "题干",
+                "analysis": "解析",
+            }
+        )
+
+        self.assertNotIn("question_uid", row)
+
+    def test_guide_source_requires_camel_case_target_keys(self) -> None:
+        with self.assertRaisesRegex(ValueError, "chapterNumber"):
+            knowledge_authoring.build_guide_row_from_source(
+                {
+                    "kind": "chapter",
+                    "subject": "ds",
+                    "chapter_number": "1",
+                    "title": "旧字段讲解",
+                    "summary": "",
+                },
+                body="正文",
+                source_label="旧字段讲解",
+            )
+
+    def test_content_front_matter_has_no_legacy_source_keys(self) -> None:
+        failures = []
+        for root in (REPO_ROOT / "content" / "questions", REPO_ROOT / "content" / "guides"):
+            for file_path, payload in iter_front_matter_payloads(root) or []:
+                legacy_keys = collect_legacy_keys(payload)
+                if legacy_keys:
+                    relative_path = file_path.relative_to(REPO_ROOT).as_posix()
+                    failures.append(f"{relative_path}: {', '.join(legacy_keys)}")
+
+        self.assertEqual(failures, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

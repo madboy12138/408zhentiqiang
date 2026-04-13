@@ -257,7 +257,7 @@ def normalize_dependency_fields(raw_value) -> dict:
     return {
         "requires": parse_requires_list(source.get("requires") or []),
         "blocking": parse_boolean_flag(source.get("blocking"), default=False),
-        "partialPolicy": parse_partial_policy(source.get("partialPolicy") or source.get("partial_policy")),
+        "partialPolicy": parse_partial_policy(source.get("partialPolicy")),
     }
 
 
@@ -267,7 +267,7 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
     if not isinstance(raw_value, dict):
         raise ValueError("gradingRubric 必须是对象")
 
-    raw_sub_questions = raw_value.get("subQuestions") or raw_value.get("sub_questions") or []
+    raw_sub_questions = raw_value.get("subQuestions") or []
     if raw_sub_questions and not isinstance(raw_sub_questions, list):
         raise ValueError("gradingRubric.subQuestions 必须是数组")
 
@@ -276,30 +276,24 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
         if not isinstance(item, dict):
             raise ValueError(f"gradingRubric.subQuestions[{index - 1}] 必须是对象")
 
-        question_type = "result" if str(item.get("questionType") or item.get("question_type") or "").strip() == "result" else "reasoning"
+        question_type = "result" if str(item.get("questionType") or "").strip() == "result" else "reasoning"
         normalized_item = {
             "label": str(item.get("label") or f"({index})").strip() or f"({index})",
             "prompt": str(item.get("prompt") or item.get("stem") or "").strip(),
             "questionType": question_type,
-            "maxScore": parse_score_value(item.get("maxScore") or item.get("max_score"), default=0.0),
-            "sourceQuestionLabels": parse_label_list(
-                item.get("sourceQuestionLabels") or item.get("source_question_labels") or []
-            ),
-            "sourceQuestionIndexes": parse_index_list(
-                item.get("sourceQuestionIndexes") or item.get("source_question_indexes") or []
-            ),
+            "maxScore": parse_score_value(item.get("maxScore"), default=0.0),
+            "sourceQuestionLabels": parse_label_list(item.get("sourceQuestionLabels") or []),
+            "sourceQuestionIndexes": parse_index_list(item.get("sourceQuestionIndexes") or []),
             **normalize_dependency_fields(item),
         }
 
         if question_type == "result":
-            normalized_item["resultAnswer"] = str(item.get("resultAnswer") or item.get("result_answer") or "").strip()
-            normalized_item["resultAliases"] = parse_alias_list(item.get("resultAliases") or item.get("result_aliases") or [])
-            normalized_item["resultGradingNotes"] = str(
-                item.get("resultGradingNotes") or item.get("result_grading_notes") or ""
-            ).strip()
+            normalized_item["resultAnswer"] = str(item.get("resultAnswer") or "").strip()
+            normalized_item["resultAliases"] = parse_alias_list(item.get("resultAliases") or [])
+            normalized_item["resultGradingNotes"] = str(item.get("resultGradingNotes") or "").strip()
             normalized_item["scoringPoints"] = []
         else:
-            raw_points = item.get("scoringPoints") or item.get("scoring_points") or []
+            raw_points = item.get("scoringPoints") or []
             if raw_points and not isinstance(raw_points, list):
                 raise ValueError(f"gradingRubric.subQuestions[{index - 1}].scoringPoints 必须是数组")
             scoring_points: list[dict] = []
@@ -312,12 +306,10 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
                 scoring_points.append(
                     {
                         "title": str(point.get("title") or "").strip(),
-                        "maxScore": parse_score_value(point.get("maxScore") or point.get("max_score"), default=0.0),
+                        "maxScore": parse_score_value(point.get("maxScore"), default=0.0),
                         "description": str(point.get("description") or "").strip(),
-                        "acceptableAliases": parse_alias_list(
-                            point.get("acceptableAliases") or point.get("acceptable_aliases") or []
-                        ),
-                        "deductionNotes": str(point.get("deductionNotes") or point.get("deduction_notes") or "").strip(),
+                        "acceptableAliases": parse_alias_list(point.get("acceptableAliases") or []),
+                        "deductionNotes": str(point.get("deductionNotes") or "").strip(),
                         "strictness": strictness if strictness in STRICTNESS_SET else "normal",
                         **normalize_dependency_fields(point),
                     }
@@ -329,7 +321,7 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
 
         sub_questions.append(normalized_item)
 
-    total_score = parse_score_value(raw_value.get("totalScore") or raw_value.get("total_score"), default=0.0)
+    total_score = parse_score_value(raw_value.get("totalScore"), default=0.0)
     if total_score <= 0 and sub_questions:
         total_score = round(sum(parse_score_value(item.get("maxScore"), default=0.0) for item in sub_questions), 2)
 
@@ -338,8 +330,8 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
     return {
         "version": str(raw_value.get("version") or "v1").strip() or "v1",
         "status": normalized_status if normalized_status in RUBRIC_STATUS_SET else default_status,
-        "updatedBy": str(raw_value.get("updatedBy") or raw_value.get("updated_by") or "").strip(),
-        "updatedAt": str(raw_value.get("updatedAt") or raw_value.get("updated_at") or "").strip(),
+        "updatedBy": str(raw_value.get("updatedBy") or "").strip(),
+        "updatedAt": str(raw_value.get("updatedAt") or "").strip(),
         "totalScore": total_score,
         "subQuestions": sub_questions,
     }
@@ -360,7 +352,7 @@ def build_question_row_from_source(
     question_type = str(data.get("type") or "").strip()
     subject = str(data.get("subject") or "").strip()
     title = str(data.get("title") or "").strip()
-    point_ids = parse_point_ids(data.get("pointIds") or data.get("point_ids") or [])
+    point_ids = parse_point_ids(data.get("pointIds") or [])
     stem_text = str(stem or "").strip()
     analysis_text = str(analysis or data.get("analysis") or "").strip()
 
@@ -394,13 +386,13 @@ def build_question_row_from_source(
         if answer not in option_keys:
             raise ValueError(f"{source_label} answer 必须命中 options.key")
     else:
-        sub_questions = parse_sub_questions(data.get("subQuestions") or data.get("sub_questions"))
+        sub_questions = parse_sub_questions(data.get("subQuestions"))
         grading_rubric = parse_grading_rubric(
-            data.get("gradingRubric") or data.get("grading_rubric") or {},
+            data.get("gradingRubric") or {},
             default_status="published",
         )
         grading_rubric_draft = parse_grading_rubric(
-            data.get("gradingRubricDraft") or data.get("grading_rubric_draft") or {},
+            data.get("gradingRubricDraft") or {},
             default_status="draft",
         )
 
@@ -454,7 +446,7 @@ def validate_and_transform_payload(payload: dict) -> dict:
         analysis=str(payload.get("analysis") or ""),
         source_label="录题草稿",
     )
-    question_uid = str(payload.get("questionUid") or payload.get("question_uid") or "").strip()
+    question_uid = str(payload.get("questionUid") or "").strip()
     if question_uid:
         row["question_uid"] = question_uid
     return row

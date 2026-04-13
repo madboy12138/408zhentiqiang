@@ -43,7 +43,9 @@ function buildQuestionPayload(question) {
           stem: String(item?.stem || ''),
           answer: String(item?.answer || '')
         }))
-      : []
+      : [],
+    gradingRubric: question?.gradingRubric && typeof question.gradingRubric === 'object' ? question.gradingRubric : {},
+    gradingRubricDraft: question?.gradingRubricDraft && typeof question.gradingRubricDraft === 'object' ? question.gradingRubricDraft : {}
   }
 }
 
