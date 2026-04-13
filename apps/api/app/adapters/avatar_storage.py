@@ -10,12 +10,13 @@ from app.adapters.image_uploads import (
     resolve_image_extension,
 )
 from app.core.config import settings
+from app.core.upload_paths import resolve_upload_route_prefix, resolve_upload_storage_root
 
 
-backend_root = Path(__file__).resolve().parents[2]
-upload_root = (backend_root / settings.upload_root).resolve()
+upload_root = resolve_upload_storage_root(settings.upload_root)
 avatar_upload_root = (upload_root / settings.avatar_upload_dir).resolve()
-avatar_upload_route_prefix = f"/{settings.upload_root}/{settings.avatar_upload_dir}/"
+upload_route_prefix = resolve_upload_route_prefix(settings.upload_root)
+avatar_upload_route_prefix = f"{upload_route_prefix}/{settings.avatar_upload_dir}/"
 ALLOWED_AVATAR_CONTENT_TYPES = ALLOWED_IMAGE_CONTENT_TYPES
 ALLOWED_AVATAR_EXTENSIONS = ALLOWED_IMAGE_EXTENSIONS
 
@@ -83,7 +84,8 @@ def remove_managed_avatar_file(avatar: str | None) -> None:
     if not parsed.path.startswith(avatar_upload_route_prefix):
         return
 
-    candidate = (backend_root / parsed.path.lstrip("/")).resolve()
+    relative_upload_path = parsed.path.removeprefix(upload_route_prefix).lstrip("/")
+    candidate = (upload_root / relative_upload_path).resolve()
     try:
         candidate.relative_to(avatar_upload_root)
     except ValueError:

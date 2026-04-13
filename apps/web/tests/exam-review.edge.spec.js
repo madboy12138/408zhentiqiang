@@ -183,7 +183,7 @@ test.describe.serial('Edge 考后复盘', () => {
     await expect(page.locator('.exam-review-view')).toBeVisible()
     await expectReviewQuestionUid(page, question.questionUid)
 
-    await expect(page.locator('.review-list-item.active .review-item-status')).toContainText('已作答')
+    await expect(page.locator('.review-list-item.active .review-item-status')).toContainText('判分中')
     await expect(page.locator('.workspace-meta')).toContainText('主观题')
     await expect(page.locator('.subjective-answer-block')).toContainText('主观题测试作答内容')
 

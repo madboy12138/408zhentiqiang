@@ -10,6 +10,7 @@ const apiDir = resolveApiDir(path.resolve(__dirname, 'apps/api'))
 
 ensureLocalNoProxy()
 const e2eRuntime = await createPlaywrightE2ERuntime({ label: 'root-playwright' })
+process.env.ADMIN_E2E_RUNTIME_ID = `port-${e2eRuntime.backendPort}`
 
 const sharedUse = {
   headless: true,

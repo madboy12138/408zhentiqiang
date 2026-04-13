@@ -33,6 +33,7 @@ export function useSpecialPracticePage(props, emit) {
   const questionsRef = toRef(props, 'questions')
   const initialRouteSelection = readPracticeRouteSelection(route.query)
   const syncingFromRoute = ref(false)
+  const routeSelectionAppliedOnce = ref(false)
 
   const treeState = useSpecialPracticeTree({
     subjectConfig: subjectConfigRef,
@@ -92,12 +93,16 @@ export function useSpecialPracticePage(props, emit) {
         pointId: selection.point
       })
     } else {
-      treeState.ensureChapterExpandedForSelection(selection.chapter)
+      treeState.ensureChapterExpandedForSelection(selection.chapter, {
+        respectManual: routeSelectionAppliedOnce.value
+      })
     }
 
     if (responsiveState.contentMode.value !== selection.mode) {
       responsiveState.setContentMode(selection.mode)
     }
+
+    routeSelectionAppliedOnce.value = true
   }
 
   function pickSubject(subjectKey) {

@@ -13,6 +13,7 @@ if __package__ in (None, ""):
 
 from app.api.router import api_router
 from app.core.config import settings
+from app.core.upload_paths import resolve_upload_route_prefix, resolve_upload_storage_root
 from app.db.session import ensure_dev_data
 
 
@@ -24,7 +25,8 @@ async def lifespan(_: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(title=settings.app_name, lifespan=lifespan)
-    uploads_root = (Path(__file__).resolve().parents[1] / settings.upload_root).resolve()
+    uploads_root = resolve_upload_storage_root(settings.upload_root)
+    uploads_route_prefix = resolve_upload_route_prefix(settings.upload_root)
     question_assets_root = Path(settings.question_asset_root).resolve()
     guide_assets_root = Path(settings.guide_asset_root).resolve()
     uploads_root.mkdir(parents=True, exist_ok=True)
@@ -40,7 +42,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    app.mount(f"/{settings.upload_root}", StaticFiles(directory=uploads_root), name="uploads")
+    app.mount(uploads_route_prefix, StaticFiles(directory=uploads_root), name="uploads")
     app.mount("/question-assets", StaticFiles(directory=question_assets_root), name="question-assets")
     app.mount("/guide-assets", StaticFiles(directory=guide_assets_root), name="guide-assets")
     app.include_router(api_router, prefix=settings.api_v1_prefix)

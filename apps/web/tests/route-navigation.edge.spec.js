@@ -92,14 +92,14 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
 
       await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
-      await expect(page).toHaveURL(/\/mock-exam$/)
+      await expect(page).toHaveURL(/\/mock-exam(?:\?year=\d{4})?$/)
 
       await page.locator('.segmented-nav').getByRole('button', { name: '专项训练', exact: true }).click()
       await expectPracticeContext(page)
 
       await page.goBack()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
-      await expect(page).toHaveURL(/\/mock-exam$/)
+      await expect(page).toHaveURL(/\/mock-exam(?:\?year=\d{4})?$/)
 
       await page.goBack()
       await expectPracticeContext(page)

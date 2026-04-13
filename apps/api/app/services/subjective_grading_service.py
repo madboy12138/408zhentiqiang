@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 
@@ -485,7 +486,7 @@ def _grade_single_subjective_answer(
     *,
     answer: ExamSessionAnswer,
     question: Question,
-    item: ExamSessionItem,
+    item_score: int,
 ) -> None:
     answer_id = int(answer.id)
     grading_rubric = parse_grading_rubric(question.grading_rubric or {}, default_status="published")
@@ -547,7 +548,7 @@ def _grade_single_subjective_answer(
         }
         latest_answer.subjective_graded_at = now_utc()
         latest_answer.subjective_grading_error = ""
-        latest_answer.score_awarded = int(round(min(fnum(coerced.get("totalScore"), 0.0), float(item.score or 0))))
+        latest_answer.score_awarded = int(round(min(fnum(coerced.get("totalScore"), 0.0), float(item_score or 0))))
         db.add(latest_answer)
     except Exception as exc:  # noqa: BLE001
         latest_answer = _load_subjective_answer_by_id(db, answer_id=answer_id)
@@ -580,26 +581,34 @@ def run_subjective_grading_for_session(session_id: int) -> None:
                 .where(ExamSessionItem.session_id == active_session_id)
                 .order_by(ExamSessionItem.order_no.asc())
             ).all()
+            item_snapshots = [
+                (str(item.question_uid or ""), int(item.score or 0))
+                for item in items
+            ]
             question_map = {
                 question.question_uid: question
                 for question in db.scalars(
-                    select(Question).where(Question.question_uid.in_([item.question_uid for item in items]))
+                    select(Question).where(Question.question_uid.in_([question_uid for question_uid, _ in item_snapshots]))
                 ).all()
             }
 
-            for item in items:
-                question = question_map.get(item.question_uid)
+            for question_uid, item_score in item_snapshots:
+                question = question_map.get(question_uid)
                 if not question or question.type != "subjective":
                     continue
-                answer = _ensure_subjective_answer_row(db, session_id=active_session_id, question_uid=item.question_uid)
+                if not _exam_session_exists(db, session_id=active_session_id):
+                    return
+                answer_id = 0
                 try:
-                    _grade_single_subjective_answer(db, answer=answer, question=question, item=item)
+                    answer = _ensure_subjective_answer_row(db, session_id=active_session_id, question_uid=question_uid)
+                    answer_id = int(answer.id)
+                    _grade_single_subjective_answer(db, answer=answer, question=question, item_score=item_score)
                     db.commit()
-                except (ObjectDeletedError, StaleDataError):
+                except (IntegrityError, ObjectDeletedError, StaleDataError):
                     db.rollback()
                     if not _exam_session_exists(db, session_id=active_session_id):
                         return
-                    if not _load_subjective_answer_by_id(db, answer_id=int(answer.id)):
+                    if answer_id and not _load_subjective_answer_by_id(db, answer_id=answer_id):
                         continue
                     raise
 

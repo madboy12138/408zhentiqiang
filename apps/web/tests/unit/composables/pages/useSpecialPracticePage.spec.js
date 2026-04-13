@@ -188,4 +188,25 @@ describe('useSpecialPracticePage route sync', () => {
 
     mounted.unmount()
   })
+
+  it('does not reopen a manually collapsed selected chapter during delayed route sync', async () => {
+    const mounted = await mountSpecialPracticePage()
+
+    mounted.exposed.handleChapterClick('ds-chapter-4')
+    expect(mounted.exposed.expandedChapterMap.value['ds-chapter-4']).toBe(true)
+
+    mounted.exposed.handleChapterClick('ds-chapter-4')
+    expect(mounted.exposed.expandedChapterMap.value['ds-chapter-4']).toBe(false)
+
+    routeState.current.query = {
+      subject: 'ds',
+      chapter: 'ds-chapter-4',
+      mode: 'guide'
+    }
+    await flushRouteSync()
+
+    expect(mounted.exposed.expandedChapterMap.value['ds-chapter-4']).toBe(false)
+
+    mounted.unmount()
+  })
 })

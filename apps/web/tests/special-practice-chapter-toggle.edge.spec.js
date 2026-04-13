@@ -17,6 +17,7 @@ test('章节主体点击可展开折叠，搜索态保持展开', async ({ page 
   await chapterMain.click()
   await expect(pointList).toBeVisible()
   await expect(chapterRow).toHaveClass(/active/)
+  await expect.poll(() => new URL(page.url()).searchParams.get('chapter') || '').not.toBe('')
 
   await chapterMain.click()
   await expect(pointList).toBeHidden()

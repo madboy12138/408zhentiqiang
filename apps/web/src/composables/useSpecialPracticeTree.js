@@ -70,9 +70,10 @@ export function useSpecialPracticeTree({ subjectConfig, questions, onSyncDrawerL
     setChapterExpanded(chapterId, nextValue)
   }
 
-  function ensureChapterExpandedForSelection(chapterId = selectedChapterId.value) {
+  function ensureChapterExpandedForSelection(chapterId = selectedChapterId.value, options = {}) {
     const targetChapterId = String(chapterId || 'all').trim() || 'all'
     if (targetChapterId === 'all' || keyword.value.trim()) return
+    if (options.respectManual && manualExpandedChapterMap.value[targetChapterId] === false) return
 
     const chapterExists = currentTree.value?.chapters?.some((chapter) => chapter.id === targetChapterId)
     if (!chapterExists) return

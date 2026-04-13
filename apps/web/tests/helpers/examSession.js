@@ -8,6 +8,45 @@ const repoRoot = path.resolve(__dirname, '../../../..')
 const apiDir = path.resolve(repoRoot, 'apps', 'api')
 const apiPython = path.resolve(apiDir, '.venv', 'Scripts', 'python.exe')
 
+function normalizeRuntimeId(rawRuntimeId) {
+  return String(rawRuntimeId || '')
+    .trim()
+    .replace(/[^A-Za-z0-9_.-]+/g, '-')
+    .replace(/^[.-]+|[.-]+$/g, '') || 'default'
+}
+
+function resolveE2EDatabaseUrl() {
+  const hasIsolatedRuntime = Boolean(
+    String(process.env.ADMIN_E2E_RUNTIME_ROOT || '').trim() ||
+    String(process.env.ADMIN_E2E_RUNTIME_ID || '').trim()
+  )
+  const backendPort = String(process.env.PLAYWRIGHT_BACKEND_PORT || '').trim()
+  if (!hasIsolatedRuntime || !backendPort) {
+    return process.env.DATABASE_URL || ''
+  }
+
+  const runtimeRoot = process.env.ADMIN_E2E_RUNTIME_ROOT
+    ? path.resolve(process.env.ADMIN_E2E_RUNTIME_ROOT)
+    : path.resolve(
+      repoRoot,
+      'artifacts',
+      'admin-e2e-runtime',
+      normalizeRuntimeId(process.env.ADMIN_E2E_RUNTIME_ID || `port-${backendPort}`)
+    )
+
+  return `sqlite:///${path.join(runtimeRoot, 'admin-e2e.db').replace(/\\/g, '/')}`
+}
+
+function buildBackendMutationEnv() {
+  const databaseUrl = resolveE2EDatabaseUrl()
+  return databaseUrl
+    ? {
+        ...process.env,
+        DATABASE_URL: databaseUrl
+      }
+    : process.env
+}
+
 export function expireExamSessionInBackend(sessionId, secondsAgo = 120) {
   const safeSessionId = Number(sessionId || 0)
   const safeSecondsAgo = Math.max(1, Math.floor(Number(secondsAgo || 120)))
@@ -36,6 +75,7 @@ finally:
 
   execFileSync(apiPython, ['-c', script], {
     cwd: apiDir,
+    env: buildBackendMutationEnv(),
     stdio: 'pipe'
   })
 }
@@ -90,6 +130,7 @@ finally:
 
   execFileSync(apiPython, ['-c', script], {
     cwd: apiDir,
+    env: buildBackendMutationEnv(),
     stdio: 'pipe'
   })
 }
