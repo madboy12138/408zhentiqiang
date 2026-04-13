@@ -16,7 +16,7 @@ from app.api.router import api_router
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
-from app.models import ExamSession, Question, User
+from app.models import ExamSession, ExamSessionAnswer, Question, User
 from app.services import subjective_grading_service
 from app.services.subjective_grading_service import run_subjective_grading_for_session
 
@@ -446,7 +446,7 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(saved_answer["selectedOption"], "B")
         self.assertTrue(saved_answer["isMarked"])
 
-    def test_subjective_ocr_upload_persists_attachment_and_exposes_it_in_payloads(self) -> None:
+    def test_subjective_image_upload_persists_attachment_and_exposes_it_in_payloads(self) -> None:
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
@@ -456,21 +456,19 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(create_response.status_code, 200)
         session_id = create_response.json()["session"]["id"]
 
-        with patch(
-            "app.services.exams.answers.call_subjective_ocr_model",
-            return_value={"recognizedText": "(1) 进程切换", "warnings": ["第1行末尾较模糊"]},
-        ):
+        with patch("app.services.subjective_grading_service.call_subjective_ocr_model") as mock_ocr:
             upload_response = self.client.post(
-                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/ocr",
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
                 files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "image/png")},
                 headers=headers,
             )
 
         self.assertEqual(upload_response.status_code, 200)
+        mock_ocr.assert_not_called()
         upload_payload = upload_response.json()
-        self.assertEqual(upload_payload["recognizedText"], "(1) 进程切换")
-        self.assertEqual(upload_payload["warnings"], ["第1行末尾较模糊"])
         self.assertTrue(upload_payload["attachment"]["url"])
+        self.assertEqual(upload_payload["answer"]["subjectiveAnswerMode"], "image")
+        self.assertEqual(upload_payload["answer"]["subjectiveOcrStatus"], "pending")
 
         detail_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/{session_id}", headers=headers)
         self.assertEqual(detail_response.status_code, 200)
@@ -478,26 +476,32 @@ class ExamsApiTestCase(unittest.TestCase):
             item for item in detail_response.json()["answers"] if item["questionUid"] == "q_exam_subjective_41"
         )
         self.assertEqual(subjective_answer["subjectiveAnswerAttachment"]["url"], upload_payload["attachment"]["url"])
+        self.assertEqual(subjective_answer["subjectiveAnswerMode"], "image")
 
-        submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
         self.assertEqual(submit_response.status_code, 200)
 
-        result_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/result", headers=headers)
+        with patch("app.services.exam_review_service.queue_subjective_grading_for_session", return_value=True):
+            result_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/result", headers=headers)
         self.assertEqual(result_response.status_code, 200)
         self.assertEqual(
             result_response.json()["subjectiveItems"][0]["subjectiveAnswerAttachment"]["url"],
             upload_payload["attachment"]["url"],
         )
+        self.assertEqual(result_response.json()["subjectiveItems"][0]["subjectiveAnswerMode"], "image")
 
-        review_response = self.client.get(
-            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=all",
-            headers=headers,
-        )
+        with patch("app.services.exam_review_service.queue_subjective_grading_for_session", return_value=True):
+            review_response = self.client.get(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=all",
+                headers=headers,
+            )
         self.assertEqual(review_response.status_code, 200)
         review_subjective = next(item for item in review_response.json()["items"] if item["type"] == "subjective")
         self.assertEqual(review_subjective["subjectiveAnswerAttachment"]["url"], upload_payload["attachment"]["url"])
+        self.assertEqual(review_subjective["subjectiveAnswerMode"], "image")
 
-    def test_subjective_ocr_upload_rejects_choice_questions(self) -> None:
+    def test_subjective_image_upload_rejects_choice_questions(self) -> None:
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
@@ -507,14 +511,14 @@ class ExamsApiTestCase(unittest.TestCase):
         session_id = create_response.json()["session"]["id"]
 
         response = self.client.post(
-            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_choice_1/ocr",
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_choice_1/image",
             files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "image/png")},
             headers=headers,
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("只有主观题支持上传作答图", response.json()["detail"])
 
-    def test_subjective_ocr_upload_rejects_invalid_files(self) -> None:
+    def test_subjective_image_upload_rejects_invalid_files(self) -> None:
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
@@ -524,14 +528,14 @@ class ExamsApiTestCase(unittest.TestCase):
         session_id = create_response.json()["session"]["id"]
 
         response = self.client.post(
-            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/ocr",
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
             files={"file": ("answer.txt", b"not-an-image", "text/plain")},
             headers=headers,
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("仅支持 PNG、JPG、WebP、GIF 图片", response.json()["detail"])
 
-    def test_subjective_ocr_upload_returns_structured_error_when_service_is_unconfigured(self) -> None:
+    def test_subjective_image_upload_does_not_require_ocr_service_configuration(self) -> None:
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
@@ -542,15 +546,15 @@ class ExamsApiTestCase(unittest.TestCase):
         settings.subjective_ocr_api_key = ""
 
         response = self.client.post(
-            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/ocr",
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
             files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "image/png")},
             headers=headers,
         )
 
-        self.assertEqual(response.status_code, 502)
-        self.assertIn("SUBJECTIVE_OCR_API_KEY", response.json()["detail"])
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["attachment"]["url"])
 
-    def test_subjective_ocr_upload_uses_detected_image_content_type_for_model_call(self) -> None:
+    def test_subjective_image_upload_uses_detected_image_content_type_for_attachment(self) -> None:
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
@@ -559,18 +563,16 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         session_id = create_response.json()["session"]["id"]
 
-        with patch("app.services.exams.answers.call_subjective_ocr_model") as mock_ocr:
-            mock_ocr.return_value = {"recognizedText": "识别文本", "warnings": []}
-            response = self.client.post(
-                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/ocr",
-                files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "application/octet-stream")},
-                headers=headers,
-            )
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
+            files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "application/octet-stream")},
+            headers=headers,
+        )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(mock_ocr.call_args.kwargs["mime_type"], "image/png")
+        self.assertEqual(response.json()["attachment"]["contentType"], "image/png")
 
-    def test_subjective_ocr_upload_is_blocked_after_submit(self) -> None:
+    def test_subjective_image_upload_is_blocked_after_submit(self) -> None:
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
@@ -583,14 +585,14 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(submit_response.status_code, 200)
 
         response = self.client.post(
-            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/ocr",
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
             files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "image/png")},
             headers=headers,
         )
         self.assertEqual(response.status_code, 409)
         self.assertIn("考试已结束", response.json()["detail"])
 
-    def test_subjective_ocr_upload_overwrites_previous_attachment_file(self) -> None:
+    def test_subjective_image_upload_overwrites_previous_attachment_file(self) -> None:
         headers = self._register_and_get_auth_headers()
         create_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
@@ -599,35 +601,186 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         session_id = create_response.json()["session"]["id"]
 
-        with patch(
-            "app.services.exams.answers.call_subjective_ocr_model",
-            return_value={"recognizedText": "第一次", "warnings": []},
-        ):
-            first_response = self.client.post(
-                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/ocr",
-                files={"file": ("first.png", b"\x89PNG\r\n\x1a\nfirst", "image/png")},
-                headers=headers,
-            )
+        first_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
+            files={"file": ("first.png", b"\x89PNG\r\n\x1a\nfirst", "image/png")},
+            headers=headers,
+        )
         self.assertEqual(first_response.status_code, 200)
         first_filename = first_response.json()["attachment"]["filename"]
         first_path = Path(self.temp_upload_dir.name) / settings.exam_subjective_upload_dir / first_filename
         self.assertTrue(first_path.exists())
 
-        with patch(
-            "app.services.exams.answers.call_subjective_ocr_model",
-            return_value={"recognizedText": "第二次", "warnings": []},
-        ):
-            second_response = self.client.post(
-                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/ocr",
-                files={"file": ("second.png", b"\x89PNG\r\n\x1a\nsecond", "image/png")},
-                headers=headers,
-            )
+        second_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
+            files={"file": ("second.png", b"\x89PNG\r\n\x1a\nsecond", "image/png")},
+            headers=headers,
+        )
         self.assertEqual(second_response.status_code, 200)
         second_filename = second_response.json()["attachment"]["filename"]
         second_path = Path(self.temp_upload_dir.name) / settings.exam_subjective_upload_dir / second_filename
         self.assertNotEqual(first_filename, second_filename)
         self.assertFalse(first_path.exists())
         self.assertTrue(second_path.exists())
+
+    def test_image_mode_grading_worker_ocrs_saved_image_before_grading(self) -> None:
+        headers = self._register_and_get_auth_headers()
+        with self.SessionLocal() as db:
+            question = db.scalar(select(Question).where(Question.question_uid == "q_exam_subjective_41"))
+            self.assertIsNotNone(question)
+            question.grading_rubric = {
+                "status": "published",
+                "totalScore": 15,
+                "subQuestions": [
+                    {
+                        "label": "(1)",
+                        "prompt": "说明关键步骤",
+                        "questionType": "reasoning",
+                        "maxScore": 15,
+                        "scoringPoints": [{"title": "关键步骤", "maxScore": 15}],
+                    }
+                ],
+            }
+            db.add(question)
+            db.commit()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        upload_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
+            files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "application/octet-stream")},
+            headers=headers,
+        )
+        self.assertEqual(upload_response.status_code, 200)
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        self.assertEqual(submit_response.status_code, 200)
+
+        grading_payload = {
+            "parsedJson": {
+                "totalScore": 15,
+                "overallFeedback": "判分完成",
+                "strengths": [],
+                "missingPoints": [],
+                "subQuestionResults": [
+                    {
+                        "label": "(1)",
+                        "awardedScore": 15,
+                        "summary": "命中要点",
+                        "evidenceQuote": "OCR 后的作答文本",
+                        "missingPoints": [],
+                        "resultEvaluation": {"matched": False, "matchedAnswer": "", "reason": ""},
+                        "scoringPointResults": [
+                            {
+                                "title": "关键步骤",
+                                "awardedScore": 15,
+                                "reason": "回答完整",
+                                "evidenceQuote": "OCR 后的作答文本",
+                            }
+                        ],
+                    }
+                ],
+            },
+            "rawResponseText": "{}",
+            "model": "mock-model",
+            "baseUrl": "http://mock.local",
+            "requestId": "mock-request",
+        }
+
+        with (
+            patch("app.services.subjective_grading_service.call_subjective_ocr_model") as mock_ocr,
+            patch("app.services.subjective_grading_service.call_subjective_grading_model", return_value=grading_payload) as mock_grade,
+            patch("app.services.subjective_grading_service.publish_exam_session_event", return_value=None),
+        ):
+            mock_ocr.return_value = {"recognizedText": "OCR 后的作答文本", "warnings": ["第1行较模糊"]}
+            run_subjective_grading_for_session(session_id)
+
+        self.assertEqual(mock_ocr.call_args.kwargs["mime_type"], "image/png")
+        self.assertEqual(mock_grade.call_args.kwargs["answer_text"], "OCR 后的作答文本")
+        with self.SessionLocal() as db:
+            answer = db.scalar(
+                select(ExamSessionAnswer).where(
+                    ExamSessionAnswer.session_id == session_id,
+                    ExamSessionAnswer.question_uid == "q_exam_subjective_41",
+                )
+            )
+            self.assertIsNotNone(answer)
+            self.assertEqual(answer.subjective_answer_mode, "image")
+            self.assertEqual(answer.subjective_ocr_status, "completed")
+            self.assertEqual(answer.subjective_ocr_text, "OCR 后的作答文本")
+            self.assertEqual(answer.subjective_ocr_warnings, ["第1行较模糊"])
+            self.assertEqual(answer.subjective_grading_status, "graded")
+            self.assertEqual(answer.score_awarded, 15)
+
+    def test_image_mode_ocr_failure_can_retry_same_attachment(self) -> None:
+        headers = self._register_and_get_auth_headers()
+        with self.SessionLocal() as db:
+            question = db.scalar(select(Question).where(Question.question_uid == "q_exam_subjective_41"))
+            self.assertIsNotNone(question)
+            question.grading_rubric = {
+                "status": "published",
+                "totalScore": 15,
+                "subQuestions": [{"label": "(1)", "prompt": "说明关键步骤", "questionType": "reasoning", "maxScore": 15}],
+            }
+            db.add(question)
+            db.commit()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        upload_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
+            files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "image/png")},
+            headers=headers,
+        )
+        self.assertEqual(upload_response.status_code, 200)
+        attachment_url = upload_response.json()["attachment"]["url"]
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        self.assertEqual(submit_response.status_code, 200)
+
+        with (
+            patch("app.services.subjective_grading_service.call_subjective_ocr_model", side_effect=RuntimeError("OCR boom")),
+            patch("app.services.subjective_grading_service.publish_exam_session_event", return_value=None),
+        ):
+            run_subjective_grading_for_session(session_id)
+
+        with self.SessionLocal() as db:
+            answer = db.scalar(
+                select(ExamSessionAnswer).where(
+                    ExamSessionAnswer.session_id == session_id,
+                    ExamSessionAnswer.question_uid == "q_exam_subjective_41",
+                )
+            )
+            self.assertIsNotNone(answer)
+            self.assertEqual(answer.subjective_ocr_status, "failed")
+            self.assertEqual(answer.subjective_grading_status, "failed")
+            self.assertEqual(answer.subjective_answer_attachment["url"], attachment_url)
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            retry_response = self.client.post(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/ocr/retry",
+                headers=headers,
+            )
+
+        self.assertEqual(retry_response.status_code, 200)
+        self.assertTrue(retry_response.json()["queued"])
+        self.assertEqual(retry_response.json()["answer"]["subjectiveAnswerMode"], "image")
+        self.assertEqual(retry_response.json()["answer"]["subjectiveOcrStatus"], "pending")
+        self.assertEqual(retry_response.json()["answer"]["subjectiveAnswerAttachment"]["url"], attachment_url)
 
     def test_expired_session_is_closed_before_current_and_history_are_returned(self) -> None:
         headers = self._register_and_get_auth_headers()

@@ -16,10 +16,11 @@ from app.services.exams import (
     get_current_exam_session_payload,
     get_exam_session_detail_payload,
     list_exam_history_payload,
+    retry_exam_subjective_answer_ocr,
     resolve_session_or_404,
     save_exam_answer,
     submit_exam_session_payload,
-    upload_exam_subjective_answer_ocr,
+    upload_exam_subjective_answer_image,
 )
 from app.services.exam_streams import stream_exam_events
 from app.services.exam_stats import build_exam_stats_payload
@@ -39,6 +40,7 @@ class CreateExamSessionPayload(BaseModel):
 class SaveExamAnswerPayload(BaseModel):
     selectedOption: str = Field(default="")
     subjectiveAnswer: str = Field(default="")
+    subjectiveAnswerMode: str = Field(default="text")
     isMarked: bool = Field(default=False)
 
 
@@ -101,14 +103,15 @@ def save_exam_answer_endpoint(
             question_uid=questionUid,
             selected_option=payload.selectedOption,
             subjective_answer=payload.subjectiveAnswer,
+            subjective_answer_mode=payload.subjectiveAnswerMode,
             is_marked=payload.isMarked,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error
 
 
-@router.post("/sessions/{sessionId}/answers/{questionUid}/ocr")
-async def upload_exam_subjective_answer_ocr_endpoint(
+@router.post("/sessions/{sessionId}/answers/{questionUid}/image")
+async def upload_exam_subjective_answer_image_endpoint(
     sessionId: int,
     questionUid: str,
     request: Request,
@@ -118,7 +121,7 @@ async def upload_exam_subjective_answer_ocr_endpoint(
 ) -> dict:
     try:
         content = await file.read()
-        return upload_exam_subjective_answer_ocr(
+        return upload_exam_subjective_answer_image(
             db,
             user=user,
             session_id=sessionId,
@@ -128,6 +131,19 @@ async def upload_exam_subjective_answer_ocr_endpoint(
             content_type=file.content_type,
             content=content,
         )
+    except ServiceError as error:
+        raise to_http_exception(error) from error
+
+
+@router.post("/sessions/{sessionId}/answers/{questionUid}/ocr/retry")
+def retry_exam_subjective_answer_ocr_endpoint(
+    sessionId: int,
+    questionUid: str,
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        return retry_exam_subjective_answer_ocr(db, user=user, session_id=sessionId, question_uid=questionUid)
     except ServiceError as error:
         raise to_http_exception(error) from error
 

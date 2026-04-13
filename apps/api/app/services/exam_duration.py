@@ -40,7 +40,10 @@ def is_answered_exam_item(question_type: str, answer: object | None) -> bool:
     normalized_type = str(question_type or "").strip()
     if normalized_type == "choice":
         return bool(str(getattr(answer, "selected_option", "") or "").strip())
-    return bool(str(getattr(answer, "subjective_answer", "") or "").strip()) or answer_has_attachment(answer)
+    answer_mode = str(getattr(answer, "subjective_answer_mode", "") or "text").strip() or "text"
+    if answer_mode == "image":
+        return answer_has_attachment(answer)
+    return bool(str(getattr(answer, "subjective_answer", "") or "").strip())
 
 
 def calculate_percentage(numerator: float, denominator: float, *, digits: int = 1) -> float:

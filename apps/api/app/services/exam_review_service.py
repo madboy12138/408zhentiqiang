@@ -14,6 +14,7 @@ from app.models import ExamSession, User
 from app.services.exam_serializers import (
     SUBJECT_LABELS,
     normalize_subjective_answer_attachment,
+    normalize_subjective_ocr_warnings,
     now_utc,
     serialize_exam_review_item,
     serialize_exam_session,
@@ -147,7 +148,10 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
                 )
             continue
 
-        if answer and answer.subjective_answer:
+        if answer and (
+            (str(answer.subjective_answer_mode or "text") == "image" and normalize_subjective_answer_attachment(answer.subjective_answer_attachment))
+            or str(answer.subjective_answer or "").strip()
+        ):
             bucket["submitted"] += 1
         grading_status = str(answer.subjective_grading_status if answer else "not_applicable").strip() or "not_applicable"
         subjective_total_score += int(item.score or 0)
@@ -169,9 +173,15 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
                 "subjectLabel": SUBJECT_LABELS.get(question.subject, question.subject.upper()),
                 "title": question.title,
                 "subjectiveAnswer": answer.subjective_answer if answer else "",
+                "subjectiveAnswerMode": answer.subjective_answer_mode if answer else "text",
                 "subjectiveAnswerAttachment": normalize_subjective_answer_attachment(
                     answer.subjective_answer_attachment if answer else {}
                 ),
+                "subjectiveOcrText": answer.subjective_ocr_text if answer else "",
+                "subjectiveOcrStatus": answer.subjective_ocr_status if answer else "not_applicable",
+                "subjectiveOcrWarnings": normalize_subjective_ocr_warnings(answer.subjective_ocr_warnings if answer else []),
+                "subjectiveOcrError": answer.subjective_ocr_error if answer else "",
+                "subjectiveOcrProcessedAt": answer.subjective_ocr_processed_at if answer else None,
                 "score": item.score,
                 "scoreAwarded": answer.score_awarded if answer else 0,
                 "gradingStatus": grading_status,

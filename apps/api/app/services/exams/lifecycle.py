@@ -45,6 +45,12 @@ def finalize_session(db: Session, session: ExamSession, status: str = "submitted
         answer.subjective_grading_result = {}
         answer.subjective_graded_at = None
         answer.subjective_grading_error = ""
+        answer.subjective_answer_mode = "text"
+        answer.subjective_ocr_text = ""
+        answer.subjective_ocr_status = "not_applicable"
+        answer.subjective_ocr_warnings = []
+        answer.subjective_ocr_error = ""
+        answer.subjective_ocr_processed_at = None
         answer.saved_at = now_utc()
         db.add(answer)
         if is_correct:

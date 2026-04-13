@@ -50,6 +50,10 @@ def normalize_subjective_answer_attachment(value: object) -> dict:
     }
 
 
+def normalize_subjective_ocr_warnings(value: object) -> list[str]:
+    return [str(item).strip() for item in (value if isinstance(value, list) else []) if str(item or "").strip()]
+
+
 def serialize_exam_session(
     session: ExamSession,
     *,
@@ -155,7 +159,13 @@ def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
         "questionUid": answer.question_uid,
         "selectedOption": answer.selected_option,
         "subjectiveAnswer": answer.subjective_answer,
+        "subjectiveAnswerMode": answer.subjective_answer_mode,
         "subjectiveAnswerAttachment": normalize_subjective_answer_attachment(answer.subjective_answer_attachment),
+        "subjectiveOcrText": answer.subjective_ocr_text,
+        "subjectiveOcrStatus": answer.subjective_ocr_status,
+        "subjectiveOcrWarnings": normalize_subjective_ocr_warnings(answer.subjective_ocr_warnings),
+        "subjectiveOcrError": answer.subjective_ocr_error,
+        "subjectiveOcrProcessedAt": as_utc(answer.subjective_ocr_processed_at),
         "isMarked": answer.is_marked,
         "savedAt": as_utc(answer.saved_at),
         "isCorrect": answer.is_correct,
@@ -204,9 +214,15 @@ def serialize_exam_review_item(question: Question, answer: ExamSessionAnswer | N
         "correctAnswer": question.answer,
         "selectedOption": answer.selected_option if answer else "",
         "subjectiveAnswer": answer.subjective_answer if answer else "",
+        "subjectiveAnswerMode": answer.subjective_answer_mode if answer else "text",
         "subjectiveAnswerAttachment": normalize_subjective_answer_attachment(
             answer.subjective_answer_attachment if answer else {}
         ),
+        "subjectiveOcrText": answer.subjective_ocr_text if answer else "",
+        "subjectiveOcrStatus": answer.subjective_ocr_status if answer else "not_applicable",
+        "subjectiveOcrWarnings": normalize_subjective_ocr_warnings(answer.subjective_ocr_warnings if answer else []),
+        "subjectiveOcrError": answer.subjective_ocr_error if answer else "",
+        "subjectiveOcrProcessedAt": as_utc(answer.subjective_ocr_processed_at) if answer else None,
         "scoreAwarded": answer.score_awarded if answer else 0,
         "subjectiveGradingStatus": answer.subjective_grading_status if answer else "not_applicable",
         "subjectiveGradingSummary": answer.subjective_grading_summary if answer else "",

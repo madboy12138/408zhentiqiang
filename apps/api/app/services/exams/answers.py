@@ -12,10 +12,35 @@ from app.adapters.exam_subjective_attachment_storage import (
 from app.models import ExamSessionAnswer, User
 from app.services.exam_serializers import now_utc, serialize_exam_answer
 from app.services.service_errors import ConflictError, ValidationError
-from app.services.subjective_ocr_service import call_subjective_ocr_model
 from app.services.subjective_grading_service import queue_subjective_grading_for_session
 from .lifecycle import finalize_session
 from .shared import normalize_choice_option_keys, resolve_session_item_or_404, resolve_session_or_404
+
+SUBJECTIVE_ANSWER_MODES = {"text", "image"}
+
+
+def normalize_subjective_answer_mode(value: str | None) -> str:
+    normalized = str(value or "text").strip().lower() or "text"
+    if normalized not in SUBJECTIVE_ANSWER_MODES:
+        raise ValidationError("主观题作答方式无效")
+    return normalized
+
+
+def clear_subjective_ocr_state(answer: ExamSessionAnswer, *, status: str = "not_applicable") -> None:
+    answer.subjective_ocr_text = ""
+    answer.subjective_ocr_status = status
+    answer.subjective_ocr_warnings = []
+    answer.subjective_ocr_error = ""
+    answer.subjective_ocr_processed_at = None
+
+
+def clear_subjective_grading_state(answer: ExamSessionAnswer, *, status: str = "not_applicable") -> None:
+    answer.score_awarded = 0
+    answer.subjective_grading_status = status
+    answer.subjective_grading_summary = ""
+    answer.subjective_grading_result = {}
+    answer.subjective_graded_at = None
+    answer.subjective_grading_error = ""
 
 
 def save_exam_answer(
@@ -26,7 +51,8 @@ def save_exam_answer(
     question_uid: str,
     selected_option: str,
     subjective_answer: str,
-    is_marked: bool,
+    subjective_answer_mode: str = "text",
+    is_marked: bool = False,
 ) -> dict:
     session = resolve_session_or_404(db, session_id, user)
     if session.status != "in_progress":
@@ -35,6 +61,7 @@ def save_exam_answer(
     _item, question = resolve_session_item_or_404(db, session, question_uid)
     normalized_option = str(selected_option or "").strip().upper()
     normalized_subjective_answer = str(subjective_answer or "").strip()
+    normalized_subjective_answer_mode = "text"
 
     if question.type == "choice":
         if normalized_option:
@@ -44,6 +71,9 @@ def save_exam_answer(
         normalized_subjective_answer = ""
     else:
         normalized_option = ""
+        normalized_subjective_answer_mode = normalize_subjective_answer_mode(subjective_answer_mode)
+        if normalized_subjective_answer_mode == "image":
+            normalized_subjective_answer = ""
         if len(normalized_subjective_answer) > 5000:
             raise ValidationError("主观题答案不能超过 5000 个字符")
 
@@ -56,25 +86,31 @@ def save_exam_answer(
     if not answer:
         answer = ExamSessionAnswer(session_id=session.id, question_uid=question_uid)
 
+    previous_attachment = answer.subjective_answer_attachment if isinstance(answer.subjective_answer_attachment, dict) else {}
     answer.selected_option = normalized_option
     answer.subjective_answer = normalized_subjective_answer
+    answer.subjective_answer_mode = normalized_subjective_answer_mode
+    if question.type == "choice" or normalized_subjective_answer_mode == "text":
+        answer.subjective_answer_attachment = {}
+        clear_subjective_ocr_state(answer)
+    elif not str((answer.subjective_answer_attachment or {}).get("url") or "").strip():
+        clear_subjective_ocr_state(answer)
+    else:
+        clear_subjective_ocr_state(answer, status="pending")
     answer.is_marked = bool(is_marked)
     answer.saved_at = now_utc()
     answer.is_correct = None
-    answer.score_awarded = 0
-    answer.subjective_grading_status = "not_applicable"
-    answer.subjective_grading_summary = ""
-    answer.subjective_grading_result = {}
-    answer.subjective_graded_at = None
-    answer.subjective_grading_error = ""
+    clear_subjective_grading_state(answer)
     db.add(answer)
     db.commit()
     db.refresh(answer)
+    if question.type == "choice" or normalized_subjective_answer_mode == "text":
+        remove_managed_exam_subjective_attachment(previous_attachment)
 
     return {"message": "ok", "savedAt": answer.saved_at, "answer": serialize_exam_answer(answer)}
 
 
-def upload_exam_subjective_answer_ocr(
+def upload_exam_subjective_answer_image(
     db: Session,
     *,
     user: User,
@@ -106,17 +142,6 @@ def upload_exam_subjective_answer_ocr(
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
 
-    try:
-        ocr_result = call_subjective_ocr_model(
-            image_bytes=content,
-            mime_type=str(saved_attachment.content_type or "").lower() or "image/png",
-            title=str(question.title or "").strip(),
-            stem=str(question.stem or "").strip(),
-        )
-    except Exception:
-        saved_attachment.path.unlink(missing_ok=True)
-        raise
-
     answer = db.scalar(
         select(ExamSessionAnswer).where(
             ExamSessionAnswer.session_id == session.id,
@@ -135,17 +160,55 @@ def upload_exam_subjective_answer_ocr(
         "uploadedAt": now_utc().astimezone(UTC).isoformat().replace("+00:00", "Z"),
     }
     answer.saved_at = now_utc()
+    answer.subjective_answer_mode = "image"
+    answer.subjective_answer = ""
+    clear_subjective_ocr_state(answer, status="pending")
+    clear_subjective_grading_state(answer)
     db.add(answer)
     db.commit()
     db.refresh(answer)
     remove_managed_exam_subjective_attachment(previous_attachment)
 
     return {
-        "message": "OCR 识别完成，可预览后决定是否回填。",
-        "recognizedText": str(ocr_result.get("recognizedText") or "").strip(),
-        "warnings": list(ocr_result.get("warnings") or []),
+        "message": "作答图片已保存，交卷后将自动识别并判分。",
         "attachment": answer.subjective_answer_attachment,
         "savedAt": answer.saved_at,
+        "answer": serialize_exam_answer(answer),
+    }
+
+
+def retry_exam_subjective_answer_ocr(db: Session, *, user: User, session_id: int, question_uid: str) -> dict:
+    session = resolve_session_or_404(db, session_id, user)
+    if session.status not in {"submitted", "expired"}:
+        raise ConflictError("只有交卷后的图片作答支持重新识别")
+
+    _item, question = resolve_session_item_or_404(db, session, question_uid)
+    if question.type != "subjective":
+        raise ValidationError("只有主观题支持重新识别")
+
+    answer = db.scalar(
+        select(ExamSessionAnswer).where(
+            ExamSessionAnswer.session_id == session.id,
+            ExamSessionAnswer.question_uid == question_uid,
+        )
+    )
+    if not answer or answer.subjective_answer_mode != "image":
+        raise ValidationError("本题没有可重新识别的图片作答")
+    if not str((answer.subjective_answer_attachment or {}).get("url") or "").strip():
+        raise ValidationError("本题没有可重新识别的图片作答")
+
+    answer.subjective_answer = ""
+    clear_subjective_ocr_state(answer, status="pending")
+    clear_subjective_grading_state(answer, status="pending")
+    answer.saved_at = now_utc()
+    db.add(answer)
+    db.commit()
+    db.refresh(answer)
+    queued = queue_subjective_grading_for_session(session.id)
+    return {
+        "message": "已重新加入图片识别与判分队列。",
+        "queued": queued,
+        "answer": serialize_exam_answer(answer),
     }
 
 

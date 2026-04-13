@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 
+from app.adapters.exam_subjective_attachment_storage import resolve_managed_exam_subjective_attachment_path
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
@@ -18,6 +19,7 @@ from app.services.exam_serializers import now_utc
 from app.services.exam_stats import refresh_session_metric_snapshots
 from app.services.exam_streams import publish_exam_session_event
 from app.services.question_authoring import parse_grading_rubric
+from app.services.subjective_ocr_service import call_subjective_ocr_model
 
 SUBJECTIVE_GRADING_STATUSES = {"not_applicable", "pending", "processing", "graded", "failed"}
 _running_session_ids: set[int] = set()
@@ -324,6 +326,18 @@ def mark_answer_as_subjective_pending(answer: ExamSessionAnswer) -> None:
     answer.subjective_grading_result = {}
     answer.subjective_graded_at = None
     answer.subjective_grading_error = ""
+    if str(answer.subjective_answer_mode or "text") == "image":
+        answer.subjective_ocr_status = "pending"
+        answer.subjective_ocr_text = ""
+        answer.subjective_ocr_warnings = []
+        answer.subjective_ocr_error = ""
+        answer.subjective_ocr_processed_at = None
+    else:
+        answer.subjective_ocr_status = "not_applicable"
+        answer.subjective_ocr_text = ""
+        answer.subjective_ocr_warnings = []
+        answer.subjective_ocr_error = ""
+        answer.subjective_ocr_processed_at = None
 
 
 def _ensure_subjective_answer_row(
@@ -359,6 +373,102 @@ def _exam_session_exists(db: Session, *, session_id: int) -> bool:
     return db.scalar(select(ExamSession.id).where(ExamSession.id == session_id)) is not None
 
 
+def _answer_attachment_url(answer: ExamSessionAnswer) -> str:
+    attachment = answer.subjective_answer_attachment if isinstance(answer.subjective_answer_attachment, dict) else {}
+    return str(attachment.get("url") or "").strip()
+
+
+def _answer_grading_text(answer: ExamSessionAnswer) -> str:
+    if str(answer.subjective_answer_mode or "text") == "image":
+        return str(answer.subjective_ocr_text or "").strip()
+    return str(answer.subjective_answer or "").strip()
+
+
+def _mark_image_ocr_failed(answer: ExamSessionAnswer, reason: str) -> None:
+    message = clip_text(reason, max_length=800) or "图片识别失败，暂不能自动判分。"
+    answer.subjective_ocr_status = "failed"
+    answer.subjective_ocr_error = message
+    answer.subjective_ocr_processed_at = now_utc()
+    answer.subjective_grading_status = "failed"
+    answer.subjective_grading_summary = "图片识别失败，暂不能自动判分。"
+    answer.subjective_grading_result = {}
+    answer.subjective_graded_at = now_utc()
+    answer.subjective_grading_error = message
+    answer.score_awarded = 0
+
+
+def _resolve_grading_answer_text(
+    db: Session,
+    *,
+    answer: ExamSessionAnswer,
+    question: Question,
+) -> str | None:
+    if str(answer.subjective_answer_mode or "text") != "image":
+        return str(answer.subjective_answer or "").strip()
+
+    if str(answer.subjective_ocr_status or "") == "completed" and str(answer.subjective_ocr_text or "").strip():
+        return str(answer.subjective_ocr_text or "").strip()
+
+    original_attachment_url = _answer_attachment_url(answer)
+    if not original_attachment_url:
+        return ""
+
+    attachment_path = resolve_managed_exam_subjective_attachment_path(answer.subjective_answer_attachment)
+    if not attachment_path:
+        _mark_image_ocr_failed(answer, "图片作答原图不可用，暂不能自动识别。")
+        db.add(answer)
+        return None
+
+    attachment = answer.subjective_answer_attachment if isinstance(answer.subjective_answer_attachment, dict) else {}
+    mime_type = str(attachment.get("contentType") or "").strip().lower() or "image/png"
+    image_bytes = attachment_path.read_bytes()
+
+    answer.subjective_ocr_status = "processing"
+    answer.subjective_ocr_error = ""
+    answer.subjective_grading_status = "processing"
+    answer.subjective_grading_error = ""
+    db.add(answer)
+    db.commit()
+    db.refresh(answer)
+    publish_exam_session_event(db, answer.session_id, event="session_updated")
+
+    try:
+        ocr_result = call_subjective_ocr_model(
+            image_bytes=image_bytes,
+            mime_type=mime_type,
+            title=str(question.title or "").strip(),
+            stem=str(question.stem or "").strip(),
+        )
+    except Exception as exc:  # noqa: BLE001
+        latest_answer = _load_subjective_answer_by_id(db, answer_id=int(answer.id))
+        if latest_answer:
+            _mark_image_ocr_failed(latest_answer, str(exc))
+            db.add(latest_answer)
+        return None
+
+    latest_answer = _load_subjective_answer_by_id(db, answer_id=int(answer.id))
+    if not latest_answer:
+        return None
+    if str(latest_answer.subjective_answer_mode or "text") != "image" or _answer_attachment_url(latest_answer) != original_attachment_url:
+        mark_answer_as_subjective_pending(latest_answer)
+        db.add(latest_answer)
+        return None
+
+    recognized_text = str(ocr_result.get("recognizedText") or "").strip()
+    if not recognized_text:
+        _mark_image_ocr_failed(latest_answer, "OCR 未返回有效文本。")
+        db.add(latest_answer)
+        return None
+
+    latest_answer.subjective_ocr_text = recognized_text
+    latest_answer.subjective_ocr_status = "completed"
+    latest_answer.subjective_ocr_warnings = [clip_text(item, max_length=160) for item in (ocr_result.get("warnings") or []) if str(item or "").strip()]
+    latest_answer.subjective_ocr_error = ""
+    latest_answer.subjective_ocr_processed_at = now_utc()
+    db.add(latest_answer)
+    return recognized_text
+
+
 def prepare_subjective_grading_for_session(db: Session, session: ExamSession, items: Iterable[ExamSessionItem], questions: dict[str, Question]) -> None:
     for item in items:
         question = questions.get(item.question_uid)
@@ -390,9 +500,14 @@ def _grade_single_subjective_answer(
         db.add(answer)
         return
 
-    answer_text = str(answer.subjective_answer or "").strip()
+    answer_text = _resolve_grading_answer_text(db, answer=answer, question=question)
+    if answer_text is None:
+        return
     if not answer_text:
         empty_result = build_empty_subjective_grading_result(question=question, reason="未作答，主观题记 0 分。")
+        if str(answer.subjective_answer_mode or "text") == "image" and not _answer_attachment_url(answer):
+            answer.subjective_ocr_status = "not_applicable"
+            answer.subjective_ocr_error = ""
         answer.subjective_grading_status = "graded"
         answer.subjective_grading_summary = empty_result["overallFeedback"]
         answer.subjective_grading_result = empty_result
@@ -415,7 +530,7 @@ def _grade_single_subjective_answer(
         latest_answer = _load_subjective_answer_by_id(db, answer_id=answer_id)
         if not latest_answer:
             return
-        if str(latest_answer.subjective_answer or "").strip() != answer_text:
+        if _answer_grading_text(latest_answer) != answer_text:
             mark_answer_as_subjective_pending(latest_answer)
             db.add(latest_answer)
             return
@@ -438,7 +553,7 @@ def _grade_single_subjective_answer(
         latest_answer = _load_subjective_answer_by_id(db, answer_id=answer_id)
         if not latest_answer:
             return
-        if str(latest_answer.subjective_answer or "").strip() != answer_text:
+        if _answer_grading_text(latest_answer) != answer_text:
             mark_answer_as_subjective_pending(latest_answer)
             db.add(latest_answer)
             return

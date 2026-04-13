@@ -141,3 +141,30 @@ def remove_managed_exam_subjective_attachment(attachment: dict | str | None) -> 
 
     if candidate.is_file():
         candidate.unlink(missing_ok=True)
+
+
+def resolve_managed_exam_subjective_attachment_path(attachment: dict | str | None) -> Path | None:
+    if not attachment:
+        return None
+
+    if isinstance(attachment, dict):
+        target_url = str(attachment.get("url") or "").strip()
+    else:
+        target_url = str(attachment or "").strip()
+
+    if not target_url:
+        return None
+
+    parsed = urlparse(target_url)
+    route_prefix = get_exam_subjective_upload_route_prefix()
+    if not parsed.path.startswith(route_prefix):
+        return None
+
+    candidate = (backend_root / parsed.path.lstrip("/")).resolve()
+    upload_root = get_exam_subjective_upload_root()
+    try:
+        candidate.relative_to(upload_root)
+    except ValueError:
+        return None
+
+    return candidate if candidate.is_file() else None
