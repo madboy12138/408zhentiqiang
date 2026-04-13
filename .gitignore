@@ -1,4 +1,5 @@
 .codex-run/
+/AGENTS.md
 /tmp_*
 /temp_*
 /debug_*
