@@ -51,6 +51,17 @@ class MigrationSmokeTestCase(unittest.TestCase):
             for table_name in ("users", "questions", "exam_sessions", "alembic_version"):
                 self.assertTrue(inspector.has_table(table_name), table_name)
 
+            answer_columns = {column["name"] for column in inspector.get_columns("exam_session_answers")}
+            for column_name in (
+                "subjective_answer_mode",
+                "subjective_ocr_text",
+                "subjective_ocr_status",
+                "subjective_ocr_warnings",
+                "subjective_ocr_error",
+                "subjective_ocr_processed_at",
+            ):
+                self.assertIn(column_name, answer_columns)
+
             self._run_backend_command("scripts/import_questions.py", "--replace")
 
             with engine.begin() as conn:
