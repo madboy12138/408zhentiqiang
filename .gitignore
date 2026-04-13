@@ -31,6 +31,8 @@ apps/admin/dist/
 apps/admin/dist-ssr/
 apps/web/*.local
 apps/admin/*.local
+playwright-report/
+test-results/
 apps/web/playwright-report/
 apps/admin/playwright-report/
 apps/web/test-results/

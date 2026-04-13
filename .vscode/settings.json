@@ -3,9 +3,10 @@
   "python.envFile": "${workspaceFolder}/apps/api/.env",
   "python.testing.pytestEnabled": true,
   "python.testing.pytestArgs": [
-    "tests"
+    "apps/api/tests"
   ],
-  "python.testing.cwd": "${workspaceFolder}/apps/api",
+  "python.testing.unittestEnabled": false,
+  "python.testing.cwd": "${workspaceFolder}",
   "python.analysis.extraPaths": [
     "${workspaceFolder}/apps/api"
   ],
