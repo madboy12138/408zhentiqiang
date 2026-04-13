@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import LearningBackButton from '../components/LearningBackButton.vue'
 import ReviewWorkspaceHeader from '../components/review/ReviewWorkspaceHeader.vue'
 import ReviewWorkspaceNavFooter from '../components/review/ReviewWorkspaceNavFooter.vue'
 import ReviewWorkspaceShell from '../components/review/ReviewWorkspaceShell.vue'
@@ -255,7 +256,7 @@ async function handleRemoveCurrentQuestion() {
     >
       <template #toolbar>
         <div class="wrong-book-review-toolbar-main">
-          <button type="button" class="wrong-book-back-btn" @click="goBackToList">返回错题列表</button>
+          <LearningBackButton class="wrong-book-back-btn" label="返回错题列表" @click="goBackToList" />
           <div>
             <h2>连续复盘</h2>
             <p>{{ activeSubjectLabel }} · {{ reviewQuestions.length }} 道题 · 当前进度 {{ progressText }}</p>
@@ -423,17 +424,6 @@ async function handleRemoveCurrentQuestion() {
   margin: 0.24rem 0 0;
   color: var(--learn-text-muted);
   font-size: 0.84rem;
-}
-
-.wrong-book-back-btn {
-  border: 1px solid var(--learn-line-soft);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--learn-text-body);
-  font-size: 0.84rem;
-  font-weight: 800;
-  padding: 0.5rem 0.88rem;
-  cursor: pointer;
 }
 
 .wrong-book-review-empty-copy {

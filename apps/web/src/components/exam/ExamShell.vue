@@ -7,6 +7,7 @@ import ExamChoicePanel from './ExamChoicePanel.vue'
 import ExamSubjectivePanel from './ExamSubjectivePanel.vue'
 import ExamSubmitDialog from './ExamSubmitDialog.vue'
 import ExamTimer from './ExamTimer.vue'
+import LearningBackButton from '../LearningBackButton.vue'
 
 const props = defineProps({
   session: {
@@ -173,12 +174,7 @@ watch(
     <header class="exam-shell-head">
       <div class="exam-head-copy">
         <div class="exam-head-row">
-          <button type="button" class="page-back-btn" @click="emit('back')">
-            <svg class="back-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M11.5 5.5L7 10l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span>返回真题模考首页</span>
-          </button>
+          <LearningBackButton class="page-back-btn" label="返回真题模考首页" @click="emit('back')" />
           <h2>{{ session.year }} 年真题模考</h2>
         </div>
         <p>
@@ -325,44 +321,6 @@ watch(
   color: #475569;
   line-height: 1.62;
   font-size: 0.89rem;
-}
-
-.page-back-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.74) 100%);
-  color: #64748b;
-  cursor: pointer;
-  min-height: 2.125rem;
-  padding: 0.46rem 0.78rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    opacity 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 10px 18px rgba(148, 163, 184, 0.08);
-}
-
-.page-back-btn:hover {
-  transform: translateY(-1px);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(239, 246, 255, 0.76) 100%);
-  color: #0f172a;
-}
-
-.back-icon {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex-shrink: 0;
 }
 
 .exam-head-actions {
