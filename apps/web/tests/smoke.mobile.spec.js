@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openLoginDialogFromProtectedGate } from './helpers/userSession'
 
 const SUBJECT_LABELS = ['数据结构', '计算机组成原理', '操作系统', '计算机网络']
 
@@ -38,14 +39,14 @@ test.describe.serial('移动端 Chromium 冒烟', () => {
     await expect(page.locator('.segmented-nav')).toBeVisible()
   })
 
-  test('移动端受限能力会通过主导航拉起登录弹窗', async ({ page }) => {
+  test('移动端受限能力会通过主导航进入登录门禁并可打开登录', async ({ page }) => {
     await page.goto('/practice')
     const wrongBookButton = page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true })
     await wrongBookButton.scrollIntoViewIfNeeded()
     await wrongBookButton.click()
 
-    const loginDialog = page.getByRole('dialog', { name: '登录' })
-    await expect(loginDialog).toBeVisible()
+    await expect(page).toHaveURL(/\/wrong-book$/)
+    const loginDialog = await openLoginDialogFromProtectedGate(page)
     await loginDialog.locator('button.close-btn').click()
     await expect(loginDialog).toHaveCount(0)
   })

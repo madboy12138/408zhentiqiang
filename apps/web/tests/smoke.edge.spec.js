@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openLoginDialogFromProtectedGate } from './helpers/userSession'
 
 const seed = Date.now()
 const account = `edge_user_${seed}`
@@ -60,7 +61,7 @@ async function registerAccount(page) {
 }
 
 test.describe.serial('Edge 冒烟测试', () => {
-  test('游客只能看题，受限能力会触发登录', async ({ page }) => {
+  test('游客只能看题，受限能力会进入登录门禁并可打开登录', async ({ page }) => {
     await openFirstQuestion(page)
 
     await expect(page.getByText('游客模式仅支持浏览题目内容')).toBeVisible()
@@ -74,7 +75,10 @@ test.describe.serial('Edge 冒烟测试', () => {
 
     await closeDrawer(page)
     await topNav(page).getByRole('button', { name: '错题复盘', exact: true }).click()
-    await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
+    await expect(page).toHaveURL(/\/wrong-book$/)
+    const gateLoginDialog = await openLoginDialogFromProtectedGate(page)
+    await gateLoginDialog.locator('button.close-btn').click()
+    await expect(gateLoginDialog).toBeHidden()
   })
 
   test('登录后可以作答、评论、加入错题并删除账号', async ({ page }) => {

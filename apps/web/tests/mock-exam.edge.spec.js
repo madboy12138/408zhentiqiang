@@ -6,6 +6,7 @@ import {
   getAccessToken,
   getChoiceFixture,
   getNonDefaultChoiceFixture,
+  openLoginDialogFromProtectedGate,
   registerAccount
 } from './helpers/userSession'
 
@@ -19,10 +20,11 @@ async function expectLandingFollowUpState(page, year) {
 }
 
 test.describe.serial('Edge 模拟考试', () => {
-  test('游客点击模拟考试会触发登录', async ({ page }) => {
+  test('游客点击模拟考试会进入登录门禁并可打开登录', async ({ page }) => {
     await page.goto('/')
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
-    await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
+    await expect(page).toHaveURL(/\/mock-exam$/)
+    await openLoginDialogFromProtectedGate(page)
   })
 
   test('登录后可以创建、恢复、交卷并查看历史', async ({ page, request }) => {

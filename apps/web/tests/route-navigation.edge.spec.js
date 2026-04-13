@@ -7,6 +7,8 @@ import {
   getAccessToken,
   getChoiceFixture,
   getNonDefaultChoiceFixture,
+  expectProtectedLoginGate,
+  openLoginDialogFromProtectedGate,
   registerAccount,
   registerAccountByApi,
   writeAuthSessionToPage
@@ -46,16 +48,14 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     await expect(selectedPoint).toHaveClass(/active/)
   }
 
-  test('未登录访问受限路由会拉起登录并在登录后回跳', async ({ page, request }) => {
+  test('未登录访问受限路由会保留目标页并通过门禁登录', async ({ page, request }) => {
     const credentials = createCredentials('route_guard_user', '路由守卫员')
     let token = ''
 
     try {
       await page.goto('/wrong-book/review')
-      await expect(page).toHaveURL(/\/practice$/)
-
-      const loginDialog = page.getByRole('dialog', { name: '登录' })
-      await expect(loginDialog).toBeVisible()
+      await expect(page).toHaveURL(/\/wrong-book\/review$/)
+      await openLoginDialogFromProtectedGate(page)
 
       await registerAccount(page, credentials)
       await expect(page).toHaveURL(/\/wrong-book\/review$/)
@@ -346,7 +346,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     }
   })
 
-  test('受保护路由上的删号会立即收口到题库公开页', async ({ page, request }) => {
+  test('受保护路由上的删号会保留目标页并展示登录门禁', async ({ page, request }) => {
     const credentials = createCredentials('route_delete_user', '删号收口员')
     let token = ''
 
@@ -368,8 +368,9 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       await avatarDialog.getByPlaceholder('请输入登录密码').fill(credentials.password)
       await avatarDialog.getByRole('button', { name: '确认注销账号' }).click()
 
-      await expect(page).toHaveURL(/\/practice$/)
-      await expect(page.getByRole('button', { name: '登录' })).toBeVisible()
+      await expect(page).toHaveURL(/\/wrong-book$/)
+      await expectProtectedLoginGate(page)
+      await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible()
     } finally {
       if (token) {
         await deleteAccountByApi(request, token, credentials.password).catch(() => {})
