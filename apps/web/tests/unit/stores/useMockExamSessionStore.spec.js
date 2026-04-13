@@ -3,7 +3,8 @@ import { nextTick, ref } from 'vue'
 const examRepositoryMock = vi.hoisted(() => ({
   fetchExamSessionDetail: vi.fn(),
   saveExamAnswer: vi.fn(),
-  submitExamSession: vi.fn()
+  submitExamSession: vi.fn(),
+  uploadExamSubjectiveAnswerImage: vi.fn()
 }))
 
 vi.mock('../../../src/repositories/examRepository.js', () => examRepositoryMock)
@@ -36,6 +37,7 @@ describe('useMockExamSessionStore', () => {
     examRepositoryMock.fetchExamSessionDetail.mockReset()
     examRepositoryMock.saveExamAnswer.mockReset()
     examRepositoryMock.submitExamSession.mockReset()
+    examRepositoryMock.uploadExamSubjectiveAnswerImage.mockReset()
     examRepositoryMock.fetchExamSessionDetail.mockResolvedValue({
       session: {
         id: 1,

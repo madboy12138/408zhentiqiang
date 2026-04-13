@@ -111,4 +111,44 @@ describe('question type registry', () => {
       { key: 'grading-score', text: '本题得分 4/8', tone: 'subjective-partial' }
     ])
   })
+
+  it('treats subjective image attachments as answered and exposes OCR review sections', () => {
+    const question = {
+      id: 3,
+      questionUid: 'subjective-image-3',
+      type: 'subjective',
+      referenceAnswer: '参考答案'
+    }
+
+    expect(
+      buildResultCell({
+        ...question,
+        subjectiveAnswerMode: 'image',
+        subjectiveAnswerAttachment: { url: 'http://test/image.png' },
+        gradingStatus: 'pending'
+      })
+    ).toMatchObject({
+      tone: 'subjective-pending',
+      label: '待判分',
+      section: 'subjective'
+    })
+
+    const reviewModel = buildReviewViewModel({
+      ...question,
+      subjectiveAnswerMode: 'image',
+      subjectiveAnswerAttachment: { url: 'http://test/image.png', filename: 'image.png' },
+      subjectiveOcrText: '识别后的作答',
+      subjectiveOcrWarnings: ['第1行较模糊'],
+      gradingStatus: 'processing'
+    })
+
+    expect(reviewModel.answerSummaryValue).toBe('判分中')
+    expect(reviewModel.contentSections.map((section) => section.key)).toEqual([
+      'subjective-answer',
+      'subjective-answer-attachment',
+      'subjective-ocr-text',
+      'subjective-ocr-warnings',
+      'reference-answer'
+    ])
+  })
 })

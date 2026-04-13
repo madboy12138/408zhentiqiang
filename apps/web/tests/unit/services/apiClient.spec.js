@@ -17,14 +17,14 @@ describe('apiClient network errors', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
     await expect(
-      requestJson('/api/v1/exams/sessions/7/answers/q-subjective/ocr', {
+      requestJson('/api/v1/exams/sessions/7/answers/q-subjective/ocr/retry', {
         method: 'POST',
         auth: true,
         body: new FormData(),
-        defaultErrorMessage: '主观题 OCR 识别失败，请稍后重试'
+        defaultErrorMessage: '重新识别作答图片失败，请稍后重试'
       })
     ).rejects.toMatchObject({
-      message: '主观题 OCR 识别失败，请稍后重试',
+      message: '重新识别作答图片失败，请稍后重试',
       isNetworkError: true
     })
   })

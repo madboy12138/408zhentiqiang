@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useExamReviewWrongBook } from '../useExamReviewWrongBook'
 import { useMarkdownRuntime } from '../useMarkdownRuntime'
@@ -22,6 +22,7 @@ import {
   resolveMockExamContextYear
 } from '../../router/mockExamRouteContext'
 import { navigateBackOrReplace } from '../../router/backNavigation'
+import { retryExamSubjectiveAnswerOcr } from '../../repositories/examRepository'
 
 export function useExamReviewPage(props, emit) {
   const route = useRoute()
@@ -30,6 +31,8 @@ export function useExamReviewPage(props, emit) {
   const reviewStore = useExamReviewStore()
   const wrongBookStore = useWrongBookStore()
   const reviewComponentMap = { ChoiceReviewPanel, SubjectiveReviewPanel }
+  const retryingSubjectiveOcr = ref(false)
+  const retrySubjectiveOcrErrorText = ref('')
   let appliedRouteQuestionUid = ''
 
   const {
@@ -75,6 +78,11 @@ export function useExamReviewPage(props, emit) {
   const canAddObjectiveWrongBookBatch = computed(() => canBatchAddToWrongBook(reviewItems.value))
   const selectedItemReviewComponent = computed(
     () => reviewComponentMap[getQuestionReviewComponent(selectedItem.value?.type)] || SubjectiveReviewPanel
+  )
+  const canRetrySelectedSubjectiveOcr = computed(() =>
+    selectedItem.value?.type === 'subjective' &&
+    selectedItem.value?.subjectiveAnswerMode === 'image' &&
+    selectedItem.value?.subjectiveOcrStatus === 'failed'
   )
   const selectedItemReviewComponentProps = computed(() => {
     if (!selectedItem.value) return {}
@@ -162,11 +170,27 @@ export function useExamReviewPage(props, emit) {
 
   function handleSelectItem(questionUid) {
     reviewStore.selectItem(questionUid)
+    retrySubjectiveOcrErrorText.value = ''
     clearActionError()
   }
 
   async function addObjectiveWrongBookBatch() {
     await addObjectiveWrongItemsToWrongBook(reviewItems.value)
+  }
+
+  async function retrySelectedSubjectiveOcr() {
+    const questionUid = String(selectedItem.value?.questionUid || '')
+    if (!props.sessionId || !questionUid || retryingSubjectiveOcr.value) return
+    retrySubjectiveOcrErrorText.value = ''
+    retryingSubjectiveOcr.value = true
+    try {
+      await retryExamSubjectiveAnswerOcr(props.sessionId, questionUid)
+      await loadReviewWorkspace()
+    } catch (error) {
+      retrySubjectiveOcrErrorText.value = error?.message || '重新识别作答图片失败，请稍后重试'
+    } finally {
+      retryingSubjectiveOcr.value = false
+    }
   }
 
   function handleBack() {
@@ -227,6 +251,7 @@ export function useExamReviewPage(props, emit) {
     addObjectiveWrongBookBatch,
     addSingleToWrongBook,
     canAddObjectiveWrongBookBatch,
+    canRetrySelectedSubjectiveOcr,
     errorText,
     footerBackText,
     handleBack,
@@ -234,6 +259,7 @@ export function useExamReviewPage(props, emit) {
     isAddingObjectiveWrongBookBatch: isBatchAddingWrongBook,
     isInWrongBook,
     isSavingWrongBook,
+    isRetryingSubjectiveOcr: retryingSubjectiveOcr,
     loadReviewWorkspace,
     loading,
     objectiveWrongBookBatchButtonLabel,
@@ -241,6 +267,8 @@ export function useExamReviewPage(props, emit) {
     reviewItems,
     reviewScopeLabel,
     renderMarkdown,
+    retrySelectedSubjectiveOcr,
+    retrySubjectiveOcrErrorText,
     selectedItem,
     selectedItemReviewComponent,
     selectedItemReviewComponentProps,

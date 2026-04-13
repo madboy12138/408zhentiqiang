@@ -29,6 +29,9 @@ const {
   wrongObjectiveCount,
   objectiveLegendItems,
   subjectiveHeatmapCards,
+  retryOcrErrorText,
+  retrySubjectiveOcr,
+  isRetryingSubjectiveOcr,
   startReview,
   goBackToMockExam,
   loadResult
@@ -262,6 +265,7 @@ const {
             <span>按每道题的当前结果整理主观题反馈，便于快速定位需要回看的内容。</span>
           </div>
         </div>
+        <p v-if="retryOcrErrorText" class="error-text">{{ retryOcrErrorText }}</p>
         <div class="subjective-band">
           <div v-if="subjectiveHeatmapCards.length" class="subjective-archive-grid">
               <article
@@ -289,6 +293,15 @@ const {
                 </div>
                 <span class="archive-tag" :class="`tone-${item.diagnosisTone}`">{{ item.diagnosisTag }}</span>
                 <p class="archive-summary">{{ item.archiveSummary }}</p>
+                <button
+                  v-if="item.canRetryOcr"
+                  type="button"
+                  class="retry-ocr-btn"
+                  :disabled="isRetryingSubjectiveOcr(item.questionUid)"
+                  @click.stop="retrySubjectiveOcr(item)"
+                >
+                  {{ isRetryingSubjectiveOcr(item.questionUid) ? '正在重新识别...' : '重新识别原图' }}
+                </button>
               </article>
           </div>
           <div v-else class="empty-tip result-list-empty">当前还没有可展示的主观题结果。</div>
@@ -1488,6 +1501,30 @@ button.heatmap-cell:focus-visible {
   min-height: 3.7rem;
   color: #334155;
   max-width: 18rem;
+}
+
+.error-text {
+  margin: 0.75rem 0 0;
+  color: #b91c1c;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.retry-ocr-btn {
+  justify-self: start;
+  border: 1px solid rgba(185, 28, 28, 0.34);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #b91c1c;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0.45rem 0.7rem;
+}
+
+.retry-ocr-btn:disabled {
+  cursor: wait;
+  opacity: 0.64;
 }
 
 .subjective-card.subjective-high {

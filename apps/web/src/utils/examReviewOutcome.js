@@ -68,7 +68,8 @@ function resolveSubjectiveGradedOutcome(item = {}) {
 
 function resolveSubjectiveOutcome(item = {}) {
   const subjectiveAnswer = String(item?.subjectiveAnswer || '').trim()
-  const isAnswered = Boolean(subjectiveAnswer)
+  const hasAttachment = Boolean(String(item?.subjectiveAnswerAttachment?.url || '').trim())
+  const isAnswered = Boolean(subjectiveAnswer || hasAttachment)
 
   if (!isAnswered) {
     return {

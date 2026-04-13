@@ -38,17 +38,16 @@ const {
   markedCount,
   remainingSeconds,
   currentSaveMessage,
-  currentSubjectiveOcrState,
+  currentSubjectiveImageState,
   timedOutSubmissionTriggered,
   loadSession,
   selectQuestion,
   goPrev,
   goNext,
   selectChoice,
+  updateSubjectiveAnswerMode,
   updateSubjectiveAnswer,
-  runSubjectiveOcr,
-  confirmOcrReplacement,
-  dismissSubjectiveOcrPreview,
+  uploadSubjectiveAnswerImage,
   toggleMark,
   submit,
   markTimedOutSubmissionTriggered
@@ -119,16 +118,15 @@ watch(
       :remaining-seconds="remainingSeconds"
       :save-message="currentSaveMessage"
       :save-error-text="saveErrorText"
-      :current-subjective-ocr-state="currentSubjectiveOcrState"
+      :current-subjective-image-state="currentSubjectiveImageState"
       :submitting="submitting"
       :auto-submitting="autoSubmitting"
       @back="handleBack"
       @select-question="selectQuestion"
       @select-option="selectChoice"
+      @update-subjective-answer-mode="updateSubjectiveAnswerMode"
       @update-subjective-answer="updateSubjectiveAnswer"
-      @run-subjective-ocr="runSubjectiveOcr"
-      @confirm-subjective-ocr="confirmOcrReplacement"
-      @dismiss-subjective-ocr="dismissSubjectiveOcrPreview"
+      @upload-subjective-answer-image="uploadSubjectiveAnswerImage"
       @toggle-mark="toggleMark"
       @prev="goPrev"
       @next="goNext"

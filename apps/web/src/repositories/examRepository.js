@@ -60,6 +60,7 @@ export async function saveExamAnswer(sessionId, questionUid, answerPayload) {
     data: {
       selectedOption: answerPayload?.selectedOption || '',
       subjectiveAnswer: answerPayload?.subjectiveAnswer || '',
+      subjectiveAnswerMode: answerPayload?.subjectiveAnswerMode || 'text',
       isMarked: Boolean(answerPayload?.isMarked)
     },
     defaultErrorMessage: '保存作答失败，请稍后重试'
@@ -72,28 +73,39 @@ export async function saveExamAnswer(sessionId, questionUid, answerPayload) {
   }
 }
 
-export async function uploadExamSubjectiveAnswerOcr(sessionId, questionUid, file) {
+export async function uploadExamSubjectiveAnswerImage(sessionId, questionUid, file) {
   const formData = new FormData()
   formData.append('file', file)
 
-  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/answers/${questionUid}/ocr`, {
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/answers/${questionUid}/image`, {
     method: 'POST',
     auth: true,
     body: formData,
-    defaultErrorMessage: '主观题 OCR 识别失败，请稍后重试'
+    defaultErrorMessage: '主观题作答图片上传失败，请稍后重试'
   })
 
   return {
     message: String(payload?.message || ''),
-    recognizedText: String(payload?.recognizedText || ''),
-    warnings: Array.isArray(payload?.warnings)
-      ? payload.warnings.map((item) => String(item || '')).filter(Boolean)
-      : [],
     attachment: normalizeExamAnswer({
       questionUid,
       subjectiveAnswerAttachment: payload?.attachment
     }).subjectiveAnswerAttachment,
-    savedAt: String(payload?.savedAt || '')
+    savedAt: String(payload?.savedAt || ''),
+    answer: normalizeExamAnswer(payload?.answer)
+  }
+}
+
+export async function retryExamSubjectiveAnswerOcr(sessionId, questionUid) {
+  const payload = await requestJson(`/api/v1/exams/sessions/${sessionId}/answers/${questionUid}/ocr/retry`, {
+    method: 'POST',
+    auth: true,
+    defaultErrorMessage: '重新识别作答图片失败，请稍后重试'
+  })
+
+  return {
+    message: String(payload?.message || ''),
+    queued: Boolean(payload?.queued),
+    answer: normalizeExamAnswer(payload?.answer)
   }
 }
 

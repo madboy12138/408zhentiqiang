@@ -12,6 +12,12 @@ function normalizeSubjectiveAnswerAttachment(attachment) {
   }
 }
 
+function normalizeSubjectiveOcrWarnings(warnings) {
+  return Array.isArray(warnings)
+    ? warnings.map((item) => String(item || '').trim()).filter(Boolean)
+    : []
+}
+
 function normalizeDurationRecommendation(item) {
   if (!item) return null
   return {
@@ -70,7 +76,13 @@ export function normalizeExamAnswer(answer) {
     questionUid: String(answer?.questionUid ?? ''),
     selectedOption: String(answer?.selectedOption ?? ''),
     subjectiveAnswer: String(answer?.subjectiveAnswer ?? ''),
+    subjectiveAnswerMode: String(answer?.subjectiveAnswerMode ?? 'text'),
     subjectiveAnswerAttachment: normalizeSubjectiveAnswerAttachment(answer?.subjectiveAnswerAttachment),
+    subjectiveOcrText: String(answer?.subjectiveOcrText ?? ''),
+    subjectiveOcrStatus: String(answer?.subjectiveOcrStatus ?? 'not_applicable'),
+    subjectiveOcrWarnings: normalizeSubjectiveOcrWarnings(answer?.subjectiveOcrWarnings),
+    subjectiveOcrError: String(answer?.subjectiveOcrError ?? ''),
+    subjectiveOcrProcessedAt: String(answer?.subjectiveOcrProcessedAt ?? ''),
     isMarked: Boolean(answer?.isMarked),
     savedAt: String(answer?.savedAt ?? ''),
     isCorrect: typeof answer?.isCorrect === 'boolean'
@@ -118,7 +130,13 @@ function normalizeExamReviewItem(item, fallbackType = 'choice') {
     questionId: Number(item?.questionId ?? normalizedQuestion.id ?? 0),
     selectedOption: String(item?.selectedOption ?? ''),
     subjectiveAnswer: String(item?.subjectiveAnswer ?? ''),
+    subjectiveAnswerMode: String(item?.subjectiveAnswerMode ?? 'text'),
     subjectiveAnswerAttachment: normalizeSubjectiveAnswerAttachment(item?.subjectiveAnswerAttachment),
+    subjectiveOcrText: String(item?.subjectiveOcrText ?? ''),
+    subjectiveOcrStatus: String(item?.subjectiveOcrStatus ?? 'not_applicable'),
+    subjectiveOcrWarnings: normalizeSubjectiveOcrWarnings(item?.subjectiveOcrWarnings),
+    subjectiveOcrError: String(item?.subjectiveOcrError ?? ''),
+    subjectiveOcrProcessedAt: String(item?.subjectiveOcrProcessedAt ?? ''),
     referenceAnswer: String(item?.referenceAnswer ?? ''),
     correctAnswer: String(item?.correctAnswer ?? normalizedQuestion.answer ?? ''),
     scoreAwarded: Number(item?.scoreAwarded ?? 0),

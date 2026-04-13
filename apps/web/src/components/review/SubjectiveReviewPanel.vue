@@ -33,6 +33,11 @@ defineProps({
         </a>
       </div>
     </template>
+    <template v-else-if="section.kind === 'list'">
+      <ul class="subjective-warning-list">
+        <li v-for="item in section.value" :key="item">{{ item }}</li>
+      </ul>
+    </template>
     <template v-else>
       <p v-if="section.value" class="subjective-answer-text">{{ section.value }}</p>
       <p v-else class="subjective-empty-tip">{{ section.emptyText || '暂时还没有内容。' }}</p>
@@ -88,6 +93,14 @@ defineProps({
   color: #2563eb;
   font-size: 0.84rem;
   text-decoration: none;
+}
+
+.subjective-warning-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: #475569;
+  line-height: 1.7;
+  font-size: 0.9rem;
 }
 
 .markdown-content :deep(p) {

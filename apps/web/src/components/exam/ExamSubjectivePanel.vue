@@ -8,24 +8,27 @@ defineProps({
     type: Object,
     required: true
   },
-  ocrState: {
+  imageState: {
     type: Object,
     default: () => ({})
   }
 })
 
 const emit = defineEmits([
+  'update-subjective-answer-mode',
   'update-subjective-answer',
-  'run-subjective-ocr',
-  'confirm-subjective-ocr',
-  'dismiss-subjective-ocr'
+  'upload-subjective-answer-image'
 ])
 
 function handleFileChange(event, questionUid) {
   const file = event?.target?.files?.[0] || null
   if (!file) return
-  emit('run-subjective-ocr', questionUid, file)
+  emit('upload-subjective-answer-image', questionUid, file)
   event.target.value = ''
+}
+
+function setAnswerMode(questionUid, mode) {
+  emit('update-subjective-answer-mode', questionUid, mode)
 }
 </script>
 
@@ -34,32 +37,51 @@ function handleFileChange(event, questionUid) {
     <div class="ocr-module-container">
       <div class="ocr-header">
         <div class="ocr-heading">
-          <span class="ocr-step-chip">处理前</span>
-          <h3 class="ocr-title">手写作答 OCR</h3>
+          <span class="ocr-step-chip">作答方式</span>
+          <h3 class="ocr-title">主观题作答</h3>
         </div>
-        <p class="ocr-tooltip">上传手写作答图后先识别预览，确认无误后再替换当前文本作答。</p>
+        <p class="ocr-tooltip">严格模考中，图片作答会先保存原图，交卷后再自动识别并判分。</p>
+      </div>
+
+      <div class="answer-mode-toggle" role="group" aria-label="主观题作答方式">
+        <button
+          type="button"
+          class="mode-toggle-btn"
+          :class="{ active: answer.subjectiveAnswerMode !== 'image' }"
+          @click="setAnswerMode(question.questionUid, 'text')"
+        >
+          文本作答
+        </button>
+        <button
+          type="button"
+          class="mode-toggle-btn"
+          :class="{ active: answer.subjectiveAnswerMode === 'image' }"
+          @click="setAnswerMode(question.questionUid, 'image')"
+        >
+          图片作答
+        </button>
       </div>
 
       <label
-        v-if="!answer.subjectiveAnswerAttachment?.url"
+        v-if="answer.subjectiveAnswerMode === 'image' && !answer.subjectiveAnswerAttachment?.url"
         class="ocr-upload-dropzone"
-        :class="{ 'is-busy': ocrState.uploading }"
+        :class="{ 'is-busy': imageState.uploading }"
       >
         <input
           class="ocr-file-input"
           type="file"
           accept="image/png,image/jpeg,image/webp,image/gif"
-          :disabled="ocrState.uploading"
+          :disabled="imageState.uploading"
           @change="handleFileChange($event, question.questionUid)"
         >
         <span class="upload-icon" aria-hidden="true"></span>
-        <span class="upload-text">{{ ocrState.uploading ? '正在上传并识别图片...' : '点击或将图片拖拽到此处上传' }}</span>
+        <span class="upload-text">{{ imageState.uploading ? '正在上传图片...' : '点击或将图片拖拽到此处上传' }}</span>
         <span class="upload-subtext">
-          {{ ocrState.uploading ? '请稍候，识别完成后会自动生成文本预览。' : '支持 JPG / PNG / WEBP / GIF，最大 5MB' }}
+          {{ imageState.uploading ? '请稍候，图片保存后即可继续作答其他题。' : '支持 JPG / PNG / WEBP / GIF，最大 5MB；交卷后自动识别。' }}
         </span>
       </label>
 
-      <div v-else class="ocr-preview-area">
+      <div v-else-if="answer.subjectiveAnswerMode === 'image'" class="ocr-preview-area">
         <div class="preview-image-box">
           <div class="preview-image-frame">
             <img :src="answer.subjectiveAnswerAttachment.url" alt="当前留档图片" class="preview-img">
@@ -71,65 +93,30 @@ function handleFileChange(event, questionUid) {
         </div>
 
         <div class="preview-controls">
-          <p class="status-label">{{ ocrState.previewText ? '图片已就绪' : '留档已保存' }}</p>
+          <p class="status-label">图片已保存</p>
           <p class="status-text">
-            {{
-              ocrState.previewText
-                ? 'OCR 已完成识别，确认后会用识别结果替换下方文本作答。'
-                : '当前图片已保存留档。你可以查看原图，或重新上传以刷新识别结果。'
-            }}
+            当前图片会作为本题计时内提交内容。交卷后系统会自动识别原图并进入判分。
           </p>
           <div class="btn-group">
-            <label class="btn-secondary ocr-inline-upload" :class="{ 'is-disabled': ocrState.uploading }">
+            <label class="btn-secondary ocr-inline-upload" :class="{ 'is-disabled': imageState.uploading }">
               <input
                 class="ocr-file-input"
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                :disabled="ocrState.uploading"
+                :disabled="imageState.uploading"
                 @change="handleFileChange($event, question.questionUid)"
               >
-              <span>{{ ocrState.uploading ? '识别中...' : '重新上传' }}</span>
+              <span>{{ imageState.uploading ? '上传中...' : '重新上传' }}</span>
             </label>
-            <button
-              type="button"
-              class="btn-primary"
-              :disabled="!ocrState.previewText || ocrState.uploading"
-              @click="emit('confirm-subjective-ocr', question.questionUid, ocrState.previewText)"
-            >
-              {{ ocrState.previewText ? '使用识别结果替换文本' : '等待识别结果' }}
-            </button>
           </div>
         </div>
       </div>
 
-      <p v-if="ocrState.errorText" class="ocr-error-text">{{ ocrState.errorText }}</p>
-
-      <div v-if="ocrState.previewText || (ocrState.warnings && ocrState.warnings.length)" class="ocr-preview-box">
-        <div class="ocr-preview-copy">
-          <span class="ocr-preview-label">OCR 识别预览</span>
-          <span v-if="ocrState.warnings?.length" class="ocr-warning-count">{{ `注意 ${ocrState.warnings.length} 处` }}</span>
-        </div>
-        <pre v-if="ocrState.previewText" class="ocr-preview-text">{{ ocrState.previewText }}</pre>
-        <ul v-if="ocrState.warnings?.length" class="ocr-warning-list">
-          <li v-for="warning in ocrState.warnings" :key="warning">{{ warning }}</li>
-        </ul>
-        <div class="ocr-preview-actions">
-          <button
-            type="button"
-            class="primary-ocr-btn"
-            :disabled="!ocrState.previewText"
-            @click="emit('confirm-subjective-ocr', question.questionUid, ocrState.previewText)"
-          >
-            确认替换作答
-          </button>
-          <button type="button" class="secondary-ocr-btn" @click="emit('dismiss-subjective-ocr', question.questionUid)">
-            关闭预览
-          </button>
-        </div>
-      </div>
+      <p v-if="imageState.errorText" class="ocr-error-text">{{ imageState.errorText }}</p>
     </div>
 
     <textarea
+      v-if="answer.subjectiveAnswerMode !== 'image'"
       class="exam-subjective-input"
       :value="answer.subjectiveAnswer"
       maxlength="5000"
@@ -176,6 +163,34 @@ function handleFileChange(event, questionUid) {
 .ocr-header {
   display: grid;
   gap: 0.45rem;
+}
+
+.answer-mode-toggle {
+  display: inline-flex;
+  width: fit-content;
+  gap: 0.25rem;
+  padding: 0.24rem;
+  border: 1px solid rgba(191, 219, 254, 0.78);
+  border-radius: 8px;
+  background: rgba(239, 246, 255, 0.82);
+}
+
+.mode-toggle-btn {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 800;
+  padding: 0.45rem 0.75rem;
+}
+
+.mode-toggle-btn.active {
+  border-color: rgba(37, 99, 235, 0.5);
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 8px 18px rgba(59, 130, 246, 0.12);
 }
 
 .ocr-heading {

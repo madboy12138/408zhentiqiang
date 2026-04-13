@@ -48,6 +48,10 @@ const {
   selectedItemTypeLabel,
   selectedItemReviewComponent,
   selectedItemReviewComponentProps,
+  canRetrySelectedSubjectiveOcr,
+  isRetryingSubjectiveOcr,
+  retrySubjectiveOcrErrorText,
+  retrySelectedSubjectiveOcr,
   renderMarkdown,
   loadReviewWorkspace,
   handleSelectItem,
@@ -179,6 +183,16 @@ const selectedItemHeaderChips = computed(() => {
           </div>
 
           <footer class="workspace-actions">
+            <p v-if="retrySubjectiveOcrErrorText" class="review-action-error">{{ retrySubjectiveOcrErrorText }}</p>
+            <button
+              v-if="canRetrySelectedSubjectiveOcr"
+              type="button"
+              class="secondary-btn"
+              :disabled="isRetryingSubjectiveOcr"
+              @click="retrySelectedSubjectiveOcr"
+            >
+              {{ isRetryingSubjectiveOcr ? '正在重新识别...' : '重新识别原图' }}
+            </button>
             <button
               type="button"
               class="primary-btn"
@@ -348,6 +362,29 @@ const selectedItemHeaderChips = computed(() => {
 .primary-btn.is-added:not(:disabled):hover {
   border-color: #86efac;
   background: #dcfce7;
+}
+
+.secondary-btn {
+  border: 1px solid rgba(185, 28, 28, 0.34);
+  border-radius: 6px;
+  background: #ffffff;
+  color: #b91c1c;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 800;
+  padding: 0.56rem 0.9rem;
+}
+
+.secondary-btn:disabled {
+  cursor: wait;
+  opacity: 0.64;
+}
+
+.review-action-error {
+  margin: 0 auto 0 0;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 700;
 }
 
 .review-exit-btn {

@@ -54,7 +54,7 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  currentSubjectiveOcrState: {
+  currentSubjectiveImageState: {
     type: Object,
     default: () => ({})
   },
@@ -72,10 +72,9 @@ const emit = defineEmits([
   'back',
   'select-question',
   'select-option',
+  'update-subjective-answer-mode',
   'update-subjective-answer',
-  'run-subjective-ocr',
-  'confirm-subjective-ocr',
-  'dismiss-subjective-ocr',
+  'upload-subjective-answer-image',
   'toggle-mark',
   'prev',
   'next',
@@ -119,7 +118,7 @@ const currentQuestionPanelProps = computed(() => {
   return {
     question: props.currentQuestion,
     answer: props.currentAnswer,
-    ocrState: props.currentSubjectiveOcrState
+    imageState: props.currentSubjectiveImageState
   }
 })
 const currentQuestionPanelListeners = computed(() => {
@@ -129,10 +128,9 @@ const currentQuestionPanelListeners = computed(() => {
     }
   }
   return {
+    'update-subjective-answer-mode': (...args) => emit('update-subjective-answer-mode', ...args),
     'update-subjective-answer': (...args) => emit('update-subjective-answer', ...args),
-    'run-subjective-ocr': (...args) => emit('run-subjective-ocr', ...args),
-    'confirm-subjective-ocr': (...args) => emit('confirm-subjective-ocr', ...args),
-    'dismiss-subjective-ocr': (...args) => emit('dismiss-subjective-ocr', ...args)
+    'upload-subjective-answer-image': (...args) => emit('upload-subjective-answer-image', ...args)
   }
 })
 const durationHeadline = computed(() => {

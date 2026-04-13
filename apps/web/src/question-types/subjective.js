@@ -16,6 +16,10 @@ export const subjectiveQuestionType = {
   examComponent: 'ExamSubjectivePanel',
   reviewComponent: 'SubjectiveReviewPanel',
   isAnswered(answer = {}) {
+    const mode = String(answer?.subjectiveAnswerMode || 'text')
+    if (mode === 'image') {
+      return Boolean(String(answer?.subjectiveAnswerAttachment?.url || '').trim())
+    }
     return Boolean(String(answer?.subjectiveAnswer || '').trim())
   },
   serializeSubmission(question, state = {}) {
@@ -40,7 +44,10 @@ export const subjectiveQuestionType = {
     return false
   },
   buildResultCell(item = {}) {
-    const hasAnswer = Boolean(String(item?.subjectiveAnswer || '').trim())
+    const hasAnswer = Boolean(
+      String(item?.subjectiveAnswer || '').trim() ||
+      String(item?.subjectiveAnswerAttachment?.url || '').trim()
+    )
     const gradingStatus = normalizeGradingStatus(item)
     const scoreAwarded = Number(item?.scoreAwarded ?? 0)
     const totalScore = Number(item?.score ?? 0)
@@ -86,6 +93,10 @@ export const subjectiveQuestionType = {
   },
   buildReviewModel(item = {}) {
     const subjectiveAnswer = String(item?.subjectiveAnswer || '').trim()
+    const subjectiveOcrText = String(item?.subjectiveOcrText || '').trim()
+    const subjectiveOcrStatus = String(item?.subjectiveOcrStatus || 'not_applicable')
+    const subjectiveOcrWarnings = Array.isArray(item?.subjectiveOcrWarnings) ? item.subjectiveOcrWarnings : []
+    const subjectiveOcrError = String(item?.subjectiveOcrError || '').trim()
     const subjectiveAnswerAttachment = item?.subjectiveAnswerAttachment?.url
       ? {
           url: String(item.subjectiveAnswerAttachment.url || ''),
@@ -110,10 +121,12 @@ export const subjectiveQuestionType = {
       contentSections: [
         {
           key: 'subjective-answer',
-          title: '你的作答',
+          title: item?.subjectiveAnswerMode === 'image' ? '文本作答' : '你的作答',
           kind: 'text',
           value: subjectiveAnswer,
-          emptyText: '这道主观题在考试中还没有填写作答内容。'
+          emptyText: item?.subjectiveAnswerMode === 'image'
+            ? '本题使用图片作答，判分依据以下方识别稿为准。'
+            : '这道主观题在考试中还没有填写作答内容。'
         },
         ...(subjectiveAnswerAttachment
           ? [{
@@ -122,6 +135,25 @@ export const subjectiveQuestionType = {
               kind: 'image',
               value: subjectiveAnswerAttachment.url,
               filename: subjectiveAnswerAttachment.filename
+            }]
+          : []),
+        ...(item?.subjectiveAnswerMode === 'image'
+          ? [{
+              key: 'subjective-ocr-text',
+              title: '图片识别稿',
+              kind: 'text',
+              value: subjectiveOcrText,
+              emptyText: subjectiveOcrStatus === 'failed'
+                ? subjectiveOcrError || '图片识别失败，暂不能自动判分。'
+                : '图片识别结果生成后会显示在这里。'
+            }]
+          : []),
+        ...(subjectiveOcrWarnings.length
+          ? [{
+              key: 'subjective-ocr-warnings',
+              title: '识别提示',
+              kind: 'list',
+              value: subjectiveOcrWarnings
             }]
           : []),
         ...(referenceAnswer

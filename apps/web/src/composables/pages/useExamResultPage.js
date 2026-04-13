@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useExamEventStream } from '../useExamEventStream'
 import { buildResultCell } from '../../question-types/registry'
@@ -8,12 +8,15 @@ import {
   resolveMockExamContextYear
 } from '../../router/mockExamRouteContext'
 import { navigateBackOrReplace } from '../../router/backNavigation'
+import { retryExamSubjectiveAnswerOcr } from '../../repositories/examRepository'
 import { useExamResultStore } from '../../stores/useExamResultStore'
 
 export function useExamResultPage(sessionIdRef) {
   const route = useRoute()
   const router = useRouter()
   const { loading, errorText, result, load } = useExamResultStore()
+  const retryingOcrByUid = ref({})
+  const retryOcrErrorText = ref('')
   const resultStream = useExamEventStream({
     onEvent(eventName, payload) {
       if (eventName === 'ping') return
@@ -265,6 +268,7 @@ export function useExamResultPage(sessionIdRef) {
           diagnosisTone: diagnosis.tone,
           archiveSummary: buildArchiveSummary(item, ratio),
           summary: item?.gradingSummary || item?.gradingError || '主观题判分结果将在这里显示。',
+          canRetryOcr: item?.subjectiveAnswerMode === 'image' && item?.subjectiveOcrStatus === 'failed',
           hint
         }
       })
@@ -285,6 +289,33 @@ export function useExamResultPage(sessionIdRef) {
 
   function goBackToMockExam() {
     navigateBackOrReplace(router, buildMockExamLandingLocation(contextYear.value))
+  }
+
+  function isRetryingSubjectiveOcr(questionUid) {
+    return Boolean(retryingOcrByUid.value[questionUid])
+  }
+
+  async function retrySubjectiveOcr(item) {
+    const sessionId = Number(result.value?.session?.id || 0)
+    const questionUid = String(item?.questionUid || '')
+    if (!sessionId || !questionUid || isRetryingSubjectiveOcr(questionUid)) return
+
+    retryOcrErrorText.value = ''
+    retryingOcrByUid.value = {
+      ...retryingOcrByUid.value,
+      [questionUid]: true
+    }
+    try {
+      await retryExamSubjectiveAnswerOcr(sessionId, questionUid)
+      await loadResult()
+    } catch (error) {
+      retryOcrErrorText.value = error?.message || '重新识别作答图片失败，请稍后重试'
+    } finally {
+      retryingOcrByUid.value = {
+        ...retryingOcrByUid.value,
+        [questionUid]: false
+      }
+    }
   }
 
   async function loadResult() {
@@ -372,10 +403,13 @@ export function useExamResultPage(sessionIdRef) {
     pageHeroMode,
     result,
     ringDisplay,
+    retryOcrErrorText,
+    retrySubjectiveOcr,
     subjectCards,
     subjectiveStatusSummary,
     subjectiveHeatmapCards,
     subjectiveOverviewText,
+    isRetryingSubjectiveOcr,
     durationSummaryText,
     startReview,
     goBackToMockExam,

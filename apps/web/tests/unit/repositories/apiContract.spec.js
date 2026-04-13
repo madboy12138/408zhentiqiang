@@ -7,7 +7,7 @@ vi.mock('../../../src/services/apiClient', () => ({
 import { requestJson } from '../../../src/services/apiClient'
 import { submitAnswerRecord } from '../../../src/repositories/answerRepository'
 import { fetchComments } from '../../../src/repositories/commentsRepository'
-import { uploadExamSubjectiveAnswerOcr } from '../../../src/repositories/examRepository'
+import { retryExamSubjectiveAnswerOcr, saveExamAnswer, uploadExamSubjectiveAnswerImage } from '../../../src/repositories/examRepository'
 
 describe('repository API contracts', () => {
   beforeEach(() => {
@@ -48,11 +48,34 @@ describe('repository API contracts', () => {
     expect(options.query.toString()).toBe('questionUid=q-comments')
   })
 
-  it('uploads exam subjective OCR images with multipart payload', async () => {
+  it('saves exam subjective answers with explicit answer mode', async () => {
+    requestJson.mockResolvedValue({ answer: { questionUid: 'q-subjective' } })
+
+    await saveExamAnswer(7, 'q-subjective', {
+      selectedOption: '',
+      subjectiveAnswer: 'text',
+      subjectiveAnswerMode: 'text',
+      isMarked: true
+    })
+
+    expect(requestJson).toHaveBeenCalledWith(
+      '/api/v1/exams/sessions/7/answers/q-subjective',
+      expect.objectContaining({
+        method: 'PUT',
+        auth: true,
+        data: {
+          selectedOption: '',
+          subjectiveAnswer: 'text',
+          subjectiveAnswerMode: 'text',
+          isMarked: true
+        }
+      })
+    )
+  })
+
+  it('uploads exam subjective answer images with multipart payload', async () => {
     requestJson.mockResolvedValue({
       message: 'ok',
-      recognizedText: '识别文本',
-      warnings: ['字迹较浅'],
       attachment: {
         url: 'http://test/ocr.png',
         filename: 'ocr.png',
@@ -63,14 +86,32 @@ describe('repository API contracts', () => {
     })
 
     const file = new File(['png'], 'ocr.png', { type: 'image/png' })
-    await uploadExamSubjectiveAnswerOcr(7, 'q-subjective', file)
+    await uploadExamSubjectiveAnswerImage(7, 'q-subjective', file)
 
     expect(requestJson).toHaveBeenCalledWith(
-      '/api/v1/exams/sessions/7/answers/q-subjective/ocr',
+      '/api/v1/exams/sessions/7/answers/q-subjective/image',
       expect.objectContaining({
         method: 'POST',
         auth: true,
         body: expect.any(FormData)
+      })
+    )
+  })
+
+  it('retries exam subjective OCR without uploading a new image', async () => {
+    requestJson.mockResolvedValue({
+      message: 'queued',
+      queued: true,
+      answer: { questionUid: 'q-subjective', subjectiveAnswerMode: 'image' }
+    })
+
+    await retryExamSubjectiveAnswerOcr(7, 'q-subjective')
+
+    expect(requestJson).toHaveBeenCalledWith(
+      '/api/v1/exams/sessions/7/answers/q-subjective/ocr/retry',
+      expect.objectContaining({
+        method: 'POST',
+        auth: true
       })
     )
   })
