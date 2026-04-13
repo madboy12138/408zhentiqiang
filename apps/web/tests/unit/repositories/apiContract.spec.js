@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../services/apiClient', () => ({
+vi.mock('../../../src/services/apiClient', () => ({
   requestJson: vi.fn()
 }))
 
-import { requestJson } from '../services/apiClient'
-import { submitAnswerRecord } from './answerRepository'
-import { fetchComments } from './commentsRepository'
-import { uploadExamSubjectiveAnswerOcr } from './examRepository'
+import { requestJson } from '../../../src/services/apiClient'
+import { submitAnswerRecord } from '../../../src/repositories/answerRepository'
+import { fetchComments } from '../../../src/repositories/commentsRepository'
+import { uploadExamSubjectiveAnswerOcr } from '../../../src/repositories/examRepository'
 
 describe('repository API contracts', () => {
   beforeEach(() => {
@@ -74,5 +74,4 @@ describe('repository API contracts', () => {
       })
     )
   })
-
 })

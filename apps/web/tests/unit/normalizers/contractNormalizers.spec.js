@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizeExamAnswer, normalizeExamReviewPayload, normalizeExamSession, normalizeExamYearlyStats } from './examNormalizer'
-import { normalizeOverviewStats } from './overviewStatsNormalizer'
-import { normalizeQuestion } from './questionNormalizer'
+import { normalizeExamAnswer, normalizeExamReviewPayload, normalizeExamSession, normalizeExamYearlyStats } from '../../../src/normalizers/examNormalizer'
+import { normalizeOverviewStats } from '../../../src/normalizers/overviewStatsNormalizer'
+import { normalizeQuestion } from '../../../src/normalizers/questionNormalizer'
 
 describe('normalizeQuestion', () => {
   it('reads camelCase question payloads', () => {

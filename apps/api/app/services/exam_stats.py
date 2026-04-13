@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,31 +13,11 @@ from app.services.exam_duration import (
     calculate_completion_rate,
     calculate_final_accuracy,
     calculate_percentage,
+    calculate_used_minutes,
     calculate_speed_ratio,
     build_duration_recommendation,
     is_answered_exam_item,
 )
-
-
-def normalize_utc(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value.astimezone(UTC)
-
-
-def calculate_used_minutes(started_at: datetime | None, submitted_at: datetime | None, fallback_minutes: int = 0) -> int:
-    started = normalize_utc(started_at)
-    ended = normalize_utc(submitted_at)
-    if not started or not ended:
-        return max(int(fallback_minutes or 0), 0)
-
-    elapsed_seconds = max((ended - started).total_seconds(), 0)
-    if elapsed_seconds <= 0:
-        return max(int(fallback_minutes or 0), 0)
-
-    return max(int((elapsed_seconds + 59) // 60), 1)
 
 
 def calculate_recent_delta(values: list[float]) -> float:

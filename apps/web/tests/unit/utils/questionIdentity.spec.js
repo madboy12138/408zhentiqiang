@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildQuestionNavEntry, getQuestionIdentity } from './questionIdentity'
+import { buildQuestionNavEntry, getQuestionIdentity } from '../../../src/utils/questionIdentity'
 
 describe('getQuestionIdentity', () => {
   it('reads camelCase identity fields', () => {

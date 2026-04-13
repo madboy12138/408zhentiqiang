@@ -4,6 +4,16 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
+    "./markdown": "./src/markdown/index.js",
+    "./question-bank": "./src/questionBank/index.js",
+    "./question-bank/syllabus": "./src/questionBank/syllabus.js",
+    "./question-bank/sync": "./src/questionBank/questionBankSync.js",
     "./session": "./src/session/index.js"
+  },
+  "peerDependencies": {
+    "dompurify": "^3.3.1",
+    "katex": "^0.16.33",
+    "markdown-it": "^14.1.1",
+    "markdown-it-texmath": "^1.0.0"
   }
 }

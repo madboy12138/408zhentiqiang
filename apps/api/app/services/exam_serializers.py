@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
-from app.services.exam_stats import calculate_used_minutes
+from app.services.exam_duration import calculate_used_minutes
 
 
 SUBJECT_LABELS = {

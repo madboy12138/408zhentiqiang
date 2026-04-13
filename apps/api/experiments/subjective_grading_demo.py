@@ -7,17 +7,27 @@ import re
 from typing import Any
 
 STRICTNESS = ("strict", "normal", "loose")
-FIXED_OPENAI_API_KEY = "sk-5219a31b183147f7a35781c5fcede6f4"
+FIXED_OPENAI_API_KEY_ENV_NAMES = ("SUBJECTIVE_GRADING_DEEPSEEK_API_KEY", "OPENAI_API_KEY")
+GENERATION_OPENROUTER_API_KEY_ENV_NAMES = ("SUBJECTIVE_GRADING_OPENROUTER_API_KEY", "OPENROUTER_API_KEY")
+OCR_OPENROUTER_API_KEY_ENV_NAMES = ("SUBJECTIVE_GRADING_OCR_OPENROUTER_API_KEY", *GENERATION_OPENROUTER_API_KEY_ENV_NAMES)
+FIXED_OPENAI_API_KEY = next((os.getenv(name, "").strip() for name in FIXED_OPENAI_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
 FIXED_OPENAI_BASE_URL = "https://api.deepseek.com"
 DEFAULT_MODEL = "deepseek-reasoner"
-GENERATION_OPENROUTER_API_KEY = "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"
+GENERATION_OPENROUTER_API_KEY = next((os.getenv(name, "").strip() for name in GENERATION_OPENROUTER_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
 GENERATION_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 GENERATION_OPENROUTER_MODEL = "google/gemini-3.1-pro-preview"
-OCR_OPENROUTER_API_KEY = GENERATION_OPENROUTER_API_KEY
+OCR_OPENROUTER_API_KEY = next((os.getenv(name, "").strip() for name in OCR_OPENROUTER_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
 OCR_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OCR_OPENROUTER_MODEL = "google/gemini-2.5-flash"
 DEFAULT_TEMP = 0.1
 STATE_VERSION = 3
+
+
+def require_api_key(api_key: str, env_names: tuple[str, ...], label: str) -> str:
+    if api_key:
+        return api_key
+    raise RuntimeError(f"未检测到 {label} API Key，请设置环境变量：{', '.join(env_names)}")
+
 
 def fnum(v: Any, default: float = 0.0) -> float:
     try:
@@ -363,9 +373,10 @@ def ocr_user_prompt(title: str, stem: str) -> str:
 def call_ocr_model(image_bytes: bytes, mime_type: str, title: str, stem: str) -> tuple[dict[str, Any], dict[str, Any]]:
     from openai import OpenAI
 
+    api_key = require_api_key(OCR_OPENROUTER_API_KEY, OCR_OPENROUTER_API_KEY_ENV_NAMES, "OCR OpenRouter")
     data_url = f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('ascii')}"
     client = OpenAI(
-        api_key=OCR_OPENROUTER_API_KEY,
+        api_key=api_key,
         base_url=OCR_OPENROUTER_BASE_URL,
     )
     resp = client.chat.completions.create(
@@ -566,8 +577,9 @@ def review_user_prompt(title: str, stem: str, ref: str, subqs: list[dict[str, An
 def generate_scoring_rules(temp: float, title: str, stem: str, ref: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     from openai import OpenAI
 
+    api_key = require_api_key(GENERATION_OPENROUTER_API_KEY, GENERATION_OPENROUTER_API_KEY_ENV_NAMES, "generation OpenRouter")
     client = OpenAI(
-        api_key=GENERATION_OPENROUTER_API_KEY,
+        api_key=api_key,
         base_url=GENERATION_OPENROUTER_BASE_URL,
     )
     resp = client.chat.completions.create(
@@ -744,6 +756,10 @@ def main() -> None:
         st.text_input("OPENAI_BASE_URL", value=base_url, disabled=True)
         st.text_input("模型名", value=st.session_state["model_name"], disabled=True)
         st.caption("正式判分与一致性复核固定使用 DeepSeek。")
+        st.caption("密钥从环境变量读取，不再在仓库中保存。")
+        st.caption(f"DeepSeek：{' / '.join(FIXED_OPENAI_API_KEY_ENV_NAMES)}")
+        st.caption(f"规则生成：{' / '.join(GENERATION_OPENROUTER_API_KEY_ENV_NAMES)}")
+        st.caption(f"OCR：{' / '.join(OCR_OPENROUTER_API_KEY_ENV_NAMES)}")
         st.caption(f"评分规则草稿自动生成固定使用 OpenRouter：{GENERATION_OPENROUTER_MODEL}")
         st.caption(f"手写作答 OCR 固定使用 OpenRouter：{OCR_OPENROUTER_MODEL}")
         st.session_state["temperature"] = st.slider("temperature", 0.0, 1.0, float(st.session_state.get("temperature", DEFAULT_TEMP)), 0.05)
@@ -928,7 +944,7 @@ def main() -> None:
                 st.session_state["last_debug"] = {"parsed_json": out, "precheck_hints": precheck(subqs, student), "raw_response_text": "", "request_id": None}
                 st.rerun()
             if not api_key:
-                st.error("未检测到 OPENAI_API_KEY，请先在左侧填写。")
+                st.error(f"未检测到 OPENAI_API_KEY，请先设置环境变量：{', '.join(FIXED_OPENAI_API_KEY_ENV_NAMES)}。")
             else:
                 with st.spinner("正在按小问切分并判分..."):
                     try:
