@@ -1,7 +1,7 @@
 function normalizeQuestionOption(option) {
   return {
-    key: String(option?.key || option?.label || ''),
-    text: String(option?.text || option?.content || '')
+    key: String(option?.key || ''),
+    text: String(option?.text || '')
   }
 }
 
@@ -15,8 +15,8 @@ function normalizeSubQuestion(item) {
 export function normalizeQuestion(item) {
   return {
     questionUid: String(item?.questionUid ?? ''),
-    questionNo: Number(item?.questionId ?? item?.id ?? 0),
-    id: Number(item?.questionId ?? item?.id ?? 0),
+    questionNo: Number(item?.questionId ?? 0),
+    id: Number(item?.questionId ?? 0),
     year: Number(item?.year ?? 0),
     type: String(item?.type || 'choice'),
     subject: String(item?.subject || 'ds'),

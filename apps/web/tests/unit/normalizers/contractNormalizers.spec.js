@@ -12,6 +12,7 @@ describe('normalizeQuestion', () => {
       year: 2025,
       subjectLabel: '数据结构',
       pointIds: ['DS-1-1'],
+      options: [{ key: 'B', text: '当前选项', label: '旧选项', content: '旧内容' }],
       correctAnswer: 'B',
       referenceAnswer: '参考答案',
       subQuestions: [{ id: 1, stem: '子问' }],
@@ -23,6 +24,7 @@ describe('normalizeQuestion', () => {
     expect(result.questionNo).toBe(8)
     expect(result.subjectLabel).toBe('数据结构')
     expect(result.pointIds).toEqual(['DS-1-1'])
+    expect(result.options).toEqual([{ key: 'B', text: '当前选项' }])
     expect(result.correctAnswer).toBe('B')
     expect(result.referenceAnswer).toBe('参考答案')
     expect(result.subQuestions).toEqual([{ id: 1, stem: '子问' }])
@@ -35,6 +37,7 @@ describe('normalizeQuestion', () => {
       question_id: 12,
       subject_label: '旧字段',
       point_ids: ['LEGACY'],
+      options: [{ label: 'A', content: '旧选项' }],
       correct_answer: 'A',
       reference_answer: '旧答案',
       sub_questions: [{ id: 1, stem: '旧子问' }],
@@ -46,6 +49,7 @@ describe('normalizeQuestion', () => {
     expect(result.id).toBe(0)
     expect(result.subjectLabel).toBe('')
     expect(result.pointIds).toEqual([])
+    expect(result.options).toEqual([{ key: '', text: '' }])
     expect(result.correctAnswer).toBe('')
     expect(result.referenceAnswer).toBe('')
     expect(result.subQuestions).toEqual([])
@@ -178,6 +182,32 @@ describe('normalizeExamReviewPayload', () => {
       contentType: 'image/png',
       size: 1024,
       uploadedAt: '2026-04-02T00:00:00Z'
+    })
+  })
+
+  it('does not map subjective-prefixed review grading fields', () => {
+    const result = normalizeExamReviewPayload({
+      items: [
+        {
+          questionUid: 'legacy-grading',
+          questionId: 41,
+          type: 'subjective',
+          subjectiveAnswer: '作答',
+          subjectiveGradingStatus: 'graded',
+          subjectiveGradingSummary: '旧字段判分完成',
+          subjectiveGradingResult: { totalScore: 8 },
+          subjectiveGradedAt: '2026-04-02T00:00:00Z',
+          subjectiveGradingError: '旧字段错误'
+        }
+      ]
+    })
+
+    expect(result.items[0]).toMatchObject({
+      gradingStatus: 'not_applicable',
+      gradingSummary: '',
+      gradingResult: {},
+      gradedAt: '',
+      gradingError: ''
     })
   })
 })

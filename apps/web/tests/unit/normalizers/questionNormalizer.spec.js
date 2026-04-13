@@ -14,6 +14,7 @@ describe('questionNormalizer', () => {
       type: 'subjective',
       subjectLabel: '数据结构',
       pointIds: ['DS-1', ''],
+      options: [{ key: 'A', text: '当前选项', label: '旧选项', content: '旧内容' }],
       correctAnswer: 'B',
       referenceAnswer: '参考答案',
       subQuestions: [{ id: 1, stem: '说明原因' }]
@@ -31,6 +32,7 @@ describe('questionNormalizer', () => {
       referenceAnswer: '参考答案'
     })
     expect(normalized.subQuestions).toEqual([{ id: 1, stem: '说明原因' }])
+    expect(normalized.options).toEqual([{ key: 'A', text: '当前选项' }])
   })
 
   it('no longer maps legacy snake_case fields', () => {
@@ -40,16 +42,18 @@ describe('questionNormalizer', () => {
       question_id: 12,
       subject_label: '数据结构',
       point_ids: ['DS-1'],
+      options: [{ label: 'A', content: '旧选项' }],
       correct_answer: 'B',
       reference_answer: '参考答案',
       sub_questions: [{ id: 1, stem: '说明原因' }]
     })
 
     expect(normalized.questionUid).toBe('')
-    expect(normalized.questionNo).toBe(8)
-    expect(normalized.id).toBe(8)
+    expect(normalized.questionNo).toBe(0)
+    expect(normalized.id).toBe(0)
     expect(normalized.subjectLabel).toBe('')
     expect(normalized.pointIds).toEqual([])
+    expect(normalized.options).toEqual([{ key: '', text: '' }])
     expect(normalized.correctAnswer).toBe('')
     expect(normalized.referenceAnswer).toBe('')
     expect(normalized.subQuestions).toEqual([])
@@ -57,9 +61,9 @@ describe('questionNormalizer', () => {
 
   it('filters invalid entries and keeps questions sortable by id', () => {
     const list = normalizeQuestionList([
-      { id: 3, questionUid: 'q-3' },
-      { id: 0, questionUid: 'q-0' },
-      { id: 1, questionUid: 'q-1' }
+      { questionId: 3, questionUid: 'q-3' },
+      { questionId: 0, questionUid: 'q-0' },
+      { questionId: 1, questionUid: 'q-1' }
     ])
 
     expect(list.map((item) => item.id)).toEqual([3, 1])

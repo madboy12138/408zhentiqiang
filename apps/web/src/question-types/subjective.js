@@ -2,7 +2,7 @@ import { resolveSubmissionStatus } from '../utils/questionStatus'
 import { resolveExamReviewOutcome } from '../utils/examReviewOutcome'
 
 function normalizeGradingStatus(item = {}) {
-  return String(item?.gradingStatus || item?.subjectiveGradingStatus || 'not_applicable')
+  return String(item?.gradingStatus || 'not_applicable')
 }
 
 export const subjectiveQuestionType = {

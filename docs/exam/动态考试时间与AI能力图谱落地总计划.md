@@ -52,7 +52,7 @@
 | `final_accuracy >= 85` 且 `completion_rate >= 95` | `0.95` | `strong` |
 | 其余情况 | `1.00` | `neutral` |
 
-兼容说明：
+字段口径说明：
 
 - `durationRecommendation.protectionTriggered` 仍保留
 - 在 `V2` 中，`true` 表示“低表现触发放宽”，不再表示“恢复标准 180 分钟”
@@ -284,7 +284,7 @@
 - 手工覆盖时长
 - 独立推荐接口
 - 历史旧数据回填
-- 旧参数 `durationMinutes` 兼容
+- 旧参数 `durationMinutes` 兼容层
 - 旧文案兜底
 
 ## 10. 实施结果

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -12,6 +12,8 @@ router = APIRouter()
 
 
 class CreateCommentPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     questionUid: str
     content: str
     parentId: int | None = None

@@ -7,7 +7,7 @@ function normalizeOption(value) {
 }
 
 function normalizeGradingStatus(item = {}) {
-  return String(item?.gradingStatus || item?.subjectiveGradingStatus || 'not_applicable').trim() || 'not_applicable'
+  return String(item?.gradingStatus || 'not_applicable').trim() || 'not_applicable'
 }
 
 function normalizeScore(value) {

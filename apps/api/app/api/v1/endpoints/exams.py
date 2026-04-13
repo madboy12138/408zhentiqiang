@@ -38,6 +38,8 @@ class CreateExamSessionPayload(BaseModel):
 
 
 class SaveExamAnswerPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     selectedOption: str = Field(default="")
     subjectiveAnswer: str = Field(default="")
     subjectiveAnswerMode: str = Field(default="text")
@@ -45,6 +47,8 @@ class SaveExamAnswerPayload(BaseModel):
 
 
 class CreateExamStreamTokenPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     channel: str = Field(..., min_length=1)
     sessionId: int | None = Field(default=None, gt=0)
     year: int | None = Field(default=None, ge=2000, le=2100)

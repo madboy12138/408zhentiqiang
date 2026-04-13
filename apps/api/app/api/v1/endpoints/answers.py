@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
@@ -11,13 +11,17 @@ from app.services.service_errors import ServiceError
 router = APIRouter()
 
 
-class SubmitAnswerPayload(BaseModel):
+class StrictPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SubmitAnswerPayload(StrictPayload):
     questionUid: str
     selectedOption: str | None = None
     subjectiveAnswer: str | None = None
 
 
-class UpsertTagPayload(BaseModel):
+class UpsertTagPayload(StrictPayload):
     tag: str
 
 

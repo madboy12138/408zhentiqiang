@@ -140,11 +140,11 @@ function normalizeExamReviewItem(item, fallbackType = 'choice') {
     referenceAnswer: String(item?.referenceAnswer ?? ''),
     correctAnswer: String(item?.correctAnswer ?? normalizedQuestion.answer ?? ''),
     scoreAwarded: Number(item?.scoreAwarded ?? 0),
-    gradingStatus: String(item?.gradingStatus ?? item?.subjectiveGradingStatus ?? 'not_applicable'),
-    gradingSummary: String(item?.gradingSummary ?? item?.subjectiveGradingSummary ?? ''),
-    gradingError: String(item?.gradingError ?? item?.subjectiveGradingError ?? ''),
-    gradingResult: item?.gradingResult ?? item?.subjectiveGradingResult ?? {},
-    gradedAt: String(item?.gradedAt ?? item?.subjectiveGradedAt ?? '')
+    gradingStatus: String(item?.gradingStatus ?? 'not_applicable'),
+    gradingSummary: String(item?.gradingSummary ?? ''),
+    gradingError: String(item?.gradingError ?? ''),
+    gradingResult: item?.gradingResult ?? {},
+    gradedAt: String(item?.gradedAt ?? '')
   }
 }
 
