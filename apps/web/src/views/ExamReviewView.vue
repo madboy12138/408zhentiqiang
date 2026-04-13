@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import LearningBackButton from '../components/LearningBackButton.vue'
 import ReviewWorkspaceHeader from '../components/review/ReviewWorkspaceHeader.vue'
 import ReviewWorkspaceShell from '../components/review/ReviewWorkspaceShell.vue'
 import { useExamReviewPage } from '../composables/pages/useExamReviewPage'
@@ -32,6 +33,11 @@ const {
   isInWrongBook,
   wrongBookButtonLabel,
   addSingleToWrongBook,
+  objectiveWrongBookBatchButtonLabel,
+  objectiveWrongBookBatchHint,
+  canAddObjectiveWrongBookBatch,
+  isAddingObjectiveWrongBookBatch,
+  addObjectiveWrongBookBatch,
   loading,
   errorText,
   summary,
@@ -100,18 +106,26 @@ const selectedItemHeaderChips = computed(() => {
       <template #toolbar>
         <div class="review-toolbar-main">
           <div class="review-toolbar-row">
-            <button type="button" class="page-back-btn" @click="handleBack">
-              <svg class="back-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                <path d="M11.5 5.5L7 10l4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <span>返回</span>
-            </button>
+            <LearningBackButton class="page-back-btn" label="返回" @click="handleBack" />
             <h2>考试复盘</h2>
           </div>
           <div class="review-toolbar-facts">
             <span>{{ reviewScopeLabel }}</span>
             <span>当前题量 {{ summary.totalReviewItems }}</span>
           </div>
+        </div>
+        <div v-if="reviewItems.length" class="review-toolbar-batch">
+          <button
+            type="button"
+            class="batch-wrong-book-btn"
+            :disabled="!canAddObjectiveWrongBookBatch"
+            :aria-busy="isAddingObjectiveWrongBookBatch ? 'true' : 'false'"
+            :title="objectiveWrongBookBatchHint"
+            @click="addObjectiveWrongBookBatch"
+          >
+            {{ objectiveWrongBookBatchButtonLabel }}
+          </button>
+          <p>{{ objectiveWrongBookBatchHint }}</p>
         </div>
       </template>
 
@@ -220,6 +234,7 @@ const selectedItemHeaderChips = computed(() => {
 .review-toolbar-main {
   display: grid;
   gap: 0.48rem;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -228,44 +243,6 @@ const selectedItemHeaderChips = computed(() => {
   align-items: center;
   gap: 0.62rem;
   flex-wrap: wrap;
-}
-
-.page-back-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.74) 100%);
-  color: #64748b;
-  cursor: pointer;
-  min-height: 2.125rem;
-  padding: 0.44rem 0.78rem;
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1;
-  transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    opacity 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 10px 18px rgba(148, 163, 184, 0.08);
-}
-
-.page-back-btn:hover {
-  transform: translateY(-1px);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(239, 246, 255, 0.76) 100%);
-  color: #0f172a;
-}
-
-.back-icon {
-  width: 0.95rem;
-  height: 0.95rem;
-  flex-shrink: 0;
 }
 
 .review-toolbar-row h2 {
@@ -290,6 +267,56 @@ const selectedItemHeaderChips = computed(() => {
   font-size: 0.74rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+.review-toolbar-batch {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.62rem;
+  flex: 0 1 34rem;
+  flex-wrap: wrap;
+  min-width: min(100%, 17rem);
+}
+
+.batch-wrong-book-btn {
+  border-radius: 8px;
+  border: 1px solid #2563eb;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
+  color: #ffffff;
+  cursor: pointer;
+  min-height: 2.28rem;
+  padding: 0.56rem 0.82rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 12px 22px rgba(37, 99, 235, 0.16);
+  transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.batch-wrong-book-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 20px rgba(37, 99, 235, 0.18);
+}
+
+.batch-wrong-book-btn:disabled {
+  border-color: rgba(203, 213, 225, 0.92);
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, rgba(241, 245, 249, 0.88) 100%);
+  color: #64748b;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.review-toolbar-batch p {
+  margin: 0;
+  max-width: 23rem;
+  color: #64748b;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.45;
 }
 
 .primary-btn {
@@ -763,6 +790,11 @@ const selectedItemHeaderChips = computed(() => {
     flex: 0 0 224px;
     min-height: 88px;
     scroll-snap-align: start;
+  }
+
+  .review-toolbar-batch {
+    justify-content: flex-start;
+    flex-basis: 100%;
   }
 
   .review-option-list.compact {

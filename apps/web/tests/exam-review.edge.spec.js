@@ -111,9 +111,10 @@ test.describe.serial('Edge 考后复盘', () => {
     await expect(page.locator('.review-list-item.active .result-dot.wrong')).toBeVisible()
     await expect(page.locator('.analysis-block')).toBeVisible()
     await expect(page.locator('.workspace-actions')).toBeVisible()
+    await expect(page.getByText('仅加入已作答且判错的客观题；主观题、未答题和正确题不会加入错题本。')).toBeVisible()
 
-    await page.getByRole('button', { name: '加入错题本', exact: true }).click()
-    await expect(page.getByRole('button', { name: '已加入错题本', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: '一键加入 1 道客观错题', exact: true }).click()
+    await expect(page.getByRole('button', { name: '客观错题已全部加入', exact: true })).toBeVisible()
 
     const wrongBookPayload = await fetchAuthedJson(request, token, '/api/v1/wrong-book')
     expect(Array.isArray(wrongBookPayload?.items)).toBeTruthy()

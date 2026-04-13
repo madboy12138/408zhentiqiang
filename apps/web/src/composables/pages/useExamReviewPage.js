@@ -33,12 +33,17 @@ export function useExamReviewPage(props, emit) {
 
   const {
     actionErrorText,
+    batchHintText,
+    canBatchAddToWrongBook,
     clearActionError,
+    isBatchAddingWrongBook,
     isSavingWrongBook,
     isInWrongBook,
+    wrongBookBatchButtonLabel,
     wrongBookButtonLabel,
     syncWrongBookState,
-    addSingleToWrongBook
+    addSingleToWrongBook,
+    addObjectiveWrongItemsToWrongBook
   } = useExamReviewWrongBook({
     wrongBookStore,
     onUpdated(payload) {
@@ -64,6 +69,9 @@ export function useExamReviewPage(props, emit) {
   const selectedItemTypeLabel = computed(() => getQuestionTypeLabel(selectedItem.value?.type))
   const selectedItemReviewModel = computed(() => buildReviewViewModel(selectedItem.value || {}))
   const selectedItemReviewSections = computed(() => selectedItemReviewModel.value?.contentSections || [])
+  const objectiveWrongBookBatchHint = computed(() => batchHintText)
+  const objectiveWrongBookBatchButtonLabel = computed(() => wrongBookBatchButtonLabel(reviewItems.value))
+  const canAddObjectiveWrongBookBatch = computed(() => canBatchAddToWrongBook(reviewItems.value))
   const selectedItemReviewComponent = computed(
     () => reviewComponentMap[getQuestionReviewComponent(selectedItem.value?.type)] || SubjectiveReviewPanel
   )
@@ -129,6 +137,10 @@ export function useExamReviewPage(props, emit) {
     clearActionError()
   }
 
+  async function addObjectiveWrongBookBatch() {
+    await addObjectiveWrongItemsToWrongBook(reviewItems.value)
+  }
+
   function handleBack() {
     if (String(route.query.from || 'landing') === 'result') {
       navigateBackOrReplace(router, buildMockExamResultLocation(props.sessionId, contextYear.value))
@@ -176,15 +188,20 @@ export function useExamReviewPage(props, emit) {
 
   return {
     actionErrorText,
+    addObjectiveWrongBookBatch,
     addSingleToWrongBook,
+    canAddObjectiveWrongBookBatch,
     errorText,
     footerBackText,
     handleBack,
     handleSelectItem,
+    isAddingObjectiveWrongBookBatch: isBatchAddingWrongBook,
     isInWrongBook,
     isSavingWrongBook,
     loadReviewWorkspace,
     loading,
+    objectiveWrongBookBatchButtonLabel,
+    objectiveWrongBookBatchHint,
     reviewItems,
     reviewScopeLabel,
     renderMarkdown,

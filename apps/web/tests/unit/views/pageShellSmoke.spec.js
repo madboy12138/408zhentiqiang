@@ -168,6 +168,11 @@ describe('route page smoke', () => {
           isInWrongBook: () => false,
           wrongBookButtonLabel: () => '加入错题本',
           addSingleToWrongBook() {},
+          objectiveWrongBookBatchButtonLabel: ref('一键加入 1 道客观错题'),
+          objectiveWrongBookBatchHint: ref('仅加入已作答且判错的客观题；主观题、未答题和正确题不会加入错题本。'),
+          canAddObjectiveWrongBookBatch: ref(true),
+          isAddingObjectiveWrongBookBatch: ref(false),
+          addObjectiveWrongBookBatch() {},
           loading: ref(false),
           errorText: ref(''),
           summary: ref({
