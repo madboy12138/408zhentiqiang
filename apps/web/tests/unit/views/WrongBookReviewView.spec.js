@@ -112,7 +112,7 @@ describe('WrongBookReviewView', () => {
     expect(routerBackMock).not.toHaveBeenCalled()
     expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/wrong-book',
-      query: { section: 'os' }
+      query: {}
     })
 
     mounted.app.unmount()

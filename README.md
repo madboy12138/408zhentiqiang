@@ -52,6 +52,8 @@ npm run test:admin   # 运行管理端测试
 npm test             # 运行仓库统一测试入口
 ```
 
+当前默认测试入口不包含 PostgreSQL smoke；相关步骤仍按 [apps/api/README.md](apps/api/README.md) 中的可选说明执行。
+
 推荐优先使用 `npm run dev`，它会固定启动：
 
 - 后端 `http://127.0.0.1:8000`

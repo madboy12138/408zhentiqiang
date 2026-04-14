@@ -44,7 +44,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   projects: [
     {
-      name: 'web-desktop-edge',
+      name: 'desktop-edge',
       testDir: './apps/web/tests',
       testMatch: /.*\.edge\.spec\.js$/,
       use: {
@@ -59,7 +59,7 @@ export default defineConfig({
       }
     },
     {
-      name: 'web-mobile-chromium',
+      name: 'mobile-chromium',
       testDir: './apps/web/tests',
       testMatch: /.*\.mobile\.spec\.js$/,
       use: {
