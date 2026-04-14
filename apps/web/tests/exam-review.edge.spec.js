@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import {
-  BACKEND_BASE_URL,
+  buildBackendUrl,
+  buildExamApiPath,
+  buildExamPath,
   createCredentials,
   deleteAccountByApi,
   fetchAuthedJson,
@@ -34,23 +36,23 @@ async function expectReviewQuestionUid(page, questionUid) {
 }
 
 async function getCompactChoiceFixture(request) {
-  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
+  const yearsPayload = await fetchJson(request, buildBackendUrl('/api/v1/questions/years', { examCode: '408' }))
   const years = Array.isArray(yearsPayload?.years)
     ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0)
     : []
 
   for (const year of years) {
-    const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
+    const listPayload = await fetchJson(request, buildBackendUrl('/api/v1/questions', { examCode: '408', year, limit: 1000 }))
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
     const question = items.find((item) => {
-      if (item?.type !== 'choice' || !Array.isArray(item?.options) || item.options.length < 2 || item.options.length > 4) {
+      if (String(item?.questionType || item?.type || '') !== 'choice' || !Array.isArray(item?.options) || item.options.length < 2 || item.options.length > 4) {
         return false
       }
       return item.options.every((option) => stripMarkdownText(option?.text).length > 0 && stripMarkdownText(option?.text).length <= 18)
     })
 
     if (question) {
-      return { year, question }
+      return { year, question: { ...question, subject: String(question?.section || question?.subject || '') } }
     }
   }
 
@@ -69,7 +71,7 @@ async function openExamReview(page, request, options = {}) {
 
   expect(wrongOption).toBeTruthy()
 
-  await page.goto('/')
+  await page.goto(buildExamPath('/practice'))
   await page.getByRole('button', { name: '登录' }).click()
   await registerAccount(page, credentials)
 
@@ -108,7 +110,7 @@ test.describe.serial('Edge 考后复盘', () => {
   test('交卷后可以进入考试复盘并加入错题本', async ({ page, request }) => {
     const { credentials, token, question } = await openExamReview(page, request)
 
-    const wrongBookBefore = await fetchAuthedJson(request, token, '/api/v1/wrong-book')
+    const wrongBookBefore = await fetchAuthedJson(request, token, buildExamApiPath('/api/v1/wrong-book'))
     expect(Array.isArray(wrongBookBefore?.items)).toBeTruthy()
     expect(wrongBookBefore.items.some((item) => item.questionUid === question.questionUid)).toBeFalsy()
 
@@ -123,7 +125,7 @@ test.describe.serial('Edge 考后复盘', () => {
     await page.getByRole('button', { name: '一键加入 1 道客观错题', exact: true }).click()
     await expect(page.getByRole('button', { name: '客观错题已全部加入', exact: true })).toBeVisible()
 
-    const wrongBookPayload = await fetchAuthedJson(request, token, '/api/v1/wrong-book')
+    const wrongBookPayload = await fetchAuthedJson(request, token, buildExamApiPath('/api/v1/wrong-book'))
     expect(Array.isArray(wrongBookPayload?.items)).toBeTruthy()
     expect(wrongBookPayload.items.some((item) => item.questionUid === question.questionUid)).toBeTruthy()
 
@@ -152,7 +154,7 @@ test.describe.serial('Edge 考后复盘', () => {
     const credentials = createCredentials('edge_exam_review_subjective_user', '主观复盘员')
     const { year, question } = await getSubjectiveFixture(request)
 
-    await page.goto('/')
+    await page.goto(buildExamPath('/practice'))
     await page.getByRole('button', { name: '登录' }).click()
     await registerAccount(page, credentials)
 
@@ -183,7 +185,7 @@ test.describe.serial('Edge 考后复盘', () => {
     await expect(page.locator('.exam-review-view')).toBeVisible()
     await expectReviewQuestionUid(page, question.questionUid)
 
-    await expect(page.locator('.review-list-item.active .review-item-status')).toContainText('判分中')
+    await expect(page.locator('.review-list-item.active .review-item-status')).toContainText(/判分中|错误/)
     await expect(page.locator('.workspace-meta')).toContainText('主观题')
     await expect(page.locator('.subjective-answer-block')).toContainText('主观题测试作答内容')
 

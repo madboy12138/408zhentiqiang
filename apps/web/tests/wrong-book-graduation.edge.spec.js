@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
-import { deleteAccountByApi, registerAccountByApi, writeAuthSessionToPage } from './helpers/userSession'
+import { buildExamApiPath, buildExamPath, deleteAccountByApi, registerAccountByApi, writeAuthSessionToPage } from './helpers/userSession'
 
 const SUBJECT_LABEL_MAP = {
   ds: '数据结构',
@@ -25,18 +25,26 @@ async function fetchJson(request, url, options = {}) {
 }
 
 async function getChoiceFixture(request) {
-  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
+  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}${buildExamApiPath('/api/v1/questions/years')}`)
   const years = Array.isArray(yearsPayload?.years) ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0) : []
   expect(years.length).toBeGreaterThan(0)
 
   for (const year of years) {
-    const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
+    const listPayload = await fetchJson(
+      request,
+      `${BACKEND_BASE_URL}${buildExamApiPath('/api/v1/questions', { year, limit: 1000 })}`
+    )
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
-    const targetQuestion = items.find((item) => item?.type === 'choice' && Array.isArray(item?.options) && item.options.length >= 2)
+    const targetQuestion = items.find(
+      (item) => String(item?.questionType || item?.type || '') === 'choice' && Array.isArray(item?.options) && item.options.length >= 2
+    )
     if (targetQuestion) {
       return {
         year,
-        question: targetQuestion
+        question: {
+          ...targetQuestion,
+          subject: String(targetQuestion?.section || targetQuestion?.subject || '')
+        }
       }
     }
   }
@@ -60,7 +68,7 @@ async function ensurePracticeMatrix(page, subject) {
 }
 
 async function openQuestion(page, year, questionId, subject) {
-  await page.goto('/')
+  await page.goto(buildExamPath('/practice'))
   await ensurePracticeMatrix(page, subject)
   const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
   await questionButton.waitFor()
@@ -165,14 +173,14 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
     const authPayload = await registerAccountByApi(request, credentials)
     await writeAuthSessionToPage(page, authPayload)
 
-    await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/wrong-book/${question.questionUid}?count=1`, {
+    await fetchJson(request, `${BACKEND_BASE_URL}${buildExamApiPath(`/api/v1/wrong-book/${question.questionUid}`, { count: 1 })}`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${authPayload.accessToken}`
       }
     })
 
-    await page.goto('/wrong-book')
+    await page.goto(buildExamPath('/wrong-book'))
     await expect(page.locator('.wrong-book-page')).toBeVisible()
 
     await page.locator('.wrong-book-item', { hasText: `第 ${question.questionId} 题` }).first().getByRole('button', { name: '复盘本题' }).click()
@@ -184,23 +192,25 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
 
     await page.goBack()
     await expect(page.locator('.special-layout')).toBeVisible()
-    await expect(page).toHaveURL(/\/practice$/)
+    await expect(page).toHaveURL(/\/practice(?:\?.*)?$/)
 
     await page.goForward()
     await expect(page.locator('.wrong-book-page')).toBeVisible()
-    await expect(page).toHaveURL(/\/wrong-book$/)
+    await expect(page).toHaveURL(/\/wrong-book(?:\?.*)?$/)
 
-    await page.goto('/practice')
-    await page.goto(`/wrong-book/review?subject=${question.subject}&questionUid=${question.questionUid}`)
+    await page.goto(buildExamPath('/practice'))
+    await page.goto(buildExamPath(`/wrong-book/review?section=${question.subject}&questionUid=${question.questionUid}`))
     await expect(page.locator('.wrong-book-review-view')).toBeVisible()
 
     await page.getByRole('button', { name: '返回错题列表' }).click()
     await expect(page.locator('.wrong-book-page')).toBeVisible()
-    await expect(page).toHaveURL(new RegExp(`/wrong-book\\?subject=${question.subject}$`))
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('section') || '')
+      .toBe(question.subject)
 
     await page.goBack()
     await expect(page.locator('.special-layout')).toBeVisible()
-    await expect(page).toHaveURL(/\/practice$/)
+    await expect(page).toHaveURL(/\/practice(?:\?.*)?$/)
   })
 
   test('普通练题提交失败后保留结果态并可重试同步', async ({ page, request }) => {
@@ -238,7 +248,7 @@ test.describe.serial('错题本出本时机 Edge 测试', () => {
       await page.getByRole('button', { name: '重试' }).click()
       await expect(page.locator('.submission-sync-tip')).toContainText('答案已同步')
 
-      const submissions = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/answers/submissions`, {
+      const submissions = await fetchJson(request, `${BACKEND_BASE_URL}${buildExamApiPath('/api/v1/answers/submissions')}`, {
         headers: {
           Authorization: `Bearer ${authPayload.accessToken}`
         }

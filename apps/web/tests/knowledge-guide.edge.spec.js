@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { buildExamPath } from './helpers/userSession'
 
 function guidePayload({ kind, subject = 'ds', title, summary, contentMarkdown, hasExactMatch = true }) {
   return {
@@ -71,7 +72,7 @@ test.describe.serial('知识点讲解 Edge 测试', () => {
       })
     })
 
-    await page.goto('/practice?subject=ds&mode=guide')
+    await page.goto(buildExamPath('/practice?subject=ds&mode=guide'))
 
     const guideButton = page.locator('.content-mode-switch').getByRole('button', { name: '知识点讲解' })
     await expect(guideButton).toHaveClass(/active/)
@@ -100,7 +101,7 @@ test.describe.serial('知识点讲解 Edge 测试', () => {
       })
     })
 
-    await page.goto('/practice?subject=ds&mode=guide')
+    await page.goto(buildExamPath('/practice?subject=ds&mode=guide'))
     await expect(page.locator('.guide-panel')).toContainText('讲解内容加载失败')
     await expect(page.locator('.guide-panel')).toContainText('讲解服务临时不可用')
   })

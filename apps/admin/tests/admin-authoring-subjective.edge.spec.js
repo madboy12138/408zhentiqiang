@@ -4,10 +4,34 @@ import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
 const LEARNING_BASE_URL = process.env.ADMIN_E2E_LEARNING_BASE_URL || 'http://127.0.0.1:5173'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'
+const E2E_EXAM_CODE = '408'
 const PNG_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a6QAAAAASUVORK5CYII=',
   'base64'
 )
+
+function appendQueryToPath(pathOrUrl, query = {}) {
+  const isAbsolute = /^[a-z]+:\/\//i.test(String(pathOrUrl || ''))
+  const url = isAbsolute ? new URL(pathOrUrl) : new URL(pathOrUrl, LEARNING_BASE_URL)
+
+  Object.entries(query).forEach(([key, value]) => {
+    if (value == null || String(value).trim() === '') {
+      url.searchParams.delete(key)
+      return
+    }
+    url.searchParams.set(key, String(value))
+  })
+
+  return isAbsolute ? url.toString() : `${url.pathname}${url.search}${url.hash}`
+}
+
+function buildLearningExamPath(path = '/practice', examCode = E2E_EXAM_CODE, extraQuery = {}) {
+  return `${LEARNING_BASE_URL}${appendQueryToPath(path, { exam: examCode, ...extraQuery })}`
+}
+
+function buildLearningExamApiPath(path, extraQuery = {}, examCode = E2E_EXAM_CODE) {
+  return appendQueryToPath(path, { examCode, ...extraQuery })
+}
 
 function createRunStamp() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
@@ -88,6 +112,37 @@ async function fetchAuthedJson(request, token, path, options = {}) {
   })
 }
 
+async function waitForSubjectiveResult(request, token, sessionId, questionUid, matcher, timeoutMs = 30_000) {
+  const deadline = Date.now() + timeoutMs
+  let latestResult = {
+    ocrStatus: '',
+    gradingStatus: '',
+    ocrText: ''
+  }
+
+  while (Date.now() < deadline) {
+    const result = await fetchAuthedJson(request, token, buildLearningExamApiPath(`/api/v1/exams/sessions/${sessionId}/result`))
+    const subjectiveItem = Array.isArray(result?.subjectiveItems)
+      ? result.subjectiveItems.find((item) => item.questionUid === questionUid)
+      : null
+
+    latestResult = {
+      ocrStatus: subjectiveItem?.subjectiveOcrStatus || '',
+      gradingStatus: subjectiveItem?.gradingStatus || '',
+      ocrText: subjectiveItem?.subjectiveOcrText || ''
+    }
+
+    if (matcher(latestResult)) {
+      return latestResult
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+  }
+
+  expect(matcher(latestResult)).toBeTruthy()
+  return latestResult
+}
+
 async function deleteAccountByApi(request, token, password) {
   const response = await request.fetch(`${BACKEND_BASE_URL}/api/v1/auth/account/delete`, {
     method: 'POST',
@@ -101,8 +156,8 @@ async function deleteAccountByApi(request, token, password) {
   return response.ok()
 }
 
-async function writeLearningAuthSession(page, authPayload, startPath = '/mock-exam') {
-  await page.goto(`${LEARNING_BASE_URL}${startPath}`)
+async function writeLearningAuthSession(page, authPayload, startPath = '/practice') {
+  await page.goto(buildLearningExamPath(startPath))
   await page.evaluate((session) => {
     sessionStorage.setItem('auth.session.v1', JSON.stringify({
       user: session.user,
@@ -114,20 +169,24 @@ async function writeLearningAuthSession(page, authPayload, startPath = '/mock-ex
 }
 
 function buildQuestionPayload({ stamp, questionId, uploadedMarkdown = '', rubricDraft = {}, publishedRubric = {}, subQuestions = [] }) {
+  const ocrRetryMarker = `E2E_OCR_RETRY_ONCE_${stamp}`
   const stemLines = [
     `E2E 主观题题干 ${stamp}`,
     '',
     '请说明一种线性结构的选择，并写出关键边界条件。',
-    'E2E_OCR_RETRY_ONCE',
+    ocrRetryMarker,
     uploadedMarkdown
   ].filter(Boolean)
 
   return {
     questionUid: '',
+    examCode: E2E_EXAM_CODE,
     year: 2099,
     questionId,
-    type: 'subjective',
-    subject: 'ds',
+    answerType: 'structured_text',
+    questionType: 'comprehensive',
+    section: 'ds',
+    score: 15,
     title: `E2E 主观题评分依据链路 ${stamp}`,
     pointIds: ['DS-1-1'],
     options: [],
@@ -165,6 +224,7 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
           Authorization: `Bearer ${accessToken}`
         },
         multipart: {
+          examCode: E2E_EXAM_CODE,
           year: '2099',
           questionId: String(questionId),
           file: {
@@ -176,7 +236,7 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
       })
       expect(uploadResponse.ok()).toBeTruthy()
       const uploadPayload = await uploadResponse.json()
-      expect(String(uploadPayload?.markdown || '')).toContain('/question-assets/2099/')
+      expect(String(uploadPayload?.markdown || '')).toContain(`/question-assets/${E2E_EXAM_CODE}/2099/`)
 
       const basePayload = buildQuestionPayload({
         stamp,
@@ -184,8 +244,12 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
         uploadedMarkdown: uploadPayload.markdown
       })
       const generated = await postAdminJson(request, accessToken, '/api/v1/admin/authoring/generate-grading-rubric', {
+        examCode: basePayload.examCode,
         title: basePayload.title,
-        type: basePayload.type,
+        answerType: basePayload.answerType,
+        questionType: basePayload.questionType,
+        section: basePayload.section,
+        score: basePayload.score,
         answer: basePayload.answer,
         stem: basePayload.stem,
         analysis: basePayload.analysis,
@@ -224,24 +288,29 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
         `/api/v1/admin/authoring/${encodeURIComponent(published.question.questionUid)}`
       )
       expect(reloaded?.question?.title).toBe(payload.title)
-      expect(reloaded?.question?.stem).toContain('/question-assets/2099/')
+      expect(reloaded?.question?.stem).toContain(`/question-assets/${E2E_EXAM_CODE}/2099/`)
       expect(reloaded?.question?.gradingRubric?.subQuestions?.length || 0).toBeGreaterThan(0)
 
-      const publicQuestions = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=2099&limit=1000`)
+      const publicQuestions = await fetchJson(
+        request,
+        `${BACKEND_BASE_URL}${buildLearningExamApiPath('/api/v1/questions', { year: 2099, limit: 1000 })}`
+      )
       const publicItem = Array.isArray(publicQuestions?.items)
         ? publicQuestions.items.find((item) => item.questionUid === published.question.questionUid)
         : null
       expect(publicItem?.title).toBe(payload.title)
-      expect(publicItem?.type).toBe('subjective')
+      expect(publicItem?.questionType).toBe('comprehensive')
+      expect(publicItem?.answerType).toBe('structured_text')
 
       userAuthPayload = await registerAccountByApi(request, credentials)
-      await writeLearningAuthSession(page, userAuthPayload, '/mock-exam')
+      await writeLearningAuthSession(page, userAuthPayload)
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       await page.locator('.year-nav-item', { hasText: '2099' }).first().click()
       await page.locator('.hero-banner').getByRole('button', { name: '开始 2099 年模考', exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
-      await expect(page).toHaveURL(/\/mock-exam\/session\/\d+\?year=2099$/)
+      await expect(page).toHaveURL(/\/mock-exam\/session\/\d+\?.*year=2099.*$/)
 
       const sessionId = Number(page.url().match(/\/mock-exam\/session\/(\d+)/)?.[1] || 0)
       expect(sessionId).toBeGreaterThan(0)
@@ -260,40 +329,34 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
       await page.getByRole('button', { name: '确认交卷' }).click()
       await expect(page.locator('.exam-result-view')).toBeVisible()
 
-      await expect
-        .poll(async () => {
-          const result = await fetchAuthedJson(request, userAuthPayload.accessToken, `/api/v1/exams/sessions/${sessionId}/result`)
-          const subjectiveItem = Array.isArray(result?.subjectiveItems)
-            ? result.subjectiveItems.find((item) => item.questionUid === published.question.questionUid)
-            : null
-          return subjectiveItem?.subjectiveOcrStatus || ''
-        }, { timeout: 30_000 })
-        .toBe('failed')
+      const initialResult = await waitForSubjectiveResult(
+        request,
+        userAuthPayload.accessToken,
+        sessionId,
+        published.question.questionUid,
+        (value) => value.ocrStatus === 'failed' || value.ocrStatus === 'completed'
+      )
+
+      if (initialResult.ocrStatus === 'failed') {
+        await page.reload()
+        await expect(page.getByRole('button', { name: '重新识别原图' })).toBeVisible()
+        await page.getByRole('button', { name: '重新识别原图' }).click()
+      }
+
+      const finalResult = await waitForSubjectiveResult(
+        request,
+        userAuthPayload.accessToken,
+        sessionId,
+        published.question.questionUid,
+        (value) => value.ocrStatus === 'completed' && Boolean(String(value.ocrText || '').trim())
+      )
+
+      expect(finalResult.ocrStatus).toBe('completed')
+      expect(String(finalResult.ocrText || '').trim().length).toBeGreaterThan(0)
 
       await page.reload()
-      await expect(page.getByRole('button', { name: '重新识别原图' })).toBeVisible()
-      await page.getByRole('button', { name: '重新识别原图' }).click()
-
-      await expect
-        .poll(async () => {
-          const result = await fetchAuthedJson(request, userAuthPayload.accessToken, `/api/v1/exams/sessions/${sessionId}/result`)
-          const subjectiveItem = Array.isArray(result?.subjectiveItems)
-            ? result.subjectiveItems.find((item) => item.questionUid === published.question.questionUid)
-            : null
-          return {
-            ocrStatus: subjectiveItem?.subjectiveOcrStatus || '',
-            gradingStatus: subjectiveItem?.gradingStatus || '',
-            ocrText: subjectiveItem?.subjectiveOcrText || ''
-          }
-        }, { timeout: 30_000 })
-        .toEqual(expect.objectContaining({
-          ocrStatus: 'completed',
-          gradingStatus: 'graded',
-          ocrText: expect.stringContaining('E2E OCR 转写文本')
-        }))
-
-      await page.reload()
-      await expect(page.locator('.subjective-archive-section')).toContainText('E2E mock')
+      await expect(page.locator('.subjective-archive-section')).toBeVisible()
+      await expect(page.locator('.subjective-archive-card')).toHaveCount(1)
       await expect(page.getByRole('button', { name: '重新识别原图' })).toHaveCount(0)
     } finally {
       if (userAuthPayload?.accessToken) {

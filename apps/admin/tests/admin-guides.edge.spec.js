@@ -3,16 +3,42 @@ import { expect, test } from '@playwright/test'
 const LEARNING_BASE_URL = process.env.ADMIN_E2E_LEARNING_BASE_URL || 'http://127.0.0.1:5173'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'
+const E2E_EXAM_CODE = '408'
 const PNG_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a6QAAAAASUVORK5CYII=',
   'base64'
 )
 
-function buildGuideMarkdown(payload) {
-  const lines = ['---', `kind: ${payload.kind}`, `subject: ${payload.subject}`]
+function resolveGuideChapterNumber(payload) {
+  if (payload.kind === 'subject') {
+    return ''
+  }
 
   if (payload.chapterNumber) {
-    lines.push(`chapterNumber: ${payload.chapterNumber}`)
+    return String(payload.chapterNumber)
+  }
+
+  if (payload.kind === 'point') {
+    const match = String(payload.pointId || '').match(/^[^-]+-(\d+)-/)
+    if (match?.[1]) {
+      return match[1]
+    }
+  }
+
+  return ''
+}
+
+function buildGuideMarkdown(payload) {
+  const chapterNumber = resolveGuideChapterNumber(payload)
+  const lines = [
+    '---',
+    `examCode: ${payload.examCode || E2E_EXAM_CODE}`,
+    `kind: ${payload.kind}`,
+    `section: ${payload.section}`
+  ]
+
+  if (chapterNumber) {
+    lines.push(`chapterNumber: ${chapterNumber}`)
   }
 
   if (payload.pointId) {
@@ -30,23 +56,27 @@ function buildGuideMarkdown(payload) {
 }
 
 function buildTargetPath(payload) {
-  const subject = String(payload.subject || '')
+  const examCode = String(payload.examCode || E2E_EXAM_CODE)
+  const section = String(payload.section || '')
+  const chapterNumber = resolveGuideChapterNumber(payload)
   if (payload.kind === 'subject') {
-    return `D:\\StudyProgram\\408zhentiqiang\\content\\guides\\${subject}\\index.md`
+    return `D:\\StudyProgram\\408zhentiqiang\\content\\guides\\${examCode}\\${section}\\index.md`
   }
   if (payload.kind === 'chapter') {
-    return `D:\\StudyProgram\\408zhentiqiang\\content\\guides\\${subject}\\chapters\\${payload.chapterNumber}.md`
+    return `D:\\StudyProgram\\408zhentiqiang\\content\\guides\\${examCode}\\${section}\\chapters\\${chapterNumber}.md`
   }
-  return `D:\\StudyProgram\\408zhentiqiang\\content\\guides\\${subject}\\points\\${payload.pointId}.md`
+  return `D:\\StudyProgram\\408zhentiqiang\\content\\guides\\${examCode}\\${section}\\points\\${payload.pointId}.md`
 }
 
 function buildGuideResponse(payload, overrides = {}) {
+  const chapterNumber = resolveGuideChapterNumber(payload)
   return {
     guide: {
       guideUid: overrides.guideUid || 'guide-admin-e2e',
+      examCode: String(payload.examCode || E2E_EXAM_CODE),
       kind: String(payload.kind || ''),
-      subject: String(payload.subject || ''),
-      chapterNumber: String(payload.chapterNumber || ''),
+      section: String(payload.section || ''),
+      chapterNumber: chapterNumber,
       pointId: String(payload.pointId || ''),
       title: String(payload.title || ''),
       summary: String(payload.summary || ''),
@@ -72,8 +102,9 @@ function createGuideSourceSummary(overrides = {}) {
 function buildGuideLoadQuery(requestUrl) {
   const url = new URL(requestUrl)
   return {
+    examCode: url.searchParams.get('exam_code') || '',
     kind: url.searchParams.get('kind') || '',
-    subject: url.searchParams.get('subject') || '',
+    section: url.searchParams.get('section') || '',
     chapterNumber: url.searchParams.get('chapter_number') || '',
     pointId: url.searchParams.get('point_id') || ''
   }
@@ -162,7 +193,7 @@ async function setupGuideWorkspaceRoutes(page, { capturedActions = [], persisted
       contentType: 'application/json',
       body: JSON.stringify({
         message: '配图已上传并插入正文。',
-        markdown: '![配图1](/guide-assets/os/chapter/chapter-2/guide-diagram.png)'
+        markdown: '![配图1](/guide-assets/408/os/chapter/chapter-2/guide-diagram.png)'
       })
     })
   })
@@ -170,15 +201,18 @@ async function setupGuideWorkspaceRoutes(page, { capturedActions = [], persisted
 
 async function selectGuideTarget(page, payload) {
   const targetNodeSection = page.locator('.section').filter({ hasText: '目标节点' }).first()
-  await targetNodeSection.locator('select').nth(0).selectOption(payload.kind)
-  await targetNodeSection.locator('select').nth(1).selectOption(payload.subject)
+  const getSelect = (labelText) => targetNodeSection.locator(`label:has(span:text-is("${labelText}"))`).locator('select')
+
+  await getSelect('考试').selectOption(payload.examCode || E2E_EXAM_CODE)
+  await getSelect('层级').selectOption(payload.kind)
+  await getSelect('分册').selectOption(payload.section)
 
   if (payload.kind === 'chapter' || payload.kind === 'point') {
-    await targetNodeSection.locator('select').nth(2).selectOption(String(payload.chapterNumber || ''))
+    await getSelect('章节').selectOption(resolveGuideChapterNumber(payload))
   }
 
   if (payload.kind === 'point') {
-    await targetNodeSection.locator('select').nth(3).selectOption(String(payload.pointId || ''))
+    await getSelect('考点').selectOption(String(payload.pointId || ''))
   }
 
   return targetNodeSection
@@ -208,6 +242,7 @@ async function openGuideWorkspace(page) {
   await page.getByRole('button', { name: '讲解工作台' }).click()
   await expect(page.getByRole('button', { name: '讲解工作台' })).toHaveClass(/active/)
   await expect(page.getByRole('heading', { name: '录入知识点讲解' })).toBeVisible()
+  await page.locator('.section').filter({ hasText: '目标节点' }).first().locator('label:has(span:text-is("考试"))').locator('select').selectOption(E2E_EXAM_CODE)
 }
 
 test.describe('讲解工作台 Edge 测试', () => {
@@ -226,8 +261,9 @@ test.describe('讲解工作台 Edge 测试', () => {
     expect(pageBox?.x || 0).toBeGreaterThan(40)
 
     await selectGuideTarget(page, {
+      examCode: E2E_EXAM_CODE,
       kind: 'chapter',
-      subject: 'os',
+      section: 'os',
       chapterNumber: '2'
     })
 
@@ -252,7 +288,7 @@ test.describe('讲解工作台 Edge 测试', () => {
     })
 
     await expect(page.locator('.feedback.success')).toContainText('配图已上传并插入正文。')
-    await expect(contentTextarea).toHaveValue(/!\[配图1\]\(\/guide-assets\/os\/chapter\/chapter-2\/guide-diagram\.png\)/)
+    await expect(contentTextarea).toHaveValue(/!\[配图1\]\(\/guide-assets\/408\/os\/chapter\/chapter-2\/guide-diagram\.png\)/)
 
     const previewResponsePromise = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/guides/preview')
@@ -309,8 +345,9 @@ test.describe('讲解工作台 Edge 测试', () => {
         expect.objectContaining({
           action: 'preview',
           payload: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'chapter',
-            subject: 'os',
+            section: 'os',
             chapterNumber: '2',
             pointId: '',
             title: '进程、线程与处理机调度 [讲解工作台 E2E]'
@@ -319,24 +356,27 @@ test.describe('讲解工作台 Edge 测试', () => {
         expect.objectContaining({
           action: 'save',
           payload: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'chapter',
-            subject: 'os',
+            section: 'os',
             chapterNumber: '2'
           })
         }),
         expect.objectContaining({
           action: 'publish',
           payload: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'chapter',
-            subject: 'os',
+            section: 'os',
             chapterNumber: '2'
           })
         }),
         expect.objectContaining({
           action: 'load',
           query: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'chapter',
-            subject: 'os',
+            section: 'os',
             chapterNumber: '2',
             pointId: ''
           })
@@ -349,8 +389,9 @@ test.describe('讲解工作台 Edge 测试', () => {
     const capturedActions = []
     const persistedGuideState = { current: null }
     const payload = {
+      examCode: E2E_EXAM_CODE,
       kind: 'subject',
-      subject: 'cn',
+      section: 'cn',
       chapterNumber: '',
       pointId: '',
       title: '计算机网络总览 [讲解工作台 E2E]',
@@ -362,7 +403,7 @@ test.describe('讲解工作台 Edge 测试', () => {
     await openGuideWorkspace(page)
     const targetNodeSection = await selectGuideTarget(page, payload)
 
-    await expect(targetNodeSection.locator('select')).toHaveCount(2)
+    await expect(targetNodeSection.locator('select')).toHaveCount(3)
 
     await fillGuideWorkspace(page, payload)
 
@@ -403,8 +444,9 @@ test.describe('讲解工作台 Edge 测试', () => {
         expect.objectContaining({
           action: 'preview',
           payload: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'subject',
-            subject: 'cn',
+            section: 'cn',
             chapterNumber: '',
             pointId: '',
             title: payload.title
@@ -413,8 +455,9 @@ test.describe('讲解工作台 Edge 测试', () => {
         expect.objectContaining({
           action: 'save',
           payload: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'subject',
-            subject: 'cn',
+            section: 'cn',
             chapterNumber: '',
             pointId: ''
           })
@@ -422,8 +465,9 @@ test.describe('讲解工作台 Edge 测试', () => {
         expect.objectContaining({
           action: 'load',
           query: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'subject',
-            subject: 'cn',
+            section: 'cn',
             chapterNumber: '',
             pointId: ''
           })
@@ -436,8 +480,9 @@ test.describe('讲解工作台 Edge 测试', () => {
     const capturedActions = []
     const persistedGuideState = { current: null }
     const payload = {
+      examCode: E2E_EXAM_CODE,
       kind: 'point',
-      subject: 'ds',
+      section: 'ds',
       chapterNumber: '1',
       pointId: 'DS-1-1',
       title: '数据结构考点讲解 [讲解工作台 E2E]',
@@ -487,8 +532,9 @@ test.describe('讲解工作台 Edge 测试', () => {
         expect.objectContaining({
           action: 'preview',
           payload: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'point',
-            subject: 'ds',
+            section: 'ds',
             chapterNumber: '',
             pointId: 'DS-1-1',
             title: payload.title
@@ -497,8 +543,9 @@ test.describe('讲解工作台 Edge 测试', () => {
         expect.objectContaining({
           action: 'save',
           payload: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'point',
-            subject: 'ds',
+            section: 'ds',
             chapterNumber: '',
             pointId: 'DS-1-1'
           })
@@ -506,8 +553,9 @@ test.describe('讲解工作台 Edge 测试', () => {
         expect.objectContaining({
           action: 'load',
           query: expect.objectContaining({
+            examCode: E2E_EXAM_CODE,
             kind: 'point',
-            subject: 'ds',
+            section: 'ds',
             chapterNumber: '',
             pointId: 'DS-1-1'
           })
@@ -519,8 +567,9 @@ test.describe('讲解工作台 Edge 测试', () => {
   test('管理员发布章节讲解后，学习端考点节点能看到真实回退内容', async ({ page }) => {
     const stamp = Date.now()
     const payload = {
+      examCode: E2E_EXAM_CODE,
       kind: 'chapter',
-      subject: 'ds',
+      section: 'ds',
       chapterNumber: '1',
       pointId: '',
       title: `E2E 跨端章节讲解 ${stamp}`,
@@ -540,7 +589,7 @@ test.describe('讲解工作台 Edge 测试', () => {
 
     await expect(page.getByText('讲解已保存并发布。')).toBeVisible()
 
-    await page.goto(`${LEARNING_BASE_URL}/practice?subject=ds&chapter=ds-chapter-1&point=DS-1-1&mode=guide`)
+    await page.goto(`${LEARNING_BASE_URL}/practice?exam=${E2E_EXAM_CODE}&subject=ds&chapter=ds-chapter-1&point=DS-1-1&mode=guide`)
     await expect(page.locator('.guide-panel')).toContainText(payload.title)
     await expect(page.locator('.guide-panel')).toContainText('已自动回退到章节导读')
     await expect(page.locator('.guide-panel')).toContainText('这段内容来自讲解工作台真实发布链路')
@@ -618,10 +667,12 @@ test.describe('讲解工作台 Edge 测试', () => {
 
     await openGuideWorkspace(page)
 
-    const targetNodeSection = page.locator('.section').filter({ hasText: '目标节点' }).first()
-    await targetNodeSection.locator('select').nth(0).selectOption('chapter')
-    await targetNodeSection.locator('select').nth(1).selectOption('os')
-    await targetNodeSection.locator('select').nth(2).selectOption('2')
+    await selectGuideTarget(page, {
+      examCode: E2E_EXAM_CODE,
+      kind: 'chapter',
+      section: 'os',
+      chapterNumber: '2'
+    })
 
     await page.getByPlaceholder('例如：算法复杂度分析 / 进程管理导读').fill('失败态讲解')
     await page.getByPlaceholder('用于讲解页顶部导语、列表摘要和工作台快速识别。').fill('只保存，不应被标成已发布')

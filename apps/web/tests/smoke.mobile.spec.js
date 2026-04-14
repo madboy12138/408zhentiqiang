@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import {
   BACKEND_BASE_URL,
+  buildExamApiPath,
+  buildExamPath,
   createCredentials,
   deleteAccountByApi,
   getChoiceFixture,
@@ -12,7 +14,7 @@ import {
 const SUBJECT_LABELS = ['数据结构', '计算机组成原理', '操作系统', '计算机网络']
 
 async function openFirstQuestion(page) {
-  await page.goto('/practice')
+  await page.goto(buildExamPath('/practice'))
 
   for (const label of SUBJECT_LABELS) {
     const chip = page.locator('.subject-switcher .subject-chip').filter({ hasText: label }).first()
@@ -48,12 +50,12 @@ test.describe.serial('移动端 Chromium 冒烟', () => {
   })
 
   test('移动端受限能力会通过主导航进入登录门禁并可打开登录', async ({ page }) => {
-    await page.goto('/practice')
+    await page.goto(buildExamPath('/practice'))
     const wrongBookButton = page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true })
     await wrongBookButton.scrollIntoViewIfNeeded()
     await wrongBookButton.click()
 
-    await expect(page).toHaveURL(/\/wrong-book$/)
+    await expect(page).toHaveURL(/\/wrong-book(?:\?.*)?$/)
     const loginDialog = await openLoginDialogFromProtectedGate(page)
     await loginDialog.locator('button.close-btn').click()
     await expect(loginDialog).toHaveCount(0)
@@ -65,16 +67,19 @@ test.describe.serial('移动端 Chromium 冒烟', () => {
     const authPayload = await registerAccountByApi(request, credentials)
 
     try {
-      const addResponse = await request.fetch(`${BACKEND_BASE_URL}/api/v1/wrong-book/${question.questionUid}?count=1`, {
+      const addResponse = await request.fetch(
+        `${BACKEND_BASE_URL}${buildExamApiPath(`/api/v1/wrong-book/${question.questionUid}`, { count: 1 })}`,
+        {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${authPayload.accessToken}`
         }
-      })
+        }
+      )
       expect(addResponse.ok()).toBeTruthy()
 
       await writeAuthSessionToPage(page, authPayload, '/wrong-book')
-      await page.goto('/wrong-book')
+      await page.goto(buildExamPath('/wrong-book'))
       await expect(page.locator('.wrong-book-page')).toBeVisible()
 
       const wrongBookItem = page.locator('.wrong-book-item', { hasText: `第 ${question.questionId} 题` }).first()

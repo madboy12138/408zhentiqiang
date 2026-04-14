@@ -127,7 +127,7 @@ export function normalizeExamYearStats(item) {
 
 function normalizeExamReviewItem(item, fallbackType = 'choice') {
   const normalizedQuestion = normalizeQuestion(item)
-  const legacyType = String(item?.type || fallbackType || normalizedQuestion.type)
+  const legacyType = String(normalizedQuestion.type || item?.type || fallbackType || 'choice')
   return {
     ...normalizedQuestion,
     type: legacyType,

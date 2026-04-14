@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 import {
+  E2E_EXAM_CODE,
+  buildExamApiPath,
+  buildExamPath,
   closeDrawer,
   createCredentials,
   deleteAccountByApi,
@@ -27,7 +30,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     await expect.poll(() => {
       const params = new URL(page.url()).searchParams
       return [
-        params.get('subject') || '',
+        params.get('section') || params.get('subject') || '',
         params.get('chapter') || '',
         params.get('point') || '',
         params.get('mode') || ''
@@ -53,12 +56,12 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     let token = ''
 
     try {
-      await page.goto('/wrong-book/review')
-      await expect(page).toHaveURL(/\/wrong-book\/review$/)
+      await page.goto(buildExamPath('/wrong-book/review'))
+      await expect(page).toHaveURL(/\/wrong-book\/review(?:\?.*)?$/)
       await openLoginDialogFromProtectedGate(page)
 
       await registerAccount(page, credentials)
-      await expect(page).toHaveURL(/\/wrong-book\/review$/)
+      await expect(page).toHaveURL(/\/wrong-book\/review(?:\?.*)?$/)
       await expect(page.locator('.wrong-book-review-view')).toBeVisible()
 
       token = await getAccessToken(page)
@@ -80,7 +83,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       expect(token).not.toBe('')
 
       await writeAuthSessionToPage(page, authPayload)
-      await page.goto('/practice')
+      await page.goto(buildExamPath('/practice'))
       await expect(page.locator('.special-layout')).toBeVisible()
 
       await page.locator('.subject-switcher .subject-chip').filter({ hasText: '计算机网络' }).click()
@@ -92,14 +95,14 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
 
       await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
-      await expect(page).toHaveURL(/\/mock-exam(?:\?year=\d{4})?$/)
+      await expect(page).toHaveURL(/\/mock-exam(?:\?.*)?$/)
 
       await page.locator('.segmented-nav').getByRole('button', { name: '专项训练', exact: true }).click()
       await expectPracticeContext(page)
 
       await page.goBack()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
-      await expect(page).toHaveURL(/\/mock-exam(?:\?year=\d{4})?$/)
+      await expect(page).toHaveURL(/\/mock-exam(?:\?.*)?$/)
 
       await page.goBack()
       await expectPracticeContext(page)
@@ -128,7 +131,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       expect(answerIndex).toBeGreaterThanOrEqual(0)
 
       await writeAuthSessionToPage(page, authPayload)
-      await page.goto('/practice')
+      await page.goto(buildExamPath('/practice'))
       await expect(page.locator('.special-layout')).toBeVisible()
 
       const subjectLabel = SUBJECT_LABEL_MAP[question?.subject]
@@ -179,7 +182,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     try {
       const { year } = await getChoiceFixture(request)
 
-      await page.goto('/practice')
+      await page.goto(buildExamPath('/practice'))
       await page.getByRole('button', { name: '登录' }).click()
       await registerAccount(page, credentials)
 
@@ -189,6 +192,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       const createPayload = await fetchAuthedJson(request, token, '/api/v1/exams/sessions', {
         method: 'POST',
         data: JSON.stringify({
+          examCode: E2E_EXAM_CODE,
           mode: 'year_full',
           year
         }),
@@ -199,10 +203,10 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       const sessionId = Number(createPayload?.session?.id || 0)
       expect(sessionId).toBeGreaterThan(0)
 
-      await page.goto(`/mock-exam/session/${sessionId}`)
+      await page.goto(buildExamPath(`/mock-exam/session/${sessionId}`))
       await expect(page.locator('.exam-shell')).toBeVisible()
 
-      await fetchAuthedJson(request, token, `/api/v1/exams/sessions/${sessionId}/submit`, {
+      await fetchAuthedJson(request, token, buildExamApiPath(`/api/v1/exams/sessions/${sessionId}/submit`), {
         method: 'POST',
         data: JSON.stringify({}),
         headers: {
@@ -210,19 +214,19 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
         }
       })
 
-      await page.goto(`/mock-exam/result/${sessionId}?year=${year}`)
+      await page.goto(buildExamPath(`/mock-exam/result/${sessionId}?year=${year}`))
       await expect(page.locator('.exam-result-view')).toBeVisible()
       await expect(page.getByText('真题模考结果')).toBeVisible()
 
-      await page.goto(`/mock-exam/review/${sessionId}?scope=all&from=result&year=${year}`)
+      await page.goto(buildExamPath(`/mock-exam/review/${sessionId}?scope=all&from=result&year=${year}`))
       await expect(page.locator('.exam-review-view')).toBeVisible()
 
       await page.goBack()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam/result/${sessionId}\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/result/${sessionId}\\?.*year=${year}.*$`))
       await expect(page.locator('.exam-result-view')).toBeVisible()
 
       await page.goForward()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam/review/${sessionId}\\?scope=all&from=result&year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/review/${sessionId}\\?.*scope=all.*from=result.*year=${year}.*$`))
       await expect(page.locator('.exam-review-view')).toBeVisible()
     } finally {
       if (token) {
@@ -242,7 +246,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       expect(token).not.toBe('')
 
       await writeAuthSessionToPage(page, authPayload)
-      await page.goto(`/mock-exam?year=${year}`)
+      await page.goto(buildExamPath(`/mock-exam?year=${year}`))
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       const startButton = page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年模考`, exact: true })
@@ -253,8 +257,8 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       await page.getByRole('button', { name: '确认交卷' }).click()
       await expect(page.locator('.exam-result-view')).toBeVisible()
 
-      const resultUrl = new RegExp(`/mock-exam/result/\\d+\\?year=${year}$`)
-      const reviewUrl = new RegExp(`/mock-exam/review/\\d+\\?scope=all&from=result&year=${year}$`)
+      const resultUrl = new RegExp(`/mock-exam/result/\\d+\\?.*year=${year}.*$`)
+      const reviewUrl = new RegExp(`/mock-exam/review/\\d+\\?.*scope=all.*from=result.*year=${year}.*$`)
 
       await expect(page).toHaveURL(resultUrl)
       await page.getByRole('button', { name: '查看全卷解析' }).click()
@@ -267,7 +271,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
 
       await page.goBack()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
 
       await page.goForward()
       await expect(page.locator('.exam-result-view')).toBeVisible()
@@ -298,6 +302,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       const createPayload = await fetchAuthedJson(request, token, '/api/v1/exams/sessions', {
         method: 'POST',
         data: JSON.stringify({
+          examCode: E2E_EXAM_CODE,
           mode: 'year_full',
           year
         }),
@@ -308,7 +313,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       const sessionId = Number(createPayload?.session?.id || 0)
       expect(sessionId).toBeGreaterThan(0)
 
-      await fetchAuthedJson(request, token, `/api/v1/exams/sessions/${sessionId}/submit`, {
+      await fetchAuthedJson(request, token, buildExamApiPath(`/api/v1/exams/sessions/${sessionId}/submit`), {
         method: 'POST',
         data: JSON.stringify({}),
         headers: {
@@ -316,29 +321,29 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
         }
       })
 
-      await page.goto(`/mock-exam/result/${sessionId}?year=${year}`)
+      await page.goto(buildExamPath(`/mock-exam/result/${sessionId}?year=${year}`))
       await expect(page.locator('.exam-result-view')).toBeVisible()
       await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
       await page.goBack()
-      await expect(page).toHaveURL(/\/practice$/)
+      await expect(page).toHaveURL(/\/practice(?:\?.*)?$/)
 
-      await page.goto(`/mock-exam/review/${sessionId}?scope=all&from=result&year=${year}`)
+      await page.goto(buildExamPath(`/mock-exam/review/${sessionId}?scope=all&from=result&year=${year}`))
       await expect(page.locator('.exam-review-view')).toBeVisible()
       await page.getByRole('button', { name: '返回考试结果' }).click()
       await expect(page.locator('.exam-result-view')).toBeVisible()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam/result/${sessionId}\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/result/${sessionId}\\?.*year=${year}.*$`))
       await page.goBack()
-      await expect(page).toHaveURL(/\/practice$/)
+      await expect(page).toHaveURL(/\/practice(?:\?.*)?$/)
 
-      await page.goto(`/mock-exam/review/${sessionId}?scope=all&from=landing&year=${year}`)
+      await page.goto(buildExamPath(`/mock-exam/review/${sessionId}?scope=all&from=landing&year=${year}`))
       await expect(page.locator('.exam-review-view')).toBeVisible()
       await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
       await page.goBack()
-      await expect(page).toHaveURL(/\/practice$/)
+      await expect(page).toHaveURL(/\/practice(?:\?.*)?$/)
     } finally {
       if (token) {
         await deleteAccountByApi(request, token, credentials.password).catch(() => {})
@@ -351,14 +356,14 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     let token = ''
 
     try {
-      await page.goto('/practice')
+      await page.goto(buildExamPath('/practice'))
       await page.getByRole('button', { name: '登录' }).click()
       await registerAccount(page, credentials)
 
       token = await getAccessToken(page)
       expect(token).not.toBe('')
 
-      await page.goto('/wrong-book')
+      await page.goto(buildExamPath('/wrong-book'))
       await expect(page.locator('.wrong-book-page')).toBeVisible()
 
       await page.locator('.user-pill').click()
@@ -368,7 +373,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
       await avatarDialog.getByPlaceholder('请输入登录密码').fill(credentials.password)
       await avatarDialog.getByRole('button', { name: '确认注销账号' }).click()
 
-      await expect(page).toHaveURL(/\/wrong-book$/)
+      await expect(page).toHaveURL(/\/wrong-book(?:\?.*)?$/)
       await expectProtectedLoginGate(page)
       await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible()
     } finally {

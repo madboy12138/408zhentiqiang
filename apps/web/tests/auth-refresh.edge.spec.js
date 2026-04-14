@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { createCredentials, deleteAccountByApi, getAccessToken, registerAccount } from './helpers/userSession'
+import { buildExamPath, createCredentials, deleteAccountByApi, getAccessToken, registerAccount } from './helpers/userSession'
 
 async function openLoginDialog(page) {
-  await page.goto('/')
+  await page.goto(buildExamPath('/practice'))
   await page.getByRole('button', { name: '登录' }).click()
   await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
 }

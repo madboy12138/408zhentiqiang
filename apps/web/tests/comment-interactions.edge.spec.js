@@ -33,6 +33,23 @@ function createSafeCommentToken(length = 12) {
   return 'bdfhjkmnprst'
 }
 
+async function switchToDiscussionTab(page) {
+  const discussionTab = page.locator('.drawer-tabbar').getByRole('tab', { name: '讨论' })
+  const commentsCard = page.locator('.comments-card')
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await discussionTab.click()
+    try {
+      await expect(commentsCard).toBeVisible({ timeout: 3000 })
+      return
+    } catch {
+      // 抽屉恢复时可能会被后续状态同步切回题目页，短暂重试一次即可。
+    }
+  }
+
+  await expect(commentsCard).toBeVisible()
+}
+
 async function openDiscussionTab(page, request, credentials) {
   const { year, question } = await getChoiceFixture(request)
 
@@ -46,8 +63,7 @@ async function openDiscussionTab(page, request, credentials) {
   await openChoiceQuestion(page, year, question.questionId, question.subject)
   await page.locator('.option-grid .option-btn').first().click()
   await page.getByRole('button', { name: '提交答案' }).click()
-  await page.getByRole('tab', { name: '讨论' }).click()
-  await expect(page.locator('.comments-card')).toBeVisible()
+  await switchToDiscussionTab(page)
   return { year, question }
 }
 
@@ -150,7 +166,7 @@ test.describe.serial('评论深层交互 Edge 测试', () => {
 
       await page.reload()
       await openChoiceQuestion(page, year, question.questionId, question.subject)
-      await page.getByRole('tab', { name: '讨论' }).click()
+      await switchToDiscussionTab(page)
       await expect(page.locator('.comment-item').filter({ hasText: rootCommentText }).first()).toBeVisible()
       await expect(page.locator('.reply-item').filter({ hasText: replyText })).toHaveCount(0)
     } finally {

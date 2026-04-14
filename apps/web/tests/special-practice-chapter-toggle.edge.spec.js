@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { buildExamPath } from './helpers/userSession'
 
 test('章节主体点击可展开折叠，搜索态保持展开', async ({ page }) => {
-  await page.goto('/')
+  await page.goto(buildExamPath('/practice'))
   await expect(page.locator('.special-layout')).toBeVisible()
 
   const chapterNode = page.locator('.chapter-node').first()

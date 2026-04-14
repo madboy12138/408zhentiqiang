@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { expireExamSessionInBackend } from './helpers/examSession'
 import {
+  E2E_EXAM_CODE,
+  buildExamApiPath,
+  buildExamPath,
   createCredentials,
   deleteAccountByApi,
   fetchAuthedJson,
@@ -31,7 +34,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
     let accessToken = ''
 
     try {
-      await page.goto('/')
+      await page.goto(buildExamPath('/practice'))
       await page.getByRole('button', { name: '登录' }).click()
       await registerAccount(page, credentials)
 
@@ -49,10 +52,10 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       await targetYearNavItem.click()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
       await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模考`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${year}.*$`))
 
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
       const optionIndex = Array.isArray(question.options)
@@ -69,11 +72,15 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       await expect(page.locator('.exam-auto-submit-tip')).toBeVisible()
       await expect(page.locator('.exam-result-view')).toBeVisible({ timeout: 15_000 })
 
-      const currentSessionPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/sessions/current')
+      const currentSessionPayload = await fetchAuthedJson(
+        request,
+        accessToken,
+        buildExamApiPath('/api/v1/exams/sessions/current')
+      )
       expect(currentSessionPayload?.session).toBeFalsy()
 
       await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
       await expectLandingFollowUpState(page, year)
     } finally {
       if (accessToken) {
@@ -88,25 +95,30 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
     let accessToken = ''
 
     try {
-      await page.goto('/')
+      await page.goto(buildExamPath('/practice'))
       await page.getByRole('button', { name: '登录' }).click()
       await registerAccount(page, credentials)
 
       accessToken = await getAccessToken(page)
       expect(accessToken).not.toBe('')
 
-      const createPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/sessions', {
-        method: 'POST',
-        data: JSON.stringify({
-          mode: 'year_full',
-          year
-        }),
+    const createPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/sessions', {
+      method: 'POST',
+      data: JSON.stringify({
+        examCode: E2E_EXAM_CODE,
+        mode: 'year_full',
+        year
+      }),
         headers: { 'Content-Type': 'application/json' }
       })
       const sessionId = Number(createPayload?.session?.id || 0)
       expect(sessionId).toBeGreaterThan(0)
 
-      await fetchAuthedJson(request, accessToken, `/api/v1/exams/sessions/${sessionId}/answers/${question.questionUid}`, {
+      await fetchAuthedJson(
+        request,
+        accessToken,
+        buildExamApiPath(`/api/v1/exams/sessions/${sessionId}/answers/${question.questionUid}`),
+        {
         method: 'PUT',
         data: JSON.stringify({
           selectedOption: String(question.answer || '').toUpperCase(),
@@ -114,25 +126,30 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
           isMarked: true
         }),
         headers: { 'Content-Type': 'application/json' }
-      })
+        }
+      )
 
       expireExamSessionInBackend(sessionId, 180)
-      const currentSessionPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/sessions/current')
+      const currentSessionPayload = await fetchAuthedJson(
+        request,
+        accessToken,
+        buildExamApiPath('/api/v1/exams/sessions/current')
+      )
       expect(currentSessionPayload?.session).toBeFalsy()
 
-      await page.goto('/')
+      await page.goto(buildExamPath('/practice'))
       await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       await targetYearNavItem.click()
-      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?year=${year}$`))
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
 
       await expectLandingFollowUpState(page, year)
       await expect(page.locator('.dashboard-grid')).toContainText('本年均分')
       await expect(page.locator('.dashboard-grid')).toContainText('本年正确率')
 
-      const statsPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/stats/yearly')
+      const statsPayload = await fetchAuthedJson(request, accessToken, buildExamApiPath('/api/v1/exams/stats/yearly'))
       expect(Number(statsPayload?.overall?.expiredSessionCount || 0)).toBeGreaterThanOrEqual(1)
       expect(statsPayload?.years?.some((item) => Number(item?.year || 0) === year && item?.latestStatus === 'expired')).toBeTruthy()
     } finally {

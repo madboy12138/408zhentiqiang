@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
+import { buildExamApiPath, buildExamPath } from './helpers/userSession'
 
 const SUBJECT_LABEL_MAP = {
   ds: '数据结构',
@@ -35,21 +36,29 @@ async function fetchAuthedJson(request, token, path, options = {}) {
 }
 
 async function getSubjectiveFixture(request) {
-  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
+  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}${buildExamApiPath('/api/v1/questions/years')}`)
   const years = Array.isArray(yearsPayload?.years) ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0) : []
   const candidateYears = years.filter((year) => year === SUBJECTIVE_FIXTURE_YEAR)
   expect(candidateYears.length).toBeGreaterThan(0)
 
   for (const year of candidateYears) {
-    const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
+    const listPayload = await fetchJson(
+      request,
+      `${BACKEND_BASE_URL}${buildExamApiPath('/api/v1/questions', { year, limit: 1000 })}`
+    )
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
     const targetQuestion = items.find(
-      (item) => item?.type === 'subjective' && (item?.gradingRubric?.subQuestions?.length || 0) > 0
+      (item) =>
+        String(item?.questionType || item?.type || '') !== 'choice' &&
+        (item?.gradingRubric?.subQuestions?.length || 0) > 0
     )
     if (targetQuestion) {
       return {
         year,
-        question: targetQuestion
+        question: {
+          ...targetQuestion,
+          subject: String(targetQuestion?.section || targetQuestion?.subject || '')
+        }
       }
     }
   }
@@ -73,7 +82,7 @@ async function ensurePracticeMatrix(page, subject) {
 }
 
 async function openSubjectiveQuestion(page, year, questionId, subject) {
-  await page.goto('/')
+  await page.goto(buildExamPath('/practice'))
   await ensurePracticeMatrix(page, subject)
   const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
   await questionButton.waitFor()
@@ -140,7 +149,7 @@ test.describe.serial('主观题作答 Edge 测试', () => {
 
     await expect
       .poll(async () => {
-        const payload = await fetchAuthedJson(request, accessToken, '/api/v1/answers/submissions')
+        const payload = await fetchAuthedJson(request, accessToken, buildExamApiPath('/api/v1/answers/submissions'))
         const items = Array.isArray(payload?.items) ? payload.items : []
         const currentItem = items.find((item) => item.questionUid === question.questionUid)
         return currentItem?.subjectiveAnswer || ''

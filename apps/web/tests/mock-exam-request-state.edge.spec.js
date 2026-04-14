@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
 import {
-  BACKEND_BASE_URL,
+  E2E_EXAM_CODE,
+  buildExamApiPath,
+  buildExamPath,
   createCredentials,
   deleteAccountByApi,
   fetchAuthedJson,
-  fetchJson,
   getAccessToken,
   getChoiceFixture,
   registerAccount
@@ -19,7 +20,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     let failFirstSave = true
 
     try {
-      await page.goto('/')
+      await page.goto(buildExamPath('/practice'))
       await page.getByRole('button', { name: '登录' }).click()
       await registerAccount(page, credentials)
 
@@ -57,11 +58,15 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
       await page.getByRole('button', { name: '确认交卷' }).click()
       await expect(page.locator('.exam-result-view')).toBeVisible()
 
-      const historyPayload = await fetchAuthedJson(request, accessToken, '/api/v1/exams/history')
+      const historyPayload = await fetchAuthedJson(request, accessToken, buildExamApiPath('/api/v1/exams/history'))
       const latestSessionId = Number(historyPayload?.items?.[0]?.id || 0)
       expect(latestSessionId).toBeGreaterThan(0)
 
-      const detailPayload = await fetchAuthedJson(request, accessToken, `/api/v1/exams/sessions/${latestSessionId}`)
+      const detailPayload = await fetchAuthedJson(
+        request,
+        accessToken,
+        buildExamApiPath(`/api/v1/exams/sessions/${latestSessionId}`)
+      )
       const savedAnswer = Array.isArray(detailPayload?.answers)
         ? detailPayload.answers.find((item) => item.questionUid === question.questionUid)
         : null
@@ -78,7 +83,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     const credentials = createCredentials('edge_exam_state_user', '状态员')
     const { year } = await getChoiceFixture(request)
 
-    await page.goto('/')
+    await page.goto(buildExamPath('/practice'))
     await page.getByRole('button', { name: '登录' }).click()
     await registerAccount(page, credentials)
 
@@ -88,12 +93,13 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     const firstSession = await fetchAuthedJson(request, token, '/api/v1/exams/sessions', {
       method: 'POST',
       data: JSON.stringify({
+        examCode: E2E_EXAM_CODE,
         mode: 'year_full',
         year
       }),
       headers: { 'Content-Type': 'application/json' }
     })
-    await fetchAuthedJson(request, token, `/api/v1/exams/sessions/${firstSession.session.id}/submit`, {
+    await fetchAuthedJson(request, token, buildExamApiPath(`/api/v1/exams/sessions/${firstSession.session.id}/submit`), {
       method: 'POST'
     })
     markExamSessionReviewedInBackend(firstSession.session.id)
@@ -101,6 +107,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     const secondSession = await fetchAuthedJson(request, token, '/api/v1/exams/sessions', {
       method: 'POST',
       data: JSON.stringify({
+        examCode: E2E_EXAM_CODE,
         mode: 'year_full',
         year
       }),
@@ -108,7 +115,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     })
     expect(Number(secondSession?.session?.id || 0)).toBeGreaterThan(0)
 
-    await page.route('**/api/v1/exams/landing', async (route) => {
+    await page.route('**/api/v1/exams/landing**', async (route) => {
       await route.fulfill({
         status: 500,
         contentType: 'application/json',
@@ -116,7 +123,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
       })
     })
 
-    await page.goto('/')
+    await page.goto(buildExamPath('/practice'))
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     const yearCard = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await yearCard.click()

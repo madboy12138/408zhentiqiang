@@ -143,6 +143,7 @@ async function sendComment() {
   try {
     // 回复和主评论共用同一接口，只通过 parentId 区分挂载位置。
     await commentsStore.create({
+      examCode: props.examCode,
       questionUid: props.questionUid,
       content,
       parentId: replyTarget.value?.id || null

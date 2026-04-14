@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 import { BACKEND_BASE_URL } from './backendRuntime.js'
 
 export { BACKEND_BASE_URL }
+export const E2E_EXAM_CODE = '408'
 
 const SUBJECT_LABEL_MAP = {
   ds: '数据结构',
@@ -10,6 +11,63 @@ const SUBJECT_LABEL_MAP = {
   cn: '计算机网络'
 }
 const SUBJECTIVE_FIXTURE_YEAR = 2026
+
+function normalizeQuestionType(item) {
+  return String(item?.questionType || item?.type || '').trim()
+}
+
+function normalizeQuestionSubject(item) {
+  return String(item?.section || item?.subject || '').trim()
+}
+
+function withQuestionAliases(item) {
+  return {
+    ...item,
+    type: normalizeQuestionType(item),
+    subject: normalizeQuestionSubject(item)
+  }
+}
+
+function appendQueryToPath(pathOrUrl, query = {}) {
+  const isAbsolute = /^[a-z]+:\/\//i.test(String(pathOrUrl || ''))
+  const url = isAbsolute ? new URL(pathOrUrl) : new URL(pathOrUrl, 'http://codex.local')
+
+  Object.entries(query || {}).forEach(([key, value]) => {
+    const normalizedKey = String(key || '').trim()
+    if (!normalizedKey) return
+
+    if (value == null || String(value).trim() === '') {
+      url.searchParams.delete(normalizedKey)
+      return
+    }
+
+    url.searchParams.set(normalizedKey, String(value))
+  })
+
+  if (isAbsolute) {
+    return url.toString()
+  }
+
+  return `${url.pathname}${url.search}${url.hash}`
+}
+
+export function buildExamPath(path = '/practice', examCode = E2E_EXAM_CODE, extraQuery = {}) {
+  return appendQueryToPath(path, {
+    exam: examCode,
+    ...extraQuery
+  })
+}
+
+export function buildExamApiPath(path, extraQuery = {}, examCode = E2E_EXAM_CODE) {
+  return appendQueryToPath(path, {
+    examCode,
+    ...extraQuery
+  })
+}
+
+export function buildBackendUrl(path, query = {}) {
+  return `${BACKEND_BASE_URL}${appendQueryToPath(path, query)}`
+}
 
 export function createCredentials(prefix = 'edge_user', nicknamePrefix = '测试员') {
   const seed = `${Date.now()}${Math.floor(Math.random() * 1000)}`
@@ -51,7 +109,7 @@ export async function fetchAuthedJson(request, token, path, options = {}) {
 }
 
 async function getQuestionFixtureByType(request, type) {
-  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
+  const yearsPayload = await fetchJson(request, buildBackendUrl('/api/v1/questions/years', { examCode: E2E_EXAM_CODE }))
   const years = Array.isArray(yearsPayload?.years)
     ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0)
     : []
@@ -64,19 +122,22 @@ async function getQuestionFixtureByType(request, type) {
   expect(candidateYears.length).toBeGreaterThan(0)
 
   for (const year of candidateYears) {
-    const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
+    const listPayload = await fetchJson(
+      request,
+      buildBackendUrl('/api/v1/questions', { examCode: E2E_EXAM_CODE, year, limit: 1000 })
+    )
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
     const targetQuestion = items.find((item) => {
       if (type === 'subjective') {
-        return item?.type === 'subjective' && (item?.gradingRubric?.subQuestions?.length || 0) > 0
+        return normalizeQuestionType(item) !== 'choice' && (item?.gradingRubric?.subQuestions?.length || 0) > 0
       }
-      return item?.type === 'choice' && Array.isArray(item?.options) && item.options.length >= 2
+      return normalizeQuestionType(item) === 'choice' && Array.isArray(item?.options) && item.options.length >= 2
     })
 
     if (targetQuestion) {
       return {
         year,
-        question: targetQuestion
+        question: withQuestionAliases(targetQuestion)
       }
     }
   }
@@ -94,7 +155,7 @@ export async function getChoiceFixture(request) {
 
 export async function getNonDefaultChoiceFixture(request) {
   const defaultFixture = await getChoiceFixture(request)
-  const yearsPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions/years`)
+  const yearsPayload = await fetchJson(request, buildBackendUrl('/api/v1/questions/years', { examCode: E2E_EXAM_CODE }))
   const years = Array.isArray(yearsPayload?.years)
     ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0)
     : []
@@ -102,16 +163,19 @@ export async function getNonDefaultChoiceFixture(request) {
   for (const year of years) {
     if (year === Number(defaultFixture.year || 0)) continue
 
-    const listPayload = await fetchJson(request, `${BACKEND_BASE_URL}/api/v1/questions?year=${year}&limit=1000`)
+    const listPayload = await fetchJson(
+      request,
+      buildBackendUrl('/api/v1/questions', { examCode: E2E_EXAM_CODE, year, limit: 1000 })
+    )
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
     const targetQuestion = items.find(
-      (item) => item?.type === 'choice' && Array.isArray(item?.options) && item.options.length >= 2
+      (item) => normalizeQuestionType(item) === 'choice' && Array.isArray(item?.options) && item.options.length >= 2
     )
 
     if (targetQuestion) {
       return {
         year,
-        question: targetQuestion
+        question: withQuestionAliases(targetQuestion)
       }
     }
   }
@@ -141,7 +205,7 @@ async function ensurePracticeMatrixReady(page, subject) {
 }
 
 export async function openChoiceQuestion(page, year, questionId, subject = 'ds') {
-  await page.goto('/')
+  await page.goto(buildExamPath('/practice'))
   await ensurePracticeMatrixReady(page, subject)
   const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
   await questionButton.waitFor()
@@ -150,7 +214,7 @@ export async function openChoiceQuestion(page, year, questionId, subject = 'ds')
 }
 
 export async function openSubjectiveQuestion(page, year, questionId, subject = 'ds') {
-  await page.goto('/')
+  await page.goto(buildExamPath('/practice'))
   await ensurePracticeMatrixReady(page, subject)
   const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
   await questionButton.waitFor()
@@ -221,7 +285,7 @@ export async function deleteAccountByApi(request, token, password) {
 }
 
 export async function writeAuthSessionToPage(page, authPayload, startPath = '/practice') {
-  await page.goto(startPath)
+  await page.goto(buildExamPath(startPath))
   await page.evaluate((session) => {
     sessionStorage.setItem('auth.session.v1', JSON.stringify({
       user: session.user,

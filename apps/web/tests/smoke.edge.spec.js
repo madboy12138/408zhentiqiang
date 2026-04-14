@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openLoginDialogFromProtectedGate } from './helpers/userSession'
+import { buildExamPath, openLoginDialogFromProtectedGate } from './helpers/userSession'
 
 const seed = Date.now()
 const account = `edge_user_${seed}`
@@ -13,7 +13,7 @@ function topNav(page) {
 }
 
 async function openFirstQuestion(page) {
-  await page.goto('/')
+  await page.goto(buildExamPath('/practice'))
 
   for (const label of SUBJECT_LABELS) {
     const chip = page.locator('.subject-switcher .subject-chip').filter({ hasText: label }).first()
@@ -75,7 +75,7 @@ test.describe.serial('Edge 冒烟测试', () => {
 
     await closeDrawer(page)
     await topNav(page).getByRole('button', { name: '错题复盘', exact: true }).click()
-    await expect(page).toHaveURL(/\/wrong-book$/)
+    await expect(page).toHaveURL(/\/wrong-book(?:\?.*)?$/)
     const gateLoginDialog = await openLoginDialogFromProtectedGate(page)
     await gateLoginDialog.locator('button.close-btn').click()
     await expect(gateLoginDialog).toBeHidden()
@@ -102,7 +102,9 @@ test.describe.serial('Edge 冒烟测试', () => {
 
     await page.locator('.footer-input').fill(commentText)
     await page.getByRole('button', { name: '发送' }).click()
-    await expect(page.locator('.comment-item', { hasText: commentText })).toBeVisible()
+    const commentItem = page.locator('.comment-item', { hasText: commentText }).first()
+    await expect.poll(async () => await commentItem.count()).toBe(1)
+    await expect(commentItem).toBeVisible()
 
     const collectStar = page.locator('.collect-star').first()
     if (!(await collectStar.evaluate((node) => node.classList.contains('active')))) {

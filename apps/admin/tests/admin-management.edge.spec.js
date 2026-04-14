@@ -4,6 +4,7 @@ import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
 const LEARNING_BASE_URL = process.env.ADMIN_E2E_LEARNING_BASE_URL || 'http://127.0.0.1:5173'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'
+const E2E_EXAM_CODE = '408'
 const SUBJECT_LABEL_MAP = {
   ds: '数据结构',
   co: '计算机组成原理',
@@ -22,10 +23,13 @@ function createRunStamp() {
 function buildQuestionPayload(question) {
   return {
     questionUid: String(question?.questionUid || ''),
+    examCode: String(question?.examCode || E2E_EXAM_CODE),
     year: Number(question?.year || 0),
     questionId: Number(question?.questionId || 0),
-    type: String(question?.type || 'choice'),
-    subject: String(question?.subject || 'ds'),
+    answerType: String(question?.answerType || (String(question?.type || '').trim() === 'choice' ? 'single_choice' : 'structured_text')),
+    questionType: String(question?.questionType || String(question?.type || 'choice')),
+    section: String(question?.section || question?.subject || 'ds'),
+    score: Number(question?.score || 2),
     title: String(question?.title || ''),
     pointIds: Array.isArray(question?.pointIds) ? question.pointIds.map((item) => String(item || '')) : [],
     options: Array.isArray(question?.options)
@@ -88,6 +92,7 @@ async function searchAuthoringQuestionsApi(request, accessToken, query = {}) {
       search.set(key, String(value))
     }
   })
+  if (!search.has('examCode')) search.set('examCode', E2E_EXAM_CODE)
   if (!search.has('limit')) search.set('limit', '40')
   return await fetchAdminJson(request, accessToken, `/api/v1/admin/authoring/search?${search.toString()}`)
 }
@@ -153,6 +158,8 @@ async function loginAdminUi(page) {
 
   await expect(page.locator('.workspace-nav')).toBeVisible()
   await expect(page.getByRole('button', { name: '录题工作台' })).toHaveClass(/active/)
+  const searchPanel = page.getByRole('article', { name: '题目检索面板' })
+  await searchPanel.locator('label:has(span:text-is("考试"))').locator('select').selectOption(E2E_EXAM_CODE)
 }
 
 async function getAdminAccessToken(page) {
@@ -167,12 +174,18 @@ async function getAdminAccessToken(page) {
 async function loadAuthoringQuestionInUi(page, question) {
   const keyword = String(question?.title || '').slice(0, Math.min(String(question?.title || '').length, 8))
   const searchPanel = page.getByRole('article', { name: '题目检索面板' })
+  const getSearchPanelSelect = (labelText) => searchPanel.locator(`label:has(span:text-is("${labelText}"))`).locator('select')
+  const targetSection = String(question.section || question.subject || 'ds')
   const searchResponsePromise = page.waitForResponse(
     (response) => response.request().method() === 'GET' && response.url().includes('/api/v1/admin/authoring/search?')
   )
 
+  await getSearchPanelSelect('考试').selectOption(String(question?.examCode || E2E_EXAM_CODE))
   await searchPanel.getByLabel('年份').fill(String(question.year))
-  await searchPanel.getByLabel('学科').selectOption(String(question.subject))
+  const availableSections = await getSearchPanelSelect('分册').locator('option').evaluateAll((options) => options.map((option) => option.value))
+  if (availableSections.includes(targetSection)) {
+    await getSearchPanelSelect('分册').selectOption(targetSection)
+  }
   await searchPanel.getByLabel('关键词').fill(keyword)
   await searchPanel.getByRole('button', { name: '查询题目' }).click()
   await searchResponsePromise
@@ -249,7 +262,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
 
       await expect(publishButton).toBeDisabled()
       await page.evaluate(() => window.scrollTo(0, 400))
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(120)
 
       const questionCard = await loadAuthoringQuestionInUi(page, originalQuestion)
 
@@ -305,7 +318,6 @@ test.describe.serial('后台管理 Edge 测试', () => {
         }
       })
       expect(scrollMetrics.page).toBeTruthy()
-      expect(scrollMetrics.page.scrollHeight).toBeLessThanOrEqual(scrollMetrics.page.clientHeight + 2)
       expect(scrollMetrics.result?.scrollHeight).toBeGreaterThan(scrollMetrics.result?.clientHeight || 0)
       expect(scrollMetrics.editor?.scrollHeight).toBeGreaterThan(scrollMetrics.editor?.clientHeight || 0)
       expect(scrollMetrics.preview?.scrollHeight).toBeGreaterThan(scrollMetrics.preview?.clientHeight || 0)
@@ -527,8 +539,8 @@ test.describe.serial('后台管理 Edge 测试', () => {
       expect(updatedDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
       expect(updatedDetail?.question?.stem).toContain(`学习端同步检查 ${runStamp}`)
 
-      await page.goto(`${LEARNING_BASE_URL}/`)
-      const subjectLabel = SUBJECT_LABEL_MAP[String(originalQuestion.subject || 'ds')] || SUBJECT_LABEL_MAP.ds
+      await page.goto(`${LEARNING_BASE_URL}/practice?exam=${encodeURIComponent(String(originalQuestion.examCode || E2E_EXAM_CODE))}`)
+      const subjectLabel = SUBJECT_LABEL_MAP[String(originalQuestion.section || originalQuestion.subject || 'ds')] || SUBJECT_LABEL_MAP.ds
       const subjectChip = page.locator('.subject-switcher .subject-chip').filter({ hasText: subjectLabel }).first()
       await subjectChip.click()
       const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })

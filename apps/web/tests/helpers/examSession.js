@@ -107,7 +107,7 @@ try:
     subjective_items = db.scalars(
         select(ExamSessionItem).where(
             ExamSessionItem.session_id == ${safeSessionId},
-            ExamSessionItem.question_type == "subjective",
+            ExamSessionItem.answer_type == "structured_text",
         )
     ).all()
     subjective_question_uids = {item.question_uid for item in subjective_items}

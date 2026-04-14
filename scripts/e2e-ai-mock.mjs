@@ -203,8 +203,9 @@ function buildGradingResult() {
 function inferResponsePayload(payload) {
   const promptText = getPromptText(payload)
   if (hasImagePart(payload)) {
-    if (promptText.includes('E2E_OCR_RETRY_ONCE') && !failOnceMarkers.has('E2E_OCR_RETRY_ONCE')) {
-      failOnceMarkers.add('E2E_OCR_RETRY_ONCE')
+    const failOnceMarker = promptText.match(/E2E_OCR_RETRY_ONCE(?:_[A-Za-z0-9-]+)?/)?.[0] || ''
+    if (failOnceMarker && !failOnceMarkers.has(failOnceMarker)) {
+      failOnceMarkers.add(failOnceMarker)
       return {
         status: 503,
         payload: {
