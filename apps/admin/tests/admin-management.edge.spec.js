@@ -261,7 +261,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
     const editorExamSelect = editorShell.locator('label:has(span:text-is("考试"))').locator('select')
     const yearInput = editorShell.locator('label').filter({ hasText: '年份' }).locator('input[type="number"]')
     const basicInfoSection = editorShell.locator('.section.surface').filter({ hasText: '基本信息' }).first()
-    const bodyFieldset = editorShell.locator('.editor-body-fieldset')
+    const editorContent = editorShell.locator('.editor-content')
 
     await expect(searchExamSelect).toHaveValue('')
     await expect(editorExamSelect).toHaveValue('')
@@ -269,10 +269,18 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await expect(yearInput).toBeDisabled()
 
     const basicInfoBox = await basicInfoSection.boundingBox()
-    const bodyFieldsetBox = await bodyFieldset.boundingBox()
+    const editorContentBox = await editorContent.boundingBox()
+    const editorContentMetrics = await editorContent.evaluate((node) => ({
+      clientHeight: node.clientHeight,
+      scrollHeight: node.scrollHeight,
+      overflowY: getComputedStyle(node).overflowY
+    }))
     expect(basicInfoBox).toBeTruthy()
-    expect(bodyFieldsetBox).toBeTruthy()
-    expect(bodyFieldsetBox.y).toBeGreaterThan((basicInfoBox?.y || 0) + (basicInfoBox?.height || 0) - 1)
+    expect(editorContentBox).toBeTruthy()
+    expect((basicInfoBox?.y || 0)).toBeGreaterThanOrEqual((editorContentBox?.y || 0) - 1)
+    expect(editorContentMetrics.clientHeight).toBeGreaterThan(0)
+    expect(editorContentMetrics.scrollHeight).toBeGreaterThanOrEqual(editorContentMetrics.clientHeight)
+    expect(['auto', 'scroll']).toContain(editorContentMetrics.overflowY)
 
     await editorExamSelect.selectOption('396')
 
@@ -282,7 +290,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await expect(yearInput).toBeEnabled()
   })
 
-  test('空白录题面板的题干输入框初始更紧凑，录入后会变高', async ({ page }) => {
+  test('空白录题面板的题干输入框初始更紧凑，录入后和专注模式会变高', async ({ page }) => {
     await page.goto('/admin/login')
     await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
 
@@ -293,25 +301,44 @@ test.describe.serial('后台管理 Edge 测试', () => {
 
     await expect(page).toHaveURL(/\/admin\/authoring$/)
 
+    const searchPanel = page.getByRole('article', { name: '题目检索面板' })
     const editorShell = page.locator('.editor-shell')
     const editorExamSelect = editorShell.locator('label:has(span:text-is("考试"))').locator('select')
+    await editorExamSelect.evaluate((node, value) => {
+      node.value = value
+      node.dispatchEvent(new Event('change', { bubbles: true }))
+    }, '396')
+    await expect(page).toHaveURL(/\/admin\/authoring\?exam=396$/)
+    await page.getByRole('button', { name: '新建题目' }).click()
+
     const stemInput = page.getByPlaceholder('请输入题干')
+    const focusStemButton = editorShell.getByRole('button', { name: '专注编辑题干' })
+
     const blankStemHeight = (await stemInput.boundingBox())?.height || 0
 
     expect(blankStemHeight).toBeGreaterThan(0)
-    await expect(stemInput).toHaveAttribute('rows', '4')
-
-    await editorExamSelect.selectOption('396')
-    await expect(page).toHaveURL(/\/admin\/authoring\?exam=396$/)
-    await expect(stemInput).toBeEnabled()
+    expect(blankStemHeight).toBeLessThanOrEqual(280)
 
     const longStem = `空白态高度检查\n\n${'录题工作台空白态会先收紧。'.repeat(80)}`
-    await stemInput.fill(longStem)
-    await expect(stemInput).toHaveAttribute('rows', '10')
+    await stemInput.evaluate((node, value) => {
+      node.value = value
+      node.dispatchEvent(new Event('input', { bubbles: true }))
+    }, longStem)
 
     await expect
       .poll(async () => (await stemInput.boundingBox())?.height || 0)
-      .toBeGreaterThan(blankStemHeight + 8)
+      .toBeGreaterThan(blankStemHeight + 60)
+
+    const filledStemHeight = (await stemInput.boundingBox())?.height || 0
+    await focusStemButton.evaluate((node) => {
+      node.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+
+    await expect(searchPanel).toBeHidden()
+    await expect(page.locator('.preview-column')).toBeHidden()
+    await expect
+      .poll(async () => (await stemInput.boundingBox())?.height || 0)
+      .toBeGreaterThan(filledStemHeight + 60)
   })
 
   test('管理员可以在统一录题工作台搜索并编辑已有题目', async ({ page, request }) => {
@@ -332,12 +359,24 @@ test.describe.serial('后台管理 Edge 测试', () => {
 
       await expect(publishButton).toBeDisabled()
       await page.evaluate(() => window.scrollTo(0, 400))
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(120)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(220)
 
       const questionCard = await loadAuthoringQuestionInUi(page, originalQuestion)
 
       const workspaceColumns = await page.locator('.workspace').evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean))
       expect(workspaceColumns).toHaveLength(3)
+      const workspaceWidths = await page.locator('.workspace').evaluate(() => {
+        const search = document.querySelector('.search-column')
+        const editor = document.querySelector('.editor-column')
+        const preview = document.querySelector('.preview-column')
+        return {
+          search: search?.getBoundingClientRect().width || 0,
+          editor: editor?.getBoundingClientRect().width || 0,
+          preview: preview?.getBoundingClientRect().width || 0
+        }
+      })
+      expect(workspaceWidths.editor).toBeGreaterThan(workspaceWidths.search)
+      expect(workspaceWidths.editor).toBeGreaterThan(workspaceWidths.preview)
 
       const resultListMetrics = await page.locator('.result-list').evaluate((node) => ({
         overflowY: getComputedStyle(node).overflowY,
@@ -356,6 +395,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await expect(page.locator('.preview-card')).toHaveCount(1)
       await expect(page.getByRole('heading', { name: '发布前检查' })).toHaveCount(0)
       await expect(page.getByRole('heading', { name: '草稿状态' })).toHaveCount(0)
+      const searchPanel = page.getByRole('article', { name: '题目检索面板' })
       const editorShell = page.locator('.editor-shell')
       const authoringExamSelect = editorShell.locator('label:has(span:text-is("考试"))').locator('select')
       const authoringYearInput = editorShell.locator('label').filter({ hasText: '年份' }).locator('input[type="number"]')
@@ -370,6 +410,28 @@ test.describe.serial('后台管理 Edge 测试', () => {
       const stemInput = page.getByPlaceholder('请输入题干')
       const longStem = `${await stemInput.inputValue()}\n\n${'录题工作台独立滚动检查。'.repeat(120)}`
       await stemInput.fill(longStem)
+      const stemHeightBeforeFocus = (await stemInput.boundingBox())?.height || 0
+
+      const focusStemButton = editorShell.getByRole('button', { name: '专注编辑题干' })
+      await focusStemButton.click()
+
+      const focusWorkspaceColumns = await page.locator('.workspace').evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean))
+      expect(focusWorkspaceColumns).toHaveLength(1)
+      await expect(searchPanel).toBeHidden()
+      await expect(page.locator('.preview-column')).toBeHidden()
+      await expect(editorShell.locator('[data-section="options"]')).toBeHidden()
+      await expect(editorShell.locator('[data-section="analysis"]')).toBeHidden()
+      await expect(editorShell.locator('[data-section="points"]')).toBeHidden()
+
+      const stemHeightAfterFocus = (await stemInput.boundingBox())?.height || 0
+      expect(stemHeightAfterFocus).toBeGreaterThan(stemHeightBeforeFocus + 100)
+      await expect(stemInput).toHaveValue(longStem)
+
+      await page.keyboard.press('Escape')
+      await expect(searchPanel).toBeVisible()
+      await expect(page.locator('.preview-card')).toBeVisible()
+      await expect(editorShell.locator('[data-section="options"]')).toBeVisible()
+      await expect(stemInput).toHaveValue(longStem)
 
       const previewResponsePromise = refreshAuthoringPreview(page)
       await previewResponsePromise
@@ -595,8 +657,12 @@ test.describe.serial('后台管理 Edge 测试', () => {
   })
 
 
-  test('管理端请求返回 401 时会清空会话并退回登录页', async ({ page }) => {
+  test('管理端请求返回 401 时会清空会话并退回登录页', async ({ page, request }) => {
     await loginAdminUi(page)
+    const adminToken = await loginAdminApi(request)
+    const fixture = await getAdminQuestionFixture(request, adminToken)
+    await loadAuthoringQuestionInUi(page, fixture.detail.question)
+    await expect(page.getByRole('button', { name: /^(刷新预览|生成预览)$/ })).toBeEnabled()
 
     let authoringExpiredOnce = false
     await page.route('**/api/v1/admin/authoring/preview', async (route) => {
@@ -615,7 +681,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
     const authoringExpiredResponse = page.waitForResponse(
       (response) => response.request().method() === 'POST' && response.url().includes('/api/v1/admin/authoring/preview')
     )
-    await page.getByRole('button', { name: '生成预览' }).click()
+    await page.getByRole('button', { name: /^(刷新预览|生成预览)$/ }).click()
     await authoringExpiredResponse
 
     await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()

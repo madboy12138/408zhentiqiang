@@ -107,14 +107,14 @@ onMounted(() => {
 }
 
 .workspace-topbar {
-  width: min(1720px, 100%);
+  width: min(1920px, 100%);
   margin: 0 auto 16px;
   display: grid;
   gap: 14px;
 }
 
 .workspace-content {
-  width: min(1720px, 100%);
+  width: min(1920px, 100%);
   min-height: 0;
   margin: 0 auto;
 }

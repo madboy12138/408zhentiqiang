@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthoringEditorPanel from './components/authoring/AuthoringEditorPanel.vue'
 import AuthoringPreviewPanel from './components/authoring/AuthoringPreviewPanel.vue'
@@ -9,6 +9,7 @@ import { useAdminAuthoringStore } from '../stores/admin/useAdminAuthoringStore'
 const route = useRoute()
 const router = useRouter()
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
+const focusSection = ref('')
 const {
   MAX_CHOICE_OPTIONS,
   examOptions,
@@ -129,8 +130,8 @@ onMounted(async () => {
       </article>
     </section>
 
-    <main class="workspace">
-      <aside class="column search-column">
+    <main class="workspace" :class="{ 'focus-mode': Boolean(focusSection) }">
+      <aside v-show="!focusSection" class="column search-column">
         <article class="panel utility-card search-panel" aria-label="题目检索面板">
           <div class="utility-head">
             <div>
@@ -215,6 +216,7 @@ onMounted(async () => {
       <section class="column editor-column">
         <AuthoringEditorPanel v-model:sub-question-text="subQuestionText" v-model:grading-rubric="form.gradingRubric"
           v-model:grading-rubric-draft="form.gradingRubricDraft" v-model:point-search-query="pointSearchQuery"
+          v-model:focus-section="focusSection"
           :form="form" :options="options" :point-suggestions="pointSuggestions"
           :exam-options="examOptions"
           :selected-point-entries="selectedPointEntries" :filtered-point-suggestions="filteredPointSuggestions"
@@ -240,7 +242,7 @@ onMounted(async () => {
           :publish-disabled-reason="publishDisabledReason" />
       </section>
 
-      <aside class="column preview-column">
+      <aside v-show="!focusSection" class="column preview-column">
         <AuthoringPreviewPanel :preview-question="previewQuestion" :markdown-output="markdownOutput"
           :preview-dirty="previewDirty" :copy-success="copySuccess" :readiness-summary="readinessSummary"
           :copy-markdown="copyMarkdown" :run-preview-action="runPreviewAction"
@@ -339,10 +341,14 @@ label span {
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(280px, .95fr) minmax(0, 1.9fr) minmax(400px, 1.2fr);
+  grid-template-columns: minmax(260px, .78fr) minmax(0, 2.45fr) minmax(340px, 1fr);
   gap: 20px;
   align-items: stretch;
   overflow: hidden
+}
+
+.workspace.focus-mode {
+  grid-template-columns: minmax(0, 1fr)
 }
 
 .column,
@@ -594,7 +600,7 @@ select:focus {
 
 @media (max-width:1440px) {
   .workspace {
-    grid-template-columns: minmax(260px, .92fr) minmax(0, 1.7fr) minmax(360px, 1.08fr)
+    grid-template-columns: minmax(240px, .74fr) minmax(0, 2.15fr) minmax(320px, .94fr)
   }
 }
 
