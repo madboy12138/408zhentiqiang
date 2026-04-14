@@ -36,6 +36,11 @@ const {
   goBackToMockExam,
   loadResult
 } = useExamResultPage(sessionIdRef)
+
+const subjectGridColumnCount = computed(() => {
+  const count = Array.isArray(subjectCards.value) ? subjectCards.value.length : 0
+  return String(Math.max(count, 1))
+})
 </script>
 
 <template>
@@ -193,12 +198,11 @@ const {
       <section class="result-panel">
         <div class="section-head">
           <div class="section-title-group">
-            <h3>四科表现</h3>
             <span class="section-badge">全卷综合统计</span>
           </div>
           <span>按本次试卷的题目分布查看整体答题情况</span>
         </div>
-        <div class="subject-grid">
+        <div class="subject-grid" :style="{ '--subject-columns': subjectGridColumnCount }">
           <article v-for="subject in subjectCards" :key="subject.subject" class="subject-card">
             <div class="subject-card-top">
               <strong>{{ subject.label || subject.subject }}</strong>
@@ -1136,7 +1140,7 @@ const {
 
 .subject-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--subject-columns, 4), minmax(0, 1fr));
   gap: 0;
   overflow: hidden;
   border: 1px solid rgba(226, 232, 240, 0.7);
