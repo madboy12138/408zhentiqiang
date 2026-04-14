@@ -31,15 +31,19 @@ test.describe.serial('登录续期 Edge 测试', () => {
         return response.url().includes('/api/v1/auth/refresh') && response.request().method() === 'POST'
       })
 
-      await page.locator('.user-pill').click()
+      await page.goto(buildExamPath('/mock-exam'))
 
       const refreshResponse = await refreshResponsePromise
       expect(refreshResponse.ok()).toBeTruthy()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
 
+      await page.locator('.user-pill').click()
       const avatarDialog = page.getByRole('dialog', { name: '个人资料' })
       await expect(avatarDialog).toBeVisible()
-      await expect(avatarDialog.getByText('模考概览')).toBeVisible()
-      await expect(avatarDialog.getByText('还没有完整模考')).toBeVisible()
+      await expect(avatarDialog.getByText('用户名')).toBeVisible()
+      await expect(avatarDialog.getByText('当前备考科目：')).toBeVisible()
+      await expect(avatarDialog.getByRole('button', { name: '保存资料' })).toBeVisible()
+      await expect(avatarDialog.getByText('模考概览')).toHaveCount(0)
 
       const refreshedAccessToken = await getAccessToken(page)
       expect(refreshedAccessToken).not.toBe('')

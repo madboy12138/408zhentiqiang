@@ -64,7 +64,7 @@ function resolveWorkspaceTarget(mode, route, lastMockExamTarget = null) {
 const isSameWorkspaceTarget = isSameRouteTarget
 
 // 应用壳层的组合式状态入口：
-// 统一编排顶栏工作区切换、登录后回跳、登出回退，以及头像弹窗依赖的统计刷新。
+// 统一编排顶栏工作区切换、登录后回跳，以及登出后的壳层状态回收。
 export function useAppChromeState() {
   const route = useRoute()
   const router = useRouter()
@@ -108,24 +108,10 @@ export function useAppChromeState() {
   watch(
     () => auth.isLoggedIn.value,
     async (loggedIn) => {
-    if (!loggedIn) {
+      if (!loggedIn) {
         // 登出后清掉统计缓存；受保护页面会原地展示登录门禁。
         examStatsStore.reset()
         return
-      }
-    }
-  )
-
-  watch(
-    () => auth.avatarDialogOpen.value,
-    async (isOpen) => {
-      if (!isOpen || !auth.isLoggedIn.value) return
-
-      try {
-        // 头像/资料弹窗里会展示整卷统计摘要，因此打开时主动刷新一次统计快照。
-        await examStatsStore.load({ examCode: normalizeExamCode(route.query?.exam) })
-      } catch {
-        // Keep the latest cached stats snapshot when refresh fails.
       }
     }
   )
@@ -135,8 +121,6 @@ export function useAppChromeState() {
     currentExamTitle,
     currentExamBrandTitle,
     workspaceMode,
-    examStats: examStatsStore.statsPayload,
-    examStatsLoading: examStatsStore.loading,
     requiresLoginGate,
     handleWorkspaceModeChange,
     logout: handleLogout

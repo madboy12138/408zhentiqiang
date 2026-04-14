@@ -1,5 +1,4 @@
 <script setup>
-import { watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AvatarDialog from './AvatarDialog.vue'
 import ForgotPasswordDialog from './ForgotPasswordDialog.vue'
@@ -7,9 +6,7 @@ import LoginDialog from './LoginDialog.vue'
 import { useAuth } from '../composables/useAuth'
 import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
 import { buildExamSelectionLocation } from '../router/examRouteContext'
-import { normalizeExamCode } from '../router/examRouteContext'
 import { resolveExamSwitchSelectionTarget } from '../router/examSwitchRouteContext'
-import { useExamStatsStore } from '../stores/useExamStatsStore'
 
 const route = useRoute()
 const router = useRouter()
@@ -38,7 +35,6 @@ const {
   accountDeleting,
   accountDeleteError,
   closeAvatarDialog,
-  isLoggedIn,
   submitAuth,
   sendResetCode,
   submitResetPassword,
@@ -46,7 +42,6 @@ const {
   uploadAvatarFile,
   deleteAccount
 } = useAuth()
-const examStatsStore = useExamStatsStore()
 const { currentExamTitle } = useCurrentExamIdentity(route)
 
 async function handleLoginSubmit(payload) {
@@ -77,28 +72,6 @@ async function handleExamChangeEntry() {
   closeAvatarDialog()
   await router.replace(buildExamSelectionLocation(resolveExamSwitchSelectionTarget(route)))
 }
-
-watch(
-  () => avatarDialogOpen.value,
-  async (isOpen) => {
-    if (!isOpen || !isLoggedIn.value) return
-
-    try {
-      await examStatsStore.load({ examCode: normalizeExamCode(route.query?.exam) })
-    } catch {
-      // Keep the latest cached stats snapshot when refresh fails.
-    }
-  }
-)
-
-watch(
-  () => isLoggedIn.value,
-  (loggedIn) => {
-    if (!loggedIn) {
-      examStatsStore.reset()
-    }
-  }
-)
 </script>
 
 <template>
@@ -131,8 +104,6 @@ watch(
     :user-account="userAccount"
     :current-avatar-value="userAvatarValue"
     :current-exam-title="currentExamTitle"
-    :exam-stats="examStatsStore.statsPayload"
-    :exam-stats-loading="examStatsStore.loading"
     :loading="avatarSaving"
     :upload-loading="avatarUploading"
     :error-text="avatarError"
