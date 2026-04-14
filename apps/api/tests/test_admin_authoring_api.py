@@ -459,6 +459,12 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(published["question"]["section"], "writing")
         self.assertEqual(published["question"]["gradingRubric"]["status"], "published")
         self.assertEqual(published["question"]["gradingRubricDraft"]["status"], "draft")
+        self.assertEqual(published["question"]["gradingRubric"]["templateKey"], "essay_rubric")
+        self.assertEqual(
+            [item["label"] for item in published["question"]["gradingRubric"]["subQuestions"]],
+            ["审题立意", "结构组织", "论证内容", "语言表达"],
+        )
+        self.assertEqual(len(published["question"]["gradingRubric"]["extension"]["dimensions"]), 4)
 
 
 if __name__ == "__main__":

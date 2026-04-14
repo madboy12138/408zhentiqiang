@@ -104,6 +104,39 @@ class SourceContractTestCase(unittest.TestCase):
         self.assertEqual(rubric["updatedBy"], "")
         self.assertEqual(rubric["subQuestions"], [])
 
+    def test_essay_grading_rubric_normalizes_to_fixed_dimensions(self) -> None:
+        rubric = question_authoring.parse_grading_rubric(
+            {
+                "totalScore": 20,
+                "subQuestions": [
+                    {
+                        "label": "(1)",
+                        "questionType": "reasoning",
+                        "maxScore": 8,
+                        "prompt": "观点明确并切题",
+                        "scoringPoints": [{"title": "中心观点", "maxScore": 8, "description": "观点明确"}],
+                    },
+                    {
+                        "label": "(2)",
+                        "questionType": "result",
+                        "maxScore": 12,
+                        "prompt": "结构完整",
+                        "resultAnswer": "不应保留",
+                    },
+                ],
+            },
+            template_key="essay_rubric",
+            question_type="essay",
+        )
+
+        self.assertEqual(rubric["templateKey"], "essay_rubric")
+        self.assertEqual(rubric["totalScore"], 20)
+        self.assertEqual([item["label"] for item in rubric["subQuestions"]], ["审题立意", "结构组织", "论证内容", "语言表达"])
+        self.assertTrue(all(item["questionType"] == "reasoning" for item in rubric["subQuestions"]))
+        self.assertEqual(rubric["subQuestions"][0]["sourceQuestionIndexes"], [1])
+        self.assertEqual(rubric["extension"]["dimensions"][0]["key"], "task_response")
+        self.assertEqual(rubric["extension"]["dimensions"][3]["label"], "语言表达")
+
     def test_question_payload_ignores_legacy_question_uid_key(self) -> None:
         row = question_authoring.validate_and_transform_payload(
             {

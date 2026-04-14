@@ -22,6 +22,13 @@ from app.services.scoring_metadata_service import (
 STRICTNESS_SET = {"strict", "normal", "loose"}
 RUBRIC_STATUS_SET = {"draft", "published"}
 PARTIAL_POLICY_SET = {"allow_partial", "all_or_nothing", "half_if_partial"}
+ESSAY_RUBRIC_TEMPLATE_KEY = "essay_rubric"
+ESSAY_DIMENSIONS = (
+    {"key": "task_response", "label": "审题立意", "maxScore": 5},
+    {"key": "organization", "label": "结构组织", "maxScore": 5},
+    {"key": "argumentation", "label": "论证内容", "maxScore": 6},
+    {"key": "language", "label": "语言表达", "maxScore": 4},
+)
 SECTION_ALIAS = {
     "题干": "stem",
     "stem": "stem",
@@ -277,6 +284,129 @@ def parse_rubric_extension(raw_value) -> dict:
     return dict(raw_value) if isinstance(raw_value, dict) else {}
 
 
+def create_empty_rubric_scoring_point() -> dict:
+    return {
+        "title": "",
+        "maxScore": 1,
+        "description": "",
+        "acceptableAliases": [],
+        "deductionNotes": "",
+        "strictness": "normal",
+        "requires": [],
+        "blocking": False,
+        "partialPolicy": "allow_partial",
+    }
+
+
+def _normalize_essay_dimensions(raw_extension: dict, sub_questions: list[dict]) -> list[dict]:
+    raw_dimensions = raw_extension.get("dimensions") if isinstance(raw_extension.get("dimensions"), list) else []
+    raw_dimension_map = {
+        str(item.get("key") or "").strip(): item
+        for item in raw_dimensions
+        if isinstance(item, dict) and str(item.get("key") or "").strip()
+    }
+    normalized: list[dict] = []
+    for index, dimension in enumerate(ESSAY_DIMENSIONS):
+        raw_dimension = raw_dimension_map.get(dimension["key"], {})
+        normalized.append(
+            {
+                "key": dimension["key"],
+                "label": dimension["label"],
+                "maxScore": parse_score_value(
+                    raw_dimension.get("maxScore"),
+                    default=parse_score_value(
+                        sub_questions[index].get("maxScore") if index < len(sub_questions) else dimension["maxScore"],
+                        default=dimension["maxScore"],
+                    ),
+                ),
+            }
+        )
+    return normalized
+
+
+def normalize_essay_rubric_extension(raw_value, sub_questions: list[dict]) -> dict:
+    source = parse_rubric_extension(raw_value)
+    outline = source.get("outline") if isinstance(source.get("outline"), dict) else {}
+    return {
+        "dimensions": _normalize_essay_dimensions(source, sub_questions),
+        "styleNotes": parse_alias_list(source.get("styleNotes") or []),
+        "outline": {
+            "expectedSections": parse_alias_list(outline.get("expectedSections") or []),
+        },
+    }
+
+
+def normalize_essay_rubric_sub_questions(raw_items) -> list[dict]:
+    source_items = raw_items if isinstance(raw_items, list) else []
+    normalized_source: list[dict] = []
+    for index, item in enumerate(source_items, start=1):
+        if not isinstance(item, dict):
+            continue
+        raw_points = item.get("scoringPoints") if isinstance(item.get("scoringPoints"), list) else []
+        scoring_points: list[dict] = []
+        for point in raw_points:
+            if not isinstance(point, dict):
+                continue
+            strictness = str(point.get("strictness") or "normal").strip().lower()
+            scoring_points.append(
+                {
+                    "title": str(point.get("title") or "").strip(),
+                    "maxScore": parse_score_value(point.get("maxScore"), default=0),
+                    "description": str(point.get("description") or "").strip(),
+                    "acceptableAliases": parse_alias_list(point.get("acceptableAliases") or []),
+                    "deductionNotes": str(point.get("deductionNotes") or "").strip(),
+                    "strictness": strictness if strictness in STRICTNESS_SET else "normal",
+                    **normalize_dependency_fields(point),
+                }
+            )
+        normalized_source.append(
+            {
+                "label": str(item.get("label") or f"({index})").strip() or f"({index})",
+                "prompt": str(item.get("prompt") or item.get("stem") or "").strip(),
+                "maxScore": parse_score_value(item.get("maxScore"), default=0),
+                "requires": parse_requires_list(item.get("requires") or []),
+                "blocking": parse_boolean_flag(item.get("blocking"), default=False),
+                "scoringPoints": scoring_points,
+            }
+        )
+
+    sub_questions: list[dict] = []
+    has_existing_items = bool(normalized_source)
+    for index, dimension in enumerate(ESSAY_DIMENSIONS):
+        source_item = next(
+            (
+                item
+                for item in normalized_source
+                if str(item.get("label") or "").strip() == dimension["label"]
+            ),
+            normalized_source[index] if index < len(normalized_source) else {},
+        )
+        scoring_points = source_item.get("scoringPoints") if isinstance(source_item.get("scoringPoints"), list) else []
+        fallback_score = (
+            parse_score_value(source_item.get("maxScore"), default=dimension["maxScore"])
+            if source_item
+            else 0 if has_existing_items else dimension["maxScore"]
+        )
+        sub_questions.append(
+            {
+                "label": dimension["label"],
+                "prompt": str(source_item.get("prompt") or "").strip(),
+                "questionType": "reasoning",
+                "maxScore": fallback_score,
+                "sourceQuestionLabels": ["(1)"],
+                "sourceQuestionIndexes": [1],
+                "requires": parse_requires_list(source_item.get("requires") or []),
+                "blocking": parse_boolean_flag(source_item.get("blocking"), default=False),
+                "partialPolicy": "allow_partial",
+                "resultAnswer": "",
+                "resultAliases": [],
+                "resultGradingNotes": "",
+                "scoringPoints": scoring_points or [create_empty_rubric_scoring_point()],
+            }
+        )
+    return sub_questions
+
+
 def normalize_dependency_fields(raw_value) -> dict:
     source = raw_value if isinstance(raw_value, dict) else {}
     return {
@@ -292,11 +422,34 @@ def parse_grading_rubric(
     default_status: str = "draft",
     template_key: str = "",
     template_version: str = "",
+    question_type: str = "",
 ) -> dict:
     if raw_value in (None, "", {}, []):
         return {}
     if not isinstance(raw_value, dict):
         raise ValueError("gradingRubric 必须是对象")
+
+    effective_template_key = str(raw_value.get("templateKey") or template_key or "").strip()
+    is_essay_rubric = effective_template_key == ESSAY_RUBRIC_TEMPLATE_KEY or str(question_type or "").strip() == "essay"
+
+    if is_essay_rubric:
+        raw_sub_questions = raw_value.get("subQuestions") or []
+        if raw_sub_questions and not isinstance(raw_sub_questions, list):
+            raise ValueError("gradingRubric.subQuestions 必须是数组")
+        sub_questions = normalize_essay_rubric_sub_questions(raw_value.get("subQuestions") or [])
+        total_score = sum(parse_score_value(item.get("maxScore"), default=0) for item in sub_questions)
+        normalized_status = str(raw_value.get("status") or default_status).strip().lower()
+        return {
+            "templateKey": ESSAY_RUBRIC_TEMPLATE_KEY,
+            "templateVersion": str(raw_value.get("templateVersion") or template_version or "v1").strip() or "v1",
+            "version": str(raw_value.get("version") or "v2").strip() or "v2",
+            "status": normalized_status if normalized_status in RUBRIC_STATUS_SET else default_status,
+            "updatedBy": str(raw_value.get("updatedBy") or "").strip(),
+            "updatedAt": str(raw_value.get("updatedAt") or "").strip(),
+            "totalScore": total_score,
+            "subQuestions": sub_questions,
+            "extension": normalize_essay_rubric_extension(raw_value.get("extension"), sub_questions),
+        }
 
     raw_sub_questions = raw_value.get("subQuestions") or []
     if raw_sub_questions and not isinstance(raw_sub_questions, list):
@@ -359,7 +512,7 @@ def parse_grading_rubric(
     normalized_status = str(raw_value.get("status") or default_status).strip().lower()
 
     return {
-        "templateKey": str(raw_value.get("templateKey") or template_key or "").strip(),
+        "templateKey": effective_template_key,
         "templateVersion": str(raw_value.get("templateVersion") or template_version or "v1").strip() or "v1",
         "version": str(raw_value.get("version") or "v1").strip() or "v1",
         "status": normalized_status if normalized_status in RUBRIC_STATUS_SET else default_status,
@@ -490,12 +643,14 @@ def build_question_row_from_source(
             default_status="published",
             template_key=str(question_semantics.get("rubricTemplateKey") or "").strip(),
             template_version=str(question_semantics.get("rubricVersion") or "").strip(),
+            question_type=question_type,
         )
         grading_rubric_draft = parse_grading_rubric(
             data.get("gradingRubricDraft") or {},
             default_status="draft",
             template_key=str(question_semantics.get("rubricTemplateKey") or "").strip(),
             template_version=str(question_semantics.get("rubricVersion") or "").strip(),
+            question_type=question_type,
         )
 
     score = _resolve_score(

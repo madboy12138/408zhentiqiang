@@ -342,6 +342,7 @@ def build_empty_subjective_grading_result(*, question: Question, reason: str) ->
         default_status="published",
         template_key=str(question.rubric_template_key or "").strip(),
         template_version=str(question.rubric_template_version or "").strip(),
+        question_type=str(question.question_type or "").strip(),
     )
     rubric_items = grading_rubric.get("subQuestions") if isinstance(grading_rubric.get("subQuestions"), list) else []
     return {
@@ -565,6 +566,7 @@ def _grade_single_subjective_answer(
         default_status="published",
         template_key=str(question.rubric_template_key or "").strip(),
         template_version=str(question.rubric_template_version or "").strip(),
+        question_type=str(question.question_type or "").strip(),
     )
     rubric_items = grading_rubric.get("subQuestions") if isinstance(grading_rubric.get("subQuestions"), list) else []
     if not rubric_items:

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import {
+  ESSAY_RUBRIC_TEMPLATE_KEY,
   RUBRIC_PARTIAL_POLICIES,
   RUBRIC_STRICTNESS,
   collectGradingRubricWarnings,
@@ -8,6 +9,7 @@ import {
   createEmptyGradingRubricDraft,
   createEmptyRubricScoringPoint,
   createEmptyRubricSubQuestion,
+  hasRubricContent,
   joinRubricAliases,
   normalizeGradingRubric,
   normalizeGradingRubricDraft,
@@ -39,6 +41,10 @@ const props = defineProps({
   publishDraft: {
     type: Function,
     required: true
+  },
+  questionType: {
+    type: String,
+    default: ''
   }
 })
 
@@ -53,11 +59,11 @@ const draftRubric = defineModel('gradingRubricDraft', {
 })
 
 function ensurePublishedRubric() {
-  publishedRubric.value = normalizeGradingRubric(publishedRubric.value)
+  publishedRubric.value = normalizeGradingRubric(publishedRubric.value, 'published', { questionType: props.questionType })
 }
 
 function ensureDraftRubric() {
-  draftRubric.value = normalizeGradingRubricDraft(draftRubric.value)
+  draftRubric.value = normalizeGradingRubricDraft(draftRubric.value, { questionType: props.questionType })
 }
 
 function setAliasList(target, field, nextValue) {
@@ -75,16 +81,28 @@ function syncDraftTotalScore() {
   ensureDraftRubric()
   const sumScore = draftRubric.value.subQuestions.reduce((total, item) => total + Number(item.maxScore || 0), 0)
   draftRubric.value.totalScore = Number(sumScore.toFixed(2))
+  if (isEssayMode.value) {
+    const dimensions = Array.isArray(draftRubric.value?.extension?.dimensions) ? draftRubric.value.extension.dimensions : []
+    draftRubric.value.extension = {
+      ...(draftRubric.value.extension || {}),
+      dimensions: dimensions.map((dimension, index) => ({
+        ...dimension,
+        maxScore: Number(draftRubric.value.subQuestions[index]?.maxScore || 0)
+      }))
+    }
+  }
 }
 
 function addRubricSubQuestion(questionType = 'reasoning') {
   ensureDraftRubric()
   draftRubric.value.subQuestions.push(createEmptyRubricSubQuestion(draftRubric.value.subQuestions.length + 1, questionType))
+  syncDraftTotalScore()
 }
 
 function removeRubricSubQuestion(index) {
   ensureDraftRubric()
   draftRubric.value.subQuestions.splice(index, 1)
+  syncDraftTotalScore()
 }
 
 function addScoringPoint(item) {
@@ -103,18 +121,56 @@ function formatDebug(debugData) {
 }
 
 function summarize(rawValue, fallback = 'published') {
-  return summarizeRubricVersion(fallback === 'draft' ? normalizeGradingRubricDraft(rawValue) : normalizeGradingRubric(rawValue))
+  return summarizeRubricVersion(
+    fallback === 'draft'
+      ? normalizeGradingRubricDraft(rawValue, { questionType: props.questionType })
+      : normalizeGradingRubric(rawValue, 'published', { questionType: props.questionType }),
+    { questionType: props.questionType }
+  )
 }
 
 function formatStatus(summary) {
-  if (summary.status === 'published' && summary.subQuestionCount > 0) return '已发布'
-  if (summary.status === 'draft' && summary.subQuestionCount > 0) return '待审核'
+  if (summary.status === 'published' && summary.hasContent) return '已发布'
+  if (summary.status === 'draft' && summary.hasContent) return '待审核'
   return '未生成'
+}
+
+function joinLineValues(values) {
+  return Array.isArray(values) ? values.join('\n') : ''
+}
+
+function setEssayTextList(target, key, nextValue) {
+  const extension = target?.extension && typeof target.extension === 'object' ? target.extension : {}
+  target.extension = {
+    ...extension,
+    [key]: splitRubricAliases(nextValue)
+  }
+}
+
+function setEssayExpectedSections(target, nextValue) {
+  const extension = target?.extension && typeof target.extension === 'object' ? target.extension : {}
+  const outline = extension?.outline && typeof extension.outline === 'object' ? extension.outline : {}
+  target.extension = {
+    ...extension,
+    outline: {
+      ...outline,
+      expectedSections: splitRubricAliases(nextValue)
+    }
+  }
 }
 
 const publishedSummary = computed(() => summarize(publishedRubric.value, 'published'))
 const draftSummary = computed(() => summarize(draftRubric.value, 'draft'))
-const draftCompletenessWarnings = computed(() => collectGradingRubricWarnings(draftRubric.value))
+const draftCompletenessWarnings = computed(() => collectGradingRubricWarnings(draftRubric.value, { questionType: props.questionType }))
+const isEssayMode = computed(() => (
+  props.questionType === 'essay' ||
+  String(draftRubric.value?.templateKey || '').trim() === ESSAY_RUBRIC_TEMPLATE_KEY ||
+  String(publishedRubric.value?.templateKey || '').trim() === ESSAY_RUBRIC_TEMPLATE_KEY
+))
+const hasPublishedContent = computed(() => hasRubricContent(publishedRubric.value, { questionType: props.questionType }))
+const hasDraftContent = computed(() => hasRubricContent(draftRubric.value, { questionType: props.questionType }))
+const normalizedDraftRubric = computed(() => normalizeGradingRubricDraft(draftRubric.value, { questionType: props.questionType }))
+const normalizedPublishedRubric = computed(() => normalizeGradingRubric(publishedRubric.value, 'published', { questionType: props.questionType }))
 
 ensurePublishedRubric()
 ensureDraftRubric()
@@ -129,7 +185,9 @@ ensureDraftRubric()
       </div>
       <div class="summary-badges">
         <span class="summary-badge published">{{ formatStatus(publishedSummary) }}</span>
-        <span class="summary-badge draft">{{ draftSummary.subQuestionCount }} 个草稿评分小项</span>
+        <span class="summary-badge draft">
+          {{ isEssayMode ? `${draftSummary.subQuestionCount} 个草稿评分维度` : `${draftSummary.subQuestionCount} 个草稿评分小项` }}
+        </span>
       </div>
     </summary>
 
@@ -139,7 +197,7 @@ ensureDraftRubric()
           <span>正式评分依据</span>
           <strong>{{ formatStatus(publishedSummary) }}</strong>
           <small>
-            {{ publishedSummary.subQuestionCount }} 个评分小项 / {{ publishedSummary.totalScore || 0 }} 分
+            {{ publishedSummary.subQuestionCount }} 个{{ isEssayMode ? '评分维度' : '评分小项' }} / {{ publishedSummary.totalScore || 0 }} 分
           </small>
           <small v-if="publishedSummary.updatedAt || publishedSummary.updatedBy">
             {{ publishedSummary.updatedBy || '未知来源' }} · {{ publishedSummary.updatedAt || '未记录时间' }}
@@ -149,7 +207,7 @@ ensureDraftRubric()
           <span>评分依据草稿</span>
           <strong>{{ formatStatus(draftSummary) }}</strong>
           <small>
-            {{ draftSummary.subQuestionCount }} 个评分小项 / {{ draftSummary.totalScore || 0 }} 分
+            {{ draftSummary.subQuestionCount }} 个{{ isEssayMode ? '评分维度' : '评分小项' }} / {{ draftSummary.totalScore || 0 }} 分
           </small>
           <small v-if="draftSummary.updatedAt || draftSummary.updatedBy">
             {{ draftSummary.updatedBy || 'ai' }} · {{ draftSummary.updatedAt || '待确认时间' }}
@@ -195,16 +253,20 @@ ensureDraftRubric()
         </ul>
       </div>
 
-      <details v-if="publishedRubric.subQuestions?.length" class="published-preview">
+      <details v-if="hasPublishedContent" class="published-preview">
         <summary>查看当前正式评分依据摘要</summary>
         <ul class="sub-list">
-          <li v-for="item in publishedRubric.subQuestions" :key="`${item.label}-${item.prompt}`">
-            {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+          <li v-for="item in normalizedPublishedRubric.subQuestions" :key="`${item.label}-${item.prompt}`">
+            {{ item.label }} · {{ item.maxScore }} 分 · {{ item.prompt || '待补充该维度的评分说明' }}
           </li>
         </ul>
+        <p v-if="isEssayMode" class="muted small">
+          styleNotes {{ normalizedPublishedRubric.extension?.styleNotes?.length || 0 }} 条 ·
+          outline {{ normalizedPublishedRubric.extension?.outline?.expectedSections?.length || 0 }} 项
+        </p>
       </details>
 
-      <div v-if="!draftRubric.subQuestions?.length" class="empty-box">
+      <div v-if="!hasDraftContent" class="empty-box">
         当前还没有评分依据草稿。可以先点上方按钮，让 AI 先自动起草，再人工审核。
       </div>
 
@@ -223,27 +285,50 @@ ensureDraftRubric()
         </label>
       </div>
 
+      <template v-if="isEssayMode">
+        <div class="essay-meta-grid">
+          <label class="full">
+            <span>写作评分提示</span>
+            <textarea
+              :value="joinLineValues(normalizedDraftRubric.extension?.styleNotes)"
+              rows="3"
+              placeholder="每行一条，例如：优先判断是否跑题"
+              @input="setEssayTextList(draftRubric, 'styleNotes', $event.target.value)"
+            ></textarea>
+          </label>
+          <label class="full">
+            <span>预期结构</span>
+            <textarea
+              :value="joinLineValues(normalizedDraftRubric.extension?.outline?.expectedSections)"
+              rows="3"
+              placeholder="每行一条，例如：开头&#10;主体&#10;结尾"
+              @input="setEssayExpectedSections(draftRubric, $event.target.value)"
+            ></textarea>
+          </label>
+        </div>
+      </template>
+
       <div class="rubric-list">
         <article v-for="(item, index) in draftRubric.subQuestions" :key="`${item.label}-${index}`" class="rubric-card">
           <div class="rubric-card-head">
             <div class="rubric-card-grid">
               <label>
-                <span>标号</span>
-                <input v-model="item.label" type="text" />
+                <span>{{ isEssayMode ? '评分维度' : '标号' }}</span>
+                <input v-model="item.label" type="text" :readonly="isEssayMode" />
               </label>
               <label>
+                <span>分值</span>
+                <input v-model.number="item.maxScore" type="number" min="0" step="1" @input="syncDraftTotalScore" />
+              </label>
+              <label v-if="!isEssayMode">
                 <span>类型</span>
                 <select v-model="item.questionType">
                   <option value="result">结果型</option>
                   <option value="reasoning">说理型</option>
                 </select>
               </label>
-              <label>
-                <span>分值</span>
-                <input v-model.number="item.maxScore" type="number" min="0" step="1" />
-              </label>
             </div>
-            <button type="button" class="text-btn" @click="removeRubricSubQuestion(index)">删除</button>
+            <button v-if="!isEssayMode" type="button" class="text-btn" @click="removeRubricSubQuestion(index)">删除</button>
           </div>
 
           <label class="full">
@@ -251,7 +336,7 @@ ensureDraftRubric()
             <textarea v-model="item.prompt" rows="3" placeholder="这里描述评分逻辑，不必强行等于题目展示小问"></textarea>
           </label>
 
-          <div class="rubric-card-grid">
+          <div v-if="!isEssayMode" class="rubric-card-grid">
             <label>
               <span>关联展示小问标签</span>
               <input :value="joinRubricAliases(item.sourceQuestionLabels)" type="text" placeholder="例如：(1), (2)"
@@ -360,7 +445,7 @@ ensureDraftRubric()
         </article>
       </div>
 
-      <div class="rubric-actions">
+      <div v-if="!isEssayMode" class="rubric-actions">
         <button type="button" class="ghost-btn" @click="addRubricSubQuestion('result')">新增结果型评分小项</button>
         <button type="button" class="ghost-btn" @click="addRubricSubQuestion('reasoning')">新增说理型评分小项</button>
       </div>
@@ -504,10 +589,15 @@ ensureDraftRubric()
 }
 
 .rubric-top-grid,
+.essay-meta-grid,
 .rubric-card-grid {
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(3, minmax(0, 1fr))
+}
+
+.essay-meta-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr))
 }
 
 .rubric-card-grid.compact {
@@ -655,6 +745,12 @@ textarea:focus {
   line-height: 1.7
 }
 
+.muted.small {
+  margin: 10px 0 0;
+  color: #64748b;
+  font-size: 13px
+}
+
 .debug-panel pre {
   margin: 10px 0 0;
   max-height: 280px;
@@ -679,6 +775,7 @@ textarea:focus {
 
   .workflow-grid,
   .rubric-top-grid,
+  .essay-meta-grid,
   .rubric-card-grid {
     grid-template-columns: 1fr
   }

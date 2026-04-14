@@ -142,4 +142,45 @@ describe('AuthoringPreviewPanel', () => {
 
     view.unmount()
   })
+
+  it('renders essay rubric summary with dimensions and extension counts', () => {
+    const view = mountPreviewPanel({
+      previewQuestion: createPreviewQuestion({
+        examCode: '396',
+        questionType: 'essay',
+        answerType: 'structured_text',
+        options: [],
+        answer: '',
+        subQuestions: [{ id: 1, stem: '完成写作' }],
+        gradingRubricDraft: {
+          totalScore: 20,
+          subQuestions: [
+            { label: '审题立意', maxScore: 5, prompt: '观点明确' },
+            { label: '结构组织', maxScore: 5, prompt: '结构完整' },
+            { label: '论证内容', maxScore: 6, prompt: '论证充分' },
+            { label: '语言表达', maxScore: 4, prompt: '表达通顺' }
+          ],
+          extension: {
+            dimensions: [
+              { key: 'task_response', label: '审题立意', maxScore: 5 },
+              { key: 'organization', label: '结构组织', maxScore: 5 },
+              { key: 'argumentation', label: '论证内容', maxScore: 6 },
+              { key: 'language', label: '语言表达', maxScore: 4 }
+            ],
+            styleNotes: ['优先判断是否跑题'],
+            outline: {
+              expectedSections: ['开头', '主体', '结尾']
+            }
+          }
+        }
+      })
+    })
+
+    expect(view.container.textContent).toContain('4 个评分维度')
+    expect(view.container.textContent).toContain('审题立意 · 5 分 · 观点明确')
+    expect(view.container.textContent).toContain('styleNotes 1 条')
+    expect(view.container.textContent).toContain('outline 3 项')
+
+    view.unmount()
+  })
 })

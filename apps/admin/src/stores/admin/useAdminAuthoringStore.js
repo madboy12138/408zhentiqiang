@@ -31,6 +31,7 @@ import {
   collectGradingRubricWarnings,
   createEmptyGradingRubric,
   createEmptyGradingRubricDraft,
+  hasRubricContent,
   normalizeGradingRubric,
   normalizeGradingRubricDraft
 } from '../../admin/utils/gradingRubric'
@@ -117,7 +118,9 @@ export function useAdminAuthoringStore() {
   const previewDirty = computed(
     () => Boolean(preview.value) && Boolean(lastPreviewSignature.value) && lastPreviewSignature.value !== currentPayloadSignature.value
   )
-  const gradingRubricWarnings = computed(() => (isChoice.value ? [] : collectGradingRubricWarnings(form.gradingRubricDraft)))
+  const gradingRubricWarnings = computed(() => (
+    isChoice.value ? [] : collectGradingRubricWarnings(form.gradingRubricDraft, { questionType: form.questionType })
+  ))
   const readinessChecklist = computed(() => [
     {
       label: '基本信息',
@@ -170,10 +173,10 @@ export function useAdminAuthoringStore() {
       : [
           {
             label: '评分依据流程',
-            ok: Boolean(form.gradingRubric?.subQuestions?.length),
-            detail: form.gradingRubric?.subQuestions?.length
+            ok: hasRubricContent(form.gradingRubric, { questionType: form.questionType }),
+            detail: hasRubricContent(form.gradingRubric, { questionType: form.questionType })
               ? `正式评分依据已发布（${form.gradingRubric.subQuestions.length} 个评分小项）`
-              : form.gradingRubricDraft?.subQuestions?.length
+              : hasRubricContent(form.gradingRubricDraft, { questionType: form.questionType })
                 ? `已有草稿待审核（${form.gradingRubricDraft.subQuestions.length} 个评分小项）`
                 : '尚未生成评分依据草稿'
           }
@@ -325,8 +328,8 @@ export function useAdminAuthoringStore() {
 
   function resetForm(nextExamCode = activeExamCode.value) {
     Object.assign(form, createDefaultDraftForm({ includeOverwrite: true, examCode: nextExamCode }))
-    form.gradingRubric = createEmptyGradingRubric()
-    form.gradingRubricDraft = createEmptyGradingRubricDraft()
+    form.gradingRubric = createEmptyGradingRubric('published', { questionType: form.questionType })
+    form.gradingRubricDraft = createEmptyGradingRubricDraft({ questionType: form.questionType })
     replaceOptions(createDefaultOptions(), 4)
     subQuestionText.value = ''
     pointSearchQuery.value = ''
@@ -491,8 +494,8 @@ export function useAdminAuthoringStore() {
         applyQuestionToForm(response.question)
       }
       markPreviewFresh()
-      form.gradingRubric = normalizeGradingRubric(response?.question?.gradingRubric)
-      form.gradingRubricDraft = normalizeGradingRubricDraft(response?.question?.gradingRubricDraft)
+      form.gradingRubric = normalizeGradingRubric(response?.question?.gradingRubric, 'published', { questionType: form.questionType })
+      form.gradingRubricDraft = normalizeGradingRubricDraft(response?.question?.gradingRubricDraft, { questionType: form.questionType })
       syncResultItem(response)
 
       if (action === 'publish') {
@@ -543,7 +546,7 @@ export function useAdminAuthoringStore() {
     try {
       const response = await generateGradingRubricDraft(buildPayload(), auth.accessToken.value)
       setSubQuestionsFromItems(response?.subQuestions)
-      form.gradingRubricDraft = normalizeGradingRubricDraft(response?.gradingRubricDraft)
+      form.gradingRubricDraft = normalizeGradingRubricDraft(response?.gradingRubricDraft, { questionType: form.questionType })
       gradingRubricDebug.value = response?.debug || null
       gradingRubricReviewWarnings.value = Array.isArray(response?.reviewWarnings) ? response.reviewWarnings : []
       setMessage('success', response?.message || '已自动识别整题小问并生成评分依据草稿')
@@ -556,7 +559,7 @@ export function useAdminAuthoringStore() {
   }
 
   function publishGradingRubricDraft() {
-    form.gradingRubric = buildPublishedRubricFromDraft(form.gradingRubricDraft, 'admin')
+    form.gradingRubric = buildPublishedRubricFromDraft(form.gradingRubricDraft, 'admin', { questionType: form.questionType })
     setMessage('success', '评分依据草稿已转为当前正式版，请继续保存或发布题目。')
   }
 

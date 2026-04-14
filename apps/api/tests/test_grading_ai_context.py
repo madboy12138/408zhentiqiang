@@ -91,6 +91,8 @@ class GradingAiContextTestCase(unittest.TestCase):
         self.assertIn("经济类综合能力 / 写作 / 写作题", prompt)
         self.assertNotIn("严谨的 408", prompt)
         self.assertIn('"sectionLabel": "写作"', user_prompt)
+        self.assertIn("固定输出四个评分维度", user_prompt)
+        self.assertIn('"templateKey": "essay_rubric"', user_prompt)
 
     def test_396_ocr_prompt_contains_exam_context_without_fixed_408_role(self) -> None:
         exam_context = build_exam_rubric_context(exam_code="396", section="writing", question_type="essay")

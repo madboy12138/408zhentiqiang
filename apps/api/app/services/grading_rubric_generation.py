@@ -14,6 +14,12 @@ from app.services.scoring_metadata_service import (
     resolve_question_type_semantics,
 )
 
+ESSAY_RUBRIC_TEMPLATE_KEY = "essay_rubric"
+
+
+def is_essay_question_type(exam_context: dict[str, str]) -> bool:
+    return str(exam_context.get("rubricTemplateKey") or "").strip() == ESSAY_RUBRIC_TEMPLATE_KEY
+
 
 def extract_json_object(text: str) -> dict[str, Any]:
     payload = str(text or "").strip()
@@ -68,6 +74,19 @@ def build_exam_rubric_context(*, exam_code: str, section: str, question_type: st
 
 
 def generation_system_prompt(exam_context: dict[str, str]) -> str:
+    if is_essay_question_type(exam_context):
+        return (
+            "你是一名严谨的考研写作题阅卷规则设计专家。"
+            f"当前考试语境：{exam_context['examContextLabel']}（examCode={exam_context['examCode']}）。"
+            "你的任务不是直接判分，而是根据完整写作题题干与参考信息，起草一份供管理员审核的写作评分依据草稿。"
+            "写作题本轮必须固定输出四个评分维度：审题立意、结构组织、论证内容、语言表达。"
+            "四个维度都必须使用 reasoning 类型，不得输出 result 类型。"
+            "每个维度都必须包含 prompt 与 scoringPoints，scoringPoints 必须是可观察、可命中的采分点。"
+            "请同时输出 extension.dimensions、extension.styleNotes、extension.outline.expectedSections。"
+            "sourceQuestionLabels/sourceQuestionIndexes 固定指向单个展示小问 (1)。"
+            "所有 AI 生成内容都只是草稿，status 必须为 draft。"
+            "输出必须且只能是一个合法 JSON 对象。"
+        )
     return (
         "你是一名严谨的考研主观题阅卷规则设计专家。"
         f"当前考试语境：{exam_context['examContextLabel']}（examCode={exam_context['examCode']}）。"
@@ -88,6 +107,126 @@ def generation_system_prompt(exam_context: dict[str, str]) -> str:
 
 
 def generation_user_prompt(title: str, stem: str, reference_context: dict[str, Any], exam_context: dict[str, str]) -> str:
+    if is_essay_question_type(exam_context):
+        schema = {
+            "subQuestions": [{"id": 1, "stem": "完成写作"}],
+            "gradingRubricDraft": {
+                "version": "v2",
+                "status": "draft",
+                "updatedBy": "ai",
+                "updatedAt": "",
+                "templateKey": "essay_rubric",
+                "templateVersion": "v1",
+                "totalScore": 20,
+                "subQuestions": [
+                    {
+                        "label": "审题立意",
+                        "prompt": "判断是否准确回应题目要求，观点是否明确。",
+                        "questionType": "reasoning",
+                        "maxScore": 5,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial",
+                        "resultAnswer": "",
+                        "resultAliases": [],
+                        "resultGradingNotes": "",
+                        "scoringPoints": [
+                            {
+                                "title": "准确回应题意",
+                                "maxScore": 3,
+                                "description": "没有跑题，能回应题目要求。",
+                                "acceptableAliases": [],
+                                "deductionNotes": "",
+                                "strictness": "normal",
+                                "requires": [],
+                                "blocking": False,
+                                "partialPolicy": "allow_partial",
+                            }
+                        ],
+                    },
+                    {
+                        "label": "结构组织",
+                        "prompt": "判断文章结构是否完整，段落层次是否清楚。",
+                        "questionType": "reasoning",
+                        "maxScore": 5,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial",
+                        "resultAnswer": "",
+                        "resultAliases": [],
+                        "resultGradingNotes": "",
+                        "scoringPoints": [],
+                    },
+                    {
+                        "label": "论证内容",
+                        "prompt": "判断论点、论据和论证展开是否充分。",
+                        "questionType": "reasoning",
+                        "maxScore": 6,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial",
+                        "resultAnswer": "",
+                        "resultAliases": [],
+                        "resultGradingNotes": "",
+                        "scoringPoints": [],
+                    },
+                    {
+                        "label": "语言表达",
+                        "prompt": "判断表达是否通顺准确，衔接是否自然。",
+                        "questionType": "reasoning",
+                        "maxScore": 4,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial",
+                        "resultAnswer": "",
+                        "resultAliases": [],
+                        "resultGradingNotes": "",
+                        "scoringPoints": [],
+                    },
+                ],
+                "extension": {
+                    "dimensions": [
+                        {"key": "task_response", "label": "审题立意", "maxScore": 5},
+                        {"key": "organization", "label": "结构组织", "maxScore": 5},
+                        {"key": "argumentation", "label": "论证内容", "maxScore": 6},
+                        {"key": "language", "label": "语言表达", "maxScore": 4},
+                    ],
+                    "styleNotes": ["优先判断是否跑题"],
+                    "outline": {"expectedSections": ["开头", "主体", "结尾"]},
+                },
+            },
+            "reviewWarnings": ["待人工复核：四维分值是否符合本题评分口径。"],
+        }
+        return (
+            "请根据以下题目信息生成写作题评分依据草稿：\n"
+            f"考试语境：{json.dumps(exam_context, ensure_ascii=False)}\n"
+            f"题目标题：{json.dumps(title, ensure_ascii=False)}\n"
+            f"题干：{json.dumps(stem, ensure_ascii=False)}\n"
+            f"参考信息：{json.dumps(reference_context, ensure_ascii=False)}\n"
+            "生成要求："
+            "1. subQuestions 固定返回单个展示小问，内容为完成整篇写作任务。"
+            "2. gradingRubricDraft 是待审核草稿，status 必须为 draft。"
+            "3. 必须固定输出四个评分维度：审题立意、结构组织、论证内容、语言表达。"
+            "4. 四个维度都必须是 reasoning 类型，不得输出 result 类型。"
+            "5. 每个维度必须包含 prompt、maxScore、scoringPoints。"
+            "6. totalScore 必须等于四个维度 maxScore 之和。"
+            "7. extension.dimensions 必须与四个维度一一对应。"
+            "8. extension.styleNotes 用于记录阅卷提醒；extension.outline.expectedSections 用于记录预期结构。"
+            "9. sourceQuestionLabels/sourceQuestionIndexes 固定指向 (1)。"
+            "10. 参考信息中的 referenceAnswer、analysis 都是显式输入，不要把 analysis 当成标准答案，也不要自行补出题目中未提供的新事实。"
+            "11. reviewWarnings 要列出需要管理员重点复核的风险点，例如维度分值、跑题判断和结构要求是否合理。"
+            "12. 只返回合法 JSON。\n"
+            f"JSON 结构参考：{json.dumps(schema, ensure_ascii=False)}"
+        )
+
     schema = {
         "subQuestions": [
             {"id": 1, "stem": "小问内容"}
@@ -191,6 +330,15 @@ def parse_generated_sub_questions(raw_items: Any, grading_rubric: dict[str, Any]
     return derived
 
 
+def ensure_essay_display_sub_questions(
+    sub_questions: list[dict[str, Any]],
+    exam_context: dict[str, str],
+) -> list[dict[str, Any]]:
+    if not is_essay_question_type(exam_context):
+        return sub_questions
+    return [{"id": 1, "stem": "完成写作"}]
+
+
 def align_grading_rubric_links(
     sub_questions: list[dict[str, Any]], grading_rubric: dict[str, Any]
 ) -> dict[str, Any]:
@@ -231,6 +379,7 @@ def collect_generation_review_warnings(
     sub_questions: list[dict[str, Any]],
     grading_rubric_draft: dict[str, Any],
     raw_warnings: Any,
+    exam_context: dict[str, str],
 ) -> list[str]:
     warnings: list[str] = []
     if isinstance(raw_warnings, list):
@@ -247,6 +396,16 @@ def collect_generation_review_warnings(
         sum_score = sum(float(item.get("maxScore") or 0) for item in rubric_items if isinstance(item, dict))
         if rubric_items and abs(total_score - sum_score) > 0.01:
             warnings.append("草稿总分与各评分小项分值之和不一致，请人工复核。")
+
+        if is_essay_question_type(exam_context):
+            expected_labels = ["审题立意", "结构组织", "论证内容", "语言表达"]
+            actual_labels = [str(item.get("label") or "").strip() for item in rubric_items if isinstance(item, dict)]
+            if actual_labels != expected_labels:
+                warnings.append("写作题评分维度不是固定四维顺序，请人工复核。")
+            extension = grading_rubric_draft.get("extension") if isinstance(grading_rubric_draft.get("extension"), dict) else {}
+            dimensions = extension.get("dimensions") if isinstance(extension.get("dimensions"), list) else []
+            if len(dimensions) != 4:
+                warnings.append("写作题 extension.dimensions 不完整，请人工复核。")
 
         for item in rubric_items:
             if not isinstance(item, dict):
@@ -330,16 +489,21 @@ def generate_grading_rubric(
         default_status="draft",
         template_key=str(exam_context.get("rubricTemplateKey") or "").strip(),
         template_version=str(exam_context.get("rubricVersion") or "").strip(),
+        question_type=question_type,
     )
     if grading_rubric_draft:
         grading_rubric_draft["status"] = "draft"
         grading_rubric_draft["updatedBy"] = grading_rubric_draft.get("updatedBy") or "ai"
-    sub_questions = parse_generated_sub_questions(parsed.get("subQuestions"), grading_rubric_draft)
+    sub_questions = ensure_essay_display_sub_questions(
+        parse_generated_sub_questions(parsed.get("subQuestions"), grading_rubric_draft),
+        exam_context,
+    )
     grading_rubric_draft = align_grading_rubric_links(sub_questions, grading_rubric_draft)
     review_warnings = collect_generation_review_warnings(
         sub_questions=sub_questions,
         grading_rubric_draft=grading_rubric_draft,
         raw_warnings=parsed.get("reviewWarnings"),
+        exam_context=exam_context,
     )
     return sub_questions, grading_rubric_draft, review_warnings, {
         "parsedJson": parsed,

@@ -71,8 +71,8 @@ export function createDefaultDraftForm({ includeOverwrite = false, initialYear, 
     stem: '',
     analysis: '',
     answer: 'A',
-    gradingRubric: createEmptyGradingRubric(),
-    gradingRubricDraft: createEmptyGradingRubricDraft()
+    gradingRubric: createEmptyGradingRubric('published', { questionType: defaults.questionType }),
+    gradingRubricDraft: createEmptyGradingRubricDraft({ questionType: defaults.questionType })
   }
 
   if (includeOverwrite) {
@@ -296,8 +296,8 @@ export function useAdminQuestionDraftForm({
       stem: form.stem,
       analysis: form.analysis,
       subQuestions: isChoice.value ? [] : subQuestions.value,
-      gradingRubric: isChoice.value ? {} : normalizeGradingRubric(form.gradingRubric),
-      gradingRubricDraft: isChoice.value ? {} : normalizeGradingRubricDraft(form.gradingRubricDraft)
+      gradingRubric: isChoice.value ? {} : normalizeGradingRubric(form.gradingRubric, 'published', { questionType: form.questionType }),
+      gradingRubricDraft: isChoice.value ? {} : normalizeGradingRubricDraft(form.gradingRubricDraft, { questionType: form.questionType })
     }
 
     if (includeOverwrite) {
@@ -326,8 +326,8 @@ export function useAdminQuestionDraftForm({
     form.stem = question.stem || ''
     form.analysis = question.analysis || ''
     form.answer = question.answer || 'A'
-    form.gradingRubric = normalizeGradingRubric(question.gradingRubric)
-    form.gradingRubricDraft = normalizeGradingRubricDraft(question.gradingRubricDraft)
+    form.gradingRubric = normalizeGradingRubric(question.gradingRubric, 'published', { questionType: nextQuestionType })
+    form.gradingRubricDraft = normalizeGradingRubricDraft(question.gradingRubricDraft, { questionType: nextQuestionType })
 
     if (includeOverwrite) {
       form.overwrite = true
@@ -380,6 +380,16 @@ export function useAdminQuestionDraftForm({
     () => [form.examCode, form.section, form.questionType],
     () => {
       syncExamSemantics()
+    },
+    { immediate: true }
+  )
+
+  watch(
+    () => form.questionType,
+    (questionType) => {
+      if (answerTypeUsesOptions(form.answerType)) return
+      form.gradingRubric = normalizeGradingRubric(form.gradingRubric, 'published', { questionType })
+      form.gradingRubricDraft = normalizeGradingRubricDraft(form.gradingRubricDraft, { questionType })
     },
     { immediate: true }
   )

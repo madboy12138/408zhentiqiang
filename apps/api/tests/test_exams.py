@@ -171,41 +171,74 @@ class ExamsApiTestCase(unittest.TestCase):
                             "totalScore": 20,
                             "subQuestions": [
                                 {
-                                    "label": "(1)",
+                                    "label": "审题立意",
                                     "prompt": "观点明确并切题",
                                     "questionType": "reasoning",
-                                    "maxScore": 8,
+                                    "maxScore": 5,
                                     "sourceQuestionLabels": ["(1)"],
                                     "sourceQuestionIndexes": [1],
                                     "scoringPoints": [
                                         {
                                             "title": "中心观点",
-                                            "maxScore": 8,
+                                            "maxScore": 5,
                                             "description": "能够提出明确观点并围绕题意展开。",
                                         }
                                     ],
                                 },
                                 {
-                                    "label": "(2)",
-                                    "prompt": "论证完整且结构清晰",
+                                    "label": "结构组织",
+                                    "prompt": "文章结构完整，段落层次清楚。",
                                     "questionType": "reasoning",
-                                    "maxScore": 12,
+                                    "maxScore": 5,
                                     "sourceQuestionLabels": ["(1)"],
                                     "sourceQuestionIndexes": [1],
                                     "scoringPoints": [
                                         {
                                             "title": "论证结构",
-                                            "maxScore": 6,
+                                            "maxScore": 5,
                                             "description": "有论点、论据和结论。",
-                                        },
-                                        {
-                                            "title": "表达与衔接",
-                                            "maxScore": 6,
-                                            "description": "表达通顺，段落衔接自然。",
                                         },
                                     ],
                                 },
+                                {
+                                    "label": "论证内容",
+                                    "prompt": "论据充分，论证展开完整。",
+                                    "questionType": "reasoning",
+                                    "maxScore": 6,
+                                    "sourceQuestionLabels": ["(1)"],
+                                    "sourceQuestionIndexes": [1],
+                                    "scoringPoints": [
+                                        {
+                                            "title": "论据展开",
+                                            "maxScore": 6,
+                                            "description": "论据有效，论证有展开。",
+                                        }
+                                    ],
+                                },
+                                {
+                                    "label": "语言表达",
+                                    "prompt": "表达通顺，衔接自然。",
+                                    "questionType": "reasoning",
+                                    "maxScore": 4,
+                                    "sourceQuestionLabels": ["(1)"],
+                                    "sourceQuestionIndexes": [1],
+                                    "scoringPoints": [
+                                        {
+                                            "title": "表达与衔接",
+                                            "maxScore": 4,
+                                            "description": "表达基本通顺，段落衔接自然。",
+                                        }
+                                    ],
+                                },
                             ],
+                            "extension": {
+                                "dimensions": [
+                                    {"key": "task_response", "label": "审题立意", "maxScore": 5},
+                                    {"key": "organization", "label": "结构组织", "maxScore": 5},
+                                    {"key": "argumentation", "label": "论证内容", "maxScore": 6},
+                                    {"key": "language", "label": "语言表达", "maxScore": 4},
+                                ]
+                            },
                         },
                     ),
                 ]
@@ -984,8 +1017,8 @@ class ExamsApiTestCase(unittest.TestCase):
                 "missingPoints": ["可以再补充一层论据"],
                 "subQuestionResults": [
                     {
-                        "label": "(1)",
-                        "awardedScore": 8,
+                        "label": "审题立意",
+                        "awardedScore": 5,
                         "summary": "观点明确且切题。",
                         "evidenceQuote": "这是 396 写作题作答。",
                         "missingPoints": [],
@@ -993,29 +1026,55 @@ class ExamsApiTestCase(unittest.TestCase):
                         "scoringPointResults": [
                             {
                                 "title": "中心观点",
-                                "awardedScore": 8,
+                                "awardedScore": 5,
                                 "reason": "观点清晰",
                                 "evidenceQuote": "这是 396 写作题作答。",
                             }
                         ],
                     },
                     {
-                        "label": "(2)",
-                        "awardedScore": 10,
+                        "label": "结构组织",
+                        "awardedScore": 5,
+                        "summary": "结构完整，层次清楚。",
+                        "evidenceQuote": "这是 396 写作题作答。",
+                        "missingPoints": [],
+                        "resultEvaluation": {"matched": False, "matchedAnswer": "", "reason": ""},
+                        "scoringPointResults": [
+                            {
+                                "title": "论证结构",
+                                "awardedScore": 5,
+                                "reason": "结构完整",
+                                "evidenceQuote": "这是 396 写作题作答。",
+                            }
+                        ],
+                    },
+                    {
+                        "label": "论证内容",
+                        "awardedScore": 6,
                         "summary": "论证和结构基本完整。",
                         "evidenceQuote": "这是 396 写作题作答。",
                         "missingPoints": ["论据可再展开"],
                         "resultEvaluation": {"matched": False, "matchedAnswer": "", "reason": ""},
                         "scoringPointResults": [
                             {
-                                "title": "论证结构",
+                                "title": "论据展开",
                                 "awardedScore": 6,
                                 "reason": "结构完整",
                                 "evidenceQuote": "这是 396 写作题作答。",
-                            },
+                            }
+                        ],
+                    },
+                    {
+                        "label": "语言表达",
+                        "awardedScore": 2,
+                        "summary": "语言表达基本通顺。",
+                        "evidenceQuote": "这是 396 写作题作答。",
+                        "missingPoints": [],
+                        "resultEvaluation": {"matched": False, "matchedAnswer": "", "reason": ""},
+                        "scoringPointResults": [
                             {
                                 "title": "表达与衔接",
-                                "awardedScore": 4,
+                                "awardedScore": 2,
                                 "reason": "表达基本通顺",
                                 "evidenceQuote": "这是 396 写作题作答。",
                             },

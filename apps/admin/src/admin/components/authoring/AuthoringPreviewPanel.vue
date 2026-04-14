@@ -66,6 +66,22 @@ function isChoiceQuestion(question) {
   return ['single_choice', 'multiple_choice'].includes(String(question?.answerType || '').trim())
 }
 
+function isEssayQuestion(question) {
+  return String(question?.questionType || '').trim() === 'essay'
+}
+
+function essayDimensionCount(rubric) {
+  return Array.isArray(rubric?.extension?.dimensions) ? rubric.extension.dimensions.length : 0
+}
+
+function essayStyleNoteCount(rubric) {
+  return Array.isArray(rubric?.extension?.styleNotes) ? rubric.extension.styleNotes.length : 0
+}
+
+function essayOutlineCount(rubric) {
+  return Array.isArray(rubric?.extension?.outline?.expectedSections) ? rubric.extension.outline.expectedSections.length : 0
+}
+
 watch(
   () => props.markdownOutput,
   (nextMarkdown) => {
@@ -163,14 +179,20 @@ watch(
                 <h4>正式评分依据摘要</h4>
                 <p class="muted small">
                   总分 {{ props.previewQuestion.gradingRubric.totalScore }} ·
-                  {{ props.previewQuestion.gradingRubric.subQuestions.length }} 个评分小问
+                  {{ isEssayQuestion(props.previewQuestion)
+                    ? `${essayDimensionCount(props.previewQuestion.gradingRubric) || props.previewQuestion.gradingRubric.subQuestions.length} 个评分维度`
+                    : `${props.previewQuestion.gradingRubric.subQuestions.length} 个评分小问` }}
                 </p>
                 <ul class="sub-list">
                   <li v-for="item in props.previewQuestion.gradingRubric.subQuestions"
                     :key="`${item.label}-${item.prompt}`">
-                    {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+                    {{ item.label }} · {{ item.maxScore }} 分 · {{ item.prompt }}
                   </li>
                 </ul>
+                <p v-if="isEssayQuestion(props.previewQuestion)" class="muted small">
+                  styleNotes {{ essayStyleNoteCount(props.previewQuestion.gradingRubric) }} 条 ·
+                  outline {{ essayOutlineCount(props.previewQuestion.gradingRubric) }} 项
+                </p>
               </section>
               <section
                 v-if="!isChoiceQuestion(props.previewQuestion) && props.previewQuestion.gradingRubricDraft?.subQuestions?.length"
@@ -178,14 +200,20 @@ watch(
                 <h4>评分依据草稿摘要</h4>
                 <p class="muted small">
                   总分 {{ props.previewQuestion.gradingRubricDraft.totalScore }} ·
-                  {{ props.previewQuestion.gradingRubricDraft.subQuestions.length }} 个评分小项
+                  {{ isEssayQuestion(props.previewQuestion)
+                    ? `${essayDimensionCount(props.previewQuestion.gradingRubricDraft) || props.previewQuestion.gradingRubricDraft.subQuestions.length} 个评分维度`
+                    : `${props.previewQuestion.gradingRubricDraft.subQuestions.length} 个评分小项` }}
                 </p>
                 <ul class="sub-list">
                   <li v-for="item in props.previewQuestion.gradingRubricDraft.subQuestions"
                     :key="`${item.label}-${item.prompt}-draft`">
-                    {{ item.label }} · {{ item.questionType === 'result' ? '结果型' : '说理型' }} · {{ item.prompt }}
+                    {{ item.label }} · {{ item.maxScore }} 分 · {{ item.prompt }}
                   </li>
                 </ul>
+                <p v-if="isEssayQuestion(props.previewQuestion)" class="muted small">
+                  styleNotes {{ essayStyleNoteCount(props.previewQuestion.gradingRubricDraft) }} 条 ·
+                  outline {{ essayOutlineCount(props.previewQuestion.gradingRubricDraft) }} 项
+                </p>
               </section>
               <section class="preview-section">
                 <h4>解析</h4>
