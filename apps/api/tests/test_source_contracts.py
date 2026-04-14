@@ -171,6 +171,14 @@ class SourceContractTestCase(unittest.TestCase):
 
         self.assertEqual(failures, [])
 
+    def test_199_2026_sample_pack_exists(self) -> None:
+        exam_root = REPO_ROOT / "content" / "questions" / "199" / "2026"
+        self.assertTrue(exam_root.exists())
+        self.assertEqual(
+            sorted(int(file_path.stem) for file_path in exam_root.glob("*.md")),
+            [1, 2, 3, 4, 5, 6, 7, 8, 31, 32],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

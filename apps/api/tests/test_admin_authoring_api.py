@@ -249,6 +249,22 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(payload["items"][1]["rubricTemplateKey"], "subjective_rubric")
         self.assertEqual(payload["items"][1]["resultViewKey"], "subjective")
 
+    def test_metadata_includes_199_writing_essay_binding(self) -> None:
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/admin/authoring/metadata",
+            params={"examCode": "199", "section": "writing"},
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["examCode"], "199")
+        self.assertEqual(payload["sectionCode"], "writing")
+        self.assertEqual([item["code"] for item in payload["items"]], ["essay"])
+        self.assertEqual(payload["items"][0]["sectionLabel"], "写作")
+        self.assertEqual(payload["items"][0]["rubricTemplateKey"], "essay_rubric")
+        self.assertEqual(payload["items"][0]["resultViewKey"], "essay")
+
     def test_legacy_load_endpoint_is_no_longer_available(self) -> None:
         response = self.client.get(
             f"{settings.api_v1_prefix}/admin/authoring/load",
@@ -329,6 +345,46 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(payload["question"]["rubricTemplateKey"], "subjective_rubric")
         self.assertIn("examCode: '333'", payload["markdown"])
         self.assertIn("questionType: comprehensive", payload["markdown"])
+
+    def test_preview_supports_199_choice_draft(self) -> None:
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/admin/authoring/preview",
+            json={
+                "questionUid": "",
+                "examCode": "199",
+                "year": 2026,
+                "questionId": 1,
+                "answerType": "single_choice",
+                "questionType": "choice",
+                "section": "math",
+                "score": 18,
+                "title": "199 数学题预览测试",
+                "pointIds": ["MATH-1-1"],
+                "options": [
+                    {"key": "A", "text": "12"},
+                    {"key": "B", "text": "14"},
+                    {"key": "C", "text": "16"},
+                    {"key": "D", "text": "18"},
+                ],
+                "answer": "B",
+                "stem": "已知 f(x)=2x+4，则 f(5)=（ ）。",
+                "analysis": "代入 x=5 可得 f(5)=14。",
+                "subQuestions": [],
+                "gradingRubric": {},
+                "gradingRubricDraft": {},
+                "overwrite": True,
+            },
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["question"]["examCode"], "199")
+        self.assertEqual(payload["question"]["questionType"], "choice")
+        self.assertEqual(payload["question"]["section"], "math")
+        self.assertEqual(payload["question"]["resultViewKey"], "choice")
+        self.assertIn("examCode: '199'", payload["markdown"])
+        self.assertIn("questionType: choice", payload["markdown"])
 
     def test_generate_grading_rubric_supports_396_essay_context(self) -> None:
         with patch("app.api.v1.endpoints.admin_authoring.generate_grading_rubric") as mock_generate:
@@ -729,6 +785,138 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(published["question"]["gradingRubric"]["templateKey"], "subjective_rubric")
         self.assertEqual(published["question"]["gradingRubric"]["totalScore"], 30)
         self.assertEqual(published["question"]["resultViewKey"], "subjective")
+
+    def test_publish_supports_199_essay_with_essay_rubric(self) -> None:
+        payload = {
+            "questionUid": "",
+            "examCode": "199",
+            "year": 2026,
+            "questionId": 31,
+            "answerType": "structured_text",
+            "questionType": "essay",
+            "section": "writing",
+            "score": 30,
+            "title": "199 写作题发布测试",
+            "pointIds": ["WR-1-1"],
+            "options": [],
+            "answer": "需先概括原文结论和论据，再识别主要漏洞并给出针对性分析。",
+            "stem": "分析下述论证中存在的主要漏洞，并说明理由。",
+            "analysis": "重点看是否准确识别漏洞，并用清楚的因果或概念分析展开。",
+            "subQuestions": [{"id": 1, "stem": "完成论证有效性分析"}],
+            "gradingRubric": {
+                "templateKey": "essay_rubric",
+                "templateVersion": "v1",
+                "version": "v2",
+                "status": "published",
+                "updatedBy": "admin",
+                "updatedAt": "",
+                "totalScore": 30,
+                "subQuestions": [
+                    {
+                        "label": "审题立意",
+                        "prompt": "能准确识别原论证的核心结论和关键漏洞。",
+                        "questionType": "reasoning",
+                        "maxScore": 8,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "scoringPoints": [
+                            {
+                                "title": "识别漏洞",
+                                "maxScore": 8,
+                                "description": "指出关键漏洞，且不混淆论题。"
+                            }
+                        ]
+                    },
+                    {
+                        "label": "结构组织",
+                        "prompt": "分析顺序清楚，段落层次稳定。",
+                        "questionType": "reasoning",
+                        "maxScore": 7,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "scoringPoints": [
+                            {
+                                "title": "层次安排",
+                                "maxScore": 7,
+                                "description": "按漏洞逐层展开，不堆叠判断。"
+                            }
+                        ]
+                    },
+                    {
+                        "label": "论证内容",
+                        "prompt": "理由充分，能解释漏洞为何削弱结论。",
+                        "questionType": "reasoning",
+                        "maxScore": 10,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "scoringPoints": [
+                            {
+                                "title": "分析充分",
+                                "maxScore": 10,
+                                "description": "能说明漏洞与结论之间的削弱关系。"
+                            }
+                        ]
+                    },
+                    {
+                        "label": "语言表达",
+                        "prompt": "表述简洁、清楚，符合分析短文文体。",
+                        "questionType": "reasoning",
+                        "maxScore": 5,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "scoringPoints": [
+                            {
+                                "title": "表达清楚",
+                                "maxScore": 5,
+                                "description": "语句通顺，分析表达明确。"
+                            }
+                        ]
+                    }
+                ],
+                "extension": {
+                    "dimensions": [
+                        {"key": "task_response", "label": "审题立意", "maxScore": 8},
+                        {"key": "organization", "label": "结构组织", "maxScore": 7},
+                        {"key": "argumentation", "label": "论证内容", "maxScore": 10},
+                        {"key": "language", "label": "语言表达", "maxScore": 5}
+                    ],
+                    "styleNotes": ["先概括原论证，再分析漏洞。"],
+                    "outline": {
+                        "expectedSections": ["概括原论证", "识别并分析漏洞", "总结削弱理由"]
+                    }
+                }
+            },
+            "gradingRubricDraft": {
+                "templateKey": "essay_rubric",
+                "templateVersion": "v1",
+                "version": "v2",
+                "status": "draft",
+                "updatedBy": "ai",
+                "updatedAt": "",
+                "totalScore": 30,
+                "subQuestions": [],
+                "extension": {
+                    "styleNotes": ["分析应针对漏洞本身，不展开价值判断。"]
+                }
+            },
+            "overwrite": True,
+        }
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/admin/authoring/publish",
+            json=payload,
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        published = response.json()
+        self.assertEqual(published["question"]["examCode"], "199")
+        self.assertEqual(published["question"]["questionType"], "essay")
+        self.assertEqual(published["question"]["section"], "writing")
+        self.assertEqual(published["question"]["resultViewKey"], "essay")
+        self.assertEqual(published["question"]["gradingRubric"]["templateKey"], "essay_rubric")
+        self.assertEqual(published["question"]["gradingRubric"]["totalScore"], 30)
+        self.assertEqual(len(published["question"]["gradingRubric"]["extension"]["dimensions"]), 4)
 
 
 if __name__ == "__main__":

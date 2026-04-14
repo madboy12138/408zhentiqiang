@@ -5,7 +5,8 @@ describe('useCurrentExamIdentity', () => {
   it.each([
     ['408', '408 计科'],
     ['396', '396 经综'],
-    ['333', '333 教综']
+    ['333', '333 教综'],
+    ['199', '199 管综']
   ])('resolves title and brand for exam %s', (examCode, expectedTitle) => {
     const route = reactive({
       query: {

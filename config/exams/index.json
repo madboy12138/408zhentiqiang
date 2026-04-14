@@ -109,6 +109,40 @@
       "durationPolicy": {
         "standardRoundFactor": 1
       }
+    },
+    {
+      "code": "199",
+      "name": "管理类综合能力",
+      "workspaceCard": {
+        "title": "199 管综",
+        "subtitle": "管理类综合能力",
+        "iconKey": "logic-cube",
+        "accentTone": "plum"
+      },
+      "standardDurationMinutes": 180,
+      "totalScore": 200,
+      "sections": [
+        { "code": "math", "label": "数学基础", "order": 1, "knowledgeTaxonomyKey": "math" },
+        { "code": "logic", "label": "逻辑推理", "order": 2, "knowledgeTaxonomyKey": "logic" },
+        { "code": "writing", "label": "写作", "order": 3, "knowledgeTaxonomyKey": "writing" }
+      ],
+      "questionTypes": [
+        {
+          "code": "choice",
+          "label": "选择题",
+          "allowedAnswerTypes": ["single_choice"],
+          "allowedSections": ["math", "logic"]
+        },
+        {
+          "code": "essay",
+          "label": "写作题",
+          "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["writing"]
+        }
+      ],
+      "durationPolicy": {
+        "standardRoundFactor": 1
+      }
     }
   ]
 }

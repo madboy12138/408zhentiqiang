@@ -6,7 +6,7 @@ describe('exam definitions', () => {
     const exams = listExamDefinitions()
 
     expect(exams.length).toBeGreaterThan(0)
-    expect(exams.map((exam) => exam.code)).toEqual(expect.arrayContaining(['408', '396', '333']))
+    expect(exams.map((exam) => exam.code)).toEqual(expect.arrayContaining(['408', '396', '333', '199']))
 
     exams.forEach((exam) => {
       expect(exam.workspaceCard).toMatchObject({
@@ -50,6 +50,35 @@ describe('exam definitions', () => {
       expect.objectContaining({
         code: 'comprehensive',
         allowedAnswerTypes: ['structured_text']
+      })
+    ])
+  })
+
+  it('defines the 199 section and question type contract', () => {
+    const exam = listExamDefinitions().find((item) => item.code === '199')
+
+    expect(exam).toMatchObject({
+      name: '管理类综合能力',
+      standardDurationMinutes: 180,
+      totalScore: 200,
+      workspaceCard: {
+        title: '199 管综',
+        subtitle: '管理类综合能力',
+        iconKey: 'logic-cube',
+        accentTone: 'plum'
+      }
+    })
+    expect(exam.sections.map((section) => section.code)).toEqual(['math', 'logic', 'writing'])
+    expect(exam.questionTypes).toEqual([
+      expect.objectContaining({
+        code: 'choice',
+        allowedAnswerTypes: ['single_choice'],
+        allowedSections: ['math', 'logic']
+      }),
+      expect.objectContaining({
+        code: 'essay',
+        allowedAnswerTypes: ['structured_text'],
+        allowedSections: ['writing']
       })
     ])
   })

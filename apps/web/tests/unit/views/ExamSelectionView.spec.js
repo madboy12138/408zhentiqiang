@@ -78,14 +78,16 @@ describe('ExamSelectionView', () => {
     expect(container.textContent).toContain('408 计科')
     expect(container.textContent).toContain('396 经综')
     expect(container.textContent).toContain('333 教综')
+    expect(container.textContent).toContain('199 管综')
     expect(container.textContent).toContain('数据结构')
     expect(container.textContent).toContain('逻辑推理')
     expect(container.textContent).toContain('教育学原理')
     expect(container.textContent).toContain('150 分')
+    expect(container.textContent).toContain('200 分')
     expect(container.textContent).toContain('180 分钟')
 
     const cards = container.querySelectorAll('.exam-card')
-    expect(cards).toHaveLength(3)
+    expect(cards).toHaveLength(4)
     app.unmount()
   })
 
@@ -117,7 +119,7 @@ describe('ExamSelectionView', () => {
     const { app, container } = await mountView()
 
     const targetCard = Array.from(container.querySelectorAll('.exam-card')).find((card) =>
-      card.textContent?.includes('333 教综')
+      card.textContent?.includes('199 管综')
     )
     expect(targetCard).toBeTruthy()
 
@@ -126,7 +128,7 @@ describe('ExamSelectionView', () => {
 
     expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/mock-exam',
-      query: { exam: '333' }
+      query: { exam: '199' }
     })
     app.unmount()
   })

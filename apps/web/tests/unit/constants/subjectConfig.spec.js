@@ -26,6 +26,16 @@ describe('subjectConfig', () => {
     expect(getLearningSectionLabel('396', 'writing')).toBe('写作')
   })
 
+  it('returns 199 section icons and labels', () => {
+    expect(getLearningSectionConfig('199')).toEqual([
+      { key: 'math', name: '数学基础', icon: '∑', tone: 'math' },
+      { key: 'logic', name: '逻辑推理', icon: '◎', tone: 'logic' },
+      { key: 'writing', name: '写作', icon: '✍', tone: 'writing' }
+    ])
+    expect(getDefaultLearningSection('199')).toBe('math')
+    expect(getLearningSectionLabel('199', 'logic')).toBe('逻辑推理')
+  })
+
   it('does not fall back to 408 when examCode is missing or invalid', () => {
     expect(getLearningSectionConfig('')).toEqual([])
     expect(getLearningSectionConfig('999')).toEqual([])

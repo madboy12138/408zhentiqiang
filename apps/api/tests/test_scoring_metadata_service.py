@@ -89,6 +89,43 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(len(metadata_items), 1)
         self.assertEqual(metadata_items[0]["code"], "essay")
 
+    def test_resolve_question_type_semantics_for_199_choice(self) -> None:
+        with self.SessionLocal() as db:
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code="199",
+                section_code="math",
+                answer_type="single_choice",
+                question_type_code="choice",
+            )
+            metadata_items = list_exam_question_type_metadata(db, exam_code="199", section_code="math")
+
+        self.assertEqual(semantics["examName"], "管理类综合能力")
+        self.assertEqual(semantics["sectionLabel"], "数学基础")
+        self.assertEqual(semantics["scorerKey"], "rule_based_objective")
+        self.assertEqual(semantics["rubricTemplateKey"], "")
+        self.assertEqual(semantics["resultViewKey"], "choice")
+        self.assertEqual([item["code"] for item in metadata_items], ["choice"])
+
+    def test_resolve_question_type_semantics_for_199_essay(self) -> None:
+        with self.SessionLocal() as db:
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code="199",
+                section_code="writing",
+                answer_type="structured_text",
+                question_type_code="essay",
+            )
+            metadata_items = list_exam_question_type_metadata(db, exam_code="199", section_code="writing")
+
+        self.assertEqual(semantics["examName"], "管理类综合能力")
+        self.assertEqual(semantics["sectionLabel"], "写作")
+        self.assertEqual(semantics["scorerKey"], "essay")
+        self.assertEqual(semantics["rubricTemplateKey"], "essay_rubric")
+        self.assertEqual(semantics["rubricVersion"], "v1")
+        self.assertEqual(semantics["resultViewKey"], "essay")
+        self.assertEqual([item["code"] for item in metadata_items], ["essay"])
+
     def test_build_question_row_from_source_adds_scoring_metadata_fields(self) -> None:
         row = build_question_row_from_source(
             {
