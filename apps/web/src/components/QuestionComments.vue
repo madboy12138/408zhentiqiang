@@ -714,24 +714,28 @@ watch(
 
 .comment-toast-enter-active,
 .comment-toast-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity var(--motion-duration-medium) var(--motion-ease-emphasized),
+    transform var(--motion-duration-medium) var(--motion-ease-emphasized);
 }
 
 .comment-toast-enter-from,
 .comment-toast-leave-to {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(calc(var(--motion-distance-dialog) * 0.6));
 }
 
 .reply-tag-enter-active,
 .reply-tag-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity var(--motion-duration-medium) var(--motion-ease-emphasized),
+    transform var(--motion-duration-medium) var(--motion-ease-emphasized);
 }
 
 .reply-tag-enter-from,
 .reply-tag-leave-to {
   opacity: 0;
-  transform: translateY(4px);
+  transform: translateY(calc(var(--motion-distance-dialog) * 0.4));
 }
 
 .delete-confirm-mask {
@@ -803,7 +807,7 @@ watch(
 
 .delete-confirm-fade-enter-active,
 .delete-confirm-fade-leave-active {
-  transition: opacity 0.2s ease;
+  transition: opacity var(--motion-duration-quick) var(--motion-ease-standard);
 }
 
 .delete-confirm-fade-enter-from,
@@ -813,13 +817,37 @@ watch(
 
 .delete-confirm-pop-enter-active,
 .delete-confirm-pop-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition:
+    opacity var(--motion-duration-medium) var(--motion-ease-emphasized),
+    transform var(--motion-duration-medium) var(--motion-ease-emphasized);
 }
 
 .delete-confirm-pop-enter-from,
 .delete-confirm-pop-leave-to {
   opacity: 0;
-  transform: translate(-50%, -46%);
+  transform: translate(-50%, calc(-50% + var(--motion-distance-dialog)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-toast-enter-active,
+  .comment-toast-leave-active,
+  .reply-tag-enter-active,
+  .reply-tag-leave-active,
+  .delete-confirm-fade-enter-active,
+  .delete-confirm-fade-leave-active,
+  .delete-confirm-pop-enter-active,
+  .delete-confirm-pop-leave-active {
+    transition-duration: 1ms !important;
+  }
+
+  .comment-toast-enter-from,
+  .comment-toast-leave-to,
+  .reply-tag-enter-from,
+  .reply-tag-leave-to,
+  .delete-confirm-pop-enter-from,
+  .delete-confirm-pop-leave-to {
+    transform: none;
+  }
 }
 
 @media (min-width: 768px) {

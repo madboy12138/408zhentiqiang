@@ -23,87 +23,89 @@ onMounted(async () => {
     </section>
 
     <main class="workspace" :class="{ 'focus-mode': Boolean(page.editorModel.focusSection) }">
-      <aside v-show="!page.editorModel.focusSection" class="column search-column">
-        <article class="panel utility-card search-panel" aria-label="题目检索面板">
-          <div class="utility-head">
-            <div>
-              <p class="kicker">Question Search</p>
-              <h2>检索既有题目</h2>
-              <p class="muted small">统一按题目唯一标识回填草稿；年份和题号只保留为展示与筛选坐标。</p>
+      <Transition name="authoring-side">
+        <aside v-show="!page.editorModel.focusSection" class="column search-column">
+          <article class="panel utility-card search-panel" aria-label="题目检索面板">
+            <div class="utility-head">
+              <div>
+                <p class="kicker">Question Search</p>
+                <h2>检索既有题目</h2>
+                <p class="muted small">统一按题目唯一标识回填草稿；年份和题号只保留为展示与筛选坐标。</p>
+              </div>
+              <button type="button" class="ghost-btn" @click="page.resetEditorState">新建题目</button>
             </div>
-            <button type="button" class="ghost-btn" @click="page.resetEditorState">新建题目</button>
-          </div>
 
-          <div class="search-grid">
-            <label class="full">
-              <span>考试</span>
-              <select :value="page.searchModel.activeExamCode || ''" @change="page.handleSearchExamChange">
-                <option value="">请选择考试</option>
-                <option v-for="option in page.draftModel.examOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-              </select>
-            </label>
-            <label>
-              <span>年份</span>
-              <input v-model="page.searchModel.filters.year" type="number" min="2000" max="2100" placeholder="不限年份" />
-            </label>
-            <label>
-              <span>题号</span>
-              <input v-model="page.searchModel.filters.questionId" type="number" min="1" placeholder="不限题号" />
-            </label>
-            <label>
-              <span>分册</span>
-              <select v-model="page.searchModel.filters.section" :disabled="!page.searchModel.hasSelectedExam">
-                <option value="">{{ page.searchModel.hasSelectedExam ? '全部分册' : '请先选择考试' }}</option>
-                <option v-for="section in page.searchModel.searchSectionOptions" :key="section.value" :value="section.value">{{ section.label }}</option>
-              </select>
-            </label>
-            <label class="full">
-              <span>关键词</span>
-              <input v-model="page.searchModel.filters.keyword" type="text" placeholder="搜索标题或题干" />
-            </label>
-          </div>
+            <div class="search-grid">
+              <label class="full">
+                <span>考试</span>
+                <select :value="page.searchModel.activeExamCode || ''" @change="page.handleSearchExamChange">
+                  <option value="">请选择考试</option>
+                  <option v-for="option in page.draftModel.examOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+              </label>
+              <label>
+                <span>年份</span>
+                <input v-model="page.searchModel.filters.year" type="number" min="2000" max="2100" placeholder="不限年份" />
+              </label>
+              <label>
+                <span>题号</span>
+                <input v-model="page.searchModel.filters.questionId" type="number" min="1" placeholder="不限题号" />
+              </label>
+              <label>
+                <span>分册</span>
+                <select v-model="page.searchModel.filters.section" :disabled="!page.searchModel.hasSelectedExam">
+                  <option value="">{{ page.searchModel.hasSelectedExam ? '全部分册' : '请先选择考试' }}</option>
+                  <option v-for="section in page.searchModel.searchSectionOptions" :key="section.value" :value="section.value">{{ section.label }}</option>
+                </select>
+              </label>
+              <label class="full">
+                <span>关键词</span>
+                <input v-model="page.searchModel.filters.keyword" type="text" placeholder="搜索标题或题干" />
+              </label>
+            </div>
 
-          <div class="row wrap search-actions">
-            <button type="button" class="ghost-btn strong" :disabled="page.searchModel.loadingList || !page.searchModel.hasSelectedExam" @click="page.searchModel.loadQuestionResults">
-              {{ page.searchModel.loadingList ? '检索中...' : '查询题目' }}
-            </button>
-            <span class="muted small">{{ page.searchModel.hasSelectedExam ? `共 ${page.searchModel.items.length} 条结果` : '请选择考试后开始检索' }}</span>
-          </div>
-
-          <div class="result-pane">
-            <div class="result-list">
-              <button v-for="item in page.searchModel.items" :key="item.questionUid" type="button" class="result-card"
-                :class="{ active: item.questionUid === page.searchModel.selectedQuestionUid }" :disabled="page.searchModel.loadingExisting"
-                @click="page.searchModel.loadExistingByUid(item.questionUid)">
-                <div class="result-card-head">
-                  <strong class="result-label">{{ item.examCode }} · {{ item.year }} · 第 {{ item.questionId }} 题</strong>
-                  <span class="type-pill">{{ page.draftModel.questionTypeLabel(item.examCode, item.questionType) }}</span>
-                </div>
-                <p class="result-title">{{ item.title }}</p>
-                <p class="result-uid">{{ item.questionUid }}</p>
-                <div class="meta-row">
-                  <span>{{ page.draftModel.sectionLabel(item.examCode, item.section) }}</span>
-                  <span>{{ page.draftModel.answerTypeLabel(item.answerType) }}</span>
-                  <span :class="`tone-${page.searchModel.syncStatusTone(item.sourceSummary?.syncStatus)}`">
-                    {{ page.searchModel.formatSyncStatus(item.sourceSummary?.syncStatus) }}
-                  </span>
-                </div>
-                <div class="meta-row compact">
-                  <span>评论 {{ item.relationSummary?.commentCount || 0 }}</span>
-                  <span>标签 {{ item.relationSummary?.tagCount || 0 }}</span>
-                  <span>错题 {{ item.relationSummary?.wrongBookCount || 0 }}</span>
-                  <span>作答 {{ item.relationSummary?.submissionCount || 0 }}</span>
-                </div>
+            <div class="row wrap search-actions">
+              <button type="button" class="ghost-btn strong" :disabled="page.searchModel.loadingList || !page.searchModel.hasSelectedExam" @click="page.searchModel.loadQuestionResults">
+                {{ page.searchModel.loadingList ? '检索中...' : '查询题目' }}
               </button>
-              <p v-if="!page.searchModel.items.length" class="muted small empty-results">
-                {{ page.searchModel.hasSelectedExam ? '还没有检索结果，输入筛选条件后点击“查询题目”。' : '请选择考试后再进行检索。' }}
-              </p>
+              <span class="muted small">{{ page.searchModel.hasSelectedExam ? `共 ${page.searchModel.items.length} 条结果` : '请选择考试后开始检索' }}</span>
             </div>
 
-            <p v-if="page.draftModel.identityLocked" class="inline-note">当前草稿来自已存在题目；如需录入新题，请点击“新建题目”。</p>
-          </div>
-        </article>
-      </aside>
+            <div class="result-pane">
+              <div class="result-list">
+                <button v-for="item in page.searchModel.items" :key="item.questionUid" type="button" class="result-card"
+                  :class="{ active: item.questionUid === page.searchModel.selectedQuestionUid }" :disabled="page.searchModel.loadingExisting"
+                  @click="page.searchModel.loadExistingByUid(item.questionUid)">
+                  <div class="result-card-head">
+                    <strong class="result-label">{{ item.examCode }} · {{ item.year }} · 第 {{ item.questionId }} 题</strong>
+                    <span class="type-pill">{{ page.draftModel.questionTypeLabel(item.examCode, item.questionType) }}</span>
+                  </div>
+                  <p class="result-title">{{ item.title }}</p>
+                  <p class="result-uid">{{ item.questionUid }}</p>
+                  <div class="meta-row">
+                    <span>{{ page.draftModel.sectionLabel(item.examCode, item.section) }}</span>
+                    <span>{{ page.draftModel.answerTypeLabel(item.answerType) }}</span>
+                    <span :class="`tone-${page.searchModel.syncStatusTone(item.sourceSummary?.syncStatus)}`">
+                      {{ page.searchModel.formatSyncStatus(item.sourceSummary?.syncStatus) }}
+                    </span>
+                  </div>
+                  <div class="meta-row compact">
+                    <span>评论 {{ item.relationSummary?.commentCount || 0 }}</span>
+                    <span>标签 {{ item.relationSummary?.tagCount || 0 }}</span>
+                    <span>错题 {{ item.relationSummary?.wrongBookCount || 0 }}</span>
+                    <span>作答 {{ item.relationSummary?.submissionCount || 0 }}</span>
+                  </div>
+                </button>
+                <p v-if="!page.searchModel.items.length" class="muted small empty-results">
+                  {{ page.searchModel.hasSelectedExam ? '还没有检索结果，输入筛选条件后点击“查询题目”。' : '请选择考试后再进行检索。' }}
+                </p>
+              </div>
+
+              <p v-if="page.draftModel.identityLocked" class="inline-note">当前草稿来自已存在题目；如需录入新题，请点击“新建题目”。</p>
+            </div>
+          </article>
+        </aside>
+      </Transition>
 
       <section class="column editor-column">
         <AuthoringEditorPanel
@@ -116,13 +118,15 @@ onMounted(async () => {
         />
       </section>
 
-      <aside v-show="!page.editorModel.focusSection" class="column preview-column">
-        <AuthoringPreviewPanel
-          :preview-model="page.previewModel"
-          :draft-model="page.draftModel"
-          :render-markdown="renderMarkdown"
-        />
-      </aside>
+      <Transition name="authoring-side">
+        <aside v-show="!page.editorModel.focusSection" class="column preview-column">
+          <AuthoringPreviewPanel
+            :preview-model="page.previewModel"
+            :draft-model="page.draftModel"
+            :render-markdown="renderMarkdown"
+          />
+        </aside>
+      </Transition>
     </main>
   </div>
 </template>
@@ -217,16 +221,21 @@ label span {
   grid-template-columns: minmax(260px, .78fr) minmax(0, 2.45fr) minmax(340px, 1fr);
   gap: 20px;
   align-items: stretch;
-  overflow: hidden
+  overflow: hidden;
+  transition:
+    grid-template-columns var(--motion-duration-slow) var(--motion-ease-emphasized),
+    gap var(--motion-duration-slow) var(--motion-ease-emphasized)
 }
 
 .workspace.focus-mode {
-  grid-template-columns: minmax(0, 1fr)
+  grid-template-columns: minmax(0, 0fr) minmax(0, 1fr) minmax(0, 0fr);
+  gap: 16px
 }
 
 .column,
 .editor-column,
 .preview-column {
+  min-width: 0;
   min-height: 0;
   display: grid;
   overflow: hidden

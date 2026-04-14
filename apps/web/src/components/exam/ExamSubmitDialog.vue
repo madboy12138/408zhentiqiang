@@ -55,66 +55,70 @@ const dialogCopy = computed(() => {
 
 <template>
   <Teleport to="body">
-    <div v-if="isOpen" class="exam-submit-mask" @click="emit('close')"></div>
-    <section
-      v-if="isOpen"
-      class="exam-submit-dialog"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="timedOut ? '超时交卷提醒' : '确认交卷'"
-    >
-      <header class="submit-dialog-head">
-        <h3>{{ dialogTitle }}</h3>
-        <button type="button" class="dialog-close" aria-label="关闭弹窗" :disabled="submitting" @click="emit('close')">
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M4 4l8 8M12 4 4 12" />
-          </svg>
-        </button>
-      </header>
-
-      <div class="submit-dialog-body">
-        <p class="submit-dialog-copy">{{ dialogCopy }}</p>
-
-        <dl class="submit-dialog-stats">
-          <div class="stats-item">
-            <dt>已作答</dt>
-            <dd>{{ answeredCount }}/{{ totalCount }}</dd>
-          </div>
-          <div class="stats-item">
-            <dt>待检查</dt>
-            <dd :class="{ warning: pendingReviewCount > 0 }">{{ pendingReviewCount }}</dd>
-          </div>
-          <div class="stats-item">
-            <dt>已标记</dt>
-            <dd>{{ markedCount }}</dd>
-          </div>
-        </dl>
-
-        <div v-if="saveProgress?.active || unsyncedCount > 0" class="submit-save-progress" :class="{ error: unsyncedCount > 0 }">
-          <strong v-if="saveProgress?.active">保存进度 {{ saveProgress.completed || 0 }}/{{ saveProgress.total || 0 }}</strong>
-          <strong v-else>保存未完成</strong>
-          <p v-if="unsyncedCount > 0">未同步 {{ unsyncedCount }} 道题，重试成功后再交卷。</p>
-          <button
-            v-if="unsyncedCount > 0"
-            type="button"
-            class="secondary-btn"
-            :disabled="submitting"
-            @click="emit('retry-failed-saves')"
-          >
-            重试保存
+    <Transition name="overlay-fade">
+      <div v-if="isOpen" class="exam-submit-mask" @click="emit('close')"></div>
+    </Transition>
+    <Transition name="dialog-pop">
+      <section
+        v-if="isOpen"
+        class="exam-submit-dialog"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="timedOut ? '超时交卷提醒' : '确认交卷'"
+      >
+        <header class="submit-dialog-head">
+          <h3>{{ dialogTitle }}</h3>
+          <button type="button" class="dialog-close" aria-label="关闭弹窗" :disabled="submitting" @click="emit('close')">
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 4l8 8M12 4 4 12" />
+            </svg>
           </button>
-        </div>
-      </div>
+        </header>
 
-      <footer class="submit-dialog-actions">
-        <button type="button" class="secondary-btn" :disabled="submitting" @click="emit('close')">
-          继续作答
-        </button>
-        <button type="button" class="primary-btn" :disabled="submitting || unsyncedCount > 0" @click="emit('confirm')">
-          {{ submitting ? '正在交卷...' : '确认交卷' }}
-        </button>
-      </footer>
-    </section>
+        <div class="submit-dialog-body">
+          <p class="submit-dialog-copy">{{ dialogCopy }}</p>
+
+          <dl class="submit-dialog-stats">
+            <div class="stats-item">
+              <dt>已作答</dt>
+              <dd>{{ answeredCount }}/{{ totalCount }}</dd>
+            </div>
+            <div class="stats-item">
+              <dt>待检查</dt>
+              <dd :class="{ warning: pendingReviewCount > 0 }">{{ pendingReviewCount }}</dd>
+            </div>
+            <div class="stats-item">
+              <dt>已标记</dt>
+              <dd>{{ markedCount }}</dd>
+            </div>
+          </dl>
+
+          <div v-if="saveProgress?.active || unsyncedCount > 0" class="submit-save-progress" :class="{ error: unsyncedCount > 0 }">
+            <strong v-if="saveProgress?.active">保存进度 {{ saveProgress.completed || 0 }}/{{ saveProgress.total || 0 }}</strong>
+            <strong v-else>保存未完成</strong>
+            <p v-if="unsyncedCount > 0">未同步 {{ unsyncedCount }} 道题，重试成功后再交卷。</p>
+            <button
+              v-if="unsyncedCount > 0"
+              type="button"
+              class="secondary-btn"
+              :disabled="submitting"
+              @click="emit('retry-failed-saves')"
+            >
+              重试保存
+            </button>
+          </div>
+        </div>
+
+        <footer class="submit-dialog-actions">
+          <button type="button" class="secondary-btn" :disabled="submitting" @click="emit('close')">
+            继续作答
+          </button>
+          <button type="button" class="primary-btn" :disabled="submitting || unsyncedCount > 0" @click="emit('confirm')">
+            {{ submitting ? '正在交卷...' : '确认交卷' }}
+          </button>
+        </footer>
+      </section>
+    </Transition>
   </Teleport>
 </template>
 

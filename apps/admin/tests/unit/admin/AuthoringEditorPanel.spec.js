@@ -244,6 +244,11 @@ function mountEditorPanel(options = {}) {
   }
 }
 
+async function settleLeaveTransition() {
+  await new Promise((resolve) => window.setTimeout(resolve, 320))
+  await nextTick()
+}
+
 describe('AuthoringEditorPanel', () => {
   afterEach(() => {
     document.body.innerHTML = ''
@@ -356,6 +361,7 @@ describe('AuthoringEditorPanel', () => {
     const stemButton = Array.from(view.container.querySelectorAll('button')).find((button) => button.textContent?.includes('专注编辑题干'))
     stemButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
+    await settleLeaveTransition()
 
     expect(view.container.querySelector('.focus-section-value')?.textContent).toBe('stem')
     expect(getComputedStyle(view.container.querySelector('[data-section="stem"]')).display).not.toBe('none')

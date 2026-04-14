@@ -1,0 +1,93 @@
+:root {
+  --motion-duration-quick: 180ms;
+  --motion-duration-medium: 220ms;
+  --motion-duration-slow: 260ms;
+  --motion-ease-standard: ease-out;
+  --motion-ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-distance-page: 12px;
+  --motion-distance-dialog: 10px;
+  --motion-distance-side: 14px;
+}
+
+.app-route-enter-active,
+.app-route-leave-active,
+.shell-route-enter-active,
+.shell-route-leave-active,
+.shell-content-enter-active,
+.shell-content-leave-active {
+  transition:
+    opacity var(--motion-duration-slow) var(--motion-ease-emphasized),
+    transform var(--motion-duration-slow) var(--motion-ease-emphasized);
+}
+
+.app-route-enter-from,
+.shell-route-enter-from,
+.shell-content-enter-from {
+  opacity: 0;
+  transform: translateY(var(--motion-distance-page));
+}
+
+.app-route-leave-to,
+.shell-route-leave-to,
+.shell-content-leave-to {
+  opacity: 0;
+  transform: translateY(calc(var(--motion-distance-page) * -0.5));
+}
+
+.overlay-fade-enter-active,
+.overlay-fade-leave-active {
+  transition: opacity var(--motion-duration-quick) var(--motion-ease-standard);
+}
+
+.overlay-fade-enter-from,
+.overlay-fade-leave-to {
+  opacity: 0;
+}
+
+.dialog-pop-enter-active,
+.dialog-pop-leave-active {
+  transition:
+    opacity var(--motion-duration-medium) var(--motion-ease-emphasized),
+    transform var(--motion-duration-medium) var(--motion-ease-emphasized);
+}
+
+.dialog-pop-enter-from,
+.dialog-pop-leave-to {
+  opacity: 0;
+  transform: translate(-50%, calc(-50% + var(--motion-distance-dialog)));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-quick: 1ms;
+    --motion-duration-medium: 1ms;
+    --motion-duration-slow: 1ms;
+    --motion-distance-page: 0px;
+    --motion-distance-dialog: 0px;
+    --motion-distance-side: 0px;
+  }
+
+  .app-route-enter-active,
+  .app-route-leave-active,
+  .shell-route-enter-active,
+  .shell-route-leave-active,
+  .shell-content-enter-active,
+  .shell-content-leave-active,
+  .overlay-fade-enter-active,
+  .overlay-fade-leave-active,
+  .dialog-pop-enter-active,
+  .dialog-pop-leave-active {
+    transition-duration: 1ms !important;
+  }
+
+  .app-route-enter-from,
+  .app-route-leave-to,
+  .shell-route-enter-from,
+  .shell-route-leave-to,
+  .shell-content-enter-from,
+  .shell-content-leave-to,
+  .dialog-pop-enter-from,
+  .dialog-pop-leave-to {
+    transform: none;
+  }
+}

@@ -1,0 +1,74 @@
+:root {
+  --motion-duration-quick: 180ms;
+  --motion-duration-medium: 220ms;
+  --motion-duration-slow: 260ms;
+  --motion-ease-standard: ease-out;
+  --motion-ease-emphasized: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-distance-page: 12px;
+  --motion-distance-side: 14px;
+}
+
+.admin-route-enter-active,
+.admin-route-leave-active,
+.admin-shell-swap-enter-active,
+.admin-shell-swap-leave-active,
+.authoring-side-enter-active,
+.authoring-side-leave-active,
+.editor-section-enter-active,
+.editor-section-leave-active {
+  transition:
+    opacity var(--motion-duration-slow) var(--motion-ease-emphasized),
+    transform var(--motion-duration-slow) var(--motion-ease-emphasized);
+}
+
+.admin-route-enter-from,
+.admin-shell-swap-enter-from,
+.editor-section-enter-from {
+  opacity: 0;
+  transform: translateY(var(--motion-distance-page));
+}
+
+.admin-route-leave-to,
+.admin-shell-swap-leave-to,
+.editor-section-leave-to {
+  opacity: 0;
+  transform: translateY(calc(var(--motion-distance-page) * -0.5));
+}
+
+.authoring-side-enter-from,
+.authoring-side-leave-to {
+  opacity: 0;
+  transform: translateX(calc(var(--motion-distance-side) * -1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-quick: 1ms;
+    --motion-duration-medium: 1ms;
+    --motion-duration-slow: 1ms;
+    --motion-distance-page: 0px;
+    --motion-distance-side: 0px;
+  }
+
+  .admin-route-enter-active,
+  .admin-route-leave-active,
+  .admin-shell-swap-enter-active,
+  .admin-shell-swap-leave-active,
+  .authoring-side-enter-active,
+  .authoring-side-leave-active,
+  .editor-section-enter-active,
+  .editor-section-leave-active {
+    transition-duration: 1ms !important;
+  }
+
+  .admin-route-enter-from,
+  .admin-route-leave-to,
+  .admin-shell-swap-enter-from,
+  .admin-shell-swap-leave-to,
+  .authoring-side-enter-from,
+  .authoring-side-leave-to,
+  .editor-section-enter-from,
+  .editor-section-leave-to {
+    transform: none;
+  }
+}

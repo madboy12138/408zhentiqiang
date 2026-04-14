@@ -109,104 +109,108 @@ function switchMode(nextMode) {
 </script>
 
 <template>
-  <div v-if="isOpen" class="login-mask" @click="emit('close')"></div>
-  <section v-if="isOpen" class="login-dialog" role="dialog" aria-modal="true" :aria-label="isRegister ? '注册' : '登录'">
-    <button type="button" class="close-btn" aria-label="关闭" @click="emit('close')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M18 6L6 18M6 6l12 12" />
-      </svg>
-    </button>
-
-    <header class="dialog-head">
-      <h3>{{ isRegister ? '创建账号' : '欢迎回来' }}</h3>
-      <p>{{ dialogSubtitle }}</p>
-    </header>
-
-    <div class="dialog-body">
-      <label v-if="isRegister">
-        <span>昵称（可选）</span>
-        <input v-model="form.name" type="text" placeholder="不填则默认使用账号" />
-      </label>
-
-      <label>
-        <span>账号</span>
-        <div class="input-shell">
-          <span class="prefix-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21a8 8 0 0 0-16 0" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-          </span>
-          <input v-model="form.account" type="text" placeholder="请输入账号" />
-        </div>
-      </label>
-
-      <label>
-        <span>密码</span>
-        <div class="input-shell has-suffix">
-          <span class="prefix-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="10" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </span>
-          <input
-            v-model="form.password"
-            :type="showPassword ? 'text' : 'password'"
-            placeholder="请输入密码"
-            @keyup.enter="onSubmit"
-          />
-          <button
-            type="button"
-            class="suffix-btn"
-            :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-            @click="showPassword = !showPassword"
-          >
-            <svg v-if="!showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12Z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-            <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M17.94 17.94A10.9 10.9 0 0 1 12 20C5 20 1 12 1 12a21.76 21.76 0 0 1 5.06-6.94" />
-              <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a22.13 22.13 0 0 1-3.1 4.44" />
-              <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
-              <path d="M1 1l22 22" />
-            </svg>
-          </button>
-        </div>
-      </label>
-
-      <label v-if="isRegister">
-        <span>确认密码</span>
-        <div class="input-shell">
-          <span class="prefix-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="10" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </span>
-          <input v-model="form.confirmPassword" type="password" placeholder="请再次输入密码" @keyup.enter="onSubmit" />
-        </div>
-      </label>
-
-      <p v-if="!isRegister" class="forgot-line">
-        <a href="#" class="forgot-link" @click.prevent="emit('forgot-password')">忘记密码？</a>
-      </p>
-
-      <p v-if="localError || errorText" class="error-text">{{ localError || errorText }}</p>
-
-      <button type="button" class="submit-btn" :disabled="loading || !canSubmit" @click="onSubmit">
-        {{ loading ? (isRegister ? '注册中...' : '登录中...') : (isRegister ? '注册并登录' : '登录') }}
+  <Transition name="overlay-fade">
+    <div v-if="isOpen" class="login-mask" @click="emit('close')"></div>
+  </Transition>
+  <Transition name="dialog-pop">
+    <section v-if="isOpen" class="login-dialog" role="dialog" aria-modal="true" :aria-label="isRegister ? '注册' : '登录'">
+      <button type="button" class="close-btn" aria-label="关闭" @click="emit('close')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
       </button>
 
-      <p class="assist-text">
-        {{ isRegister ? '已有账号？' : '还没有账号？' }}
-        <a href="#" class="text-link" @click.prevent="switchMode(isRegister ? 'login' : 'register')">
-          {{ isRegister ? '立即登录' : '立即注册' }}
-        </a>
-      </p>
-    </div>
-  </section>
+      <header class="dialog-head">
+        <h3>{{ isRegister ? '创建账号' : '欢迎回来' }}</h3>
+        <p>{{ dialogSubtitle }}</p>
+      </header>
+
+      <div class="dialog-body">
+        <label v-if="isRegister">
+          <span>昵称（可选）</span>
+          <input v-model="form.name" type="text" placeholder="不填则默认使用账号" />
+        </label>
+
+        <label>
+          <span>账号</span>
+          <div class="input-shell">
+            <span class="prefix-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21a8 8 0 0 0-16 0" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+            </span>
+            <input v-model="form.account" type="text" placeholder="请输入账号" />
+          </div>
+        </label>
+
+        <label>
+          <span>密码</span>
+          <div class="input-shell has-suffix">
+            <span class="prefix-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="10" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </span>
+            <input
+              v-model="form.password"
+              :type="showPassword ? 'text' : 'password'"
+              placeholder="请输入密码"
+              @keyup.enter="onSubmit"
+            />
+            <button
+              type="button"
+              class="suffix-btn"
+              :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+              @click="showPassword = !showPassword"
+            >
+              <svg v-if="!showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.9 10.9 0 0 1 12 20C5 20 1 12 1 12a21.76 21.76 0 0 1 5.06-6.94" />
+                <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a22.13 22.13 0 0 1-3.1 4.44" />
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                <path d="M1 1l22 22" />
+              </svg>
+            </button>
+          </div>
+        </label>
+
+        <label v-if="isRegister">
+          <span>确认密码</span>
+          <div class="input-shell">
+            <span class="prefix-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="10" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </span>
+            <input v-model="form.confirmPassword" type="password" placeholder="请再次输入密码" @keyup.enter="onSubmit" />
+          </div>
+        </label>
+
+        <p v-if="!isRegister" class="forgot-line">
+          <a href="#" class="forgot-link" @click.prevent="emit('forgot-password')">忘记密码？</a>
+        </p>
+
+        <p v-if="localError || errorText" class="error-text">{{ localError || errorText }}</p>
+
+        <button type="button" class="submit-btn" :disabled="loading || !canSubmit" @click="onSubmit">
+          {{ loading ? (isRegister ? '注册中...' : '登录中...') : (isRegister ? '注册并登录' : '登录') }}
+        </button>
+
+        <p class="assist-text">
+          {{ isRegister ? '已有账号？' : '还没有账号？' }}
+          <a href="#" class="text-link" @click.prevent="switchMode(isRegister ? 'login' : 'register')">
+            {{ isRegister ? '立即登录' : '立即注册' }}
+          </a>
+        </p>
+      </div>
+    </section>
+  </Transition>
 </template>
 
 <style scoped>

@@ -185,114 +185,118 @@ function toggleDeleteSection() {
 </script>
 
 <template>
-  <div v-if="isOpen" class="profile-mask" @click="emit('close')"></div>
+  <Transition name="overlay-fade">
+    <div v-if="isOpen" class="profile-mask" @click="emit('close')"></div>
+  </Transition>
 
-  <section v-if="isOpen" class="profile-dialog" role="dialog" aria-modal="true" aria-label="个人资料">
-    <header class="dialog-header">
-      <h3>个人资料</h3>
-      <button type="button" class="close-btn" aria-label="关闭" @click="emit('close')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M18 6L6 18M6 6l12 12" />
-        </svg>
-      </button>
-    </header>
+  <Transition name="dialog-pop">
+    <section v-if="isOpen" class="profile-dialog" role="dialog" aria-modal="true" aria-label="个人资料">
+      <header class="dialog-header">
+        <h3>个人资料</h3>
+        <button type="button" class="close-btn" aria-label="关闭" @click="emit('close')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
 
-    <div class="dialog-body">
-      <section class="profile-section">
-        <div class="profile-top-row">
-          <img :src="previewAvatar" :alt="`${nextName || '用户'}头像`" class="avatar-preview" />
+      <div class="dialog-body">
+        <section class="profile-section">
+          <div class="profile-top-row">
+            <img :src="previewAvatar" :alt="`${nextName || '用户'}头像`" class="avatar-preview" />
 
-          <div class="profile-top-copy">
+            <div class="profile-top-copy">
+              <input
+                ref="fileInputRef"
+                class="hidden-file-input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                @change="onFileChange"
+              />
+
+              <div class="avatar-action-row">
+                <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="pickRandomAvatar">
+                  随机头像
+                </button>
+                <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="openUploadPicker">
+                  {{ uploadLoading ? '上传中...' : '上传图片' }}
+                </button>
+                <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="resetToDefault">
+                  恢复默认
+                </button>
+              </div>
+
+              <p class="avatar-helper">支持 PNG / JPG / WebP / GIF，大小不超过 2MB</p>
+              <p v-if="errorText" class="feedback error">{{ errorText }}</p>
+              <p v-if="successText" class="feedback success">{{ successText }}</p>
+            </div>
+          </div>
+
+          <label class="field-group">
+            <span class="field-label">用户名</span>
             <input
-              ref="fileInputRef"
-              class="hidden-file-input"
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              @change="onFileChange"
+              v-model="nextName"
+              type="text"
+              maxlength="32"
+              aria-label="用户名"
+              placeholder="请输入用户名"
+              :disabled="loading"
+              class="profile-name-input"
             />
+          </label>
+        </section>
 
-            <div class="avatar-action-row">
-              <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="pickRandomAvatar">
-                随机头像
-              </button>
-              <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="openUploadPicker">
-                {{ uploadLoading ? '上传中...' : '上传图片' }}
-              </button>
-              <button type="button" class="ghost-btn ghost-btn-sm" :disabled="loading || uploadLoading" @click="resetToDefault">
-                恢复默认
-              </button>
+        <div class="section-divider" aria-hidden="true"></div>
+
+        <section class="subject-section">
+          <div class="subject-summary">
+            <div class="subject-copy">
+              <span class="subject-caption">当前备考科目：</span>
+              <div class="subject-value">
+                <strong v-if="currentExamMeta.code">{{ currentExamMeta.code }}</strong>
+                <span>{{ currentExamMeta.label }}</span>
+              </div>
             </div>
 
-            <p class="avatar-helper">支持 PNG / JPG / WebP / GIF，大小不超过 2MB</p>
-            <p v-if="errorText" class="feedback error">{{ errorText }}</p>
-            <p v-if="successText" class="feedback success">{{ successText }}</p>
+            <button type="button" class="ghost-btn ghost-btn-sm exam-switch-link" @click="emit('change-exam')">
+              切换科目
+            </button>
           </div>
-        </div>
+        </section>
 
-        <label class="field-group">
-          <span class="field-label">用户名</span>
+        <div v-if="deleteSectionExpanded" class="danger-panel">
+          <p class="danger-copy">请输入密码确认。注销后账号数据将被清除，且无法恢复。</p>
           <input
-            v-model="nextName"
-            type="text"
-            maxlength="32"
-            aria-label="用户名"
-            placeholder="请输入用户名"
-            :disabled="loading"
-            class="profile-name-input"
+            v-model="deletePassword"
+            type="password"
+            class="danger-input"
+            placeholder="请输入登录密码"
+            :disabled="deleteLoading"
           />
-        </label>
-      </section>
-
-      <div class="section-divider" aria-hidden="true"></div>
-
-      <section class="subject-section">
-        <div class="subject-summary">
-          <div class="subject-copy">
-            <span class="subject-caption">当前备考科目：</span>
-            <div class="subject-value">
-              <strong v-if="currentExamMeta.code">{{ currentExamMeta.code }}</strong>
-              <span>{{ currentExamMeta.label }}</span>
-            </div>
-          </div>
-
-          <button type="button" class="ghost-btn ghost-btn-sm exam-switch-link" @click="emit('change-exam')">
-            切换科目
+          <p v-if="deleteErrorText" class="feedback error">{{ deleteErrorText }}</p>
+          <button
+            type="button"
+            class="danger-btn"
+            :disabled="!deletePassword.trim() || deleteLoading"
+            @click="submitDeleteAccount"
+          >
+            {{ deleteLoading ? '注销中...' : '确认注销账号' }}
           </button>
         </div>
-      </section>
-
-      <div v-if="deleteSectionExpanded" class="danger-panel">
-        <p class="danger-copy">请输入密码确认。注销后账号数据将被清除，且无法恢复。</p>
-        <input
-          v-model="deletePassword"
-          type="password"
-          class="danger-input"
-          placeholder="请输入登录密码"
-          :disabled="deleteLoading"
-        />
-        <p v-if="deleteErrorText" class="feedback error">{{ deleteErrorText }}</p>
-        <button
-          type="button"
-          class="danger-btn"
-          :disabled="!deletePassword.trim() || deleteLoading"
-          @click="submitDeleteAccount"
-        >
-          {{ deleteLoading ? '注销中...' : '确认注销账号' }}
-        </button>
       </div>
-    </div>
 
-    <footer class="dialog-footer">
-      <button type="button" class="danger-link" :aria-expanded="deleteSectionExpanded" @click="toggleDeleteSection">注销账号</button>
+      <footer class="dialog-footer">
+        <button type="button" class="danger-link" :aria-expanded="deleteSectionExpanded" @click="toggleDeleteSection">注销账号</button>
 
-      <div class="footer-actions">
-        <button type="button" class="ghost-btn footer-ghost-btn" @click="emit('close')">取消</button>
-        <button type="button" class="primary-btn footer-primary-btn" :disabled="!canSubmit" @click="submitProfile">
-          {{ loading ? '保存中...' : '保存资料' }}
-        </button>
-      </div>
-    </footer>
-  </section>
+        <div class="footer-actions">
+          <button type="button" class="ghost-btn footer-ghost-btn" @click="emit('close')">取消</button>
+          <button type="button" class="primary-btn footer-primary-btn" :disabled="!canSubmit" @click="submitProfile">
+            {{ loading ? '保存中...' : '保存资料' }}
+          </button>
+        </div>
+      </footer>
+    </section>
+  </Transition>
 </template>
 
 <style scoped>

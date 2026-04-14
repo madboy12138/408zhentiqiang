@@ -196,12 +196,13 @@ const toggleFocusSection = editor.toggleFocusSection
         </section>
 
         <fieldset class="editor-sections-fieldset" :disabled="!props.hasValidExam">
-          <section
-            v-show="!isFocusMode || isSectionFocused('stem')"
-            class="section surface"
-            :class="{ 'focus-surface': isSectionFocused('stem') }"
-            data-section="stem"
-          >
+          <Transition name="editor-section">
+            <section
+              v-show="!isFocusMode || isSectionFocused('stem')"
+              class="section surface"
+              :class="{ 'focus-surface': isSectionFocused('stem') }"
+              data-section="stem"
+            >
           <div class="section-head">
             <div>
               <h3>题干输入</h3>
@@ -269,9 +270,11 @@ const toggleFocusSection = editor.toggleFocusSection
               @select="props.rememberStemSelection"
             ></textarea>
           </div>
-          </section>
+            </section>
+          </Transition>
 
-          <section v-show="!isFocusMode" class="section surface" data-section="options">
+          <Transition name="editor-section">
+            <section v-show="!isFocusMode" class="section surface" data-section="options">
           <div class="section-head">
             <div>
               <h3>{{ props.isChoice ? '选项与答案' : '主观题结构' }}</h3>
@@ -357,13 +360,15 @@ const toggleFocusSection = editor.toggleFocusSection
               :rubric-model="rubric"
             />
           </template>
-        </section>
-          <section
-            v-show="!isFocusMode || isSectionFocused('analysis')"
-            class="section surface"
-            :class="{ 'focus-surface': isSectionFocused('analysis') }"
-            data-section="analysis"
-          >
+            </section>
+          </Transition>
+          <Transition name="editor-section">
+            <section
+              v-show="!isFocusMode || isSectionFocused('analysis')"
+              class="section surface"
+              :class="{ 'focus-surface': isSectionFocused('analysis') }"
+              data-section="analysis"
+            >
           <div class="section-head">
             <div>
               <h3>解析</h3>
@@ -418,9 +423,11 @@ const toggleFocusSection = editor.toggleFocusSection
               @select="props.rememberAnalysisSelection"
             ></textarea>
           </div>
-          </section>
+            </section>
+          </Transition>
 
-          <section v-show="!isFocusMode" class="section surface" data-section="points">
+          <Transition name="editor-section">
+            <section v-show="!isFocusMode" class="section surface" data-section="points">
           <div class="section-head">
             <div>
               <h3>知识点</h3>
@@ -479,7 +486,8 @@ const toggleFocusSection = editor.toggleFocusSection
               </label>
             </details>
           </div>
-          </section>
+            </section>
+          </Transition>
         </fieldset>
       </div>
 
@@ -521,14 +529,15 @@ const toggleFocusSection = editor.toggleFocusSection
 
 <style scoped>
 .editor-shell{height:100%;min-height:0;display:flex;flex-direction:column;gap:20px}
+.editor-shell{transition:gap var(--motion-duration-slow) var(--motion-ease-emphasized)}
 .editor-shell.focus-mode{gap:16px}
 .editor-body-fieldset{flex:1 1 auto;min-height:0;border:none;padding:0;margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
 .editor-sections-fieldset,.toolbar-fieldset{min-width:0;border:none;padding:0;margin:0}
-.editor-sections-fieldset{display:grid;gap:20px;align-content:start}
+.editor-sections-fieldset{display:grid;gap:20px;align-content:start;transition:gap var(--motion-duration-slow) var(--motion-ease-emphasized)}
 .editor-sections-fieldset:disabled,.toolbar-fieldset:disabled{opacity:1}
 .exam-required-note{margin:0;padding:12px 14px;border-radius:16px;background:#fff7ed;color:#c2410c;font-size:13px;font-weight:700}
 .editor-header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.editor-content{min-height:0;overflow-y:auto;padding-right:6px;padding-bottom:6px;display:grid;gap:20px;align-content:start;scrollbar-gutter:stable}
+.editor-content{min-height:0;overflow-y:auto;padding-right:6px;padding-bottom:6px;display:grid;gap:20px;align-content:start;scrollbar-gutter:stable;transition:gap var(--motion-duration-slow) var(--motion-ease-emphasized)}
 .editor-content.focus-mode{gap:16px}
 .editor-content.focus-mode .editor-sections-fieldset{gap:16px}
 .editor-header h2{margin:0}.kicker{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#2563eb}

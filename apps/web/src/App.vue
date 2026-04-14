@@ -1,11 +1,25 @@
 <script setup>
-import { RouterView } from 'vue-router'
+import { computed } from 'vue'
+import { RouterView, useRoute } from 'vue-router'
 import AppAuthOverlayHost from './components/AppAuthOverlayHost.vue'
+
+const route = useRoute()
+const appRouteKey = computed(() => {
+  if (route.name === 'welcome' || route.name === 'exam-select') {
+    return 'exam-selection'
+  }
+
+  return 'learning-shell'
+})
 </script>
 
 <template>
   <div class="app-root">
-    <RouterView />
+    <RouterView v-slot="{ Component }">
+      <Transition name="app-route" mode="out-in">
+        <component :is="Component" :key="appRouteKey" />
+      </Transition>
+    </RouterView>
     <AppAuthOverlayHost />
   </div>
 </template>

@@ -94,52 +94,56 @@ function onSubmit() {
 </script>
 
 <template>
-  <div v-if="isOpen" class="dialog-mask" @click="emit('close')"></div>
-  <section v-if="isOpen" class="dialog" role="dialog" aria-modal="true" aria-label="重置密码">
-    <button type="button" class="close-btn" aria-label="关闭" @click="emit('close')">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M18 6L6 18M6 6l12 12" />
-      </svg>
-    </button>
-
-    <header class="dialog-head">
-      <h3>重置密码</h3>
-      <p>请输入账号、验证码和新密码</p>
-    </header>
-
-    <div class="dialog-body">
-      <label>
-        <span>账号</span>
-        <input v-model="form.account" type="text" placeholder="请输入账号" />
-      </label>
-
-      <label>
-        <span>验证码</span>
-        <div class="code-row">
-          <input v-model="form.code" type="text" maxlength="6" placeholder="请输入 6 位验证码" />
-          <button type="button" class="code-btn" :disabled="loading" @click="onRequestCode">获取验证码</button>
-        </div>
-      </label>
-
-      <label>
-        <span>新密码</span>
-        <input v-model="form.newPassword" type="password" placeholder="请输入新密码" />
-      </label>
-
-      <label>
-        <span>确认新密码</span>
-        <input v-model="form.confirmPassword" type="password" placeholder="请再次输入新密码" @keyup.enter="onSubmit" />
-      </label>
-
-      <p v-if="devCode" class="dev-code-tip">开发环境验证码：{{ devCode }}</p>
-      <p v-if="localError || errorText" class="error-text">{{ localError || errorText }}</p>
-      <p v-if="successText" class="success-text">{{ successText }}</p>
-
-      <button type="button" class="submit-btn" :disabled="loading" @click="onSubmit">
-        {{ loading ? '提交中...' : '重置密码' }}
+  <Transition name="overlay-fade">
+    <div v-if="isOpen" class="dialog-mask" @click="emit('close')"></div>
+  </Transition>
+  <Transition name="dialog-pop">
+    <section v-if="isOpen" class="dialog" role="dialog" aria-modal="true" aria-label="重置密码">
+      <button type="button" class="close-btn" aria-label="关闭" @click="emit('close')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
       </button>
-    </div>
-  </section>
+
+      <header class="dialog-head">
+        <h3>重置密码</h3>
+        <p>请输入账号、验证码和新密码</p>
+      </header>
+
+      <div class="dialog-body">
+        <label>
+          <span>账号</span>
+          <input v-model="form.account" type="text" placeholder="请输入账号" />
+        </label>
+
+        <label>
+          <span>验证码</span>
+          <div class="code-row">
+            <input v-model="form.code" type="text" maxlength="6" placeholder="请输入 6 位验证码" />
+            <button type="button" class="code-btn" :disabled="loading" @click="onRequestCode">获取验证码</button>
+          </div>
+        </label>
+
+        <label>
+          <span>新密码</span>
+          <input v-model="form.newPassword" type="password" placeholder="请输入新密码" />
+        </label>
+
+        <label>
+          <span>确认新密码</span>
+          <input v-model="form.confirmPassword" type="password" placeholder="请再次输入新密码" @keyup.enter="onSubmit" />
+        </label>
+
+        <p v-if="devCode" class="dev-code-tip">开发环境验证码：{{ devCode }}</p>
+        <p v-if="localError || errorText" class="error-text">{{ localError || errorText }}</p>
+        <p v-if="successText" class="success-text">{{ successText }}</p>
+
+        <button type="button" class="submit-btn" :disabled="loading" @click="onSubmit">
+          {{ loading ? '提交中...' : '重置密码' }}
+        </button>
+      </div>
+    </section>
+  </Transition>
 </template>
 
 <style scoped>

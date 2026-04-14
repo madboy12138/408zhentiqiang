@@ -1098,8 +1098,8 @@ onBeforeUnmount(() => {
 .list-enter-active,
 .list-leave-active {
   transition:
-    opacity 0.3s ease,
-    transform 0.3s ease;
+    opacity var(--motion-duration-slow) var(--motion-ease-emphasized),
+    transform var(--motion-duration-slow) var(--motion-ease-emphasized);
 }
 
 .list-leave-active {
@@ -1108,30 +1108,30 @@ onBeforeUnmount(() => {
 }
 
 .list-move {
-  transition: transform 0.3s ease;
+  transition: transform var(--motion-duration-slow) var(--motion-ease-emphasized);
 }
 
 .list-enter-from {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(calc(var(--motion-distance-page) * 0.66));
 }
 
 .list-leave-to {
   opacity: 0;
-  transform: translateY(-8px);
+  transform: translateY(calc(var(--motion-distance-page) * -0.66));
 }
 
 .welcome-empty-fade-enter-active,
 .welcome-empty-fade-leave-active {
   transition:
-    opacity 0.3s ease,
-    transform 0.3s ease;
+    opacity var(--motion-duration-slow) var(--motion-ease-emphasized),
+    transform var(--motion-duration-slow) var(--motion-ease-emphasized);
 }
 
 .welcome-empty-fade-enter-from,
 .welcome-empty-fade-leave-to {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(calc(var(--motion-distance-page) * 0.66));
 }
 
 @keyframes fade-lift {

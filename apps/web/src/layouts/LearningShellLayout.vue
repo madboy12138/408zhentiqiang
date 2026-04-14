@@ -18,6 +18,12 @@ const {
   requiresLoginGate,
   handleWorkspaceModeChange
 } = useAppChromeState()
+
+function resolveShellRouteKey(route) {
+  const routeName = String(route?.name || 'shell-page')
+  const params = JSON.stringify(route?.params || {})
+  return `${routeName}:${params}`
+}
 </script>
 
 <template>
@@ -40,15 +46,23 @@ const {
 
     <div class="page-shell">
       <main class="main">
-        <section v-if="requiresLoginGate" class="protected-gate" aria-live="polite">
-          <div class="protected-gate-copy">
-            <span class="protected-gate-eyebrow">需要登录</span>
-            <h2>登录后继续前往当前页面</h2>
-            <p>你的目标页面已经保留在这里，登录完成后会直接解锁，不会跳去其他工作区。</p>
+        <Transition name="shell-content" mode="out-in">
+          <section v-if="requiresLoginGate" key="login-gate" class="protected-gate" aria-live="polite">
+            <div class="protected-gate-copy">
+              <span class="protected-gate-eyebrow">需要登录</span>
+              <h2>登录后继续前往当前页面</h2>
+              <p>你的目标页面已经保留在这里，登录完成后会直接解锁，不会跳去其他工作区。</p>
+            </div>
+            <button type="button" class="protected-gate-btn" @click="openLoginDialog">登录后继续</button>
+          </section>
+          <div v-else key="workspace-page" class="shell-route-stage">
+            <RouterView v-slot="{ Component, route }">
+              <Transition name="shell-route" mode="out-in">
+                <component :is="Component" :key="resolveShellRouteKey(route)" />
+              </Transition>
+            </RouterView>
           </div>
-          <button type="button" class="protected-gate-btn" @click="openLoginDialog">登录后继续</button>
-        </section>
-        <RouterView v-else />
+        </Transition>
       </main>
 
       <footer class="footer">

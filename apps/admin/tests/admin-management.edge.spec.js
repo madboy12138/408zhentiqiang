@@ -415,10 +415,35 @@ test.describe.serial('后台管理 Edge 测试', () => {
       const focusStemButton = editorShell.getByRole('button', { name: '专注编辑题干' })
       await focusStemButton.click()
 
-      const focusWorkspaceColumns = await page.locator('.workspace').evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').filter(Boolean))
-      expect(focusWorkspaceColumns).toHaveLength(1)
+      const focusWorkspaceColumns = await page.locator('.workspace').evaluate(() => {
+        const workspace = document.querySelector('.workspace')
+        const search = document.querySelector('.search-column')
+        const editor = document.querySelector('.editor-column')
+        const preview = document.querySelector('.preview-column')
+
+        return {
+          gridTemplateColumns: workspace ? getComputedStyle(workspace).gridTemplateColumns.split(' ').filter(Boolean) : [],
+          searchWidth: search?.getBoundingClientRect().width || 0,
+          editorWidth: editor?.getBoundingClientRect().width || 0,
+          previewWidth: preview?.getBoundingClientRect().width || 0
+        }
+      })
       await expect(searchPanel).toBeHidden()
       await expect(page.locator('.preview-column')).toBeHidden()
+      expect(focusWorkspaceColumns.gridTemplateColumns.length).toBeGreaterThanOrEqual(1)
+      expect(focusWorkspaceColumns.editorWidth).toBeGreaterThan(0)
+
+      const settledFocusWorkspaceColumns = await page.locator('.workspace').evaluate(() => {
+        const search = document.querySelector('.search-column')
+        const preview = document.querySelector('.preview-column')
+
+        return {
+          searchWidth: search?.getBoundingClientRect().width || 0,
+          previewWidth: preview?.getBoundingClientRect().width || 0
+        }
+      })
+      expect(settledFocusWorkspaceColumns.searchWidth).toBeLessThanOrEqual(2)
+      expect(settledFocusWorkspaceColumns.previewWidth).toBeLessThanOrEqual(2)
       await expect(editorShell.locator('[data-section="options"]')).toBeHidden()
       await expect(editorShell.locator('[data-section="analysis"]')).toBeHidden()
       await expect(editorShell.locator('[data-section="points"]')).toBeHidden()

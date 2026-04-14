@@ -42,6 +42,10 @@
   gap: 0.8rem;
 }
 
+.shell-route-stage {
+  min-width: 0;
+}
+
 .protected-gate {
   min-height: 56vh;
   display: grid;

@@ -27,38 +27,50 @@ function switchView(mode) {
 onMounted(() => {
   adminAuth.restoreSession()
 })
+
+function resolveAdminRouteKey(currentRoute) {
+  const routeName = String(currentRoute?.name || 'admin-page')
+  const params = JSON.stringify(currentRoute?.params || {})
+  return `${routeName}:${params}`
+}
 </script>
 
 <template>
-  <div v-if="booting" class="shell loading-shell">
-    <section class="login-card">
-      <p class="kicker">Admin Access</p>
-      <h1>正在恢复管理台</h1>
-      <p class="muted">正在为你恢复上次的登录状态。</p>
-    </section>
-  </div>
+  <Transition name="admin-shell-swap" mode="out-in">
+    <div v-if="booting" key="booting" class="shell loading-shell">
+      <section class="login-card">
+        <p class="kicker">Admin Access</p>
+        <h1>正在恢复管理台</h1>
+        <p class="muted">正在为你恢复上次的登录状态。</p>
+      </section>
+    </div>
 
-  <div v-else class="workspace-shell" :class="{ 'authoring-shell': activeMode === 'authoring' }">
-    <header class="workspace-topbar">
-      <div>
-        <p class="kicker">Admin Workspace</p>
-        <h1>后台管理台</h1>
-      </div>
+    <div v-else key="workspace" class="workspace-shell" :class="{ 'authoring-shell': activeMode === 'authoring' }">
+      <header class="workspace-topbar">
+        <div>
+          <p class="kicker">Admin Workspace</p>
+          <h1>后台管理台</h1>
+        </div>
 
-      <nav class="workspace-nav">
-        <button type="button" :class="{ active: activeMode === 'authoring' }" @click="switchView('authoring')">录题工作台</button>
-      </nav>
+        <nav class="workspace-nav">
+          <button type="button" :class="{ active: activeMode === 'authoring' }" @click="switchView('authoring')">录题工作台</button>
+        </nav>
 
-      <div class="toolbar">
-        <span class="pill">当前角色 {{ adminUser?.role || 'admin' }}</span>
-        <button type="button" class="ghost-btn" @click="adminAuth.logout">退出管理台</button>
-      </div>
-    </header>
+        <div class="toolbar">
+          <span class="pill">当前角色 {{ adminUser?.role || 'admin' }}</span>
+          <button type="button" class="ghost-btn" @click="adminAuth.logout">退出管理台</button>
+        </div>
+      </header>
 
-    <main class="workspace-content" :class="{ 'authoring-content': activeMode === 'authoring' }">
-      <RouterView />
-    </main>
-  </div>
+      <main class="workspace-content" :class="{ 'authoring-content': activeMode === 'authoring' }">
+        <RouterView v-slot="{ Component, route: childRoute }">
+          <Transition name="admin-route" mode="out-in">
+            <component :is="Component" :key="resolveAdminRouteKey(childRoute)" />
+          </Transition>
+        </RouterView>
+      </main>
+    </div>
+  </Transition>
 </template>
 
 <style scoped>

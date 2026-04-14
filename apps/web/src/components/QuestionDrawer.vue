@@ -221,7 +221,9 @@ const practicePanelListeners = computed(() => {
 </script>
 
 <template>
-  <div v-if="isOpen" class="drawer-mask" @click="emit('close')"></div>
+  <Transition name="overlay-fade">
+    <div v-if="isOpen" class="drawer-mask" @click="emit('close')"></div>
+  </Transition>
   <aside class="drawer" :class="{ open: isOpen }">
     <QuestionDrawerHeader
       :question="question"
@@ -408,7 +410,7 @@ const practicePanelListeners = computed(() => {
     linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.94) 100%);
   border-left: 1px solid var(--learn-line-soft);
   transform: translateX(100%);
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform var(--motion-duration-slow) var(--motion-ease-emphasized);
   z-index: 35;
   display: flex;
   flex-direction: column;
@@ -757,17 +759,19 @@ const practicePanelListeners = computed(() => {
 
 .question-switch-enter-active,
 .question-switch-leave-active {
-  transition: all 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity var(--motion-duration-slow) var(--motion-ease-emphasized),
+    transform var(--motion-duration-slow) var(--motion-ease-emphasized);
 }
 
 .question-switch-enter-from {
   opacity: 0;
-  transform: translateX(14px);
+  transform: translateX(var(--motion-distance-side));
 }
 
 .question-switch-leave-to {
   opacity: 0;
-  transform: translateX(-14px);
+  transform: translateX(calc(var(--motion-distance-side) * -1));
 }
 
 @media (min-width: 1000px) {
