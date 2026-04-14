@@ -1112,50 +1112,17 @@ class ExamsApiTestCase(unittest.TestCase):
             submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
         self.assertEqual(submit_response.status_code, 200)
 
-        def delete_user_during_grading(**_kwargs) -> dict:
+        def delete_user_during_grading(*_args, **_kwargs) -> tuple[dict, dict]:
             with self.SessionLocal() as db:
                 user = db.scalar(select(User).where(User.account == "exam_user"))
                 self.assertIsNotNone(user)
                 db.delete(user)
                 db.commit()
-            return {
-                "parsedJson": {
-                    "totalScore": 15,
-                    "overallFeedback": "判分完成",
-                    "strengths": [],
-                    "missingPoints": [],
-                    "subQuestionResults": [
-                        {
-                            "label": "(1)",
-                            "awardedScore": 15,
-                            "summary": "命中要点",
-                            "evidenceQuote": "这是用于并发删除测试的主观题答案",
-                            "missingPoints": [],
-                            "resultEvaluation": {
-                                "matched": False,
-                                "matchedAnswer": "",
-                                "reason": "",
-                            },
-                            "scoringPointResults": [
-                                {
-                                    "title": "关键步骤",
-                                    "awardedScore": 15,
-                                    "reason": "回答完整",
-                                    "evidenceQuote": "这是用于并发删除测试的主观题答案",
-                                }
-                            ],
-                        }
-                    ],
-                },
-                "rawResponseText": "{}",
-                "model": "mock-model",
-                "baseUrl": "http://mock.local",
-                "requestId": "mock-request",
-            }
+            return {"awardedScore": 15, "summary": "判分完成"}, {}
 
         with (
             patch("app.services.subjective_grading_service.SessionLocal", self.SessionLocal),
-            patch("app.services.subjective_grading_service.call_subjective_grading_model", side_effect=delete_user_during_grading),
+            patch("app.services.scoring_orchestrator.score_question_answer", side_effect=delete_user_during_grading),
             patch("app.services.subjective_grading_service.publish_exam_session_event", return_value=None),
         ):
             run_subjective_grading_for_session(session_id)
