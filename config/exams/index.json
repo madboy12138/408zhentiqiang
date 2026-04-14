@@ -7,7 +7,10 @@
         "title": "408 计科",
         "subtitle": "计算机学科专业基础",
         "iconKey": "cpu-core",
-        "accentTone": "blue"
+        "accentTone": "blue",
+        "categoryKey": "engineering",
+        "categoryLabel": "工学",
+        "searchAliases": ["408", "计科", "计算机", "计算机基础", "计算机学科专业基础"]
       },
       "standardDurationMinutes": 180,
       "totalScore": 150,
@@ -41,8 +44,11 @@
       "workspaceCard": {
         "title": "396 经综",
         "subtitle": "经济类综合能力",
-        "iconKey": "logic-cube",
-        "accentTone": "plum"
+        "iconKey": "finance-graph",
+        "accentTone": "indigo",
+        "categoryKey": "economics",
+        "categoryLabel": "经济学",
+        "searchAliases": ["396", "经综", "经济类综合能力", "经济学联考"]
       },
       "standardDurationMinutes": 180,
       "totalScore": 150,
@@ -81,8 +87,11 @@
       "workspaceCard": {
         "title": "333 教综",
         "subtitle": "教育综合",
-        "iconKey": "logic-cube",
-        "accentTone": "blue"
+        "iconKey": "book-sprout",
+        "accentTone": "teal",
+        "categoryKey": "education",
+        "categoryLabel": "教育学",
+        "searchAliases": ["333", "教综", "教育综合", "教育学"]
       },
       "standardDurationMinutes": 180,
       "totalScore": 150,
@@ -116,8 +125,11 @@
       "workspaceCard": {
         "title": "199 管综",
         "subtitle": "管理类综合能力",
-        "iconKey": "logic-cube",
-        "accentTone": "plum"
+        "iconKey": "target-growth",
+        "accentTone": "orange",
+        "categoryKey": "management",
+        "categoryLabel": "管理学",
+        "searchAliases": ["199", "管综", "管理类综合能力", "管理学联考"]
       },
       "standardDurationMinutes": 180,
       "totalScore": 200,

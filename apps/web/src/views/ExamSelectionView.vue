@@ -19,49 +19,144 @@ const {
   openAvatarDialog,
   logout
 } = useAuth()
+
+const MAX_VISIBLE_SECTIONS = 3
 const activeExamCode = ref('')
+const activeCategory = ref('all')
+const searchTerm = ref('')
 
 const ACCENT_STYLES = {
   blue: {
     accent: '#2563eb',
-    accentStrong: '#0f5bd7',
-    ring: 'rgba(37, 99, 235, 0.2)',
-    border: 'rgba(148, 163, 184, 0.24)',
+    accentSoft: '#dbeafe',
+    accentMuted: '#eff6ff',
+    accentStrong: '#1d4ed8',
+    accentContrast: '#0f172a',
+    border: 'rgba(37, 99, 235, 0.18)',
+    glow: 'rgba(37, 99, 235, 0.12)',
+    illustrationStart: '#60a5fa',
+    illustrationEnd: '#2563eb',
+    illustrationAlt: '#38bdf8',
     gradient:
-      'linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(237, 246, 255, 0.92) 55%, rgba(227, 240, 255, 0.88) 100%)',
-    glow:
-      'radial-gradient(circle at 50% 28%, rgba(59, 130, 246, 0.18) 0%, rgba(34, 211, 238, 0.1) 38%, rgba(255, 255, 255, 0) 72%)'
+      'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 249, 255, 0.98) 100%)'
   },
-  plum: {
-    accent: '#7c3aed',
-    accentStrong: '#6d28d9',
-    ring: 'rgba(124, 58, 237, 0.18)',
-    border: 'rgba(148, 163, 184, 0.24)',
+  indigo: {
+    accent: '#5b5bd6',
+    accentSoft: '#e5e7ff',
+    accentMuted: '#f5f3ff',
+    accentStrong: '#4338ca',
+    accentContrast: '#0f172a',
+    border: 'rgba(91, 91, 214, 0.2)',
+    glow: 'rgba(91, 91, 214, 0.14)',
+    illustrationStart: '#818cf8',
+    illustrationEnd: '#5b5bd6',
+    illustrationAlt: '#a855f7',
     gradient:
-      'linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 246, 255, 0.95) 60%, rgba(242, 240, 255, 0.9) 100%)',
-    glow:
-      'radial-gradient(circle at 50% 28%, rgba(124, 58, 237, 0.13) 0%, rgba(45, 212, 191, 0.08) 42%, rgba(255, 255, 255, 0) 74%)'
+      'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 244, 255, 0.98) 100%)'
+  },
+  teal: {
+    accent: '#0f9f8f',
+    accentSoft: '#ccfbf1',
+    accentMuted: '#f0fdfa',
+    accentStrong: '#0f766e',
+    accentContrast: '#0f172a',
+    border: 'rgba(15, 159, 143, 0.2)',
+    glow: 'rgba(13, 148, 136, 0.14)',
+    illustrationStart: '#2dd4bf',
+    illustrationEnd: '#0f9f8f',
+    illustrationAlt: '#34d399',
+    gradient:
+      'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(241, 253, 250, 0.98) 100%)'
+  },
+  orange: {
+    accent: '#ea580c',
+    accentSoft: '#ffedd5',
+    accentMuted: '#fff7ed',
+    accentStrong: '#c2410c',
+    accentContrast: '#0f172a',
+    border: 'rgba(234, 88, 12, 0.2)',
+    glow: 'rgba(234, 88, 12, 0.13)',
+    illustrationStart: '#fb923c',
+    illustrationEnd: '#ea580c',
+    illustrationAlt: '#ef4444',
+    gradient:
+      'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 246, 238, 0.98) 100%)'
   }
+}
+
+function createSearchText(exam) {
+  return [
+    exam.code,
+    exam.name,
+    exam.workspaceCard.title,
+    exam.workspaceCard.subtitle,
+    ...(exam.workspaceCard.searchAliases || [])
+  ]
+    .join(' ')
+    .toLowerCase()
 }
 
 const exams = computed(() =>
   listExamDefinitions().map((exam) => {
     const accent = ACCENT_STYLES[exam.workspaceCard.accentTone] || ACCENT_STYLES.blue
+    const visibleSections = exam.sections.slice(0, MAX_VISIBLE_SECTIONS)
+    const hiddenSectionCount = Math.max(exam.sections.length - visibleSections.length, 0)
+
     return {
       ...exam,
       cardTitle: exam.workspaceCard.title,
       cardSubtitle: exam.workspaceCard.subtitle,
       iconKey: exam.workspaceCard.iconKey,
       accentTone: exam.workspaceCard.accentTone,
+      categoryKey: exam.workspaceCard.categoryKey,
+      categoryLabel: exam.workspaceCard.categoryLabel,
+      searchText: createSearchText(exam),
+      visibleSections,
+      hiddenSectionCount,
       accentStyle: {
         '--card-accent': accent.accent,
+        '--card-accent-soft': accent.accentSoft,
+        '--card-accent-muted': accent.accentMuted,
         '--card-accent-strong': accent.accentStrong,
-        '--card-ring': accent.ring,
+        '--card-accent-contrast': accent.accentContrast,
         '--card-border': accent.border,
+        '--card-glow': accent.glow,
         '--card-gradient': accent.gradient,
-        '--card-glow': accent.glow
+        '--card-illustration-start': accent.illustrationStart,
+        '--card-illustration-end': accent.illustrationEnd,
+        '--card-illustration-alt': accent.illustrationAlt
       }
     }
+  })
+)
+
+const categoryTabs = computed(() => {
+  const seen = new Set()
+  const items = [
+    {
+      key: 'all',
+      label: '全部'
+    }
+  ]
+
+  exams.value.forEach((exam) => {
+    if (seen.has(exam.categoryKey)) return
+    seen.add(exam.categoryKey)
+    items.push({
+      key: exam.categoryKey,
+      label: exam.categoryLabel
+    })
+  })
+
+  return items
+})
+
+const normalizedSearchTerm = computed(() => searchTerm.value.trim().toLowerCase())
+const filteredExams = computed(() =>
+  exams.value.filter((exam) => {
+    const matchesCategory = activeCategory.value === 'all' || exam.categoryKey === activeCategory.value
+    const matchesSearch = !normalizedSearchTerm.value || exam.searchText.includes(normalizedSearchTerm.value)
+    return matchesCategory && matchesSearch
   })
 )
 const redirectTarget = computed(() => resolveExamSelectionRedirectTarget(route.query))
@@ -96,6 +191,14 @@ function handleProfileClick() {
   openAvatarDialog()
 }
 
+function handleCategoryChange(categoryKey) {
+  activeCategory.value = categoryKey
+}
+
+function clearSearch() {
+  searchTerm.value = ''
+}
+
 onBeforeUnmount(() => {
   clearNavigationTimer()
 })
@@ -105,8 +208,7 @@ onBeforeUnmount(() => {
   <section class="welcome-view">
     <div class="welcome-background" aria-hidden="true">
       <div class="welcome-grid"></div>
-      <div class="welcome-wash welcome-wash-left"></div>
-      <div class="welcome-wash welcome-wash-right"></div>
+      <div class="welcome-grid welcome-grid-secondary"></div>
     </div>
 
     <header class="welcome-header">
@@ -136,14 +238,44 @@ onBeforeUnmount(() => {
     </header>
 
     <main class="welcome-main">
-      <div class="welcome-copy">
-        <h1>选择你的专属备考阵地</h1>
-        <p>选择后，我们将为你生成独立的知识图谱与刷题环境。全程沉浸，互不干扰。</p>
-      </div>
+      <section class="welcome-hero">
+        <div class="welcome-copy">
+          <p class="welcome-eyebrow">统一科目入口</p>
+          <h1>选择你的专属备考阵地</h1>
+          <p>每门考试独立分域，进来就能直接进入对应题库、模考与复盘工作区。</p>
+        </div>
 
-      <div class="welcome-grid-cards">
+        <div class="welcome-controls">
+          <nav class="welcome-category-tabs" aria-label="考试分类">
+            <button
+              v-for="tab in categoryTabs"
+              :key="tab.key"
+              type="button"
+              class="category-tab"
+              :class="{ 'is-active': activeCategory === tab.key }"
+              :aria-pressed="activeCategory === tab.key"
+              @click="handleCategoryChange(tab.key)"
+            >
+              {{ tab.label }}
+            </button>
+          </nav>
+
+          <label class="welcome-search">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="9" cy="9" r="5.5" />
+              <path d="M13.2 13.2 17 17" />
+            </svg>
+            <input v-model="searchTerm" type="search" placeholder="搜索科目代码或名称" />
+            <button v-if="searchTerm" type="button" class="search-clear" aria-label="清空搜索" @click="clearSearch">
+              清空
+            </button>
+          </label>
+        </div>
+      </section>
+
+      <div v-if="filteredExams.length" class="welcome-grid-cards">
         <button
-          v-for="exam in exams"
+          v-for="exam in filteredExams"
           :key="exam.code"
           type="button"
           class="exam-card"
@@ -154,123 +286,180 @@ onBeforeUnmount(() => {
           :style="exam.accentStyle"
           @click="handleSelectExam(exam.code)"
         >
-          <div class="exam-card-icon" :class="`tone-${exam.accentTone}`" aria-hidden="true">
-            <span class="exam-card-icon-halo exam-card-icon-halo-primary"></span>
-            <span class="exam-card-icon-halo exam-card-icon-halo-secondary"></span>
-            <svg v-if="exam.iconKey === 'cpu-core'" viewBox="0 0 160 110" class="card-illustration">
-              <defs>
-                <linearGradient :id="`cpuStroke-${exam.code}`" x1="10%" x2="90%" y1="14%" y2="86%">
-                  <stop offset="0%" stop-color="#22d3ee" />
-                  <stop offset="48%" stop-color="#38bdf8" />
-                  <stop offset="100%" stop-color="#2563eb" />
-                </linearGradient>
-                <linearGradient :id="`cpuFace-${exam.code}`" x1="18%" x2="82%" y1="16%" y2="88%">
-                  <stop offset="0%" stop-color="rgba(255,255,255,0.92)" />
-                  <stop offset="100%" stop-color="rgba(191,219,254,0.22)" />
-                </linearGradient>
-                <linearGradient :id="`cpuCore-${exam.code}`" x1="20%" x2="80%" y1="16%" y2="84%">
-                  <stop offset="0%" stop-color="#67e8f9" />
-                  <stop offset="100%" stop-color="#2563eb" />
-                </linearGradient>
-                <filter :id="`cpuShadow-${exam.code}`" x="-20%" y="-20%" width="140%" height="160%">
-                  <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="rgba(37,99,235,0.2)" />
-                </filter>
-              </defs>
-              <g :filter="`url(#cpuShadow-${exam.code})`">
+          <div class="exam-card-main">
+            <div class="exam-card-copy">
+              <span class="exam-category-label">{{ exam.categoryLabel }}</span>
+              <h2>{{ exam.cardTitle }}</h2>
+              <p class="exam-card-subtitle">{{ exam.cardSubtitle }}</p>
+
+              <div class="exam-section-pills">
+                <span v-for="section in exam.visibleSections" :key="section.code" class="section-pill">
+                  {{ section.label }}
+                </span>
+                <span v-if="exam.hiddenSectionCount" class="section-pill section-pill-more">
+                  +{{ exam.hiddenSectionCount }}
+                </span>
+              </div>
+            </div>
+
+            <div class="exam-card-art" :class="`tone-${exam.accentTone}`" aria-hidden="true">
+              <svg v-if="exam.iconKey === 'cpu-core'" viewBox="0 0 160 120" class="card-illustration">
+                <defs>
+                  <linearGradient :id="`cpuStroke-${exam.code}`" x1="12%" x2="88%" y1="18%" y2="86%">
+                    <stop offset="0%" stop-color="var(--card-illustration-start)" />
+                    <stop offset="100%" stop-color="var(--card-illustration-end)" />
+                  </linearGradient>
+                </defs>
                 <rect
                   x="44"
-                  y="18"
+                  y="22"
                   width="72"
                   height="72"
                   rx="18"
-                  :fill="`url(#cpuFace-${exam.code})`"
+                  fill="rgba(255,255,255,0.82)"
                   :stroke="`url(#cpuStroke-${exam.code})`"
                   stroke-width="5"
                 />
                 <rect
-                  x="60"
-                  y="34"
-                  width="40"
-                  height="40"
-                  rx="12"
-                  :fill="`url(#cpuCore-${exam.code})`"
-                  fill-opacity="0.16"
+                  x="61"
+                  y="39"
+                  width="38"
+                  height="38"
+                  rx="11"
+                  fill="rgba(96,165,250,0.12)"
                   :stroke="`url(#cpuStroke-${exam.code})`"
-                  stroke-width="4.5"
-                />
-              </g>
-              <path
-                d="M54 11v18M72 8v18M88 8v18M106 11v18M54 79v20M72 82v20M88 82v20M106 79v20M37 28h18M37 46h18M37 63h18M37 80h18M105 28h18M105 46h18M105 63h18M105 80h18"
-                :stroke="`url(#cpuStroke-${exam.code})`"
-                stroke-linecap="round"
-                stroke-width="4.4"
-              />
-              <path
-                d="M68 50h24M80 38v24"
-                :stroke="`url(#cpuCore-${exam.code})`"
-                stroke-linecap="round"
-                stroke-width="5"
-              />
-              <circle cx="80" cy="54" r="6.5" fill="#dbeafe" opacity="0.92" />
-              <circle cx="30" cy="20" r="5" fill="rgba(37,99,235,0.14)" />
-              <circle cx="130" cy="84" r="6" fill="rgba(34,211,238,0.18)" />
-            </svg>
-            <svg v-else viewBox="0 0 160 110" class="card-illustration">
-              <defs>
-                <linearGradient :id="`logicStroke-${exam.code}`" x1="12%" x2="88%" y1="12%" y2="86%">
-                  <stop offset="0%" stop-color="#2dd4bf" />
-                  <stop offset="50%" stop-color="#60a5fa" />
-                  <stop offset="100%" stop-color="#7c3aed" />
-                </linearGradient>
-                <linearGradient :id="`logicFace-${exam.code}`" x1="14%" x2="86%" y1="10%" y2="90%">
-                  <stop offset="0%" stop-color="rgba(255,255,255,0.94)" />
-                  <stop offset="100%" stop-color="rgba(233,213,255,0.3)" />
-                </linearGradient>
-                <filter :id="`logicShadow-${exam.code}`" x="-20%" y="-20%" width="140%" height="160%">
-                  <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="rgba(124,58,237,0.18)" />
-                </filter>
-              </defs>
-              <g :filter="`url(#logicShadow-${exam.code})`">
-                <path
-                  d="M58 24 91 12l34 19-33 13z"
-                  :fill="`url(#logicFace-${exam.code})`"
-                  :stroke="`url(#logicStroke-${exam.code})`"
-                  stroke-width="4.2"
-                  stroke-linejoin="round"
+                  stroke-width="4"
                 />
                 <path
-                  d="M58 24v34l34 19V43z"
-                  fill="rgba(124,58,237,0.12)"
-                  :stroke="`url(#logicStroke-${exam.code})`"
+                  d="M54 15v16M72 12v16M88 12v16M106 15v16M54 87v18M72 90v18M88 90v18M106 87v18M36 31h16M36 49h16M36 67h16M36 85h16M108 31h16M108 49h16M108 67h16M108 85h16"
+                  :stroke="`url(#cpuStroke-${exam.code})`"
+                  stroke-linecap="round"
                   stroke-width="4.2"
-                  stroke-linejoin="round"
                 />
                 <path
-                  d="M92 43v34l33-13V31z"
-                  fill="rgba(45,212,191,0.15)"
-                  :stroke="`url(#logicStroke-${exam.code})`"
-                  stroke-width="4.2"
-                  stroke-linejoin="round"
+                  d="M68 58h24M80 46v24"
+                  stroke="var(--card-illustration-alt)"
+                  stroke-linecap="round"
+                  stroke-width="4.6"
                 />
-              </g>
-              <path d="M28 80h26M28 67h40M28 54h18" stroke="#7c3aed" stroke-linecap="round" stroke-width="5.2" />
-              <circle cx="28" cy="80" r="6" fill="#2dd4bf" />
-              <circle cx="54" cy="80" r="6" fill="#7c3aed" />
-              <circle cx="68" cy="67" r="6" fill="#2dd4bf" />
-              <circle cx="46" cy="54" r="6" fill="#7c3aed" />
-              <circle cx="127" cy="73" r="6" fill="rgba(124,58,237,0.24)" />
-            </svg>
-          </div>
+              </svg>
 
-          <div class="exam-card-content">
-            <div class="exam-card-head">
-              <span class="exam-code">{{ exam.code }}</span>
-            </div>
-            <h2>{{ exam.cardTitle }}</h2>
-            <p class="exam-card-subtitle">{{ exam.cardSubtitle }}</p>
+              <svg v-else-if="exam.iconKey === 'finance-graph'" viewBox="0 0 160 120" class="card-illustration">
+                <defs>
+                  <linearGradient :id="`financeStroke-${exam.code}`" x1="14%" x2="86%" y1="16%" y2="90%">
+                    <stop offset="0%" stop-color="var(--card-illustration-start)" />
+                    <stop offset="100%" stop-color="var(--card-illustration-end)" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M34 88h92"
+                  :stroke="`url(#financeStroke-${exam.code})`"
+                  stroke-linecap="round"
+                  stroke-width="5"
+                />
+                <path
+                  d="M44 78 66 58l18 12 26-28 18 8"
+                  fill="none"
+                  :stroke="`url(#financeStroke-${exam.code})`"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="6"
+                />
+                <circle cx="44" cy="78" r="6" fill="var(--card-illustration-alt)" />
+                <circle cx="66" cy="58" r="6" fill="var(--card-illustration-start)" />
+                <circle cx="84" cy="70" r="6" fill="var(--card-illustration-alt)" />
+                <circle cx="110" cy="42" r="6" fill="var(--card-illustration-end)" />
+                <circle cx="128" cy="50" r="6" fill="var(--card-illustration-start)" />
+                <path
+                  d="M113 28h22v22"
+                  :stroke="`url(#financeStroke-${exam.code})`"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="4.8"
+                />
+              </svg>
 
-            <div class="exam-section-pills">
-              <span v-for="section in exam.sections" :key="section.code" class="section-pill">{{ section.label }}</span>
+              <svg v-else-if="exam.iconKey === 'book-sprout'" viewBox="0 0 160 120" class="card-illustration">
+                <defs>
+                  <linearGradient :id="`bookStroke-${exam.code}`" x1="14%" x2="86%" y1="16%" y2="90%">
+                    <stop offset="0%" stop-color="var(--card-illustration-start)" />
+                    <stop offset="100%" stop-color="var(--card-illustration-end)" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M48 88V40c0-8 6-14 14-14h50v52H64c-6.6 0-12 5.4-12 12Z"
+                  fill="rgba(255,255,255,0.82)"
+                  :stroke="`url(#bookStroke-${exam.code})`"
+                  stroke-linejoin="round"
+                  stroke-width="5"
+                />
+                <path
+                  d="M80 26c0-10 9-18 20-18-1 9-6 15-14 19"
+                  fill="none"
+                  stroke="var(--card-illustration-alt)"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="4.8"
+                />
+                <path
+                  d="M80 26c0-10-9-18-20-18 1 9 6 15 14 19"
+                  fill="none"
+                  :stroke="`url(#bookStroke-${exam.code})`"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="4.8"
+                />
+                <path
+                  d="M80 26v30"
+                  :stroke="`url(#bookStroke-${exam.code})`"
+                  stroke-linecap="round"
+                  stroke-width="4.6"
+                />
+                <path
+                  d="M64 42h34M64 56h26"
+                  :stroke="`url(#bookStroke-${exam.code})`"
+                  stroke-linecap="round"
+                  stroke-width="4"
+                />
+              </svg>
+
+              <svg v-else viewBox="0 0 160 120" class="card-illustration">
+                <defs>
+                  <linearGradient :id="`targetStroke-${exam.code}`" x1="12%" x2="88%" y1="16%" y2="90%">
+                    <stop offset="0%" stop-color="var(--card-illustration-start)" />
+                    <stop offset="100%" stop-color="var(--card-illustration-end)" />
+                  </linearGradient>
+                </defs>
+                <circle
+                  cx="82"
+                  cy="58"
+                  r="32"
+                  fill="rgba(255,255,255,0.82)"
+                  :stroke="`url(#targetStroke-${exam.code})`"
+                  stroke-width="5"
+                />
+                <circle cx="82" cy="58" r="20" fill="none" :stroke="`url(#targetStroke-${exam.code})`" stroke-width="5" />
+                <circle cx="82" cy="58" r="8" fill="var(--card-illustration-alt)" />
+                <path
+                  d="M82 58 120 30"
+                  :stroke="`url(#targetStroke-${exam.code})`"
+                  stroke-linecap="round"
+                  stroke-width="5"
+                />
+                <path
+                  d="M112 30h18v18"
+                  :stroke="`url(#targetStroke-${exam.code})`"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="4.8"
+                />
+                <path
+                  d="M36 88h20M66 88h12M36 74h32"
+                  stroke="var(--card-illustration-alt)"
+                  stroke-linecap="round"
+                  stroke-width="4.8"
+                />
+              </svg>
             </div>
           </div>
 
@@ -291,6 +480,11 @@ onBeforeUnmount(() => {
           </div>
         </button>
       </div>
+
+      <section v-else class="welcome-empty" aria-live="polite">
+        <strong>没有找到匹配科目</strong>
+        <p>试试其他分类，或搜索完整科目名称与考试代码。</p>
+      </section>
     </main>
   </section>
 </template>
@@ -301,14 +495,12 @@ onBeforeUnmount(() => {
   min-height: 100vh;
   min-height: 100dvh;
   overflow: hidden;
-  padding: 1.2rem clamp(1rem, 2.5vw, 1.75rem) 1.75rem;
-  background:
-    linear-gradient(180deg, #f7fbff 0%, #eef5ff 54%, #f6f8ff 100%);
+  padding: 1.2rem clamp(1rem, 2.8vw, 2rem) 2rem;
+  background: linear-gradient(180deg, #f8fafc 0%, #f5f7fb 56%, #f8fafc 100%);
 }
 
 .welcome-background,
-.welcome-grid,
-.welcome-wash {
+.welcome-grid {
   position: absolute;
   inset: 0;
 }
@@ -319,24 +511,15 @@ onBeforeUnmount(() => {
 
 .welcome-grid {
   background-image:
-    linear-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
-  background-size: 30px 30px;
-  mask-image: linear-gradient(180deg, rgba(15, 23, 42, 0.36) 0%, rgba(15, 23, 42, 0.12) 48%, transparent 88%);
+    linear-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.09) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(180deg, rgba(15, 23, 42, 0.28) 0%, rgba(15, 23, 42, 0.1) 42%, transparent 86%);
 }
 
-.welcome-wash {
-  opacity: 0.95;
-}
-
-.welcome-wash-left {
-  background:
-    radial-gradient(88% 70% at 0% 0%, rgba(59, 130, 246, 0.18) 0%, rgba(59, 130, 246, 0.06) 36%, transparent 72%);
-}
-
-.welcome-wash-right {
-  background:
-    radial-gradient(90% 72% at 100% 100%, rgba(124, 58, 237, 0.1) 0%, rgba(45, 212, 191, 0.05) 36%, transparent 74%);
+.welcome-grid-secondary {
+  background-size: 128px 128px;
+  opacity: 0.3;
 }
 
 .welcome-header,
@@ -365,9 +548,9 @@ onBeforeUnmount(() => {
   min-width: 3rem;
   height: 3rem;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.86);
   border: 1px solid rgba(148, 163, 184, 0.22);
-  box-shadow: 0 18px 34px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 16px 32px rgba(15, 23, 42, 0.05);
   color: #2563eb;
   font-family: 'Fira Code', 'Courier New', Consolas, Monaco, monospace;
   font-size: 0.95rem;
@@ -402,13 +585,13 @@ onBeforeUnmount(() => {
 .auth-profile {
   min-height: 2.7rem;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.26);
-  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.84);
   color: #0f172a;
   font-size: 0.9rem;
   font-weight: 700;
-  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.08);
-  backdrop-filter: blur(18px);
+  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(16px);
 }
 
 .auth-button {
@@ -424,21 +607,18 @@ onBeforeUnmount(() => {
 .auth-button:hover,
 .auth-profile:hover {
   transform: translateY(-1px);
-  border-color: rgba(37, 99, 235, 0.26);
-  box-shadow: 0 20px 36px rgba(37, 99, 235, 0.12);
+  border-color: rgba(37, 99, 235, 0.24);
+  box-shadow: 0 18px 34px rgba(15, 23, 42, 0.07);
 }
 
 .auth-button-primary {
-  border-color: rgba(37, 99, 235, 0.42);
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
+  border-color: rgba(37, 99, 235, 0.3);
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff;
-  box-shadow:
-    0 18px 32px rgba(37, 99, 235, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .auth-button-secondary {
-  background: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.88);
 }
 
 .auth-profile {
@@ -458,65 +638,159 @@ onBeforeUnmount(() => {
 }
 
 .welcome-main {
-  width: min(1120px, 100%);
-  min-height: calc(100vh - 4.8rem);
-  min-height: calc(100dvh - 4.8rem);
+  width: min(1320px, 100%);
   margin: 0 auto;
   display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 2rem;
-  padding: clamp(2rem, 8vh, 5rem) 0 0.8rem;
+  gap: 1.6rem;
+  padding: clamp(2rem, 7vh, 4rem) 0 0.8rem;
+}
+
+.welcome-hero {
+  display: grid;
+  gap: 1.25rem;
 }
 
 .welcome-copy {
   display: grid;
-  justify-items: center;
   gap: 0.9rem;
   max-width: 42rem;
-  text-align: center;
   animation: fade-lift 180ms ease-out both;
 }
 
 .welcome-copy h1,
-.welcome-copy p {
+.welcome-copy p,
+.welcome-copy .welcome-eyebrow {
   margin: 0;
+}
+
+.welcome-eyebrow {
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .welcome-copy h1 {
   color: #0f172a;
-  font-size: clamp(2rem, 3vw, 3.35rem);
+  font-size: clamp(2.3rem, 4vw, 4.3rem);
   font-weight: 900;
-  line-height: 1.08;
+  line-height: 1.02;
 }
 
 .welcome-copy p {
-  color: #64748b;
-  font-size: clamp(0.98rem, 1.4vw, 1.08rem);
-  line-height: 1.75;
+  color: #526277;
+  font-size: clamp(1rem, 1.4vw, 1.08rem);
+  line-height: 1.72;
+}
+
+.welcome-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.welcome-category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.category-tab,
+.search-clear {
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.86);
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.category-tab {
+  min-height: 2.7rem;
+  padding: 0.58rem 0.9rem;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.category-tab:hover {
+  transform: translateY(-1px);
+  border-color: rgba(37, 99, 235, 0.24);
+}
+
+.category-tab.is-active {
+  border-color: rgba(37, 99, 235, 0.26);
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08);
+  color: #0f172a;
+}
+
+.welcome-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.85rem;
+  min-width: min(100%, 22rem);
+  padding: 0.25rem 0.3rem 0.25rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.04);
+}
+
+.welcome-search svg {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  stroke: #64748b;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.welcome-search input {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #0f172a;
+  font: inherit;
+  outline: none;
+}
+
+.welcome-search input::placeholder {
+  color: #94a3b8;
+}
+
+.search-clear {
+  min-height: 2.15rem;
+  padding: 0.38rem 0.72rem;
+  cursor: pointer;
 }
 
 .welcome-grid-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(320px, 360px));
-  justify-content: center;
-  gap: 1.1rem;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
   width: 100%;
 }
 
 .exam-card {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto;
   gap: 1rem;
-  min-height: 280px;
-  padding: 1.15rem;
+  min-height: 236px;
+  padding: 1.15rem 1.15rem 1rem;
   border-radius: 8px;
   border: 1px solid var(--card-border);
   background: var(--card-gradient);
   box-shadow:
-    0 26px 60px rgba(15, 23, 42, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+    0 22px 48px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.74);
   text-align: left;
   cursor: pointer;
   transition:
@@ -525,32 +799,25 @@ onBeforeUnmount(() => {
     border-color 0.18s ease,
     opacity 0.18s ease;
   animation: fade-lift 180ms ease-out both;
-}
-
-.exam-card:nth-child(2) {
-  animation-delay: 40ms;
+  overflow: hidden;
 }
 
 .exam-card::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: var(--card-glow);
-  opacity: 0.95;
-}
-
-.exam-card > * {
-  position: relative;
-  z-index: 1;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, transparent 52%),
+    linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.12) 100%);
+  pointer-events: none;
 }
 
 .exam-card:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--card-accent) 56%, #ffffff 44%);
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--card-accent) 40%, #ffffff 60%);
   box-shadow:
-    0 30px 68px rgba(15, 23, 42, 0.12),
-    0 0 0 1px var(--card-ring);
+    0 24px 56px rgba(15, 23, 42, 0.09),
+    0 0 0 1px var(--card-glow);
 }
 
 .exam-card:focus-visible {
@@ -558,127 +825,70 @@ onBeforeUnmount(() => {
   border-color: var(--card-accent);
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%),
-    0 26px 60px rgba(15, 23, 42, 0.12);
+    0 24px 56px rgba(15, 23, 42, 0.1);
 }
 
 .exam-card.is-active {
-  transform: scale(0.985);
+  transform: scale(0.99);
   border-color: var(--card-accent);
-  box-shadow:
-    0 24px 62px rgba(15, 23, 42, 0.12),
-    0 0 0 1px var(--card-ring);
 }
 
 .exam-card.is-dimmed {
   opacity: 0.56;
 }
 
-.exam-card-icon {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-height: 7.4rem;
-  overflow: hidden;
-}
-
-.exam-card-icon::before {
-  content: '';
-  position: absolute;
-  inset: 0.2rem 0.3rem auto;
-  height: 6.25rem;
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at 50% 26%, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.14) 54%, transparent 76%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 100%);
-  opacity: 0.9;
-}
-
-.exam-card-icon-halo {
-  position: absolute;
-  border-radius: 999px;
-  filter: blur(20px);
-  opacity: 0.7;
-}
-
-.exam-card-icon-halo-primary {
-  width: 6.2rem;
-  height: 6.2rem;
-  top: 0.2rem;
-  left: 50%;
-  transform: translateX(-64%);
-  background: color-mix(in srgb, var(--card-accent) 24%, #ffffff 76%);
-}
-
-.exam-card-icon-halo-secondary {
-  width: 4.4rem;
-  height: 4.4rem;
-  top: 1.1rem;
-  left: 50%;
-  transform: translateX(-2%);
-  background: color-mix(in srgb, var(--card-accent) 14%, #ffffff 86%);
-}
-
-.card-illustration {
+.exam-card-main,
+.exam-card-meta {
   position: relative;
   z-index: 1;
-  width: 100%;
-  max-width: 9.2rem;
-  height: auto;
-  filter: drop-shadow(0 10px 20px rgba(15, 23, 42, 0.08));
 }
 
-.exam-card-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.52rem;
+.exam-card-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  gap: 1rem;
+  align-items: start;
 }
 
-.exam-code {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.7rem;
-  border-radius: 999px;
-  padding: 0.22rem 0.62rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-}
-
-.exam-code {
-  color: var(--card-accent-strong);
-  background: color-mix(in srgb, var(--card-accent) 11%, #ffffff 89%);
-}
-
-.exam-card-content {
+.exam-card-copy {
+  min-width: 0;
   display: grid;
   align-content: start;
 }
 
-.exam-card-content h2,
+.exam-category-label {
+  color: var(--card-accent-strong);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.exam-card-copy h2,
 .exam-card-subtitle {
   margin: 0;
 }
 
-.exam-card-content h2 {
-  color: #0f172a;
-  font-size: 1.42rem;
+.exam-card-copy h2 {
+  margin-top: 0.28rem;
+  color: var(--card-accent-contrast);
+  font-size: 1.54rem;
   font-weight: 900;
-  line-height: 1.15;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
 }
 
 .exam-card-subtitle {
-  margin-top: 0.38rem;
+  margin-top: 0.42rem;
   color: #526277;
   font-size: 0.94rem;
-  line-height: 1.65;
+  line-height: 1.6;
 }
 
 .exam-section-pills {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 0.42rem;
-  row-gap: 0.52rem;
-  margin-top: 0.9rem;
+  gap: 0.46rem;
+  margin-top: 0.95rem;
 }
 
 .section-pill,
@@ -686,17 +896,49 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.34rem;
-  border-radius: 999px;
-  min-height: 1.7rem;
+  min-height: 1.72rem;
+  border-radius: 8px;
   font-size: 0.76rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .section-pill {
-  padding: 0.2rem 0.56rem;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 18%, #e2e8f0 82%);
-  background: rgba(255, 255, 255, 0.7);
+  padding: 0.2rem 0.54rem;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 16%, #dbe3ef 84%);
+  background: rgba(255, 255, 255, 0.72);
   color: #334155;
+}
+
+.section-pill-more {
+  color: var(--card-accent-strong);
+  background: var(--card-accent-muted);
+}
+
+.exam-card-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 132px;
+  align-self: stretch;
+}
+
+.exam-card-art::before {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.14) 100%),
+    linear-gradient(135deg, color-mix(in srgb, var(--card-accent) 9%, #ffffff 91%) 0%, transparent 100%);
+}
+
+.card-illustration {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 132px);
+  height: auto;
+  filter: drop-shadow(0 12px 20px rgba(15, 23, 42, 0.08));
 }
 
 .exam-card-meta {
@@ -704,14 +946,14 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  padding-top: 0.85rem;
+  padding-top: 0.9rem;
   border-top: 1px solid rgba(226, 232, 240, 0.82);
 }
 
 .meta-chip {
-  padding: 0.24rem 0.6rem;
+  padding: 0.24rem 0.62rem;
   color: #475569;
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.7);
   border: 1px solid rgba(148, 163, 184, 0.16);
 }
 
@@ -725,6 +967,25 @@ onBeforeUnmount(() => {
   stroke-width: 1.8;
 }
 
+.welcome-empty {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(255, 255, 255, 0.78);
+  color: #0f172a;
+}
+
+.welcome-empty strong,
+.welcome-empty p {
+  margin: 0;
+}
+
+.welcome-empty p {
+  color: #64748b;
+}
+
 @keyframes fade-lift {
   from {
     opacity: 0;
@@ -734,6 +995,20 @@ onBeforeUnmount(() => {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (max-width: 1080px) {
+  .welcome-main {
+    padding-top: 2.25rem;
+  }
+
+  .welcome-controls {
+    align-items: stretch;
+  }
+
+  .welcome-search {
+    width: 100%;
   }
 }
 
@@ -749,15 +1024,8 @@ onBeforeUnmount(() => {
     flex-wrap: wrap;
   }
 
-  .welcome-main {
-    align-content: start;
-    padding-top: clamp(2.5rem, 11vh, 4.25rem);
-    gap: 1.5rem;
-  }
-
-  .welcome-grid-cards {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 25rem;
+  .exam-card {
+    min-height: 0;
   }
 }
 
@@ -790,16 +1058,21 @@ onBeforeUnmount(() => {
     white-space: nowrap;
   }
 
-  .welcome-main {
-    min-height: auto;
-  }
-
   .welcome-copy h1 {
-    font-size: 2rem;
+    font-size: 2.4rem;
   }
 
-  .exam-card {
-    min-height: 0;
+  .welcome-grid-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .exam-card-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .exam-card-art {
+    order: -1;
+    min-height: 108px;
   }
 }
 </style>

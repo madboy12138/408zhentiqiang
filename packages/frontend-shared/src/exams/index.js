@@ -4,8 +4,8 @@ function normalizeToken(value) {
   return String(value || '').trim()
 }
 
-const WORKSPACE_CARD_ICON_KEYS = new Set(['cpu-core', 'logic-cube'])
-const WORKSPACE_CARD_ACCENT_TONES = new Set(['blue', 'plum'])
+const WORKSPACE_CARD_ICON_KEYS = new Set(['cpu-core', 'finance-graph', 'book-sprout', 'target-growth'])
+const WORKSPACE_CARD_ACCENT_TONES = new Set(['blue', 'indigo', 'teal', 'orange'])
 
 function normalizeDefinition(input = {}) {
   const code = normalizeToken(input.code)
@@ -16,7 +16,12 @@ function normalizeDefinition(input = {}) {
     title: normalizeToken(workspaceCardInput.title),
     subtitle: normalizeToken(workspaceCardInput.subtitle),
     iconKey: normalizeToken(workspaceCardInput.iconKey),
-    accentTone: normalizeToken(workspaceCardInput.accentTone)
+    accentTone: normalizeToken(workspaceCardInput.accentTone),
+    categoryKey: normalizeToken(workspaceCardInput.categoryKey),
+    categoryLabel: normalizeToken(workspaceCardInput.categoryLabel),
+    searchAliases: (Array.isArray(workspaceCardInput.searchAliases) ? workspaceCardInput.searchAliases : [])
+      .map((item) => normalizeToken(item))
+      .filter(Boolean)
   }
   const standardDurationMinutes = Number(input.standardDurationMinutes || 0)
   const totalScore = Number(input.totalScore || 0)
@@ -45,7 +50,15 @@ function normalizeDefinition(input = {}) {
   if (!code || !name) {
     throw new Error('Exam config item must define code and name')
   }
-  if (!workspaceCard.title || !workspaceCard.subtitle || !workspaceCard.iconKey || !workspaceCard.accentTone) {
+  if (
+    !workspaceCard.title ||
+    !workspaceCard.subtitle ||
+    !workspaceCard.iconKey ||
+    !workspaceCard.accentTone ||
+    !workspaceCard.categoryKey ||
+    !workspaceCard.categoryLabel ||
+    !workspaceCard.searchAliases.length
+  ) {
     throw new Error(`Exam ${code} must define a complete workspaceCard`)
   }
   if (!WORKSPACE_CARD_ICON_KEYS.has(workspaceCard.iconKey)) {

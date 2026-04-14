@@ -13,12 +13,18 @@ describe('exam definitions', () => {
         title: expect.any(String),
         subtitle: expect.any(String),
         iconKey: expect.any(String),
-        accentTone: expect.any(String)
+        accentTone: expect.any(String),
+        categoryKey: expect.any(String),
+        categoryLabel: expect.any(String),
+        searchAliases: expect.any(Array)
       })
       expect(exam.workspaceCard.title.length).toBeGreaterThan(0)
       expect(exam.workspaceCard.subtitle.length).toBeGreaterThan(0)
       expect(exam.workspaceCard.iconKey.length).toBeGreaterThan(0)
       expect(exam.workspaceCard.accentTone.length).toBeGreaterThan(0)
+      expect(exam.workspaceCard.categoryKey.length).toBeGreaterThan(0)
+      expect(exam.workspaceCard.categoryLabel.length).toBeGreaterThan(0)
+      expect(exam.workspaceCard.searchAliases.length).toBeGreaterThan(0)
     })
   })
 
@@ -32,8 +38,11 @@ describe('exam definitions', () => {
       workspaceCard: {
         title: '333 教综',
         subtitle: '教育综合',
-        iconKey: 'logic-cube',
-        accentTone: 'blue'
+        iconKey: 'book-sprout',
+        accentTone: 'teal',
+        categoryKey: 'education',
+        categoryLabel: '教育学',
+        searchAliases: expect.arrayContaining(['333', '教综'])
       }
     })
     expect(exam.sections.map((section) => section.code)).toEqual([
@@ -64,8 +73,11 @@ describe('exam definitions', () => {
       workspaceCard: {
         title: '199 管综',
         subtitle: '管理类综合能力',
-        iconKey: 'logic-cube',
-        accentTone: 'plum'
+        iconKey: 'target-growth',
+        accentTone: 'orange',
+        categoryKey: 'management',
+        categoryLabel: '管理学',
+        searchAliases: expect.arrayContaining(['199', '管综'])
       }
     })
     expect(exam.sections.map((section) => section.code)).toEqual(['math', 'logic', 'writing'])

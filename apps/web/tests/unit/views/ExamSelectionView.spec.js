@@ -74,7 +74,13 @@ describe('ExamSelectionView', () => {
     const { app, container } = await mountView()
 
     expect(container.textContent).toContain('选择你的专属备考阵地')
-    expect(container.textContent).toContain('选择后，我们将为你生成独立的知识图谱与刷题环境。全程沉浸，互不干扰。')
+    expect(container.textContent).toContain('每门考试独立分域，进来就能直接进入对应题库、模考与复盘工作区。')
+    expect(container.textContent).toContain('统一科目入口')
+    expect(container.textContent).toContain('全部')
+    expect(container.textContent).toContain('工学')
+    expect(container.textContent).toContain('经济学')
+    expect(container.textContent).toContain('教育学')
+    expect(container.textContent).toContain('管理学')
     expect(container.textContent).toContain('408 计科')
     expect(container.textContent).toContain('396 经综')
     expect(container.textContent).toContain('333 教综')
@@ -88,6 +94,61 @@ describe('ExamSelectionView', () => {
 
     const cards = container.querySelectorAll('.exam-card')
     expect(cards).toHaveLength(4)
+    app.unmount()
+  })
+
+  it('filters cards by category tab', async () => {
+    const { app, container } = await mountView()
+
+    const educationTab = Array.from(container.querySelectorAll('.category-tab')).find((button) =>
+      button.textContent?.includes('教育学')
+    )
+    expect(educationTab).toBeTruthy()
+
+    educationTab.click()
+    await nextTick()
+
+    const cards = Array.from(container.querySelectorAll('.exam-card'))
+    expect(cards).toHaveLength(1)
+    expect(cards[0].textContent).toContain('333 教综')
+    expect(container.textContent).not.toContain('没有找到匹配科目')
+    app.unmount()
+  })
+
+  it('filters cards by search term and renders the section overflow badge', async () => {
+    const { app, container } = await mountView()
+
+    const input = container.querySelector('input[type="search"]')
+    expect(input).toBeTruthy()
+
+    input.value = '教育'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+
+    const cards = Array.from(container.querySelectorAll('.exam-card'))
+    expect(cards).toHaveLength(1)
+    expect(cards[0].textContent).toContain('333 教综')
+    expect(cards[0].textContent).toContain('+1')
+    app.unmount()
+  })
+
+  it('shows an empty state when category and search have no intersection', async () => {
+    const { app, container } = await mountView()
+
+    const engineeringTab = Array.from(container.querySelectorAll('.category-tab')).find((button) =>
+      button.textContent?.includes('工学')
+    )
+    expect(engineeringTab).toBeTruthy()
+    engineeringTab.click()
+
+    const input = container.querySelector('input[type="search"]')
+    expect(input).toBeTruthy()
+    input.value = '教育'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+
+    expect(container.textContent).toContain('没有找到匹配科目')
+    expect(container.querySelectorAll('.exam-card')).toHaveLength(0)
     app.unmount()
   })
 

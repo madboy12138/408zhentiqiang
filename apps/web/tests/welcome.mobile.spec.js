@@ -5,6 +5,8 @@ test.describe('迎宾页移动端 Chromium', () => {
     await page.goto('/')
 
     await expect(page.getByRole('heading', { name: '选择你的专属备考阵地' })).toBeVisible()
+    await expect(page.locator('.welcome-controls')).toContainText('全部')
+    await expect(page.getByPlaceholder('搜索科目代码或名称')).toBeVisible()
     await expect(page.locator('.welcome-grid-cards')).toHaveScreenshot('welcome-mobile-cards.png', {
       animations: 'disabled',
       caret: 'hide'
@@ -17,5 +19,6 @@ test.describe('迎宾页移动端 Chromium', () => {
     expect(firstBox).toBeTruthy()
     expect(secondBox).toBeTruthy()
     expect(secondBox.y).toBeGreaterThan(firstBox.y + firstBox.height - 8)
+    expect(Math.abs(firstBox.width - secondBox.width)).toBeLessThan(4)
   })
 })
