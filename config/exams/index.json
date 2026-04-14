@@ -74,6 +74,41 @@
       "durationPolicy": {
         "standardRoundFactor": 1
       }
+    },
+    {
+      "code": "333",
+      "name": "教育综合",
+      "workspaceCard": {
+        "title": "333 教综",
+        "subtitle": "教育综合",
+        "iconKey": "logic-cube",
+        "accentTone": "blue"
+      },
+      "standardDurationMinutes": 180,
+      "totalScore": 150,
+      "sections": [
+        { "code": "principles", "label": "教育学原理", "order": 1, "knowledgeTaxonomyKey": "principles" },
+        { "code": "cn_history", "label": "中国教育史", "order": 2, "knowledgeTaxonomyKey": "cn_history" },
+        { "code": "foreign_history", "label": "外国教育史", "order": 3, "knowledgeTaxonomyKey": "foreign_history" },
+        { "code": "psychology", "label": "教育心理学", "order": 4, "knowledgeTaxonomyKey": "psychology" }
+      ],
+      "questionTypes": [
+        {
+          "code": "choice",
+          "label": "选择题",
+          "allowedAnswerTypes": ["single_choice"],
+          "allowedSections": ["principles", "cn_history", "foreign_history", "psychology"]
+        },
+        {
+          "code": "comprehensive",
+          "label": "综合题",
+          "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["principles", "cn_history", "foreign_history", "psychology"]
+        }
+      ],
+      "durationPolicy": {
+        "standardRoundFactor": 1
+      }
     }
   ]
 }

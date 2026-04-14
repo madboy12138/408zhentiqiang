@@ -61,7 +61,32 @@ export const SYLLABUS = {
   'CN-4-3': { name: 'ARP、DHCP 与 ICMP', subject: '计算机网络' },
   'CN-5-1': { name: 'UDP、TCP 报文段与首部', subject: '计算机网络' },
   'CN-5-2': { name: 'TCP 流量控制与拥塞控制', subject: '计算机网络' },
-  'CN-6-1': { name: '应用层协议：DNS / FTP / HTTP / E-mail', subject: '计算机网络' }
+  'CN-6-1': { name: '应用层协议：DNS / FTP / HTTP / E-mail', subject: '计算机网络' },
+
+  // ========================== 教育学原理 (EP) ==========================
+  'EP-1-1': { name: '教育与教育学的基本问题', subject: '教育学原理' },
+  'EP-2-1': { name: '教育目的与培养目标', subject: '教育学原理' },
+  'EP-3-1': { name: '课程与课程改革', subject: '教育学原理' },
+  'EP-4-1': { name: '教学过程与教学原则', subject: '教育学原理' },
+  'EP-5-1': { name: '德育过程与德育原则', subject: '教育学原理' },
+
+  // ========================== 中国教育史 (CEH) ==========================
+  'CEH-1-1': { name: '先秦时期的教育形态', subject: '中国教育史' },
+  'CEH-2-1': { name: '科举制度与学校教育', subject: '中国教育史' },
+  'CEH-3-1': { name: '近代学制改革与新式教育', subject: '中国教育史' },
+  'CEH-4-1': { name: '蔡元培的大学教育思想', subject: '中国教育史' },
+
+  // ========================== 外国教育史 (FEH) ==========================
+  'FEH-1-1': { name: '古希腊教育思想', subject: '外国教育史' },
+  'FEH-2-1': { name: '夸美纽斯与近代教育学', subject: '外国教育史' },
+  'FEH-3-1': { name: '杜威的实用主义教育理论', subject: '外国教育史' },
+  'FEH-4-1': { name: '现代教育制度演进', subject: '外国教育史' },
+
+  // ========================== 教育心理学 (PSY) ==========================
+  'PSY-1-1': { name: '学习理论的主要流派', subject: '教育心理学' },
+  'PSY-2-1': { name: '学习动机与成败归因', subject: '教育心理学' },
+  'PSY-3-1': { name: '知识迁移与问题解决', subject: '教育心理学' },
+  'PSY-4-1': { name: '品德形成与社会性发展', subject: '教育心理学' }
 }
 
 const SUBJECT_META = {
@@ -108,6 +133,43 @@ const SUBJECT_META = {
       { number: '4', name: '网络层', shortName: '网络层', focus: 'IP、路由、ARP / ICMP / DHCP 等协议' },
       { number: '5', name: '传输层', shortName: '传输层', focus: 'UDP、TCP、流量控制与拥塞控制' },
       { number: '6', name: '应用层', shortName: '应用层', focus: 'DNS、FTP、HTTP 与电子邮件' }
+    ]
+  },
+  教育学原理: {
+    key: 'principles',
+    chapters: [
+      { number: '1', name: '教育与教育学', shortName: '教育学基础', focus: '教育概念、教育学对象与发展脉络' },
+      { number: '2', name: '教育目的', shortName: '教育目的', focus: '教育目的、培养目标与人的全面发展' },
+      { number: '3', name: '课程', shortName: '课程', focus: '课程理论、课程实施与课程改革' },
+      { number: '4', name: '教学', shortName: '教学', focus: '教学过程、原则、方法与组织形式' },
+      { number: '5', name: '德育', shortName: '德育', focus: '德育过程、原则与途径' }
+    ]
+  },
+  中国教育史: {
+    key: 'cn_history',
+    chapters: [
+      { number: '1', name: '古代教育的形成', shortName: '古代教育', focus: '先秦至汉唐时期教育制度与思想' },
+      { number: '2', name: '科举与学校教育', shortName: '科举与学校', focus: '隋唐宋元明清学校教育与科举制度' },
+      { number: '3', name: '近代教育转型', shortName: '近代转型', focus: '近代学制改革与新式教育兴起' },
+      { number: '4', name: '教育家的实践与思想', shortName: '教育家', focus: '蔡元培等近现代教育家的教育主张' }
+    ]
+  },
+  外国教育史: {
+    key: 'foreign_history',
+    chapters: [
+      { number: '1', name: '古代西方教育', shortName: '古代西方', focus: '古希腊、古罗马教育传统与思想' },
+      { number: '2', name: '近代教育学形成', shortName: '近代教育学', focus: '夸美纽斯等近代教育思想家' },
+      { number: '3', name: '现代教育思想', shortName: '现代教育思想', focus: '杜威等现代教育理论与流派' },
+      { number: '4', name: '现代教育制度', shortName: '现代制度', focus: '现代学校制度与教育发展趋势' }
+    ]
+  },
+  教育心理学: {
+    key: 'psychology',
+    chapters: [
+      { number: '1', name: '学习理论', shortName: '学习理论', focus: '行为主义、认知主义与建构主义' },
+      { number: '2', name: '学习动机', shortName: '学习动机', focus: '动机理论、归因与学习坚持' },
+      { number: '3', name: '迁移与问题解决', shortName: '迁移与问题解决', focus: '知识迁移、策略与问题解决过程' },
+      { number: '4', name: '品德与社会性发展', shortName: '品德发展', focus: '品德形成、社会性与人格发展' }
     ]
   }
 }

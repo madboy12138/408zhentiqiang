@@ -51,6 +51,26 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(semantics["resultViewKey"], "subjective")
         self.assertEqual([item["code"] for item in metadata_items], ["choice", "comprehensive"])
 
+    def test_resolve_question_type_semantics_for_333_comprehensive(self) -> None:
+        with self.SessionLocal() as db:
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code="333",
+                section_code="principles",
+                answer_type="structured_text",
+                question_type_code="comprehensive",
+            )
+            metadata_items = list_exam_question_type_metadata(db, exam_code="333", section_code="principles")
+
+        self.assertEqual(semantics["examName"], "教育综合")
+        self.assertEqual(semantics["sectionLabel"], "教育学原理")
+        self.assertEqual(semantics["questionTypeLabel"], "综合题")
+        self.assertEqual(semantics["scorerKey"], "subjective_rubric")
+        self.assertEqual(semantics["rubricTemplateKey"], "subjective_rubric")
+        self.assertEqual(semantics["rubricVersion"], "v1")
+        self.assertEqual(semantics["resultViewKey"], "subjective")
+        self.assertEqual([item["code"] for item in metadata_items], ["choice", "comprehensive"])
+
     def test_resolve_question_type_semantics_for_396_essay(self) -> None:
         with self.SessionLocal() as db:
             semantics = resolve_question_type_semantics(
@@ -100,6 +120,56 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(row["rubric_template_version"], "v1")
         self.assertEqual(row["result_view_key"], "essay")
         self.assertEqual(row["grading_rubric"]["templateKey"], "essay_rubric")
+        self.assertEqual(row["grading_rubric"]["templateVersion"], "v1")
+
+    def test_build_question_row_from_source_supports_333_comprehensive(self) -> None:
+        row = build_question_row_from_source(
+            {
+                "examCode": "333",
+                "year": 2026,
+                "questionId": 31,
+                "answerType": "structured_text",
+                "questionType": "comprehensive",
+                "section": "principles",
+                "score": 30,
+                "title": "333 教育综合综合题",
+                "pointIds": ["EP-4-1"],
+                "answer": "参考答案",
+                "subQuestions": [{"id": 1, "stem": "论述启发性教学原则"}],
+                "gradingRubric": {
+                    "version": "v1",
+                    "status": "published",
+                    "totalScore": 30,
+                    "subQuestions": [
+                        {
+                            "label": "(1)",
+                            "prompt": "论述启发性教学原则",
+                            "questionType": "reasoning",
+                            "maxScore": 30,
+                            "sourceQuestionLabels": ["(1)"],
+                            "sourceQuestionIndexes": [1],
+                            "scoringPoints": [
+                                {
+                                    "title": "原理界定",
+                                    "maxScore": 30,
+                                    "description": "准确说明启发性教学原则",
+                                }
+                            ],
+                        }
+                    ],
+                },
+            },
+            stem="论述启发性教学原则的基本要求，并结合课堂教学说明如何落实。",
+            analysis="关注原理、要求与课堂运用。",
+            source_label="333 综合题",
+        )
+
+        self.assertEqual(row["scorer_key"], "subjective_rubric")
+        self.assertEqual(row["rubric_template_key"], "subjective_rubric")
+        self.assertEqual(row["rubric_template_version"], "v1")
+        self.assertEqual(row["result_view_key"], "subjective")
+        self.assertEqual(row["section"], "principles")
+        self.assertEqual(row["grading_rubric"]["templateKey"], "subjective_rubric")
         self.assertEqual(row["grading_rubric"]["templateVersion"], "v1")
 
 

@@ -69,4 +69,26 @@ describe('questionNormalizer', () => {
     expect(list.map((item) => item.id)).toEqual([3, 1])
     expect([...list].sort(compareQuestionById).map((item) => item.id)).toEqual([1, 3])
   })
+
+  it('maps 333 sections to localized labels', () => {
+    const normalized = normalizeQuestion({
+      examCode: '333',
+      questionUid: 'q-333-31',
+      questionId: 31,
+      year: 2026,
+      answerType: 'structured_text',
+      questionType: 'comprehensive',
+      section: 'principles',
+      pointIds: ['EP-4-1']
+    })
+
+    expect(normalized).toMatchObject({
+      examCode: '333',
+      type: 'subjective',
+      section: 'principles',
+      sectionLabel: '教育学原理',
+      subjectLabel: '教育学原理',
+      pointIds: ['EP-4-1']
+    })
+  })
 })

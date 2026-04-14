@@ -6,6 +6,7 @@ describe('exam definitions', () => {
     const exams = listExamDefinitions()
 
     expect(exams.length).toBeGreaterThan(0)
+    expect(exams.map((exam) => exam.code)).toEqual(expect.arrayContaining(['408', '396', '333']))
 
     exams.forEach((exam) => {
       expect(exam.workspaceCard).toMatchObject({
@@ -19,5 +20,37 @@ describe('exam definitions', () => {
       expect(exam.workspaceCard.iconKey.length).toBeGreaterThan(0)
       expect(exam.workspaceCard.accentTone.length).toBeGreaterThan(0)
     })
+  })
+
+  it('defines the 333 section and question type contract', () => {
+    const exam = listExamDefinitions().find((item) => item.code === '333')
+
+    expect(exam).toMatchObject({
+      name: '教育综合',
+      standardDurationMinutes: 180,
+      totalScore: 150,
+      workspaceCard: {
+        title: '333 教综',
+        subtitle: '教育综合',
+        iconKey: 'logic-cube',
+        accentTone: 'blue'
+      }
+    })
+    expect(exam.sections.map((section) => section.code)).toEqual([
+      'principles',
+      'cn_history',
+      'foreign_history',
+      'psychology'
+    ])
+    expect(exam.questionTypes).toEqual([
+      expect.objectContaining({
+        code: 'choice',
+        allowedAnswerTypes: ['single_choice']
+      }),
+      expect.objectContaining({
+        code: 'comprehensive',
+        allowedAnswerTypes: ['structured_text']
+      })
+    ])
   })
 })

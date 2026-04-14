@@ -3,6 +3,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -121,6 +122,43 @@ class ExamReviewApiTestCase(unittest.TestCase):
                         answer="",
                         sub_questions=[{"id": 1, "stem": "请回答", "answer": ""}],
                     ),
+                    build_question(
+                        question_uid="q_review_333_choice_wrong",
+                        exam_code="333",
+                        year=2026,
+                        question_id=1,
+                        type="choice",
+                        subject="principles",
+                        title="333 选择题 1",
+                        stem="333 第一题题干",
+                        analysis="333 第一题解析",
+                        point_ids=["EP-1-1"],
+                        options=[
+                            {"key": "A", "text": "选项 A"},
+                            {"key": "B", "text": "选项 B"},
+                            {"key": "C", "text": "选项 C"},
+                            {"key": "D", "text": "选项 D"},
+                        ],
+                        answer="B",
+                        sub_questions=[],
+                        score=5,
+                    ),
+                    build_question(
+                        question_uid="q_review_333_subjective",
+                        exam_code="333",
+                        year=2026,
+                        question_id=31,
+                        type="subjective",
+                        subject="principles",
+                        title="333 综合题 31",
+                        stem="论述启发性教学原则的基本要求。",
+                        analysis="说明原理与运用。",
+                        point_ids=["EP-4-1"],
+                        options=[],
+                        answer="参考答案",
+                        sub_questions=[{"id": 1, "stem": "论述启发性教学原则", "answer": ""}],
+                        score=30,
+                    ),
                 ]
             )
             db.commit()
@@ -192,6 +230,49 @@ class ExamReviewApiTestCase(unittest.TestCase):
             session = db.get(ExamSession, session_id)
             self.assertIsNotNone(session)
             self.assertIsNotNone(session.reviewed_at)
+
+    def test_review_supports_333_section_labels(self) -> None:
+        headers = self._register_and_get_auth_headers("review_user_333")
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"examCode": "333", "mode": "year_full", "year": 2026},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        wrong_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_review_333_choice_wrong",
+            params={"examCode": "333"},
+            json={"selectedOption": "A", "subjectiveAnswer": "", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(wrong_response.status_code, 200)
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit",
+                params={"examCode": "333"},
+                headers=headers,
+            )
+        self.assertEqual(submit_response.status_code, 200)
+
+        with patch("app.services.exam_review_service.queue_subjective_grading_for_session", return_value=True):
+            review_response = self.client.get(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review",
+                params={"examCode": "333"},
+                headers=headers,
+            )
+        self.assertEqual(review_response.status_code, 200)
+        payload = review_response.json()
+        self.assertEqual(
+            [item["questionUid"] for item in payload["items"]],
+            ["q_review_333_choice_wrong", "q_review_333_subjective"],
+        )
+        self.assertEqual(payload["items"][0]["sectionLabel"], "教育学原理")
+        self.assertEqual(payload["items"][1]["sectionLabel"], "教育学原理")
+        self.assertEqual(payload["items"][1]["questionType"], "comprehensive")
+        self.assertEqual(payload["summary"], {"totalReviewItems": 2})
 
     def test_in_progress_session_cannot_open_review(self) -> None:
         headers = self._register_and_get_auth_headers("review_user_three")

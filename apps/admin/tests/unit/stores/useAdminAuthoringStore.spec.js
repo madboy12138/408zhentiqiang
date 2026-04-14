@@ -264,4 +264,40 @@ describe('useAdminAuthoringStore', () => {
     expect(store.previewActionDisabled.value).toBe(true)
     expect(store.publishDisabledReason.value).toBe('请选择考试')
   })
+
+  it('supports 333 section options and starter taxonomy suggestions', async () => {
+    routerState.currentRoute.value = { query: { exam: '333' } }
+    getAuthoringMetadataMock.mockResolvedValue({ items: [] })
+
+    const { useAdminAuthoringStore } = await loadStoreModule()
+    const store = useAdminAuthoringStore()
+
+    expect(store.form.examCode).toBe('333')
+    expect(store.sectionOptions.value.map((item) => item.value)).toEqual([
+      'principles',
+      'cn_history',
+      'foreign_history',
+      'psychology'
+    ])
+
+    store.form.section = 'principles'
+    store.togglePoint('EP-4-1')
+    store.pointSearchQuery.value = '教学'
+
+    expect(store.selectedPointEntries.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'EP-4-1',
+          name: '教学过程与教学原则'
+        })
+      ])
+    )
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'EP-4-1'
+        })
+      ])
+    )
+  })
 })

@@ -233,6 +233,22 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
             "submissionCount": 0,
         })
 
+    def test_metadata_includes_333_comprehensive_binding(self) -> None:
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/admin/authoring/metadata",
+            params={"examCode": "333", "section": "principles"},
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["examCode"], "333")
+        self.assertEqual(payload["sectionCode"], "principles")
+        self.assertEqual([item["code"] for item in payload["items"]], ["choice", "comprehensive"])
+        self.assertEqual([item["sectionLabel"] for item in payload["items"]], ["教育学原理", "教育学原理"])
+        self.assertEqual(payload["items"][1]["rubricTemplateKey"], "subjective_rubric")
+        self.assertEqual(payload["items"][1]["resultViewKey"], "subjective")
+
     def test_legacy_load_endpoint_is_no_longer_available(self) -> None:
         response = self.client.get(
             f"{settings.api_v1_prefix}/admin/authoring/load",
@@ -278,6 +294,41 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(reloaded["questionUid"], "q_admin_authoring_1")
         self.assertEqual(reloaded["year"], 2026)
         self.assertEqual(reloaded["questionId"], 18)
+
+    def test_preview_supports_333_comprehensive_draft(self) -> None:
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/admin/authoring/preview",
+            json={
+                "questionUid": "",
+                "examCode": "333",
+                "year": 2026,
+                "questionId": 31,
+                "answerType": "structured_text",
+                "questionType": "comprehensive",
+                "section": "principles",
+                "score": 30,
+                "title": "333 综合题预览测试",
+                "pointIds": ["EP-4-1"],
+                "options": [],
+                "answer": "参考答案",
+                "stem": "论述启发性教学原则的基本要求，并结合课堂教学说明如何落实。",
+                "analysis": "关注原理、要求与运用。",
+                "subQuestions": [{"id": 1, "stem": "论述启发性教学原则"}],
+                "gradingRubric": {},
+                "gradingRubricDraft": {},
+                "overwrite": True,
+            },
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["question"]["examCode"], "333")
+        self.assertEqual(payload["question"]["questionType"], "comprehensive")
+        self.assertEqual(payload["question"]["section"], "principles")
+        self.assertEqual(payload["question"]["rubricTemplateKey"], "subjective_rubric")
+        self.assertIn("examCode: '333'", payload["markdown"])
+        self.assertIn("questionType: comprehensive", payload["markdown"])
 
     def test_generate_grading_rubric_supports_396_essay_context(self) -> None:
         with patch("app.api.v1.endpoints.admin_authoring.generate_grading_rubric") as mock_generate:
@@ -352,6 +403,84 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
             stem="请围绕效率与公平写一篇短文。",
             answer="参考范文",
             analysis="关注立意、论证和结构。",
+        )
+
+    def test_generate_grading_rubric_supports_333_comprehensive_context(self) -> None:
+        with patch("app.api.v1.endpoints.admin_authoring.generate_grading_rubric") as mock_generate:
+            mock_generate.return_value = (
+                [{"id": 1, "stem": "论述启发性教学原则"}],
+                {
+                    "version": "v1",
+                    "status": "draft",
+                    "updatedBy": "ai",
+                    "updatedAt": "",
+                    "templateKey": "subjective_rubric",
+                    "templateVersion": "v1",
+                    "totalScore": 30,
+                    "subQuestions": [
+                        {
+                            "label": "(1)",
+                            "prompt": "论述启发性教学原则",
+                            "questionType": "reasoning",
+                            "maxScore": 30,
+                            "sourceQuestionLabels": ["(1)"],
+                            "sourceQuestionIndexes": [1],
+                            "requires": [],
+                            "blocking": False,
+                            "partialPolicy": "allow_partial",
+                            "resultAnswer": "",
+                            "resultAliases": [],
+                            "resultGradingNotes": "",
+                            "scoringPoints": [
+                                {
+                                    "title": "原理界定",
+                                    "maxScore": 30,
+                                    "description": "准确说明启发性教学原则",
+                                    "acceptableAliases": [],
+                                    "deductionNotes": "",
+                                    "strictness": "normal",
+                                    "requires": [],
+                                    "blocking": False,
+                                    "partialPolicy": "allow_partial",
+                                }
+                            ],
+                        }
+                    ],
+                },
+                [],
+                {"model": "mock"},
+            )
+
+            response = self.client.post(
+                f"{settings.api_v1_prefix}/admin/authoring/generate-grading-rubric",
+                json={
+                    "examCode": "333",
+                    "title": "333 综合题",
+                    "answerType": "structured_text",
+                    "questionType": "comprehensive",
+                    "section": "principles",
+                    "score": 30,
+                    "answer": "参考答案",
+                    "stem": "论述启发性教学原则的基本要求，并结合课堂教学说明如何落实。",
+                    "analysis": "关注原理、要求与运用。",
+                    "subQuestions": [],
+                },
+                headers=self._admin_headers(),
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["gradingRubricDraft"]["status"], "draft")
+        self.assertEqual(payload["gradingRubricDraft"]["templateKey"], "subjective_rubric")
+        self.assertEqual(payload["subQuestions"][0]["stem"], "论述启发性教学原则")
+        mock_generate.assert_called_once_with(
+            exam_code="333",
+            section="principles",
+            question_type="comprehensive",
+            title="333 综合题",
+            stem="论述启发性教学原则的基本要求，并结合课堂教学说明如何落实。",
+            answer="参考答案",
+            analysis="关注原理、要求与运用。",
         )
 
     def test_publish_supports_396_essay_with_existing_rubric_structure(self) -> None:
@@ -465,6 +594,141 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
             ["审题立意", "结构组织", "论证内容", "语言表达"],
         )
         self.assertEqual(len(published["question"]["gradingRubric"]["extension"]["dimensions"]), 4)
+
+    def test_publish_supports_333_comprehensive_with_subjective_rubric(self) -> None:
+        payload = {
+            "questionUid": "",
+            "examCode": "333",
+            "year": 2026,
+            "questionId": 31,
+            "answerType": "structured_text",
+            "questionType": "comprehensive",
+            "section": "principles",
+            "score": 30,
+            "title": "333 综合题发布测试",
+            "pointIds": ["EP-4-1"],
+            "options": [],
+            "answer": "参考答案",
+            "stem": "论述启发性教学原则的基本要求，并结合课堂教学说明如何落实。",
+            "analysis": "关注原理、要求与运用。",
+            "subQuestions": [{"id": 1, "stem": "论述启发性教学原则"}],
+            "gradingRubric": {
+                "templateKey": "subjective_rubric",
+                "templateVersion": "v1",
+                "version": "v1",
+                "status": "published",
+                "updatedBy": "admin",
+                "updatedAt": "",
+                "totalScore": 30,
+                "subQuestions": [
+                    {
+                        "label": "(1)",
+                        "prompt": "论述启发性教学原则",
+                        "questionType": "reasoning",
+                        "maxScore": 30,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial",
+                        "resultAnswer": "",
+                        "resultAliases": [],
+                        "resultGradingNotes": "",
+                        "scoringPoints": [
+                            {
+                                "title": "原理界定",
+                                "maxScore": 10,
+                                "description": "准确说明启发性教学原则",
+                                "acceptableAliases": [],
+                                "deductionNotes": "",
+                                "strictness": "normal",
+                                "requires": [],
+                                "blocking": False,
+                                "partialPolicy": "allow_partial",
+                            },
+                            {
+                                "title": "基本要求",
+                                "maxScore": 10,
+                                "description": "概括贯彻该原则的主要要求",
+                                "acceptableAliases": [],
+                                "deductionNotes": "",
+                                "strictness": "normal",
+                                "requires": [],
+                                "blocking": False,
+                                "partialPolicy": "allow_partial",
+                            },
+                            {
+                                "title": "教学运用",
+                                "maxScore": 10,
+                                "description": "结合课堂教学说明落实方式",
+                                "acceptableAliases": [],
+                                "deductionNotes": "",
+                                "strictness": "normal",
+                                "requires": [],
+                                "blocking": False,
+                                "partialPolicy": "allow_partial",
+                            },
+                        ],
+                    }
+                ],
+            },
+            "gradingRubricDraft": {
+                "templateKey": "subjective_rubric",
+                "templateVersion": "v1",
+                "version": "v1",
+                "status": "draft",
+                "updatedBy": "ai",
+                "updatedAt": "",
+                "totalScore": 30,
+                "subQuestions": [
+                    {
+                        "label": "(1)",
+                        "prompt": "论述启发性教学原则",
+                        "questionType": "reasoning",
+                        "maxScore": 30,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial",
+                        "resultAnswer": "",
+                        "resultAliases": [],
+                        "resultGradingNotes": "",
+                        "scoringPoints": [
+                            {
+                                "title": "原理界定",
+                                "maxScore": 30,
+                                "description": "准确说明启发性教学原则",
+                                "acceptableAliases": [],
+                                "deductionNotes": "",
+                                "strictness": "normal",
+                                "requires": [],
+                                "blocking": False,
+                                "partialPolicy": "allow_partial",
+                            }
+                        ],
+                    }
+                ],
+            },
+            "overwrite": True,
+        }
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/admin/authoring/publish",
+            json=payload,
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        published = response.json()
+        self.assertEqual(published["question"]["examCode"], "333")
+        self.assertEqual(published["question"]["questionType"], "comprehensive")
+        self.assertEqual(published["question"]["section"], "principles")
+        self.assertEqual(published["question"]["gradingRubric"]["status"], "published")
+        self.assertEqual(published["question"]["gradingRubricDraft"]["status"], "draft")
+        self.assertEqual(published["question"]["gradingRubric"]["templateKey"], "subjective_rubric")
+        self.assertEqual(published["question"]["gradingRubric"]["totalScore"], 30)
+        self.assertEqual(published["question"]["resultViewKey"], "subjective")
 
 
 if __name__ == "__main__":

@@ -241,6 +241,76 @@ class ExamsApiTestCase(unittest.TestCase):
                             },
                         },
                     ),
+                    build_question(
+                        question_uid="q_exam_333_choice_1",
+                        exam_code="333",
+                        year=2026,
+                        question_id=1,
+                        type="choice",
+                        subject="principles",
+                        title="333 选择题 1",
+                        stem="下列关于教育活动本质的表述中，最能体现教育活动基本规定性的是（ ）。",
+                        analysis="教育是有目的地培养人的社会活动。",
+                        point_ids=["EP-1-1"],
+                        options=[
+                            {"key": "A", "text": "教育是个体完全自发的成长过程"},
+                            {"key": "B", "text": "教育是有目的地培养人的社会活动"},
+                            {"key": "C", "text": "教育等同于知识传递和技能训练"},
+                            {"key": "D", "text": "教育仅指学校中的课堂教学活动"},
+                        ],
+                        answer="B",
+                        sub_questions=[],
+                        score=5,
+                    ),
+                    build_question(
+                        question_uid="q_exam_333_subjective_31",
+                        exam_code="333",
+                        year=2026,
+                        question_id=31,
+                        type="subjective",
+                        subject="principles",
+                        title="333 综合题 31",
+                        stem="论述启发性教学原则的基本要求，并结合课堂教学说明如何落实。",
+                        analysis="需要说明原理、要求与课堂运用。",
+                        point_ids=["EP-4-1"],
+                        options=[],
+                        answer="参考答案",
+                        sub_questions=[{"id": 1, "stem": "论述启发性教学原则", "answer": "说明原理并结合教学运用"}],
+                        grading_rubric={
+                            "templateKey": "subjective_rubric",
+                            "templateVersion": "v1",
+                            "status": "published",
+                            "totalScore": 30,
+                            "subQuestions": [
+                                {
+                                    "label": "(1)",
+                                    "prompt": "论述启发性教学原则",
+                                    "questionType": "reasoning",
+                                    "maxScore": 30,
+                                    "sourceQuestionLabels": ["(1)"],
+                                    "sourceQuestionIndexes": [1],
+                                    "scoringPoints": [
+                                        {
+                                            "title": "原理界定",
+                                            "maxScore": 10,
+                                            "description": "准确说明启发性教学原则",
+                                        },
+                                        {
+                                            "title": "基本要求",
+                                            "maxScore": 10,
+                                            "description": "概括贯彻该原则的主要要求",
+                                        },
+                                        {
+                                            "title": "教学运用",
+                                            "maxScore": 10,
+                                            "description": "结合课堂教学说明落实方式",
+                                        },
+                                    ],
+                                }
+                            ],
+                        },
+                        score=30,
+                    ),
                 ]
             )
             db.commit()
@@ -1122,6 +1192,72 @@ class ExamsApiTestCase(unittest.TestCase):
             self.assertIsNotNone(answer)
             self.assertEqual(answer.subjective_grading_status, "graded")
             self.assertEqual(answer.score_awarded, 18)
+
+    def test_333_session_uses_actual_question_scores_and_review_labels(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"examCode": "333", "mode": "year_full", "year": 2026},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_payload = create_response.json()
+        session_id = session_payload["session"]["id"]
+        self.assertEqual(session_payload["session"]["examCode"], "333")
+        self.assertEqual(session_payload["session"]["durationMinutes"], 180)
+        self.assertEqual(len(session_payload["items"]), 2)
+        self.assertEqual(session_payload["items"][0]["sectionLabel"], "教育学原理")
+        self.assertEqual(session_payload["items"][1]["questionType"], "comprehensive")
+
+        save_choice_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_333_choice_1",
+            params={"examCode": "333"},
+            json={"selectedOption": "A", "subjectiveAnswer": "", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(save_choice_response.status_code, 200)
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit",
+                params={"examCode": "333"},
+                headers=headers,
+            )
+        self.assertEqual(submit_response.status_code, 200)
+
+        with patch("app.services.subjective_grading_service.publish_exam_session_event", return_value=None):
+            run_subjective_grading_for_session(session_id)
+
+        result_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/result",
+            params={"examCode": "333"},
+            headers=headers,
+        )
+        self.assertEqual(result_response.status_code, 200)
+        result_payload = result_response.json()
+        self.assertTrue(result_payload["session"]["finalScoreReady"])
+        self.assertEqual(result_payload["session"]["objectiveTotalScore"], 5)
+        self.assertEqual(result_payload["session"]["subjectiveTotalScore"], 30)
+        self.assertEqual(result_payload["session"]["finalTotalPossible"], 35)
+        self.assertEqual(result_payload["session"]["finalTotalScore"], 0)
+        self.assertEqual(result_payload["summary"]["reviewableCount"], 2)
+        self.assertEqual(result_payload["objectiveItems"][0]["sectionLabel"], "教育学原理")
+        self.assertEqual(result_payload["subjectiveItems"][0]["sectionLabel"], "教育学原理")
+        self.assertEqual(result_payload["subjectiveItems"][0]["rubricTemplateKey"], "subjective_rubric")
+        self.assertEqual(result_payload["subjectiveItems"][0]["gradingStatus"], "graded")
+
+        review_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=reviewable",
+            params={"examCode": "333"},
+            headers=headers,
+        )
+        self.assertEqual(review_response.status_code, 200)
+        review_payload = review_response.json()
+        self.assertEqual([item["questionUid"] for item in review_payload["items"]], ["q_exam_333_choice_1", "q_exam_333_subjective_31"])
+        self.assertEqual(review_payload["items"][0]["sectionLabel"], "教育学原理")
+        self.assertEqual(review_payload["items"][1]["sectionLabel"], "教育学原理")
+        self.assertEqual(review_payload["items"][1]["questionType"], "comprehensive")
 
     def test_subjective_grading_worker_ignores_deleted_account_mid_grading(self) -> None:
         headers = self._register_and_get_auth_headers()

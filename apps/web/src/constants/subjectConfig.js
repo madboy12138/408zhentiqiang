@@ -7,7 +7,11 @@ const sectionPresentationMap = {
   cn: { icon: '🌐', tone: 'cn' },
   math: { icon: '∑', tone: 'math' },
   logic: { icon: '◎', tone: 'logic' },
-  writing: { icon: '✍', tone: 'writing' }
+  writing: { icon: '✍', tone: 'writing' },
+  principles: { icon: '📘', tone: 'principles' },
+  cn_history: { icon: '🏯', tone: 'cn_history' },
+  foreign_history: { icon: '🏛', tone: 'foreign_history' },
+  psychology: { icon: '🧠', tone: 'psychology' }
 }
 
 const defaultExamCode = String(listExamDefinitions()[0]?.code || '').trim()

@@ -104,6 +104,54 @@ class GradingAiContextTestCase(unittest.TestCase):
         self.assertNotIn("严谨的 408", prompt)
         self.assertIn('"examCode": "396"', user_prompt)
 
+    def test_333_grading_prompt_contains_exam_context(self) -> None:
+        question = build_question(
+            question_uid="q_prompt_333",
+            exam_code="333",
+            year=2026,
+            question_id=31,
+            type="subjective",
+            subject="principles",
+            title="333 综合题",
+            stem="论述启发性教学原则的基本要求。",
+            analysis="需要说明原理、要求与课堂落实。",
+            point_ids=["EP-4-1"],
+            options=[],
+            answer="参考答案",
+            sub_questions=[{"id": 1, "stem": "论述启发性教学原则"}],
+            question_type="comprehensive",
+        )
+
+        exam_context = build_exam_grading_context(question=question)
+        prompt = grading_system_prompt(exam_context)
+        user_prompt = grading_user_prompt(
+            question=question,
+            exam_context=exam_context,
+            grading_rubric={"status": "published", "totalScore": 30, "subQuestions": []},
+            answer_text="学生作答",
+        )
+
+        self.assertIn("examCode=333", prompt)
+        self.assertIn("教育综合 / 教育学原理 / 综合题", prompt)
+        self.assertIn('"examCode": "333"', user_prompt)
+        self.assertIn('"questionTypeLabel": "综合题"', user_prompt)
+
+    def test_333_rubric_generation_prompt_uses_subjective_template(self) -> None:
+        exam_context = build_exam_rubric_context(exam_code="333", section="principles", question_type="comprehensive")
+        prompt = generation_system_prompt(exam_context)
+        user_prompt = generation_user_prompt(
+            "333 综合题",
+            "论述启发性教学原则的基本要求。",
+            {"referenceAnswer": "参考答案", "analysis": "关注原理与运用。"},
+            exam_context,
+        )
+
+        self.assertIn("examCode=333", prompt)
+        self.assertIn("教育综合 / 教育学原理 / 综合题", prompt)
+        self.assertNotIn("固定输出四个评分维度", user_prompt)
+        self.assertIn('"rubricTemplateKey": "subjective_rubric"', user_prompt)
+        self.assertIn('"sectionLabel": "教育学原理"', user_prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

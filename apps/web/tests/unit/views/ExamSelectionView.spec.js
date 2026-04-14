@@ -77,13 +77,15 @@ describe('ExamSelectionView', () => {
     expect(container.textContent).toContain('选择后，我们将为你生成独立的知识图谱与刷题环境。全程沉浸，互不干扰。')
     expect(container.textContent).toContain('408 计科')
     expect(container.textContent).toContain('396 经综')
+    expect(container.textContent).toContain('333 教综')
     expect(container.textContent).toContain('数据结构')
     expect(container.textContent).toContain('逻辑推理')
+    expect(container.textContent).toContain('教育学原理')
     expect(container.textContent).toContain('150 分')
     expect(container.textContent).toContain('180 分钟')
 
     const cards = container.querySelectorAll('.exam-card')
-    expect(cards).toHaveLength(2)
+    expect(cards).toHaveLength(3)
     app.unmount()
   })
 
@@ -115,7 +117,7 @@ describe('ExamSelectionView', () => {
     const { app, container } = await mountView()
 
     const targetCard = Array.from(container.querySelectorAll('.exam-card')).find((card) =>
-      card.textContent?.includes('408 计科')
+      card.textContent?.includes('333 教综')
     )
     expect(targetCard).toBeTruthy()
 
@@ -124,7 +126,7 @@ describe('ExamSelectionView', () => {
 
     expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/mock-exam',
-      query: { exam: '408' }
+      query: { exam: '333' }
     })
     app.unmount()
   })
