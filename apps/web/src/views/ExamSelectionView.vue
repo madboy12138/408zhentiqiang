@@ -275,7 +275,13 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <div v-if="filteredExams.length" class="welcome-grid-cards">
+      <TransitionGroup
+        v-if="filteredExams.length"
+        tag="div"
+        class="welcome-grid-cards"
+        name="list"
+        appear
+      >
         <button
           v-for="exam in filteredExams"
           :key="exam.code"
@@ -481,7 +487,7 @@ onBeforeUnmount(() => {
             </span>
           </div>
         </button>
-      </div>
+      </TransitionGroup>
 
       <Transition v-else name="welcome-empty-fade" appear>
         <section class="welcome-empty" aria-live="polite">
@@ -844,6 +850,7 @@ onBeforeUnmount(() => {
 }
 
 .welcome-grid-cards {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(360px, 360px));
   justify-content: start;
@@ -1088,6 +1095,32 @@ onBeforeUnmount(() => {
   max-width: 24rem;
 }
 
+.list-enter-active,
+.list-leave-active {
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.list-leave-active {
+  position: absolute;
+  pointer-events: none;
+}
+
+.list-move {
+  transition: transform 0.3s ease;
+}
+
+.list-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.list-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
 .welcome-empty-fade-enter-active,
 .welcome-empty-fade-leave-active {
   transition:
@@ -1129,6 +1162,9 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .list-enter-active,
+  .list-leave-active,
+  .list-move,
   .welcome-empty-fade-enter-active,
   .welcome-empty-fade-leave-active,
   .exam-card,
@@ -1139,6 +1175,8 @@ onBeforeUnmount(() => {
     animation-duration: 0.01ms !important;
   }
 
+  .list-enter-from,
+  .list-leave-to,
   .welcome-empty-fade-enter-from,
   .welcome-empty-fade-leave-to {
     opacity: 1;

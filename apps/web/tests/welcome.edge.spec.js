@@ -70,6 +70,67 @@ test.describe('迎宾页 Edge', () => {
     await expect(page.locator('.exam-card').filter({ hasText: '199 管综' })).toHaveCount(1)
   })
 
+  test('筛选切换过程中统一使用 TransitionGroup 布局动画', async ({ page }) => {
+    await page.goto('/')
+
+    const grid = page.locator('.welcome-grid-cards')
+    const allTab = page.locator('.welcome-category-tabs').getByRole('button', { name: '全部' })
+    const managementTab = page.locator('.welcome-category-tabs').getByRole('button', { name: '管理学' })
+    const educationTab = page.locator('.welcome-category-tabs').getByRole('button', { name: '教育学' })
+    const managementCard = page.locator('.exam-card').filter({ hasText: '199 管综' })
+    const educationCard = page.locator('.exam-card').filter({ hasText: '333 教综' })
+    const transitionNodes = page.locator('.list-enter-active, .list-leave-active, .list-move')
+
+    const gridBox = await grid.boundingBox()
+    const managementInitialBox = await managementCard.boundingBox()
+    expect(gridBox).toBeTruthy()
+    expect(managementInitialBox).toBeTruthy()
+
+    await managementTab.click()
+    await page.waitForTimeout(40)
+
+    expect(await transitionNodes.count()).toBeGreaterThan(0)
+
+    const managementMovingBox = await managementCard.boundingBox()
+    expect(managementMovingBox).toBeTruthy()
+    expect(managementMovingBox.y).toBeLessThan(managementInitialBox.y - 20)
+
+    await page.waitForTimeout(320)
+    await expect(page.locator('.exam-card')).toHaveCount(1)
+
+    const managementFinalBox = await managementCard.boundingBox()
+    expect(managementFinalBox).toBeTruthy()
+    expect(Math.abs(managementFinalBox.x - gridBox.x)).toBeLessThan(4)
+
+    await educationTab.click()
+    await page.waitForTimeout(40)
+
+    expect(await transitionNodes.count()).toBeGreaterThan(0)
+
+    await page.waitForTimeout(320)
+    await expect(page.locator('.exam-card')).toHaveCount(1)
+
+    const educationFinalBox = await educationCard.boundingBox()
+    expect(educationFinalBox).toBeTruthy()
+    expect(Math.abs(educationFinalBox.x - gridBox.x)).toBeLessThan(4)
+
+    await allTab.click()
+    await page.waitForTimeout(40)
+
+    expect(await transitionNodes.count()).toBeGreaterThan(0)
+
+    const educationExpandingBox = await educationCard.boundingBox()
+    expect(educationExpandingBox).toBeTruthy()
+    expect(educationExpandingBox.x).toBeGreaterThan(educationFinalBox.x + 20)
+
+    await page.waitForTimeout(320)
+
+    await expect(page.locator('.exam-card')).toHaveCount(4)
+    const firstExpandedCardBox = await page.locator('.exam-card').nth(0).boundingBox()
+    expect(firstExpandedCardBox).toBeTruthy()
+    expect(Math.abs(firstExpandedCardBox.x - gridBox.x)).toBeLessThan(4)
+  })
+
   test('选择考试后进入带 exam query 的工作区', async ({ page }) => {
     await page.goto('/')
 
