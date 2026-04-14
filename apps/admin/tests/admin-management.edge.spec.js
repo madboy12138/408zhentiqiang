@@ -244,6 +244,44 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await expect(page.getByRole('button', { name: '录题工作台' })).toHaveClass(/active/)
   })
 
+  test('录题页在未选择搜索考试时仍可先在编辑区选择考试', async ({ page }) => {
+    await page.goto('/admin/login')
+    await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+
+    const loginForm = page.locator('.login-form')
+    await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
+    await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
+    await loginForm.getByRole('button', { name: '进入管理台' }).click()
+
+    await expect(page).toHaveURL(/\/admin\/authoring$/)
+
+    const searchPanel = page.getByRole('article', { name: '题目检索面板' })
+    const editorShell = page.locator('.editor-shell')
+    const searchExamSelect = searchPanel.locator('label:has(span:text-is("考试"))').locator('select')
+    const editorExamSelect = editorShell.locator('label:has(span:text-is("考试"))').locator('select')
+    const yearInput = editorShell.locator('label').filter({ hasText: '年份' }).locator('input[type="number"]')
+    const basicInfoSection = editorShell.locator('.section.surface').filter({ hasText: '基本信息' }).first()
+    const bodyFieldset = editorShell.locator('.editor-body-fieldset')
+
+    await expect(searchExamSelect).toHaveValue('')
+    await expect(editorExamSelect).toHaveValue('')
+    await expect(editorExamSelect).toBeEnabled()
+    await expect(yearInput).toBeDisabled()
+
+    const basicInfoBox = await basicInfoSection.boundingBox()
+    const bodyFieldsetBox = await bodyFieldset.boundingBox()
+    expect(basicInfoBox).toBeTruthy()
+    expect(bodyFieldsetBox).toBeTruthy()
+    expect(bodyFieldsetBox.y).toBeGreaterThan((basicInfoBox?.y || 0) + (basicInfoBox?.height || 0) - 1)
+
+    await editorExamSelect.selectOption('396')
+
+    await expect(page).toHaveURL(/\/admin\/authoring\?exam=396$/)
+    await expect(searchExamSelect).toHaveValue('396')
+    await expect(editorExamSelect).toHaveValue('396')
+    await expect(yearInput).toBeEnabled()
+  })
+
   test('管理员可以在统一录题工作台搜索并编辑已有题目', async ({ page, request }) => {
     test.slow()
 
@@ -287,8 +325,10 @@ test.describe.serial('后台管理 Edge 测试', () => {
       await expect(page.getByRole('heading', { name: '发布前检查' })).toHaveCount(0)
       await expect(page.getByRole('heading', { name: '草稿状态' })).toHaveCount(0)
       const editorShell = page.locator('.editor-shell')
+      const authoringExamSelect = editorShell.locator('label:has(span:text-is("考试"))').locator('select')
       const authoringYearInput = editorShell.locator('label').filter({ hasText: '年份' }).locator('input[type="number"]')
       const authoringQuestionIdInput = editorShell.locator('label').filter({ hasText: '题号' }).locator('input[type="number"]')
+      await expect(authoringExamSelect).toBeDisabled()
       await expect(authoringYearInput).toHaveAttribute('readonly', '')
       await expect(authoringQuestionIdInput).toHaveAttribute('readonly', '')
 
@@ -408,6 +448,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
       expect(loadedDraft?.sourceSummary?.hasDatabase).toBeTruthy()
 
       await page.getByRole('button', { name: '新建题目' }).click()
+      await expect(authoringExamSelect).toBeEnabled()
       await expect(authoringYearInput).not.toHaveAttribute('readonly', '')
       await expect(authoringQuestionIdInput).not.toHaveAttribute('readonly', '')
       await expect(publishButton).toBeDisabled()

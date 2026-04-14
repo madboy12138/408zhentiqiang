@@ -34,6 +34,23 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         if os.path.exists(self.temp_db.name):
             os.unlink(self.temp_db.name)
 
+    def test_resolve_question_type_semantics_for_396_comprehensive(self) -> None:
+        with self.SessionLocal() as db:
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code="396",
+                section_code="math",
+                answer_type="structured_text",
+                question_type_code="comprehensive",
+            )
+            metadata_items = list_exam_question_type_metadata(db, exam_code="396", section_code="math")
+
+        self.assertEqual(semantics["scorerKey"], "subjective_rubric")
+        self.assertEqual(semantics["rubricTemplateKey"], "subjective_rubric")
+        self.assertEqual(semantics["rubricVersion"], "v1")
+        self.assertEqual(semantics["resultViewKey"], "subjective")
+        self.assertEqual([item["code"] for item in metadata_items], ["choice", "comprehensive"])
+
     def test_resolve_question_type_semantics_for_396_essay(self) -> None:
         with self.SessionLocal() as db:
             semantics = resolve_question_type_semantics(

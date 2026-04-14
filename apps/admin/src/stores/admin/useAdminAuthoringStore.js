@@ -12,6 +12,7 @@ import { useAdminQuestionDraftMedia } from '../../admin/composables/useAdminQues
 import {
   ADMIN_EXAM_OPTIONS,
   getExamName,
+  getSectionOptions,
   normalizeExamCode
 } from '../../admin/utils/examConfig'
 import {
@@ -52,6 +53,7 @@ export function useAdminAuthoringStore() {
   const activeExamCode = computed(() => normalizeExamCode(router.currentRoute.value.query?.exam))
   const hasSelectedExam = computed(() => Boolean(activeExamCode.value))
   const activeExamName = computed(() => getExamName(activeExamCode.value))
+  const searchSectionOptions = computed(() => getSectionOptions(activeExamCode.value))
   const questionTypeMetadata = ref([])
   const {
     form,
@@ -71,6 +73,7 @@ export function useAdminAuthoringStore() {
     answerTypeOptions,
     ensureAnswerStillValid,
     replaceOptions,
+    setExamCode,
     buildPayload,
     applyQuestionToForm,
     setSubQuestionsFromItems,
@@ -80,7 +83,8 @@ export function useAdminAuthoringStore() {
   } = useAdminQuestionDraftForm({
     includeOverwrite: true,
     examCodeRef: activeExamCode,
-    questionTypeMetadataRef: questionTypeMetadata
+    questionTypeMetadataRef: questionTypeMetadata,
+    syncExamCodeRef: false
   })
 
   const filters = ref({
@@ -107,6 +111,8 @@ export function useAdminAuthoringStore() {
   const markdownOutput = computed(() => preview.value?.markdown || '')
   const selectedQuestionUid = computed(() => String(form.questionUid || '').trim())
   const identityLocked = computed(() => Boolean(selectedQuestionUid.value))
+  const hasDraftExam = computed(() => Boolean(normalizeExamCode(form.examCode)))
+  const draftExamName = computed(() => getExamName(form.examCode))
   const currentPayloadSignature = computed(() => JSON.stringify(buildPayload()))
   const previewDirty = computed(
     () => Boolean(preview.value) && Boolean(lastPreviewSignature.value) && lastPreviewSignature.value !== currentPayloadSignature.value
@@ -116,14 +122,14 @@ export function useAdminAuthoringStore() {
     {
       label: '基本信息',
       ok:
-        hasSelectedExam.value &&
+        hasDraftExam.value &&
         Number(form.year) > 0 &&
         Number(form.questionId) > 0 &&
         Boolean(form.section) &&
         Boolean(form.questionType) &&
         Boolean(form.answerType) &&
         Boolean(form.title.trim()),
-      detail: hasSelectedExam.value
+      detail: hasDraftExam.value
         ? `${form.year || '-'} / ${form.questionId || '-'} / ${form.title.trim() ? '已填写标题' : '待填写标题'}`
         : '请选择考试'
     },
@@ -207,9 +213,9 @@ export function useAdminAuthoringStore() {
       isComplete: false
     }
   })
-  const canPublish = computed(() => hasSelectedExam.value && readinessSummary.value.isComplete)
+  const canPublish = computed(() => hasDraftExam.value && readinessSummary.value.isComplete)
   const publishStatusText = computed(() => (
-    !hasSelectedExam.value
+    !hasDraftExam.value
       ? '请选择考试'
       : readinessSummary.value.isComplete
         ? '已满足发布前检查，可直接发布。'
@@ -217,7 +223,7 @@ export function useAdminAuthoringStore() {
   ))
   const publishDisabledReason = computed(() => {
     if (canPublish.value) return ''
-    if (!hasSelectedExam.value) return '请选择考试'
+    if (!hasDraftExam.value) return '请选择考试'
     return readinessSummary.value.summaryText
   })
   const previewActionLabel = computed(() => {
@@ -227,9 +233,9 @@ export function useAdminAuthoringStore() {
     }
     return hasPendingPreview ? '刷新预览' : '生成预览'
   })
-  const previewActionDisabled = computed(() => loadingAction.value !== '' || !hasSelectedExam.value)
+  const previewActionDisabled = computed(() => loadingAction.value !== '' || !hasDraftExam.value)
   const heroMetrics = computed(() => [
-    { label: '考试', value: hasSelectedExam.value ? `${activeExamCode.value} · ${activeExamName.value}` : '未选择' },
+    { label: '考试', value: hasDraftExam.value ? `${form.examCode} · ${draftExamName.value}` : '未选择' },
     { label: '题型', value: isChoice.value ? '选择题' : '主观题' },
     { label: '完成度', value: `${readinessSummary.value.completedCount}/${readinessSummary.value.totalCount}` }
   ])
@@ -317,13 +323,26 @@ export function useAdminAuthoringStore() {
     return false
   }
 
-  function resetForm() {
-    Object.assign(form, createDefaultDraftForm({ includeOverwrite: true, examCode: activeExamCode.value }))
+  function resetForm(nextExamCode = activeExamCode.value) {
+    Object.assign(form, createDefaultDraftForm({ includeOverwrite: true, examCode: nextExamCode }))
     form.gradingRubric = createEmptyGradingRubric()
     form.gradingRubricDraft = createEmptyGradingRubricDraft()
     replaceOptions(createDefaultOptions(), 4)
     subQuestionText.value = ''
     pointSearchQuery.value = ''
+    preview.value = null
+    lastPreviewSignature.value = ''
+    gradingRubricDebug.value = null
+    gradingRubricReviewWarnings.value = []
+    clearFeedback()
+  }
+
+  function setDraftExamCode(nextExamCode) {
+    if (identityLocked.value) return
+    const normalizedExamCode = normalizeExamCode(nextExamCode)
+    if (normalizedExamCode === normalizeExamCode(form.examCode)) return
+
+    setExamCode(normalizedExamCode)
     preview.value = null
     lastPreviewSignature.value = ''
     gradingRubricDebug.value = null
@@ -355,7 +374,7 @@ export function useAdminAuthoringStore() {
     uploadImage(file) {
       return uploadQuestionImage(
         {
-          examCode: activeExamCode.value,
+          examCode: form.examCode,
           year: Number(form.year),
           questionId: Number(form.questionId),
           file
@@ -371,7 +390,7 @@ export function useAdminAuthoringStore() {
   })
 
   async function loadAuthoringMetadata(section = '') {
-    if (!hasSelectedExam.value) {
+    if (!hasDraftExam.value) {
       questionTypeMetadata.value = []
       return
     }
@@ -380,7 +399,7 @@ export function useAdminAuthoringStore() {
     try {
       const response = await getAuthoringMetadata(
         {
-          examCode: activeExamCode.value,
+          examCode: form.examCode,
           section: String(section || '').trim()
         },
         auth.accessToken.value
@@ -450,7 +469,7 @@ export function useAdminAuthoringStore() {
   }
 
   async function runAction(action) {
-    if (!hasSelectedExam.value) {
+    if (!hasDraftExam.value) {
       blockActionWithoutExam()
       return
     }
@@ -512,7 +531,7 @@ export function useAdminAuthoringStore() {
 
   async function generateGradingRubric() {
     clearFeedback()
-    if (!hasSelectedExam.value) {
+    if (!hasDraftExam.value) {
       blockActionWithoutExam()
       return
     }
@@ -547,14 +566,15 @@ export function useAdminAuthoringStore() {
       if (examCode === previousExamCode) return
       filters.value.section = ''
       items.value = []
-      resetForm()
-      loadAuthoringMetadata()
+      if (identityLocked.value || normalizeExamCode(form.examCode) !== normalizeExamCode(examCode)) {
+        resetForm(examCode)
+      }
     },
     { immediate: true }
   )
 
   watch(
-    () => [activeExamCode.value, form.section],
+    () => [form.examCode, form.section],
     ([examCode, section], [previousExamCode, previousSection] = []) => {
       if (examCode === previousExamCode && section === previousSection) return
       if (!examCode) {
@@ -572,6 +592,8 @@ export function useAdminAuthoringStore() {
     activeExamCode,
     activeExamName,
     hasSelectedExam,
+    hasDraftExam,
+    draftExamName,
     form,
     filters: filters.value,
     items,
@@ -605,6 +627,7 @@ export function useAdminAuthoringStore() {
     filteredPointSuggestions,
     availableAnswerKeys,
     isChoice,
+    searchSectionOptions,
     sectionOptions,
     questionTypeOptions,
     answerTypeOptions,
@@ -623,6 +646,7 @@ export function useAdminAuthoringStore() {
     publishGradingRubricDraft,
     copyMarkdown,
     resetForm,
+    setDraftExamCode,
     addOption,
     removeOption,
     togglePoint,

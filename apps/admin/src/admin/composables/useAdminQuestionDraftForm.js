@@ -131,7 +131,8 @@ export function useAdminQuestionDraftForm({
   includeOverwrite = false,
   initialYear,
   examCodeRef,
-  questionTypeMetadataRef
+  questionTypeMetadataRef,
+  syncExamCodeRef = true
 } = {}) {
   const form = reactive(createDefaultDraftForm({ includeOverwrite, initialYear, examCode: examCodeRef?.value }))
   const options = reactive(createDefaultOptions())
@@ -142,21 +143,22 @@ export function useAdminQuestionDraftForm({
   const questionTypeOptions = computed(() => {
     const metadataItems = normalizeQuestionTypeMetadataItems(questionTypeMetadataRef?.value)
     if (metadataItems.length) {
-      return buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
+      const metadataOptions = buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
+      if (metadataOptions.length) return metadataOptions
     }
     return getQuestionTypeOptions(form.examCode, form.section)
   })
   const answerTypeOptions = computed(() => {
     const metadataItems = normalizeQuestionTypeMetadataItems(questionTypeMetadataRef?.value)
     if (metadataItems.length) {
-      return (
-        buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
-          .find((item) => item.value === String(form.questionType || '').trim())
-          ?.allowedAnswerTypes || []
-      ).map((answerType) => ({
-        value: answerType,
-        label: getAnswerTypeLabel(answerType)
-      }))
+      const metadataQuestionType = buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
+        .find((item) => item.value === String(form.questionType || '').trim())
+      if (metadataQuestionType) {
+        return metadataQuestionType.allowedAnswerTypes.map((answerType) => ({
+          value: answerType,
+          label: getAnswerTypeLabel(answerType)
+        }))
+      }
     }
     return getAnswerTypeOptions(form.examCode, form.questionType, form.section)
   })
@@ -272,6 +274,11 @@ export function useAdminQuestionDraftForm({
     ensureAnswerStillValid()
   }
 
+  function setExamCode(nextExamCode) {
+    form.examCode = normalizeExamCode(nextExamCode)
+    syncExamSemantics()
+  }
+
   function buildPayload() {
     const payload = {
       questionUid: String(form.questionUid || '').trim(),
@@ -356,16 +363,18 @@ export function useAdminQuestionDraftForm({
     return resolveSectionLabel(examCode, section)
   }
 
-  watch(
-    () => examCodeRef?.value,
-    (examCode) => {
-      const normalizedExamCode = normalizeExamCode(examCode)
-      if (normalizedExamCode === normalizeExamCode(form.examCode)) return
-      form.examCode = normalizedExamCode
-      syncExamSemantics()
-    },
-    { immediate: true }
-  )
+  if (syncExamCodeRef) {
+    watch(
+      () => examCodeRef?.value,
+      (examCode) => {
+        const normalizedExamCode = normalizeExamCode(examCode)
+        if (normalizedExamCode === normalizeExamCode(form.examCode)) return
+        form.examCode = normalizedExamCode
+        syncExamSemantics()
+      },
+      { immediate: true }
+    )
+  }
 
   watch(
     () => [form.examCode, form.section, form.questionType],
@@ -393,6 +402,7 @@ export function useAdminQuestionDraftForm({
     answerTypeOptions,
     ensureAnswerStillValid,
     replaceOptions,
+    setExamCode,
     buildPayload,
     applyQuestionToForm,
     setSubQuestionsFromItems,

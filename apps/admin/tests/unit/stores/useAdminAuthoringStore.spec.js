@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getSectionOptions } from '../../../src/admin/utils/examConfig.js'
 
 const searchExistingQuestionsMock = vi.hoisted(() => vi.fn())
 const getAuthoringMetadataMock = vi.hoisted(() => vi.fn())
@@ -231,5 +232,36 @@ describe('useAdminAuthoringStore', () => {
         })
       ])
     )
+  })
+
+  it('allows new drafts to change editor exam without changing search exam state', async () => {
+    getAuthoringMetadataMock.mockResolvedValue({ items: [] })
+
+    const { useAdminAuthoringStore } = await loadStoreModule()
+    const store = useAdminAuthoringStore()
+
+    store.setDraftExamCode('396')
+
+    expect(store.identityLocked.value).toBe(false)
+    expect(store.activeExamCode.value).toBe('408')
+    expect(store.form.examCode).toBe('396')
+    expect(store.hasSelectedExam.value).toBe(true)
+    expect(store.hasDraftExam.value).toBe(true)
+    expect(store.searchSectionOptions.value).toEqual(getSectionOptions('408'))
+    expect(store.sectionOptions.value).toEqual(getSectionOptions('396'))
+  })
+
+  it('starts with no editable content when neither search exam nor draft exam is selected', async () => {
+    routerState.currentRoute.value = { query: {} }
+    getAuthoringMetadataMock.mockResolvedValue({ items: [] })
+
+    const { useAdminAuthoringStore } = await loadStoreModule()
+    const store = useAdminAuthoringStore()
+
+    expect(store.hasSelectedExam.value).toBe(false)
+    expect(store.hasDraftExam.value).toBe(false)
+    expect(store.form.examCode).toBe('')
+    expect(store.previewActionDisabled.value).toBe(true)
+    expect(store.publishDisabledReason.value).toBe('请选择考试')
   })
 })

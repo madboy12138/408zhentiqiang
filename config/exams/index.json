@@ -59,16 +59,10 @@
           "allowedSections": ["math", "logic"]
         },
         {
-          "code": "logic_reasoning",
-          "label": "逻辑推理题",
-          "allowedAnswerTypes": ["single_choice", "multiple_choice"],
-          "allowedSections": ["logic"]
-        },
-        {
-          "code": "calculation",
-          "label": "数学题",
-          "allowedAnswerTypes": ["single_choice", "multiple_choice", "structured_text"],
-          "allowedSections": ["math"]
+          "code": "comprehensive",
+          "label": "综合题",
+          "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["math", "logic"]
         },
         {
           "code": "essay",

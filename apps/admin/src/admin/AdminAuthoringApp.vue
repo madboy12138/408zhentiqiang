@@ -13,8 +13,8 @@ const {
   MAX_CHOICE_OPTIONS,
   examOptions,
   activeExamCode,
-  activeExamName,
   hasSelectedExam,
+  hasDraftExam,
   form,
   filters,
   items,
@@ -47,6 +47,7 @@ const {
   filteredPointSuggestions,
   availableAnswerKeys,
   isChoice,
+  searchSectionOptions,
   sectionOptions,
   questionTypeOptions,
   answerTypeOptions,
@@ -77,6 +78,7 @@ const {
   publishGradingRubricDraft,
   copyMarkdown,
   resetForm,
+  setDraftExamCode,
   addOption,
   removeOption,
   togglePoint
@@ -86,8 +88,7 @@ function runPreviewAction() {
   return runAction('preview')
 }
 
-function handleExamChange(event) {
-  const nextExamCode = String(event?.target?.value || '').trim()
+function updateExamQuery(nextExamCode) {
   const nextQuery = {
     ...route.query
   }
@@ -102,6 +103,16 @@ function handleExamChange(event) {
     path: route.path,
     query: nextQuery
   })
+}
+
+function handleSearchExamChange(event) {
+  updateExamQuery(String(event?.target?.value || '').trim())
+}
+
+function handleDraftExamChange(event) {
+  const nextExamCode = String(event?.target?.value || '').trim()
+  setDraftExamCode(nextExamCode)
+  updateExamQuery(nextExamCode)
 }
 
 onMounted(async () => {
@@ -133,7 +144,7 @@ onMounted(async () => {
           <div class="search-grid">
             <label class="full">
               <span>考试</span>
-              <select :value="activeExamCode || ''" @change="handleExamChange">
+              <select :value="activeExamCode || ''" @change="handleSearchExamChange">
                 <option value="">请选择考试</option>
                 <option v-for="option in examOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
               </select>
@@ -150,7 +161,7 @@ onMounted(async () => {
               <span>分册</span>
               <select v-model="filters.section" :disabled="!hasSelectedExam">
                 <option value="">{{ hasSelectedExam ? '全部分册' : '请先选择考试' }}</option>
-                <option v-for="section in sectionOptions" :key="section.value" :value="section.value">{{ section.label }}</option>
+                <option v-for="section in searchSectionOptions" :key="section.value" :value="section.value">{{ section.label }}</option>
               </select>
             </label>
             <label class="full">
@@ -205,11 +216,12 @@ onMounted(async () => {
         <AuthoringEditorPanel v-model:sub-question-text="subQuestionText" v-model:grading-rubric="form.gradingRubric"
           v-model:grading-rubric-draft="form.gradingRubricDraft" v-model:point-search-query="pointSearchQuery"
           :form="form" :options="options" :point-suggestions="pointSuggestions"
+          :exam-options="examOptions"
           :selected-point-entries="selectedPointEntries" :filtered-point-suggestions="filteredPointSuggestions"
           :point-ids="pointIds" :is-choice="isChoice" :available-answer-keys="availableAnswerKeys"
           :section-options="sectionOptions" :question-type-options="questionTypeOptions"
           :answer-type-options="answerTypeOptions" :max-choice-options="MAX_CHOICE_OPTIONS"
-          :identity-locked="identityLocked" :has-valid-exam="hasSelectedExam" :selected-exam-name="activeExamName"
+          :identity-locked="identityLocked" :has-valid-exam="hasDraftExam"
           :exam-required-message="'请选择考试'" :answer-type-label="answerTypeLabel"
           :question-type-label="questionTypeLabel" :section-label="sectionLabel" :uploading-image="uploadingImage"
           :loading-action="loadingAction" :generating-rubric="generatingRubric" :error-text="errorText"
@@ -220,6 +232,7 @@ onMounted(async () => {
           :handle-stem-image-selected="handleStemImageSelected" :remember-stem-selection="rememberStemSelection"
           :remember-analysis-selection="rememberAnalysisSelection" :handle-stem-paste="handleStemPaste"
           :handle-analysis-paste="handleAnalysisPaste" :handle-option-paste="handleOptionPaste"
+          :change-exam="handleDraftExamChange"
           :open-option-image-picker="openOptionImagePicker" :set-stem-image-input-ref="setStemImageInputRef"
           :set-stem-textarea-ref="setStemTextareaRef" :set-analysis-textarea-ref="setAnalysisTextareaRef"
           :generate-grading-rubric="generateGradingRubric" :publish-grading-rubric-draft="publishGradingRubricDraft"
