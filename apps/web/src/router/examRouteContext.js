@@ -1,18 +1,12 @@
-import { isValidExamCode, listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
+import { isValidExamCode } from '@408zhentiqiang/frontend-shared/exams'
 
 export const EXAM_QUERY_KEY = 'exam'
 export const EXAM_SELECTION_ROUTE_NAME = 'exam-select'
 export const EXAM_SELECTION_PATH = '/exam-select'
 export const EXAM_SELECTION_REDIRECT_QUERY_KEY = 'redirect'
 
-const defaultExamCode = String(listExamDefinitions()[0]?.code || '').trim()
-
 function normalizeToken(value) {
   return String(Array.isArray(value) ? value[0] : value || '').trim()
-}
-
-export function getDefaultExamCode() {
-  return defaultExamCode
 }
 
 export function normalizeExamCode(value) {

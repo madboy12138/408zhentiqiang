@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "408 Backend API"
+    app_name: str = "考研真题墙 Backend API"
     env: str = "dev"
     host: str = "127.0.0.1"
     port: int = 8000

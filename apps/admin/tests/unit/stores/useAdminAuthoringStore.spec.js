@@ -300,4 +300,56 @@ describe('useAdminAuthoringStore', () => {
       ])
     )
   })
+
+  it('supports 396 section options and taxonomy suggestions for math logic and writing', async () => {
+    routerState.currentRoute.value = { query: { exam: '396' } }
+    getAuthoringMetadataMock.mockResolvedValue({ items: [] })
+
+    const { useAdminAuthoringStore } = await loadStoreModule()
+    const store = useAdminAuthoringStore()
+
+    expect(store.form.examCode).toBe('396')
+    expect(store.sectionOptions.value.map((item) => item.value)).toEqual(['math', 'logic', 'writing'])
+
+    store.form.section = 'math'
+    store.pointSearchQuery.value = '函数'
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'MATH-1-1',
+          name: '函数值与代入计算'
+        })
+      ])
+    )
+
+    store.form.section = 'logic'
+    store.pointSearchQuery.value = '错误'
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'LOGIC-2-2',
+          name: '论证错误识别'
+        })
+      ])
+    )
+
+    store.form.section = 'writing'
+    store.togglePoint('WR-1-1')
+    store.pointSearchQuery.value = '论说文'
+    expect(store.selectedPointEntries.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'WR-1-1',
+          name: '论说文审题与结构'
+        })
+      ])
+    )
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'WR-1-1'
+        })
+      ])
+    )
+  })
 })

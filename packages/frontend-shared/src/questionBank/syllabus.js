@@ -63,6 +63,21 @@ export const SYLLABUS = {
   'CN-5-2': { name: 'TCP 流量控制与拥塞控制', subject: '计算机网络' },
   'CN-6-1': { name: '应用层协议：DNS / FTP / HTTP / E-mail', subject: '计算机网络' },
 
+  // ========================== 数学基础 (MATH) ==========================
+  'MATH-1-1': { name: '函数值与代入计算', subject: '数学基础' },
+  'MATH-1-2': { name: '等差数列基本公式', subject: '数学基础' },
+  'MATH-2-1': { name: '古典概率基础', subject: '数学基础' },
+  'MATH-3-1': { name: '数据平均数', subject: '数学基础' },
+
+  // ========================== 逻辑推理 (LOGIC) ==========================
+  'LOGIC-1-1': { name: '必要条件与逆否推理', subject: '逻辑推理' },
+  'LOGIC-1-2': { name: '选言推理', subject: '逻辑推理' },
+  'LOGIC-2-1': { name: '加强论证', subject: '逻辑推理' },
+  'LOGIC-2-2': { name: '论证错误识别', subject: '逻辑推理' },
+
+  // ========================== 写作 (WR) ==========================
+  'WR-1-1': { name: '论说文审题与结构', subject: '写作' },
+
   // ========================== 教育学原理 (EP) ==========================
   'EP-1-1': { name: '教育与教育学的基本问题', subject: '教育学原理' },
   'EP-2-1': { name: '教育目的与培养目标', subject: '教育学原理' },
@@ -133,6 +148,27 @@ const SUBJECT_META = {
       { number: '4', name: '网络层', shortName: '网络层', focus: 'IP、路由、ARP / ICMP / DHCP 等协议' },
       { number: '5', name: '传输层', shortName: '传输层', focus: 'UDP、TCP、流量控制与拥塞控制' },
       { number: '6', name: '应用层', shortName: '应用层', focus: 'DNS、FTP、HTTP 与电子邮件' }
+    ]
+  },
+  数学基础: {
+    key: 'math',
+    chapters: [
+      { number: '1', name: '初等函数与数列', shortName: '函数与数列', focus: '函数代入计算与等差数列基础公式' },
+      { number: '2', name: '概率基础', shortName: '概率基础', focus: '古典概率与简单随机事件计算' },
+      { number: '3', name: '数据分析', shortName: '数据分析', focus: '平均数等基础统计指标' }
+    ]
+  },
+  逻辑推理: {
+    key: 'logic',
+    chapters: [
+      { number: '1', name: '形式推理', shortName: '形式推理', focus: '必要条件、逆否命题与选言推理' },
+      { number: '2', name: '论证分析', shortName: '论证分析', focus: '加强论证与常见论证错误识别' }
+    ]
+  },
+  写作: {
+    key: 'writing',
+    chapters: [
+      { number: '1', name: '论说文写作', shortName: '论说文', focus: '审题立意、结构组织与基本论证表达' }
     ]
   },
   教育学原理: {

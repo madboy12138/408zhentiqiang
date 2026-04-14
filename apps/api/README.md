@@ -37,6 +37,11 @@ python scripts/import_questions.py --replace
 - 从仓库根 `content/questions` 导入题库
 - 保持 schema 迁移与题库导入解耦
 
+补充说明：
+
+- 如果本地数据库还停留在多考试改造前，请直接重建为空库后再执行上面的命令。
+- 当前迁移链路不再支持把旧单科开发库原位升级并自动回填为 `408`。
+
 ## 3. 环境变量
 
 复制 `.env.example` 为 `.env` 并按需修改。

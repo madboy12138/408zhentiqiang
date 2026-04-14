@@ -1,5 +1,5 @@
 import { getLearningSectionConfig } from '../constants/subjectConfig'
-import { buildExamScopedQuery, getDefaultExamCode, normalizeExamCode } from './examRouteContext'
+import { buildExamScopedQuery, normalizeExamCode } from './examRouteContext'
 
 export const WRONG_BOOK_ALL_SUBJECT = 'all'
 
@@ -20,9 +20,10 @@ function resolveWrongBookArgs(subjectOrOptions = WRONG_BOOK_ALL_SUBJECT, examCod
 }
 
 export function normalizeWrongBookSubject(input, examCode = '') {
+  const normalizedExamCode = normalizeExamCode(examCode)
   const allowedSubjects = new Set([
     WRONG_BOOK_ALL_SUBJECT,
-    ...getLearningSectionConfig(normalizeExamCode(examCode) || getDefaultExamCode())
+    ...getLearningSectionConfig(normalizedExamCode)
       .map((subject) => String(subject.key || '').trim())
       .filter(Boolean)
   ])

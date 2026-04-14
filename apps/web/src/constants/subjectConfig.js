@@ -1,4 +1,4 @@
-import { getExamDefinition, listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
+import { getExamDefinition } from '@408zhentiqiang/frontend-shared/exams'
 
 const sectionPresentationMap = {
   ds: { icon: '🧩', tone: 'ds' },
@@ -13,8 +13,6 @@ const sectionPresentationMap = {
   foreign_history: { icon: '🏛', tone: 'foreign_history' },
   psychology: { icon: '🧠', tone: 'psychology' }
 }
-
-const defaultExamCode = String(listExamDefinitions()[0]?.code || '').trim()
 
 function normalizeToken(value) {
   return String(value || '').trim()
@@ -35,15 +33,14 @@ function buildSectionConfig(examCode) {
   })
 }
 
-export const learningSubjectConfig = buildSectionConfig(defaultExamCode)
+export const learningSubjectConfig = Object.freeze([])
 
 export function getLearningSectionConfig(examCode) {
-  const config = buildSectionConfig(examCode)
-  return config.length ? config : learningSubjectConfig
+  return buildSectionConfig(examCode)
 }
 
 export function getDefaultLearningSection(examCode) {
-  return String(getLearningSectionConfig(examCode)[0]?.key || learningSubjectConfig[0]?.key || '').trim()
+  return String(getLearningSectionConfig(examCode)[0]?.key || '').trim()
 }
 
 export function getLearningSectionLabel(examCode, sectionCode) {

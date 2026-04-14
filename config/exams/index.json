@@ -49,7 +49,7 @@
       "sections": [
         { "code": "math", "label": "数学基础", "order": 1, "knowledgeTaxonomyKey": "math" },
         { "code": "logic", "label": "逻辑推理", "order": 2, "knowledgeTaxonomyKey": "logic" },
-        { "code": "writing", "label": "写作", "order": 3, "knowledgeTaxonomyKey": "" }
+        { "code": "writing", "label": "写作", "order": 3, "knowledgeTaxonomyKey": "writing" }
       ],
       "questionTypes": [
         {

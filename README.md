@@ -1,4 +1,4 @@
-# 408 真题墙 Monorepo
+# 考研真题墙 Monorepo
 
 本仓库采用标准 monorepo 结构，正式目录如下：
 
