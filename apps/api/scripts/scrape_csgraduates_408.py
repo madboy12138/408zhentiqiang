@@ -22,7 +22,8 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from app.core.config import settings
-from app.services.question_authoring import save_question_markdown, validate_and_transform_file
+from app.services.authoring.draft_transform import validate_and_transform_file
+from app.services.authoring.markdown_codec import save_question_markdown
 from csgraduates_408_overrides import QUESTION_OVERRIDES, TAG_POINT_MAP
 
 DEFAULT_CONTENT_ROOT = Path(settings.question_content_root).resolve()

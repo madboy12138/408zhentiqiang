@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { createApp, h, ref } from 'vue'
+import { createApp, h, reactive } from 'vue'
 
 import AuthoringEditorPanel from '../../../src/admin/components/authoring/AuthoringEditorPanel.vue'
 
@@ -24,77 +24,176 @@ function createForm(overrides = {}) {
   }
 }
 
-function mountEditorPanel({ initialSubQuestionText = '', props = {} } = {}) {
+function createGroupedModels({ initialSubQuestionText = '', props = {} } = {}) {
+  const legacy = {
+    form: createForm(),
+    options: [
+      { key: 'A', text: 'O(1)' },
+      { key: 'B', text: 'O(n)' }
+    ],
+    examOptions: [{ value: '408', label: '408 统考' }],
+    pointSuggestions: [],
+    selectedPointEntries: [],
+    filteredPointSuggestions: [],
+    pointIds: [],
+    sectionOptions: [{ value: 'ds', label: '数据结构' }],
+    questionTypeOptions: [{ value: 'choice', label: '选择题' }],
+    answerTypeOptions: [{ value: 'single_choice', label: '单选' }],
+    isChoice: true,
+    availableAnswerKeys: ['A', 'B'],
+    maxChoiceOptions: 6,
+    identityLocked: false,
+    hasValidExam: true,
+    answerTypeLabel: (value) => value,
+    questionTypeLabel: (_examCode, value) => value,
+    sectionLabel: (_examCode, value) => value,
+    gradingRubricWarnings: [],
+    gradingRubricDebug: null,
+    gradingRubricReviewWarnings: [],
+    ensureAnswerStillValid: () => {},
+    addOption: () => {},
+    removeOption: () => {},
+    togglePoint: () => {},
+    openStemImagePicker: () => {},
+    openOptionImagePicker: () => {},
+    handleStemImageSelected: () => {},
+    rememberStemSelection: () => {},
+    rememberAnalysisSelection: () => {},
+    handleStemPaste: () => {},
+    handleAnalysisPaste: () => {},
+    handleOptionPaste: () => {},
+    setStemImageInputRef: () => {},
+    setStemTextareaRef: () => {},
+    setAnalysisTextareaRef: () => {},
+    generateGradingRubric: () => {},
+    publishGradingRubricDraft: () => {},
+    changeExam: () => {},
+    runAction: () => {},
+    ...props
+  }
+
+  return {
+    draftModel: reactive({
+      form: legacy.form,
+      options: legacy.options,
+      examOptions: legacy.examOptions,
+      pointSuggestions: legacy.pointSuggestions,
+      selectedPointEntries: legacy.selectedPointEntries,
+      filteredPointSuggestions: legacy.filteredPointSuggestions,
+      pointIds: legacy.pointIds,
+      sectionOptions: legacy.sectionOptions,
+      questionTypeOptions: legacy.questionTypeOptions,
+      answerTypeOptions: legacy.answerTypeOptions,
+      isChoice: legacy.isChoice,
+      availableAnswerKeys: legacy.availableAnswerKeys,
+      MAX_CHOICE_OPTIONS: legacy.maxChoiceOptions,
+      identityLocked: legacy.identityLocked,
+      hasDraftExam: legacy.hasValidExam,
+      questionTypeLabel: legacy.questionTypeLabel,
+      sectionLabel: legacy.sectionLabel,
+      answerTypeLabel: legacy.answerTypeLabel,
+      ensureAnswerStillValid: legacy.ensureAnswerStillValid,
+      addOption: legacy.addOption,
+      removeOption: legacy.removeOption,
+      togglePoint: legacy.togglePoint,
+      subQuestionText: initialSubQuestionText,
+      pointSearchQuery: ''
+    }),
+    previewModel: reactive({
+      loadingAction: '',
+      errorText: '',
+      successText: '',
+      canPublish: true,
+      publishStatusText: '可发布',
+      publishDisabledReason: '',
+      runAction: legacy.runAction
+    }),
+    rubricModel: reactive({
+      generatingRubric: false,
+      gradingRubricDebug: legacy.gradingRubricDebug,
+      gradingRubricReviewWarnings: legacy.gradingRubricReviewWarnings,
+      gradingRubricWarnings: legacy.gradingRubricWarnings,
+      publishedRubric: legacy.form.gradingRubric,
+      draftRubric: legacy.form.gradingRubricDraft,
+      publishedSummary: { status: 'published', hasContent: false, subQuestionCount: 0, totalScore: 0 },
+      draftSummary: { status: 'draft', hasContent: false, subQuestionCount: 0, totalScore: 0 },
+      draftCompletenessWarnings: [],
+      isEssayMode: legacy.form.questionType === 'essay',
+      hasPublishedContent: false,
+      hasDraftContent: false,
+      formatStatus: () => '未生成',
+      formatDebug: (value) => JSON.stringify(value, null, 2),
+      joinLineValues: (values) => (Array.isArray(values) ? values.join('\n') : ''),
+      setEssayTextList: () => {},
+      setEssayExpectedSections: () => {},
+      setAliasList: () => {},
+      setIndexList: () => {},
+      syncDraftTotalScore: () => {},
+      addRubricSubQuestion: () => {},
+      removeRubricSubQuestion: () => {},
+      addScoringPoint: () => {},
+      removeScoringPoint: () => {},
+      generateGradingRubric: legacy.generateGradingRubric,
+      publishGradingRubricDraft: legacy.publishGradingRubricDraft
+    }),
+    mediaModel: reactive({
+      uploadingImage: false,
+      openStemImagePicker: legacy.openStemImagePicker,
+      openOptionImagePicker: legacy.openOptionImagePicker,
+      handleStemImageSelected: legacy.handleStemImageSelected,
+      rememberStemSelection: legacy.rememberStemSelection,
+      rememberAnalysisSelection: legacy.rememberAnalysisSelection,
+      handleStemPaste: legacy.handleStemPaste,
+      handleAnalysisPaste: legacy.handleAnalysisPaste,
+      handleOptionPaste: legacy.handleOptionPaste,
+      setStemImageInputRef: legacy.setStemImageInputRef,
+      setStemTextareaRef: legacy.setStemTextareaRef,
+      setAnalysisTextareaRef: legacy.setAnalysisTextareaRef
+    }),
+    editorModel: (() => {
+      const editorModel = reactive({
+        focusSection: '',
+        pointPickerOpen: false,
+        get isFocusMode() {
+          return this.focusSection === 'stem' || this.focusSection === 'analysis'
+        },
+      markdownActions: [],
+      imageActionPaths: [],
+      isBlankField: (value) => String(value ?? '').trim().length === 0,
+      bindStemTextareaRef: () => {},
+      bindAnalysisTextareaRef: () => {},
+      setOptionTextareaRef: () => {},
+      applyToolbarToBody: () => {},
+      applyToolbarToOption: () => {},
+      openBodyImagePicker: () => {},
+      openOptionImage: () => {},
+        handlePointPickerBlur() {
+          editorModel.pointPickerOpen = false
+        },
+        isSectionFocused(section) {
+          return editorModel.focusSection === section
+        },
+        clearFocusSection() {
+          editorModel.focusSection = ''
+        },
+        toggleFocusSection(section) {
+          editorModel.focusSection = editorModel.focusSection === section ? '' : section
+        }
+      })
+      return editorModel
+    })(),
+    changeExam: legacy.changeExam
+  }
+}
+
+function mountEditorPanel(options = {}) {
   const container = document.createElement('div')
   document.body.appendChild(container)
+  const models = createGroupedModels(options)
 
   const root = {
     setup() {
-      const subQuestionText = ref(initialSubQuestionText)
-      const defaultProps = {
-        form: createForm(),
-        options: [
-          { key: 'A', text: 'O(1)' },
-          { key: 'B', text: 'O(n)' }
-        ],
-        examOptions: [{ value: '408', label: '408 统考' }],
-        pointSuggestions: [],
-        selectedPointEntries: [],
-        filteredPointSuggestions: [],
-        pointIds: [],
-        sectionOptions: [{ value: 'ds', label: '数据结构' }],
-        questionTypeOptions: [{ value: 'choice', label: '选择题' }],
-        answerTypeOptions: [{ value: 'single_choice', label: '单选' }],
-        isChoice: true,
-        availableAnswerKeys: ['A', 'B'],
-        maxChoiceOptions: 6,
-        identityLocked: false,
-        hasValidExam: true,
-        examRequiredMessage: '请选择考试',
-        uploadingImage: false,
-        loadingAction: '',
-        generatingRubric: false,
-        errorText: '',
-        successText: '',
-        canPublish: true,
-        publishStatusText: '可发布',
-        publishDisabledReason: '',
-        answerTypeLabel: (value) => value,
-        questionTypeLabel: (_examCode, value) => value,
-        sectionLabel: (_examCode, value) => value,
-        gradingRubricWarnings: [],
-        gradingRubricDebug: null,
-        gradingRubricReviewWarnings: [],
-        togglePoint: () => {},
-        ensureAnswerStillValid: () => {},
-        addOption: () => {},
-        removeOption: () => {},
-        openStemImagePicker: () => {},
-        openOptionImagePicker: () => {},
-        handleStemImageSelected: () => {},
-        rememberStemSelection: () => {},
-        rememberAnalysisSelection: () => {},
-        handleStemPaste: () => {},
-        handleAnalysisPaste: () => {},
-        handleOptionPaste: () => {},
-        setStemImageInputRef: () => {},
-        setStemTextareaRef: () => {},
-        setAnalysisTextareaRef: () => {},
-        generateGradingRubric: () => {},
-        publishGradingRubricDraft: () => {},
-        changeExam: () => {},
-        runAction: () => {},
-        ...props
-      }
-
-      return () =>
-        h(AuthoringEditorPanel, {
-          ...defaultProps,
-          subQuestionText: subQuestionText.value,
-          'onUpdate:subQuestionText': (value) => {
-            subQuestionText.value = value
-          }
-        })
+      return () => h(AuthoringEditorPanel, models)
     }
   }
 

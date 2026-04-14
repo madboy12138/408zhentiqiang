@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { createApp, nextTick, reactive } from 'vue'
 
 import AuthoringPreviewPanel from '../../../src/admin/components/authoring/AuthoringPreviewPanel.vue'
 
@@ -32,7 +32,7 @@ function mountPreviewPanel(props = {}) {
   const container = document.createElement('div')
   document.body.appendChild(container)
 
-  const app = createApp(AuthoringPreviewPanel, {
+  const previewModel = reactive({
     previewQuestion: null,
     markdownOutput: '',
     previewDirty: false,
@@ -47,11 +47,20 @@ function mountPreviewPanel(props = {}) {
     runPreviewAction: vi.fn(),
     previewActionLabel: '生成预览',
     previewActionDisabled: false,
+    ...props.previewModel
+  })
+
+  const draftModel = reactive({
     sectionLabel: (_examCode, section) => section,
     answerTypeLabel: (answerType) => answerType,
     questionTypeLabel: (_examCode, questionType) => questionType,
-    renderMarkdown: (source) => `<p>${source}</p>`,
-    ...props
+    ...props.draftModel
+  })
+
+  const app = createApp(AuthoringPreviewPanel, {
+    previewModel,
+    draftModel,
+    renderMarkdown: props.renderMarkdown || ((source) => `<p>${source}</p>`)
   })
 
   app.mount(container)
@@ -73,11 +82,13 @@ describe('AuthoringPreviewPanel', () => {
 
   it('renders a compact readiness summary', () => {
     const view = mountPreviewPanel({
-      readinessSummary: {
-        completedCount: 2,
-        totalCount: 5,
-        summaryText: '待补充：题干、解析，等 1 项待补充',
-        isComplete: false
+      previewModel: {
+        readinessSummary: {
+          completedCount: 2,
+          totalCount: 5,
+          summaryText: '待补充：题干、解析，等 1 项待补充',
+          isComplete: false
+        }
       }
     })
 
@@ -90,10 +101,12 @@ describe('AuthoringPreviewPanel', () => {
   it('renders preview actions in the preview card header area', async () => {
     const runPreviewAction = vi.fn()
     const view = mountPreviewPanel({
-      previewQuestion: createPreviewQuestion(),
-      runPreviewAction,
-      previewActionLabel: '刷新预览',
-      previewDirty: true
+      previewModel: {
+        previewQuestion: createPreviewQuestion(),
+        runPreviewAction,
+        previewActionLabel: '刷新预览',
+        previewDirty: true
+      }
     })
 
     const previewActionButton = Array.from(view.container.querySelectorAll('button')).find((button) => button.textContent?.includes('刷新预览'))
@@ -111,19 +124,21 @@ describe('AuthoringPreviewPanel', () => {
     const copyMarkdown = vi.fn()
     const runPreviewAction = vi.fn()
     const view = mountPreviewPanel({
-      previewQuestion: createPreviewQuestion(),
-      markdownOutput: '# markdown export',
-      previewDirty: true,
-      copySuccess: '导出内容已复制到剪贴板',
-      readinessSummary: {
-        completedCount: 5,
-        totalCount: 5,
-        summaryText: '已满足发布前检查',
-        isComplete: true
-      },
-      copyMarkdown,
-      runPreviewAction,
-      previewActionLabel: '刷新预览'
+      previewModel: {
+        previewQuestion: createPreviewQuestion(),
+        markdownOutput: '# markdown export',
+        previewDirty: true,
+        copySuccess: '导出内容已复制到剪贴板',
+        readinessSummary: {
+          completedCount: 5,
+          totalCount: 5,
+          summaryText: '已满足发布前检查',
+          isComplete: true
+        },
+        copyMarkdown,
+        runPreviewAction,
+        previewActionLabel: '刷新预览'
+      }
     })
 
     expect(view.container.textContent).toContain('导出内容已复制到剪贴板')
@@ -145,35 +160,37 @@ describe('AuthoringPreviewPanel', () => {
 
   it('renders essay rubric summary with dimensions and extension counts', () => {
     const view = mountPreviewPanel({
-      previewQuestion: createPreviewQuestion({
-        examCode: '396',
-        questionType: 'essay',
-        answerType: 'structured_text',
-        options: [],
-        answer: '',
-        subQuestions: [{ id: 1, stem: '完成写作' }],
-        gradingRubricDraft: {
-          totalScore: 20,
-          subQuestions: [
-            { label: '审题立意', maxScore: 5, prompt: '观点明确' },
-            { label: '结构组织', maxScore: 5, prompt: '结构完整' },
-            { label: '论证内容', maxScore: 6, prompt: '论证充分' },
-            { label: '语言表达', maxScore: 4, prompt: '表达通顺' }
-          ],
-          extension: {
-            dimensions: [
-              { key: 'task_response', label: '审题立意', maxScore: 5 },
-              { key: 'organization', label: '结构组织', maxScore: 5 },
-              { key: 'argumentation', label: '论证内容', maxScore: 6 },
-              { key: 'language', label: '语言表达', maxScore: 4 }
+      previewModel: {
+        previewQuestion: createPreviewQuestion({
+          examCode: '396',
+          questionType: 'essay',
+          answerType: 'structured_text',
+          options: [],
+          answer: '',
+          subQuestions: [{ id: 1, stem: '完成写作' }],
+          gradingRubricDraft: {
+            totalScore: 20,
+            subQuestions: [
+              { label: '审题立意', maxScore: 5, prompt: '观点明确' },
+              { label: '结构组织', maxScore: 5, prompt: '结构完整' },
+              { label: '论证内容', maxScore: 6, prompt: '论证充分' },
+              { label: '语言表达', maxScore: 4, prompt: '表达通顺' }
             ],
-            styleNotes: ['优先判断是否跑题'],
-            outline: {
-              expectedSections: ['开头', '主体', '结尾']
+            extension: {
+              dimensions: [
+                { key: 'task_response', label: '审题立意', maxScore: 5 },
+                { key: 'organization', label: '结构组织', maxScore: 5 },
+                { key: 'argumentation', label: '论证内容', maxScore: 6 },
+                { key: 'language', label: '语言表达', maxScore: 4 }
+              ],
+              styleNotes: ['优先判断是否跑题'],
+              outline: {
+                expectedSections: ['开头', '主体', '结尾']
+              }
             }
           }
-        }
-      })
+        })
+      }
     })
 
     expect(view.container.textContent).toContain('4 个评分维度')

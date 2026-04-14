@@ -8,7 +8,7 @@ import httpx
 
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.services.question_authoring import parse_grading_rubric, parse_sub_questions
+from app.services.authoring.rubric_schema import parse_grading_rubric, parse_sub_questions
 from app.services.scoring_metadata_service import (
     derive_question_type_semantics_from_config,
     resolve_question_type_semantics,

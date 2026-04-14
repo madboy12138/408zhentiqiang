@@ -17,8 +17,8 @@ from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.models import Question, User
-from app.services import question_authoring
-from app.services.authoring import question_workflow
+from app.services.authoring import build_question_row_from_model, question_workflow
+from app.services.authoring.markdown_codec import save_question_markdown as save_question_markdown_to_root
 from tests.support import build_question
 
 
@@ -74,7 +74,7 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
             return str((self.temp_source_root / str(row["exam_code"]) / str(row["year"]) / f'{row["question_id"]}.md').resolve())
 
         def save_question_markdown(row: dict, *, overwrite: bool = True):
-            return question_authoring.save_question_markdown(
+            return save_question_markdown_to_root(
                 row,
                 overwrite=overwrite,
                 source_root=self.temp_source_root,
@@ -124,8 +124,8 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
     def _seed_markdown_file(self) -> None:
         with self.SessionLocal() as db:
             question = db.scalar(select(Question).where(Question.question_uid == "q_admin_authoring_1"))
-            row = question_authoring.build_question_row_from_model(question)
-            question_authoring.save_question_markdown(row, source_root=self.temp_source_root)
+            row = build_question_row_from_model(question)
+            save_question_markdown_to_root(row, source_root=self.temp_source_root)
 
     def _admin_headers(self) -> dict[str, str]:
         response = self.client.post(

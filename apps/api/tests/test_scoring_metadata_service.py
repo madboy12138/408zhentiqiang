@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app.db.base import Base
-from app.services.question_authoring import build_question_row_from_source
+from app.services.authoring.draft_transform import build_question_row_from_source
 from app.services.scoring_metadata_service import (
     list_exam_question_type_metadata,
     resolve_question_type_semantics,

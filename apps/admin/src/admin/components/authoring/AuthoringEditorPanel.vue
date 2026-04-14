@@ -1,194 +1,119 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, reactive } from 'vue'
 import SubjectiveGradingRubricPanel from './SubjectiveGradingRubricPanel.vue'
-import { applyMarkdownToolbarAction } from '../../utils/markdownToolbar'
 
-const props = defineProps({
-  form: { type: Object, required: true },
-  options: { type: Array, required: true },
-  examOptions: { type: Array, required: true },
-  pointSuggestions: { type: Array, required: true },
-  selectedPointEntries: { type: Array, required: true },
-  filteredPointSuggestions: { type: Array, required: true },
-  pointIds: { type: Array, required: true },
-  sectionOptions: { type: Array, required: true },
-  questionTypeOptions: { type: Array, required: true },
-  answerTypeOptions: { type: Array, required: true },
-  isChoice: { type: Boolean, default: true },
-  availableAnswerKeys: { type: Array, required: true },
-  maxChoiceOptions: { type: Number, default: 6 },
-  identityLocked: { type: Boolean, default: false },
-  hasValidExam: { type: Boolean, default: false },
-  examRequiredMessage: { type: String, default: '请选择考试' },
-  uploadingImage: { type: Boolean, default: false },
-  loadingAction: { type: String, default: '' },
-  generatingRubric: { type: Boolean, default: false },
-  errorText: { type: String, default: '' },
-  successText: { type: String, default: '' },
-  canPublish: { type: Boolean, default: false },
-  publishStatusText: { type: String, default: '' },
-  publishDisabledReason: { type: String, default: '' },
-  answerTypeLabel: { type: Function, default: (value) => value },
-  questionTypeLabel: { type: Function, default: (_examCode, value) => value },
-  sectionLabel: { type: Function, default: (_examCode, value) => value },
-  gradingRubricWarnings: { type: Array, default: () => [] },
-  gradingRubricDebug: { type: Object, default: null },
-  gradingRubricReviewWarnings: { type: Array, default: () => [] },
-  togglePoint: { type: Function, required: true },
-  ensureAnswerStillValid: { type: Function, required: true },
-  addOption: { type: Function, required: true },
-  removeOption: { type: Function, required: true },
-  openStemImagePicker: { type: Function, required: true },
-  openOptionImagePicker: { type: Function, required: true },
-  handleStemImageSelected: { type: Function, required: true },
-  rememberStemSelection: { type: Function, required: true },
-  rememberAnalysisSelection: { type: Function, required: true },
-  handleStemPaste: { type: Function, required: true },
-  handleAnalysisPaste: { type: Function, required: true },
-  handleOptionPaste: { type: Function, required: true },
-  setStemImageInputRef: { type: Function, required: true },
-  setStemTextareaRef: { type: Function, required: true },
-  setAnalysisTextareaRef: { type: Function, required: true },
-  generateGradingRubric: { type: Function, required: true },
-  publishGradingRubricDraft: { type: Function, required: true },
-  changeExam: { type: Function, required: true },
-  runAction: { type: Function, required: true }
+const rawProps = defineProps({
+  draftModel: { type: Object, required: true },
+  previewModel: { type: Object, required: true },
+  rubricModel: { type: Object, required: true },
+  mediaModel: { type: Object, required: true },
+  editorModel: { type: Object, required: true },
+  changeExam: { type: Function, required: true }
 })
 
-const subQuestionText = defineModel('subQuestionText', { type: String, default: '' })
-const gradingRubric = defineModel('gradingRubric', { type: Object, default: () => ({}) })
-const gradingRubricDraft = defineModel('gradingRubricDraft', { type: Object, default: () => ({}) })
-const pointSearchQuery = defineModel('pointSearchQuery', { type: String, default: '' })
-const focusSection = defineModel('focusSection', { type: String, default: '' })
+const draft = rawProps.draftModel
+const preview = rawProps.previewModel
+const rubric = rawProps.rubricModel
+const media = rawProps.mediaModel
+const editor = rawProps.editorModel
 
-const stemTextareaElement = ref(null)
-const analysisTextareaElement = ref(null)
-const optionTextareaRefs = ref({})
-const pointPickerOpen = ref(false)
-const isFocusMode = computed(() => focusSection.value === 'stem' || focusSection.value === 'analysis')
-
-const markdownActions = [
-  { key: 'bold', label: '粗体', paths: ['M7 5h6a4 4 0 0 1 0 8H7z', 'M7 13h7a4 4 0 0 1 0 8H7z'] },
-  { key: 'italic', label: '斜体', paths: ['M19 4h-5', 'M10 20H5', 'M14 4L10 20'] },
-  { key: 'inlineCode', label: '行内代码', paths: ['M16 18l6-6-6-6', 'M8 6l-6 6 6 6', 'M14 4l-4 16'] },
-  { key: 'codeBlock', label: '代码块', paths: ['M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z', 'M10 10l-2 2 2 2', 'M14 10l2 2-2 2'] },
-  { key: 'formula', label: '公式', paths: ['M18 6H7l6 6-6 6h11', 'M9 12h7'] },
-  { key: 'bulletList', label: '无序列表', paths: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M5 6h.01', 'M5 12h.01', 'M5 18h.01'] },
-  { key: 'orderedList', label: '有序列表', paths: ['M10 6h11', 'M10 12h11', 'M10 18h11', 'M4 7h2v4', 'M4 11h4', 'M4 14h4l-4 4h4'] }
-]
-
-const imageActionPaths = ['M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M8.5 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', 'M21 15l-4.6-4.6a1 1 0 0 0-1.4 0L8 15.4 6.6 14a1 1 0 0 0-1.4 0L3 16.2']
-
-function isBlankField(value) {
-  return String(value ?? '').trim().length === 0
-}
-
-function bindStemTextareaRef(element) {
-  stemTextareaElement.value = element
-  props.setStemTextareaRef(element)
-}
-
-function bindAnalysisTextareaRef(element) {
-  analysisTextareaElement.value = element
-  props.setAnalysisTextareaRef(element)
-}
-
-function setOptionTextareaRef(optionKey, element) {
-  const nextElement = element || null
-  if (optionTextareaRefs.value[optionKey] === nextElement) {
-    return
-  }
-  optionTextareaRefs.value = {
-    ...optionTextareaRefs.value,
-    [optionKey]: nextElement
-  }
-}
-
-function focusTextarea(textarea, selectionStart, selectionEnd, rememberSelection) {
-  nextTick(() => {
-    if (!textarea) return
-    textarea.focus()
-    textarea.setSelectionRange(selectionStart, selectionEnd)
-    rememberSelection?.({ target: textarea })
-  })
-}
-
-function applyToolbarToBody(field, action) {
-  const textarea = field === 'stem' ? stemTextareaElement.value : analysisTextareaElement.value
-  const currentValue = field === 'stem' ? props.form.stem : props.form.analysis
-  const selection = {
-    start: Number.isInteger(textarea?.selectionStart) ? textarea.selectionStart : String(currentValue || '').length,
-    end: Number.isInteger(textarea?.selectionEnd) ? textarea.selectionEnd : String(currentValue || '').length
-  }
-  const result = applyMarkdownToolbarAction(currentValue, selection, action)
-
-  if (field === 'stem') {
-    props.form.stem = result.value
-    focusTextarea(textarea, result.selectionStart, result.selectionEnd, props.rememberStemSelection)
-    return
-  }
-
-  props.form.analysis = result.value
-  focusTextarea(textarea, result.selectionStart, result.selectionEnd, props.rememberAnalysisSelection)
-}
-
-function applyToolbarToOption(option, action) {
-  const textarea = optionTextareaRefs.value[option.key]
-  const selection = {
-    start: Number.isInteger(textarea?.selectionStart) ? textarea.selectionStart : String(option.text || '').length,
-    end: Number.isInteger(textarea?.selectionEnd) ? textarea.selectionEnd : String(option.text || '').length
-  }
-  const result = applyMarkdownToolbarAction(option.text, selection, action)
-
-  option.text = result.value
-  props.ensureAnswerStillValid()
-  focusTextarea(textarea, result.selectionStart, result.selectionEnd)
-}
-
-function openBodyImagePicker(field) {
-  if (field === 'analysis') {
-    props.rememberAnalysisSelection({ target: analysisTextareaElement.value })
-  } else {
-    props.rememberStemSelection({ target: stemTextareaElement.value })
-  }
-  props.openStemImagePicker()
-}
-
-function openOptionImage(option) {
-  props.openOptionImagePicker(option, optionTextareaRefs.value[option.key])
-}
-
-function handlePointPickerBlur() {
-  window.setTimeout(() => {
-    pointPickerOpen.value = false
-  }, 120)
-}
-
-function isSectionFocused(section) {
-  return focusSection.value === section
-}
-
-function clearFocusSection() {
-  focusSection.value = ''
-}
-
-function toggleFocusSection(section) {
-  focusSection.value = focusSection.value === section ? '' : section
-}
-
-function handleGlobalKeydown(event) {
-  if (event.key === 'Escape' && isFocusMode.value) {
-    clearFocusSection()
-  }
-}
-
-onMounted(() => {
-  window.addEventListener('keydown', handleGlobalKeydown)
+const props = reactive({
+  get form() { return draft.form },
+  get options() { return draft.options },
+  get examOptions() { return draft.examOptions },
+  get pointSuggestions() { return draft.pointSuggestions },
+  get selectedPointEntries() { return draft.selectedPointEntries },
+  get filteredPointSuggestions() { return draft.filteredPointSuggestions },
+  get pointIds() { return draft.pointIds },
+  get sectionOptions() { return draft.sectionOptions },
+  get questionTypeOptions() { return draft.questionTypeOptions },
+  get answerTypeOptions() { return draft.answerTypeOptions },
+  get isChoice() { return draft.isChoice },
+  get availableAnswerKeys() { return draft.availableAnswerKeys },
+  get maxChoiceOptions() { return draft.MAX_CHOICE_OPTIONS },
+  get identityLocked() { return draft.identityLocked },
+  get hasValidExam() { return draft.hasDraftExam },
+  examRequiredMessage: '请选择考试',
+  get uploadingImage() { return media.uploadingImage },
+  get loadingAction() { return preview.loadingAction },
+  get generatingRubric() { return rubric.generatingRubric },
+  get errorText() { return preview.errorText },
+  get successText() { return preview.successText },
+  get canPublish() { return preview.canPublish },
+  get publishStatusText() { return preview.publishStatusText },
+  get publishDisabledReason() { return preview.publishDisabledReason },
+  answerTypeLabel: draft.answerTypeLabel,
+  questionTypeLabel: draft.questionTypeLabel,
+  sectionLabel: draft.sectionLabel,
+  get gradingRubricWarnings() { return rubric.gradingRubricWarnings },
+  get gradingRubricDebug() { return rubric.gradingRubricDebug },
+  get gradingRubricReviewWarnings() { return rubric.gradingRubricReviewWarnings },
+  togglePoint: draft.togglePoint,
+  ensureAnswerStillValid: draft.ensureAnswerStillValid,
+  addOption: draft.addOption,
+  removeOption: draft.removeOption,
+  openStemImagePicker: media.openStemImagePicker,
+  openOptionImagePicker: media.openOptionImagePicker,
+  handleStemImageSelected: media.handleStemImageSelected,
+  rememberStemSelection: media.rememberStemSelection,
+  rememberAnalysisSelection: media.rememberAnalysisSelection,
+  handleStemPaste: media.handleStemPaste,
+  handleAnalysisPaste: media.handleAnalysisPaste,
+  handleOptionPaste: media.handleOptionPaste,
+  setStemImageInputRef: media.setStemImageInputRef,
+  setStemTextareaRef: media.setStemTextareaRef,
+  setAnalysisTextareaRef: media.setAnalysisTextareaRef,
+  generateGradingRubric: rubric.generateGradingRubric,
+  publishGradingRubricDraft: rubric.publishGradingRubricDraft,
+  changeExam: rawProps.changeExam,
+  runAction: preview.runAction
 })
 
-onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleGlobalKeydown)
+const subQuestionText = computed({
+  get: () => draft.subQuestionText,
+  set: (value) => {
+    draft.subQuestionText = value
+  }
 })
+const gradingRubric = computed({
+  get: () => rubric.publishedRubric,
+  set: (value) => {
+    rubric.publishedRubric = value
+  }
+})
+const gradingRubricDraft = computed({
+  get: () => rubric.draftRubric,
+  set: (value) => {
+    rubric.draftRubric = value
+  }
+})
+const pointSearchQuery = computed({
+  get: () => draft.pointSearchQuery,
+  set: (value) => {
+    draft.pointSearchQuery = value
+  }
+})
+const pointPickerOpen = computed({
+  get: () => editor.pointPickerOpen,
+  set: (value) => {
+    editor.pointPickerOpen = value
+  }
+})
+
+const isFocusMode = computed(() => editor.isFocusMode)
+const markdownActions = editor.markdownActions
+const imageActionPaths = editor.imageActionPaths
+const isBlankField = editor.isBlankField
+const bindStemTextareaRef = editor.bindStemTextareaRef
+const bindAnalysisTextareaRef = editor.bindAnalysisTextareaRef
+const setOptionTextareaRef = editor.setOptionTextareaRef
+const applyToolbarToBody = editor.applyToolbarToBody
+const applyToolbarToOption = editor.applyToolbarToOption
+const openBodyImagePicker = editor.openBodyImagePicker
+const openOptionImage = editor.openOptionImage
+const handlePointPickerBlur = editor.handlePointPickerBlur
+const isSectionFocused = editor.isSectionFocused
+const toggleFocusSection = editor.toggleFocusSection
 </script>
 
 <template>
@@ -429,15 +354,7 @@ onBeforeUnmount(() => {
               </label>
             </details>
             <SubjectiveGradingRubricPanel
-              v-model:grading-rubric="gradingRubric"
-              v-model:grading-rubric-draft="gradingRubricDraft"
-              :question-type="props.form.questionType"
-              :generating="props.generatingRubric"
-              :debug-data="props.gradingRubricDebug"
-              :warnings="props.gradingRubricWarnings"
-              :review-warnings="props.gradingRubricReviewWarnings"
-              :generate-rubric="props.generateGradingRubric"
-              :publish-draft="props.publishGradingRubricDraft"
+              :rubric-model="rubric"
             />
           </template>
         </section>

@@ -1,120 +1,12 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onMounted } from 'vue'
 import AuthoringEditorPanel from './components/authoring/AuthoringEditorPanel.vue'
 import AuthoringPreviewPanel from './components/authoring/AuthoringPreviewPanel.vue'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
-import { useAdminAuthoringStore } from '../stores/admin/useAdminAuthoringStore'
+import { useAdminAuthoringPage } from './composables/authoring/useAdminAuthoringPage'
 
-const route = useRoute()
-const router = useRouter()
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
-const focusSection = ref('')
-const {
-  MAX_CHOICE_OPTIONS,
-  examOptions,
-  activeExamCode,
-  hasSelectedExam,
-  hasDraftExam,
-  form,
-  filters,
-  items,
-  options,
-  subQuestionText,
-  loadingList,
-  loadingExisting,
-  loadingAction,
-  errorText,
-  successText,
-  copySuccess,
-  generatingRubric,
-  gradingRubricDebug,
-  gradingRubricReviewWarnings,
-  gradingRubricWarnings,
-  previewQuestion,
-  previewDirty,
-  readinessSummary,
-  canPublish,
-  publishStatusText,
-  publishDisabledReason,
-  previewActionLabel,
-  previewActionDisabled,
-  heroMetrics,
-  markdownOutput,
-  pointIds,
-  pointSuggestions,
-  selectedPointEntries,
-  pointSearchQuery,
-  filteredPointSuggestions,
-  availableAnswerKeys,
-  isChoice,
-  searchSectionOptions,
-  sectionOptions,
-  questionTypeOptions,
-  answerTypeOptions,
-  identityLocked,
-  selectedQuestionUid,
-  uploadingImage,
-  setStemTextareaRef,
-  setAnalysisTextareaRef,
-  setStemImageInputRef,
-  rememberStemSelection,
-  rememberAnalysisSelection,
-  openStemImagePicker,
-  openOptionImagePicker,
-  handleStemImageSelected,
-  handleStemPaste,
-  handleAnalysisPaste,
-  handleOptionPaste,
-  questionTypeLabel,
-  sectionLabel,
-  answerTypeLabel,
-  syncStatusTone,
-  formatSyncStatus,
-  ensureAnswerStillValid,
-  loadQuestionResults,
-  loadExistingByUid,
-  runAction,
-  generateGradingRubric,
-  publishGradingRubricDraft,
-  copyMarkdown,
-  resetForm,
-  setDraftExamCode,
-  addOption,
-  removeOption,
-  togglePoint
-} = useAdminAuthoringStore()
-
-function runPreviewAction() {
-  return runAction('preview')
-}
-
-function updateExamQuery(nextExamCode) {
-  const nextQuery = {
-    ...route.query
-  }
-
-  if (nextExamCode) {
-    nextQuery.exam = nextExamCode
-  } else {
-    delete nextQuery.exam
-  }
-
-  router.replace({
-    path: route.path,
-    query: nextQuery
-  })
-}
-
-function handleSearchExamChange(event) {
-  updateExamQuery(String(event?.target?.value || '').trim())
-}
-
-function handleDraftExamChange(event) {
-  const nextExamCode = String(event?.target?.value || '').trim()
-  setDraftExamCode(nextExamCode)
-  updateExamQuery(nextExamCode)
-}
+const page = useAdminAuthoringPage()
 
 onMounted(async () => {
   await ensureMarkdownRuntime()
@@ -124,14 +16,14 @@ onMounted(async () => {
 <template>
   <div class="page">
     <section class="panel status-strip">
-      <article v-for="metric in heroMetrics" :key="metric.label" class="status-segment">
+      <article v-for="metric in page.previewModel.heroMetrics" :key="metric.label" class="status-segment">
         <span>{{ metric.label }}</span>
         <strong>{{ metric.value }}</strong>
       </article>
     </section>
 
-    <main class="workspace" :class="{ 'focus-mode': Boolean(focusSection) }">
-      <aside v-show="!focusSection" class="column search-column">
+    <main class="workspace" :class="{ 'focus-mode': Boolean(page.editorModel.focusSection) }">
+      <aside v-show="!page.editorModel.focusSection" class="column search-column">
         <article class="panel utility-card search-panel" aria-label="题目检索面板">
           <div class="utility-head">
             <div>
@@ -139,61 +31,61 @@ onMounted(async () => {
               <h2>检索既有题目</h2>
               <p class="muted small">统一按题目唯一标识回填草稿；年份和题号只保留为展示与筛选坐标。</p>
             </div>
-            <button type="button" class="ghost-btn" @click="resetForm">新建题目</button>
+            <button type="button" class="ghost-btn" @click="page.resetEditorState">新建题目</button>
           </div>
 
           <div class="search-grid">
             <label class="full">
               <span>考试</span>
-              <select :value="activeExamCode || ''" @change="handleSearchExamChange">
+              <select :value="page.searchModel.activeExamCode || ''" @change="page.handleSearchExamChange">
                 <option value="">请选择考试</option>
-                <option v-for="option in examOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                <option v-for="option in page.draftModel.examOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
               </select>
             </label>
             <label>
               <span>年份</span>
-              <input v-model="filters.year" type="number" min="2000" max="2100" placeholder="不限年份" />
+              <input v-model="page.searchModel.filters.year" type="number" min="2000" max="2100" placeholder="不限年份" />
             </label>
             <label>
               <span>题号</span>
-              <input v-model="filters.questionId" type="number" min="1" placeholder="不限题号" />
+              <input v-model="page.searchModel.filters.questionId" type="number" min="1" placeholder="不限题号" />
             </label>
             <label>
               <span>分册</span>
-              <select v-model="filters.section" :disabled="!hasSelectedExam">
-                <option value="">{{ hasSelectedExam ? '全部分册' : '请先选择考试' }}</option>
-                <option v-for="section in searchSectionOptions" :key="section.value" :value="section.value">{{ section.label }}</option>
+              <select v-model="page.searchModel.filters.section" :disabled="!page.searchModel.hasSelectedExam">
+                <option value="">{{ page.searchModel.hasSelectedExam ? '全部分册' : '请先选择考试' }}</option>
+                <option v-for="section in page.searchModel.searchSectionOptions" :key="section.value" :value="section.value">{{ section.label }}</option>
               </select>
             </label>
             <label class="full">
               <span>关键词</span>
-              <input v-model="filters.keyword" type="text" placeholder="搜索标题或题干" />
+              <input v-model="page.searchModel.filters.keyword" type="text" placeholder="搜索标题或题干" />
             </label>
           </div>
 
           <div class="row wrap search-actions">
-            <button type="button" class="ghost-btn strong" :disabled="loadingList || !hasSelectedExam" @click="loadQuestionResults">
-              {{ loadingList ? '检索中...' : '查询题目' }}
+            <button type="button" class="ghost-btn strong" :disabled="page.searchModel.loadingList || !page.searchModel.hasSelectedExam" @click="page.searchModel.loadQuestionResults">
+              {{ page.searchModel.loadingList ? '检索中...' : '查询题目' }}
             </button>
-            <span class="muted small">{{ hasSelectedExam ? `共 ${items.length} 条结果` : '请选择考试后开始检索' }}</span>
+            <span class="muted small">{{ page.searchModel.hasSelectedExam ? `共 ${page.searchModel.items.length} 条结果` : '请选择考试后开始检索' }}</span>
           </div>
 
           <div class="result-pane">
             <div class="result-list">
-              <button v-for="item in items" :key="item.questionUid" type="button" class="result-card"
-                :class="{ active: item.questionUid === selectedQuestionUid }" :disabled="loadingExisting"
-                @click="loadExistingByUid(item.questionUid)">
+              <button v-for="item in page.searchModel.items" :key="item.questionUid" type="button" class="result-card"
+                :class="{ active: item.questionUid === page.searchModel.selectedQuestionUid }" :disabled="page.searchModel.loadingExisting"
+                @click="page.searchModel.loadExistingByUid(item.questionUid)">
                 <div class="result-card-head">
                   <strong class="result-label">{{ item.examCode }} · {{ item.year }} · 第 {{ item.questionId }} 题</strong>
-                  <span class="type-pill">{{ questionTypeLabel(item.examCode, item.questionType) }}</span>
+                  <span class="type-pill">{{ page.draftModel.questionTypeLabel(item.examCode, item.questionType) }}</span>
                 </div>
                 <p class="result-title">{{ item.title }}</p>
                 <p class="result-uid">{{ item.questionUid }}</p>
                 <div class="meta-row">
-                  <span>{{ sectionLabel(item.examCode, item.section) }}</span>
-                  <span>{{ answerTypeLabel(item.answerType) }}</span>
-                  <span :class="`tone-${syncStatusTone(item.sourceSummary?.syncStatus)}`">
-                    {{ formatSyncStatus(item.sourceSummary?.syncStatus) }}
+                  <span>{{ page.draftModel.sectionLabel(item.examCode, item.section) }}</span>
+                  <span>{{ page.draftModel.answerTypeLabel(item.answerType) }}</span>
+                  <span :class="`tone-${page.searchModel.syncStatusTone(item.sourceSummary?.syncStatus)}`">
+                    {{ page.searchModel.formatSyncStatus(item.sourceSummary?.syncStatus) }}
                   </span>
                 </div>
                 <div class="meta-row compact">
@@ -203,52 +95,33 @@ onMounted(async () => {
                   <span>作答 {{ item.relationSummary?.submissionCount || 0 }}</span>
                 </div>
               </button>
-              <p v-if="!items.length" class="muted small empty-results">
-                {{ hasSelectedExam ? '还没有检索结果，输入筛选条件后点击“查询题目”。' : '请选择考试后再进行检索。' }}
+              <p v-if="!page.searchModel.items.length" class="muted small empty-results">
+                {{ page.searchModel.hasSelectedExam ? '还没有检索结果，输入筛选条件后点击“查询题目”。' : '请选择考试后再进行检索。' }}
               </p>
             </div>
 
-            <p v-if="identityLocked" class="inline-note">当前草稿来自已存在题目；如需录入新题，请点击“新建题目”。</p>
+            <p v-if="page.draftModel.identityLocked" class="inline-note">当前草稿来自已存在题目；如需录入新题，请点击“新建题目”。</p>
           </div>
         </article>
       </aside>
 
       <section class="column editor-column">
-        <AuthoringEditorPanel v-model:sub-question-text="subQuestionText" v-model:grading-rubric="form.gradingRubric"
-          v-model:grading-rubric-draft="form.gradingRubricDraft" v-model:point-search-query="pointSearchQuery"
-          v-model:focus-section="focusSection"
-          :form="form" :options="options" :point-suggestions="pointSuggestions"
-          :exam-options="examOptions"
-          :selected-point-entries="selectedPointEntries" :filtered-point-suggestions="filteredPointSuggestions"
-          :point-ids="pointIds" :is-choice="isChoice" :available-answer-keys="availableAnswerKeys"
-          :section-options="sectionOptions" :question-type-options="questionTypeOptions"
-          :answer-type-options="answerTypeOptions" :max-choice-options="MAX_CHOICE_OPTIONS"
-          :identity-locked="identityLocked" :has-valid-exam="hasDraftExam"
-          :exam-required-message="'请选择考试'" :answer-type-label="answerTypeLabel"
-          :question-type-label="questionTypeLabel" :section-label="sectionLabel" :uploading-image="uploadingImage"
-          :loading-action="loadingAction" :generating-rubric="generatingRubric" :error-text="errorText"
-          :success-text="successText" :grading-rubric-warnings="gradingRubricWarnings"
-          :grading-rubric-debug="gradingRubricDebug" :grading-rubric-review-warnings="gradingRubricReviewWarnings"
-          :toggle-point="togglePoint" :ensure-answer-still-valid="ensureAnswerStillValid" :add-option="addOption"
-          :remove-option="removeOption" :open-stem-image-picker="openStemImagePicker"
-          :handle-stem-image-selected="handleStemImageSelected" :remember-stem-selection="rememberStemSelection"
-          :remember-analysis-selection="rememberAnalysisSelection" :handle-stem-paste="handleStemPaste"
-          :handle-analysis-paste="handleAnalysisPaste" :handle-option-paste="handleOptionPaste"
-          :change-exam="handleDraftExamChange"
-          :open-option-image-picker="openOptionImagePicker" :set-stem-image-input-ref="setStemImageInputRef"
-          :set-stem-textarea-ref="setStemTextareaRef" :set-analysis-textarea-ref="setAnalysisTextareaRef"
-          :generate-grading-rubric="generateGradingRubric" :publish-grading-rubric-draft="publishGradingRubricDraft"
-          :run-action="runAction" :can-publish="canPublish" :publish-status-text="publishStatusText"
-          :publish-disabled-reason="publishDisabledReason" />
+        <AuthoringEditorPanel
+          :draft-model="page.draftModel"
+          :preview-model="page.previewModel"
+          :rubric-model="page.rubricModel"
+          :media-model="page.mediaModel"
+          :editor-model="page.editorModel"
+          :change-exam="page.handleDraftExamChange"
+        />
       </section>
 
-      <aside v-show="!focusSection" class="column preview-column">
-        <AuthoringPreviewPanel :preview-question="previewQuestion" :markdown-output="markdownOutput"
-          :preview-dirty="previewDirty" :copy-success="copySuccess" :readiness-summary="readinessSummary"
-          :copy-markdown="copyMarkdown" :run-preview-action="runPreviewAction"
-          :preview-action-label="previewActionLabel" :preview-action-disabled="previewActionDisabled"
-          :section-label="sectionLabel" :answer-type-label="answerTypeLabel"
-          :question-type-label="questionTypeLabel" :render-markdown="renderMarkdown" />
+      <aside v-show="!page.editorModel.focusSection" class="column preview-column">
+        <AuthoringPreviewPanel
+          :preview-model="page.previewModel"
+          :draft-model="page.draftModel"
+          :render-markdown="renderMarkdown"
+        />
       </aside>
     </main>
   </div>

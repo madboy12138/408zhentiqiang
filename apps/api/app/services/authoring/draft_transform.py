@@ -1,0 +1,280 @@
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from app.core.exam_fields import answer_type_uses_option_selection, normalize_answer_type
+from app.db.session import SessionLocal
+from app.services.scoring_metadata_service import (
+    derive_question_type_semantics_from_config,
+    resolve_question_type_semantics,
+)
+
+from .markdown_codec import parse_front_matter, parse_sections
+from .rubric_schema import parse_grading_rubric, parse_score_value, parse_sub_questions
+
+
+def parse_point_ids(raw_value) -> list[str]:
+    if isinstance(raw_value, str):
+        tokens = re.split(r"[\s,，;；]+", raw_value)
+    elif isinstance(raw_value, list):
+        tokens = raw_value
+    else:
+        tokens = []
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for token in tokens:
+        point_id = str(token or "").strip()
+        if not point_id or point_id in seen:
+            continue
+        normalized.append(point_id)
+        seen.add(point_id)
+    return normalized
+
+
+def parse_options(raw_options) -> list[dict]:
+    if raw_options is None:
+        return []
+    if not isinstance(raw_options, list):
+        raise ValueError("options 必须是数组")
+
+    options: list[dict] = []
+    seen_keys: set[str] = set()
+    for index, item in enumerate(raw_options):
+        if not isinstance(item, dict):
+            raise ValueError(f"options[{index}] 必须是对象")
+        key = str(item.get("key") or "").strip().upper()
+        text = str(item.get("text") or "").strip()
+        if not key and not text:
+            continue
+        if not key or not text:
+            raise ValueError(f"options[{index}] 必须同时包含 key 和 text")
+        if key in seen_keys:
+            raise ValueError(f"options[{index}] 的 key 重复：{key}")
+        options.append({"key": key, "text": text})
+        seen_keys.add(key)
+    return options
+
+
+def normalize_answer_value(raw_value, *, answer_type: str) -> str:
+    normalized_answer_type = normalize_answer_type(answer_type)
+    if normalized_answer_type == "multiple_choice":
+        if isinstance(raw_value, list):
+            tokens = raw_value
+        else:
+            tokens = re.split(r"[\s,，;；]+", str(raw_value or ""))
+        seen: set[str] = set()
+        normalized_tokens: list[str] = []
+        for token in tokens:
+            item = str(token or "").strip().upper()
+            if not item or item in seen:
+                continue
+            normalized_tokens.append(item)
+            seen.add(item)
+        return ",".join(normalized_tokens)
+    return str(raw_value or "").strip().upper()
+
+
+def _resolve_score(data: dict, *, answer_type: str, sub_questions: list[dict], grading_rubric: dict, source_label: str) -> int:
+    score = parse_score_value(data.get("score"), default=0)
+    if score > 0:
+        return score
+    if answer_type_uses_option_selection(answer_type):
+        raise ValueError(f"{source_label} score 必须是正整数")
+    rubric_total = parse_score_value(grading_rubric.get("totalScore"), default=0)
+    if rubric_total > 0:
+        return rubric_total
+    if sub_questions:
+        score = sum(parse_score_value(item.get("maxScore"), default=0) for item in sub_questions if isinstance(item, dict))
+        if score > 0:
+            return score
+    raise ValueError(f"{source_label} score 必须是正整数")
+
+
+def _resolve_question_semantics(
+    *,
+    exam_code: str,
+    section: str,
+    answer_type: str,
+    question_type: str,
+    source_label: str,
+) -> dict:
+    try:
+        with SessionLocal() as db:
+            return resolve_question_type_semantics(
+                db,
+                exam_code=exam_code,
+                section_code=section,
+                answer_type=answer_type,
+                question_type_code=question_type,
+            )
+    except Exception:
+        try:
+            return derive_question_type_semantics_from_config(
+                exam_code=exam_code,
+                section_code=section,
+                answer_type=answer_type,
+                question_type_code=question_type,
+            )
+        except ValueError as exc:
+            raise ValueError(f"{source_label} {exc}") from exc
+
+
+def build_question_row_from_source(
+    data: dict,
+    *,
+    stem: str,
+    analysis: str,
+    source_label: str,
+    expected_exam_code: str | None = None,
+    expected_year: int | None = None,
+) -> dict:
+    exam_code = str(data.get("examCode") or expected_exam_code or "").strip()
+    question_id = int(data.get("questionId") or 0)
+    year = int(data.get("year") or expected_year or 0)
+    answer_type = normalize_answer_type(data.get("answerType"))
+    question_type = str(data.get("questionType") or "").strip()
+    section = str(data.get("section") or "").strip()
+    title = str(data.get("title") or "").strip()
+    point_ids = parse_point_ids(data.get("pointIds") or [])
+    stem_text = str(stem or "").strip()
+    analysis_text = str(analysis or data.get("analysis") or "").strip()
+
+    if not exam_code:
+        raise ValueError(f"{source_label} 缺少合法 examCode")
+    if question_id <= 0:
+        raise ValueError(f"{source_label} 缺少合法 questionId")
+    if year <= 0:
+        raise ValueError(f"{source_label} 缺少合法 year")
+    if not answer_type:
+        raise ValueError(f"{source_label} answerType 非法")
+    if not question_type:
+        raise ValueError(f"{source_label} questionType 不能为空")
+    if not section:
+        raise ValueError(f"{source_label} section 不能为空")
+    if not title:
+        raise ValueError(f"{source_label} title 不能为空")
+    if not point_ids:
+        raise ValueError(f"{source_label} pointIds 不能为空")
+    if not stem_text:
+        raise ValueError(f"{source_label} 必须包含题干")
+
+    options: list[dict] = []
+    answer = ""
+    sub_questions: list[dict] = []
+    grading_rubric: dict = {}
+    grading_rubric_draft: dict = {}
+
+    question_semantics = _resolve_question_semantics(
+        exam_code=exam_code,
+        section=section,
+        answer_type=answer_type,
+        question_type=question_type,
+        source_label=source_label,
+    )
+
+    if answer_type_uses_option_selection(answer_type):
+        options = parse_options(data.get("options"))
+        answer = normalize_answer_value(data.get("answer"), answer_type=answer_type)
+        if len(options) < 2:
+            raise ValueError(f"{source_label} 客观题 options 至少 2 项")
+        option_keys = {item["key"] for item in options}
+        if answer_type == "multiple_choice":
+            answer_keys = {item for item in answer.split(",") if item}
+            if not answer_keys or not answer_keys.issubset(option_keys):
+                raise ValueError(f"{source_label} answer 必须命中 options.key")
+        else:
+            if answer not in option_keys:
+                raise ValueError(f"{source_label} answer 必须命中 options.key")
+    else:
+        answer = str(data.get("answer") or "").strip()
+        sub_questions = parse_sub_questions(data.get("subQuestions"))
+        grading_rubric = parse_grading_rubric(
+            data.get("gradingRubric") or {},
+            default_status="published",
+            template_key=str(question_semantics.get("rubricTemplateKey") or "").strip(),
+            template_version=str(question_semantics.get("rubricVersion") or "").strip(),
+            question_type=question_type,
+        )
+        grading_rubric_draft = parse_grading_rubric(
+            data.get("gradingRubricDraft") or {},
+            default_status="draft",
+            template_key=str(question_semantics.get("rubricTemplateKey") or "").strip(),
+            template_version=str(question_semantics.get("rubricVersion") or "").strip(),
+            question_type=question_type,
+        )
+
+    score = _resolve_score(
+        data,
+        answer_type=answer_type,
+        sub_questions=sub_questions,
+        grading_rubric=grading_rubric,
+        source_label=source_label,
+    )
+
+    return {
+        "exam_code": exam_code,
+        "year": year,
+        "question_id": question_id,
+        "answer_type": answer_type,
+        "question_type": question_type,
+        "scorer_key": str(question_semantics.get("scorerKey") or "").strip(),
+        "rubric_template_key": str(question_semantics.get("rubricTemplateKey") or "").strip(),
+        "rubric_template_version": str(question_semantics.get("rubricVersion") or "").strip(),
+        "result_view_key": str(question_semantics.get("resultViewKey") or "").strip(),
+        "section": section,
+        "score": score,
+        "title": title,
+        "stem": stem_text,
+        "analysis": analysis_text,
+        "point_ids": point_ids,
+        "options": options,
+        "answer": answer,
+        "sub_questions": sub_questions,
+        "grading_rubric": grading_rubric,
+        "grading_rubric_draft": grading_rubric_draft,
+    }
+
+
+def validate_and_transform_file(file_path: Path, expected_year: int, expected_exam_code: str) -> dict:
+    raw_text = file_path.read_text(encoding="utf-8")
+    data, markdown_body = parse_front_matter(raw_text, str(file_path))
+    sections = parse_sections(markdown_body)
+    return build_question_row_from_source(
+        data,
+        stem=sections["stem"],
+        analysis=sections.get("analysis", ""),
+        source_label=str(file_path),
+        expected_year=expected_year,
+        expected_exam_code=expected_exam_code,
+    )
+
+
+def validate_and_transform_payload(payload: dict) -> dict:
+    data = {
+        "examCode": payload.get("examCode"),
+        "questionId": payload.get("questionId") or payload.get("id"),
+        "year": payload.get("year"),
+        "answerType": payload.get("answerType"),
+        "questionType": payload.get("questionType"),
+        "section": payload.get("section"),
+        "score": payload.get("score"),
+        "title": payload.get("title"),
+        "pointIds": payload.get("pointIds"),
+        "options": payload.get("options"),
+        "answer": payload.get("answer"),
+        "subQuestions": payload.get("subQuestions"),
+        "gradingRubric": payload.get("gradingRubric"),
+        "gradingRubricDraft": payload.get("gradingRubricDraft"),
+    }
+    row = build_question_row_from_source(
+        data,
+        stem=str(payload.get("stem") or ""),
+        analysis=str(payload.get("analysis") or ""),
+        source_label="录题草稿",
+    )
+    question_uid = str(payload.get("questionUid") or "").strip()
+    if question_uid:
+        row["question_uid"] = question_uid
+    return row

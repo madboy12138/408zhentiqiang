@@ -3,7 +3,8 @@ from pathlib import Path
 
 import yaml
 
-from app.services import question_authoring
+from app.services.authoring.draft_transform import build_question_row_from_source, validate_and_transform_payload
+from app.services.authoring.rubric_schema import parse_grading_rubric
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -65,7 +66,7 @@ def collect_legacy_keys(value, *, path: str = "") -> list[str]:
 class SourceContractTestCase(unittest.TestCase):
     def test_question_source_requires_camel_case_metadata_keys(self) -> None:
         with self.assertRaisesRegex(ValueError, "pointIds"):
-            question_authoring.build_question_row_from_source(
+            build_question_row_from_source(
                 {
                     "examCode": "408",
                     "questionId": 1,
@@ -85,7 +86,7 @@ class SourceContractTestCase(unittest.TestCase):
             )
 
     def test_grading_rubric_ignores_legacy_snake_case_keys(self) -> None:
-        rubric = question_authoring.parse_grading_rubric(
+        rubric = parse_grading_rubric(
             {
                 "total_score": 10,
                 "updated_by": "legacy",
@@ -105,7 +106,7 @@ class SourceContractTestCase(unittest.TestCase):
         self.assertEqual(rubric["subQuestions"], [])
 
     def test_essay_grading_rubric_normalizes_to_fixed_dimensions(self) -> None:
-        rubric = question_authoring.parse_grading_rubric(
+        rubric = parse_grading_rubric(
             {
                 "totalScore": 20,
                 "subQuestions": [
@@ -138,7 +139,7 @@ class SourceContractTestCase(unittest.TestCase):
         self.assertEqual(rubric["extension"]["dimensions"][3]["label"], "语言表达")
 
     def test_question_payload_ignores_legacy_question_uid_key(self) -> None:
-        row = question_authoring.validate_and_transform_payload(
+        row = validate_and_transform_payload(
             {
                 "examCode": "408",
                 "question_uid": "legacy-uid",

@@ -1,3 +1,4 @@
+import { computed } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSectionOptions } from '../../../src/admin/utils/examConfig.js'
 
@@ -11,6 +12,7 @@ const saveQuestionMarkdownMock = vi.hoisted(() => vi.fn())
 const uploadQuestionImageMock = vi.hoisted(() => vi.fn())
 const emitQuestionBankUpdateMock = vi.hoisted(() => vi.fn())
 const handleAuthExpiredMock = vi.hoisted(() => vi.fn())
+const replaceMock = vi.hoisted(() => vi.fn())
 const routerState = vi.hoisted(() => ({
   currentRoute: { value: { query: { exam: '408' } } }
 }))
@@ -37,18 +39,57 @@ vi.mock('../../../src/stores/admin/useAdminAuthStore.js', () => ({
   })
 }))
 
-vi.mock('../../../src/router/index.js', () => ({
-  router: routerState
+vi.mock('vue-router', () => ({
+  useRoute: () => routerState.currentRoute.value,
+  useRouter: () => ({
+    replace: replaceMock
+  })
 }))
 
 async function loadStoreModule() {
   vi.resetModules()
-  return await import('../../../src/stores/admin/useAdminAuthoringStore.js')
+  return await import('../../../src/admin/composables/authoring/useAdminAuthoringPage.js')
 }
 
-describe('useAdminAuthoringStore', () => {
+function createLegacyStore(page) {
+  return {
+    filters: page.searchModel.filters,
+    form: page.draftModel.form,
+    activeExamCode: computed(() => page.searchModel.activeExamCode),
+    hasSelectedExam: computed(() => page.searchModel.hasSelectedExam),
+    hasDraftExam: computed(() => page.draftModel.hasDraftExam),
+    searchSectionOptions: computed(() => page.searchModel.searchSectionOptions),
+    sectionOptions: computed(() => page.draftModel.sectionOptions),
+    items: computed(() => page.searchModel.items),
+    pointIds: computed(() => page.draftModel.pointIds),
+    selectedPointEntries: computed(() => page.draftModel.selectedPointEntries),
+    filteredPointSuggestions: computed(() => page.draftModel.filteredPointSuggestions),
+    pointSearchQuery: computed({
+      get: () => page.draftModel.pointSearchQuery,
+      set: (value) => {
+        page.draftModel.pointSearchQuery = value
+      }
+    }),
+    identityLocked: computed(() => page.draftModel.identityLocked),
+    readinessSummary: computed(() => page.previewModel.readinessSummary),
+    previewDirty: computed(() => page.previewModel.previewDirty),
+    canPublish: computed(() => page.previewModel.canPublish),
+    publishStatusText: computed(() => page.previewModel.publishStatusText),
+    publishDisabledReason: computed(() => page.previewModel.publishDisabledReason),
+    previewActionLabel: computed(() => page.previewModel.previewActionLabel),
+    previewActionDisabled: computed(() => page.previewModel.previewActionDisabled),
+    loadQuestionResults: page.searchModel.loadQuestionResults,
+    loadExistingByUid: page.searchModel.loadExistingByUid,
+    resetForm: page.resetEditorState,
+    setDraftExamCode: page.draftModel.setDraftExamCode,
+    togglePoint: page.draftModel.togglePoint
+  }
+}
+
+describe('useAdminAuthoringPage', () => {
   beforeEach(() => {
     routerState.currentRoute.value = { query: { exam: '408' } }
+    replaceMock.mockReset()
     searchExistingQuestionsMock.mockReset()
     getAuthoringMetadataMock.mockReset()
     getExistingQuestionDraftMock.mockReset()
@@ -127,8 +168,8 @@ describe('useAdminAuthoringStore', () => {
       ]
     })
 
-    const { useAdminAuthoringStore } = await loadStoreModule()
-    const store = useAdminAuthoringStore()
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
 
     store.filters.year = 2025
     store.filters.questionId = 8
@@ -184,8 +225,8 @@ describe('useAdminAuthoringStore', () => {
         }
       ]
     })
-    const { useAdminAuthoringStore } = await loadStoreModule()
-    const store = useAdminAuthoringStore()
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
 
     expect(store.readinessSummary.value).toEqual({
       completedCount: 0,
@@ -210,8 +251,8 @@ describe('useAdminAuthoringStore', () => {
         }
       ]
     })
-    const { useAdminAuthoringStore } = await loadStoreModule()
-    const store = useAdminAuthoringStore()
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
 
     store.togglePoint('DS-1-1')
     store.pointSearchQuery.value = '复杂度'
@@ -237,8 +278,8 @@ describe('useAdminAuthoringStore', () => {
   it('allows new drafts to change editor exam without changing search exam state', async () => {
     getAuthoringMetadataMock.mockResolvedValue({ items: [] })
 
-    const { useAdminAuthoringStore } = await loadStoreModule()
-    const store = useAdminAuthoringStore()
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
 
     store.setDraftExamCode('396')
 
@@ -255,8 +296,8 @@ describe('useAdminAuthoringStore', () => {
     routerState.currentRoute.value = { query: {} }
     getAuthoringMetadataMock.mockResolvedValue({ items: [] })
 
-    const { useAdminAuthoringStore } = await loadStoreModule()
-    const store = useAdminAuthoringStore()
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
 
     expect(store.hasSelectedExam.value).toBe(false)
     expect(store.hasDraftExam.value).toBe(false)
@@ -269,8 +310,8 @@ describe('useAdminAuthoringStore', () => {
     routerState.currentRoute.value = { query: { exam: '333' } }
     getAuthoringMetadataMock.mockResolvedValue({ items: [] })
 
-    const { useAdminAuthoringStore } = await loadStoreModule()
-    const store = useAdminAuthoringStore()
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
 
     expect(store.form.examCode).toBe('333')
     expect(store.sectionOptions.value.map((item) => item.value)).toEqual([
@@ -305,8 +346,8 @@ describe('useAdminAuthoringStore', () => {
     routerState.currentRoute.value = { query: { exam: '396' } }
     getAuthoringMetadataMock.mockResolvedValue({ items: [] })
 
-    const { useAdminAuthoringStore } = await loadStoreModule()
-    const store = useAdminAuthoringStore()
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
 
     expect(store.form.examCode).toBe('396')
     expect(store.sectionOptions.value.map((item) => item.value)).toEqual(['math', 'logic', 'writing'])

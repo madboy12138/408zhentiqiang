@@ -2,59 +2,8 @@
 import { ref, watch } from 'vue'
 
 const props = defineProps({
-  previewQuestion: {
-    type: Object,
-    default: null
-  },
-  markdownOutput: {
-    type: String,
-    default: ''
-  },
-  previewDirty: {
-    type: Boolean,
-    default: false
-  },
-  copySuccess: {
-    type: String,
-    default: ''
-  },
-  readinessSummary: {
-    type: Object,
-    default: () => ({
-      completedCount: 0,
-      totalCount: 0,
-      summaryText: '待补充：基本信息',
-      isComplete: false
-    })
-  },
-  copyMarkdown: {
-    type: Function,
-    required: true
-  },
-  runPreviewAction: {
-    type: Function,
-    required: true
-  },
-  previewActionLabel: {
-    type: String,
-    default: '生成预览'
-  },
-  previewActionDisabled: {
-    type: Boolean,
-    default: false
-  },
-  sectionLabel: {
-    type: Function,
-    required: true
-  },
-  answerTypeLabel: {
-    type: Function,
-    required: true
-  },
-  questionTypeLabel: {
-    type: Function,
-    required: true
-  },
+  previewModel: { type: Object, required: true },
+  draftModel: { type: Object, required: true },
   renderMarkdown: {
     type: Function,
     required: true
@@ -83,7 +32,7 @@ function essayOutlineCount(rubric) {
 }
 
 watch(
-  () => props.markdownOutput,
+  () => props.previewModel.markdownOutput,
   (nextMarkdown) => {
     if (!nextMarkdown && activeView.value === 'export') {
       activeView.value = 'preview'
@@ -101,11 +50,11 @@ watch(
       </div>
     </div>
 
-    <div class="preview-summary" :class="{ complete: props.readinessSummary.isComplete }">
+    <div class="preview-summary" :class="{ complete: props.previewModel.readinessSummary.isComplete }">
       <span class="summary-pill">
-        {{ props.readinessSummary.completedCount }}/{{ props.readinessSummary.totalCount }}
+        {{ props.previewModel.readinessSummary.completedCount }}/{{ props.previewModel.readinessSummary.totalCount }}
       </span>
-      <p class="summary-text">{{ props.readinessSummary.summaryText }}</p>
+      <p class="summary-text">{{ props.previewModel.readinessSummary.summaryText }}</p>
     </div>
 
     <div class="preview-toolbar">
@@ -115,109 +64,109 @@ watch(
           预览
         </button>
         <button type="button" class="tab-btn" role="tab" :class="{ active: activeView === 'export' }"
-          :aria-selected="activeView === 'export'" :disabled="!props.markdownOutput" @click="activeView = 'export'">
+          :aria-selected="activeView === 'export'" :disabled="!props.previewModel.markdownOutput" @click="activeView = 'export'">
           导出
         </button>
       </div>
       <div class="preview-toolbar-actions">
-        <button type="button" class="ghost-btn strong" :disabled="props.previewActionDisabled"
-          @click="props.runPreviewAction">
-          {{ props.previewActionLabel }}
+        <button type="button" class="ghost-btn strong" :disabled="props.previewModel.previewActionDisabled"
+          @click="props.previewModel.runPreviewAction">
+          {{ props.previewModel.previewActionLabel }}
         </button>
-        <button v-if="activeView === 'export'" type="button" class="ghost-btn" :disabled="!props.markdownOutput"
-          @click="props.copyMarkdown">
+        <button v-if="activeView === 'export'" type="button" class="ghost-btn" :disabled="!props.previewModel.markdownOutput"
+          @click="props.previewModel.copyMarkdown">
           复制导出内容
         </button>
       </div>
     </div>
 
-    <p v-if="props.copySuccess" class="feedback info">{{ props.copySuccess }}</p>
-    <p v-if="props.previewDirty" class="feedback warn">内容已更新，右侧预览尚未刷新，请重新生成预览。</p>
+    <p v-if="props.previewModel.copySuccess" class="feedback info">{{ props.previewModel.copySuccess }}</p>
+    <p v-if="props.previewModel.previewDirty" class="feedback warn">内容已更新，右侧预览尚未刷新，请重新生成预览。</p>
 
     <div class="preview-stage">
-      <template v-if="props.previewQuestion">
+      <template v-if="props.previewModel.previewQuestion">
         <div v-if="activeView === 'preview'" class="preview-scroll preview-mode" role="tabpanel">
           <div class="preview-paper-frame">
             <div class="panel preview-block preview-paper">
               <div class="preview-block-head">
                 <div>
-                  <h3>{{ props.previewQuestion.title }}</h3>
+                  <h3>{{ props.previewModel.previewQuestion.title }}</h3>
                   <p class="muted small">
-                    {{ props.previewQuestion.examCode }} / {{ props.previewQuestion.year }} / {{ props.previewQuestion.questionId }} / {{
-                      props.sectionLabel(props.previewQuestion.examCode, props.previewQuestion.section) }}
+                    {{ props.previewModel.previewQuestion.examCode }} / {{ props.previewModel.previewQuestion.year }} / {{ props.previewModel.previewQuestion.questionId }} / {{
+                      props.draftModel.sectionLabel(props.previewModel.previewQuestion.examCode, props.previewModel.previewQuestion.section) }}
                   </p>
                   <p class="muted small">
-                    {{ props.questionTypeLabel(props.previewQuestion.examCode, props.previewQuestion.questionType) }} / {{ props.answerTypeLabel(props.previewQuestion.answerType) }} / {{ props.previewQuestion.score }} 分
+                    {{ props.draftModel.questionTypeLabel(props.previewModel.previewQuestion.examCode, props.previewModel.previewQuestion.questionType) }} / {{ props.draftModel.answerTypeLabel(props.previewModel.previewQuestion.answerType) }} / {{ props.previewModel.previewQuestion.score }} 分
                   </p>
-                  <p class="muted small">知识点：{{ props.previewQuestion.pointIds.join(' / ') }}</p>
+                  <p class="muted small">知识点：{{ props.previewModel.previewQuestion.pointIds.join(' / ') }}</p>
                 </div>
-                <span class="type-badge">{{ props.questionTypeLabel(props.previewQuestion.examCode, props.previewQuestion.questionType) }}</span>
+                <span class="type-badge">{{ props.draftModel.questionTypeLabel(props.previewModel.previewQuestion.examCode, props.previewModel.previewQuestion.questionType) }}</span>
               </div>
               <section class="preview-section">
                 <h4>题干</h4>
-                <div class="markdown-content" v-html="props.renderMarkdown(props.previewQuestion.stem)"></div>
+                <div class="markdown-content" v-html="props.renderMarkdown(props.previewModel.previewQuestion.stem)"></div>
               </section>
-              <section v-if="isChoiceQuestion(props.previewQuestion)" class="preview-section">
+              <section v-if="isChoiceQuestion(props.previewModel.previewQuestion)" class="preview-section">
                 <h4>选项</h4>
                 <div class="render-option-list">
-                  <article v-for="option in props.previewQuestion.options" :key="option.key" class="render-option">
+                  <article v-for="option in props.previewModel.previewQuestion.options" :key="option.key" class="render-option">
                     <span class="option-key">{{ option.key }}</span>
                     <div class="markdown-content" v-html="props.renderMarkdown(option.text)"></div>
                   </article>
                 </div>
-                <p class="muted small">答案：{{ props.previewQuestion.answer }}</p>
+                <p class="muted small">答案：{{ props.previewModel.previewQuestion.answer }}</p>
               </section>
-              <section v-else-if="props.previewQuestion.subQuestions.length" class="preview-section">
+              <section v-else-if="props.previewModel.previewQuestion.subQuestions.length" class="preview-section">
                 <h4>小问列表</h4>
                 <ul class="sub-list">
-                  <li v-for="item in props.previewQuestion.subQuestions" :key="item.id">{{ item.stem }}</li>
+                  <li v-for="item in props.previewModel.previewQuestion.subQuestions" :key="item.id">{{ item.stem }}</li>
                 </ul>
               </section>
               <section
-                v-if="!isChoiceQuestion(props.previewQuestion) && props.previewQuestion.gradingRubric?.subQuestions?.length"
+                v-if="!isChoiceQuestion(props.previewModel.previewQuestion) && props.previewModel.previewQuestion.gradingRubric?.subQuestions?.length"
                 class="preview-section">
                 <h4>正式评分依据摘要</h4>
                 <p class="muted small">
-                  总分 {{ props.previewQuestion.gradingRubric.totalScore }} ·
-                  {{ isEssayQuestion(props.previewQuestion)
-                    ? `${essayDimensionCount(props.previewQuestion.gradingRubric) || props.previewQuestion.gradingRubric.subQuestions.length} 个评分维度`
-                    : `${props.previewQuestion.gradingRubric.subQuestions.length} 个评分小问` }}
+                  总分 {{ props.previewModel.previewQuestion.gradingRubric.totalScore }} ·
+                  {{ isEssayQuestion(props.previewModel.previewQuestion)
+                    ? `${essayDimensionCount(props.previewModel.previewQuestion.gradingRubric) || props.previewModel.previewQuestion.gradingRubric.subQuestions.length} 个评分维度`
+                    : `${props.previewModel.previewQuestion.gradingRubric.subQuestions.length} 个评分小问` }}
                 </p>
                 <ul class="sub-list">
-                  <li v-for="item in props.previewQuestion.gradingRubric.subQuestions"
+                  <li v-for="item in props.previewModel.previewQuestion.gradingRubric.subQuestions"
                     :key="`${item.label}-${item.prompt}`">
                     {{ item.label }} · {{ item.maxScore }} 分 · {{ item.prompt }}
                   </li>
                 </ul>
-                <p v-if="isEssayQuestion(props.previewQuestion)" class="muted small">
-                  styleNotes {{ essayStyleNoteCount(props.previewQuestion.gradingRubric) }} 条 ·
-                  outline {{ essayOutlineCount(props.previewQuestion.gradingRubric) }} 项
+                <p v-if="isEssayQuestion(props.previewModel.previewQuestion)" class="muted small">
+                  styleNotes {{ essayStyleNoteCount(props.previewModel.previewQuestion.gradingRubric) }} 条 ·
+                  outline {{ essayOutlineCount(props.previewModel.previewQuestion.gradingRubric) }} 项
                 </p>
               </section>
               <section
-                v-if="!isChoiceQuestion(props.previewQuestion) && props.previewQuestion.gradingRubricDraft?.subQuestions?.length"
+                v-if="!isChoiceQuestion(props.previewModel.previewQuestion) && props.previewModel.previewQuestion.gradingRubricDraft?.subQuestions?.length"
                 class="preview-section">
                 <h4>评分依据草稿摘要</h4>
                 <p class="muted small">
-                  总分 {{ props.previewQuestion.gradingRubricDraft.totalScore }} ·
-                  {{ isEssayQuestion(props.previewQuestion)
-                    ? `${essayDimensionCount(props.previewQuestion.gradingRubricDraft) || props.previewQuestion.gradingRubricDraft.subQuestions.length} 个评分维度`
-                    : `${props.previewQuestion.gradingRubricDraft.subQuestions.length} 个评分小项` }}
+                  总分 {{ props.previewModel.previewQuestion.gradingRubricDraft.totalScore }} ·
+                  {{ isEssayQuestion(props.previewModel.previewQuestion)
+                    ? `${essayDimensionCount(props.previewModel.previewQuestion.gradingRubricDraft) || props.previewModel.previewQuestion.gradingRubricDraft.subQuestions.length} 个评分维度`
+                    : `${props.previewModel.previewQuestion.gradingRubricDraft.subQuestions.length} 个评分小项` }}
                 </p>
                 <ul class="sub-list">
-                  <li v-for="item in props.previewQuestion.gradingRubricDraft.subQuestions"
+                  <li v-for="item in props.previewModel.previewQuestion.gradingRubricDraft.subQuestions"
                     :key="`${item.label}-${item.prompt}-draft`">
                     {{ item.label }} · {{ item.maxScore }} 分 · {{ item.prompt }}
                   </li>
                 </ul>
-                <p v-if="isEssayQuestion(props.previewQuestion)" class="muted small">
-                  styleNotes {{ essayStyleNoteCount(props.previewQuestion.gradingRubricDraft) }} 条 ·
-                  outline {{ essayOutlineCount(props.previewQuestion.gradingRubricDraft) }} 项
+                <p v-if="isEssayQuestion(props.previewModel.previewQuestion)" class="muted small">
+                  styleNotes {{ essayStyleNoteCount(props.previewModel.previewQuestion.gradingRubricDraft) }} 条 ·
+                  outline {{ essayOutlineCount(props.previewModel.previewQuestion.gradingRubricDraft) }} 项
                 </p>
               </section>
               <section class="preview-section">
                 <h4>解析</h4>
-                <div class="markdown-content" v-html="props.renderMarkdown(props.previewQuestion.analysis)"></div>
+                <div class="markdown-content" v-html="props.renderMarkdown(props.previewModel.previewQuestion.analysis)"></div>
               </section>
             </div>
           </div>
@@ -229,7 +178,7 @@ watch(
               <h3>导出内容</h3>
               <span class="muted small">默认折叠为二级视图，减少录入期的视觉噪音</span>
             </div>
-            <pre>{{ props.markdownOutput }}</pre>
+            <pre>{{ props.previewModel.markdownOutput }}</pre>
           </div>
         </div>
       </template>

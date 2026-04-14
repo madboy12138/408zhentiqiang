@@ -14,7 +14,7 @@ if str(backend_root) not in sys.path:
 from app.core.config import settings  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.models import Question  # noqa: E402
-from app.services.question_authoring import validate_and_transform_file  # noqa: E402
+from app.services.authoring.draft_transform import validate_and_transform_file  # noqa: E402
 
 
 def collect_questions(source_root: Path) -> list[dict]:

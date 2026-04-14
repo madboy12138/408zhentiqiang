@@ -19,7 +19,7 @@ from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
 from app.services.exam_serializers import now_utc
 from app.services.exam_stats import refresh_session_metric_snapshots
 from app.services.exam_streams import publish_exam_session_event
-from app.services.question_authoring import parse_grading_rubric
+from app.services.authoring.rubric_schema import parse_grading_rubric
 from app.services.scoring_contracts import build_scoring_result_contract
 from app.services.scoring_metadata_service import (
     derive_question_type_semantics_from_config,

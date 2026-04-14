@@ -4,18 +4,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Comment, Question, UserAnswerSubmission, UserQuestionTag, WrongBookItem
-from app.services.question_authoring import (
+from app.services.service_errors import NotFoundError
+
+from .draft_transform import validate_and_transform_file, validate_and_transform_payload
+from .markdown_codec import (
     DEFAULT_QUESTION_SOURCE_ROOT,
     build_question_markdown,
-    build_question_row_from_model,
     get_question_source_path,
-    serialize_question_row,
     save_question_markdown,
-    upsert_question_row,
-    validate_and_transform_file,
-    validate_and_transform_payload,
 )
-from app.services.service_errors import NotFoundError
+from .question_record import build_question_row_from_model, serialize_question_row, upsert_question_row
 
 
 def build_empty_relation_summary() -> dict:
