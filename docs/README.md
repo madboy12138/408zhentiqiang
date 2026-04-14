@@ -22,6 +22,7 @@
 
 - [多科目题库长期规划](strategy/多科目题库长期规划.md)
 - [396 经综适配改造计划](strategy/396经综适配改造计划.md)
+- [考试配置源（config/exams/index.json）](../config/exams/index.json)
 - [动态考试时间与AI能力图谱落地总计划](exam/动态考试时间与AI能力图谱落地总计划.md)
 - [模考主观题 AI 批改链路说明](exam/模考主观题AI批改链路说明.md)
 - [动态考试时间系统 V1-V3 方案评估与路线依据](exam/动态考试时间系统V1-V3设计方案.md)
@@ -30,6 +31,7 @@
 ## 内容生产
 
 - [题目录入流程](content/题目录入流程.md)
+- [知识点讲解录入流程](content/知识点讲解录入流程.md)
 
 ## 目录约定
 
@@ -47,3 +49,4 @@
 当前静态资源目录约定见：
 
 - [题图资源目录约定](../assets/question-assets/README.md)
+- [讲解资源目录约定](../assets/guide-assets/README.md)
