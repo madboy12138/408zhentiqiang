@@ -16,6 +16,8 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.models import ExamSession, User
 
+TEST_EXAM_CODE = "408"
+
 
 class ExamStatsApiTestCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -74,6 +76,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
                 [
                     ExamSession(
                         user_id=user_id,
+                        exam_code=TEST_EXAM_CODE,
                         mode="year_full",
                         year=2025,
                         status="submitted",
@@ -95,6 +98,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
                     ),
                     ExamSession(
                         user_id=user_id,
+                        exam_code=TEST_EXAM_CODE,
                         mode="year_full",
                         year=2025,
                         status="expired",
@@ -116,6 +120,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
                     ),
                     ExamSession(
                         user_id=user_id,
+                        exam_code=TEST_EXAM_CODE,
                         mode="year_full",
                         year=2024,
                         status="submitted",
@@ -137,6 +142,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
                     ),
                     ExamSession(
                         user_id=user_id,
+                        exam_code=TEST_EXAM_CODE,
                         mode="year_full",
                         year=2023,
                         status="in_progress",
@@ -157,6 +163,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
             db.add(
                 ExamSession(
                     user_id=user_id,
+                    exam_code=TEST_EXAM_CODE,
                     mode="year_full",
                     year=year,
                     status="in_progress",
@@ -178,7 +185,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
     def test_yearly_stats_returns_empty_payload_for_new_user(self) -> None:
         headers, _user_id = self._register_and_get_auth_headers("exam_stats_empty_user")
 
-        response = self.client.get(f"{settings.api_v1_prefix}/exams/stats/yearly", headers=headers)
+        response = self.client.get(f"{settings.api_v1_prefix}/exams/stats/yearly?examCode={TEST_EXAM_CODE}", headers=headers)
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["overall"]["endedSessionCount"], 0)
@@ -189,7 +196,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
         headers, user_id = self._register_and_get_auth_headers("exam_stats_seed_user")
         self._seed_sessions(user_id)
 
-        response = self.client.get(f"{settings.api_v1_prefix}/exams/stats/yearly", headers=headers)
+        response = self.client.get(f"{settings.api_v1_prefix}/exams/stats/yearly?examCode={TEST_EXAM_CODE}", headers=headers)
         self.assertEqual(response.status_code, 200)
 
         payload = response.json()
@@ -252,7 +259,7 @@ class ExamStatsApiTestCase(unittest.TestCase):
         headers, user_id = self._register_and_get_auth_headers("exam_stats_stale_user")
         self._seed_stale_in_progress_session(user_id, year=2022)
 
-        response = self.client.get(f"{settings.api_v1_prefix}/exams/stats/yearly", headers=headers)
+        response = self.client.get(f"{settings.api_v1_prefix}/exams/stats/yearly?examCode={TEST_EXAM_CODE}", headers=headers)
         self.assertEqual(response.status_code, 200)
 
         payload = response.json()

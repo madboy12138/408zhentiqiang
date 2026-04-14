@@ -13,7 +13,7 @@ from app.api.router import api_router
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
-from app.models import Question
+from tests.support import build_question
 
 
 class CommentsApiTestCase(unittest.TestCase):
@@ -59,8 +59,9 @@ class CommentsApiTestCase(unittest.TestCase):
     def _seed_question(self) -> None:
         with self.SessionLocal() as db:
             db.add(
-                Question(
+                build_question(
                     question_uid="q_comments_choice",
+                    exam_code="408",
                     year=2025,
                     question_id=1,
                     type="choice",
@@ -99,6 +100,7 @@ class CommentsApiTestCase(unittest.TestCase):
         create_parent_response = self.client.post(
             f"{settings.api_v1_prefix}/comments",
             json={
+                "examCode": "408",
                 "questionUid": "q_comments_choice",
                 "content": "主评论",
             },
@@ -110,6 +112,7 @@ class CommentsApiTestCase(unittest.TestCase):
         create_reply_response = self.client.post(
             f"{settings.api_v1_prefix}/comments",
             json={
+                "examCode": "408",
                 "questionUid": "q_comments_choice",
                 "content": "回复评论",
                 "parentId": parent_id,
@@ -119,7 +122,7 @@ class CommentsApiTestCase(unittest.TestCase):
         self.assertEqual(create_reply_response.status_code, 200)
 
         list_response = self.client.get(
-            f"{settings.api_v1_prefix}/comments?questionUid=q_comments_choice",
+            f"{settings.api_v1_prefix}/comments?examCode=408&questionUid=q_comments_choice",
             headers=owner_headers,
         )
         self.assertEqual(list_response.status_code, 200)
@@ -158,7 +161,7 @@ class CommentsApiTestCase(unittest.TestCase):
         self.assertEqual(delete_response.status_code, 200)
 
         list_after_delete_response = self.client.get(
-            f"{settings.api_v1_prefix}/comments?questionUid=q_comments_choice",
+            f"{settings.api_v1_prefix}/comments?examCode=408&questionUid=q_comments_choice",
             headers=owner_headers,
         )
         self.assertEqual(list_after_delete_response.status_code, 200)
@@ -170,6 +173,7 @@ class CommentsApiTestCase(unittest.TestCase):
         response = self.client.post(
             f"{settings.api_v1_prefix}/comments",
             json={
+                "examCode": "408",
                 "questionUid": "q_comments_choice",
                 "content": "不会的加 vx 123456，我可以包过",
             },
@@ -185,6 +189,7 @@ class CommentsApiTestCase(unittest.TestCase):
         first_response = self.client.post(
             f"{settings.api_v1_prefix}/comments",
             json={
+                "examCode": "408",
                 "questionUid": "q_comments_choice",
                 "content": "我觉得这题先看边界条件",
             },
@@ -195,6 +200,7 @@ class CommentsApiTestCase(unittest.TestCase):
         second_response = self.client.post(
             f"{settings.api_v1_prefix}/comments",
             json={
+                "examCode": "408",
                 "questionUid": "q_comments_choice",
                 "content": "我觉得这题先看边界条件",
             },
@@ -208,7 +214,7 @@ class CommentsApiTestCase(unittest.TestCase):
         headers = self._register("comments_query_user")
 
         response = self.client.get(
-            f"{settings.api_v1_prefix}/comments?question_uid=q_comments_choice",
+            f"{settings.api_v1_prefix}/comments?examCode=408&question_uid=q_comments_choice",
             headers=headers,
         )
 
