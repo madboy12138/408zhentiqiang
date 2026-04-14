@@ -3,6 +3,12 @@
     {
       "code": "408",
       "name": "计算机学科专业基础",
+      "workspaceCard": {
+        "title": "408 计科",
+        "subtitle": "计算机学科专业基础",
+        "iconKey": "cpu-core",
+        "accentTone": "blue"
+      },
       "standardDurationMinutes": 180,
       "totalScore": 150,
       "sections": [
@@ -32,6 +38,12 @@
     {
       "code": "396",
       "name": "经济类综合能力",
+      "workspaceCard": {
+        "title": "396 经综",
+        "subtitle": "经济类综合能力",
+        "iconKey": "logic-cube",
+        "accentTone": "plum"
+      },
       "standardDurationMinutes": 180,
       "totalScore": 150,
       "sections": [

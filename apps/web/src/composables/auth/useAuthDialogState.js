@@ -16,6 +16,12 @@ export function useAuthDialogState() {
     loginDialogOpen.value = true
   }
 
+  function openRegisterDialog() {
+    loginError.value = ''
+    authDialogMode.value = 'register'
+    loginDialogOpen.value = true
+  }
+
   function closeLoginDialog() {
     loginDialogOpen.value = false
     loginError.value = ''
@@ -53,6 +59,7 @@ export function useAuthDialogState() {
     loginError,
     loginLoading,
     openLoginDialog,
+    openRegisterDialog,
     submitAuth,
     updateAuthDialogMode
   }

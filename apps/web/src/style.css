@@ -32,8 +32,6 @@ a {
 }
 
 #app {
-  width: min(1440px, 100%);
-  max-width: none;
-  margin: 0 auto;
-  padding: 1.25rem clamp(1rem, 2.2vw, 1.5rem) 1.5rem;
+  min-height: 100vh;
+  min-height: 100dvh;
 }

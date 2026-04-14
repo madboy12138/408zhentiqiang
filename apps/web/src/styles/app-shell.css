@@ -3,6 +3,12 @@
   min-height: 100dvh;
 }
 
+.page-shell {
+  width: min(1440px, 100%);
+  margin: 0 auto;
+  padding: 1.25rem clamp(1rem, 2.2vw, 1.5rem) 1.5rem;
+}
+
 .page.detail-open .topbar,
 .page.detail-open .main,
 .page.detail-open .footer {

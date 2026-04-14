@@ -18,17 +18,18 @@ const ExamReviewView = () => import('../views/ExamReviewView.vue')
 const routes = [
   {
     path: '/',
+    name: 'welcome',
+    component: ExamSelectionView
+  },
+  {
+    path: '/exam-select',
+    name: 'exam-select',
+    component: ExamSelectionView
+  },
+  {
+    path: '/',
     component: LearningShellLayout,
     children: [
-      {
-        path: '',
-        redirect: '/practice'
-      },
-      {
-        path: 'exam-select',
-        name: 'exam-select',
-        component: ExamSelectionView
-      },
       {
         path: 'practice',
         name: 'practice',

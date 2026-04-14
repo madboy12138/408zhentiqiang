@@ -185,4 +185,27 @@ describe('useAppChromeState', () => {
       }
     })
   })
+
+  it('exposes the current exam identity from shared exam config', async () => {
+    routeState.current = reactive({
+      name: 'practice',
+      path: '/practice',
+      fullPath: '/practice?exam=396',
+      query: { exam: '396' },
+      meta: {}
+    })
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+
+    expect(chrome.currentExamTitle.value).toBe('396 经综')
+    expect(chrome.currentExamBrandTitle.value).toBe('396 经综真题墙')
+
+    routeState.current.fullPath = '/practice?exam=408'
+    routeState.current.query = { exam: '408' }
+    await nextTick()
+
+    expect(chrome.currentExamTitle.value).toBe('408 计科')
+    expect(chrome.currentExamBrandTitle.value).toBe('408 计科真题墙')
+  })
 })

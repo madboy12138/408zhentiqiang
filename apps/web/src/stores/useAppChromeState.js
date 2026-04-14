@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
+import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
 import { useExamStatsStore } from './useExamStatsStore'
 import {
   buildMockExamLandingLocation,
@@ -73,6 +74,7 @@ export function useAppChromeState() {
   const auth = useAuth()
   const examStatsStore = useExamStatsStore()
   const lastPracticeTarget = ref(buildPracticeLocation())
+  const { currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
 
   const workspaceMode = computed(() => resolveWorkspaceMode(route))
   const requiresLoginGate = computed(() => Boolean(route.meta?.requiresAuth && !auth.isLoggedIn.value))
@@ -132,6 +134,8 @@ export function useAppChromeState() {
 
   return {
     ...auth,
+    currentExamTitle,
+    currentExamBrandTitle,
     workspaceMode,
     examStats: examStatsStore.statsPayload,
     examStatsLoading: examStatsStore.loading,

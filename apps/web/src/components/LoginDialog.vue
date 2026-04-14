@@ -21,6 +21,10 @@ const props = defineProps({
   errorText: {
     type: String,
     default: ''
+  },
+  examTitle: {
+    type: String,
+    default: ''
   }
 })
 
@@ -36,6 +40,12 @@ const form = reactive({
 const localError = ref('')
 const showPassword = ref(false)
 const isRegister = computed(() => props.mode === 'register')
+const dialogSubtitle = computed(() => {
+  if (!props.examTitle) {
+    return isRegister.value ? '注册你的备考账号' : '登录你的备考账号'
+  }
+  return isRegister.value ? `注册你的 ${props.examTitle}账号` : `登录你的 ${props.examTitle}账号`
+})
 const canSubmit = computed(() => {
   if (!form.account.trim() || !form.password) return false
   if (!isRegister.value) return true
@@ -109,7 +119,7 @@ function switchMode(nextMode) {
 
     <header class="dialog-head">
       <h3>{{ isRegister ? '创建账号' : '欢迎回来' }}</h3>
-      <p>{{ isRegister ? '注册你的 408 真题墙账号' : '登录你的 408 真题墙账号' }}</p>
+      <p>{{ dialogSubtitle }}</p>
     </header>
 
     <div class="dialog-body">
