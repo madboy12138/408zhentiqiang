@@ -6,6 +6,10 @@
 - `/admin/authoring`
 - `/admin/guides`
 
+补充文档：
+
+- [录题工作流双端边界说明](../../docs/backend/录题工作流双端边界说明.md)
+
 ## 常用命令
 
 推荐从仓库根运行：
