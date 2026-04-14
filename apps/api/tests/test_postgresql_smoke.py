@@ -105,6 +105,38 @@ class PostgreSQLSmokeTestCase(unittest.TestCase):
 
         self._run_backend_command("-c", smoke_script)
 
+    def test_dev_startup_auto_upgrades_pending_migrations(self) -> None:
+        self._reset_public_schema()
+        self._run_backend_command("-m", "alembic", "-c", "alembic.ini", "upgrade", "0002_subjective_ocr")
+
+        smoke_script = textwrap.dedent(
+            """
+            from fastapi.testclient import TestClient
+            from sqlalchemy import create_engine, inspect, text
+
+            from app.core.config import settings
+            from app.db.runtime import database_url
+            from app.main import create_app
+
+            with TestClient(create_app()) as client:
+                response = client.get(f"{settings.api_v1_prefix}/health")
+                assert response.status_code == 200, response.text
+
+            engine = create_engine(database_url)
+            try:
+                with engine.connect() as connection:
+                    inspector = inspect(connection)
+                    columns = {column["name"] for column in inspector.get_columns("exam_sessions")}
+                    assert "exam_code" in columns, columns
+                    revision = connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+                    assert revision == "0003_exam_code_layer", revision
+            finally:
+                engine.dispose()
+            """
+        )
+
+        self._run_backend_command("-c", smoke_script)
+
 
 if __name__ == "__main__":
     unittest.main()
