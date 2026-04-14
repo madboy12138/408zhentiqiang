@@ -267,7 +267,9 @@ onBeforeUnmount(() => {
             </svg>
             <input v-model="searchTerm" type="search" placeholder="搜索科目代码或名称" />
             <button v-if="searchTerm" type="button" class="search-clear" aria-label="清空搜索" @click="clearSearch">
-              清空
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M6 6 14 14M14 6 6 14" />
+              </svg>
             </button>
           </label>
         </div>
@@ -481,10 +483,41 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <section v-else class="welcome-empty" aria-live="polite">
-        <strong>没有找到匹配科目</strong>
-        <p>试试其他分类，或搜索完整科目名称与考试代码。</p>
-      </section>
+      <Transition v-else name="welcome-empty-fade" appear>
+        <section class="welcome-empty" aria-live="polite">
+          <div class="welcome-empty-art" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <defs>
+                <linearGradient id="emptyTone" x1="20%" x2="80%" y1="12%" y2="90%">
+                  <stop offset="0%" stop-color="#cbd5e1" />
+                  <stop offset="100%" stop-color="#94a3b8" />
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="38" fill="rgba(226, 232, 240, 0.26)" />
+              <circle cx="60" cy="60" r="27" fill="rgba(255, 255, 255, 0.34)" />
+              <path
+                d="M70 43a20 20 0 1 1-14.1 5.9"
+                fill="none"
+                stroke="url(#emptyTone)"
+                stroke-linecap="round"
+                stroke-width="5"
+              />
+              <path d="M75 77 92 94" stroke="url(#emptyTone)" stroke-linecap="round" stroke-width="5" />
+              <path
+                d="M58 49c0-5.1 4.1-9.2 9.2-9.2 4.7 0 8.6 3.5 9.1 8-.1 5.2-4.8 7.1-7.5 9.4-1.9 1.6-2.8 3.2-2.8 5.8"
+                fill="none"
+                stroke="url(#emptyTone)"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="4.2"
+              />
+              <circle cx="67.2" cy="70.5" r="2.9" fill="rgba(148, 163, 184, 0.94)" />
+            </svg>
+          </div>
+          <strong>暂无匹配科目</strong>
+          <p>题库正在快马加鞭建设中，试试其他分类或搜索词。</p>
+        </section>
+      </Transition>
     </main>
   </section>
 </template>
@@ -648,12 +681,15 @@ onBeforeUnmount(() => {
 .welcome-hero {
   display: grid;
   gap: 1.25rem;
+  justify-items: center;
 }
 
 .welcome-copy {
   display: grid;
   gap: 0.9rem;
-  max-width: 42rem;
+  max-width: 46rem;
+  justify-items: center;
+  text-align: center;
   animation: fade-lift 180ms ease-out both;
 }
 
@@ -672,9 +708,10 @@ onBeforeUnmount(() => {
 
 .welcome-copy h1 {
   color: #0f172a;
-  font-size: clamp(2.3rem, 4vw, 4.3rem);
+  font-size: clamp(2.3rem, 3.75vw, 4rem);
   font-weight: 900;
   line-height: 1.02;
+  text-wrap: balance;
 }
 
 .welcome-copy p {
@@ -686,15 +723,17 @@ onBeforeUnmount(() => {
 .welcome-controls {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 1rem;
   flex-wrap: wrap;
+  width: 100%;
 }
 
 .welcome-category-tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
+  justify-content: center;
 }
 
 .category-tab,
@@ -734,7 +773,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.7rem;
   min-height: 2.85rem;
-  min-width: min(100%, 22rem);
+  width: min(100%, 24rem);
   padding: 0.25rem 0.3rem 0.25rem 0.8rem;
   border-radius: 8px;
   border: 1px solid rgba(148, 163, 184, 0.22);
@@ -756,10 +795,21 @@ onBeforeUnmount(() => {
 .welcome-search input {
   width: 100%;
   border: 0;
+  appearance: none;
+  -webkit-appearance: none;
   background: transparent;
   color: #0f172a;
   font: inherit;
   outline: none;
+}
+
+.welcome-search input::-webkit-search-decoration,
+.welcome-search input::-webkit-search-cancel-button,
+.welcome-search input::-webkit-search-results-button,
+.welcome-search input::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }
 
 .welcome-search input::placeholder {
@@ -767,15 +817,37 @@ onBeforeUnmount(() => {
 }
 
 .search-clear {
-  min-height: 2.15rem;
-  padding: 0.38rem 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #94a3b8;
   cursor: pointer;
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease;
+}
+
+.search-clear svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  stroke: currentColor;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
 .welcome-grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 360px));
+  justify-content: start;
+  gap: 1.1rem;
   width: 100%;
 }
 
@@ -783,8 +855,10 @@ onBeforeUnmount(() => {
   position: relative;
   display: grid;
   gap: 1rem;
+  width: min(100%, 360px);
+  max-width: 360px;
   min-height: 236px;
-  padding: 1.15rem 1.15rem 1rem;
+  padding: 1.25rem 1.25rem 1.08rem;
   border-radius: 8px;
   border: 1px solid var(--card-border);
   background: var(--card-gradient);
@@ -798,7 +872,6 @@ onBeforeUnmount(() => {
     box-shadow 0.18s ease,
     border-color 0.18s ease,
     opacity 0.18s ease;
-  animation: fade-lift 180ms ease-out both;
   overflow: hidden;
 }
 
@@ -810,14 +883,6 @@ onBeforeUnmount(() => {
     linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, transparent 52%),
     linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.12) 100%);
   pointer-events: none;
-}
-
-.exam-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--card-accent) 40%, #ffffff 60%);
-  box-shadow:
-    0 24px 56px rgba(15, 23, 42, 0.09),
-    0 0 0 1px var(--card-glow);
 }
 
 .exam-card:focus-visible {
@@ -845,8 +910,8 @@ onBeforeUnmount(() => {
 
 .exam-card-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) 144px;
+  gap: 1.1rem;
   align-items: start;
 }
 
@@ -919,18 +984,33 @@ onBeforeUnmount(() => {
   position: relative;
   display: grid;
   place-items: center;
-  min-height: 132px;
+  min-height: 138px;
   align-self: stretch;
 }
 
 .exam-card-art::before {
   content: '';
   position: absolute;
-  inset: 12px;
-  border-radius: 24px;
+  left: 50%;
+  top: 50%;
+  width: 118px;
+  height: 92px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.14) 100%),
-    linear-gradient(135deg, color-mix(in srgb, var(--card-accent) 9%, #ffffff 91%) 0%, transparent 100%);
+    radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%) 0%,
+      color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 38%,
+      rgba(255, 255, 255, 0) 74%
+    ),
+    radial-gradient(
+      circle at 58% 44%,
+      rgba(255, 255, 255, 0.7) 0%,
+      rgba(255, 255, 255, 0.16) 34%,
+      rgba(255, 255, 255, 0) 68%
+    );
+  filter: blur(1px);
 }
 
 .card-illustration {
@@ -969,12 +1049,13 @@ onBeforeUnmount(() => {
 
 .welcome-empty {
   display: grid;
-  gap: 0.5rem;
-  padding: 1.5rem;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(255, 255, 255, 0.78);
+  justify-items: center;
+  gap: 0.95rem;
+  width: min(100%, 34rem);
+  margin: 3.75rem auto 0;
+  padding: 0;
   color: #0f172a;
+  text-align: center;
 }
 
 .welcome-empty strong,
@@ -982,8 +1063,42 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
+.welcome-empty-art {
+  display: grid;
+  place-items: center;
+  width: 6.75rem;
+  height: 6.75rem;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(226, 232, 240, 0.44) 0%, rgba(255, 255, 255, 0) 74%);
+}
+
+.welcome-empty-art svg {
+  width: 5rem;
+  height: 5rem;
+}
+
+.welcome-empty strong {
+  font-size: 1.18rem;
+  font-weight: 800;
+}
+
 .welcome-empty p {
   color: #64748b;
+  line-height: 1.72;
+  max-width: 24rem;
+}
+
+.welcome-empty-fade-enter-active,
+.welcome-empty-fade-leave-active {
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.welcome-empty-fade-enter-from,
+.welcome-empty-fade-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
 }
 
 @keyframes fade-lift {
@@ -998,6 +1113,55 @@ onBeforeUnmount(() => {
   }
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .exam-card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--card-accent) 40%, #ffffff 60%);
+    box-shadow:
+      0 28px 62px rgba(15, 23, 42, 0.11),
+      0 0 0 1px var(--card-glow);
+  }
+
+  .search-clear:hover {
+    color: #64748b;
+    background: rgba(241, 245, 249, 0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-empty-fade-enter-active,
+  .welcome-empty-fade-leave-active,
+  .exam-card,
+  .auth-button,
+  .auth-profile,
+  .category-tab {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  .welcome-empty-fade-enter-from,
+  .welcome-empty-fade-leave-to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .welcome-empty {
+    margin-top: 2.5rem;
+  }
+
+  .welcome-empty-art {
+    width: 5.75rem;
+    height: 5.75rem;
+  }
+
+  .welcome-empty-art svg {
+    width: 4.3rem;
+    height: 4.3rem;
+  }
+}
+
 @media (max-width: 1080px) {
   .welcome-main {
     padding-top: 2.25rem;
@@ -1005,10 +1169,12 @@ onBeforeUnmount(() => {
 
   .welcome-controls {
     align-items: stretch;
+    justify-content: center;
   }
 
   .welcome-search {
     width: 100%;
+    max-width: 24rem;
   }
 }
 
@@ -1064,6 +1230,11 @@ onBeforeUnmount(() => {
 
   .welcome-grid-cards {
     grid-template-columns: 1fr;
+  }
+
+  .exam-card {
+    width: 100%;
+    max-width: none;
   }
 
   .exam-card-main {

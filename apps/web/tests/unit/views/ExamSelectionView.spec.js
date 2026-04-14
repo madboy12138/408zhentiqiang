@@ -50,6 +50,11 @@ async function mountView() {
   return { app, container }
 }
 
+async function flushWelcomeTransition() {
+  await new Promise((resolve) => window.setTimeout(resolve, 350))
+  await nextTick()
+}
+
 describe('ExamSelectionView', () => {
   beforeEach(async () => {
     await import('../../../src/composables/useAuth')
@@ -107,11 +112,12 @@ describe('ExamSelectionView', () => {
 
     educationTab.click()
     await nextTick()
+    await flushWelcomeTransition()
 
     const cards = Array.from(container.querySelectorAll('.exam-card'))
     expect(cards).toHaveLength(1)
     expect(cards[0].textContent).toContain('333 教综')
-    expect(container.textContent).not.toContain('没有找到匹配科目')
+    expect(container.textContent).not.toContain('暂无匹配科目')
     app.unmount()
   })
 
@@ -124,11 +130,34 @@ describe('ExamSelectionView', () => {
     input.value = '教育'
     input.dispatchEvent(new Event('input'))
     await nextTick()
+    await flushWelcomeTransition()
 
     const cards = Array.from(container.querySelectorAll('.exam-card'))
     expect(cards).toHaveLength(1)
     expect(cards[0].textContent).toContain('333 教综')
     expect(cards[0].textContent).toContain('+1')
+    app.unmount()
+  })
+
+  it('shows and hides the search clear control based on input state', async () => {
+    const { app, container } = await mountView()
+
+    const input = container.querySelector('input[type="search"]')
+    expect(input).toBeTruthy()
+    expect(container.querySelector('[aria-label="清空搜索"]')).toBeNull()
+
+    input.value = '199'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+
+    const clearButton = container.querySelector('[aria-label="清空搜索"]')
+    expect(clearButton).toBeTruthy()
+
+    clearButton.click()
+    await nextTick()
+
+    expect(input.value).toBe('')
+    expect(container.querySelector('[aria-label="清空搜索"]')).toBeNull()
     app.unmount()
   })
 
@@ -146,8 +175,10 @@ describe('ExamSelectionView', () => {
     input.value = '教育'
     input.dispatchEvent(new Event('input'))
     await nextTick()
+    await flushWelcomeTransition()
 
-    expect(container.textContent).toContain('没有找到匹配科目')
+    expect(container.textContent).toContain('暂无匹配科目')
+    expect(container.textContent).toContain('题库正在快马加鞭建设中，试试其他分类或搜索词。')
     expect(container.querySelectorAll('.exam-card')).toHaveLength(0)
     app.unmount()
   })
