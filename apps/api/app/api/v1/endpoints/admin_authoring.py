@@ -23,6 +23,7 @@ from app.services.authoring.question_workflow import (
     save_question_draft_payload,
 )
 from app.services.grading_rubric_generation import generate_grading_rubric
+from app.services.scoring_metadata_service import list_exam_question_type_metadata
 from app.services.service_errors import NotFoundError
 
 router = APIRouter(dependencies=[Depends(get_current_admin_user)])
@@ -67,7 +68,7 @@ class QuestionDraftInput(StrictPayload):
 
 
 class QuestionRubricGenerationInput(StrictPayload):
-    examCode: str = Field(default="408")
+    examCode: str = Field(..., min_length=1)
     title: str = Field(default="")
     answerType: str = Field(default="structured_text")
     questionType: str = Field(default="comprehensive")
@@ -168,7 +169,7 @@ def search_existing_questions(
     keyword: str | None = Query(default=None),
     limit: int = Query(default=120, ge=1, le=500),
     db: Session = Depends(get_db),
-) -> dict:
+    ) -> dict:
     return search_existing_questions_payload(
         db,
         exam_code=examCode,
@@ -222,6 +223,9 @@ def generate_question_grading_rubric(payload: QuestionRubricGenerationInput) -> 
 
     try:
         sub_questions, grading_rubric_draft, review_warnings, debug = generate_grading_rubric(
+            exam_code=payload.examCode,
+            section=payload.section,
+            question_type=payload.questionType,
             title=payload.title,
             stem=payload.stem,
             answer=payload.answer,
@@ -244,6 +248,24 @@ def generate_question_grading_rubric(payload: QuestionRubricGenerationInput) -> 
         "gradingRubricDraft": grading_rubric_draft,
         "reviewWarnings": review_warnings,
         "debug": debug,
+    }
+
+
+@router.get("/metadata")
+def get_authoring_metadata(
+    examCode: str = Query(..., min_length=1),
+    section: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        items = list_exam_question_type_metadata(db, exam_code=examCode, section_code=section)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)) from exc
+
+    return {
+        "examCode": examCode,
+        "sectionCode": section or "",
+        "items": items,
     }
 
 

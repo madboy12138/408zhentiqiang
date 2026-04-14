@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const searchExistingQuestionsMock = vi.hoisted(() => vi.fn())
+const getAuthoringMetadataMock = vi.hoisted(() => vi.fn())
 const getExistingQuestionDraftMock = vi.hoisted(() => vi.fn())
 const generateGradingRubricDraftMock = vi.hoisted(() => vi.fn())
 const previewQuestionDraftMock = vi.hoisted(() => vi.fn())
@@ -15,6 +16,7 @@ const routerState = vi.hoisted(() => ({
 
 vi.mock('../../../src/repositories/adminAuthoringRepository.js', () => ({
   searchExistingQuestions: searchExistingQuestionsMock,
+  getAuthoringMetadata: getAuthoringMetadataMock,
   getExistingQuestionDraft: getExistingQuestionDraftMock,
   generateGradingRubricDraft: generateGradingRubricDraftMock,
   previewQuestionDraft: previewQuestionDraftMock,
@@ -47,6 +49,7 @@ describe('useAdminAuthoringStore', () => {
   beforeEach(() => {
     routerState.currentRoute.value = { query: { exam: '408' } }
     searchExistingQuestionsMock.mockReset()
+    getAuthoringMetadataMock.mockReset()
     getExistingQuestionDraftMock.mockReset()
     generateGradingRubricDraftMock.mockReset()
     previewQuestionDraftMock.mockReset()
@@ -111,6 +114,17 @@ describe('useAdminAuthoringStore', () => {
         submissionCount: 4
       }
     })
+    getAuthoringMetadataMock.mockResolvedValue({
+      items: [
+        {
+          examCode: '408',
+          sectionCode: 'ds',
+          code: 'choice',
+          label: '选择题',
+          allowedAnswerTypes: ['single_choice']
+        }
+      ]
+    })
 
     const { useAdminAuthoringStore } = await loadStoreModule()
     const store = useAdminAuthoringStore()
@@ -158,6 +172,17 @@ describe('useAdminAuthoringStore', () => {
   })
 
   it('builds a compact readiness summary for incomplete drafts', async () => {
+    getAuthoringMetadataMock.mockResolvedValue({
+      items: [
+        {
+          examCode: '408',
+          sectionCode: 'ds',
+          code: 'choice',
+          label: '选择题',
+          allowedAnswerTypes: ['single_choice']
+        }
+      ]
+    })
     const { useAdminAuthoringStore } = await loadStoreModule()
     const store = useAdminAuthoringStore()
 
@@ -173,6 +198,17 @@ describe('useAdminAuthoringStore', () => {
   })
 
   it('keeps knowledge point search and selected tags in sync with pointIdsText', async () => {
+    getAuthoringMetadataMock.mockResolvedValue({
+      items: [
+        {
+          examCode: '408',
+          sectionCode: 'ds',
+          code: 'choice',
+          label: '选择题',
+          allowedAnswerTypes: ['single_choice']
+        }
+      ]
+    })
     const { useAdminAuthoringStore } = await loadStoreModule()
     const store = useAdminAuthoringStore()
 

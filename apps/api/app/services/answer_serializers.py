@@ -15,6 +15,7 @@ def serialize_submission(item: UserAnswerSubmission, attempt_count: int) -> dict
         "year": item.year,
         "questionId": item.question_id,
         "questionType": item.question_type,
+        "questionTypeCode": item.question_type,
         "selectedOption": item.selected_option,
         "subjectiveAnswer": item.subjective_answer,
         "isCorrect": item.is_correct,

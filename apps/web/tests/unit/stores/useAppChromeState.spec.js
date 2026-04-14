@@ -1,7 +1,7 @@
 import { nextTick, reactive } from 'vue'
 
 const routeState = vi.hoisted(() => ({
-  current: { name: 'practice', path: '/practice', fullPath: '/practice', query: {}, meta: {} }
+  current: { name: 'mock-exam', path: '/mock-exam', fullPath: '/mock-exam', query: {}, meta: {} }
 }))
 const routerPushMock = vi.hoisted(() => vi.fn())
 const routerReplaceMock = vi.hoisted(() => vi.fn())
@@ -51,7 +51,7 @@ async function loadModule() {
 describe('useAppChromeState', () => {
   beforeEach(async () => {
     await import('../../../src/composables/useAuth.js')
-    routeState.current = { name: 'practice', path: '/practice', fullPath: '/practice', query: {}, meta: {} }
+    routeState.current = { name: 'mock-exam', path: '/mock-exam', fullPath: '/mock-exam', query: {}, meta: {} }
     authStateRef.proxy.isLoggedIn = false
     authStateRef.proxy.avatarDialogOpen = false
     routerPushMock.mockReset()
@@ -116,9 +116,9 @@ describe('useAppChromeState', () => {
   it('does not inherit year from non mock-exam workspaces', async () => {
     authStateRef.proxy.isLoggedIn = true
     routeState.current = {
-      name: 'practice',
-      path: '/practice',
-      fullPath: '/practice?year=2025',
+      name: 'wrong-book',
+      path: '/wrong-book',
+      fullPath: '/wrong-book?year=2025',
       query: { year: '2025' },
       meta: {}
     }
@@ -130,17 +130,15 @@ describe('useAppChromeState', () => {
     expect(routerPushMock).toHaveBeenCalledWith('/mock-exam')
   })
 
-  it('restores the latest practice target when returning from protected workspaces', async () => {
+  it('restores the latest mock-exam target when returning from protected workspaces', async () => {
     authStateRef.proxy.isLoggedIn = true
     routeState.current = reactive({
-      name: 'practice',
-      path: '/practice',
-      fullPath: '/practice?section=cn&chapter=cn-chapter-3&point=CN-3-2&mode=practice',
+      name: 'mock-exam',
+      path: '/mock-exam',
+      fullPath: '/mock-exam?exam=408&year=2024',
       query: {
-        section: 'cn',
-        chapter: 'cn-chapter-3',
-        point: 'CN-3-2',
-        mode: 'practice'
+        exam: '408',
+        year: '2024'
       },
       meta: {}
     })
@@ -156,14 +154,12 @@ describe('useAppChromeState', () => {
     routeState.current.meta = { requiresAuth: true }
     await nextTick()
 
-    await chrome.handleWorkspaceModeChange('practice')
+    await chrome.handleWorkspaceModeChange('mockExam')
     expect(routerPushMock).toHaveBeenLastCalledWith({
-      path: '/practice',
+      path: '/mock-exam',
       query: {
-        section: 'cn',
-        chapter: 'cn-chapter-3',
-        point: 'CN-3-2',
-        mode: 'practice'
+        exam: '408',
+        year: '2024'
       }
     })
 
@@ -174,23 +170,21 @@ describe('useAppChromeState', () => {
     routeState.current.query = {}
     await nextTick()
 
-    await chrome.handleWorkspaceModeChange('practice')
+    await chrome.handleWorkspaceModeChange('mockExam')
     expect(routerPushMock).toHaveBeenLastCalledWith({
-      path: '/practice',
+      path: '/mock-exam',
       query: {
-        section: 'cn',
-        chapter: 'cn-chapter-3',
-        point: 'CN-3-2',
-        mode: 'practice'
+        exam: '408',
+        year: '2024'
       }
     })
   })
 
   it('exposes the current exam identity from shared exam config', async () => {
     routeState.current = reactive({
-      name: 'practice',
-      path: '/practice',
-      fullPath: '/practice?exam=396',
+      name: 'mock-exam',
+      path: '/mock-exam',
+      fullPath: '/mock-exam?exam=396',
       query: { exam: '396' },
       meta: {}
     })
@@ -201,7 +195,7 @@ describe('useAppChromeState', () => {
     expect(chrome.currentExamTitle.value).toBe('396 经综')
     expect(chrome.currentExamBrandTitle.value).toBe('396 经综真题墙')
 
-    routeState.current.fullPath = '/practice?exam=408'
+    routeState.current.fullPath = '/mock-exam?exam=408'
     routeState.current.query = { exam: '408' }
     await nextTick()
 

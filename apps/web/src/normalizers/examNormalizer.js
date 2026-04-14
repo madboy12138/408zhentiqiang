@@ -95,6 +95,9 @@ export function normalizeExamAnswer(answer) {
     subjectiveGradingStatus: String(answer?.subjectiveGradingStatus ?? 'not_applicable'),
     subjectiveGradingSummary: String(answer?.subjectiveGradingSummary ?? ''),
     subjectiveGradingResult: answer?.subjectiveGradingResult ?? {},
+    scorerKey: String(answer?.subjectiveGradingResult?.scorerKey ?? ''),
+    rubricTemplateKey: String(answer?.subjectiveGradingResult?.rubricTemplateKey ?? ''),
+    rubricVersion: String(answer?.subjectiveGradingResult?.rubricVersion ?? ''),
     subjectiveGradedAt: String(answer?.subjectiveGradedAt ?? ''),
     subjectiveGradingError: String(answer?.subjectiveGradingError ?? '')
   }
@@ -135,6 +138,11 @@ function normalizeExamReviewItem(item, fallbackType = 'choice') {
     examCode: String(item?.examCode || normalizedQuestion.examCode || ''),
     answerType: String(item?.answerType || normalizedQuestion.answerType || ''),
     questionType: String(item?.questionType || normalizedQuestion.questionType || ''),
+    questionTypeCode: String(item?.questionTypeCode || normalizedQuestion.questionTypeCode || item?.questionType || ''),
+    scorerKey: String(item?.scorerKey || normalizedQuestion.scorerKey || ''),
+    rubricTemplateKey: String(item?.rubricTemplateKey || normalizedQuestion.rubricTemplateKey || ''),
+    rubricVersion: String(item?.rubricVersion || normalizedQuestion.rubricVersion || ''),
+    resultViewKey: String(item?.resultViewKey || normalizedQuestion.resultViewKey || ''),
     section: String(item?.section || normalizedQuestion.section || ''),
     sectionLabel: String(
       item?.sectionLabel ||
@@ -163,6 +171,7 @@ function normalizeExamReviewItem(item, fallbackType = 'choice') {
     gradingSummary: String(item?.gradingSummary ?? ''),
     gradingError: String(item?.gradingError ?? ''),
     gradingResult: item?.gradingResult ?? {},
+    gradingSummaryText: String(item?.gradingResult?.summary ?? item?.gradingSummary ?? ''),
     gradedAt: String(item?.gradedAt ?? '')
   }
 }

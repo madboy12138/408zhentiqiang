@@ -23,29 +23,6 @@ CURRENT_TIMESTAMP = sa.text("CURRENT_TIMESTAMP")
 
 def upgrade() -> None:
     op.create_table(
-        "knowledge_guides",
-        sa.Column("id", sa.Integer(), nullable=False),
-        sa.Column("guide_uid", sa.String(length=64), nullable=False),
-        sa.Column("kind", sa.String(length=16), nullable=False),
-        sa.Column("subject", sa.String(length=16), nullable=False),
-        sa.Column("chapter_number", sa.String(length=32), nullable=False),
-        sa.Column("point_id", sa.String(length=64), nullable=False),
-        sa.Column("title", sa.String(length=255), nullable=False),
-        sa.Column("summary", sa.Text(), nullable=False),
-        sa.Column("content_markdown", sa.Text(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=CURRENT_TIMESTAMP, nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=CURRENT_TIMESTAMP, nullable=False),
-        sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("kind", "subject", "chapter_number", "point_id", name="uq_knowledge_guides_target"),
-    )
-    op.create_index("ix_knowledge_guides_chapter_number", "knowledge_guides", ["chapter_number"], unique=False)
-    op.create_index("ix_knowledge_guides_guide_uid", "knowledge_guides", ["guide_uid"], unique=True)
-    op.create_index("ix_knowledge_guides_id", "knowledge_guides", ["id"], unique=False)
-    op.create_index("ix_knowledge_guides_kind", "knowledge_guides", ["kind"], unique=False)
-    op.create_index("ix_knowledge_guides_point_id", "knowledge_guides", ["point_id"], unique=False)
-    op.create_index("ix_knowledge_guides_subject", "knowledge_guides", ["subject"], unique=False)
-
-    op.create_table(
         "questions",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("question_uid", sa.String(length=64), nullable=False),
@@ -326,11 +303,3 @@ def downgrade() -> None:
     op.drop_index("ix_questions_question_id", table_name="questions")
     op.drop_index("ix_questions_id", table_name="questions")
     op.drop_table("questions")
-
-    op.drop_index("ix_knowledge_guides_subject", table_name="knowledge_guides")
-    op.drop_index("ix_knowledge_guides_point_id", table_name="knowledge_guides")
-    op.drop_index("ix_knowledge_guides_kind", table_name="knowledge_guides")
-    op.drop_index("ix_knowledge_guides_id", table_name="knowledge_guides")
-    op.drop_index("ix_knowledge_guides_guide_uid", table_name="knowledge_guides")
-    op.drop_index("ix_knowledge_guides_chapter_number", table_name="knowledge_guides")
-    op.drop_table("knowledge_guides")

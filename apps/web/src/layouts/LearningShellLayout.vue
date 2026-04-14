@@ -22,19 +22,23 @@ const {
 
 <template>
   <div class="page">
-    <div class="page-shell">
-      <AppTopBar
-        :workspace-mode="workspaceMode"
-        :is-logged-in="isLoggedIn"
-        :user-name="userName"
-        :user-avatar="userAvatar"
-        :exam-title="currentExamTitle"
-        @update:workspace-mode="handleWorkspaceModeChange"
-        @login-click="openLoginDialog"
-        @change-avatar-click="openAvatarDialog"
-        @logout-click="logout"
-      />
+    <header class="app-header">
+      <div class="topbar-shell">
+        <AppTopBar
+          :workspace-mode="workspaceMode"
+          :is-logged-in="isLoggedIn"
+          :user-name="userName"
+          :user-avatar="userAvatar"
+          :exam-title="currentExamTitle"
+          @update:workspace-mode="handleWorkspaceModeChange"
+          @login-click="openLoginDialog"
+          @change-avatar-click="openAvatarDialog"
+          @logout-click="logout"
+        />
+      </div>
+    </header>
 
+    <div class="page-shell">
       <main class="main">
         <section v-if="requiresLoginGate" class="protected-gate" aria-live="polite">
           <div class="protected-gate-copy">

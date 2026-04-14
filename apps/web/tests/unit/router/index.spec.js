@@ -28,7 +28,7 @@ describe('router welcome routing', () => {
 
     expect(router.currentRoute.value.path).toBe('/exam-select')
     expect(router.currentRoute.value.query).toEqual({
-      redirect: '/practice'
+      redirect: '/mock-exam'
     })
   })
 })

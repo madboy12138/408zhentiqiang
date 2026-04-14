@@ -3,12 +3,10 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     admin_auth,
     admin_authoring,
-    admin_guides,
     answers,
     auth,
     comments,
     exams,
-    guides,
     health,
     questions,
     stats,
@@ -20,8 +18,6 @@ api_router.include_router(health.router, tags=["health"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(admin_auth.router, prefix="/admin/auth", tags=["admin-auth"])
 api_router.include_router(admin_authoring.router, prefix="/admin/authoring", tags=["admin-authoring"])
-api_router.include_router(admin_guides.router, prefix="/admin/guides", tags=["admin-guides"])
-api_router.include_router(guides.router, prefix="/guides", tags=["guides"])
 api_router.include_router(questions.router, prefix="/questions", tags=["questions"])
 api_router.include_router(answers.router, prefix="/answers", tags=["answers"])
 api_router.include_router(exams.router, prefix="/exams", tags=["exams"])

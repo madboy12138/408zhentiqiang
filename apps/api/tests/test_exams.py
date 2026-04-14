@@ -19,7 +19,7 @@ from app.db.session import get_db
 from app.models import ExamSession, ExamSessionAnswer, Question, User
 from app.services import subjective_grading_service
 from app.services.subjective_grading_service import run_subjective_grading_for_session
-from apps.api.tests.support import ExamAwareClient, build_question
+from tests.support import ExamAwareClient, build_question
 
 
 class ExamsApiTestCase(unittest.TestCase):
@@ -150,6 +150,63 @@ class ExamsApiTestCase(unittest.TestCase):
                         options=[],
                         answer="",
                         sub_questions=[{"id": 1, "stem": "请回答", "answer": ""}],
+                    ),
+                    build_question(
+                        question_uid="q_exam_396_essay_31",
+                        exam_code="396",
+                        year=2025,
+                        question_id=31,
+                        type="subjective",
+                        subject="writing",
+                        title="396 写作题 31",
+                        stem="请围绕效率与公平写一篇短文，要求观点明确、论证完整。",
+                        analysis="评分时关注立意、论证、结构和语言表达。",
+                        point_ids=["WR-1-1"],
+                        options=[],
+                        answer="文章应围绕效率与公平的关系展开，具备明确观点、论证与结论。",
+                        sub_questions=[{"id": 1, "stem": "完成写作", "answer": "围绕效率与公平完成论述。"}],
+                        question_type="essay",
+                        grading_rubric={
+                            "status": "published",
+                            "totalScore": 20,
+                            "subQuestions": [
+                                {
+                                    "label": "(1)",
+                                    "prompt": "观点明确并切题",
+                                    "questionType": "reasoning",
+                                    "maxScore": 8,
+                                    "sourceQuestionLabels": ["(1)"],
+                                    "sourceQuestionIndexes": [1],
+                                    "scoringPoints": [
+                                        {
+                                            "title": "中心观点",
+                                            "maxScore": 8,
+                                            "description": "能够提出明确观点并围绕题意展开。",
+                                        }
+                                    ],
+                                },
+                                {
+                                    "label": "(2)",
+                                    "prompt": "论证完整且结构清晰",
+                                    "questionType": "reasoning",
+                                    "maxScore": 12,
+                                    "sourceQuestionLabels": ["(1)"],
+                                    "sourceQuestionIndexes": [1],
+                                    "scoringPoints": [
+                                        {
+                                            "title": "论证结构",
+                                            "maxScore": 6,
+                                            "description": "有论点、论据和结论。",
+                                        },
+                                        {
+                                            "title": "表达与衔接",
+                                            "maxScore": 6,
+                                            "description": "表达通顺，段落衔接自然。",
+                                        },
+                                    ],
+                                },
+                            ],
+                        },
                     ),
                 ]
             )
@@ -885,6 +942,127 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         self.assertEqual(blocked_response.status_code, 409)
         self.assertIn("请先完成复盘后再开始下一轮", blocked_response.json()["detail"]["message"])
+
+    def test_396_essay_subjective_grading_flow_updates_final_score(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"examCode": "396", "mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_payload = create_response.json()
+        session_id = session_payload["session"]["id"]
+        self.assertEqual(session_payload["session"]["examCode"], "396")
+        self.assertEqual(len(session_payload["items"]), 1)
+        self.assertEqual(session_payload["items"][0]["questionType"], "essay")
+        self.assertEqual(session_payload["items"][0]["section"], "writing")
+
+        save_subjective_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_396_essay_31",
+            params={"examCode": "396"},
+            json={"selectedOption": "", "subjectiveAnswer": "这是 396 写作题作答。", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(save_subjective_response.status_code, 200)
+        self.assertEqual(save_subjective_response.json()["answer"]["subjectiveAnswer"], "这是 396 写作题作答。")
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit",
+                params={"examCode": "396"},
+                headers=headers,
+            )
+        self.assertEqual(submit_response.status_code, 200)
+
+        grading_payload = {
+            "parsedJson": {
+                "totalScore": 18,
+                "overallFeedback": "立意明确，结构完整。",
+                "strengths": ["中心观点明确"],
+                "missingPoints": ["可以再补充一层论据"],
+                "subQuestionResults": [
+                    {
+                        "label": "(1)",
+                        "awardedScore": 8,
+                        "summary": "观点明确且切题。",
+                        "evidenceQuote": "这是 396 写作题作答。",
+                        "missingPoints": [],
+                        "resultEvaluation": {"matched": False, "matchedAnswer": "", "reason": ""},
+                        "scoringPointResults": [
+                            {
+                                "title": "中心观点",
+                                "awardedScore": 8,
+                                "reason": "观点清晰",
+                                "evidenceQuote": "这是 396 写作题作答。",
+                            }
+                        ],
+                    },
+                    {
+                        "label": "(2)",
+                        "awardedScore": 10,
+                        "summary": "论证和结构基本完整。",
+                        "evidenceQuote": "这是 396 写作题作答。",
+                        "missingPoints": ["论据可再展开"],
+                        "resultEvaluation": {"matched": False, "matchedAnswer": "", "reason": ""},
+                        "scoringPointResults": [
+                            {
+                                "title": "论证结构",
+                                "awardedScore": 6,
+                                "reason": "结构完整",
+                                "evidenceQuote": "这是 396 写作题作答。",
+                            },
+                            {
+                                "title": "表达与衔接",
+                                "awardedScore": 4,
+                                "reason": "表达基本通顺",
+                                "evidenceQuote": "这是 396 写作题作答。",
+                            },
+                        ],
+                    },
+                ],
+            },
+            "rawResponseText": "{}",
+            "model": "mock-model",
+            "baseUrl": "http://mock.local",
+            "requestId": "mock-request",
+        }
+
+        with (
+            patch("app.services.subjective_grading_service.call_subjective_grading_model", return_value=grading_payload),
+            patch("app.services.subjective_grading_service.publish_exam_session_event", return_value=None),
+        ):
+            run_subjective_grading_for_session(session_id)
+
+        result_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/result",
+            params={"examCode": "396"},
+            headers=headers,
+        )
+        self.assertEqual(result_response.status_code, 200)
+        result_payload = result_response.json()
+        self.assertTrue(result_payload["session"]["finalScoreReady"])
+        self.assertEqual(result_payload["session"]["finalTotalScore"], 18)
+        self.assertEqual(result_payload["session"]["finalTotalPossible"], 20)
+        self.assertEqual(result_payload["session"]["subjectiveAwardedScore"], 18)
+        self.assertEqual(result_payload["summary"]["subjectiveGradedCount"], 1)
+        self.assertEqual(result_payload["subjectiveItems"][0]["questionType"], "essay")
+        self.assertEqual(result_payload["subjectiveItems"][0]["section"], "writing")
+        self.assertEqual(result_payload["subjectiveItems"][0]["scoreAwarded"], 18)
+        self.assertEqual(result_payload["subjectiveItems"][0]["gradingStatus"], "graded")
+        self.assertEqual(result_payload["subjectiveItems"][0]["gradingResult"]["totalScore"], 18)
+
+        with self.SessionLocal() as db:
+            answer = db.scalar(
+                select(ExamSessionAnswer).where(
+                    ExamSessionAnswer.session_id == session_id,
+                    ExamSessionAnswer.question_uid == "q_exam_396_essay_31",
+                )
+            )
+            self.assertIsNotNone(answer)
+            self.assertEqual(answer.subjective_grading_status, "graded")
+            self.assertEqual(answer.score_awarded, 18)
 
     def test_subjective_grading_worker_ignores_deleted_account_mid_grading(self) -> None:
         headers = self._register_and_get_auth_headers()

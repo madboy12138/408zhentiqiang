@@ -3,7 +3,7 @@ from pathlib import Path
 
 import yaml
 
-from app.services import knowledge_authoring, question_authoring
+from app.services import question_authoring
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -67,10 +67,13 @@ class SourceContractTestCase(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "pointIds"):
             question_authoring.build_question_row_from_source(
                 {
-                    "id": 1,
+                    "examCode": "408",
+                    "questionId": 1,
                     "year": 2025,
-                    "type": "choice",
-                    "subject": "ds",
+                    "answerType": "single_choice",
+                    "questionType": "choice",
+                    "section": "ds",
+                    "score": 2,
                     "title": "旧字段题",
                     "point_ids": ["DS-1-1"],
                     "options": [{"key": "A", "text": "A"}, {"key": "B", "text": "B"}],
@@ -104,11 +107,14 @@ class SourceContractTestCase(unittest.TestCase):
     def test_question_payload_ignores_legacy_question_uid_key(self) -> None:
         row = question_authoring.validate_and_transform_payload(
             {
+                "examCode": "408",
                 "question_uid": "legacy-uid",
                 "year": 2025,
                 "questionId": 1,
-                "type": "choice",
-                "subject": "ds",
+                "answerType": "single_choice",
+                "questionType": "choice",
+                "section": "ds",
+                "score": 2,
                 "title": "payload 题",
                 "pointIds": ["DS-1-1"],
                 "options": [{"key": "A", "text": "A"}, {"key": "B", "text": "B"}],
@@ -120,23 +126,9 @@ class SourceContractTestCase(unittest.TestCase):
 
         self.assertNotIn("question_uid", row)
 
-    def test_guide_source_requires_camel_case_target_keys(self) -> None:
-        with self.assertRaisesRegex(ValueError, "chapterNumber"):
-            knowledge_authoring.build_guide_row_from_source(
-                {
-                    "kind": "chapter",
-                    "subject": "ds",
-                    "chapter_number": "1",
-                    "title": "旧字段讲解",
-                    "summary": "",
-                },
-                body="正文",
-                source_label="旧字段讲解",
-            )
-
     def test_content_front_matter_has_no_legacy_source_keys(self) -> None:
         failures = []
-        for root in (REPO_ROOT / "content" / "questions", REPO_ROOT / "content" / "guides"):
+        for root in (REPO_ROOT / "content" / "questions",):
             for file_path, payload in iter_front_matter_payloads(root) or []:
                 legacy_keys = collect_legacy_keys(payload)
                 if legacy_keys:

@@ -51,7 +51,7 @@ function appendQueryToPath(pathOrUrl, query = {}) {
   return `${url.pathname}${url.search}${url.hash}`
 }
 
-export function buildExamPath(path = '/practice', examCode = E2E_EXAM_CODE, extraQuery = {}) {
+export function buildExamPath(path = '/mock-exam', examCode = E2E_EXAM_CODE, extraQuery = {}) {
   return appendQueryToPath(path, {
     exam: examCode,
     ...extraQuery
@@ -187,41 +187,6 @@ export async function getSubjectiveFixture(request) {
   return await getQuestionFixtureByType(request, 'subjective')
 }
 
-async function ensurePracticeMatrixReady(page, subject) {
-  await expect(page.locator('.special-layout')).toBeVisible()
-
-  const subjectLabel = SUBJECT_LABEL_MAP[subject]
-  if (subjectLabel) {
-    await page
-      .locator('.subject-switcher .subject-chip')
-      .filter({ hasText: subjectLabel })
-      .first()
-      .click()
-  }
-
-  const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
-  await practiceButton.click()
-  await expect(practiceButton).toHaveClass(/active/)
-}
-
-export async function openChoiceQuestion(page, year, questionId, subject = 'ds') {
-  await page.goto(buildExamPath('/practice'))
-  await ensurePracticeMatrixReady(page, subject)
-  const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
-  await questionButton.waitFor()
-  await questionButton.click()
-  await expect(page.locator('.drawer.open')).toBeVisible()
-}
-
-export async function openSubjectiveQuestion(page, year, questionId, subject = 'ds') {
-  await page.goto(buildExamPath('/practice'))
-  await ensurePracticeMatrixReady(page, subject)
-  const questionButton = page.locator('.q-cell').filter({ hasText: new RegExp(`^${String(year).slice(-2)}\\s*${questionId}$`) }).first()
-  await questionButton.waitFor()
-  await questionButton.click()
-  await expect(page.locator('.drawer.open')).toBeVisible()
-}
-
 export async function closeDrawer(page) {
   const closeButton = page.locator('.drawer .close-btn').last()
   await closeButton.click()
@@ -284,7 +249,7 @@ export async function deleteAccountByApi(request, token, password) {
   return response.ok()
 }
 
-export async function writeAuthSessionToPage(page, authPayload, startPath = '/practice') {
+export async function writeAuthSessionToPage(page, authPayload, startPath = '/mock-exam') {
   await page.goto(buildExamPath(startPath))
   await page.evaluate((session) => {
     sessionStorage.setItem('auth.session.v1', JSON.stringify({

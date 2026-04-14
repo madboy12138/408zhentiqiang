@@ -18,6 +18,10 @@ const props = defineProps({
     type: String,
     default: ''
   },
+  currentExamTitle: {
+    type: String,
+    default: ''
+  },
   examStats: {
     type: Object,
     default: null
@@ -52,7 +56,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['close', 'submit', 'upload-avatar', 'delete-account'])
+const emit = defineEmits(['close', 'submit', 'upload-avatar', 'change-exam', 'delete-account'])
 
 const nextName = ref('')
 const nextAvatar = ref('')
@@ -253,6 +257,27 @@ function toggleDeleteSection() {
           <p v-if="successText" class="feedback success">{{ successText }}</p>
         </div>
       </div>
+
+      <div class="section-divider" aria-hidden="true"></div>
+
+      <section class="stats-panel exam-switch-panel">
+        <div class="section-head">
+          <div>
+            <h4>备考科目</h4>
+            <p>{{ currentExamTitle ? `当前工作区：${currentExamTitle}` : '需要时可重新选择备考科目。' }}</p>
+          </div>
+        </div>
+
+        <div class="exam-switch-entry">
+          <div class="exam-switch-copy">
+            <strong>{{ currentExamTitle || '备考科目' }}</strong>
+            <span>如需更换，前往选择页重新进入对应工作区。</span>
+          </div>
+          <button type="button" class="ghost-btn ghost-btn-sm exam-switch-link" @click="emit('change-exam')">
+            切换科目
+          </button>
+        </div>
+      </section>
 
       <div class="section-divider" aria-hidden="true"></div>
 
@@ -618,6 +643,46 @@ input:disabled {
     rgba(255, 255, 255, 0.9);
 }
 
+.exam-switch-panel {
+  background:
+    radial-gradient(circle at top right, rgba(14, 165, 233, 0.08), transparent 30%),
+    rgba(255, 255, 255, 0.9);
+}
+
+.exam-switch-entry {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(203, 213, 225, 0.92);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 100%);
+}
+
+.exam-switch-copy {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.exam-switch-copy strong {
+  color: var(--learn-text-strong);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.exam-switch-copy span {
+  color: var(--learn-text-muted);
+  line-height: 1.5;
+  font-size: 0.82rem;
+}
+
+.exam-switch-link {
+  flex-shrink: 0;
+}
+
 .exam-stats-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -727,6 +792,11 @@ input:disabled {
   .stats-grid,
   .exam-stats-grid {
     grid-template-columns: 1fr;
+  }
+
+  .exam-switch-entry {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .dialog-footer,

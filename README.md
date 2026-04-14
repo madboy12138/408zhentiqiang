@@ -11,9 +11,9 @@
 - `packages/frontend-shared`
   - 前端轻量共享工具
 - `content`
-  - 题目与讲解 Markdown 源
+  - 题目 Markdown 源
 - `assets`
-  - 题图与讲解配图静态资源
+  - 题图静态资源
 - `docs`
   - 跨端架构与业务链路文档
 - `artifacts`
@@ -79,7 +79,7 @@ npm test             # 运行仓库统一测试入口
 ## 应用入口
 
 - 学习端
-  - `/practice`
+  - `/practice`（遗留跳转入口，会转到 `/mock-exam` 或 `/exam-select`）
   - `/wrong-book`
   - `/wrong-book/review`
   - `/mock-exam`
@@ -89,11 +89,9 @@ npm test             # 运行仓库统一测试入口
 - 管理端
   - `/admin/login`
   - `/admin/authoring`
-  - `/admin/guides`
 - 后端与静态资源
   - `/api/v1/*`
   - `/question-assets/*`
-  - `/guide-assets/*`
   - `/uploads/*`
 
 ## 托管约束
@@ -104,7 +102,7 @@ npm test             # 运行仓库统一测试入口
   - 回退到 admin 应用的 `index.html`
 - `/practice`、`/wrong-book`、`/mock-exam*`
   - 回退到 web 应用的 `index.html`
-- `/api/v1/*`、`/question-assets/*`、`/guide-assets/*`、`/uploads/*`
+- `/api/v1/*`、`/question-assets/*`、`/uploads/*`
   - 不参与前端 SPA rewrite，直接交给后端或静态资源服务
 
 仓库内当前没有绑定具体 Nginx、Caddy 或 Docker 配置；这里只约束必须满足的路由行为。

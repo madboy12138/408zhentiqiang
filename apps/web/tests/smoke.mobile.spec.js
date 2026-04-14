@@ -11,46 +11,16 @@ import {
   writeAuthSessionToPage
 } from './helpers/userSession'
 
-const SUBJECT_LABELS = ['数据结构', '计算机组成原理', '操作系统', '计算机网络']
-
-async function openFirstQuestion(page) {
-  await page.goto(buildExamPath('/practice'))
-
-  for (const label of SUBJECT_LABELS) {
-    const chip = page.locator('.subject-switcher .subject-chip').filter({ hasText: label }).first()
-    if (await chip.count()) {
-      await chip.click()
-    }
-    const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
-    await practiceButton.click()
-    await expect(practiceButton).toHaveClass(/active/)
-    if (await page.locator('.q-cell').count()) {
-      break
-    }
-  }
-
-  await page.locator('.q-cell').first().waitFor()
-  await page.locator('.q-cell').first().click()
-  await expect(page.locator('.drawer.open')).toBeVisible()
-}
-
-async function closeDrawer(page) {
-  const closeButton = page.locator('.drawer .close-btn').last()
-  await closeButton.click()
-  await expect(page.locator('.drawer.open')).toBeHidden()
-}
-
 test.describe.serial('移动端 Chromium 冒烟', () => {
-  test('practice 页面在移动端可打开并关闭题目抽屉', async ({ page }) => {
-    await openFirstQuestion(page)
-    await expect(page.locator('.drawer.open')).toBeVisible()
-
-    await closeDrawer(page)
+  test('模考首页在移动端可正常展示', async ({ page }) => {
+    await page.goto(buildExamPath('/mock-exam'))
     await expect(page.locator('.segmented-nav')).toBeVisible()
+    await expect(page.locator('.app-header')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '登录后继续前往当前页面' })).toBeVisible()
   })
 
   test('移动端受限能力会通过主导航进入登录门禁并可打开登录', async ({ page }) => {
-    await page.goto(buildExamPath('/practice'))
+    await page.goto(buildExamPath('/mock-exam'))
     const wrongBookButton = page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true })
     await wrongBookButton.scrollIntoViewIfNeeded()
     await wrongBookButton.click()

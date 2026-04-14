@@ -56,7 +56,7 @@ export const subjectiveQuestionType = {
       return {
         tone: 'subjective-graded',
         label: totalScore > 0 ? `${scoreAwarded}/${totalScore}` : '已判分',
-        description: item?.gradingSummary || '主观题已完成自动判分',
+        description: item?.gradingResult?.summary || item?.gradingSummary || '主观题已完成自动判分',
         section: 'subjective'
       }
     }

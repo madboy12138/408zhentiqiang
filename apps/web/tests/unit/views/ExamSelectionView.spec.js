@@ -110,7 +110,7 @@ describe('ExamSelectionView', () => {
     app.unmount()
   })
 
-  it('selects an exam and redirects to the default practice workspace', async () => {
+  it('selects an exam and redirects to the default mock-exam workspace', async () => {
     vi.useFakeTimers()
     const { app, container } = await mountView()
 
@@ -123,7 +123,7 @@ describe('ExamSelectionView', () => {
     await vi.advanceTimersByTimeAsync(121)
 
     expect(routerReplaceMock).toHaveBeenCalledWith({
-      path: '/practice',
+      path: '/mock-exam',
       query: { exam: '408' }
     })
     app.unmount()

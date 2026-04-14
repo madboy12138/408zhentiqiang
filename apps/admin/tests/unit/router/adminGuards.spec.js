@@ -8,18 +8,18 @@ describe('adminGuards', () => {
     const redirect = await import('../../../src/router/adminAuthRedirect.js')
 
     const result = guards.handleAdminAuthGuard({
-      fullPath: '/guides',
+      fullPath: '/authoring',
       meta: { requiresAdminAuth: true }
     })
 
     expect(result).toBe('/login')
-    expect(redirect.getPendingAdminAuthRedirect()).toBe('/guides')
+    expect(redirect.getPendingAdminAuthRedirect()).toBe('/authoring')
   })
 
   it('redirects invalid protected admin routes to /login without preserving a stale pending path', async () => {
     const guards = await import('../../../src/router/adminGuards.js')
     const redirect = await import('../../../src/router/adminAuthRedirect.js')
-    redirect.setPendingAdminAuthRedirect('/guides')
+    redirect.setPendingAdminAuthRedirect('/authoring')
 
     const result = guards.handleAdminAuthGuard({
       fullPath: '/questions',
@@ -65,7 +65,6 @@ describe('adminGuards', () => {
   it('derives admin nav active mode from route name', async () => {
     const guards = await import('../../../src/router/adminGuards.js')
 
-    expect(guards.resolveAdminNavMode({ name: 'admin-guides' })).toBe('guides')
     expect(guards.resolveAdminNavMode({ name: 'admin-authoring' })).toBe('authoring')
     expect(guards.resolveAdminNavMode({ name: 'admin-not-found' })).toBe('')
   })

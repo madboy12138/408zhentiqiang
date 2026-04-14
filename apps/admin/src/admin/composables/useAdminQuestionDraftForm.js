@@ -85,15 +85,81 @@ export function createDefaultDraftForm({ includeOverwrite = false, initialYear, 
   return base
 }
 
-export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYear, examCodeRef } = {}) {
+function normalizeQuestionTypeMetadataItems(rawValue) {
+  return Array.isArray(rawValue)
+    ? rawValue
+      .map((item) => ({
+        examCode: String(item?.examCode || '').trim(),
+        sectionCode: String(item?.sectionCode || '').trim(),
+        code: String(item?.code || '').trim(),
+        label: String(item?.label || '').trim(),
+        allowedAnswerTypes: Array.isArray(item?.allowedAnswerTypes)
+          ? item.allowedAnswerTypes.map((value) => String(value || '').trim()).filter(Boolean)
+          : []
+      }))
+      .filter((item) => item.code)
+    : []
+}
+
+function buildQuestionTypeOptionsFromMetadata(metadataItems, examCode, sectionCode = '') {
+  const normalizedExamCode = String(examCode || '').trim()
+  const normalizedSectionCode = String(sectionCode || '').trim()
+  const optionMap = new Map()
+  normalizeQuestionTypeMetadataItems(metadataItems)
+    .filter((item) => item.examCode === normalizedExamCode)
+    .filter((item) => !normalizedSectionCode || item.sectionCode === normalizedSectionCode)
+    .forEach((item) => {
+      if (optionMap.has(item.code)) return
+      optionMap.set(item.code, {
+        value: item.code,
+        label: item.label || item.code,
+        allowedAnswerTypes: [...item.allowedAnswerTypes]
+      })
+    })
+  return Array.from(optionMap.values())
+}
+
+function getMetadataQuestionTypeLabel(metadataItems, questionTypeCode) {
+  const normalizedQuestionTypeCode = String(questionTypeCode || '').trim()
+  return (
+    normalizeQuestionTypeMetadataItems(metadataItems).find((item) => item.code === normalizedQuestionTypeCode)?.label ||
+    normalizedQuestionTypeCode
+  )
+}
+
+export function useAdminQuestionDraftForm({
+  includeOverwrite = false,
+  initialYear,
+  examCodeRef,
+  questionTypeMetadataRef
+} = {}) {
   const form = reactive(createDefaultDraftForm({ includeOverwrite, initialYear, examCode: examCodeRef?.value }))
   const options = reactive(createDefaultOptions())
   const subQuestionText = ref('')
   const pointSearchQuery = ref('')
 
   const sectionOptions = computed(() => getSectionOptions(form.examCode))
-  const questionTypeOptions = computed(() => getQuestionTypeOptions(form.examCode, form.section))
-  const answerTypeOptions = computed(() => getAnswerTypeOptions(form.examCode, form.questionType, form.section))
+  const questionTypeOptions = computed(() => {
+    const metadataItems = normalizeQuestionTypeMetadataItems(questionTypeMetadataRef?.value)
+    if (metadataItems.length) {
+      return buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
+    }
+    return getQuestionTypeOptions(form.examCode, form.section)
+  })
+  const answerTypeOptions = computed(() => {
+    const metadataItems = normalizeQuestionTypeMetadataItems(questionTypeMetadataRef?.value)
+    if (metadataItems.length) {
+      return (
+        buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
+          .find((item) => item.value === String(form.questionType || '').trim())
+          ?.allowedAnswerTypes || []
+      ).map((answerType) => ({
+        value: answerType,
+        label: getAnswerTypeLabel(answerType)
+      }))
+    }
+    return getAnswerTypeOptions(form.examCode, form.questionType, form.section)
+  })
 
   const pointIds = computed(() =>
     String(form.pointIdsText || '')
@@ -279,6 +345,10 @@ export function useAdminQuestionDraftForm({ includeOverwrite = false, initialYea
   }
 
   function questionTypeLabel(examCode, questionType) {
+    const metadataItems = normalizeQuestionTypeMetadataItems(questionTypeMetadataRef?.value)
+    if (metadataItems.length) {
+      return getMetadataQuestionTypeLabel(metadataItems, questionType)
+    }
     return resolveQuestionTypeLabel(examCode, questionType)
   }
 

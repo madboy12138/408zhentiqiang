@@ -1,7 +1,7 @@
 #
 # 构建学习端生产包，并在本机启动单入口静态服务：
 # - 非后端路径直接返回 apps/web/dist
-# - /api、/question-assets、/guide-assets、/uploads 代理到本机后端
+# - /api、/question-assets、/uploads 代理到本机后端
 #
 # 常见用法：
 #   npm run dev:web:public:dist
@@ -59,4 +59,3 @@ try {
 } finally {
     Pop-Location
 }
-

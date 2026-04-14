@@ -4,6 +4,11 @@ from copy import deepcopy
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from app.models import Question
+from app.services.scoring_metadata_service import (
+    default_result_view_key_for_question_type,
+    default_rubric_template_key_for_question_type,
+    default_scorer_key_for_question_type,
+)
 
 DEFAULT_EXAM_CODE = "408"
 
@@ -26,6 +31,12 @@ def build_question(
     score: int | None = None,
     grading_rubric: dict | None = None,
     grading_rubric_draft: dict | None = None,
+    answer_type: str | None = None,
+    question_type: str | None = None,
+    scorer_key: str | None = None,
+    rubric_template_key: str | None = None,
+    rubric_template_version: str | None = None,
+    result_view_key: str | None = None,
 ) -> Question:
     normalized_type = str(type or "").strip().lower()
     derived_score = score
@@ -37,13 +48,35 @@ def build_question(
         else:
             derived_score = 10
 
+    resolved_answer_type = answer_type or ("single_choice" if normalized_type == "choice" else "structured_text")
+    resolved_question_type = question_type or ("choice" if normalized_type == "choice" else "comprehensive")
     return Question(
         question_uid=question_uid,
         exam_code=exam_code,
         year=year,
         question_id=question_id,
-        answer_type="single_choice" if normalized_type == "choice" else "structured_text",
-        question_type="choice" if normalized_type == "choice" else "comprehensive",
+        answer_type=resolved_answer_type,
+        question_type=resolved_question_type,
+        scorer_key=scorer_key or default_scorer_key_for_question_type(
+            question_type_code=resolved_question_type,
+            allowed_answer_types=[resolved_answer_type],
+        ),
+        rubric_template_key=rubric_template_key or default_rubric_template_key_for_question_type(
+            question_type_code=resolved_question_type,
+            allowed_answer_types=[resolved_answer_type],
+        ),
+        rubric_template_version=rubric_template_version or (
+            "v1"
+            if default_rubric_template_key_for_question_type(
+                question_type_code=resolved_question_type,
+                allowed_answer_types=[resolved_answer_type],
+            )
+            else ""
+        ),
+        result_view_key=result_view_key or default_result_view_key_for_question_type(
+            question_type_code=resolved_question_type,
+            allowed_answer_types=[resolved_answer_type],
+        ),
         section=subject,
         score=int(derived_score),
         title=title,

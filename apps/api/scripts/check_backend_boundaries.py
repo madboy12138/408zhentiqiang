@@ -18,7 +18,6 @@ LEARNING_ENDPOINTS = [
 ]
 ADMIN_ENDPOINTS = [
     "admin_authoring.py",
-    "admin_guides.py",
 ]
 
 DB_CALL_PATTERN = re.compile(r"\bdb\.(commit|execute|scalar|scalars|refresh|add|delete|flush)\s*\(")

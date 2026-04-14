@@ -15,6 +15,7 @@ import {
   normalizeExamCode
 } from '../../admin/utils/examConfig'
 import {
+  getAuthoringMetadata,
   generateGradingRubricDraft,
   getExistingQuestionDraft,
   previewQuestionDraft,
@@ -51,6 +52,7 @@ export function useAdminAuthoringStore() {
   const activeExamCode = computed(() => normalizeExamCode(router.currentRoute.value.query?.exam))
   const hasSelectedExam = computed(() => Boolean(activeExamCode.value))
   const activeExamName = computed(() => getExamName(activeExamCode.value))
+  const questionTypeMetadata = ref([])
   const {
     form,
     options,
@@ -75,7 +77,11 @@ export function useAdminAuthoringStore() {
     questionTypeLabel,
     sectionLabel,
     getAnswerTypeLabel
-  } = useAdminQuestionDraftForm({ includeOverwrite: true, examCodeRef: activeExamCode })
+  } = useAdminQuestionDraftForm({
+    includeOverwrite: true,
+    examCodeRef: activeExamCode,
+    questionTypeMetadataRef: questionTypeMetadata
+  })
 
   const filters = ref({
     year: '',
@@ -85,6 +91,7 @@ export function useAdminAuthoringStore() {
   })
   const items = ref([])
   const loadingList = ref(false)
+  const loadingMetadata = ref(false)
   const loadingExisting = ref(false)
   const loadingAction = ref('')
   const errorText = ref('')
@@ -363,6 +370,31 @@ export function useAdminAuthoringStore() {
     setMessage
   })
 
+  async function loadAuthoringMetadata(section = '') {
+    if (!hasSelectedExam.value) {
+      questionTypeMetadata.value = []
+      return
+    }
+
+    loadingMetadata.value = true
+    try {
+      const response = await getAuthoringMetadata(
+        {
+          examCode: activeExamCode.value,
+          section: String(section || '').trim()
+        },
+        auth.accessToken.value
+      )
+      questionTypeMetadata.value = Array.isArray(response?.items) ? response.items : []
+    } catch (error) {
+      questionTypeMetadata.value = []
+      if (await handleAuthFailure(error, '登录已过期，请重新进入管理台')) return
+      setMessage('error', error?.message || '题型元数据读取失败，请稍后重试')
+    } finally {
+      loadingMetadata.value = false
+    }
+  }
+
   async function loadQuestionResults() {
     if (!hasSelectedExam.value) {
       items.value = []
@@ -516,6 +548,20 @@ export function useAdminAuthoringStore() {
       filters.value.section = ''
       items.value = []
       resetForm()
+      loadAuthoringMetadata()
+    },
+    { immediate: true }
+  )
+
+  watch(
+    () => [activeExamCode.value, form.section],
+    ([examCode, section], [previousExamCode, previousSection] = []) => {
+      if (examCode === previousExamCode && section === previousSection) return
+      if (!examCode) {
+        questionTypeMetadata.value = []
+        return
+      }
+      loadAuthoringMetadata(section)
     },
     { immediate: true }
   )
@@ -531,6 +577,7 @@ export function useAdminAuthoringStore() {
     items,
     options,
     subQuestionText,
+    loadingMetadata,
     loadingList,
     loadingExisting,
     loadingAction,

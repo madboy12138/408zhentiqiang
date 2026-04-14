@@ -34,12 +34,13 @@ test.describe.serial('Edge 模拟考试', () => {
     const { year, question } = await getChoiceFixture(request)
 
     await page.goto(buildExamPath('/practice'))
-    await page.getByRole('button', { name: '登录' }).click()
+    await page.getByRole('button', { name: '登录', exact: true }).click()
     await registerAccount(page, credentials)
 
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
     await expect(page.locator('.global-overview-panel')).toBeVisible()
+    await expect(page.locator('.module-head')).toHaveCount(0)
     await expect(page.locator('.dashboard-panel')).toContainText('本年数据概览')
 
     const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
@@ -119,7 +120,7 @@ test.describe.serial('Edge 模拟考试', () => {
 
     try {
       await page.goto(buildExamPath('/practice'))
-      await page.getByRole('button', { name: '登录' }).click()
+      await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
       token = await getAccessToken(page)
@@ -153,7 +154,7 @@ test.describe.serial('Edge 模拟考试', () => {
 
     try {
       await page.goto(buildExamPath('/practice'))
-      await page.getByRole('button', { name: '登录' }).click()
+      await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
       token = await getAccessToken(page)

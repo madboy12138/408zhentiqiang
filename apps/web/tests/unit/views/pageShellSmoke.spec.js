@@ -20,74 +20,12 @@ async function mountView(ViewComponent, props = {}) {
 afterEach(() => {
   document.body.innerHTML = ''
   vi.resetModules()
-  vi.doUnmock('../../../src/composables/pages/useSpecialPracticePage.js')
   vi.doUnmock('../../../src/composables/pages/useExamResultPage.js')
   vi.doUnmock('../../../src/composables/pages/useExamReviewPage.js')
   vi.doUnmock('../../../src/composables/pages/useMockExamPage.js')
 })
 
 describe('route page smoke', () => {
-  it('renders SpecialPracticeView without runtime binding errors', async () => {
-    vi.doMock('../../../src/composables/pages/useSpecialPracticePage.js', () => ({
-      useSpecialPracticePage() {
-        return {
-          currentSubject: ref('ds'),
-          selectedChapterId: ref('all'),
-          selectedPointId: ref('all'),
-          keyword: ref(''),
-          expandedChapterMap: ref({}),
-          subjectNameMap: { ds: '数据结构' },
-          filteredTree: {
-            chapters: []
-          },
-          selectedChapter: null,
-          selectedPoint: null,
-          selectedQuestions: [],
-          guideChapters: [],
-          currentGuideState: {
-            guide: null,
-            resolvedKind: 'empty',
-            hasExactMatch: false,
-            requestState: 'idle',
-            errorText: ''
-          },
-          currentPanelTitle: computed(() => '数据结构专项'),
-          groupedSelectedQuestions: [],
-          pointStats: {},
-          highlightKeyword: (value) => value,
-          clearKeyword() {},
-          pointProgressText: () => '0/0',
-          contentMode: ref('practice'),
-          isMobileLayout: ref(false),
-          isSidebarOpen: ref(false),
-          panelTransitionName: computed(() => 'panel-slide-right'),
-          openSidebarDrawer() {},
-          closeSidebarDrawer() {},
-          showGuide() {},
-          showPractice() {},
-          pickSubject() {},
-          chooseChapter() {},
-          handleChapterClick() {},
-          choosePoint() {},
-          toggleChapter() {}
-        }
-      }
-    }))
-
-    const { default: SpecialPracticeView } = await import('../../../src/views/SpecialPracticeView.vue')
-    const { app, container, errorHandler } = await mountView(SpecialPracticeView, {
-      subjectConfig: [{ key: 'ds', name: '数据结构', tone: 'ds', icon: 'D' }],
-      questions: [],
-      selectedQuestionUid: '',
-      activeQuestionYear: null,
-      emptyText: '暂无题目数据。'
-    })
-
-    expect(errorHandler).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('数据结构专项')
-    app.unmount()
-  })
-
   it('renders ExamResultView without runtime binding errors', async () => {
     vi.doMock('../../../src/composables/pages/useExamResultPage.js', () => ({
       useExamResultPage() {
@@ -295,7 +233,7 @@ describe('route page smoke', () => {
             diagnosis: {
               label: '全局薄弱诊断',
               value: '计算机网络',
-              detail: '综合正确率垫底 (32%)，建议专项攻克'
+              detail: '综合正确率垫底 (32%)，建议优先补强'
             },
             accumulation: {
               label: '总练习题量',
@@ -342,8 +280,10 @@ describe('route page smoke', () => {
 
     const overviewPanel = container.querySelector('.global-overview-panel')
     const campaignShell = container.querySelector('.campaign-shell')
+    const moduleHead = container.querySelector('.module-head')
     expect(overviewPanel).not.toBeNull()
     expect(campaignShell).not.toBeNull()
+    expect(moduleHead).toBeNull()
     expect(overviewPanel.compareDocumentPosition(campaignShell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(container.querySelector('.year-task-badges')).toBeNull()
     app.unmount()

@@ -218,7 +218,7 @@ async function refreshAuthoringPreview(page) {
 
 test.describe.serial('后台管理 Edge 测试', () => {
   test('未登录访问后台受保护页会跳转到登录页，登录后回到原目标页', async ({ page }) => {
-    await page.goto('/admin/guides')
+    await page.goto('/admin/authoring')
     await expect(page).toHaveURL(/\/admin\/login$/)
     await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
 
@@ -227,8 +227,8 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
     await loginForm.getByRole('button', { name: '进入管理台' }).click()
 
-    await expect(page).toHaveURL(/\/admin\/guides$/)
-    await expect(page.getByRole('button', { name: '讲解工作台' })).toHaveClass(/active/)
+    await expect(page).toHaveURL(/\/admin\/authoring$/)
+    await expect(page.getByRole('button', { name: '录题工作台' })).toHaveClass(/active/)
   })
 
   test('已登录访问不存在的管理端地址会显示 404 并可回到录题工作台', async ({ page }) => {
@@ -521,58 +521,6 @@ test.describe.serial('后台管理 Edge 测试', () => {
     }
   })
 
-  test('录题工作台发布后的新题干会在学习端重新进入题目时立即可见', async ({ page, request }) => {
-    const runStamp = createRunStamp()
-    const adminToken = await loginAdminApi(request)
-    const fixture = await getAdminQuestionFixture(request, adminToken)
-    const originalQuestion = fixture.detail.question
-    const originalPayload = buildQuestionPayload(originalQuestion)
-    const updatedStem = `${String(originalQuestion?.stem || '')}\n\n学习端同步检查 ${runStamp}`
-    let testError = null
-
-    try {
-      const updatedDetail = await publishAuthoringDraftApi(request, adminToken, {
-        ...originalPayload,
-        stem: updatedStem
-      })
-
-      expect(updatedDetail?.question?.questionUid).toBe(originalQuestion.questionUid)
-      expect(updatedDetail?.question?.stem).toContain(`学习端同步检查 ${runStamp}`)
-
-      await page.goto(`${LEARNING_BASE_URL}/practice?exam=${encodeURIComponent(String(originalQuestion.examCode || E2E_EXAM_CODE))}`)
-      const subjectLabel = SUBJECT_LABEL_MAP[String(originalQuestion.section || originalQuestion.subject || 'ds')] || SUBJECT_LABEL_MAP.ds
-      const subjectChip = page.locator('.subject-switcher .subject-chip').filter({ hasText: subjectLabel }).first()
-      await subjectChip.click()
-      const practiceButton = page.locator('.content-mode-switch').getByRole('button', { name: '练题矩阵' })
-      await practiceButton.click()
-      await expect(practiceButton).toHaveClass(/active/)
-
-      const questionButton = page
-        .locator('.q-cell')
-        .filter({ hasText: new RegExp(`^${String(originalQuestion.year).slice(-2)}\\s*${originalQuestion.questionId}$`) })
-        .first()
-      await questionButton.click()
-      await expect(page.locator('.drawer.open')).toBeVisible()
-      await expect(page.locator('.stem')).toContainText(`学习端同步检查 ${runStamp}`)
-    } catch (error) {
-      testError = error
-      throw error
-    } finally {
-      try {
-        const currentDetail = await loadAuthoringQuestionApi(request, adminToken, originalQuestion.questionUid)
-
-        if (String(currentDetail?.question?.stem || '') !== String(originalQuestion?.stem || '')) {
-          const restoredDetail = await publishAuthoringDraftApi(request, adminToken, originalPayload)
-          expect(restoredDetail?.question?.stem).toBe(String(originalQuestion?.stem || ''))
-        }
-      } catch (restoreError) {
-        if (!testError) {
-          throw restoreError
-        }
-        console.error('admin learning sync restore failed', restoreError)
-      }
-    }
-  })
 
   test('管理端请求返回 401 时会清空会话并退回登录页', async ({ page }) => {
     await loginAdminUi(page)

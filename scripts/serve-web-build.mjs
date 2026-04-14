@@ -12,7 +12,7 @@ const listenPort = Number(process.env.PUBLIC_WEB_PORT || 5173)
 const backendHost = process.env.PUBLIC_BACKEND_HOST || '127.0.0.1'
 const backendPort = Number(process.env.PUBLIC_BACKEND_PORT || 8000)
 
-const backendPrefixes = ['/api/', '/question-assets/', '/guide-assets/', '/uploads/']
+const backendPrefixes = ['/api/', '/question-assets/', '/uploads/']
 const mimeTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
@@ -134,4 +134,3 @@ server.listen(listenPort, listenHost, () => {
   console.log(`[serve-web-build] dist=${distDir}`)
   console.log(`[serve-web-build] backend=http://${backendHost}:${backendPort}`)
 })
-

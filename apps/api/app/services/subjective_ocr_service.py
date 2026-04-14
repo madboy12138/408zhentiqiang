@@ -24,9 +24,10 @@ def extract_json_object(text: str) -> dict[str, Any]:
         return json.loads(match.group(0))
 
 
-def ocr_system_prompt() -> str:
+def ocr_system_prompt(exam_context: dict[str, str]) -> str:
     return (
-        "你是一名严谨的 408 考研手写答案转写助手。"
+        "你是一名严谨的考研手写答案转写助手。"
+        f"当前考试语境：{exam_context['examContextLabel']}（examCode={exam_context['examCode']}）。"
         "你的任务只是把图片中的手写作答忠实转写成文本，不做判分，不做总结，不做补答。"
         "只能根据图片中可见内容转写，禁止根据题意、常识或参考答案自行补全。"
         "如果局部字迹不清晰，请使用统一占位符[无法辨认]。"
@@ -35,14 +36,15 @@ def ocr_system_prompt() -> str:
     )
 
 
-def ocr_user_prompt(title: str, stem: str) -> str:
+def ocr_user_prompt(title: str, stem: str, exam_context: dict[str, str]) -> str:
     schema = {
         "transcribed_text": "(1) ...\n(2) ...",
         "ocr_warnings": ["第2行末尾字迹模糊"],
         "confidence_note": "整体可读，个别符号不清晰",
     }
     return (
-        "请转写这张 408 主观题手写作答图片。\n"
+        "请转写这张考研主观题手写作答图片。\n"
+        f"考试语境：{json.dumps(exam_context, ensure_ascii=False)}\n"
         f"题目标题（仅供辨认上下文，不可据此补写答案）：{json.dumps(title, ensure_ascii=False)}\n"
         f"题干上下文（仅供辨认上下文，不可据此补写答案）：{json.dumps(stem, ensure_ascii=False)}\n"
         "转写要求："
@@ -55,7 +57,14 @@ def ocr_user_prompt(title: str, stem: str) -> str:
     )
 
 
-def call_subjective_ocr_model(*, image_bytes: bytes, mime_type: str, title: str, stem: str) -> dict[str, Any]:
+def call_subjective_ocr_model(
+    *,
+    image_bytes: bytes,
+    mime_type: str,
+    title: str,
+    stem: str,
+    exam_context: dict[str, str],
+) -> dict[str, Any]:
     if not settings.subjective_ocr_api_key:
         raise UpstreamServiceError("后端未配置手写作答 OCR 服务，请先设置 SUBJECTIVE_OCR_API_KEY。")
 
@@ -65,11 +74,11 @@ def call_subjective_ocr_model(*, image_bytes: bytes, mime_type: str, title: str,
         "temperature": 0.0,
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": ocr_system_prompt()},
+            {"role": "system", "content": ocr_system_prompt(exam_context)},
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": ocr_user_prompt(title, stem)},
+                    {"type": "text", "text": ocr_user_prompt(title, stem, exam_context)},
                     {"type": "image_url", "image_url": {"url": data_url}},
                 ],
             },

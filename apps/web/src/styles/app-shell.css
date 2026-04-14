@@ -3,10 +3,31 @@
   min-height: 100dvh;
 }
 
+.app-header {
+  position: relative;
+  z-index: 30;
+  width: 100%;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.93) 100%);
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.035);
+  backdrop-filter: blur(18px);
+}
+
+.topbar-shell,
 .page-shell {
   width: min(1440px, 100%);
   margin: 0 auto;
-  padding: 1.25rem clamp(1rem, 2.2vw, 1.5rem) 1.5rem;
+  padding-inline: clamp(1rem, 2.2vw, 1.5rem);
+}
+
+.topbar-shell {
+  padding-block: 0.72rem;
+}
+
+.page-shell {
+  padding-top: 1rem;
+  padding-bottom: 1.5rem;
 }
 
 .page.detail-open .topbar,
@@ -14,11 +35,6 @@
 .page.detail-open .footer {
   filter: blur(2px);
   transition: filter 0.24s ease;
-}
-
-.topbar {
-  position: relative;
-  z-index: 30;
 }
 
 .main {
@@ -86,4 +102,14 @@
   color: #6b7280;
   font-size: 0.84rem;
   text-align: center;
+}
+
+@media (max-width: 900px) {
+  .topbar-shell {
+    padding-block: 0.6rem;
+  }
+
+  .page-shell {
+    padding-top: 0.85rem;
+  }
 }

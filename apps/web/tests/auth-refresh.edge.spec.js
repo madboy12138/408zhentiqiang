@@ -3,7 +3,7 @@ import { buildExamPath, createCredentials, deleteAccountByApi, getAccessToken, r
 
 async function openLoginDialog(page) {
   await page.goto(buildExamPath('/practice'))
-  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: '登录', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
 }
 

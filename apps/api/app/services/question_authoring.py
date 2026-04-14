@@ -10,10 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.exam_config import require_exam_definition
 from app.core.exam_fields import answer_type_uses_option_selection, normalize_answer_type
 from app.core.question_identity import generate_question_uid
+from app.db.session import SessionLocal
 from app.models import Question
+from app.services.scoring_metadata_service import (
+    derive_question_type_semantics_from_config,
+    resolve_question_type_semantics,
+)
 
 STRICTNESS_SET = {"strict", "normal", "loose"}
 RUBRIC_STATUS_SET = {"draft", "published"}
@@ -269,6 +273,10 @@ def parse_partial_policy(raw_value) -> str:
     return value if value in PARTIAL_POLICY_SET else "allow_partial"
 
 
+def parse_rubric_extension(raw_value) -> dict:
+    return dict(raw_value) if isinstance(raw_value, dict) else {}
+
+
 def normalize_dependency_fields(raw_value) -> dict:
     source = raw_value if isinstance(raw_value, dict) else {}
     return {
@@ -278,7 +286,13 @@ def normalize_dependency_fields(raw_value) -> dict:
     }
 
 
-def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
+def parse_grading_rubric(
+    raw_value,
+    *,
+    default_status: str = "draft",
+    template_key: str = "",
+    template_version: str = "",
+) -> dict:
     if raw_value in (None, "", {}, []):
         return {}
     if not isinstance(raw_value, dict):
@@ -345,12 +359,15 @@ def parse_grading_rubric(raw_value, *, default_status: str = "draft") -> dict:
     normalized_status = str(raw_value.get("status") or default_status).strip().lower()
 
     return {
+        "templateKey": str(raw_value.get("templateKey") or template_key or "").strip(),
+        "templateVersion": str(raw_value.get("templateVersion") or template_version or "v1").strip() or "v1",
         "version": str(raw_value.get("version") or "v1").strip() or "v1",
         "status": normalized_status if normalized_status in RUBRIC_STATUS_SET else default_status,
         "updatedBy": str(raw_value.get("updatedBy") or "").strip(),
         "updatedAt": str(raw_value.get("updatedAt") or "").strip(),
         "totalScore": total_score,
         "subQuestions": sub_questions,
+        "extension": parse_rubric_extension(raw_value.get("extension")),
     }
 
 
@@ -370,20 +387,33 @@ def _resolve_score(data: dict, *, answer_type: str, sub_questions: list[dict], g
     raise ValueError(f"{source_label} score 必须是正整数")
 
 
-def _validate_exam_semantics(*, exam_code: str, section: str, answer_type: str, question_type: str, source_label: str) -> None:
-    definition = require_exam_definition(exam_code)
-    if not any(item.code == section for item in definition.sections):
-        raise ValueError(f"{source_label} section 不属于考试 {exam_code}")
-    question_type_definition = next(
-        (item for item in definition.question_types if item.code == question_type),
-        None,
-    )
-    if question_type_definition is None:
-        raise ValueError(f"{source_label} questionType 不属于考试 {exam_code}")
-    if answer_type not in question_type_definition.allowed_answer_types:
-        raise ValueError(f"{source_label} answerType 与 questionType 不匹配")
-    if section not in question_type_definition.allowed_sections:
-        raise ValueError(f"{source_label} section 与 questionType 不匹配")
+def _resolve_question_semantics(
+    *,
+    exam_code: str,
+    section: str,
+    answer_type: str,
+    question_type: str,
+    source_label: str,
+) -> dict:
+    try:
+        with SessionLocal() as db:
+            return resolve_question_type_semantics(
+                db,
+                exam_code=exam_code,
+                section_code=section,
+                answer_type=answer_type,
+                question_type_code=question_type,
+            )
+    except Exception as exc:
+        try:
+            return derive_question_type_semantics_from_config(
+                exam_code=exam_code,
+                section_code=section,
+                answer_type=answer_type,
+                question_type_code=question_type,
+            )
+        except ValueError as fallback_exc:
+            raise ValueError(f"{source_label} {fallback_exc}") from fallback_exc
 
 
 def build_question_row_from_source(
@@ -431,7 +461,7 @@ def build_question_row_from_source(
     grading_rubric: dict = {}
     grading_rubric_draft: dict = {}
 
-    _validate_exam_semantics(
+    question_semantics = _resolve_question_semantics(
         exam_code=exam_code,
         section=section,
         answer_type=answer_type,
@@ -455,10 +485,17 @@ def build_question_row_from_source(
     else:
         answer = str(data.get("answer") or "").strip()
         sub_questions = parse_sub_questions(data.get("subQuestions"))
-        grading_rubric = parse_grading_rubric(data.get("gradingRubric") or {}, default_status="published")
+        grading_rubric = parse_grading_rubric(
+            data.get("gradingRubric") or {},
+            default_status="published",
+            template_key=str(question_semantics.get("rubricTemplateKey") or "").strip(),
+            template_version=str(question_semantics.get("rubricVersion") or "").strip(),
+        )
         grading_rubric_draft = parse_grading_rubric(
             data.get("gradingRubricDraft") or {},
             default_status="draft",
+            template_key=str(question_semantics.get("rubricTemplateKey") or "").strip(),
+            template_version=str(question_semantics.get("rubricVersion") or "").strip(),
         )
 
     score = _resolve_score(
@@ -475,6 +512,10 @@ def build_question_row_from_source(
         "question_id": question_id,
         "answer_type": answer_type,
         "question_type": question_type,
+        "scorer_key": str(question_semantics.get("scorerKey") or "").strip(),
+        "rubric_template_key": str(question_semantics.get("rubricTemplateKey") or "").strip(),
+        "rubric_template_version": str(question_semantics.get("rubricVersion") or "").strip(),
+        "result_view_key": str(question_semantics.get("resultViewKey") or "").strip(),
         "section": section,
         "score": score,
         "title": title,
@@ -539,6 +580,10 @@ def build_question_markdown(row: dict) -> str:
         "questionId": row["question_id"],
         "answerType": row["answer_type"],
         "questionType": row["question_type"],
+        "scorerKey": row.get("scorer_key") or "",
+        "rubricTemplateKey": row.get("rubric_template_key") or "",
+        "rubricVersion": row.get("rubric_template_version") or "",
+        "resultViewKey": row.get("result_view_key") or "",
         "section": row["section"],
         "score": row["score"],
         "title": row["title"],
@@ -640,6 +685,10 @@ def build_question_row_from_model(question: Question) -> dict:
         "question_id": question.question_id,
         "answer_type": question.answer_type,
         "question_type": question.question_type,
+        "scorer_key": question.scorer_key,
+        "rubric_template_key": question.rubric_template_key,
+        "rubric_template_version": question.rubric_template_version,
+        "result_view_key": question.result_view_key,
         "section": question.section,
         "score": question.score,
         "title": question.title,
@@ -676,6 +725,10 @@ def upsert_question_row(db: Session, row: dict) -> tuple[str, Question]:
         existing.exam_code = row["exam_code"]
         existing.answer_type = row["answer_type"]
         existing.question_type = row["question_type"]
+        existing.scorer_key = row["scorer_key"]
+        existing.rubric_template_key = row["rubric_template_key"]
+        existing.rubric_template_version = row["rubric_template_version"]
+        existing.result_view_key = row["result_view_key"]
         existing.section = row["section"]
         existing.score = row["score"]
         existing.title = row["title"]
@@ -739,6 +792,10 @@ def update_question_row(
 
     existing.answer_type = row["answer_type"]
     existing.question_type = row["question_type"]
+    existing.scorer_key = row["scorer_key"]
+    existing.rubric_template_key = row["rubric_template_key"]
+    existing.rubric_template_version = row["rubric_template_version"]
+    existing.result_view_key = row["result_view_key"]
     existing.section = row["section"]
     existing.score = row["score"]
     existing.title = row["title"]
@@ -766,6 +823,11 @@ def serialize_question_row(row: dict) -> dict:
         "questionId": row["question_id"],
         "answerType": row["answer_type"],
         "questionType": row["question_type"],
+        "questionTypeCode": row["question_type"],
+        "scorerKey": row.get("scorer_key") or "",
+        "rubricTemplateKey": row.get("rubric_template_key") or "",
+        "rubricVersion": row.get("rubric_template_version") or "",
+        "resultViewKey": row.get("result_view_key") or "",
         "section": row["section"],
         "score": row["score"],
         "title": row["title"],

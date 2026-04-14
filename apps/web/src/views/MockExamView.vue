@@ -38,12 +38,6 @@ const {
 
 <template>
   <section class="mock-exam-view">
-    <header class="module-head">
-      <span class="module-eyebrow">真题模考</span>
-      <h2>真题模考</h2>
-      <p>按年份进入年度真题模考，持续追踪作答状态、成绩变化与考后复盘进度。</p>
-    </header>
-
     <section v-if="!isLoggedIn" class="login-hero">
       <div class="login-hero-copy">
         <span class="eyebrow">真题模考</span>
@@ -286,7 +280,7 @@ const {
   --shadow-md: 0 28px 60px rgba(15, 23, 42, 0.085);
   display: grid;
   gap: 1.4rem;
-  padding: 0.5rem 0 1rem;
+  padding: 0.1rem 0 1rem;
   color: var(--text-body);
   background:
     radial-gradient(circle at top left, rgba(96, 165, 250, 0.12), transparent 24%),
@@ -294,45 +288,9 @@ const {
     linear-gradient(180deg, #f8fafc 0%, #f1f5f9 38%, #f8fafc 100%);
 }
 
-.module-head {
-  border: 1px solid rgba(255, 255, 255, 0.86);
-  border-radius: 24px;
-  padding: 1.05rem 1.12rem;
-  background:
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.14), transparent 30%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(18px);
-}
-
-.module-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  padding: 0.28rem 0.68rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, rgba(219, 234, 254, 0.94), rgba(224, 231, 255, 0.88));
-  color: #1d4ed8;
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-
-.module-head h2 {
-  margin: 0.46rem 0 0;
-  color: var(--text-strong);
-  font-size: 1.34rem;
-}
-
-.module-head p {
-  margin: 0.5rem 0 0;
-  color: var(--text-body);
-  line-height: 1.62;
-}
-
 .campaign-shell {
   display: grid;
-  grid-template-columns: minmax(260px, 288px) minmax(0, 1fr);
+  grid-template-columns: minmax(208px, 224px) minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
 }
@@ -359,7 +317,7 @@ const {
 .dashboard-panel,
 .task-panel,
 .login-hero {
-  padding: 1.2rem;
+  padding: 1.1rem;
 }
 
 .global-overview-panel {
@@ -574,7 +532,7 @@ const {
 
 .section-copy h3,
 .sidebar-header h3 {
-  font-size: 1.28rem;
+  font-size: 1.2rem;
 }
 
 .section-copy p,
@@ -633,7 +591,7 @@ const {
 .hero-copy h2 {
   margin: 0;
   color: var(--text-strong);
-  font-size: clamp(2.25rem, 4vw, 3.7rem);
+  font-size: clamp(1.92rem, 3vw, 2.88rem);
   line-height: 1.08;
   letter-spacing: -0.055em;
   max-width: 100%;
@@ -907,7 +865,7 @@ const {
 
 .year-nav {
   display: grid;
-  gap: 0.82rem;
+  gap: 0.7rem;
 }
 
 .year-nav-shell {
@@ -942,8 +900,8 @@ const {
   max-height: calc(100vh - 210px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0.25rem 0.35rem 0.35rem 0;
-  margin-right: -0.35rem;
+  padding: 0.2rem 0.2rem 0.3rem 0;
+  margin-right: -0.2rem;
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
 }
@@ -973,14 +931,14 @@ const {
 .year-nav-item {
   position: relative;
   overflow: hidden;
-  padding: 0.9rem 0.95rem;
+  padding: 0.78rem 0.78rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
+  gap: 0.68rem;
   text-align: left;
   border: 1px solid rgba(255, 255, 255, 0.74);
-  border-radius: 22px;
+  border-radius: 18px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(248, 250, 252, 0.82) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.78),
@@ -992,10 +950,10 @@ const {
 .year-nav-item::before {
   content: '';
   position: absolute;
-  top: 14px;
-  bottom: 14px;
-  left: 10px;
-  width: 5px;
+  top: 12px;
+  bottom: 12px;
+  left: 8px;
+  width: 4px;
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(59, 130, 246, 0.95) 0%, rgba(79, 70, 229, 0.95) 100%);
   opacity: 0;
@@ -1023,13 +981,29 @@ const {
     0 22px 40px rgba(37, 99, 235, 0.14);
 }
 
+.year-nav-item.status-review:not(.active) {
+  border-color: rgba(254, 215, 170, 0.78);
+  background:
+    linear-gradient(180deg, rgba(255, 251, 235, 0.92) 0%, rgba(255, 247, 237, 0.9) 100%);
+}
+
+.year-nav-item.status-processing:not(.active) {
+  border-color: rgba(191, 219, 254, 0.82);
+  background:
+    linear-gradient(180deg, rgba(239, 246, 255, 0.92) 0%, rgba(238, 242, 255, 0.92) 100%);
+}
+
 .year-nav-item.active::before {
   opacity: 1;
   transform: scaleY(1);
 }
 
 .year-nav-item.idle {
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(241, 245, 249, 0.84) 100%);
+  border-color: rgba(226, 232, 240, 0.72);
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.72) 0%, rgba(241, 245, 249, 0.68) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 8px 18px rgba(15, 23, 42, 0.025);
 }
 
 .year-nav-heading,
@@ -1042,7 +1016,7 @@ const {
 .year-nav-copy {
   display: grid;
   gap: 0.34rem;
-  padding-left: 0.55rem;
+  padding-left: 0.42rem;
 }
 
 .year-nav-heading {
@@ -1050,14 +1024,14 @@ const {
 }
 
 .year-nav-heading strong {
-  font-size: 1.18rem;
+  font-size: 1.04rem;
   line-height: 1;
 }
 
 .year-nav-ring {
-  width: 62px;
-  height: 62px;
-  padding: 4px;
+  width: 52px;
+  height: 52px;
+  padding: 3px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -1072,9 +1046,19 @@ const {
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%);
   color: var(--text-strong);
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+}
+
+.year-nav-item.idle .year-nav-heading strong,
+.year-nav-item.idle .year-nav-copy,
+.year-nav-item.idle .year-nav-ring span {
+  color: #94a3b8;
+}
+
+.year-nav-item.idle .year-nav-ring {
+  opacity: 0.72;
 }
 
 .task-item {

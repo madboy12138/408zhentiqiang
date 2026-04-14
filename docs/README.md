@@ -30,7 +30,6 @@
 ## 内容生产
 
 - [题目录入流程](content/题目录入流程.md)
-- [知识点讲解录入流程](content/知识点讲解录入流程.md)
 
 ## 目录约定
 
@@ -48,4 +47,3 @@
 当前静态资源目录约定见：
 
 - [题图资源目录约定](../assets/question-assets/README.md)
-- [讲解配图目录约定](../assets/guide-assets/README.md)

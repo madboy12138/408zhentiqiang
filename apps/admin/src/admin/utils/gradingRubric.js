@@ -84,12 +84,15 @@ export function createEmptyRubricSubQuestion(index = 1, questionType = 'reasonin
 
 export function createEmptyGradingRubric(status = 'published') {
   return {
+    templateKey: '',
+    templateVersion: '',
     version: 'v2',
     status: normalizeStatus(status, 'published'),
     updatedBy: '',
     updatedAt: '',
     totalScore: 0,
-    subQuestions: []
+    subQuestions: [],
+    extension: {}
   }
 }
 
@@ -151,12 +154,15 @@ export function normalizeGradingRubric(rawValue, fallbackStatus = 'published') {
   const totalScore = normalizeScore(rawValue.totalScore, 0) || Number(sumScore.toFixed(2))
 
   return {
+    templateKey: String(rawValue.templateKey || ''),
+    templateVersion: String(rawValue.templateVersion || ''),
     version: String(rawValue.version || 'v2'),
     status: normalizeStatus(rawValue.status, fallbackStatus),
     updatedBy: String(rawValue.updatedBy || ''),
     updatedAt: String(rawValue.updatedAt || ''),
     totalScore,
-    subQuestions
+    subQuestions,
+    extension: rawValue?.extension && typeof rawValue.extension === 'object' ? { ...rawValue.extension } : {}
   }
 }
 

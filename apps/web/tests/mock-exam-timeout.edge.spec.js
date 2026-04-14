@@ -35,7 +35,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
 
     try {
       await page.goto(buildExamPath('/practice'))
-      await page.getByRole('button', { name: '登录' }).click()
+      await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
       accessToken = await getAccessToken(page)
@@ -96,7 +96,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
 
     try {
       await page.goto(buildExamPath('/practice'))
-      await page.getByRole('button', { name: '登录' }).click()
+      await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
       accessToken = await getAccessToken(page)

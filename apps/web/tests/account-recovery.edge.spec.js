@@ -8,7 +8,7 @@ const VALID_PNG_BUFFER = Buffer.from(
 
 async function openLoginDialog(page) {
   await page.goto('/')
-  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: '登录', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
 }
 
@@ -32,9 +32,9 @@ test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
       expect(cleanupToken).not.toBe('')
 
       await page.locator('.logout-btn').click()
-      await expect(page.getByRole('button', { name: '登录' })).toBeVisible()
+      await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible()
 
-      await page.getByRole('button', { name: '登录' }).click()
+      await page.getByRole('button', { name: '登录', exact: true }).click()
       const loginDialog = page.getByRole('dialog', { name: '登录' })
       await expect(loginDialog).toBeVisible()
       await loginDialog.getByRole('link', { name: '忘记密码？' }).click()
@@ -62,14 +62,14 @@ test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
         account: credentials.account,
         password: credentials.password
       })
-      await loginDialog.getByRole('button', { name: '登录' }).click()
+      await loginDialog.getByRole('button', { name: '登录', exact: true }).click()
       await expect(loginDialog.getByText('账号或密码错误')).toBeVisible()
 
       await fillLoginForm(loginDialog, {
         account: credentials.account,
         password: updatedPassword
       })
-      await loginDialog.getByRole('button', { name: '登录' }).click()
+      await loginDialog.getByRole('button', { name: '登录', exact: true }).click()
 
       await expect(loginDialog).toBeHidden()
       await expect(page.locator('.user-pill .user-name')).toHaveText(credentials.nickname)

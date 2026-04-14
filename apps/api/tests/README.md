@@ -28,7 +28,6 @@
 - `test_exam_stats.py`
 - `test_exam_streams.py`
 - `test_exams.py`
-- `test_guides_api.py`
 - `test_learning_stats_api.py`
 - `test_questions_api.py`
 - `test_seed_dev_admin.py`

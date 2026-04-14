@@ -5,7 +5,7 @@
 - 学习侧 API
 - 管理侧 API
 - 鉴权与上传
-- 题图、讲解图、头像等静态资源服务
+- 题图、作答附件、头像等静态资源服务
 
 补充文档：
 
@@ -53,12 +53,8 @@ python scripts/import_questions.py --replace
   - 默认 PostgreSQL：`postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang`
 - `QUESTION_CONTENT_ROOT`
   - 题目 Markdown 根目录，默认指向仓库根 `content/questions`
-- `GUIDE_CONTENT_ROOT`
-  - 讲解 Markdown 根目录，默认指向仓库根 `content/guides`
 - `QUESTION_ASSET_ROOT`
   - 题图资源根目录，默认指向仓库根 `assets/question-assets`
-- `GUIDE_ASSET_ROOT`
-  - 讲解配图根目录，默认指向仓库根 `assets/guide-assets`
 - `UPLOAD_ROOT`
   - 上传资源根目录，默认 `uploads`
 - `ADMIN_SEED_*`
@@ -110,7 +106,6 @@ python app/main.py
 - OpenAPI 文档：`http://127.0.0.1:8000/docs`
 - 上传资源静态前缀：`http://127.0.0.1:8000/uploads/...`
 - 题图静态前缀：`http://127.0.0.1:8000/question-assets/...`
-- 讲解配图静态前缀：`http://127.0.0.1:8000/guide-assets/...`
 
 ## 5. 运行测试与结构检查
 
@@ -156,9 +151,7 @@ pytest apps/api/tests/test_postgresql_smoke.py -q
 运行时统一使用以下仓库根目录：
 
 - 题目源：`/content/questions`
-- 讲解源：`/content/guides`
 - 题图资源：`/assets/question-assets`
-- 讲解图片资源：`/assets/guide-assets`
 
 导题脚本默认读取 `QUESTION_CONTENT_ROOT`，采集脚本默认读取 `QUESTION_CONTENT_ROOT` 与 `QUESTION_ASSET_ROOT`，管理端上传接口默认写入对应 asset root。
 
@@ -194,7 +187,6 @@ python scripts/scrape_csgraduates_408.py --year 2009 --overwrite
 
 - `/api/v1/*`
 - `/question-assets/*`
-- `/guide-assets/*`
 - `/uploads/*`
 
 同源部署时：

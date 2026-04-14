@@ -144,6 +144,25 @@ def get_exam_definition(exam_code: str) -> ExamDefinition | None:
     return get_exam_definition_map().get(_normalize_token(exam_code))
 
 
+def get_exam_section_definition(exam_code: str, section_code: str) -> ExamSectionDefinition | None:
+    normalized_section_code = _normalize_token(section_code)
+    definition = get_exam_definition(exam_code)
+    if definition is None:
+        return None
+    return next((section for section in definition.sections if section.code == normalized_section_code), None)
+
+
+def get_exam_question_type_definition(exam_code: str, question_type_code: str) -> ExamQuestionTypeDefinition | None:
+    normalized_question_type_code = _normalize_token(question_type_code)
+    definition = get_exam_definition(exam_code)
+    if definition is None:
+        return None
+    return next(
+        (question_type for question_type in definition.question_types if question_type.code == normalized_question_type_code),
+        None,
+    )
+
+
 def require_exam_definition(exam_code: str) -> ExamDefinition:
     definition = get_exam_definition(exam_code)
     if definition is None:

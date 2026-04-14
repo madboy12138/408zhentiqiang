@@ -72,7 +72,7 @@ async function openExamReview(page, request, options = {}) {
   expect(wrongOption).toBeTruthy()
 
   await page.goto(buildExamPath('/practice'))
-  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: '登录', exact: true }).click()
   await registerAccount(page, credentials)
 
   await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
@@ -155,7 +155,7 @@ test.describe.serial('Edge 考后复盘', () => {
     const { year, question } = await getSubjectiveFixture(request)
 
     await page.goto(buildExamPath('/practice'))
-    await page.getByRole('button', { name: '登录' }).click()
+    await page.getByRole('button', { name: '登录', exact: true }).click()
     await registerAccount(page, credentials)
 
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()

@@ -15,7 +15,7 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.models import ExamSession, Question
 from app.services import subjective_grading_service
-from apps.api.tests.support import ExamAwareClient, build_question
+from tests.support import ExamAwareClient, build_question
 
 
 class ExamReviewApiTestCase(unittest.TestCase):

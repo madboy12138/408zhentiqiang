@@ -19,7 +19,7 @@ from app.models import ExamSession
 from app.models import Question
 from app.services import subjective_grading_service
 from app.services.exam_streams import publish_exam_session_event, stream_exam_events
-from apps.api.tests.support import ExamAwareClient, build_question
+from tests.support import ExamAwareClient, build_question
 
 
 class ExamStreamsApiTestCase(unittest.TestCase):

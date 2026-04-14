@@ -14,7 +14,7 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.models import Question, User, UserAnswerSubmission, UserQuestionTag, WrongBookItem
-from apps.api.tests.support import ExamAwareClient, build_question
+from tests.support import ExamAwareClient, build_question
 
 
 class LearningStatsApiTestCase(unittest.TestCase):

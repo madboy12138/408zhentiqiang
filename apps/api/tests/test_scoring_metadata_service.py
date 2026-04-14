@@ -1,0 +1,90 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
+
+from app.db.base import Base
+from app.services.question_authoring import build_question_row_from_source
+from app.services.scoring_metadata_service import (
+    list_exam_question_type_metadata,
+    resolve_question_type_semantics,
+)
+
+
+class ScoringMetadataServiceTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_db = tempfile.NamedTemporaryFile(prefix="scoring-metadata-tests-", suffix=".db", delete=False)
+        self.temp_db.close()
+        self.engine = create_engine(f"sqlite:///{Path(self.temp_db.name).as_posix()}", connect_args={"check_same_thread": False})
+
+        @event.listens_for(self.engine, "connect")
+        def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+
+        self.SessionLocal = sessionmaker(bind=self.engine, autocommit=False, autoflush=False)
+        Base.metadata.create_all(bind=self.engine)
+
+    def tearDown(self) -> None:
+        self.engine.dispose()
+        if os.path.exists(self.temp_db.name):
+            os.unlink(self.temp_db.name)
+
+    def test_resolve_question_type_semantics_for_396_essay(self) -> None:
+        with self.SessionLocal() as db:
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code="396",
+                section_code="writing",
+                answer_type="structured_text",
+                question_type_code="essay",
+            )
+            metadata_items = list_exam_question_type_metadata(db, exam_code="396", section_code="writing")
+
+        self.assertEqual(semantics["scorerKey"], "essay")
+        self.assertEqual(semantics["rubricTemplateKey"], "essay_rubric")
+        self.assertEqual(semantics["rubricVersion"], "v1")
+        self.assertEqual(semantics["resultViewKey"], "essay")
+        self.assertEqual(len(metadata_items), 1)
+        self.assertEqual(metadata_items[0]["code"], "essay")
+
+    def test_build_question_row_from_source_adds_scoring_metadata_fields(self) -> None:
+        row = build_question_row_from_source(
+            {
+                "examCode": "396",
+                "year": 2025,
+                "questionId": 31,
+                "answerType": "structured_text",
+                "questionType": "essay",
+                "section": "writing",
+                "score": 20,
+                "title": "396 写作题",
+                "pointIds": ["WR-1-1"],
+                "answer": "参考范文",
+                "subQuestions": [{"id": 1, "stem": "完成写作"}],
+                "gradingRubric": {
+                    "version": "v1",
+                    "status": "published",
+                    "totalScore": 20,
+                    "subQuestions": [],
+                },
+            },
+            stem="请围绕效率与公平写一篇短文。",
+            analysis="关注立意、结构和论证。",
+            source_label="396 写作题",
+        )
+
+        self.assertEqual(row["scorer_key"], "essay")
+        self.assertEqual(row["rubric_template_key"], "essay_rubric")
+        self.assertEqual(row["rubric_template_version"], "v1")
+        self.assertEqual(row["result_view_key"], "essay")
+        self.assertEqual(row["grading_rubric"]["templateKey"], "essay_rubric")
+        self.assertEqual(row["grading_rubric"]["templateVersion"], "v1")
+
+
+if __name__ == "__main__":
+    unittest.main()

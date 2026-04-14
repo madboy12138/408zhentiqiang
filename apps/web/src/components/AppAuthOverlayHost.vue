@@ -1,15 +1,18 @@
 <script setup>
 import { watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AvatarDialog from './AvatarDialog.vue'
 import ForgotPasswordDialog from './ForgotPasswordDialog.vue'
 import LoginDialog from './LoginDialog.vue'
 import { useAuth } from '../composables/useAuth'
 import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
+import { buildExamSelectionLocation } from '../router/examRouteContext'
 import { normalizeExamCode } from '../router/examRouteContext'
+import { resolveExamSwitchSelectionTarget } from '../router/examSwitchRouteContext'
 import { useExamStatsStore } from '../stores/useExamStatsStore'
 
 const route = useRoute()
+const router = useRouter()
 const {
   loginDialogOpen,
   authDialogMode,
@@ -70,6 +73,11 @@ async function handleDeleteAccount(password) {
   await deleteAccount(password)
 }
 
+async function handleExamChangeEntry() {
+  closeAvatarDialog()
+  await router.replace(buildExamSelectionLocation(resolveExamSwitchSelectionTarget(route)))
+}
+
 watch(
   () => avatarDialogOpen.value,
   async (isOpen) => {
@@ -122,6 +130,7 @@ watch(
     :user-name="userName"
     :user-account="userAccount"
     :current-avatar-value="userAvatarValue"
+    :current-exam-title="currentExamTitle"
     :exam-stats="examStatsStore.statsPayload"
     :exam-stats-loading="examStatsStore.loading"
     :loading="avatarSaving"
@@ -133,6 +142,7 @@ watch(
     @close="closeAvatarDialog"
     @submit="handleAvatarSubmit"
     @upload-avatar="handleAvatarUpload"
+    @change-exam="handleExamChangeEntry"
     @delete-account="handleDeleteAccount"
   />
 </template>

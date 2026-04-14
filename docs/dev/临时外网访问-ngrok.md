@@ -76,7 +76,6 @@ npm run dev:web:public:dist
 - 页面资源直接从 `apps/web/dist` 返回
 - `/api/v1/*`
 - `/question-assets/*`
-- `/guide-assets/*`
 - `/uploads/*`
 
 都会自动代理到本机后端，因此不需要再单独给后端开一个公网地址，也不需要再把前端构建到某个固定公网域名。
@@ -100,7 +99,7 @@ https://web-demo.ngrok-free.app
 用户访问：
 
 ```text
-https://web-demo.ngrok-free.app/practice
+https://web-demo.ngrok-free.app/mock-exam
 ```
 
 如果你要从模考入口开始，也可以发：

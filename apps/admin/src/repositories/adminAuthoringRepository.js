@@ -22,6 +22,17 @@ export function searchExistingQuestions(
   })
 }
 
+export function getAuthoringMetadata({ examCode = '', section = '' } = {}, accessToken = '') {
+  const query = {}
+  if (examCode) query.examCode = String(examCode)
+  if (section) query.section = String(section)
+  return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/metadata`, {
+    query,
+    accessToken,
+    defaultErrorMessage: '题型元数据读取失败，请稍后重试'
+  })
+}
+
 export function getExistingQuestionDraft(questionUid, accessToken = '') {
   return requestAdminJson(`${ADMIN_AUTHORING_BASE_PATH}/${encodeURIComponent(questionUid)}`, {
     accessToken,

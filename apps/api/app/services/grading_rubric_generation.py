@@ -7,7 +7,12 @@ from typing import Any
 import httpx
 
 from app.core.config import settings
+from app.db.session import SessionLocal
 from app.services.question_authoring import parse_grading_rubric, parse_sub_questions
+from app.services.scoring_metadata_service import (
+    derive_question_type_semantics_from_config,
+    resolve_question_type_semantics,
+)
 
 
 def extract_json_object(text: str) -> dict[str, Any]:
@@ -30,9 +35,42 @@ def build_reference_context(answer: str, analysis: str) -> dict[str, Any]:
     }
 
 
-def generation_system_prompt() -> str:
+def build_exam_rubric_context(*, exam_code: str, section: str, question_type: str) -> dict[str, str]:
+    try:
+        with SessionLocal() as db:
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code=exam_code,
+                section_code=section,
+                answer_type="structured_text",
+                question_type_code=question_type,
+            )
+    except Exception:
+        semantics = derive_question_type_semantics_from_config(
+            exam_code=exam_code,
+            section_code=section,
+            answer_type="structured_text",
+            question_type_code=question_type,
+        )
+    return {
+        "examCode": semantics["examCode"],
+        "examName": semantics["examName"],
+        "sectionCode": semantics["sectionCode"],
+        "sectionLabel": semantics["sectionLabel"],
+        "questionTypeCode": semantics["questionTypeCode"],
+        "questionTypeLabel": semantics["questionTypeLabel"],
+        "examContextLabel": f"{semantics['examName']} / {semantics['sectionLabel']} / {semantics['questionTypeLabel']}",
+        "scorerKey": semantics["scorerKey"],
+        "rubricTemplateKey": semantics["rubricTemplateKey"],
+        "rubricVersion": semantics["rubricVersion"],
+        "resultViewKey": semantics["resultViewKey"],
+    }
+
+
+def generation_system_prompt(exam_context: dict[str, str]) -> str:
     return (
-        "你是一名严谨的 408 考研主观题阅卷规则设计专家。"
+        "你是一名严谨的考研主观题阅卷规则设计专家。"
+        f"当前考试语境：{exam_context['examContextLabel']}（examCode={exam_context['examCode']}）。"
         "你的任务不是直接判分，而是根据完整题干与参考信息，自动识别整道大题中的全部展示小问，"
         "并起草一份供管理员审核的评分依据草稿。"
         "你必须先从题干中识别出完整的小问列表，再生成评分规则。"
@@ -49,7 +87,7 @@ def generation_system_prompt() -> str:
     )
 
 
-def generation_user_prompt(title: str, stem: str, reference_context: dict[str, Any]) -> str:
+def generation_user_prompt(title: str, stem: str, reference_context: dict[str, Any], exam_context: dict[str, str]) -> str:
     schema = {
         "subQuestions": [
             {"id": 1, "stem": "小问内容"}
@@ -111,6 +149,7 @@ def generation_user_prompt(title: str, stem: str, reference_context: dict[str, A
     }
     return (
         "请根据以下题目信息生成评分依据草稿：\n"
+        f"考试语境：{json.dumps(exam_context, ensure_ascii=False)}\n"
         f"题目标题：{json.dumps(title, ensure_ascii=False)}\n"
         f"题干：{json.dumps(stem, ensure_ascii=False)}\n"
         f"参考信息：{json.dumps(reference_context, ensure_ascii=False)}\n"
@@ -233,6 +272,9 @@ def collect_generation_review_warnings(
 
 def generate_grading_rubric(
     *,
+    exam_code: str,
+    section: str,
+    question_type: str,
     title: str,
     stem: str,
     answer: str,
@@ -242,6 +284,7 @@ def generate_grading_rubric(
         raise RuntimeError("后端尚未配置 RUBRIC_GENERATION_API_KEY。")
 
     reference_context = build_reference_context(answer, analysis)
+    exam_context = build_exam_rubric_context(exam_code=exam_code, section=section, question_type=question_type)
     if not str(stem or "").strip():
         raise ValueError("题干不能为空。")
     if not (reference_context["referenceAnswer"] or reference_context["analysis"]):
@@ -252,8 +295,8 @@ def generate_grading_rubric(
         "temperature": 0.1,
         "response_format": {"type": "json_object"},
         "messages": [
-            {"role": "system", "content": generation_system_prompt()},
-            {"role": "user", "content": generation_user_prompt(title, stem, reference_context)},
+            {"role": "system", "content": generation_system_prompt(exam_context)},
+            {"role": "user", "content": generation_user_prompt(title, stem, reference_context, exam_context)},
         ],
     }
 
@@ -282,7 +325,12 @@ def generate_grading_rubric(
     raw_rubric = parsed.get("gradingRubricDraft") if isinstance(parsed.get("gradingRubricDraft"), dict) else parsed.get("gradingRubric")
     if not isinstance(raw_rubric, dict):
         raw_rubric = parsed if isinstance(parsed, dict) else {}
-    grading_rubric_draft = parse_grading_rubric(raw_rubric, default_status="draft")
+    grading_rubric_draft = parse_grading_rubric(
+        raw_rubric,
+        default_status="draft",
+        template_key=str(exam_context.get("rubricTemplateKey") or "").strip(),
+        template_version=str(exam_context.get("rubricVersion") or "").strip(),
+    )
     if grading_rubric_draft:
         grading_rubric_draft["status"] = "draft"
         grading_rubric_draft["updatedBy"] = grading_rubric_draft.get("updatedBy") or "ai"

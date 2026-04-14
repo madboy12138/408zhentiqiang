@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 async function openLoginDialog(page) {
   await page.goto('/')
-  await page.getByRole('button', { name: '登录' }).click()
+  await page.getByRole('button', { name: '登录', exact: true }).click()
   const loginDialog = page.getByRole('dialog', { name: '登录' })
   await expect(loginDialog).toBeVisible()
   return loginDialog
@@ -36,7 +36,7 @@ test.describe.serial('认证错误态 Edge 测试', () => {
     const loginDialog = await openLoginDialog(page)
     await loginDialog.getByPlaceholder('请输入账号').fill('auth_error_user')
     await loginDialog.getByPlaceholder('请输入密码').fill('wrong-password')
-    await loginDialog.getByRole('button', { name: '登录' }).click()
+    await loginDialog.getByRole('button', { name: '登录', exact: true }).click()
 
     await expect(loginDialog).toBeVisible()
     await expect(loginDialog.getByText('账号或密码错误')).toBeVisible()

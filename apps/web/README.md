@@ -24,7 +24,7 @@ npm run build:web
 npm run test:web
 ```
 
-其中 `npm run dev` 会按固定端口同时启动后端、学习端和管理端；学习端入口为 `http://127.0.0.1:5173/practice`。
+其中 `npm run dev` 会按固定端口同时启动后端、学习端和管理端；学习端入口为 `http://127.0.0.1:5173/mock-exam`。
 
 如果只在当前目录操作，也可以执行：
 
@@ -58,8 +58,6 @@ npm run build
 ## 内容与资源来源
 
 - 题目 Markdown 源：`/content/questions`
-- 讲解 Markdown 源：`/content/guides`
 - 题图静态资源：`/assets/question-assets`
-- 讲解配图静态资源：`/assets/guide-assets`
 
 学习端运行时统一通过后端接口读取数据，不直接从这些目录加载文件。

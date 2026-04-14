@@ -78,8 +78,8 @@ export function serializeRouteTarget(target) {
   return `${path}${encodeQuery(target?.query)}`
 }
 
-export function buildExamSelectionLocation(target = '/practice') {
-  const redirectTarget = serializeRouteTarget(target) || '/practice'
+export function buildExamSelectionLocation(target = '/mock-exam') {
+  const redirectTarget = serializeRouteTarget(target) || '/mock-exam'
   return {
     path: EXAM_SELECTION_PATH,
     query: {
@@ -90,13 +90,13 @@ export function buildExamSelectionLocation(target = '/practice') {
 
 export function resolveExamSelectionRedirectTarget(query = {}) {
   const redirectTarget = normalizeToken(query?.[EXAM_SELECTION_REDIRECT_QUERY_KEY])
-  return redirectTarget.startsWith('/') ? redirectTarget : '/practice'
+  return redirectTarget.startsWith('/') ? redirectTarget : '/mock-exam'
 }
 
 export function buildRedirectLocationWithExam(redirectTarget, examCode) {
   const normalizedExamCode = normalizeExamCode(examCode)
   const normalizedTarget = normalizeToken(redirectTarget)
-  const safeTarget = normalizedTarget.startsWith('/') ? normalizedTarget : '/practice'
+  const safeTarget = normalizedTarget.startsWith('/') ? normalizedTarget : '/mock-exam'
   const [path, search = ''] = safeTarget.split('?')
   const params = new URLSearchParams(search)
   if (normalizedExamCode) {
@@ -106,7 +106,7 @@ export function buildRedirectLocationWithExam(redirectTarget, examCode) {
   }
 
   return {
-    path: path || '/practice',
+    path: path || '/mock-exam',
     query: Object.fromEntries(params.entries())
   }
 }

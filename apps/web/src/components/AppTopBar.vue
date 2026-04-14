@@ -6,7 +6,7 @@
 const props = defineProps({
   workspaceMode: {
     type: String,
-    default: 'practice'
+    default: 'mockExam'
   },
   isLoggedIn: {
     type: Boolean,
@@ -44,12 +44,29 @@ function switchMode(mode) {
       <span class="brand-decor">/&gt;</span>
       <span class="brand-caret" aria-hidden="true"></span>
     </h1>
+
+    <nav class="segmented-nav" aria-label="主导航">
+      <button
+        type="button"
+        class="nav-tab"
+        :class="{ active: workspaceMode === 'mockExam' }"
+        :aria-current="workspaceMode === 'mockExam' ? 'page' : undefined"
+        @click="switchMode('mockExam')"
+      >
+        真题模考
+      </button>
+      <button
+        type="button"
+        class="nav-tab"
+        :class="{ active: workspaceMode === 'wrongBook' }"
+        :aria-current="workspaceMode === 'wrongBook' ? 'page' : undefined"
+        @click="switchMode('wrongBook')"
+      >
+        错题复盘
+      </button>
+    </nav>
+
     <div class="top-actions">
-      <nav class="segmented-nav">
-        <button type="button" :class="{ active: workspaceMode === 'practice' }" @click="switchMode('practice')">专项训练</button>
-        <button type="button" :class="{ active: workspaceMode === 'mockExam' }" @click="switchMode('mockExam')">真题模考</button>
-        <button type="button" :class="{ active: workspaceMode === 'wrongBook' }" @click="switchMode('wrongBook')">错题复盘</button>
-      </nav>
       <button v-if="!isLoggedIn" type="button" class="login-link" @click="emit('login-click')">登录</button>
       <div v-else class="user-actions">
         <button type="button" class="user-pill" :title="userName" @click="emit('change-avatar-click')">
@@ -71,16 +88,15 @@ function switchMode(mode) {
 <style scoped>
 .topbar {
   display: flex;
-  justify-content: flex-start;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 0.8rem;
-  padding: 0.1rem 0;
+  gap: 1.25rem;
+  min-height: 3.5rem;
+  padding: 0;
 }
 
 .topbar h1 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.32rem;
   flex-shrink: 0;
 }
 
@@ -137,50 +153,65 @@ function switchMode(mode) {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  width: 100%;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-left: auto;
+  flex: 0 0 auto;
 }
 
 .segmented-nav {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.22rem;
-  border: 1px solid var(--learn-line-soft);
-  border-radius: 999px;
-  background: var(--learn-panel-bg-solid);
-  box-shadow: var(--learn-panel-shadow-soft);
-  backdrop-filter: blur(18px);
+  gap: 1.2rem;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
-.segmented-nav button {
-  font-size: 0.88rem;
+.nav-tab {
+  position: relative;
+  min-height: 44px;
+  padding: 0.7rem 0 0.76rem;
   border: none;
   background: transparent;
   color: var(--learn-text-body);
-  padding: 0.38rem 0.9rem;
-  border-radius: 999px;
-  transition: all 0.2s ease;
+  font-size: 0.95rem;
+  line-height: 1.1;
+  transition: color 0.2s ease, opacity 0.2s ease;
   cursor: pointer;
   font-weight: 700;
 }
 
-.segmented-nav button:hover {
-  background: rgba(239, 246, 255, 0.9);
+.nav-tab::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.18rem;
+  width: 1.75rem;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2563eb 0%, #1d4ed8 100%);
+  transform: translateX(-50%) scaleX(0.4);
+  transform-origin: center;
+  opacity: 0;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.nav-tab:hover {
   color: var(--learn-text-strong);
 }
 
-.segmented-nav button.active {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
-  color: #ffffff;
+.nav-tab.active {
+  color: #1d4ed8;
+  font-size: 1rem;
   font-weight: 800;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 12px 22px rgba(37, 99, 235, 0.24);
+}
+
+.nav-tab.active::after {
+  opacity: 1;
+  transform: translateX(-50%) scaleX(1);
 }
 
 .login-link {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.36rem;
@@ -217,7 +248,6 @@ function switchMode(mode) {
 }
 
 .user-actions {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
@@ -294,44 +324,73 @@ function switchMode(mode) {
 
 @media (max-width: 900px) {
   .topbar {
-    flex-direction: column;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'brand user'
+      'nav nav';
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .brand-title {
+    grid-area: brand;
   }
 
   .top-actions {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.6rem;
+    grid-area: user;
+    justify-content: flex-end;
+    margin-left: 0;
+    min-height: 1.9rem;
+    width: auto;
   }
 
   .segmented-nav {
+    grid-area: nav;
     width: 100%;
     justify-content: space-between;
+    gap: 0.6rem;
   }
 
-  .segmented-nav button {
+  .nav-tab {
     flex: 1;
     text-align: center;
-    padding: 0.38rem 0.45rem;
+    min-height: 44px;
   }
 
   .login-link {
-    margin-left: 0;
     height: 1.9rem;
     padding-top: 0;
     padding-bottom: 0;
   }
 
   .user-actions {
-    margin-left: 0;
-    min-height: 1.9rem;
     align-items: stretch;
   }
 
   .user-pill {
     height: 1.9rem;
     box-sizing: border-box;
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-title {
+    font-size: 1.12rem;
+  }
+
+  .segmented-nav {
+    gap: 0.25rem;
+  }
+
+  .nav-tab {
+    font-size: 0.92rem;
+    padding-top: 0.62rem;
+    padding-bottom: 0.72rem;
+  }
+
+  .nav-tab.active {
+    font-size: 0.98rem;
   }
 }
 </style>

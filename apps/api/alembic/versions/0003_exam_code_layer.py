@@ -23,6 +23,11 @@ def _add_non_nullable_column(table_name: str, column: sa.Column, default) -> Non
     op.alter_column(table_name, column.name, existing_type=column.type, nullable=False, server_default=None)
 
 
+def _has_table(table_name: str) -> bool:
+    inspector = sa.inspect(op.get_bind())
+    return inspector.has_table(table_name)
+
+
 def upgrade() -> None:
     _add_non_nullable_column("questions", sa.Column("exam_code", sa.String(length=16)), "408")
     _add_non_nullable_column("questions", sa.Column("answer_type", sa.String(length=32)), "single_choice")
@@ -52,19 +57,8 @@ def upgrade() -> None:
     op.drop_column("questions", "type")
     op.drop_column("questions", "subject")
 
-    _add_non_nullable_column("knowledge_guides", sa.Column("exam_code", sa.String(length=16)), "408")
-    _add_non_nullable_column("knowledge_guides", sa.Column("section", sa.String(length=32)), "ds")
-    op.execute("UPDATE knowledge_guides SET exam_code = '408', section = subject")
-    op.drop_constraint("uq_knowledge_guides_target", "knowledge_guides", type_="unique")
-    op.create_unique_constraint(
-        "uq_knowledge_guides_target",
-        "knowledge_guides",
-        ["exam_code", "kind", "section", "chapter_number", "point_id"],
-    )
-    op.create_index("ix_knowledge_guides_exam_code", "knowledge_guides", ["exam_code"], unique=False)
-    op.create_index("ix_knowledge_guides_section", "knowledge_guides", ["section"], unique=False)
-    op.drop_index("ix_knowledge_guides_subject", table_name="knowledge_guides")
-    op.drop_column("knowledge_guides", "subject")
+    if _has_table("knowledge_guides"):
+        op.drop_table("knowledge_guides")
 
     _add_non_nullable_column("exam_sessions", sa.Column("exam_code", sa.String(length=16)), "408")
     op.create_index("ix_exam_sessions_exam_code", "exam_sessions", ["exam_code"], unique=False)
@@ -122,15 +116,29 @@ def downgrade() -> None:
     op.drop_index("ix_exam_sessions_exam_code", table_name="exam_sessions")
     op.drop_column("exam_sessions", "exam_code")
 
-    op.add_column("knowledge_guides", sa.Column("subject", sa.String(length=16), nullable=False, server_default="ds"))
-    op.execute("UPDATE knowledge_guides SET subject = section")
-    op.drop_constraint("uq_knowledge_guides_target", "knowledge_guides", type_="unique")
-    op.create_unique_constraint("uq_knowledge_guides_target", "knowledge_guides", ["kind", "subject", "chapter_number", "point_id"])
-    op.drop_index("ix_knowledge_guides_section", table_name="knowledge_guides")
-    op.drop_index("ix_knowledge_guides_exam_code", table_name="knowledge_guides")
-    op.drop_column("knowledge_guides", "section")
-    op.drop_column("knowledge_guides", "exam_code")
-    op.create_index("ix_knowledge_guides_subject", "knowledge_guides", ["subject"], unique=False)
+    if not _has_table("knowledge_guides"):
+        op.create_table(
+            "knowledge_guides",
+            sa.Column("id", sa.Integer(), nullable=False),
+            sa.Column("guide_uid", sa.String(length=64), nullable=False),
+            sa.Column("kind", sa.String(length=16), nullable=False),
+            sa.Column("subject", sa.String(length=16), nullable=False),
+            sa.Column("chapter_number", sa.String(length=32), nullable=False),
+            sa.Column("point_id", sa.String(length=64), nullable=False),
+            sa.Column("title", sa.String(length=255), nullable=False),
+            sa.Column("summary", sa.Text(), nullable=False),
+            sa.Column("content_markdown", sa.Text(), nullable=False),
+            sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+            sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
+            sa.PrimaryKeyConstraint("id"),
+            sa.UniqueConstraint("kind", "subject", "chapter_number", "point_id", name="uq_knowledge_guides_target"),
+        )
+        op.create_index("ix_knowledge_guides_chapter_number", "knowledge_guides", ["chapter_number"], unique=False)
+        op.create_index("ix_knowledge_guides_guide_uid", "knowledge_guides", ["guide_uid"], unique=True)
+        op.create_index("ix_knowledge_guides_id", "knowledge_guides", ["id"], unique=False)
+        op.create_index("ix_knowledge_guides_kind", "knowledge_guides", ["kind"], unique=False)
+        op.create_index("ix_knowledge_guides_point_id", "knowledge_guides", ["point_id"], unique=False)
+        op.create_index("ix_knowledge_guides_subject", "knowledge_guides", ["subject"], unique=False)
 
     op.add_column("questions", sa.Column("type", sa.String(length=32), nullable=False, server_default="choice"))
     op.add_column("questions", sa.Column("subject", sa.String(length=16), nullable=False, server_default="ds"))

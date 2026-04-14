@@ -3,7 +3,7 @@ import { computed, onMounted } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import { useAdminAuthStore } from '../stores/admin/useAdminAuthStore'
 import { resolveAdminNavMode } from '../router/adminGuards'
-import { ADMIN_AUTHORING_PATH, ADMIN_GUIDES_PATH } from '../router/adminRoutePaths'
+import { ADMIN_AUTHORING_PATH } from '../router/adminRoutePaths'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,7 +14,7 @@ const adminUser = adminAuth.adminUser
 const booting = adminAuth.booting
 
 function switchView(mode) {
-  const targetPath = mode === 'guides' ? ADMIN_GUIDES_PATH : ADMIN_AUTHORING_PATH
+  const targetPath = ADMIN_AUTHORING_PATH
   if (targetPath === route.path) return
   router.push({
     path: targetPath,
@@ -47,7 +47,6 @@ onMounted(() => {
 
       <nav class="workspace-nav">
         <button type="button" :class="{ active: activeMode === 'authoring' }" @click="switchView('authoring')">录题工作台</button>
-        <button type="button" :class="{ active: activeMode === 'guides' }" @click="switchView('guides')">讲解工作台</button>
       </nav>
 
       <div class="toolbar">

@@ -20,6 +20,11 @@ from app.services.exam_serializers import now_utc
 from app.services.exam_stats import refresh_session_metric_snapshots
 from app.services.exam_streams import publish_exam_session_event
 from app.services.question_authoring import parse_grading_rubric
+from app.services.scoring_contracts import build_scoring_result_contract
+from app.services.scoring_metadata_service import (
+    derive_question_type_semantics_from_config,
+    resolve_question_type_semantics,
+)
 from app.services.subjective_ocr_service import call_subjective_ocr_model
 
 SUBJECTIVE_GRADING_STATUSES = {"not_applicable", "pending", "processing", "graded", "failed"}
@@ -52,9 +57,42 @@ def clip_text(raw_value: Any, *, max_length: int = 800) -> str:
     return text[:max_length]
 
 
-def grading_system_prompt() -> str:
+def build_exam_grading_context(*, question: Question) -> dict[str, str]:
+    try:
+        with SessionLocal() as db:
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code=question.exam_code,
+                section_code=question.section,
+                answer_type=question.answer_type,
+                question_type_code=question.question_type,
+            )
+    except Exception:
+        semantics = derive_question_type_semantics_from_config(
+            exam_code=question.exam_code,
+            section_code=question.section,
+            answer_type=question.answer_type,
+            question_type_code=question.question_type,
+        )
+    return {
+        "examCode": semantics["examCode"],
+        "examName": semantics["examName"],
+        "sectionCode": semantics["sectionCode"],
+        "sectionLabel": semantics["sectionLabel"],
+        "questionTypeCode": semantics["questionTypeCode"],
+        "questionTypeLabel": semantics["questionTypeLabel"],
+        "examContextLabel": f"{semantics['examName']} / {semantics['sectionLabel']} / {semantics['questionTypeLabel']}",
+        "scorerKey": semantics["scorerKey"],
+        "rubricTemplateKey": semantics["rubricTemplateKey"],
+        "rubricVersion": semantics["rubricVersion"],
+        "resultViewKey": semantics["resultViewKey"],
+    }
+
+
+def grading_system_prompt(exam_context: dict[str, str]) -> str:
     return (
-        "你是一名严谨的 408 考研主观题阅卷专家。"
+        "你是一名严谨的考研主观题阅卷专家。"
+        f"当前考试语境：{exam_context['examContextLabel']}（examCode={exam_context['examCode']}）。"
         "你的任务是依据正式评分依据 gradingRubric 对考生作答进行判分。"
         "你必须严格遵守评分依据中的 result / reasoning / scoringPoints / requires / blocking / partialPolicy。"
         "不能自行修改标准答案，不能凭自己的解题结果改判。"
@@ -67,6 +105,7 @@ def grading_system_prompt() -> str:
 def grading_user_prompt(
     *,
     question: Question,
+    exam_context: dict[str, str],
     grading_rubric: dict[str, Any],
     answer_text: str,
 ) -> str:
@@ -111,6 +150,7 @@ def grading_user_prompt(
     reference_answer = str(question.answer or "").strip()
     return (
         "请根据正式评分依据为这道主观题判分。\n"
+        f"考试语境：{json.dumps(exam_context, ensure_ascii=False)}\n"
         f"题目标题：{json.dumps(question.title, ensure_ascii=False)}\n"
         f"题干：{json.dumps(question.stem, ensure_ascii=False)}\n"
         f"题目展示小问：{json.dumps(question.sub_questions or [], ensure_ascii=False)}\n"
@@ -134,15 +174,21 @@ def grading_user_prompt(
 def call_subjective_grading_model(*, question: Question, grading_rubric: dict[str, Any], answer_text: str) -> dict[str, Any]:
     if not settings.subjective_grading_api_key:
         raise RuntimeError("后端尚未配置 SUBJECTIVE_GRADING_API_KEY。")
+    exam_context = build_exam_grading_context(question=question)
 
     payload = {
         "model": settings.subjective_grading_model,
         "temperature": 0.1,
         "messages": [
-            {"role": "system", "content": grading_system_prompt()},
+            {"role": "system", "content": grading_system_prompt(exam_context)},
             {
                 "role": "user",
-                "content": grading_user_prompt(question=question, grading_rubric=grading_rubric, answer_text=answer_text),
+                "content": grading_user_prompt(
+                    question=question,
+                    exam_context=exam_context,
+                    grading_rubric=grading_rubric,
+                    answer_text=answer_text,
+                ),
             },
         ],
     }
@@ -291,7 +337,12 @@ def coerce_grading_output(parsed: dict[str, Any], grading_rubric: dict[str, Any]
 
 
 def build_empty_subjective_grading_result(*, question: Question, reason: str) -> dict[str, Any]:
-    grading_rubric = parse_grading_rubric(question.grading_rubric or {}, default_status="published")
+    grading_rubric = parse_grading_rubric(
+        question.grading_rubric or {},
+        default_status="published",
+        template_key=str(question.rubric_template_key or "").strip(),
+        template_version=str(question.rubric_template_version or "").strip(),
+    )
     rubric_items = grading_rubric.get("subQuestions") if isinstance(grading_rubric.get("subQuestions"), list) else []
     return {
         "totalScore": 0.0,
@@ -319,6 +370,25 @@ def build_empty_subjective_grading_result(*, question: Question, reason: str) ->
             if isinstance(item, dict)
         ],
     }
+
+
+def build_empty_subjective_grading_contract(
+    *,
+    question: Question,
+    reason: str,
+    item_score: int,
+) -> dict[str, Any]:
+    legacy_result = build_empty_subjective_grading_result(question=question, reason=reason)
+    exam_context = build_exam_grading_context(question=question)
+    return build_scoring_result_contract(
+        legacy_result=legacy_result,
+        scorer_key=str(question.scorer_key or exam_context.get("scorerKey") or "subjective_rubric").strip(),
+        rubric_template_key=str(question.rubric_template_key or exam_context.get("rubricTemplateKey") or "").strip(),
+        rubric_version=str(question.rubric_template_version or exam_context.get("rubricVersion") or "").strip(),
+        result_view_key=str(question.result_view_key or exam_context.get("resultViewKey") or "subjective").strip(),
+        question_type_code=str(question.question_type or "").strip(),
+        max_score=item_score,
+    )
 
 
 def mark_answer_as_subjective_pending(answer: ExamSessionAnswer) -> None:
@@ -439,6 +509,7 @@ def _resolve_grading_answer_text(
             mime_type=mime_type,
             title=str(question.title or "").strip(),
             stem=str(question.stem or "").strip(),
+            exam_context=build_exam_grading_context(question=question),
         )
     except Exception as exc:  # noqa: BLE001
         latest_answer = _load_subjective_answer_by_id(db, answer_id=int(answer.id))
@@ -489,7 +560,12 @@ def _grade_single_subjective_answer(
     item_score: int,
 ) -> None:
     answer_id = int(answer.id)
-    grading_rubric = parse_grading_rubric(question.grading_rubric or {}, default_status="published")
+    grading_rubric = parse_grading_rubric(
+        question.grading_rubric or {},
+        default_status="published",
+        template_key=str(question.rubric_template_key or "").strip(),
+        template_version=str(question.rubric_template_version or "").strip(),
+    )
     rubric_items = grading_rubric.get("subQuestions") if isinstance(grading_rubric.get("subQuestions"), list) else []
     if not rubric_items:
         answer.subjective_grading_status = "failed"
@@ -505,12 +581,16 @@ def _grade_single_subjective_answer(
     if answer_text is None:
         return
     if not answer_text:
-        empty_result = build_empty_subjective_grading_result(question=question, reason="未作答，主观题记 0 分。")
+        empty_result = build_empty_subjective_grading_contract(
+            question=question,
+            reason="未作答，主观题记 0 分。",
+            item_score=item_score,
+        )
         if str(answer.subjective_answer_mode or "text") == "image" and not _answer_attachment_url(answer):
             answer.subjective_ocr_status = "not_applicable"
             answer.subjective_ocr_error = ""
         answer.subjective_grading_status = "graded"
-        answer.subjective_grading_summary = empty_result["overallFeedback"]
+        answer.subjective_grading_summary = empty_result["summary"] or "未作答，主观题记 0 分。"
         answer.subjective_grading_result = empty_result
         answer.subjective_graded_at = now_utc()
         answer.subjective_grading_error = ""
@@ -526,8 +606,15 @@ def _grade_single_subjective_answer(
     publish_exam_session_event(db, answer.session_id, event="session_updated")
 
     try:
-        model_result = call_subjective_grading_model(question=question, grading_rubric=grading_rubric, answer_text=answer_text)
-        coerced = coerce_grading_output(model_result["parsedJson"], grading_rubric)
+        from app.services.scoring_orchestrator import score_question_answer
+
+        scoring_result, _semantics = score_question_answer(
+            db,
+            question=question,
+            grading_rubric=grading_rubric,
+            answer_text=answer_text,
+            item_score=item_score,
+        )
         latest_answer = _load_subjective_answer_by_id(db, answer_id=answer_id)
         if not latest_answer:
             return
@@ -537,18 +624,13 @@ def _grade_single_subjective_answer(
             return
 
         latest_answer.subjective_grading_status = "graded"
-        latest_answer.subjective_grading_summary = coerced.get("overallFeedback") or "主观题已完成自动判分。"
-        latest_answer.subjective_grading_result = {
-            **coerced,
-            "debug": {
-                "model": model_result.get("model"),
-                "baseUrl": model_result.get("baseUrl"),
-                "requestId": model_result.get("requestId"),
-            },
-        }
+        latest_answer.subjective_grading_summary = scoring_result.get("summary") or "主观题已完成自动判分。"
+        latest_answer.subjective_grading_result = scoring_result
         latest_answer.subjective_graded_at = now_utc()
         latest_answer.subjective_grading_error = ""
-        latest_answer.score_awarded = int(round(min(fnum(coerced.get("totalScore"), 0.0), float(item_score or 0))))
+        latest_answer.score_awarded = int(
+            round(min(fnum(scoring_result.get("awardedScore"), 0.0), float(item_score or 0)))
+        )
         db.add(latest_answer)
     except Exception as exc:  # noqa: BLE001
         latest_answer = _load_subjective_answer_by_id(db, answer_id=answer_id)

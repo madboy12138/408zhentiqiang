@@ -55,12 +55,12 @@ export function useMockExamGlobalOverview({
         ? {
             label: '全局薄弱诊断',
             value: weakest.label || weakest.section || weakest.subject || '待建立样本',
-            detail: `综合正确率垫底 (${formatPercent(weakest.correctRate)}%)，建议专项攻克`
+            detail: `综合正确率垫底 (${formatPercent(weakest.correctRate)}%)，建议优先补强`
           }
         : {
             label: '全局薄弱诊断',
             value: '待建立样本',
-            detail: '完成一些专项训练作答后生成诊断'
+            detail: '完成一些作答后生成诊断'
           },
       accumulation: {
         label: '总练习题量',

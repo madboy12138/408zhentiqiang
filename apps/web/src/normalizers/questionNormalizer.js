@@ -38,6 +38,7 @@ export function normalizeQuestion(item) {
   const examCode = normalizeToken(item?.examCode ?? item?.exam_code)
   const answerType = normalizeToken(item?.answerType ?? item?.answer_type)
   const questionType = normalizeToken(item?.questionType ?? item?.question_type)
+  const questionTypeCode = normalizeToken(item?.questionTypeCode ?? questionType)
   const section = normalizeToken(item?.section ?? item?.subject)
   const sectionLabel = section
     ? getLearningSectionLabel(examCode, section)
@@ -52,6 +53,11 @@ export function normalizeQuestion(item) {
     year: Number(item?.year ?? 0),
     answerType,
     questionType,
+    questionTypeCode,
+    scorerKey: normalizeToken(item?.scorerKey),
+    rubricTemplateKey: normalizeToken(item?.rubricTemplateKey),
+    rubricVersion: normalizeToken(item?.rubricVersion),
+    resultViewKey: normalizeToken(item?.resultViewKey),
     section,
     sectionLabel,
     type: legacyType,

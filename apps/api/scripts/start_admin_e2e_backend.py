@@ -63,26 +63,20 @@ def copy_tree(source: Path, target: Path) -> None:
 def configure_environment(runtime_root: Path) -> dict[str, Path]:
     runtime_paths = {
         "question_content_root": runtime_root / "content" / "questions",
-        "guide_content_root": runtime_root / "content" / "guides",
         "question_asset_root": runtime_root / "assets" / "question-assets",
-        "guide_asset_root": runtime_root / "assets" / "guide-assets",
         "upload_root": runtime_root / "uploads",
         "database_path": runtime_root / "admin-e2e.db",
     }
 
     copy_tree(REPO_ROOT / "content" / "questions", runtime_paths["question_content_root"])
-    copy_tree(REPO_ROOT / "content" / "guides", runtime_paths["guide_content_root"])
     copy_tree(REPO_ROOT / "assets" / "question-assets", runtime_paths["question_asset_root"])
-    copy_tree(REPO_ROOT / "assets" / "guide-assets", runtime_paths["guide_asset_root"])
     runtime_paths["upload_root"].mkdir(parents=True, exist_ok=True)
 
     os.environ["ENV"] = "dev"
     os.environ["RELOAD"] = "false"
     os.environ["DATABASE_URL"] = f"sqlite:///{runtime_paths['database_path'].as_posix()}"
     os.environ["QUESTION_CONTENT_ROOT"] = str(runtime_paths["question_content_root"])
-    os.environ["GUIDE_CONTENT_ROOT"] = str(runtime_paths["guide_content_root"])
     os.environ["QUESTION_ASSET_ROOT"] = str(runtime_paths["question_asset_root"])
-    os.environ["GUIDE_ASSET_ROOT"] = str(runtime_paths["guide_asset_root"])
     os.environ["UPLOAD_ROOT"] = str(runtime_paths["upload_root"])
 
     return runtime_paths

@@ -5,7 +5,11 @@ vi.mock('../../../src/repositories/adminApiClient.js', () => ({
 }))
 
 import { requestAdminJson } from '../../../src/repositories/adminApiClient.js'
-import { getExistingQuestionDraft, searchExistingQuestions } from '../../../src/repositories/adminAuthoringRepository.js'
+import {
+  getAuthoringMetadata,
+  getExistingQuestionDraft,
+  searchExistingQuestions
+} from '../../../src/repositories/adminAuthoringRepository.js'
 
 describe('adminAuthoringRepository', () => {
   beforeEach(() => {
@@ -42,6 +46,23 @@ describe('adminAuthoringRepository', () => {
       '/api/v1/admin/authoring/q_admin_authoring_1',
       expect.objectContaining({
         accessToken: 'token'
+      })
+    )
+  })
+
+  it('loads dynamic authoring metadata by exam and section', async () => {
+    requestAdminJson.mockResolvedValue({ items: [] })
+
+    await getAuthoringMetadata({ examCode: '396', section: 'writing' }, 'token')
+
+    expect(requestAdminJson).toHaveBeenCalledWith(
+      '/api/v1/admin/authoring/metadata',
+      expect.objectContaining({
+        accessToken: 'token',
+        query: {
+          examCode: '396',
+          section: 'writing'
+        }
       })
     )
   })

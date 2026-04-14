@@ -4,6 +4,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -18,6 +19,7 @@ from app.db.session import get_db
 from app.models import Question, User
 from app.services import question_authoring
 from app.services.authoring import question_workflow
+from tests.support import build_question
 
 
 class AdminAuthoringApiTestCase(unittest.TestCase):
@@ -65,11 +67,11 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self._original_build_question_target_path = question_workflow.build_question_target_path
         self._original_save_question_markdown = question_workflow.save_question_markdown
 
-        def get_question_source_path(year: int, question_id: int):
-            return self.temp_source_root / str(year) / f"{question_id}.md"
+        def get_question_source_path(exam_code: str, year: int, question_id: int):
+            return self.temp_source_root / str(exam_code) / str(year) / f"{question_id}.md"
 
         def build_question_target_path(row: dict, source_root=None):
-            return str((self.temp_source_root / str(row["year"]) / f'{row["question_id"]}.md').resolve())
+            return str((self.temp_source_root / str(row["exam_code"]) / str(row["year"]) / f'{row["question_id"]}.md').resolve())
 
         def save_question_markdown(row: dict, *, overwrite: bool = True):
             return question_authoring.save_question_markdown(
@@ -98,8 +100,9 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
                 )
             )
             db.add(
-                Question(
+                build_question(
                     question_uid="q_admin_authoring_1",
+                    exam_code="408",
                     year=2025,
                     question_id=8,
                     type="choice",
@@ -141,10 +144,13 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
     def _build_payload(self, **overrides) -> dict:
         payload = {
             "questionUid": "q_admin_authoring_1",
+            "examCode": "408",
             "year": 2025,
             "questionId": 8,
-            "type": "choice",
-            "subject": "ds",
+            "answerType": "single_choice",
+            "questionType": "choice",
+            "section": "ds",
+            "score": 2,
             "title": "录题加载测试题",
             "pointIds": ["DS-1-1"],
             "options": [
@@ -165,7 +171,7 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
     def test_search_existing_questions_returns_question_uid_items(self) -> None:
         response = self.client.get(
             f"{settings.api_v1_prefix}/admin/authoring/search",
-            params={"year": 2025, "subject": "ds"},
+            params={"examCode": "408", "year": 2025, "section": "ds"},
             headers=self._admin_headers(),
         )
 
@@ -183,7 +189,7 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
     def test_search_existing_questions_supports_question_id_filter(self) -> None:
         response = self.client.get(
             f"{settings.api_v1_prefix}/admin/authoring/search",
-            params={"questionId": 8},
+            params={"examCode": "408", "questionId": 8},
             headers=self._admin_headers(),
         )
 
@@ -195,7 +201,7 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
 
         empty_response = self.client.get(
             f"{settings.api_v1_prefix}/admin/authoring/search",
-            params={"questionId": 99},
+            params={"examCode": "408", "questionId": 99},
             headers=self._admin_headers(),
         )
         self.assertEqual(empty_response.status_code, 200)
@@ -272,6 +278,187 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(reloaded["questionUid"], "q_admin_authoring_1")
         self.assertEqual(reloaded["year"], 2026)
         self.assertEqual(reloaded["questionId"], 18)
+
+    def test_generate_grading_rubric_supports_396_essay_context(self) -> None:
+        with patch("app.api.v1.endpoints.admin_authoring.generate_grading_rubric") as mock_generate:
+            mock_generate.return_value = (
+                [{"id": "1", "stem": "完成写作"}],
+                {
+                    "version": "v1",
+                    "status": "draft",
+                    "updatedBy": "ai",
+                    "updatedAt": "",
+                    "totalScore": 20,
+                    "subQuestions": [
+                        {
+                            "label": "(1)",
+                            "prompt": "观点明确",
+                            "questionType": "reasoning",
+                            "maxScore": 20,
+                            "sourceQuestionLabels": ["(1)"],
+                            "sourceQuestionIndexes": [1],
+                            "requires": [],
+                            "blocking": False,
+                            "partialPolicy": "allow_partial",
+                            "resultAnswer": "",
+                            "resultAliases": [],
+                            "resultGradingNotes": "",
+                            "scoringPoints": [
+                                {
+                                    "title": "中心观点",
+                                    "maxScore": 20,
+                                    "description": "观点明确且切题",
+                                    "acceptableAliases": [],
+                                    "deductionNotes": "",
+                                    "strictness": "normal",
+                                    "requires": [],
+                                    "blocking": False,
+                                    "partialPolicy": "allow_partial",
+                                }
+                            ],
+                        }
+                    ],
+                },
+                [],
+                {"model": "mock"},
+            )
+
+            response = self.client.post(
+                f"{settings.api_v1_prefix}/admin/authoring/generate-grading-rubric",
+                json={
+                    "examCode": "396",
+                    "title": "396 写作题",
+                    "answerType": "structured_text",
+                    "questionType": "essay",
+                    "section": "writing",
+                    "score": 20,
+                    "answer": "参考范文",
+                    "stem": "请围绕效率与公平写一篇短文。",
+                    "analysis": "关注立意、论证和结构。",
+                    "subQuestions": [],
+                },
+                headers=self._admin_headers(),
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["gradingRubricDraft"]["status"], "draft")
+        self.assertEqual(payload["subQuestions"][0]["stem"], "完成写作")
+        mock_generate.assert_called_once_with(
+            exam_code="396",
+            section="writing",
+            question_type="essay",
+            title="396 写作题",
+            stem="请围绕效率与公平写一篇短文。",
+            answer="参考范文",
+            analysis="关注立意、论证和结构。",
+        )
+
+    def test_publish_supports_396_essay_with_existing_rubric_structure(self) -> None:
+        payload = {
+            "questionUid": "",
+            "examCode": "396",
+            "year": 2025,
+            "questionId": 31,
+            "answerType": "structured_text",
+            "questionType": "essay",
+            "section": "writing",
+            "score": 20,
+            "title": "396 写作题发布测试",
+            "pointIds": ["WR-1-1"],
+            "options": [],
+            "answer": "参考范文",
+            "stem": "请围绕效率与公平写一篇短文。",
+            "analysis": "关注立意、论证和结构。",
+            "subQuestions": [{"id": 1, "stem": "完成写作"}],
+            "gradingRubric": {
+                "version": "v1",
+                "status": "published",
+                "updatedBy": "admin",
+                "updatedAt": "",
+                "totalScore": 20,
+                "subQuestions": [
+                    {
+                        "label": "(1)",
+                        "prompt": "观点明确并切题",
+                        "questionType": "reasoning",
+                        "maxScore": 20,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial",
+                        "resultAnswer": "",
+                        "resultAliases": [],
+                        "resultGradingNotes": "",
+                        "scoringPoints": [
+                            {
+                                "title": "中心观点",
+                                "maxScore": 20,
+                                "description": "观点明确且切题",
+                                "acceptableAliases": [],
+                                "deductionNotes": "",
+                                "strictness": "normal",
+                                "requires": [],
+                                "blocking": False,
+                                "partialPolicy": "allow_partial",
+                            }
+                        ],
+                    }
+                ],
+            },
+            "gradingRubricDraft": {
+                "version": "v1",
+                "status": "draft",
+                "updatedBy": "ai",
+                "updatedAt": "",
+                "totalScore": 20,
+                "subQuestions": [
+                    {
+                        "label": "(1)",
+                        "prompt": "观点明确并切题",
+                        "questionType": "reasoning",
+                        "maxScore": 20,
+                        "sourceQuestionLabels": ["(1)"],
+                        "sourceQuestionIndexes": [1],
+                        "requires": [],
+                        "blocking": False,
+                        "partialPolicy": "allow_partial",
+                        "resultAnswer": "",
+                        "resultAliases": [],
+                        "resultGradingNotes": "",
+                        "scoringPoints": [
+                            {
+                                "title": "中心观点",
+                                "maxScore": 20,
+                                "description": "观点明确且切题",
+                                "acceptableAliases": [],
+                                "deductionNotes": "",
+                                "strictness": "normal",
+                                "requires": [],
+                                "blocking": False,
+                                "partialPolicy": "allow_partial",
+                            }
+                        ],
+                    }
+                ],
+            },
+            "overwrite": True,
+        }
+
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/admin/authoring/publish",
+            json=payload,
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        published = response.json()
+        self.assertEqual(published["question"]["examCode"], "396")
+        self.assertEqual(published["question"]["questionType"], "essay")
+        self.assertEqual(published["question"]["section"], "writing")
+        self.assertEqual(published["question"]["gradingRubric"]["status"], "published")
+        self.assertEqual(published["question"]["gradingRubricDraft"]["status"], "draft")
 
 
 if __name__ == "__main__":
