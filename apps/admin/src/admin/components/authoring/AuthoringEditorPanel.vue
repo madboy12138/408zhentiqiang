@@ -77,6 +77,10 @@ const markdownActions = [
 
 const imageActionPaths = ['M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M8.5 10.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z', 'M21 15l-4.6-4.6a1 1 0 0 0-1.4 0L8 15.4 6.6 14a1 1 0 0 0-1.4 0L3 16.2']
 
+function isBlankField(value) {
+  return String(value ?? '').trim().length === 0
+}
+
 function bindStemTextareaRef(element) {
   stemTextareaElement.value = element
   props.setStemTextareaRef(element)
@@ -289,7 +293,8 @@ function handlePointPickerBlur() {
             <textarea
               :ref="bindStemTextareaRef"
               v-model="props.form.stem"
-              rows="10"
+              :class="['stem-textarea', { 'textarea-empty': isBlankField(props.form.stem) }]"
+              :rows="isBlankField(props.form.stem) ? 4 : 10"
               placeholder="请输入题干"
               @focus="props.rememberStemSelection"
               @click="props.rememberStemSelection"
@@ -359,7 +364,8 @@ function handlePointPickerBlur() {
                 <textarea
                   :ref="(element) => setOptionTextareaRef(option.key, element)"
                   v-model="option.text"
-                  rows="4"
+                  :class="{ 'textarea-empty': isBlankField(option.text) }"
+                  :rows="isBlankField(option.text) ? 2 : 4"
                   :placeholder="`请输入选项 ${option.key}`"
                   @input="props.ensureAnswerStillValid"
                   @paste="props.handleOptionPaste(option, $event)"
@@ -375,7 +381,8 @@ function handlePointPickerBlur() {
                 <span>主观题小问（可选，每行一条）</span>
                 <textarea
                   v-model="subQuestionText"
-                  rows="5"
+                  :class="{ 'textarea-empty': isBlankField(subQuestionText) }"
+                  :rows="isBlankField(subQuestionText) ? 3 : 5"
                   placeholder="通常无需预先填写。AI 生成评分依据时会根据完整题干自动拆出全部小问；这里只用于生成后人工微调。"
                 ></textarea>
               </label>
@@ -434,7 +441,8 @@ function handlePointPickerBlur() {
             <textarea
               :ref="bindAnalysisTextareaRef"
               v-model="props.form.analysis"
-              rows="8"
+              :class="['analysis-textarea', { 'textarea-empty': isBlankField(props.form.analysis) }]"
+              :rows="isBlankField(props.form.analysis) ? 4 : 8"
               placeholder="请输入解析内容"
               @focus="props.rememberAnalysisSelection"
               @click="props.rememberAnalysisSelection"
@@ -500,7 +508,7 @@ function handlePointPickerBlur() {
               <summary>高级方式：手动输入知识点编号</summary>
               <label class="full">
                 <span>知识点编号</span>
-                <textarea v-model="props.form.pointIdsText" rows="2" placeholder="例如：DS-1-1, DS-5-5"></textarea>
+                <textarea v-model="props.form.pointIdsText" :class="{ 'textarea-empty': isBlankField(props.form.pointIdsText) }" rows="2" placeholder="例如：DS-1-1, DS-5-5"></textarea>
               </label>
             </details>
           </div>
@@ -557,6 +565,9 @@ function handlePointPickerBlur() {
 .field-exam,.field-section,.field-question-type,.field-answer-type{grid-column:span 4}.field-year,.field-question-id,.field-score{grid-column:span 2}
 label{display:grid;gap:8px}label>span{font-size:14px;font-weight:700;line-height:1.35;color:#0f172a}.field-block{display:grid;gap:12px;padding:16px;border:1px solid rgba(148,163,184,.14);border-radius:22px;background:#fbfdff;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}.field-block+.field-block{margin-top:18px}.field-block:hover,.field-block:focus-within{border-color:#bfdbfe;box-shadow:0 16px 28px rgba(37,99,235,.08);background:#fff}
 input,select,textarea{width:100%;min-height:46px;border:1px solid #dbe3ee;border-radius:16px;background:#fff;color:#0f172a;font:inherit;padding:11px 14px;transition:border-color .2s ease,box-shadow .2s ease}textarea{resize:vertical;min-height:120px;padding-top:12px;padding-bottom:12px}input:focus,select:focus,textarea:focus{outline:none;border-color:#60a5fa;box-shadow:0 0 0 4px rgba(96,165,250,.15)}input:read-only{background:#f8fafc;color:#64748b}
+.textarea-empty{min-height:88px}
+.stem-textarea.textarea-empty{min-height:clamp(148px,20vh,220px)}
+.analysis-textarea.textarea-empty{min-height:clamp(132px,18vh,200px)}
 .ghost-btn,.primary-btn,.link-btn,.toolbar-btn,.tag-chip,.point-result{cursor:pointer;transition:all .18s ease}.ghost-btn,.primary-btn{border-radius:999px;padding:10px 16px;font-size:13px;font-weight:800}.ghost-btn{border:1px solid #dbe3ee;background:#fff;color:#334155}.ghost-btn.strong{border-color:#93c5fd;background:#eff6ff;color:#1d4ed8}.primary-btn{border:1px solid #2563eb;background:linear-gradient(180deg,#2563eb 0%,#1d4ed8 100%);color:#fff;box-shadow:0 12px 24px rgba(37,99,235,.22)}.ghost-btn:hover,.primary-btn:hover,.toolbar-btn:hover,.tag-chip:hover,.point-result:hover{transform:translateY(-1px)}.ghost-btn:disabled,.primary-btn:disabled,.link-btn:disabled,.toolbar-btn:disabled{opacity:.6;cursor:not-allowed;transform:none;box-shadow:none}
 .point-field{display:grid;gap:12px}.tag-list{display:flex;flex-wrap:wrap;gap:10px}.tag-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #bfdbfe;border-radius:999px;background:#eff6ff;color:#1d4ed8;padding:9px 12px;font-size:13px}.tag-chip strong{font-size:12px}.point-results{display:grid;gap:8px;padding:12px;border:1px solid #dbe3ee;border-radius:18px;background:#fff;align-content:start}.point-result{text-align:left;display:grid;gap:4px;padding:12px 14px;border:1px solid transparent;border-radius:16px;background:#f8fafc}.point-result strong{color:#0f172a}.point-result span{color:#334155}.point-result small{color:#64748b}.point-result.active{border-color:#93c5fd;background:#eff6ff}.empty-results{margin:0;color:#64748b;font-size:13px}
 .manual-points,.manual-subquestions{display:grid;gap:10px;border:1px dashed #dbe3ee;border-radius:18px;background:#fcfdff;padding:14px}.manual-points summary,.manual-subquestions summary{cursor:pointer;font-weight:800;color:#334155}
@@ -569,5 +580,6 @@ input,select,textarea{width:100%;min-height:46px;border:1px solid #dbe3ee;border
 .toolbar{padding:14px 16px;border:1px solid rgba(148,163,184,.18);border-radius:24px;background:rgba(255,255,255,.94);backdrop-filter:blur(14px);box-shadow:0 16px 36px rgba(15,23,42,.14);align-items:center}
 .toolbar-meta{display:grid;gap:8px;min-width:0}.toolbar-meta-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.toolbar-badge{display:inline-flex;align-items:center;border-radius:999px;padding:7px 12px;background:#dbeafe;color:#1d4ed8;font-size:12px;font-weight:800;letter-spacing:.04em}.toolbar-actions{align-items:center;flex-wrap:wrap;justify-content:flex-end}.checkbox-row{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#334155}.checkbox-row input{width:auto;margin:0}.dock-feedback{margin:0;font-size:13px;line-height:1.5}.dock-feedback.error{color:#b91c1c}.dock-feedback.success,.dock-feedback.ready{color:#166534}
 @media (max-width:1080px){.form-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.field-exam,.field-section,.field-question-type,.field-answer-type{grid-column:span 3}.field-year,.field-question-id,.field-score{grid-column:span 3}.option-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1281px){.textarea-empty{min-height:96px}.stem-textarea.textarea-empty{min-height:clamp(176px,22vh,260px)}.analysis-textarea.textarea-empty{min-height:clamp(160px,20vh,240px)}.option-card textarea.textarea-empty,.manual-points textarea.textarea-empty,.manual-subquestions textarea.textarea-empty{min-height:104px}}
 @media (max-width:860px){.editor-shell{height:auto;min-height:unset}.editor-body-fieldset{flex:none;min-height:unset;overflow:visible}.editor-content{min-height:unset;overflow:visible;padding-right:0;padding-bottom:0}.editor-header,.section-head,.field-head,.option-card-head,.option-card-actions,.toolbar,.toolbar-actions{flex-direction:column;align-items:flex-start}.form-grid,.option-grid{grid-template-columns:1fr}.markdown-toolbar{opacity:1;pointer-events:auto;transform:none}.toolbar{padding:14px}}
 </style>

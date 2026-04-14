@@ -282,6 +282,38 @@ test.describe.serial('后台管理 Edge 测试', () => {
     await expect(yearInput).toBeEnabled()
   })
 
+  test('空白录题面板的题干输入框初始更紧凑，录入后会变高', async ({ page }) => {
+    await page.goto('/admin/login')
+    await expect(page.getByRole('heading', { name: '管理员登录' })).toBeVisible()
+
+    const loginForm = page.locator('.login-form')
+    await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
+    await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
+    await loginForm.getByRole('button', { name: '进入管理台' }).click()
+
+    await expect(page).toHaveURL(/\/admin\/authoring$/)
+
+    const editorShell = page.locator('.editor-shell')
+    const editorExamSelect = editorShell.locator('label:has(span:text-is("考试"))').locator('select')
+    const stemInput = page.getByPlaceholder('请输入题干')
+    const blankStemHeight = (await stemInput.boundingBox())?.height || 0
+
+    expect(blankStemHeight).toBeGreaterThan(0)
+    await expect(stemInput).toHaveAttribute('rows', '4')
+
+    await editorExamSelect.selectOption('396')
+    await expect(page).toHaveURL(/\/admin\/authoring\?exam=396$/)
+    await expect(stemInput).toBeEnabled()
+
+    const longStem = `空白态高度检查\n\n${'录题工作台空白态会先收紧。'.repeat(80)}`
+    await stemInput.fill(longStem)
+    await expect(stemInput).toHaveAttribute('rows', '10')
+
+    await expect
+      .poll(async () => (await stemInput.boundingBox())?.height || 0)
+      .toBeGreaterThan(blankStemHeight + 8)
+  })
+
   test('管理员可以在统一录题工作台搜索并编辑已有题目', async ({ page, request }) => {
     test.slow()
 
