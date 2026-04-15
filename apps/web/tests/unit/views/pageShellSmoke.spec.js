@@ -84,11 +84,15 @@ describe('route page smoke', () => {
           }),
           objectiveRatio: ref(80),
           subjectiveOverviewText: ref('主观题结果已全部生成。'),
+          durationSummaryText: ref('本场训练总用时 168 分钟。'),
           subjectCards: ref([]),
           objectiveResultCells: ref([]),
           wrongObjectiveCount: ref(0),
           objectiveLegendItems: [],
           subjectiveHeatmapCards: ref([]),
+          retryOcrErrorText: ref(''),
+          retrySubjectiveOcr() {},
+          isRetryingSubjectiveOcr: () => false,
           startReview() {},
           goBackToMockExam() {},
           loadResult() {}
@@ -103,6 +107,11 @@ describe('route page smoke', () => {
 
     expect(errorHandler).not.toHaveBeenCalled()
     expect(container.textContent).toContain('真题模考结果')
+    expect(container.querySelector('.dual-track-grid')?.querySelectorAll('.track-card')).toHaveLength(2)
+    expect(container.querySelector('.subject-grid')).not.toBeNull()
+    expect(container.querySelector('.heatmap-shell')).not.toBeNull()
+    expect(container.querySelector('.subjective-band')).not.toBeNull()
+    expect(container.querySelector('.result-exit-btn')).not.toBeNull()
     app.unmount()
   })
 
