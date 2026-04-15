@@ -179,12 +179,12 @@ watch(
 
 <template>
   <section class="exam-shell">
-    <header class="exam-shell-head">
+    <header class="exam-shell-head learn-toolbar-panel">
       <div class="exam-head-main">
         <div class="exam-head-copy">
           <div class="exam-head-row">
             <LearningBackButton class="page-back-btn" label="返回真题模考首页" @click="emit('back')" />
-            <span v-if="workspaceCard?.title" class="exam-workspace-pill">{{ workspaceCard.title }}</span>
+            <span v-if="workspaceCard?.title" class="exam-workspace-pill learn-chip is-primary">{{ workspaceCard.title }}</span>
           </div>
           <h2>{{ session.year }} 年真题模考</h2>
           <p class="exam-head-subtitle" v-if="workspaceCard?.subtitle">{{ workspaceCard.subtitle }}</p>
@@ -210,7 +210,7 @@ watch(
           <strong>{{ answeredCount }}/{{ questions.length }}</strong>
         </div>
         <ExamTimer :remaining-seconds="remainingSeconds" />
-        <button type="button" class="submit-head-btn" @click="openSubmitDialog()">交卷</button>
+        <button type="button" class="submit-head-btn learn-btn learn-btn-primary" @click="openSubmitDialog()">交卷</button>
       </div>
     </header>
 
@@ -235,16 +235,16 @@ watch(
         </div>
       </aside>
 
-      <section v-if="currentQuestion" class="exam-question-panel">
+      <section v-if="currentQuestion" class="exam-question-panel learn-workspace-panel">
         <header class="question-panel-head">
           <div class="question-head-copy">
-            <span class="question-order">{{ currentQuestionNumberText }}</span>
+            <span class="question-order learn-chip is-primary">{{ currentQuestionNumberText }}</span>
             <h3>{{ currentQuestion.title || '题目作答区' }}</h3>
           </div>
           <div class="question-head-side">
             <div class="question-meta">
-              <span class="meta-chip">{{ currentQuestion.subjectLabel || currentQuestion.subject }}</span>
-              <span class="meta-chip">{{ currentQuestionTypeLabel }}</span>
+              <span class="meta-chip learn-status-tag">{{ currentQuestion.subjectLabel || currentQuestion.subject }}</span>
+              <span class="meta-chip learn-status-tag">{{ currentQuestionTypeLabel }}</span>
             </div>
             <p v-if="saveErrorText || saveMessage" class="save-status" :class="{ error: saveErrorText }">
               {{ saveErrorText || saveMessage }}
@@ -260,15 +260,15 @@ watch(
 
         <footer class="exam-bottom-bar">
           <div class="exam-bottom-left">
-            <button type="button" class="ghost-btn" :disabled="!canGoPrev" @click="emit('prev')">上一题</button>
-            <button type="button" class="ghost-btn" @click="emit('toggle-mark', currentQuestion.questionUid)">
+            <button type="button" class="ghost-btn learn-btn learn-btn-secondary" :disabled="!canGoPrev" @click="emit('prev')">上一题</button>
+            <button type="button" class="ghost-btn learn-btn learn-btn-ghost" @click="emit('toggle-mark', currentQuestion.questionUid)">
               {{ isCurrentQuestionMarked ? '取消标记' : '标记本题' }}
             </button>
           </div>
 
           <div class="exam-bottom-right">
             <span class="progress-inline">{{ currentProgressText }}</span>
-            <button type="button" class="primary-btn" :disabled="!canGoNext" @click="emit('next')">下一题</button>
+            <button type="button" class="primary-btn learn-btn learn-btn-primary" :disabled="!canGoNext" @click="emit('next')">下一题</button>
           </div>
         </footer>
       </section>
@@ -297,22 +297,9 @@ watch(
 .exam-shell {
   display: grid;
   gap: 0.9rem;
-  background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.08), transparent 22%),
-    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 42%, #f8fafc 100%);
 }
 
 .exam-shell-head {
-  border: 1px solid rgba(255, 255, 255, 0.84);
-  border-radius: 28px;
-  background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 16%, #ffffff 84%), transparent 34%),
-    radial-gradient(circle at 85% 18%, color-mix(in srgb, var(--card-illustration-end) 14%, #ffffff 86%), transparent 24%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 56%, rgba(238, 242, 255, 0.86) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 24px 48px rgba(15, 23, 42, 0.075);
-  backdrop-filter: blur(18px);
   padding: 1rem 1.12rem 1.04rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -335,16 +322,7 @@ watch(
 }
 
 .exam-workspace-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.9rem;
-  padding: 0.26rem 0.68rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, rgba(255, 255, 255, 0.86) 86%);
-  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
-  color: var(--card-accent-strong);
-  font-size: 0.74rem;
-  font-weight: 800;
+  flex-shrink: 0;
 }
 
 .exam-head-copy h2 {
@@ -352,11 +330,6 @@ watch(
   color: #0f172a;
   font-size: clamp(1.24rem, 2vw, 1.42rem);
   line-height: 1.15;
-  letter-spacing: -0.04em;
-  background: linear-gradient(135deg, #0f172a 0%, color-mix(in srgb, var(--card-accent) 64%, #1e3a8a 36%) 58%, var(--card-illustration-end) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
 }
 
 .exam-head-subtitle {
@@ -386,7 +359,7 @@ watch(
   inset: 6px;
   border-radius: 999px;
   background:
-    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%) 0%, rgba(255, 255, 255, 0.08) 56%, rgba(255, 255, 255, 0) 78%),
+    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 12%, #ffffff 88%) 0%, rgba(255, 255, 255, 0.06) 56%, rgba(255, 255, 255, 0) 78%),
     radial-gradient(circle at 55% 42%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.08) 28%, rgba(255, 255, 255, 0) 68%);
 }
 
@@ -395,7 +368,7 @@ watch(
   z-index: 1;
   width: 100%;
   max-width: 118px;
-  filter: drop-shadow(0 14px 20px rgba(15, 23, 42, 0.08));
+  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.06));
 }
 
 .exam-head-actions {
@@ -405,20 +378,18 @@ watch(
   align-items: center;
   gap: 0.45rem;
   padding: 0.38rem;
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.66) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 16px 28px rgba(15, 23, 42, 0.06);
+  border-radius: 18px;
+  border: 1px solid var(--learn-line-soft);
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
 }
 
 .exam-progress-chip {
   display: inline-grid;
   gap: 0.12rem;
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 16%, rgba(255, 255, 255, 0.86) 84%);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, color-mix(in srgb, var(--card-accent) 8%, #ffffff 92%) 100%);
+  border-radius: 14px;
+  border: 1px solid var(--learn-line-soft);
+  background: rgba(255, 255, 255, 0.96);
   padding: 0.58rem 0.82rem;
   min-width: 5.8rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -435,28 +406,8 @@ watch(
   font-size: 1rem;
 }
 
-.submit-head-btn,
-.ghost-btn,
-.primary-btn {
-  border-radius: 999px;
-  font-size: 0.84rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-}
-
-.submit-head-btn,
-.primary-btn {
-  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
-  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
-  color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 24px color-mix(in srgb, var(--card-accent) 18%, rgba(15, 23, 42, 0.04));
-}
-
 .submit-head-btn {
-  padding: 0.64rem 1rem;
+  min-height: 2.45rem;
 }
 
 .exam-shell-layout {
@@ -479,17 +430,14 @@ watch(
 }
 
 .exam-side-summary {
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, color-mix(in srgb, var(--card-accent) 5%, #f8fafc 95%) 100%);
+  border: 1px solid var(--learn-line-soft);
+  border-radius: var(--learn-radius-md);
+  background: rgba(255, 255, 255, 0.94);
   padding: 0.88rem 0.95rem;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.7rem;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 16px 30px rgba(15, 23, 42, 0.055);
-  backdrop-filter: blur(14px);
+  box-shadow: var(--learn-panel-shadow-xs);
 }
 
 .exam-side-summary span {
@@ -506,20 +454,11 @@ watch(
 
 .exam-question-panel {
   min-width: 0;
-  border: 1px solid rgba(255, 255, 255, 0.84);
-  border-radius: 28px;
-  background:
-    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 14%, #ffffff 86%), transparent 28%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.9) 100%);
   display: flex;
   flex-direction: column;
   min-height: 72vh;
   max-height: calc(100vh - 1.8rem);
   overflow: hidden;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 24px 48px rgba(15, 23, 42, 0.08);
-  backdrop-filter: blur(18px);
 }
 
 .question-panel-head {
@@ -531,16 +470,7 @@ watch(
 }
 
 .question-order {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.28rem 0.58rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
-  color: var(--card-accent-strong);
-  font-size: 0.76rem;
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  width: fit-content;
 }
 
 .question-head-copy {
@@ -551,7 +481,6 @@ watch(
   margin: 0.5rem 0 0;
   color: #0f172a;
   font-size: 1.1rem;
-  letter-spacing: -0.02em;
 }
 
 .question-head-side {
@@ -568,16 +497,7 @@ watch(
 }
 
 .meta-chip {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  padding: 0.38rem 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.74);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(241, 245, 249, 0.88) 100%);
-  color: #475569;
-  font-size: 0.74rem;
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  white-space: nowrap;
 }
 
 .save-status {
@@ -610,11 +530,9 @@ watch(
   position: sticky;
   bottom: 0;
   z-index: 2;
-  border-top: 1px solid rgba(255, 255, 255, 0.82);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.76),
-    0 -12px 28px rgba(15, 23, 42, 0.05);
+  border-top: 1px solid var(--learn-line-muted);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.04);
   padding: 0.9rem 1.1rem 1rem;
   display: flex;
   align-items: center;
@@ -630,13 +548,7 @@ watch(
 }
 
 .ghost-btn {
-  border: 1px solid rgba(226, 232, 240, 0.92);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
-  color: #334155;
-  padding: 0.52rem 0.9rem;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.76),
-    0 10px 18px rgba(148, 163, 184, 0.08);
+  min-height: 2.35rem;
 }
 
 .ghost-btn:disabled,
@@ -647,7 +559,7 @@ watch(
 }
 
 .primary-btn {
-  padding: 0.52rem 0.9rem;
+  min-height: 2.35rem;
 }
 
 .progress-inline {

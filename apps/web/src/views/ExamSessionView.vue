@@ -101,13 +101,13 @@ watch(
 
 <template>
   <section class="exam-session-view" :style="currentExamAccentStyle">
-    <div v-if="loading" class="session-state">正在载入考试题目和已保存作答...</div>
-    <div v-else-if="errorText" class="session-state error">
+    <div v-if="loading" class="session-state learn-inline-state">正在载入考试题目和已保存作答...</div>
+    <div v-else-if="errorText" class="session-state learn-inline-state is-error">
       <strong>考试加载失败</strong>
       <p>{{ errorText }}</p>
       <div class="state-actions">
-        <button type="button" class="secondary-btn" @click="handleBack">返回首页</button>
-        <button type="button" class="primary-btn" @click="loadSession(sessionId)">重新加载</button>
+        <button type="button" class="secondary-btn learn-btn learn-btn-secondary" @click="handleBack">返回首页</button>
+        <button type="button" class="primary-btn learn-btn learn-btn-primary" @click="loadSession(sessionId)">重新加载</button>
       </div>
     </div>
 
@@ -147,30 +147,11 @@ watch(
 <style scoped>
 .exam-session-view {
   display: grid;
-  background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.1), transparent 24%),
-    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 38%, #f8fafc 100%);
 }
 
 .session-state {
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.24), transparent 28%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 18px 40px rgba(15, 23, 42, 0.055);
-  backdrop-filter: blur(18px);
   padding: 1.05rem 1.14rem;
   color: #334155;
-}
-
-.session-state.error {
-  border-color: rgba(254, 202, 202, 0.92);
-  background:
-    radial-gradient(circle at top right, rgba(254, 202, 202, 0.28), transparent 28%),
-    linear-gradient(180deg, rgba(255, 247, 247, 0.96) 0%, rgba(255, 255, 255, 0.92) 100%);
 }
 
 .session-state p {
@@ -186,29 +167,6 @@ watch(
 
 .secondary-btn,
 .primary-btn {
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  padding: 0.54rem 0.94rem;
-}
-
-.secondary-btn {
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
-  color: #334155;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 10px 20px rgba(148, 163, 184, 0.08);
-}
-
-.primary-btn {
-  border: 1px solid #2563eb;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
-  color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 26px rgba(37, 99, 235, 0.22);
+  min-height: 2.45rem;
 }
 </style>

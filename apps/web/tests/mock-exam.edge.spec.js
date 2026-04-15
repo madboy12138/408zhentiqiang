@@ -210,9 +210,62 @@ test.describe.serial('Edge 模拟考试', () => {
       await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模考`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
 
+      const sessionLayout = page.locator('.exam-shell-layout')
+      const sessionSidebar = page.locator('.exam-sidebar')
+      const sessionQuestionPanel = page.locator('.exam-question-panel')
+      const sessionBottomBar = page.locator('.exam-bottom-bar')
+      const sessionActionButtons = page.locator('.exam-bottom-bar .learn-btn')
+
+      await expect(sessionLayout).toBeVisible()
+      await expect(sessionSidebar).toBeVisible()
+      await expect(sessionQuestionPanel).toBeVisible()
+      await expect(sessionBottomBar).toBeVisible()
+      await expect(sessionActionButtons).toHaveCount(3)
+
+      const desktopSidebarBox = await sessionSidebar.boundingBox()
+      const desktopQuestionBox = await sessionQuestionPanel.boundingBox()
+      const desktopBottomBarBox = await sessionBottomBar.boundingBox()
+
+      expect(desktopSidebarBox).toBeTruthy()
+      expect(desktopQuestionBox).toBeTruthy()
+      expect(desktopBottomBarBox).toBeTruthy()
+      expect(desktopSidebarBox.x + desktopSidebarBox.width).toBeLessThan(desktopQuestionBox.x + 8)
+      expect(desktopBottomBarBox.y).toBeGreaterThan(desktopQuestionBox.y + (desktopQuestionBox.height * 0.6))
+
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
       await page.locator('.exam-option-btn').first().click()
       await expect(page.locator('.save-status')).toContainText('已自动保存')
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.reload()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+      await expect(sessionLayout).toBeVisible()
+      await expect(sessionSidebar).toBeVisible()
+      await expect(sessionQuestionPanel).toBeVisible()
+      await expect(sessionBottomBar).toBeVisible()
+
+      const mobileSidebarBox = await sessionSidebar.boundingBox()
+      const mobileQuestionBox = await sessionQuestionPanel.boundingBox()
+      const mobileBottomBarBox = await sessionBottomBar.boundingBox()
+      const mobileButtonMetrics = await sessionActionButtons.evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          width: node.getBoundingClientRect().width,
+          top: node.getBoundingClientRect().top
+        }))
+      )
+
+      expect(mobileSidebarBox).toBeTruthy()
+      expect(mobileQuestionBox).toBeTruthy()
+      expect(mobileBottomBarBox).toBeTruthy()
+      expect(mobileQuestionBox.y).toBeGreaterThan(mobileSidebarBox.y + mobileSidebarBox.height - 16)
+      expect(mobileBottomBarBox.y).toBeGreaterThan(mobileQuestionBox.y + (mobileQuestionBox.height * 0.55))
+      expect(mobileButtonMetrics.length).toBe(3)
+      expect(mobileButtonMetrics.every((item) => item.width > 44)).toBeTruthy()
+      expect(new Set(mobileButtonMetrics.map((item) => Math.round(item.top))).size).toBeGreaterThan(1)
+
+      await page.setViewportSize({ width: 1440, height: 1000 })
+      await page.reload()
+      await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: '交卷' }).click()
       await page.getByRole('button', { name: '确认交卷' }).click()

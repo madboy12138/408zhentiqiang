@@ -52,7 +52,7 @@ function answerCardAriaLabel(question) {
 </script>
 
 <template>
-  <section class="exam-answer-card">
+  <section class="exam-answer-card learn-workspace-card">
     <div class="answer-card-head">
       <h3>答题卡</h3>
       <p>点击题号可快速跳转。</p>
@@ -94,11 +94,6 @@ function answerCardAriaLabel(question) {
 
 <style scoped>
 .exam-answer-card {
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 0%, transparent 28%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%);
   padding: 1rem 1rem 0.95rem;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -106,7 +101,6 @@ function answerCardAriaLabel(question) {
   min-height: 0;
   max-height: min(42rem, calc(100vh - 11rem));
   overflow: hidden;
-  box-shadow: var(--learn-panel-shadow-xs);
 }
 
 .answer-card-head h3 {
@@ -146,15 +140,15 @@ function answerCardAriaLabel(question) {
 }
 
 .legend-item.current .legend-dot {
-  background: #2563eb;
+  background: var(--learn-primary);
 }
 
 .legend-item.answered .legend-dot {
-  background: #0f766e;
+  background: var(--learn-success-text);
 }
 
 .legend-item.marked .legend-dot {
-  background: #f59e0b;
+  background: var(--learn-warning-text);
 }
 
 .answer-card-scroll {
@@ -201,38 +195,43 @@ function answerCardAriaLabel(question) {
 .answer-card-item {
   position: relative;
   min-height: 46px;
-  border: 1px solid rgba(226, 232, 240, 0.82);
-  border-radius: 14px;
+  border: 1px solid var(--learn-line-muted);
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.96);
-  color: #475569;
+  color: var(--learn-text-body);
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .answer-card-item:hover {
-  border-color: color-mix(in srgb, var(--card-accent) 24%, #dbe3ef 76%);
-  background: color-mix(in srgb, var(--card-accent) 5%, #ffffff 95%);
+  border-color: color-mix(in srgb, var(--learn-primary) 18%, #dbe3ef 82%);
+  background: rgba(248, 250, 252, 0.98);
   transform: translateY(-1px);
 }
 
 .answer-card-item.current {
-  border-color: color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
-  background: linear-gradient(180deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
+  border-color: color-mix(in srgb, var(--learn-primary) 34%, transparent 66%);
+  background: linear-gradient(180deg, #5b7cff 0%, #7c8fff 100%);
   color: #ffffff;
-  box-shadow: 0 12px 24px color-mix(in srgb, var(--card-accent) 24%, rgba(15, 23, 42, 0.04));
+  box-shadow: 0 10px 20px rgba(91, 124, 255, 0.18);
 }
 
 .answer-card-item.answered {
-  border-color: color-mix(in srgb, var(--card-illustration-alt) 18%, #d7f6ec 82%);
-  background: color-mix(in srgb, var(--card-illustration-alt) 8%, #ffffff 92%);
-  color: #0f766e;
+  border-color: rgba(16, 185, 129, 0.18);
+  background: linear-gradient(180deg, rgba(236, 253, 245, 0.94) 0%, rgba(255, 255, 255, 0.96) 100%);
+  color: var(--learn-success-text);
 }
 
 .answer-card-item.current.answered {
-  border-color: color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
-  background: linear-gradient(180deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
+  border-color: color-mix(in srgb, var(--learn-primary) 34%, transparent 66%);
+  background: linear-gradient(180deg, #5b7cff 0%, #7c8fff 100%);
   color: #ffffff;
 }
 
@@ -248,15 +247,15 @@ function answerCardAriaLabel(question) {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #f59e0b;
+  background: var(--learn-warning-text);
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.92);
 }
 
-  .answer-card-no {
-    font-size: 1rem;
-    font-weight: 800;
-    line-height: 1;
-  }
+.answer-card-no {
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1;
+}
 
 @media (max-width: 1100px) {
   .exam-answer-card {

@@ -24,7 +24,7 @@ const formattedTime = computed(() => {
 </script>
 
 <template>
-  <div class="exam-timer" :class="toneClass">
+  <div class="exam-timer learn-chip" :class="toneClass">
     <span class="timer-label">剩余时间</span>
     <strong class="timer-value">{{ formattedTime }}</strong>
   </div>
@@ -35,14 +35,7 @@ const formattedTime = computed(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.62rem;
-  padding: 0.55rem 0.8rem;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, #e2e8f0 86%);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--card-accent) 6%, #f8fafc 94%) 100%);
   color: #0f172a;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 8px 16px rgba(15, 23, 42, 0.05);
 }
 
 .timer-label {
@@ -59,14 +52,14 @@ const formattedTime = computed(() => {
 }
 
 .exam-timer.warn {
-  border-color: rgba(251, 191, 36, 0.3);
-  background: #fffbeb;
+  border-color: rgba(251, 191, 36, 0.24);
+  background: linear-gradient(180deg, rgba(255, 247, 237, 0.98) 0%, rgba(255, 237, 213, 0.9) 100%);
   color: #92400e;
 }
 
 .exam-timer.danger {
-  border-color: rgba(248, 113, 113, 0.28);
-  background: #fff1f2;
+  border-color: rgba(248, 113, 113, 0.24);
+  background: linear-gradient(180deg, rgba(255, 241, 242, 0.98) 0%, rgba(254, 226, 226, 0.9) 100%);
   color: #b91c1c;
 }
 </style>
