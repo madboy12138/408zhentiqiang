@@ -1,8 +1,15 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
+import { useCurrentExamWorkspaceVisual } from '../composables/useCurrentExamWorkspaceVisual'
 import { useMockExamPage } from '../composables/pages/useMockExamPage'
 
+const route = useRoute()
 const recordsPanelRef = ref(null)
+const { currentExamWorkspaceCard, currentExamAccentStyle } = useCurrentExamWorkspaceVisual(route)
+const currentExamTitle = computed(() => currentExamWorkspaceCard.value?.title || '真题模考')
+const currentExamSubtitle = computed(() => currentExamWorkspaceCard.value?.subtitle || '历年题卷训练工作台')
 
 const {
   statsLoading,
@@ -43,7 +50,7 @@ function showHistoryPanel() {
 </script>
 
 <template>
-  <section class="mock-exam-view learn-grid-page">
+  <section class="mock-exam-view learn-grid-page" :style="currentExamAccentStyle">
     <section v-if="!isLoggedIn" class="login-hero">
       <div class="login-hero-copy">
         <span class="eyebrow">真题模考</span>
@@ -52,6 +59,15 @@ function showHistoryPanel() {
       </div>
 
       <div class="login-hero-side">
+        <div class="login-hero-visual" aria-hidden="true">
+          <div class="login-hero-art-shell">
+            <ExamWorkspaceIllustration
+              :icon-key="currentExamWorkspaceCard?.iconKey || 'cpu-core'"
+              :id-prefix="`mock-login-${route.query?.exam || 'default'}`"
+              class="login-hero-art"
+            />
+          </div>
+        </div>
         <div class="login-feature-list">
           <span v-for="item in launchChecklist" :key="item">{{ item }}</span>
         </div>
@@ -83,12 +99,25 @@ function showHistoryPanel() {
                     <div class="year-nav-heading">
                       <strong>{{ item.year }}</strong>
                       <span v-if="item.year === selectedYear" class="year-nav-hint">{{ item.metricHint }}</span>
-                      <span v-else class="year-nav-dot" :class="[item.status?.tone || item.highlightTag?.tone || 'idle']"></span>
+                    </div>
+                    <div v-if="item.year !== selectedYear" class="year-nav-meta">
+                      {{ item.status?.label || item.highlightTag?.label || item.metricHint }}
                     </div>
                     <div v-if="item.year === selectedYear" class="year-nav-tags">
                       <span v-if="item.status" class="status-tag" :class="item.status.tone">{{ item.status.label }}</span>
                       <span v-else-if="item.highlightTag" class="status-tag" :class="item.highlightTag.tone">{{ item.highlightTag.label }}</span>
                     </div>
+                  </div>
+
+                  <div
+                    class="year-nav-orb"
+                    :style="{
+                      '--year-ring-progress': `${item.scoreRingPercent}%`,
+                      '--year-ring-color': item.ringColor
+                    }"
+                    aria-hidden="true"
+                  >
+                    <span>{{ item.scoreRingLabel }}</span>
                   </div>
                 </button>
               </div>
@@ -102,6 +131,7 @@ function showHistoryPanel() {
           <header class="workspace-title">
             <span class="eyebrow muted">真题模考</span>
             <h1>历年题卷</h1>
+            <p class="workspace-subtitle">{{ currentExamTitle }} · {{ currentExamSubtitle }}</p>
           </header>
 
           <section class="global-overview-panel" aria-label="全局刷卷总览">
@@ -167,17 +197,19 @@ function showHistoryPanel() {
             <section class="hero-panel">
               <div class="hero-card-head">
                 <div class="hero-copy">
-                  <span class="eyebrow">{{ heroMeta.eyebrow }}</span>
+                  <span class="eyebrow">{{ currentExamTitle }}</span>
                   <h2>{{ heroMeta.title }}</h2>
                   <p>{{ heroMeta.summary }}</p>
                 </div>
               </div>
 
               <span class="hero-visual" aria-hidden="true">
-                <svg viewBox="0 0 48 48">
-                  <path d="M10 31 19 22l7 7 12-12" />
-                  <path d="M29 17h9v9" />
-                </svg>
+                <span class="hero-visual-halo"></span>
+                <ExamWorkspaceIllustration
+                  :icon-key="currentExamWorkspaceCard?.iconKey || 'cpu-core'"
+                  :id-prefix="`mock-hero-${route.query?.exam || 'default'}`"
+                  class="hero-visual-art"
+                />
               </span>
 
               <div class="hero-primary-stat">
@@ -420,6 +452,13 @@ function showHistoryPanel() {
   letter-spacing: -0.06em;
 }
 
+.workspace-subtitle {
+  margin: 0;
+  color: var(--learn-text-muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
 .section-copy h3 {
   font-size: 1rem;
   line-height: 1.2;
@@ -526,7 +565,7 @@ function showHistoryPanel() {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #4f7cff 0%, #8b7cff 100%);
+  background: linear-gradient(90deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
 }
 
 .year-sidebar {
@@ -539,44 +578,45 @@ function showHistoryPanel() {
 }
 
 .year-nav-shell {
-  min-height: 0;
   position: relative;
-  padding-left: 12px;
-}
-
-.year-nav-shell::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 9px;
-  width: 1px;
-  background: linear-gradient(180deg, rgba(79, 124, 255, 0.12) 0%, rgba(148, 163, 184, 0.08) 100%);
+  min-height: 0;
+  padding: 14px 12px 14px 14px;
+  border: 1px solid rgba(226, 232, 240, 0.88);
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(245, 248, 255, 0.68) 100%);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.02),
+    0 18px 36px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(12px);
 }
 
 .year-nav-scroll {
   max-height: none;
   overflow-y: visible;
+  padding-right: 2px;
 }
 
 .year-nav {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 
 .year-nav-item {
   position: relative;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  min-height: 42px;
-  padding: 10px 12px 10px 18px;
+  min-height: 66px;
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
   text-align: left;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background: transparent;
-  box-shadow: none;
+  border: 1px solid rgba(226, 232, 240, 0.7);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.02),
+    0 10px 24px rgba(15, 23, 42, 0.04);
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
@@ -587,30 +627,32 @@ function showHistoryPanel() {
 
 .year-nav-item:hover {
   transform: none;
-  box-shadow: none;
-  background: rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.02),
+    0 14px 28px rgba(15, 23, 42, 0.05);
+  background: rgba(255, 255, 255, 0.86);
 }
 
 .year-nav-rail {
   position: absolute;
-  top: 9px;
-  bottom: 9px;
-  left: 3px;
+  top: 10px;
+  bottom: 10px;
+  left: 5px;
   width: 3px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #4f7cff 0%, #8b7cff 100%);
+  background: linear-gradient(180deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
   opacity: 0;
   transition: opacity 0.2s ease;
 }
 
 .year-nav-item.active {
-  min-height: 98px;
-  padding: 14px 16px 14px 22px;
+  min-height: 86px;
+  padding: 14px 14px 14px 20px;
   border-color: rgba(226, 232, 240, 0.9);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 249, 255, 0.96) 100%);
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.02),
-    0 16px 28px rgba(79, 124, 255, 0.08);
+    0 16px 30px color-mix(in srgb, var(--card-accent) 16%, rgba(15, 23, 42, 0.02));
 }
 
 .year-nav-item.active .year-nav-rail {
@@ -629,43 +671,19 @@ function showHistoryPanel() {
 .year-nav-copy {
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 
 .year-nav-heading {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-start;
   gap: 8px;
-}
-
-.year-nav-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(203, 213, 225, 0.9);
-  box-shadow: 0 0 0 5px rgba(248, 250, 252, 0.9);
-}
-
-.year-nav-dot.active,
-.year-nav-dot.processing {
-  background: rgba(79, 124, 255, 0.92);
-}
-
-.year-nav-dot.review {
-  background: rgba(139, 124, 255, 0.92);
-}
-
-.year-nav-dot.orange {
-  background: rgba(251, 146, 60, 0.9);
-}
-
-.year-nav-dot.emerald {
-  background: rgba(52, 211, 153, 0.92);
 }
 
 .year-nav-heading strong {
   color: var(--learn-text-body);
-  font-size: 0.92rem;
+  font-size: 1rem;
   line-height: 1;
 }
 
@@ -677,14 +695,21 @@ function showHistoryPanel() {
 .year-nav-hint {
   display: inline-flex;
   align-items: center;
-  min-height: 16px;
-  padding: 0;
+  min-height: 18px;
+  padding: 0 6px;
   border-radius: 999px;
-  background: transparent;
+  background: rgba(248, 250, 252, 0.96);
   color: var(--learn-text-soft);
   font-size: 0.62rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.year-nav-meta {
+  color: var(--learn-text-soft);
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .year-nav-tags {
@@ -693,18 +718,52 @@ function showHistoryPanel() {
   gap: 6px;
 }
 
-.year-nav-hint.active-hint {
-  padding: 0 8px;
-  min-height: 20px;
-  background: rgba(248, 250, 252, 0.96);
-  color: var(--learn-text-muted);
-}
-
 .year-nav-item.active .year-nav-hint {
   background: rgba(248, 250, 252, 0.96);
   color: var(--learn-text-muted);
   padding: 0 8px;
   min-height: 20px;
+}
+
+.year-nav-orb {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background:
+    conic-gradient(var(--year-ring-color, #94a3b8) 0 var(--year-ring-progress, 0%), rgba(226, 232, 240, 0.96) var(--year-ring-progress, 0%) 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    0 6px 14px rgba(15, 23, 42, 0.08);
+}
+
+.year-nav-orb::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(226, 232, 240, 0.86);
+}
+
+.year-nav-orb span {
+  position: relative;
+  z-index: 1;
+  color: var(--learn-text-muted);
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.year-nav-item.active .year-nav-orb {
+  width: 50px;
+  height: 50px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.96),
+    0 10px 22px color-mix(in srgb, var(--card-accent) 22%, rgba(15, 23, 42, 0.02));
 }
 
 .dashboard-panel {
@@ -727,7 +786,7 @@ function showHistoryPanel() {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 88% 18%, rgba(139, 124, 255, 0.1), transparent 24%),
+    radial-gradient(circle at 88% 18%, color-mix(in srgb, var(--card-accent) 14%, #ffffff 86%), transparent 24%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 249, 255, 0.97) 100%);
 }
 
@@ -739,7 +798,7 @@ function showHistoryPanel() {
   width: 180px;
   height: 180px;
   border-radius: 999px;
-  background: radial-gradient(circle, rgba(79, 124, 255, 0.08) 0%, rgba(79, 124, 255, 0.02) 52%, transparent 72%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 0%, rgba(79, 124, 255, 0.02) 52%, transparent 72%);
   pointer-events: none;
 }
 
@@ -763,28 +822,34 @@ function showHistoryPanel() {
 
 .hero-visual {
   position: absolute;
-  top: 22px;
-  right: 162px;
-  width: 68px;
-  height: 68px;
+  top: 14px;
+  right: 138px;
+  width: 128px;
+  height: 128px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(139, 124, 255, 0.12) 0%, rgba(255, 255, 255, 0.98) 100%);
-  color: var(--learn-brand-violet);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  border-radius: 32px;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0) 78%);
   z-index: 1;
 }
 
-.hero-visual svg {
-  width: 34px;
-  height: 34px;
-  stroke: currentColor;
-  stroke-width: 2;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.hero-visual-halo {
+  position: absolute;
+  inset: 18px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 22%, #ffffff 78%) 0%, rgba(255, 255, 255, 0.08) 54%, rgba(255, 255, 255, 0) 76%),
+    radial-gradient(circle at 54% 42%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.08) 30%, rgba(255, 255, 255, 0) 68%);
+  filter: blur(1px);
+}
+
+.hero-visual-art {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 112px;
+  filter: drop-shadow(0 14px 22px rgba(15, 23, 42, 0.08));
 }
 
 .hero-primary-stat {
@@ -878,7 +943,7 @@ function showHistoryPanel() {
   font-size: 0.92rem;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 10px 24px rgba(91, 124, 255, 0.22);
+    0 10px 24px color-mix(in srgb, var(--card-accent) 28%, rgba(15, 23, 42, 0.03));
 }
 
 .hero-primary-cta svg {
@@ -892,10 +957,10 @@ function showHistoryPanel() {
 }
 
 .hero-primary-cta.is-review-cta {
-  background: linear-gradient(135deg, #496eff 0%, #677bff 52%, #8978ff 100%);
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 58%, var(--card-illustration-alt) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 14px 30px rgba(91, 124, 255, 0.32);
+    0 14px 30px color-mix(in srgb, var(--card-accent) 32%, rgba(15, 23, 42, 0.03));
 }
 
 .dashboard-stage {
@@ -1095,8 +1160,8 @@ function showHistoryPanel() {
 }
 
 .metric-total strong {
-  color: var(--learn-brand-blue);
-  font-size: 1rem;
+  color: var(--card-accent);
+  font-size: 1.08rem;
 }
 
 .task-actions {
@@ -1108,6 +1173,9 @@ function showHistoryPanel() {
   grid-template-columns: minmax(0, 1.2fr) minmax(260px, auto);
   gap: 24px;
   align-items: center;
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 12%, #ffffff 88%), transparent 26%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 255, 0.95) 100%);
 }
 
 .login-hero-copy h2 {
@@ -1120,6 +1188,29 @@ function showHistoryPanel() {
   display: grid;
   gap: 16px;
   justify-items: start;
+}
+
+.login-hero-visual {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.login-hero-art-shell {
+  width: 148px;
+  height: 132px;
+  display: grid;
+  place-items: center;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 16%, #ffffff 84%) 0%, rgba(255, 255, 255, 0.08) 54%, rgba(255, 255, 255, 0) 78%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(248, 250, 252, 0.74) 100%);
+}
+
+.login-hero-art {
+  width: 100%;
+  max-width: 126px;
+  filter: drop-shadow(0 14px 22px rgba(15, 23, 42, 0.08));
 }
 
 .login-feature-list span {
@@ -1147,8 +1238,8 @@ function showHistoryPanel() {
 
 .eyebrow {
   width: fit-content;
-  background: rgba(79, 124, 255, 0.1);
-  color: #3157d8;
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
 }
 
 .eyebrow.muted {
@@ -1159,8 +1250,8 @@ function showHistoryPanel() {
 .status-tag.blue,
 .status-tag.processing,
 .status-tag.active {
-  background: rgba(79, 124, 255, 0.1);
-  color: #3157d8;
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
 }
 
 .status-tag.violet,
@@ -1220,22 +1311,22 @@ function showHistoryPanel() {
 }
 
 .btn.primary {
-  background: linear-gradient(135deg, #5b7cff 0%, #7c8fff 100%);
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
   color: #ffffff;
-  box-shadow: 0 8px 24px rgba(91, 124, 255, 0.22);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--card-accent) 22%, rgba(15, 23, 42, 0.03));
 }
 
 .btn.secondary {
   background: #ffffff;
   color: var(--learn-text-strong);
-  border-color: #e2e8f0;
+  border-color: color-mix(in srgb, var(--card-accent) 10%, #e2e8f0 90%);
   box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 .btn.ghost {
   background: rgba(239, 246, 255, 0.92);
-  color: #3157d8;
-  border-color: rgba(191, 219, 254, 0.9);
+  color: var(--card-accent-strong);
+  border-color: color-mix(in srgb, var(--card-accent) 22%, #dbeafe 78%);
 }
 
 .btn.small {

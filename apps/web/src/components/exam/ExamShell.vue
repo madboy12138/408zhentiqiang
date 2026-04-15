@@ -8,6 +8,7 @@ import ExamSubjectivePanel from './ExamSubjectivePanel.vue'
 import ExamSubmitDialog from './ExamSubmitDialog.vue'
 import ExamTimer from './ExamTimer.vue'
 import LearningBackButton from '../LearningBackButton.vue'
+import ExamWorkspaceIllustration from '../workspace/ExamWorkspaceIllustration.vue'
 
 const props = defineProps({
   session: {
@@ -69,6 +70,10 @@ const props = defineProps({
   submitSaveProgress: {
     type: Object,
     default: () => ({})
+  },
+  workspaceCard: {
+    type: Object,
+    default: null
   }
 })
 
@@ -175,15 +180,28 @@ watch(
 <template>
   <section class="exam-shell">
     <header class="exam-shell-head">
-      <div class="exam-head-copy">
-        <div class="exam-head-row">
-          <LearningBackButton class="page-back-btn" label="返回真题模考首页" @click="emit('back')" />
+      <div class="exam-head-main">
+        <div class="exam-head-copy">
+          <div class="exam-head-row">
+            <LearningBackButton class="page-back-btn" label="返回真题模考首页" @click="emit('back')" />
+            <span v-if="workspaceCard?.title" class="exam-workspace-pill">{{ workspaceCard.title }}</span>
+          </div>
           <h2>{{ session.year }} 年真题模考</h2>
+          <p class="exam-head-subtitle" v-if="workspaceCard?.subtitle">{{ workspaceCard.subtitle }}</p>
+          <p>
+            {{ durationHeadline || '客观题自动判分，主观题会保留作答内容供你考后复盘。' }}
+            <template v-if="durationReasonSummary">{{ durationReasonSummary }}</template>
+          </p>
         </div>
-        <p>
-          {{ durationHeadline || '客观题自动判分，主观题会保留作答内容供你考后复盘。' }}
-          <template v-if="durationReasonSummary">{{ durationReasonSummary }}</template>
-        </p>
+
+        <div v-if="workspaceCard?.iconKey" class="exam-head-visual" aria-hidden="true">
+          <span class="exam-head-visual-halo"></span>
+          <ExamWorkspaceIllustration
+            :icon-key="workspaceCard.iconKey"
+            :id-prefix="`exam-shell-${session.year}-${workspaceCard.title || 'workspace'}`"
+            class="exam-head-illustration"
+          />
+        </div>
       </div>
 
       <div class="exam-head-actions">
@@ -288,18 +306,25 @@ watch(
   border: 1px solid rgba(255, 255, 255, 0.84);
   border-radius: 28px;
   background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.16), transparent 34%),
-    radial-gradient(circle at 85% 18%, rgba(165, 180, 252, 0.14), transparent 24%),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 16%, #ffffff 84%), transparent 34%),
+    radial-gradient(circle at 85% 18%, color-mix(in srgb, var(--card-illustration-end) 14%, #ffffff 86%), transparent 24%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 56%, rgba(238, 242, 255, 0.86) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.84),
     0 24px 48px rgba(15, 23, 42, 0.075);
   backdrop-filter: blur(18px);
   padding: 1rem 1.12rem 1.04rem;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
+}
+
+.exam-head-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 138px;
+  gap: 1rem;
+  align-items: center;
 }
 
 .exam-head-row {
@@ -309,16 +334,36 @@ watch(
   flex-wrap: wrap;
 }
 
+.exam-workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.9rem;
+  padding: 0.26rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, rgba(255, 255, 255, 0.86) 86%);
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
 .exam-head-copy h2 {
   margin: 0;
   color: #0f172a;
   font-size: clamp(1.24rem, 2vw, 1.42rem);
   line-height: 1.15;
   letter-spacing: -0.04em;
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #4338ca 100%);
+  background: linear-gradient(135deg, #0f172a 0%, color-mix(in srgb, var(--card-accent) 64%, #1e3a8a 36%) 58%, var(--card-illustration-end) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+.exam-head-subtitle {
+  margin: 0.22rem 0 0;
+  color: var(--learn-text-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
 }
 
 .exam-head-copy p {
@@ -326,6 +371,31 @@ watch(
   color: #475569;
   line-height: 1.62;
   font-size: 0.89rem;
+}
+
+.exam-head-visual {
+  position: relative;
+  width: 138px;
+  height: 116px;
+  display: grid;
+  place-items: center;
+}
+
+.exam-head-visual-halo {
+  position: absolute;
+  inset: 6px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%) 0%, rgba(255, 255, 255, 0.08) 56%, rgba(255, 255, 255, 0) 78%),
+    radial-gradient(circle at 55% 42%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.08) 28%, rgba(255, 255, 255, 0) 68%);
+}
+
+.exam-head-illustration {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 118px;
+  filter: drop-shadow(0 14px 20px rgba(15, 23, 42, 0.08));
 }
 
 .exam-head-actions {
@@ -347,8 +417,8 @@ watch(
   display: inline-grid;
   gap: 0.12rem;
   border-radius: 18px;
-  border: 1px solid rgba(219, 234, 254, 0.86);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(239, 246, 255, 0.84) 100%);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 16%, rgba(255, 255, 255, 0.86) 84%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, color-mix(in srgb, var(--card-accent) 8%, #ffffff 92%) 100%);
   padding: 0.58rem 0.82rem;
   min-width: 5.8rem;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
@@ -377,12 +447,12 @@ watch(
 
 .submit-head-btn,
 .primary-btn {
-  border: 1px solid #2563eb;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
   color: #ffffff;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 24px rgba(37, 99, 235, 0.18);
+    0 14px 24px color-mix(in srgb, var(--card-accent) 18%, rgba(15, 23, 42, 0.04));
 }
 
 .submit-head-btn {
@@ -411,7 +481,7 @@ watch(
 .exam-side-summary {
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 22px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(248, 250, 252, 0.74) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, color-mix(in srgb, var(--card-accent) 5%, #f8fafc 95%) 100%);
   padding: 0.88rem 0.95rem;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -439,7 +509,7 @@ watch(
   border: 1px solid rgba(255, 255, 255, 0.84);
   border-radius: 28px;
   background:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.16), transparent 28%),
+    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 14%, #ffffff 86%), transparent 28%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.9) 100%);
   display: flex;
   flex-direction: column;
@@ -466,8 +536,8 @@ watch(
   padding: 0.28rem 0.58rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
-  color: #1d4ed8;
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
   font-size: 0.76rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
@@ -640,6 +710,20 @@ watch(
 }
 
 @media (max-width: 1100px) {
+  .exam-shell-head {
+    grid-template-columns: 1fr;
+  }
+
+  .exam-head-main {
+    grid-template-columns: 1fr;
+  }
+
+  .exam-head-visual {
+    width: 100%;
+    max-width: 138px;
+    justify-self: start;
+  }
+
   .exam-shell-layout {
     grid-template-columns: 1fr;
   }

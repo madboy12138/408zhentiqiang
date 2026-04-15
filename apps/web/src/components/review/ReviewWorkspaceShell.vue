@@ -197,9 +197,12 @@ defineEmits(['retry'])
 
 .review-workspace-shell-retry {
   border-radius: 999px;
-  border: 1px solid var(--review-shell-retry-border, #dbe3ee);
-  background: var(--review-shell-retry-bg, #ffffff);
-  color: var(--review-shell-retry-color, #334155);
+  border: 1px solid var(--review-shell-retry-border, color-mix(in srgb, var(--card-accent) 18%, rgba(255, 255, 255, 0.82) 82%));
+  background: var(
+    --review-shell-retry-bg,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--card-accent) 6%, #f8fafc 94%) 100%)
+  );
+  color: var(--review-shell-retry-color, var(--card-accent-strong, #334155));
   cursor: pointer;
   padding: 0.5rem 0.84rem;
   font-size: 0.82rem;
@@ -222,9 +225,13 @@ defineEmits(['retry'])
 }
 
 .review-workspace-shell-action-state.tone-success {
-  border: 1px solid #bbf7d0;
-  background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 100%);
-  color: #15803d;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 24%, transparent 76%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 0%,
+    color-mix(in srgb, var(--card-accent) 8%, #f8fafc 92%) 100%
+  );
+  color: var(--card-accent-strong, #15803d);
 }
 
 .review-workspace-shell-layout {

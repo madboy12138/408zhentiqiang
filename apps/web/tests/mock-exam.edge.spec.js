@@ -222,17 +222,17 @@ test.describe.serial('Edge 模拟考试', () => {
 
       const heroPanel = page.locator('.hero-panel')
       const firstStatCard = page.locator('.dashboard-panel .stat-card').first()
-      const firstRecordCard = page.locator('.task-item.timeline-item').first()
+      const recordsPanel = page.locator('.records-panel')
 
       await expect(heroPanel).toBeVisible()
       await expect(firstStatCard).toBeVisible()
       await expect(targetYearNavItem).toBeVisible()
-      await expect(firstRecordCard).toBeVisible()
+      await expect(recordsPanel).toBeVisible()
 
       const desktopYearBox = await targetYearNavItem.boundingBox()
       const desktopHeroBox = await heroPanel.boundingBox()
       const desktopStatBox = await firstStatCard.boundingBox()
-      const desktopRecordBox = await firstRecordCard.boundingBox()
+      const desktopRecordBox = await recordsPanel.boundingBox()
 
       expect(desktopYearBox).toBeTruthy()
       expect(desktopHeroBox).toBeTruthy()
@@ -249,17 +249,17 @@ test.describe.serial('Edge 模拟考试', () => {
       const mobileYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       const mobileHeroPanel = page.locator('.hero-panel')
       const mobileFirstStatCard = page.locator('.dashboard-panel .stat-card').first()
-      const mobileFirstRecordCard = page.locator('.task-item.timeline-item').first()
+      const mobileRecordsPanel = page.locator('.records-panel')
 
       await expect(mobileYearNavItem).toBeVisible()
       await expect(mobileHeroPanel).toBeVisible()
       await expect(mobileFirstStatCard).toBeVisible()
-      await expect(mobileFirstRecordCard).toBeVisible()
+      await expect(mobileRecordsPanel).toBeVisible()
 
       const mobileYearBox = await mobileYearNavItem.boundingBox()
       const mobileHeroBox = await mobileHeroPanel.boundingBox()
       const mobileStatBox = await mobileFirstStatCard.boundingBox()
-      const mobileRecordBox = await mobileFirstRecordCard.boundingBox()
+      const mobileRecordBox = await mobileRecordsPanel.boundingBox()
 
       expect(mobileYearBox).toBeTruthy()
       expect(mobileHeroBox).toBeTruthy()

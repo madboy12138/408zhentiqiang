@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import LearningBackButton from '../components/LearningBackButton.vue'
+import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
+import { useCurrentExamWorkspaceVisual } from '../composables/useCurrentExamWorkspaceVisual'
 import { useExamResultPage } from '../composables/pages/useExamResultPage'
 
 const props = defineProps({
@@ -10,6 +13,8 @@ const props = defineProps({
   }
 })
 
+const route = useRoute()
+const { currentExamWorkspaceCard, currentExamAccentStyle } = useCurrentExamWorkspaceVisual(route)
 const sessionIdRef = computed(() => props.sessionId)
 const {
   loading,
@@ -44,22 +49,7 @@ const subjectGridColumnCount = computed(() => {
 </script>
 
 <template>
-  <section class="exam-result-view">
-    <header class="result-head">
-      <div class="result-head-row">
-        <LearningBackButton class="page-back-btn" label="返回" @click="goBackToMockExam" />
-        <h2>真题模考结果</h2>
-        <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
-      </div>
-      <p>
-        客观题成绩已经生成，主观题结果会在这里持续更新。
-        <template v-if="hasActiveSubjectiveGrading">结果会自动更新，你可以先查看已出分题目。</template>
-        <template v-else-if="subjectiveStatusSummary.failed > 0">部分主观题结果暂未生成，你仍可先查看已经完成的部分。</template>
-        <template v-else>本场模拟结果已完整生成，可继续查看各题表现与复盘内容。</template>
-      </p>
-      <p v-if="durationSummaryText" class="result-duration-summary">{{ durationSummaryText }}</p>
-    </header>
-
+  <section class="exam-result-view" :style="currentExamAccentStyle">
     <div v-if="loading && !result?.session" class="result-state loading">正在加载本场模拟结果...</div>
     <div v-else-if="errorText && !result?.session" class="result-state error">
       <strong>结果加载失败</strong>
@@ -68,101 +58,129 @@ const subjectGridColumnCount = computed(() => {
     </div>
 
     <template v-else-if="result?.session">
-      <section v-if="pageHeroMode === 'processing'" class="hero-score-card processing-hero-card">
-        <div class="processing-hero-main">
-          <div class="processing-status-pill">
-            <span class="processing-status-dot" aria-hidden="true"></span>
-            <span>AI 导师深度批阅中...</span>
+      <section class="result-top-stage">
+        <header class="result-head">
+          <div class="result-head-row">
+            <LearningBackButton class="page-back-btn" label="返回" @click="goBackToMockExam" />
+            <span v-if="currentExamWorkspaceCard?.title" class="result-workspace-pill">{{ currentExamWorkspaceCard.title }}</span>
+            <h2>真题模考结果</h2>
+            <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
           </div>
-          <div class="processing-copy-stack">
-            <h3 class="processing-hero-title">主观题正在批改中</h3>
-            <p class="processing-hero-highlight">客观题成绩已生成，结果会自动更新</p>
-            <p class="processing-hero-description">
-              系统正在整理主观题结果，并陆续生成每道题的批改反馈。
-            </p>
+          <p>
+            客观题成绩已经生成，主观题结果会在这里持续更新。
+            <template v-if="hasActiveSubjectiveGrading">结果会自动更新，你可以先查看已出分题目。</template>
+            <template v-else-if="subjectiveStatusSummary.failed > 0">部分主观题结果暂未生成，你仍可先查看已经完成的部分。</template>
+            <template v-else>本场模拟结果已完整生成，可继续查看各题表现与复盘内容。</template>
+          </p>
+          <p v-if="durationSummaryText" class="result-duration-summary">{{ durationSummaryText }}</p>
+        </header>
+
+        <section v-if="pageHeroMode === 'processing'" class="hero-score-card processing-hero-card">
+          <div class="processing-hero-main">
+            <div class="processing-status-pill">
+              <span class="processing-status-dot" aria-hidden="true"></span>
+              <span>AI 导师深度批阅中...</span>
+            </div>
+            <div class="processing-copy-stack">
+              <h3 class="processing-hero-title">主观题正在批改中</h3>
+              <p class="processing-hero-highlight">客观题成绩已生成，结果会自动更新</p>
+              <p class="processing-hero-description">
+                系统正在整理主观题结果，并陆续生成每道题的批改反馈。
+              </p>
+            </div>
+            <div class="processing-chip-row">
+              <span class="processing-chip">
+                <small>客观题初审得分</small>
+                <strong>{{ `${result.session.objectiveScore}/${result.session.objectiveTotalScore}` }}</strong>
+              </span>
+              <span class="processing-chip">
+                <small>考试总用时</small>
+                <strong>{{ `${Number(result.session.usedMinutes || 0)} 分钟` }}</strong>
+              </span>
+            </div>
           </div>
-          <div class="processing-chip-row">
-            <span class="processing-chip">
-              <small>客观题初审得分</small>
-              <strong>{{ `${result.session.objectiveScore}/${result.session.objectiveTotalScore}` }}</strong>
-            </span>
-            <span class="processing-chip">
-              <small>考试总用时</small>
-              <strong>{{ `${Number(result.session.usedMinutes || 0)} 分钟` }}</strong>
-            </span>
-          </div>
-        </div>
-        <div class="processing-hero-visual" aria-hidden="true">
-          <div class="processing-visual-wrap">
-            <div class="processing-orbit">
-              <span class="processing-orbit-halo halo-one"></span>
-              <span class="processing-orbit-halo halo-two"></span>
-              <div class="processing-orbit-ring">
-                <span class="processing-orbit-gloss"></span>
-                <div class="processing-core">
-                  <span class="processing-core-ping ping-one"></span>
-                  <span class="processing-core-ping ping-two"></span>
-                  <span class="processing-core-dot"></span>
+          <div class="processing-hero-visual" aria-hidden="true">
+            <div class="processing-visual-wrap">
+              <div class="processing-orbit">
+                <span class="processing-orbit-halo halo-one"></span>
+                <span class="processing-orbit-halo halo-two"></span>
+                <div class="processing-orbit-ring">
+                  <span class="processing-orbit-gloss"></span>
+                  <div class="processing-core">
+                    <span class="processing-core-ping ping-one"></span>
+                    <span class="processing-core-ping ping-two"></span>
+                    <span class="processing-core-dot"></span>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="processing-energy-stack">
-              <span class="processing-energy-line line-one"></span>
-              <span class="processing-energy-line line-two"></span>
-              <span class="processing-energy-line line-three"></span>
-              <span class="processing-energy-line line-four"></span>
+              <div class="processing-energy-stack">
+                <span class="processing-energy-line line-one"></span>
+                <span class="processing-energy-line line-two"></span>
+                <span class="processing-energy-line line-three"></span>
+                <span class="processing-energy-line line-four"></span>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section v-else class="hero-score-card">
-        <div class="hero-score-main" :class="`mode-${pageHeroMode}`">
-          <span class="hero-eyebrow">{{ heroState?.eyebrow }}</span>
-          <p v-if="heroState?.kicker" class="hero-kicker">{{ heroState?.kicker }}</p>
-          <div v-if="heroState?.mode === 'graded'" class="hero-score-stack">
-            <small>{{ heroState?.status }}</small>
-            <h3 class="hero-major-title">{{ heroState?.title }}</h3>
-            <strong class="hero-score-value">
-              {{ heroState?.score }}
-              <span>/ {{ heroState?.total }}</span>
-            </strong>
-          </div>
-          <div v-else class="hero-status-stack">
-            <small>{{ heroState?.status }}</small>
-            <h3 class="hero-major-title">{{ heroState?.title }}</h3>
-            <strong class="hero-status-value">{{ heroState?.status }}</strong>
-          </div>
-          <p class="hero-description">{{ heroState?.description }}</p>
-          <div class="hero-meta-row">
-            <span v-for="item in heroMeta" :key="item.key" class="hero-meta-chip">
-              <small>{{ item.label }}</small>
-              <strong>{{ item.value }}</strong>
-            </span>
-          </div>
-        </div>
-        <div class="hero-ring-card">
-          <div v-if="pageHeroMode === 'graded'"
-            class="score-ring"
-            :style="{ background: `conic-gradient(#2563eb 0 ${ringDisplay?.objectivePercent ?? 50}%, #14b8a6 ${ringDisplay?.objectivePercent ?? 50}% 100%)` }"
-          >
-            <div class="score-ring-inner">
-              <small>得分构成</small>
-              <strong>{{ `${ringDisplay?.objectivePercent}%` }}</strong>
+        <section v-else class="hero-score-card result-hero-body">
+          <div class="hero-score-main" :class="`mode-${pageHeroMode}`">
+            <span class="hero-eyebrow">{{ heroState?.eyebrow }}</span>
+            <p v-if="heroState?.kicker" class="hero-kicker">{{ heroState?.kicker }}</p>
+            <div v-if="heroState?.mode === 'graded'" class="hero-score-stack">
+              <small>{{ heroState?.status }}</small>
+              <h3 class="hero-major-title">{{ heroState?.title }}</h3>
+              <strong class="hero-score-value">
+                {{ heroState?.score }}
+                <span>/ {{ heroState?.total }}</span>
+              </strong>
+            </div>
+            <div v-else class="hero-status-stack">
+              <small>{{ heroState?.status }}</small>
+              <h3 class="hero-major-title">{{ heroState?.title }}</h3>
+              <strong class="hero-status-value">{{ heroState?.status }}</strong>
+            </div>
+            <p class="hero-description">{{ heroState?.description }}</p>
+            <div class="hero-meta-row">
+              <span v-for="item in heroMeta" :key="item.key" class="hero-meta-chip">
+                <small>{{ item.label }}</small>
+                <strong>{{ item.value }}</strong>
+              </span>
             </div>
           </div>
-          <div v-else class="failed-badge-shell" aria-hidden="true">
-            <div class="failed-badge-core">!</div>
+
+          <div v-if="currentExamWorkspaceCard?.iconKey" class="hero-stage-art" aria-hidden="true">
+            <span class="hero-stage-art-halo"></span>
+            <ExamWorkspaceIllustration
+              :icon-key="currentExamWorkspaceCard.iconKey"
+              :id-prefix="`result-hero-${route.query?.exam || 'default'}`"
+              class="hero-stage-illustration"
+            />
           </div>
-          <div v-if="pageHeroMode === 'graded'" class="score-ring-legend">
-            <span class="legend-line objective">{{ ringDisplay?.objectiveLabel }}</span>
-            <span class="legend-line subjective">{{ ringDisplay?.subjectiveLabel }}</span>
+
+          <div class="hero-ring-card">
+            <div v-if="pageHeroMode === 'graded'"
+              class="score-ring"
+              :style="{ background: `conic-gradient(var(--card-accent) 0 ${ringDisplay?.objectivePercent ?? 50}%, var(--card-illustration-alt) ${ringDisplay?.objectivePercent ?? 50}% 100%)` }"
+            >
+              <div class="score-ring-inner">
+                <small>得分构成</small>
+                <strong>{{ `${ringDisplay?.objectivePercent}%` }}</strong>
+              </div>
+            </div>
+            <div v-else class="failed-badge-shell" aria-hidden="true">
+              <div class="failed-badge-core">!</div>
+            </div>
+            <div v-if="pageHeroMode === 'graded'" class="score-ring-legend">
+              <span class="legend-line objective">{{ ringDisplay?.objectiveLabel }}</span>
+              <span class="legend-line subjective">{{ ringDisplay?.subjectiveLabel }}</span>
+            </div>
+            <div v-else class="score-ring-legend muted">
+              <span class="legend-line objective">部分题目结果暂未生成</span>
+              <span class="legend-line subjective">可先查看已完成部分</span>
+            </div>
           </div>
-          <div v-else class="score-ring-legend muted">
-            <span class="legend-line objective">部分题目结果暂未生成</span>
-            <span class="legend-line subjective">可先查看已完成部分</span>
-          </div>
-        </div>
+        </section>
       </section>
 
       <section class="result-summary-grid dual-track-grid">
@@ -194,7 +212,6 @@ const subjectGridColumnCount = computed(() => {
           </p>
         </article>
       </section>
-
       <section class="result-panel">
         <div class="section-head">
           <div class="section-title-group">
@@ -328,17 +345,25 @@ const subjectGridColumnCount = computed(() => {
     linear-gradient(180deg, #f8fafc 0%, #f1f5f9 42%, #f8fafc 100%);
 }
 
-.result-head {
+.result-top-stage {
   border: 1px solid rgba(255, 255, 255, 0.84);
-  border-radius: 24px;
-  padding: 1rem 1.12rem 1.04rem;
+  border-radius: 28px;
+  padding: 1rem 1.12rem 1.18rem;
   background:
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.14), transparent 30%),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 14%, #ffffff 86%), transparent 28%),
+    radial-gradient(circle at 86% 18%, color-mix(in srgb, var(--card-illustration-end) 12%, #ffffff 88%), transparent 24%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.84),
     0 18px 40px rgba(15, 23, 42, 0.055);
   backdrop-filter: blur(18px);
+  display: grid;
+  gap: 1rem;
+}
+
+.result-head {
+  padding: 0 0 1rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.78);
 }
 
 .result-head-row {
@@ -355,6 +380,19 @@ const subjectGridColumnCount = computed(() => {
   line-height: 1.2;
 }
 
+.result-workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.9rem;
+  padding: 0.26rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, rgba(255, 255, 255, 0.86) 86%);
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
 .result-head p {
   margin: 0.42rem 0 0;
   color: #475569;
@@ -363,7 +401,7 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .result-duration-summary {
-  color: #1e3a8a;
+  color: var(--card-accent-strong);
   font-weight: 600;
 }
 
@@ -373,8 +411,8 @@ const subjectGridColumnCount = computed(() => {
   border-radius: 999px;
   padding: 0.3rem 0.62rem;
   border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
-  color: #1d4ed8;
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
   font-size: 0.76rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
@@ -424,20 +462,15 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .hero-score-card {
-  border: 1px solid rgba(255, 255, 255, 0.84);
-  border-radius: 28px;
-  padding: 1.35rem 1.4rem;
-  background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.16), transparent 26%),
-    radial-gradient(circle at 85% 20%, rgba(20, 184, 166, 0.12), transparent 24%),
-    linear-gradient(135deg, #ffffff 0%, #f8fbff 54%, #edf4ff 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 24px 48px rgba(15, 23, 42, 0.075);
+  padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) auto;
   gap: 1.2rem;
   align-items: center;
+}
+
+.result-hero-body {
+  grid-template-columns: minmax(0, 1.18fr) minmax(108px, 0.62fr) auto;
 }
 
 .processing-hero-card {
@@ -453,6 +486,31 @@ const subjectGridColumnCount = computed(() => {
     inset 0 1px 0 rgba(255, 255, 255, 0.82);
   grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.85fr);
   gap: 1.6rem;
+}
+
+.hero-stage-art {
+  position: relative;
+  width: 100%;
+  min-height: 188px;
+  display: grid;
+  place-items: center;
+}
+
+.hero-stage-art-halo {
+  position: absolute;
+  inset: 18px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 16%, #ffffff 84%) 0%, rgba(255, 255, 255, 0.08) 56%, rgba(255, 255, 255, 0) 78%),
+    radial-gradient(circle at 56% 42%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.08) 28%, rgba(255, 255, 255, 0) 68%);
+}
+
+.hero-stage-illustration {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 132px;
+  filter: drop-shadow(0 14px 22px rgba(15, 23, 42, 0.08));
 }
 
 .processing-hero-card::before {
@@ -694,7 +752,7 @@ const subjectGridColumnCount = computed(() => {
 
 .hero-kicker {
   margin: 0;
-  color: #2563eb;
+  color: var(--card-accent-strong);
   font-size: 0.9rem;
   font-weight: 700;
   line-height: 1.6;
@@ -706,8 +764,8 @@ const subjectGridColumnCount = computed(() => {
   padding: 0.32rem 0.62rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.74);
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
-  color: #1d4ed8;
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
   font-size: 0.74rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
@@ -757,7 +815,7 @@ const subjectGridColumnCount = computed(() => {
 .hero-status-value {
   font-size: clamp(1rem, 2.6vw, 1.2rem);
   letter-spacing: 0;
-  color: #2563eb;
+  color: var(--card-accent-strong);
   font-weight: 800;
 }
 
@@ -891,11 +949,11 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .legend-line.objective::before {
-  background: #2563eb;
+  background: var(--card-accent);
 }
 
 .legend-line.subjective::before {
-  background: #14b8a6;
+  background: var(--card-illustration-alt);
 }
 
 .score-ring-legend.muted .legend-line::before {
@@ -913,16 +971,16 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .primary-btn {
-  border: 1px solid #2563eb;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
   color: #ffffff;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 24px rgba(37, 99, 235, 0.18);
+    0 14px 24px color-mix(in srgb, var(--card-accent) 18%, rgba(15, 23, 42, 0.04));
 }
 
 .secondary-btn {
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 10%, rgba(226, 232, 240, 0.9) 90%);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
   color: #334155;
   box-shadow:
@@ -936,7 +994,7 @@ const subjectGridColumnCount = computed(() => {
   font-weight: 700;
   cursor: pointer;
   padding: 0.56rem 0.92rem;
-  border: 1px solid #dbe3ee;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 10%, #dbe3ee 90%);
   background: transparent;
   color: #475569;
 }
@@ -955,12 +1013,12 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .objective-track-card {
-  background: rgba(239, 246, 255, 0.24);
+  background: color-mix(in srgb, var(--card-accent) 8%, #ffffff 92%);
 }
 
 .subjective-track-card {
   border-left: 1px solid rgba(226, 232, 240, 0.72);
-  background: rgba(238, 242, 255, 0.24);
+  background: color-mix(in srgb, var(--card-illustration-end) 8%, #ffffff 92%);
 }
 
 .track-card-head {
@@ -988,13 +1046,13 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .track-rate-pill {
-  background: rgba(219, 234, 254, 0.5);
-  color: #1d4ed8;
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
 }
 
 .track-status-pill {
-  background: rgba(224, 231, 255, 0.5);
-  color: #4338ca;
+  background: color-mix(in srgb, var(--card-illustration-end) 10%, #ffffff 90%);
+  color: var(--card-illustration-end);
 }
 
 .track-score-row {
@@ -1031,7 +1089,7 @@ const subjectGridColumnCount = computed(() => {
   height: 100%;
   min-width: 0.45rem;
   border-radius: inherit;
-  background: linear-gradient(90deg, #60a5fa 0%, #2563eb 100%);
+  background: linear-gradient(90deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
 }
 
 .track-overview-text {
@@ -1634,13 +1692,13 @@ button.heatmap-cell:focus-visible {
 }
 
 .result-exit-btn {
-  border: 1px solid #2563eb;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
   color: #ffffff;
   border-radius: 999px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 26px rgba(37, 99, 235, 0.2);
+    0 14px 26px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
   min-height: 2.8rem;
   padding: 0.84rem 1.7rem;
   font-size: 0.95rem;
@@ -1653,7 +1711,7 @@ button.heatmap-cell:focus-visible {
 
 .result-exit-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 24px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 14px 24px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
 }
 
 @media (max-width: 800px) {
@@ -1682,9 +1740,15 @@ button.heatmap-cell:focus-visible {
     border-top: 1px solid rgba(226, 232, 240, 0.7);
   }
 
-  .hero-score-card {
+  .hero-score-card,
+  .result-hero-body {
     grid-template-columns: 1fr;
     justify-items: start;
+  }
+
+  .hero-stage-art {
+    width: 100%;
+    min-height: 132px;
   }
 
   .processing-hero-card {

@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import LearningBackButton from '../components/LearningBackButton.vue'
+import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
+import { useCurrentExamWorkspaceVisual } from '../composables/useCurrentExamWorkspaceVisual'
 import ReviewWorkspaceHeader from '../components/review/ReviewWorkspaceHeader.vue'
 import ReviewWorkspaceShell from '../components/review/ReviewWorkspaceShell.vue'
 import { useExamReviewPage } from '../composables/pages/useExamReviewPage'
@@ -26,6 +29,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['back', 'wrong-book-updated'])
+const route = useRoute()
+const { currentExamWorkspaceCard, currentExamAccentStyle } = useCurrentExamWorkspaceVisual(route)
 
 const {
   actionErrorText,
@@ -90,7 +95,7 @@ const selectedItemHeaderChips = computed(() => {
 </script>
 
 <template>
-  <section class="exam-review-view">
+  <section class="exam-review-view" :style="currentExamAccentStyle">
     <ReviewWorkspaceShell
       :loading="loading"
       :has-items="Boolean(reviewItems.length)"
@@ -111,6 +116,7 @@ const selectedItemHeaderChips = computed(() => {
         <div class="review-toolbar-main">
           <div class="review-toolbar-row">
             <LearningBackButton class="page-back-btn" label="返回" @click="handleBack" />
+            <span v-if="currentExamWorkspaceCard?.title" class="review-workspace-pill">{{ currentExamWorkspaceCard.title }}</span>
             <h2>考试复盘</h2>
           </div>
           <div class="review-toolbar-facts">
@@ -118,18 +124,28 @@ const selectedItemHeaderChips = computed(() => {
             <span>当前题量 {{ summary.totalReviewItems }}</span>
           </div>
         </div>
-        <div v-if="reviewItems.length" class="review-toolbar-batch">
-          <button
-            type="button"
-            class="batch-wrong-book-btn"
-            :disabled="!canAddObjectiveWrongBookBatch"
-            :aria-busy="isAddingObjectiveWrongBookBatch ? 'true' : 'false'"
-            :title="objectiveWrongBookBatchHint"
-            @click="addObjectiveWrongBookBatch"
-          >
-            {{ objectiveWrongBookBatchButtonLabel }}
-          </button>
-          <p>{{ objectiveWrongBookBatchHint }}</p>
+        <div class="review-toolbar-side">
+          <div v-if="currentExamWorkspaceCard?.iconKey" class="review-toolbar-art" aria-hidden="true">
+            <span class="review-toolbar-art-halo"></span>
+            <ExamWorkspaceIllustration
+              :icon-key="currentExamWorkspaceCard.iconKey"
+              :id-prefix="`review-toolbar-${route.query?.exam || 'default'}`"
+              class="review-toolbar-illustration"
+            />
+          </div>
+          <div v-if="reviewItems.length" class="review-toolbar-batch">
+            <button
+              type="button"
+              class="batch-wrong-book-btn"
+              :disabled="!canAddObjectiveWrongBookBatch"
+              :aria-busy="isAddingObjectiveWrongBookBatch ? 'true' : 'false'"
+              :title="objectiveWrongBookBatchHint"
+              @click="addObjectiveWrongBookBatch"
+            >
+              {{ objectiveWrongBookBatchButtonLabel }}
+            </button>
+            <p>{{ objectiveWrongBookBatchHint }}</p>
+          </div>
         </div>
       </template>
 
@@ -225,15 +241,15 @@ const selectedItemHeaderChips = computed(() => {
   --review-shell-border: var(--glass-border);
   --review-shell-surface-bg: var(--glass-bg);
   --review-shell-toolbar-bg:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.22), transparent 28%),
+    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 14%, #ffffff 86%), transparent 28%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
   --review-shell-layout-columns: minmax(280px, 336px) minmax(0, 1.45fr);
   --review-shell-layout-min-height: 500px;
   --review-shell-list-bg:
-    radial-gradient(circle at top left, rgba(191, 219, 254, 0.16), transparent 28%),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%), transparent 28%),
     linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(241, 245, 249, 0.78) 100%);
   --review-shell-workspace-bg:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.14), transparent 26%),
+    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 8%, #ffffff 92%), transparent 26%),
     linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
   display: flex;
   flex-direction: column;
@@ -259,11 +275,57 @@ const selectedItemHeaderChips = computed(() => {
   flex-wrap: wrap;
 }
 
+.review-workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.9rem;
+  padding: 0.26rem 0.68rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, rgba(255, 255, 255, 0.86) 86%);
+  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
+  color: var(--card-accent-strong);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
 .review-toolbar-row h2 {
   margin: 0;
   color: #0f172a;
   font-size: 1.22rem;
   line-height: 1.2;
+}
+
+.review-toolbar-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.9rem;
+  flex: 0 1 auto;
+}
+
+.review-toolbar-art {
+  position: relative;
+  width: 116px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+}
+
+.review-toolbar-art-halo {
+  position: absolute;
+  inset: 8px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 16%, #ffffff 84%) 0%, rgba(255, 255, 255, 0.08) 56%, rgba(255, 255, 255, 0) 78%),
+    radial-gradient(circle at 56% 42%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.08) 28%, rgba(255, 255, 255, 0) 68%);
+}
+
+.review-toolbar-illustration {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 98px;
+  filter: drop-shadow(0 14px 22px rgba(15, 23, 42, 0.08));
 }
 
 .review-toolbar-facts {
@@ -275,7 +337,7 @@ const selectedItemHeaderChips = computed(() => {
 .review-toolbar-facts span {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(241, 245, 249, 0.78) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, color-mix(in srgb, var(--card-accent) 5%, #f1f5f9 95%) 100%);
   padding: 0.26rem 0.56rem;
   color: #475569;
   font-size: 0.74rem;
@@ -285,18 +347,17 @@ const selectedItemHeaderChips = computed(() => {
 
 .review-toolbar-batch {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   gap: 0.62rem;
-  flex: 0 1 34rem;
-  flex-wrap: wrap;
-  min-width: min(100%, 17rem);
+  min-width: min(100%, 18rem);
 }
 
 .batch-wrong-book-btn {
   border-radius: 8px;
-  border: 1px solid #2563eb;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
   color: #ffffff;
   cursor: pointer;
   min-height: 2.28rem;
@@ -307,13 +368,13 @@ const selectedItemHeaderChips = computed(() => {
   white-space: nowrap;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 12px 22px rgba(37, 99, 235, 0.16);
+    0 12px 22px color-mix(in srgb, var(--card-accent) 16%, rgba(15, 23, 42, 0.04));
   transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
 .batch-wrong-book-btn:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 12px 20px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 12px 20px color-mix(in srgb, var(--card-accent) 18%, rgba(15, 23, 42, 0.04));
 }
 
 .batch-wrong-book-btn:disabled {
@@ -337,14 +398,14 @@ const selectedItemHeaderChips = computed(() => {
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 800;
-  border: 1px solid #2563eb;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
   color: #ffffff;
   cursor: pointer;
   padding: 0.56rem 0.9rem;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 24px rgba(37, 99, 235, 0.2);
+    0 14px 24px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
 }
 
 .primary-btn:disabled {
@@ -365,10 +426,10 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .secondary-btn {
-  border: 1px solid rgba(185, 28, 28, 0.34);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 10%, rgba(226, 232, 240, 0.9) 90%);
   border-radius: 6px;
   background: #ffffff;
-  color: #b91c1c;
+  color: var(--card-accent-strong);
   cursor: pointer;
   font-size: 0.82rem;
   font-weight: 800;
@@ -388,13 +449,13 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .review-exit-btn {
-  border: 1px solid #2563eb;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
   color: #ffffff;
   border-radius: 999px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 26px rgba(37, 99, 235, 0.2);
+    0 14px 26px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
   min-height: 2.8rem;
   padding: 0.84rem 1.7rem;
   font-size: 0.95rem;
@@ -407,7 +468,7 @@ const selectedItemHeaderChips = computed(() => {
 
 .review-exit-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 24px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 14px 24px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
 }
 
 .review-list-item {
@@ -456,15 +517,15 @@ const selectedItemHeaderChips = computed(() => {
 
 .review-list-item.active {
   background:
-    radial-gradient(circle at top left, rgba(219, 234, 254, 0.82), transparent 44%),
+    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%), transparent 44%),
     linear-gradient(180deg, rgba(239, 246, 255, 0.96) 0%, rgba(244, 247, 255, 0.96) 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 16px 28px rgba(37, 99, 235, 0.12);
+    0 16px 28px color-mix(in srgb, var(--card-accent) 16%, rgba(15, 23, 42, 0.04));
 }
 
 .review-list-item.active::before {
-  background: #3b82f6;
+  background: var(--card-accent);
 }
 
 .review-item-top {
@@ -532,7 +593,7 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .review-list-item.active .review-item-title-line strong {
-  color: #1d4ed8;
+  color: var(--card-accent-strong);
 }
 
 .review-item-status {
@@ -831,6 +892,18 @@ const selectedItemHeaderChips = computed(() => {
     overflow: visible;
   }
 
+  .review-toolbar-side {
+    width: 100%;
+    justify-content: flex-start;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .review-toolbar-art {
+    width: 104px;
+    height: 82px;
+  }
+
   .review-list-item {
     flex: 0 0 224px;
     min-height: 88px;
@@ -864,6 +937,15 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 @media (max-width: 720px) {
+  .review-toolbar-side {
+    gap: 0.72rem;
+  }
+
+  .review-toolbar-art {
+    width: 88px;
+    height: 72px;
+  }
+
   .workspace-actions {
     flex-direction: column;
     align-items: flex-start;

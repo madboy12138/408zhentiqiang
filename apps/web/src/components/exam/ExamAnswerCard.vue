@@ -95,8 +95,10 @@ function answerCardAriaLabel(question) {
 <style scoped>
 .exam-answer-card {
   border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 22px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 0%, transparent 28%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%);
   padding: 1rem 1rem 0.95rem;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
@@ -104,7 +106,7 @@ function answerCardAriaLabel(question) {
   min-height: 0;
   max-height: min(42rem, calc(100vh - 11rem));
   overflow: hidden;
-  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.06);
+  box-shadow: var(--learn-panel-shadow-xs);
 }
 
 .answer-card-head h3 {
@@ -184,8 +186,8 @@ function answerCardAriaLabel(question) {
 
 .answer-card-section-head h4 {
   margin: 0;
-  color: #334155;
-  font-size: 0.76rem;
+  color: var(--learn-text-muted);
+  font-size: 0.74rem;
   font-weight: 800;
   letter-spacing: 0.03em;
 }
@@ -199,7 +201,7 @@ function answerCardAriaLabel(question) {
 .answer-card-item {
   position: relative;
   min-height: 46px;
-  border: 1px solid rgba(226, 232, 240, 0.95);
+  border: 1px solid rgba(226, 232, 240, 0.82);
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.96);
   color: #475569;
@@ -210,27 +212,27 @@ function answerCardAriaLabel(question) {
 }
 
 .answer-card-item:hover {
-  border-color: rgba(59, 130, 246, 0.28);
-  background: #f8fbff;
+  border-color: color-mix(in srgb, var(--card-accent) 24%, #dbe3ef 76%);
+  background: color-mix(in srgb, var(--card-accent) 5%, #ffffff 95%);
   transform: translateY(-1px);
 }
 
 .answer-card-item.current {
-  border-color: #2563eb;
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  border-color: color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(180deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
   color: #ffffff;
-  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.24);
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--card-accent) 24%, rgba(15, 23, 42, 0.04));
 }
 
 .answer-card-item.answered {
-  border-color: rgba(15, 118, 110, 0.16);
-  background: #f0fdfa;
+  border-color: color-mix(in srgb, var(--card-illustration-alt) 18%, #d7f6ec 82%);
+  background: color-mix(in srgb, var(--card-illustration-alt) 8%, #ffffff 92%);
   color: #0f766e;
 }
 
 .answer-card-item.current.answered {
-  border-color: #2563eb;
-  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  border-color: color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(180deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
   color: #ffffff;
 }
 

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ExamShell from '../components/exam/ExamShell.vue'
+import { useCurrentExamWorkspaceVisual } from '../composables/useCurrentExamWorkspaceVisual'
 import { normalizeExamCode } from '../router/examRouteContext'
 import {
   buildMockExamLandingLocation,
@@ -20,6 +21,7 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
+const { currentExamWorkspaceCard, currentExamAccentStyle } = useCurrentExamWorkspaceVisual(route)
 
 const sessionIdRef = computed(() => props.sessionId)
 const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
@@ -98,7 +100,7 @@ watch(
 </script>
 
 <template>
-  <section class="exam-session-view">
+  <section class="exam-session-view" :style="currentExamAccentStyle">
     <div v-if="loading" class="session-state">正在载入考试题目和已保存作答...</div>
     <div v-else-if="errorText" class="session-state error">
       <strong>考试加载失败</strong>
@@ -126,6 +128,7 @@ watch(
       :submitting="submitting"
       :auto-submitting="autoSubmitting"
       :submit-save-progress="submitSaveProgress"
+      :workspace-card="currentExamWorkspaceCard"
       @back="handleBack"
       @select-question="selectQuestion"
       @select-option="selectChoice"

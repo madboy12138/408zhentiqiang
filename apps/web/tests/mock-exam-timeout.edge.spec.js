@@ -146,8 +146,8 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
 
       await expectLandingFollowUpState(page, year)
-      await expect(page.locator('.dashboard-grid')).toContainText('本年均分')
-      await expect(page.locator('.dashboard-grid')).toContainText('本年正确率')
+      await expect(page.locator('.dashboard-panel')).toContainText('本年均分')
+      await expect(page.locator('.dashboard-panel')).toContainText('本年正确率')
 
       const statsPayload = await fetchAuthedJson(request, accessToken, buildExamApiPath('/api/v1/exams/stats/yearly'))
       expect(Number(statsPayload?.overall?.expiredSessionCount || 0)).toBeGreaterThanOrEqual(1)

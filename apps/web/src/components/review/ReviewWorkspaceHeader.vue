@@ -74,9 +74,13 @@ defineProps({
   align-items: center;
   padding: 0.28rem 0.58rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.92) 100%);
-  color: #1d4ed8;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, rgba(255, 255, 255, 0.86) 86%);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--card-accent) 12%, #ffffff 88%) 0%,
+    color-mix(in srgb, var(--card-illustration-alt) 12%, #ffffff 88%) 100%
+  );
+  color: var(--card-accent-strong);
   font-size: 0.76rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
@@ -100,9 +104,13 @@ defineProps({
   align-items: center;
   border-radius: 999px;
   padding: 0.34rem 0.62rem;
-  border: 1px solid rgba(255, 255, 255, 0.74);
-  background: linear-gradient(180deg, rgba(239, 246, 255, 0.92) 0%, rgba(224, 231, 255, 0.88) 100%);
-  color: #1d4ed8;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 12%, rgba(255, 255, 255, 0.86) 88%);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--card-accent) 9%, #ffffff 91%) 0%,
+    color-mix(in srgb, var(--card-illustration-alt) 10%, #ffffff 90%) 100%
+  );
+  color: var(--card-accent-strong);
   font-size: 0.74rem;
   font-weight: 800;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
@@ -144,8 +152,12 @@ defineProps({
 
 .review-workspace-chip.reviewed,
 .review-workspace-chip.status-reviewed {
-  background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
-  color: #1d4ed8;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--card-accent) 12%, #ffffff 88%) 0%,
+    color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%) 100%
+  );
+  color: var(--card-accent-strong);
 }
 
 .review-workspace-chip.pending,

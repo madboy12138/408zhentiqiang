@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, createApp, h, markRaw, nextTick, ref } from 'vue'
 
+vi.mock('vue-router', () => ({
+  useRoute: () => ({
+    query: {
+      exam: '408',
+      year: '2025'
+    }
+  })
+}))
+
 async function mountView(ViewComponent, props = {}) {
   const container = document.createElement('div')
   document.body.appendChild(container)

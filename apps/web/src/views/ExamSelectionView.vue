@@ -2,7 +2,9 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
+import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
 import { useAuth } from '../composables/useAuth'
+import { buildWorkspaceAccentStyle } from '../utils/examWorkspaceVisuals'
 import {
   buildRedirectLocationWithExam,
   resolveExamSelectionRedirectTarget
@@ -25,65 +27,6 @@ const activeExamCode = ref('')
 const activeCategory = ref('all')
 const searchTerm = ref('')
 
-const ACCENT_STYLES = {
-  blue: {
-    accent: '#2563eb',
-    accentSoft: '#dbeafe',
-    accentMuted: '#eff6ff',
-    accentStrong: '#1d4ed8',
-    accentContrast: '#0f172a',
-    border: 'rgba(37, 99, 235, 0.18)',
-    glow: 'rgba(37, 99, 235, 0.12)',
-    illustrationStart: '#60a5fa',
-    illustrationEnd: '#2563eb',
-    illustrationAlt: '#38bdf8',
-    gradient:
-      'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(244, 249, 255, 0.98) 100%)'
-  },
-  indigo: {
-    accent: '#5b5bd6',
-    accentSoft: '#e5e7ff',
-    accentMuted: '#f5f3ff',
-    accentStrong: '#4338ca',
-    accentContrast: '#0f172a',
-    border: 'rgba(91, 91, 214, 0.2)',
-    glow: 'rgba(91, 91, 214, 0.14)',
-    illustrationStart: '#818cf8',
-    illustrationEnd: '#5b5bd6',
-    illustrationAlt: '#a855f7',
-    gradient:
-      'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 244, 255, 0.98) 100%)'
-  },
-  teal: {
-    accent: '#0f9f8f',
-    accentSoft: '#ccfbf1',
-    accentMuted: '#f0fdfa',
-    accentStrong: '#0f766e',
-    accentContrast: '#0f172a',
-    border: 'rgba(15, 159, 143, 0.2)',
-    glow: 'rgba(13, 148, 136, 0.14)',
-    illustrationStart: '#2dd4bf',
-    illustrationEnd: '#0f9f8f',
-    illustrationAlt: '#34d399',
-    gradient:
-      'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(241, 253, 250, 0.98) 100%)'
-  },
-  orange: {
-    accent: '#ea580c',
-    accentSoft: '#ffedd5',
-    accentMuted: '#fff7ed',
-    accentStrong: '#c2410c',
-    accentContrast: '#0f172a',
-    border: 'rgba(234, 88, 12, 0.2)',
-    glow: 'rgba(234, 88, 12, 0.13)',
-    illustrationStart: '#fb923c',
-    illustrationEnd: '#ea580c',
-    illustrationAlt: '#ef4444',
-    gradient:
-      'linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 246, 238, 0.98) 100%)'
-  }
-}
-
 function createSearchText(exam) {
   return [
     exam.code,
@@ -98,7 +41,6 @@ function createSearchText(exam) {
 
 const exams = computed(() =>
   listExamDefinitions().map((exam) => {
-    const accent = ACCENT_STYLES[exam.workspaceCard.accentTone] || ACCENT_STYLES.blue
     const visibleSections = exam.sections.slice(0, MAX_VISIBLE_SECTIONS)
     const hiddenSectionCount = Math.max(exam.sections.length - visibleSections.length, 0)
 
@@ -113,19 +55,7 @@ const exams = computed(() =>
       searchText: createSearchText(exam),
       visibleSections,
       hiddenSectionCount,
-      accentStyle: {
-        '--card-accent': accent.accent,
-        '--card-accent-soft': accent.accentSoft,
-        '--card-accent-muted': accent.accentMuted,
-        '--card-accent-strong': accent.accentStrong,
-        '--card-accent-contrast': accent.accentContrast,
-        '--card-border': accent.border,
-        '--card-glow': accent.glow,
-        '--card-gradient': accent.gradient,
-        '--card-illustration-start': accent.illustrationStart,
-        '--card-illustration-end': accent.illustrationEnd,
-        '--card-illustration-alt': accent.illustrationAlt
-      }
+      accentStyle: buildWorkspaceAccentStyle(exam.workspaceCard)
     }
   })
 )
@@ -311,163 +241,11 @@ onBeforeUnmount(() => {
             </div>
 
             <div class="exam-card-art" :class="`tone-${exam.accentTone}`" aria-hidden="true">
-              <svg v-if="exam.iconKey === 'cpu-core'" viewBox="0 0 160 120" class="card-illustration">
-                <defs>
-                  <linearGradient :id="`cpuStroke-${exam.code}`" x1="12%" x2="88%" y1="18%" y2="86%">
-                    <stop offset="0%" stop-color="var(--card-illustration-start)" />
-                    <stop offset="100%" stop-color="var(--card-illustration-end)" />
-                  </linearGradient>
-                </defs>
-                <rect
-                  x="44"
-                  y="22"
-                  width="72"
-                  height="72"
-                  rx="18"
-                  fill="rgba(255,255,255,0.82)"
-                  :stroke="`url(#cpuStroke-${exam.code})`"
-                  stroke-width="5"
-                />
-                <rect
-                  x="61"
-                  y="39"
-                  width="38"
-                  height="38"
-                  rx="11"
-                  fill="rgba(96,165,250,0.12)"
-                  :stroke="`url(#cpuStroke-${exam.code})`"
-                  stroke-width="4"
-                />
-                <path
-                  d="M54 15v16M72 12v16M88 12v16M106 15v16M54 87v18M72 90v18M88 90v18M106 87v18M36 31h16M36 49h16M36 67h16M36 85h16M108 31h16M108 49h16M108 67h16M108 85h16"
-                  :stroke="`url(#cpuStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-width="4.2"
-                />
-                <path
-                  d="M68 58h24M80 46v24"
-                  stroke="var(--card-illustration-alt)"
-                  stroke-linecap="round"
-                  stroke-width="4.6"
-                />
-              </svg>
-
-              <svg v-else-if="exam.iconKey === 'finance-graph'" viewBox="0 0 160 120" class="card-illustration">
-                <defs>
-                  <linearGradient :id="`financeStroke-${exam.code}`" x1="14%" x2="86%" y1="16%" y2="90%">
-                    <stop offset="0%" stop-color="var(--card-illustration-start)" />
-                    <stop offset="100%" stop-color="var(--card-illustration-end)" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M34 88h92"
-                  :stroke="`url(#financeStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-width="5"
-                />
-                <path
-                  d="M44 78 66 58l18 12 26-28 18 8"
-                  fill="none"
-                  :stroke="`url(#financeStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="6"
-                />
-                <circle cx="44" cy="78" r="6" fill="var(--card-illustration-alt)" />
-                <circle cx="66" cy="58" r="6" fill="var(--card-illustration-start)" />
-                <circle cx="84" cy="70" r="6" fill="var(--card-illustration-alt)" />
-                <circle cx="110" cy="42" r="6" fill="var(--card-illustration-end)" />
-                <circle cx="128" cy="50" r="6" fill="var(--card-illustration-start)" />
-                <path
-                  d="M113 28h22v22"
-                  :stroke="`url(#financeStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="4.8"
-                />
-              </svg>
-
-              <svg v-else-if="exam.iconKey === 'book-sprout'" viewBox="0 0 160 120" class="card-illustration">
-                <defs>
-                  <linearGradient :id="`bookStroke-${exam.code}`" x1="14%" x2="86%" y1="16%" y2="90%">
-                    <stop offset="0%" stop-color="var(--card-illustration-start)" />
-                    <stop offset="100%" stop-color="var(--card-illustration-end)" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M48 88V40c0-8 6-14 14-14h50v52H64c-6.6 0-12 5.4-12 12Z"
-                  fill="rgba(255,255,255,0.82)"
-                  :stroke="`url(#bookStroke-${exam.code})`"
-                  stroke-linejoin="round"
-                  stroke-width="5"
-                />
-                <path
-                  d="M80 26c0-10 9-18 20-18-1 9-6 15-14 19"
-                  fill="none"
-                  stroke="var(--card-illustration-alt)"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="4.8"
-                />
-                <path
-                  d="M80 26c0-10-9-18-20-18 1 9 6 15 14 19"
-                  fill="none"
-                  :stroke="`url(#bookStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="4.8"
-                />
-                <path
-                  d="M80 26v30"
-                  :stroke="`url(#bookStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-width="4.6"
-                />
-                <path
-                  d="M64 42h34M64 56h26"
-                  :stroke="`url(#bookStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-width="4"
-                />
-              </svg>
-
-              <svg v-else viewBox="0 0 160 120" class="card-illustration">
-                <defs>
-                  <linearGradient :id="`targetStroke-${exam.code}`" x1="12%" x2="88%" y1="16%" y2="90%">
-                    <stop offset="0%" stop-color="var(--card-illustration-start)" />
-                    <stop offset="100%" stop-color="var(--card-illustration-end)" />
-                  </linearGradient>
-                </defs>
-                <circle
-                  cx="82"
-                  cy="58"
-                  r="32"
-                  fill="rgba(255,255,255,0.82)"
-                  :stroke="`url(#targetStroke-${exam.code})`"
-                  stroke-width="5"
-                />
-                <circle cx="82" cy="58" r="20" fill="none" :stroke="`url(#targetStroke-${exam.code})`" stroke-width="5" />
-                <circle cx="82" cy="58" r="8" fill="var(--card-illustration-alt)" />
-                <path
-                  d="M82 58 120 30"
-                  :stroke="`url(#targetStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-width="5"
-                />
-                <path
-                  d="M112 30h18v18"
-                  :stroke="`url(#targetStroke-${exam.code})`"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="4.8"
-                />
-                <path
-                  d="M36 88h20M66 88h12M36 74h32"
-                  stroke="var(--card-illustration-alt)"
-                  stroke-linecap="round"
-                  stroke-width="4.8"
-                />
-              </svg>
+              <ExamWorkspaceIllustration
+                :icon-key="exam.iconKey"
+                :id-prefix="`workspace-card-${exam.code}`"
+                class="card-illustration"
+              />
             </div>
           </div>
 

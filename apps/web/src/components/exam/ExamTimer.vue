@@ -37,8 +37,12 @@ const formattedTime = computed(() => {
   gap: 0.62rem;
   padding: 0.55rem 0.8rem;
   border-radius: 16px;
-  background: #f8fafc;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, #e2e8f0 86%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--card-accent) 6%, #f8fafc 94%) 100%);
   color: #0f172a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 8px 16px rgba(15, 23, 42, 0.05);
 }
 
 .timer-label {
@@ -55,11 +59,13 @@ const formattedTime = computed(() => {
 }
 
 .exam-timer.warn {
+  border-color: rgba(251, 191, 36, 0.3);
   background: #fffbeb;
   color: #92400e;
 }
 
 .exam-timer.danger {
+  border-color: rgba(248, 113, 113, 0.28);
   background: #fff1f2;
   color: #b91c1c;
 }

@@ -137,9 +137,11 @@ const dialogCopy = computed(() => {
   top: 50%;
   transform: translate(-50%, -50%);
   width: min(92vw, 440px);
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, #e2e8f0 86%);
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.96);
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 0%, transparent 30%),
+    rgba(255, 255, 255, 0.96);
   box-shadow: 0 30px 80px rgba(15, 23, 42, 0.26);
   z-index: 50;
   overflow: hidden;
@@ -230,7 +232,7 @@ const dialogCopy = computed(() => {
   justify-content: space-between;
   gap: 0.8rem;
   border-radius: 18px;
-  background: rgba(248, 250, 252, 0.92);
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, color-mix(in srgb, var(--card-accent) 5%, #ffffff 95%) 100%);
 }
 
 .submit-save-progress {
@@ -290,7 +292,7 @@ const dialogCopy = computed(() => {
 }
 
 .secondary-btn {
-  border: 1px solid #dbe3ee;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 10%, #dbe3ee 90%);
   background: transparent;
   color: #334155;
   padding: 0.56rem 0.98rem;
@@ -301,11 +303,11 @@ const dialogCopy = computed(() => {
 }
 
 .primary-btn {
-  border: 1px solid #2563eb;
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
+  background: linear-gradient(180deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
   color: #ffffff;
   padding: 0.56rem 0.98rem;
-  box-shadow: 0 10px 18px rgba(37, 99, 235, 0.18);
+  box-shadow: 0 10px 18px color-mix(in srgb, var(--card-accent) 18%, rgba(15, 23, 42, 0.04));
 }
 
 @media (max-width: 520px) {
