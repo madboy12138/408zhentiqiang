@@ -1,5 +1,8 @@
 <script setup>
+import { ref } from 'vue'
 import { useMockExamPage } from '../composables/pages/useMockExamPage'
+
+const recordsPanelRef = ref(null)
 
 const {
   statsLoading,
@@ -11,22 +14,21 @@ const {
   openLoginDialog,
   formatScore,
   formatMinutesCompact,
-  formatMinutesLong,
   historyHydratedOnce,
   analyticsReady,
   yearCards,
-  recommendation,
   selectedYear,
   selectedYearCard,
   selectedYearHistoryRows,
   globalOverviewPanel,
-  selectedYearSummary,
-  selectedYearFocusFacts,
+  heroMeta,
+  heroTagList,
   heroBannerText,
   heroBannerActionLabel,
   heroBannerActionMode,
   heroBannerStateLabel,
   heroBannerVisible,
+  dashboardTrendFeedback,
   dashboardStats,
   launchChecklist,
   updateSelectedYear,
@@ -34,17 +36,22 @@ const {
   openHistoryResult,
   openHistoryReview
 } = useMockExamPage()
+
+function showHistoryPanel() {
+  recordsPanelRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 </script>
 
 <template>
-  <section class="mock-exam-view">
+  <section class="mock-exam-view learn-grid-page">
     <section v-if="!isLoggedIn" class="login-hero">
       <div class="login-hero-copy">
         <span class="eyebrow">真题模考</span>
-        <h2>登录后开启年度真题模考</h2>
-        <p>保存模考进度、历史记录与复盘数据。</p>
+        <h2>登录后接着刷整卷记录</h2>
+        <p>年份进度、复盘档案和最近结果都会留在这里，回来就能直接续上。</p>
       </div>
-      <div class="login-hero-actions">
+
+      <div class="login-hero-side">
         <div class="login-feature-list">
           <span v-for="item in launchChecklist" :key="item">{{ item }}</span>
         </div>
@@ -53,401 +60,429 @@ const {
     </section>
 
     <template v-else>
-        <section class="global-overview-panel" aria-label="全局刷卷总览">
-          <div class="global-overview-head">
-            <span>{{ globalOverviewPanel.title }}</span>
+      <section class="campaign-shell">
+        <aside class="year-sidebar">
+          <div class="sidebar-header">
+            <span class="eyebrow muted">全局训练轴</span>
           </div>
 
-          <div class="global-overview-grid">
-            <article class="overview-block progress-block">
-              <div class="overview-copy">
+          <div class="year-nav-shell">
+            <div v-if="yearCards.length" class="year-nav-scroll learn-soft-scroll">
+              <div class="year-nav">
+                <button
+                  v-for="item in yearCards"
+                  :key="item.year"
+                  type="button"
+                  class="year-nav-item"
+                  :class="[item.status ? `status-${item.status.tone}` : 'idle', { active: item.year === selectedYear }]"
+                  @click="updateSelectedYear(item.year)"
+                >
+                  <span class="year-nav-rail" aria-hidden="true"></span>
+
+                  <div class="year-nav-copy">
+                    <div class="year-nav-heading">
+                      <strong>{{ item.year }}</strong>
+                      <span v-if="item.year === selectedYear" class="year-nav-hint">{{ item.metricHint }}</span>
+                      <span v-else class="year-nav-dot" :class="[item.status?.tone || item.highlightTag?.tone || 'idle']"></span>
+                    </div>
+                    <div v-if="item.year === selectedYear" class="year-nav-tags">
+                      <span v-if="item.status" class="status-tag" :class="item.status.tone">{{ item.status.label }}</span>
+                      <span v-else-if="item.highlightTag" class="status-tag" :class="item.highlightTag.tone">{{ item.highlightTag.label }}</span>
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div v-else class="state sidebar-empty">正在整理可开练年份，稍后会在这里显示。</div>
+          </div>
+        </aside>
+
+        <div class="campaign-main">
+          <header class="workspace-title">
+            <span class="eyebrow muted">真题模考</span>
+            <h1>历年题卷</h1>
+          </header>
+
+          <section class="global-overview-panel" aria-label="全局刷卷总览">
+            <div class="section-copy overview-copy-head">
+              <span class="overview-panel-title">{{ globalOverviewPanel.title }}</span>
+            </div>
+
+            <div class="global-overview-grid">
+              <article class="overview-block tone-blue">
                 <div class="overview-heading">
-                  <span class="overview-icon progress-icon" aria-hidden="true">
+                  <span class="overview-icon" aria-hidden="true">
                     <svg viewBox="0 0 20 20">
                       <path d="M4.5 14.75h11" />
                       <path d="M5 10.5 8 7.5l2.5 2.5L15 5.5" />
                     </svg>
                   </span>
-                  <span class="overview-label">{{ globalOverviewPanel.progress.label }}</span>
+                  <span>{{ globalOverviewPanel.progress.label }}</span>
                 </div>
-                <div class="overview-metric-row">
-                  <strong>{{ globalOverviewPanel.progress.value }}</strong>
-                  <small>{{ globalOverviewPanel.progress.hint }}</small>
+                <strong>{{ globalOverviewPanel.progress.value }}</strong>
+                <p>{{ globalOverviewPanel.progress.hint }}</p>
+                <div class="overview-progress-track" aria-hidden="true">
+                  <span :style="{ width: `${globalOverviewPanel.progress.percent}%` }"></span>
                 </div>
-              </div>
-              <div class="overview-progress-track" aria-hidden="true">
-                <span :style="{ width: `${globalOverviewPanel.progress.percent}%` }"></span>
-              </div>
-            </article>
+              </article>
 
-            <article class="overview-block diagnosis-block">
-              <div class="overview-copy">
+              <article class="overview-block tone-orange">
                 <div class="overview-heading">
-                  <span class="overview-icon diagnosis-icon" aria-hidden="true">
+                  <span class="overview-icon" aria-hidden="true">
                     <svg viewBox="0 0 20 20">
                       <path d="M10 2.5 3.5 6v8L10 17.5 16.5 14V6L10 2.5Z" />
                       <circle cx="10" cy="10" r="2.2" />
                     </svg>
                   </span>
-                  <span class="overview-label">{{ globalOverviewPanel.diagnosis.label }}</span>
+                  <span>{{ globalOverviewPanel.diagnosis.label }}</span>
                 </div>
-                <div class="overview-metric-row">
-                  <strong class="is-danger">{{ globalOverviewPanel.diagnosis.value }}</strong>
-                </div>
+                <strong>{{ globalOverviewPanel.diagnosis.value }}</strong>
                 <p>{{ globalOverviewPanel.diagnosis.detail }}</p>
-              </div>
-            </article>
+              </article>
 
-            <article class="overview-block accumulation-block">
-              <div class="overview-copy">
+              <article class="overview-block tone-emerald">
                 <div class="overview-heading">
-                  <span class="overview-icon accumulation-icon" aria-hidden="true">
+                  <span class="overview-icon" aria-hidden="true">
                     <svg viewBox="0 0 20 20">
                       <path d="M5.25 5.25h9.5v9.5h-9.5z" />
                       <path d="M7.5 10h5" />
                       <path d="M10 7.5v5" />
                     </svg>
                   </span>
-                  <span class="overview-label">{{ globalOverviewPanel.accumulation.label }}</span>
+                  <span>{{ globalOverviewPanel.accumulation.label }}</span>
                 </div>
-                <div class="overview-metric-row">
-                  <strong>{{ globalOverviewPanel.accumulation.value }}</strong>
-                </div>
-              </div>
-              <div class="overview-substats">
-                <small>{{ globalOverviewPanel.accumulation.objectiveText }}</small>
-                <small>{{ globalOverviewPanel.accumulation.subjectiveText }}</small>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section class="campaign-shell">
-          <aside class="year-sidebar">
-            <div class="sidebar-header">
-              <span class="eyebrow muted">年份导航</span>
-              <h3>历年真题卷</h3>
+                <strong>{{ globalOverviewPanel.accumulation.value }}</strong>
+                <p>{{ globalOverviewPanel.accumulation.objectiveText }}</p>
+                <p>{{ globalOverviewPanel.accumulation.subjectiveText }}</p>
+              </article>
             </div>
-            <div class="year-nav-shell">
-              <div v-if="yearCards.length" class="year-nav-scroll">
-                <div class="year-nav">
-                  <button
-                    v-for="item in yearCards"
-                    :key="item.year"
-                    type="button"
-                    class="year-nav-item"
-                    :class="[item.status ? `status-${item.status.tone}` : 'idle', { active: item.year === selectedYear }]"
-                    @click="updateSelectedYear(item.year)"
-                  >
-                    <div class="year-nav-copy">
-                      <div class="year-nav-heading">
-                        <strong>{{ item.year }}</strong>
-                        <span v-if="item.status" class="status-tag" :class="item.status.tone">{{ item.status.label }}</span>
-                      </div>
-                    </div>
-                    <div
-                      class="year-nav-ring"
-                      :style="{ background: `conic-gradient(${item.ringColor} 0 ${item.scoreRingPercent}%, rgba(148, 163, 184, 0.18) ${item.scoreRingPercent}% 100%)` }"
-                    >
-                      <span>{{ item.scoreRingLabel }}</span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-              <div v-else class="state sidebar-empty">正在整理可开练年份，稍后会在这里显示。</div>
-            </div>
-          </aside>
+          </section>
 
-          <div class="campaign-main">
+          <section class="dashboard-panel">
+            <div class="section-copy dashboard-copy">
+              <span class="eyebrow muted">本年数据概览</span>
+            </div>
+
             <section class="hero-panel">
-              <div class="hero-copy">
-                <span class="eyebrow">当前聚焦</span>
-                <h2>{{ selectedYear }} 年真题模拟</h2>
-                <p v-if="selectedYearSummary">{{ selectedYearSummary }}</p>
-                <div class="hero-tags">
-                  <span v-if="selectedYearCard?.status" class="status-tag" :class="selectedYearCard.status.tone">{{ selectedYearCard.status.label }}</span>
-                  <span v-if="recommendation.year === selectedYear" class="status-tag active">建议优先</span>
+              <div class="hero-card-head">
+                <div class="hero-copy">
+                  <span class="eyebrow">{{ heroMeta.eyebrow }}</span>
+                  <h2>{{ heroMeta.title }}</h2>
+                  <p>{{ heroMeta.summary }}</p>
                 </div>
-                <div v-if="heroBannerVisible" class="hero-banner" :class="{ 'is-updating': heroBannerActionMode === 'view_result', 'is-review-ready': heroBannerActionMode === 'review' }">
-                  <div class="hero-banner-copy">
-                    <span v-if="heroBannerStateLabel" class="hero-banner-state">{{ heroBannerStateLabel }}</span>
-                    <p>{{ heroBannerText }}</p>
-                  </div>
-                  <button type="button" class="btn primary" :disabled="creating || !selectedYearCard" @click="handleHeroBannerAction">
-                    {{ creating ? '正在创建考试...' : heroBannerActionLabel }}
+              </div>
+
+              <span class="hero-visual" aria-hidden="true">
+                <svg viewBox="0 0 48 48">
+                  <path d="M10 31 19 22l7 7 12-12" />
+                  <path d="M29 17h9v9" />
+                </svg>
+              </span>
+
+              <div class="hero-primary-stat">
+                <span>{{ dashboardStats[0]?.label || '本年均分' }}</span>
+                <strong>{{ dashboardStats[0]?.value || '--' }}</strong>
+                <p>{{ dashboardStats[0]?.detail || '完成首场模考后显示' }}</p>
+              </div>
+
+              <div v-if="heroTagList.length" class="hero-tags">
+                <span v-for="item in heroTagList" :key="item.label" class="status-tag" :class="item.tone">{{ item.label }}</span>
+              </div>
+
+              <div
+                v-if="heroBannerVisible"
+                class="hero-banner"
+                :class="{ 'is-updating': heroBannerActionMode === 'view_result', 'is-review-ready': heroBannerActionMode === 'review' }"
+              >
+                <div class="hero-side-actions">
+                  <button type="button" class="btn secondary" @click="showHistoryPanel">
+                    {{ heroMeta.secondaryActionLabel }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn primary hero-primary-cta"
+                    :class="{ 'is-review-cta': heroBannerActionMode === 'review' }"
+                    :disabled="creating || !selectedYearCard"
+                    @click="handleHeroBannerAction"
+                  >
+                    <span>{{ creating ? '正在创建考试...' : heroBannerActionLabel }}</span>
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M4.75 10h10.5" />
+                      <path d="m10.75 5 4.5 5-4.5 5" />
+                    </svg>
                   </button>
                 </div>
-                <p v-if="actionErrorText" class="error-text">{{ actionErrorText }}</p>
-                <div class="launch-checklist">
-                  <span v-for="item in launchChecklist" :key="item">{{ item }}</span>
-                </div>
-                <div class="hero-focus-grid">
-                  <article v-for="item in selectedYearFocusFacts" :key="item.label" class="hero-focus-card">
-                    <span>{{ item.label }}</span>
-                    <strong>{{ item.value }}</strong>
-                    <p>{{ item.detail }}</p>
-                  </article>
+
+                <div class="hero-banner-copy">
+                  <span class="hero-banner-state">{{ heroBannerStateLabel || '智能建议' }}</span>
+                  <p>{{ heroBannerText }}</p>
                 </div>
               </div>
+
+              <p v-if="actionErrorText" class="error-text">{{ actionErrorText }}</p>
             </section>
 
-            <section class="dashboard-panel">
-              <div class="section-copy">
-                <span class="eyebrow muted">数据看板</span>
-                <h3>本年数据概览</h3>
-              </div>
+            <div v-if="statsLoading && !analyticsReady" class="state dashboard-state">正在汇总模考数据...</div>
+            <div v-else-if="statsErrorText && !analyticsReady" class="state error dashboard-state">
+              <strong>数据看板暂时不可用</strong>
+              <p>{{ statsErrorText }}</p>
+            </div>
+            <div v-else class="dashboard-stage">
+              <article
+                v-if="dashboardStats[1]"
+                class="stat-card metric-best"
+                :class="[dashboardStats[1].tone, `chip-${String(dashboardStats[1].chip || '').toLowerCase()}`]"
+              >
+                <div class="stat-card-top">
+                  <span>{{ dashboardStats[1].label }}</span>
+                  <em>{{ dashboardStats[1].chip }}</em>
+                </div>
+                <strong>{{ dashboardStats[1].value }}</strong>
+                <p>{{ dashboardStats[1].detail }}</p>
+                <span class="stat-card-visual" aria-hidden="true">
+                  <svg viewBox="0 0 72 72">
+                    <path d="M14 47 28 33l10 10 20-20" />
+                    <path d="M47 23h11v11" />
+                    <circle cx="28" cy="33" r="4" />
+                    <circle cx="58" cy="23" r="4" />
+                  </svg>
+                </span>
+              </article>
 
-              <div v-if="statsLoading && !analyticsReady" class="state dashboard-state">正在汇总模考数据...</div>
-              <div v-else-if="statsErrorText && !analyticsReady" class="state error dashboard-state">
-                <strong>数据看板暂时不可用</strong>
-                <p>{{ statsErrorText }}</p>
-              </div>
-              <div v-else class="dashboard-grid">
-                <article v-for="item in dashboardStats" :key="item.label" class="stat-card" :class="[item.tone, `chip-${String(item.chip || '').toLowerCase()}`]">
-                  <div class="stat-card-top">
-                    <span>{{ item.label }}</span>
-                    <em>{{ item.chip }}</em>
+              <article class="stat-card metric-feedback" :class="dashboardTrendFeedback.tone">
+                <div class="stat-card-top">
+                  <span>{{ dashboardTrendFeedback.label }}</span>
+                  <em>{{ dashboardTrendFeedback.chip }}</em>
+                </div>
+                <strong>{{ dashboardTrendFeedback.value }}</strong>
+                <p>{{ dashboardTrendFeedback.detail }}</p>
+
+                <div class="feedback-metrics">
+                  <div v-if="dashboardStats[2]" class="feedback-metric metric-pace-inline">
+                    <span>{{ dashboardStats[2].label }}</span>
+                    <strong>{{ dashboardStats[2].value }}</strong>
+                    <p>{{ dashboardStats[2].detail }}</p>
                   </div>
-                  <strong>{{ item.value }}</strong>
-                  <p>{{ item.detail }}</p>
+                  <div v-if="dashboardStats[3]" class="feedback-metric metric-accuracy-inline">
+                    <span>{{ dashboardStats[3].label }}</span>
+                    <strong>{{ dashboardStats[3].value }}</strong>
+                    <p>{{ dashboardStats[3].detail }}</p>
+                  </div>
+                </div>
+
+                <span class="stat-card-visual" aria-hidden="true">
+                  <svg viewBox="0 0 72 72">
+                    <path d="M18 20h36" />
+                    <path d="M18 32h28" />
+                    <path d="M18 44h32" />
+                    <path d="m46 48 7 7 11-14" />
+                  </svg>
+                </span>
+              </article>
+            </div>
+          </section>
+
+          <section ref="recordsPanelRef" class="records-panel task-panel">
+            <div class="section-copy">
+              <span class="eyebrow muted">训练档案</span>
+              <h3>历次模考记录</h3>
+            </div>
+
+            <div class="tab-panel">
+              <div class="task-list">
+                <article v-if="historyErrorText && historyHydratedOnce" class="task-item task-alert">
+                  <div class="task-main">
+                    <strong>年份记录暂时不可用</strong>
+                    <p>{{ historyErrorText }}</p>
+                  </div>
                 </article>
-              </div>
-            </section>
 
-            <section class="records-panel task-panel">
-              <div class="section-copy">
-                <span class="eyebrow muted">历史记录</span>
-                <h3>历次模考记录</h3>
-              </div>
-
-              <div class="tab-panel">
-                <div class="task-list">
-                  <article v-if="historyErrorText && historyHydratedOnce" class="task-item task-alert">
-                    <div class="task-main">
-                      <strong>年份记录暂时不可用</strong>
-                      <p>{{ historyErrorText }}</p>
-                    </div>
-                  </article>
-                  <template v-else-if="selectedYearHistoryRows.length">
-                    <article v-for="item in selectedYearHistoryRows" :key="item.id" class="task-item timeline-item">
-                      <div class="task-main">
-                        <div class="task-heading">
-                          <strong>真题模考</strong>
-                        </div>
-                        <p>{{ item.displayDescription }}</p>
-                        <p v-if="item.durationText">{{ item.durationText }}</p>
-                        <p v-if="item.durationReasonSummary">{{ item.durationReasonSummary }}</p>
-                      </div>
-                      <div class="task-metrics timeline-metrics">
-                        <div v-if="item.finalScoreReady" class="record-metric metric-total"><span>总分</span><strong>{{ formatScore(item.finalTotalScore, item.finalTotalPossible) }}</strong></div>
-                        <div class="record-metric metric-objective"><span>客观题</span><strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong></div>
-                        <div class="record-metric metric-subjective"><span>主观题</span><strong>{{ formatScore(item.subjectiveAwardedScore, item.subjectiveTotalScore) }}</strong></div>
-                        <div class="record-metric metric-duration"><span>耗时</span><strong>{{ formatMinutesCompact(item.usedMinutes) }}</strong></div>
-                      </div>
-                      <div class="task-actions">
-                        <button type="button" class="btn secondary small" @click="openHistoryResult(item)">{{ item.resultActionLabel }}</button>
-                        <button type="button" class="btn ghost small" @click="openHistoryReview(item)">{{ item.reviewActionLabel }}</button>
-                      </div>
-                    </article>
-                  </template>
-                  <article v-else-if="historyHydratedOnce" class="task-item empty-task">
+                <template v-else-if="selectedYearHistoryRows.length">
+                  <article v-for="item in selectedYearHistoryRows" :key="item.id" class="task-item timeline-item">
                     <div class="task-main">
                       <div class="task-heading">
-                        <strong>{{ selectedYear }} 年还没有形成复盘档案</strong>
+                        <strong>{{ item.year }} 年真题模考</strong>
+                        <div v-if="item.tags?.length" class="record-tags">
+                          <span v-for="tag in item.tags" :key="tag.label" class="status-tag" :class="tag.tone">{{ tag.label }}</span>
+                        </div>
                       </div>
-                      <p>完成这年的模考并进入复盘后，结果档案会收录在这里。</p>
+                      <p>{{ item.displayDescription }}</p>
+                      <p v-if="item.durationText">{{ item.durationText }}</p>
+                    </div>
+
+                    <div class="task-metrics timeline-metrics">
+                      <div v-if="item.finalScoreReady" class="record-metric metric-total">
+                        <span>总分</span>
+                        <strong>{{ formatScore(item.finalTotalScore, item.finalTotalPossible) }}</strong>
+                      </div>
+                      <div class="record-metric metric-objective">
+                        <span>客观题</span>
+                        <strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong>
+                      </div>
+                      <div class="record-metric metric-subjective">
+                        <span>主观题</span>
+                        <strong>{{ formatScore(item.subjectiveAwardedScore, item.subjectiveTotalScore) }}</strong>
+                      </div>
+                      <div class="record-metric metric-duration">
+                        <span>耗时</span>
+                        <strong>{{ formatMinutesCompact(item.usedMinutes) }}</strong>
+                      </div>
+                    </div>
+
+                    <div class="task-actions">
+                      <button type="button" class="btn secondary small" @click="openHistoryResult(item)">{{ item.resultActionLabel }}</button>
+                      <button type="button" class="btn ghost small" @click="openHistoryReview(item)">{{ item.reviewActionLabel }}</button>
                     </div>
                   </article>
-                </div>
+                </template>
+
+                <article v-else-if="historyHydratedOnce" class="task-item empty-task">
+                  <div class="task-main">
+                    <strong>{{ selectedYear }} 年还没有形成复盘档案</strong>
+                    <p>完成这年的整卷训练并进入复盘后，这里的卡片会按轮次收录下来。</p>
+                  </div>
+                </article>
               </div>
-            </section>
-          </div>
-        </section>
+            </div>
+          </section>
+        </div>
+      </section>
     </template>
   </section>
 </template>
 
 <style scoped>
 .mock-exam-view {
-  --text-strong: #0f172a;
-  --text-body: #475569;
-  --text-muted: #64748b;
-  --panel-bg: rgba(255, 255, 255, 0.78);
-  --panel-border: rgba(255, 255, 255, 0.78);
-  --primary: #2563eb;
-  --primary-dark: #1d4ed8;
-  --shadow-sm: 0 18px 42px rgba(15, 23, 42, 0.055);
-  --shadow-md: 0 28px 60px rgba(15, 23, 42, 0.085);
+  width: min(1108px, 100%);
+  margin: 0 auto;
   display: grid;
-  gap: 1.4rem;
-  padding: 0.1rem 0 1rem;
-  color: var(--text-body);
-  background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.12), transparent 24%),
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.32), transparent 30%),
-    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 38%, #f8fafc 100%);
+  gap: 24px;
+  padding: 44px 0 28px;
+  color: var(--learn-text-body);
 }
 
 .campaign-shell {
   display: grid;
-  grid-template-columns: minmax(208px, 224px) minmax(0, 1fr);
-  gap: 1.25rem;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 36px;
   align-items: start;
 }
 
 .campaign-main {
   display: grid;
-  gap: 1.25rem;
+  gap: 20px;
+}
+
+.hero-panel,
+.login-hero {
+  border: 1px solid var(--learn-line-faint);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: var(--learn-panel-shadow-xs);
+}
+
+.hero-panel {
+  padding: 20px;
+}
+
+.login-hero {
+  padding: 22px;
 }
 
 .global-overview-panel,
 .year-sidebar,
-.hero-panel,
 .dashboard-panel,
-.task-panel,
-.login-hero {
-  border: 1px solid var(--panel-border);
-  border-radius: 28px;
-  background: var(--panel-bg);
-  box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(22px);
+.task-panel {
+  display: grid;
+  gap: 12px;
+  padding: 0;
 }
 
-.year-sidebar,
-.dashboard-panel,
-.task-panel,
-.login-hero {
-  padding: 1.1rem;
+.section-copy,
+.sidebar-header,
+.workspace-title,
+.login-hero-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.workspace-title h1,
+.section-copy h3,
+.login-hero-copy h2 {
+  margin: 0;
+  color: var(--learn-text-strong);
+}
+
+.workspace-title h1 {
+  font-size: 2.25rem;
+  line-height: 1.04;
+  letter-spacing: -0.06em;
+}
+
+.section-copy h3 {
+  font-size: 1rem;
+  line-height: 1.2;
+}
+
+.section-copy p,
+.login-hero-copy p,
+.hero-copy p,
+.task-main p,
+.state p,
+.overview-block p,
+.stat-card p {
+  margin: 0;
+  color: var(--learn-text-muted);
+  line-height: 1.5;
+}
+
+.section-copy p,
+.overview-panel-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--learn-text-soft);
 }
 
 .global-overview-panel {
-  position: relative;
-  overflow: hidden;
-  padding: 1rem 1.1rem 1.08rem;
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at top left, rgba(255, 255, 255, 0.9), transparent 26%),
-    radial-gradient(circle at 90% 10%, rgba(191, 219, 254, 0.34), transparent 24%),
-    linear-gradient(135deg, rgba(248, 250, 252, 0.96) 0%, rgba(255, 255, 255, 0.9) 40%, rgba(239, 246, 255, 0.92) 100%);
-  border-color: rgba(255, 255, 255, 0.86);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 8px 30px rgba(15, 23, 42, 0.04);
-  display: grid;
-  gap: 0.84rem;
-  margin-bottom: 0.26rem;
-}
-
-.global-overview-panel::after {
-  content: '';
-  position: absolute;
-  inset: 1px;
-  border-radius: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.62);
-  pointer-events: none;
-}
-
-.global-overview-head span {
-  display: inline-flex;
-  align-items: center;
-  padding: 0;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: #475569;
+  gap: 10px;
 }
 
 .global-overview-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .overview-block {
-  position: relative;
-  padding: 0.35rem 1.05rem 0.24rem;
+  min-height: 134px;
   display: grid;
-  gap: 0.86rem;
-  z-index: 0;
-}
-
-.overview-block + .overview-block {
-  border-left: 1px solid rgba(255, 255, 255, 0.75);
-}
-
-.overview-copy {
-  display: grid;
-  gap: 0.44rem;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--learn-line-faint);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: var(--learn-panel-shadow-xs);
 }
 
 .overview-heading {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  min-width: 0;
-}
-
-.overview-label {
+  gap: 8px;
+  color: var(--learn-text-muted);
   font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.01em;
-  color: #475569;
-}
-
-.overview-metric-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  min-width: 0;
-}
-
-.overview-metric-row strong {
-  font-size: clamp(1.34rem, 2vw, 1.64rem);
-  line-height: 1;
-  letter-spacing: -0.04em;
-  font-weight: 800;
-  background: linear-gradient(90deg, #2563eb 0%, #4f46e5 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.overview-metric-row small,
-.overview-copy p,
-.overview-substats small {
-  font-size: 0.77rem;
-  color: #64748b;
-  line-height: 1.45;
-}
-
-.overview-copy p {
-  margin: 0;
-}
-
-.overview-progress-track {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: rgba(226, 232, 240, 0.72);
-  box-shadow: inset 0 1px 2px rgba(148, 163, 184, 0.16);
-}
-
-.overview-progress-track span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #3b82f6 0%, #2563eb 45%, #4f46e5 100%);
-  box-shadow: 0 0 18px rgba(59, 130, 246, 0.28);
 }
 
 .overview-icon {
-  width: 1.5rem;
-  height: 1.5rem;
-  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  color: var(--overview-icon-color, #1d4ed8);
+  background: rgba(248, 250, 252, 0.96);
+  border: 1px solid rgba(241, 245, 249, 1);
 }
 
 .overview-icon svg {
@@ -458,358 +493,444 @@ const {
   fill: none;
 }
 
-.progress-block {
-  --overview-accent: linear-gradient(90deg, #2563eb 0%, #4f46e5 100%);
-  --overview-icon-color: #2563eb;
+.overview-block.tone-blue .overview-icon,
+.overview-block.tone-blue strong {
+  color: var(--learn-brand-blue);
 }
 
-.diagnosis-block {
-  --overview-accent: linear-gradient(90deg, #f97316 0%, #ef4444 100%);
-  --overview-icon-color: #ea580c;
+.overview-block.tone-orange .overview-icon,
+.overview-block.tone-orange strong {
+  color: var(--learn-brand-orange);
 }
 
-.accumulation-block {
-  --overview-accent: linear-gradient(90deg, #0f766e 0%, #2563eb 100%);
-  --overview-icon-color: #0f766e;
+.overview-block.tone-emerald .overview-icon,
+.overview-block.tone-emerald strong {
+  color: var(--learn-brand-emerald);
 }
 
-.overview-block .overview-metric-row strong {
-  background: var(--overview-accent, linear-gradient(90deg, #2563eb 0%, #4f46e5 100%));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.overview-metric-row .is-danger {
-  text-shadow: 0 6px 18px rgba(249, 115, 22, 0.14);
-}
-
-.overview-substats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.overview-substats small {
-  padding: 0.08rem 0;
-}
-
-.overview-substats small + small {
-  padding-left: 0.65rem;
-  border-left: 1px solid rgba(148, 163, 184, 0.24);
-}
-
-.year-sidebar {
-  position: sticky;
-  top: 1.5rem;
-  align-self: start;
-  max-height: calc(100vh - 3rem);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 1rem;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at top left, rgba(191, 219, 254, 0.34), transparent 28%),
-    linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, rgba(241, 245, 249, 0.88) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 20px 42px rgba(15, 23, 42, 0.055);
-}
-
-.sidebar-header,
-.section-copy,
-.login-hero-copy {
-  display: grid;
-  gap: 0.42rem;
-}
-
-.section-copy h3,
-.sidebar-header h3,
-.login-hero-copy h2 {
-  margin: 0;
-  color: var(--text-strong);
-}
-
-.section-copy h3,
-.sidebar-header h3 {
-  font-size: 1.2rem;
-}
-
-.section-copy p,
-.sidebar-header p,
-.hero-copy p,
-.hero-focus-card p,
-.task-main p,
-.login-hero-copy p,
-.state p {
-  margin: 0;
-  color: var(--text-body);
-  line-height: 1.68;
-}
-
-.login-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) auto;
-  gap: 1rem;
-  align-items: center;
-  background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.16), transparent 30%),
-    radial-gradient(circle at right center, rgba(79, 70, 229, 0.1), transparent 28%),
-    linear-gradient(135deg, #ffffff 0%, #f8fbff 54%, #edf4ff 100%);
-}
-
-.login-hero-copy h2 {
-  font-size: clamp(2rem, 4vw, 3rem);
-  line-height: 1;
-}
-
-.login-hero-actions {
-  display: grid;
-  gap: 0.85rem;
-  justify-items: start;
-}
-
-.hero-panel {
-  display: grid;
-  gap: 1.35rem;
-  padding: 1.55rem;
-  background:
-    radial-gradient(circle at top left, rgba(125, 211, 252, 0.18), transparent 30%),
-    radial-gradient(circle at 88% 18%, rgba(165, 180, 252, 0.18), transparent 28%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 55%, rgba(238, 242, 255, 0.88) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 22px 52px rgba(37, 99, 235, 0.08);
-}
-
-.hero-copy {
-  display: grid;
-  gap: 1rem;
-  align-content: start;
-}
-
-.hero-copy h2 {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: clamp(1.92rem, 3vw, 2.88rem);
-  line-height: 1.08;
-  letter-spacing: -0.055em;
-  max-width: 100%;
-  white-space: normal;
-  text-wrap: balance;
-  padding-bottom: 0.08em;
-  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #4338ca 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.hero-tags,
-.launch-checklist,
-.login-feature-list,
-.actions,
-.task-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-
-.login-feature-list span {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.52rem 0.82rem;
-  border-radius: 999px;
-  border: 1px solid rgba(219, 234, 254, 0.92);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(239, 246, 255, 0.72) 100%);
-  color: #1e3a8a;
-  font-size: 0.79rem;
-  font-weight: 700;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 8px 16px rgba(148, 163, 184, 0.08);
-}
-
-.launch-checklist {
-  gap: 0.72rem 1rem;
-}
-
-.launch-checklist span {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.38rem;
-  color: #475569;
-  font-size: 0.79rem;
-  font-weight: 700;
-}
-
-.launch-checklist span::before {
-  content: '';
-  width: 0.38rem;
-  height: 0.38rem;
-  flex: 0 0 auto;
-  border-radius: 999px;
-  background: rgba(37, 99, 235, 0.5);
-}
-
-.hero-focus-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0;
-  padding: 0.7rem 0;
-  border-top: 1px solid rgba(191, 219, 254, 0.42);
-  border-bottom: 1px solid rgba(191, 219, 254, 0.42);
-}
-
-.hero-focus-card {
-  padding: 0.2rem 1rem;
-  display: grid;
-  gap: 0.28rem;
-}
-
-.hero-focus-card + .hero-focus-card {
-  border-left: 1px solid rgba(148, 163, 184, 0.22);
-}
-
-.hero-focus-card span,
-.stat-card-top span,
-.task-metrics span {
-  color: var(--text-muted);
-  font-size: 0.74rem;
-  font-weight: 700;
-}
-
-.hero-focus-card strong,
-.task-main strong,
-.task-metrics strong,
-.year-nav-heading strong {
-  color: var(--text-strong);
-}
-
-.hero-focus-card strong {
-  font-size: 1.28rem;
+.overview-block strong {
+  font-size: 1.55rem;
   line-height: 1;
   letter-spacing: -0.04em;
 }
 
-.hero-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1rem 1.04rem;
-  border-radius: 22px;
-  border: 1px solid rgba(191, 219, 254, 0.72);
-  background:
-    radial-gradient(circle at top left, rgba(255, 255, 255, 0.82), transparent 28%),
-    linear-gradient(180deg, rgba(239, 246, 255, 0.96) 0%, rgba(232, 244, 255, 0.92) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 14px 28px rgba(96, 165, 250, 0.09);
+.overview-progress-track {
+  margin-top: auto;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(226, 232, 240, 0.7);
 }
 
-.hero-banner-copy {
+.overview-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4f7cff 0%, #8b7cff 100%);
+}
+
+.year-sidebar {
   display: grid;
-  gap: 0.4rem;
+  gap: 14px;
+  align-self: start;
+  position: sticky;
+  top: 104px;
   min-width: 0;
-  flex: 1 1 auto;
 }
 
-.hero-banner-state {
-  width: fit-content;
+.year-nav-shell {
+  min-height: 0;
+  position: relative;
+  padding-left: 12px;
+}
+
+.year-nav-shell::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 9px;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(79, 124, 255, 0.12) 0%, rgba(148, 163, 184, 0.08) 100%);
+}
+
+.year-nav-scroll {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.year-nav {
+  display: grid;
+  gap: 8px;
+}
+
+.year-nav-item {
+  position: relative;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-height: 42px;
+  padding: 10px 12px 10px 18px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.year-nav-item:hover {
+  transform: none;
+  box-shadow: none;
+  background: rgba(255, 255, 255, 0.52);
+}
+
+.year-nav-rail {
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 3px;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4f7cff 0%, #8b7cff 100%);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.year-nav-item.active {
+  min-height: 98px;
+  padding: 14px 16px 14px 22px;
+  border-color: rgba(226, 232, 240, 0.9);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 249, 255, 0.96) 100%);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.02),
+    0 16px 28px rgba(79, 124, 255, 0.08);
+}
+
+.year-nav-item.active .year-nav-rail {
+  opacity: 1;
+}
+
+.year-nav-item.status-review:not(.active) {
+  border-color: transparent;
+}
+
+.year-nav-item.status-processing:not(.active),
+.year-nav-item.status-active:not(.active) {
+  border-color: transparent;
+}
+
+.year-nav-copy {
+  display: grid;
+  gap: 6px;
+}
+
+.year-nav-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.year-nav-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(203, 213, 225, 0.9);
+  box-shadow: 0 0 0 5px rgba(248, 250, 252, 0.9);
+}
+
+.year-nav-dot.active,
+.year-nav-dot.processing {
+  background: rgba(79, 124, 255, 0.92);
+}
+
+.year-nav-dot.review {
+  background: rgba(139, 124, 255, 0.92);
+}
+
+.year-nav-dot.orange {
+  background: rgba(251, 146, 60, 0.9);
+}
+
+.year-nav-dot.emerald {
+  background: rgba(52, 211, 153, 0.92);
+}
+
+.year-nav-heading strong {
+  color: var(--learn-text-body);
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+.year-nav-item.active .year-nav-heading strong {
+  color: var(--learn-text-strong);
+  font-size: 1.08rem;
+}
+
+.year-nav-hint {
   display: inline-flex;
   align-items: center;
+  min-height: 16px;
+  padding: 0;
   border-radius: 999px;
-  padding: 0.26rem 0.58rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.98) 0%, rgba(224, 231, 255, 0.96) 100%);
-  color: #1d4ed8;
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  background: transparent;
+  color: var(--learn-text-soft);
+  font-size: 0.62rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.hero-banner.is-updating {
-  border-color: rgba(96, 165, 250, 0.58);
-  background:
-    linear-gradient(180deg, rgba(239, 246, 255, 0.98) 0%, rgba(232, 244, 255, 0.94) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+.year-nav-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.hero-banner.is-review-ready {
-  border-color: rgba(129, 140, 248, 0.38);
-  background:
-    radial-gradient(circle at right center, rgba(224, 231, 255, 0.72), transparent 28%),
-    linear-gradient(180deg, rgba(245, 247, 255, 0.98) 0%, rgba(238, 242, 255, 0.96) 100%);
-  box-shadow:
-    0 16px 30px rgba(99, 102, 241, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+.year-nav-hint.active-hint {
+  padding: 0 8px;
+  min-height: 20px;
+  background: rgba(248, 250, 252, 0.96);
+  color: var(--learn-text-muted);
 }
 
-.hero-banner.is-review-ready .hero-banner-state {
-  background: rgba(224, 231, 255, 0.98);
-  color: #4338ca;
-}
-
-.hero-banner p {
-  margin: 0;
-  color: #1d4ed8;
-  line-height: 1.65;
-  font-weight: 600;
-}
-
-.hero-banner .btn {
-  flex-shrink: 0;
+.year-nav-item.active .year-nav-hint {
+  background: rgba(248, 250, 252, 0.96);
+  color: var(--learn-text-muted);
+  padding: 0 8px;
+  min-height: 20px;
 }
 
 .dashboard-panel {
   display: grid;
-  gap: 1rem;
-  background:
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.18), transparent 28%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.9) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 18px 40px rgba(15, 23, 42, 0.05);
+  grid-template-columns: minmax(0, 1.32fr) minmax(280px, 0.78fr);
+  gap: 16px;
+  align-items: stretch;
 }
 
-.dashboard-grid {
+.dashboard-copy,
+.dashboard-state {
+  grid-column: 1 / -1;
+}
+
+.hero-panel {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
+  gap: 18px;
+  min-height: 0;
+  grid-column: 1;
+  position: relative;
   overflow: hidden;
-  border-radius: 22px;
-  border: 1px solid rgba(226, 232, 240, 0.64);
-  background: rgba(248, 250, 252, 0.5);
+  background:
+    radial-gradient(circle at 88% 18%, rgba(139, 124, 255, 0.1), transparent 24%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 249, 255, 0.97) 100%);
+}
+
+.hero-panel::after {
+  content: '';
+  position: absolute;
+  right: -28px;
+  bottom: -30px;
+  width: 180px;
+  height: 180px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(79, 124, 255, 0.08) 0%, rgba(79, 124, 255, 0.02) 52%, transparent 72%);
+  pointer-events: none;
+}
+
+.hero-card-head {
+  display: block;
+  padding-right: 196px;
+}
+
+.hero-copy {
+  display: grid;
+  gap: 8px;
+}
+
+.hero-copy h2 {
+  margin: 0;
+  color: var(--learn-text-strong);
+  font-size: 2.48rem;
+  line-height: 1.06;
+  letter-spacing: -0.05em;
+}
+
+.hero-visual {
+  position: absolute;
+  top: 22px;
+  right: 162px;
+  width: 68px;
+  height: 68px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(139, 124, 255, 0.12) 0%, rgba(255, 255, 255, 0.98) 100%);
+  color: var(--learn-brand-violet);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  z-index: 1;
+}
+
+.hero-visual svg {
+  width: 34px;
+  height: 34px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hero-primary-stat {
+  display: grid;
+  gap: 6px;
+  padding-top: 10px;
+}
+
+.hero-primary-stat span,
+.stat-card-top span,
+.task-metrics span {
+  color: var(--learn-text-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.hero-primary-stat strong {
+  color: var(--learn-text-strong);
+  font-size: 3.3rem;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.hero-tags,
+.record-tags,
+.login-feature-list,
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hero-banner {
+  position: relative;
+  padding-top: 4px;
+}
+
+.hero-banner.is-review-ready {
+  background: transparent;
+}
+
+.hero-banner.is-updating {
+  background: transparent;
+}
+
+.hero-banner-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  padding-right: 170px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 255, 0.95) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.hero-banner-state {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.96);
+  color: var(--learn-text-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.hero-banner p {
+  margin: 0;
+  color: var(--learn-text-body);
+  line-height: 1.45;
+}
+
+.hero-side-actions {
+  position: absolute;
+  top: -126px;
+  right: 0;
+  width: 174px;
+  display: grid;
+  gap: 10px;
+  z-index: 2;
+}
+
+.hero-primary-cta {
+  min-height: 54px;
+  padding: 0 18px 0 22px;
+  gap: 8px;
+  font-size: 0.92rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 10px 24px rgba(91, 124, 255, 0.22);
+}
+
+.hero-primary-cta svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hero-primary-cta.is-review-cta {
+  background: linear-gradient(135deg, #496eff 0%, #677bff 52%, #8978ff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 14px 30px rgba(91, 124, 255, 0.32);
+}
+
+.dashboard-stage {
+  grid-column: 2;
+  display: grid;
+  grid-template-rows: minmax(188px, auto) minmax(176px, auto);
+  gap: 16px;
 }
 
 .stat-card {
-  padding: 1rem 1.08rem;
+  min-height: 156px;
   display: grid;
-  gap: 0.34rem;
-  min-height: 8rem;
-}
-
-.stat-card:nth-child(odd) {
-  border-right: 1px solid rgba(226, 232, 240, 0.72);
-}
-
-.stat-card:nth-child(n + 3) {
-  border-top: 1px solid rgba(226, 232, 240, 0.72);
+  align-content: start;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--learn-line-faint);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: var(--learn-panel-shadow-xs);
+  position: relative;
+  overflow: hidden;
 }
 
 .stat-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 12px;
 }
 
 .stat-card-top em {
   display: inline-flex;
   align-items: center;
-  padding: 0.16rem 0.42rem;
+  min-height: 22px;
+  padding: 0 9px;
   border-radius: 999px;
   font-style: normal;
   font-size: 0.68rem;
@@ -818,444 +939,259 @@ const {
 }
 
 .stat-card strong {
-  color: var(--text-strong);
-  font-size: clamp(1.8rem, 2.4vw, 2.3rem);
-  line-height: 0.98;
+  color: var(--learn-text-strong);
+  font-size: 2rem;
+  line-height: 1;
   letter-spacing: -0.05em;
-  font-weight: 800;
+}
+
+.stat-card.metric-best {
+  min-height: 188px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 252, 255, 0.96) 100%);
+}
+
+.stat-card.metric-feedback {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(249, 250, 255, 0.95) 100%);
+}
+
+.stat-card-visual {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  width: 72px;
+  height: 72px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+.stat-card-visual svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.metric-best .stat-card-visual svg {
+  stroke: rgba(79, 124, 255, 0.62);
+}
+
+.metric-feedback .stat-card-visual svg {
+  stroke: rgba(139, 124, 255, 0.66);
 }
 
 .stat-card.chip-average em {
-  background: rgba(219, 234, 254, 0.48);
-  color: #3730a3;
+  background: rgba(79, 124, 255, 0.08);
+  color: #4664d9;
 }
 
 .stat-card.chip-top em {
-  background: rgba(209, 250, 229, 0.48);
-  color: #0f766e;
+  background: rgba(79, 124, 255, 0.08);
+  color: #4664d9;
 }
 
-.stat-card.chip-pace em {
-  background: rgba(254, 240, 138, 0.42);
-  color: #92400e;
-}
-
-.stat-card.chip-accuracy em {
-  background: rgba(224, 231, 255, 0.5);
+.stat-card.chip-trend em {
+  background: rgba(139, 124, 255, 0.1);
   color: #6d28d9;
 }
 
-.task-panel {
+.feedback-metrics {
   display: grid;
-  gap: 1rem;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(249, 250, 251, 0.9) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 16px 38px rgba(15, 23, 42, 0.05);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 2px;
 }
 
-.records-panel {
-  gap: 1.1rem;
-}
-
-.tab-panel {
+.feedback-metric {
   display: grid;
-  gap: 0.9rem;
+  gap: 4px;
+  padding: 12px 12px 10px;
+  border: 1px solid rgba(241, 245, 249, 0.96);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.84);
 }
 
-.year-nav {
-  display: grid;
-  gap: 0.7rem;
+.feedback-metric span {
+  color: var(--learn-text-muted);
+  font-size: 0.7rem;
+  font-weight: 800;
 }
 
-.year-nav-shell {
-  position: relative;
-  min-height: 0;
+.feedback-metric strong {
+  color: var(--learn-text-strong);
+  font-size: 1.45rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
 }
 
-.year-nav-shell::before,
-.year-nav-shell::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 18px;
-  pointer-events: none;
-  z-index: 1;
+.feedback-metric p {
+  margin: 0;
+  color: var(--learn-text-muted);
+  line-height: 1.4;
 }
 
-.year-nav-shell::before {
-  top: 0;
-  border-top: 1px solid rgba(148, 163, 184, 0.1);
-  background: linear-gradient(180deg, rgba(247, 250, 255, 0.98) 0%, rgba(247, 250, 255, 0) 100%);
-}
-
-.year-nav-shell::after {
-  bottom: 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
-  background: linear-gradient(0deg, rgba(247, 250, 255, 0.98) 0%, rgba(247, 250, 255, 0) 100%);
-}
-
-.year-nav-scroll {
-  max-height: calc(100vh - 210px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0.2rem 0.2rem 0.3rem 0;
-  margin-right: -0.2rem;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
-}
-
-.year-nav-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.year-nav-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.year-nav-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.3);
-}
-
-.year-nav-scroll:hover::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.42);
-}
-
+.tab-panel,
 .task-list {
   display: grid;
-  gap: 0.8rem;
-}
-
-.year-nav-item {
-  position: relative;
-  overflow: hidden;
-  padding: 0.78rem 0.78rem;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.68rem;
-  text-align: left;
-  border: 1px solid rgba(255, 255, 255, 0.74);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(248, 250, 252, 0.82) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 10px 22px rgba(15, 23, 42, 0.04);
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-}
-
-.year-nav-item::before {
-  content: '';
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 8px;
-  width: 4px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(59, 130, 246, 0.95) 0%, rgba(79, 70, 229, 0.95) 100%);
-  opacity: 0;
-  transform: scaleY(0.7);
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.year-nav-item:hover,
-.btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-
-.year-nav-item:hover {
-  border-color: rgba(191, 219, 254, 0.78);
-  box-shadow: 0 18px 32px rgba(15, 23, 42, 0.08);
-}
-
-.year-nav-item.active {
-  border-color: rgba(191, 219, 254, 0.98);
-  background:
-    radial-gradient(circle at top left, rgba(219, 234, 254, 0.88), transparent 45%),
-    linear-gradient(180deg, rgba(239, 246, 255, 0.96) 0%, rgba(244, 247, 255, 0.98) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.86),
-    0 22px 40px rgba(37, 99, 235, 0.14);
-}
-
-.year-nav-item.status-review:not(.active) {
-  border-color: rgba(254, 215, 170, 0.78);
-  background:
-    linear-gradient(180deg, rgba(255, 251, 235, 0.92) 0%, rgba(255, 247, 237, 0.9) 100%);
-}
-
-.year-nav-item.status-processing:not(.active) {
-  border-color: rgba(191, 219, 254, 0.82);
-  background:
-    linear-gradient(180deg, rgba(239, 246, 255, 0.92) 0%, rgba(238, 242, 255, 0.92) 100%);
-}
-
-.year-nav-item.active::before {
-  opacity: 1;
-  transform: scaleY(1);
-}
-
-.year-nav-item.idle {
-  border-color: rgba(226, 232, 240, 0.72);
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.72) 0%, rgba(241, 245, 249, 0.68) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 8px 18px rgba(15, 23, 42, 0.025);
-}
-
-.year-nav-heading,
-.task-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.year-nav-copy {
-  display: grid;
-  gap: 0.34rem;
-  padding-left: 0.42rem;
-}
-
-.year-nav-heading {
-  flex-wrap: wrap;
-}
-
-.year-nav-heading strong {
-  font-size: 1.04rem;
-  line-height: 1;
-}
-
-.year-nav-ring {
-  width: 52px;
-  height: 52px;
-  padding: 3px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-}
-
-.year-nav-ring span {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.96) 100%);
-  color: var(--text-strong);
-  font-size: 0.64rem;
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
-}
-
-.year-nav-item.idle .year-nav-heading strong,
-.year-nav-item.idle .year-nav-copy,
-.year-nav-item.idle .year-nav-ring span {
-  color: #94a3b8;
-}
-
-.year-nav-item.idle .year-nav-ring {
-  opacity: 0.72;
+  gap: 10px;
 }
 
 .task-item {
-  padding: 1rem 1rem;
   display: grid;
-  grid-template-columns: minmax(0, 1.18fr) auto auto;
-  gap: 0.92rem;
+  grid-template-columns: minmax(0, 1.2fr) auto auto;
+  gap: 14px;
   align-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 250, 252, 0.7) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 8px 22px rgba(15, 23, 42, 0.04);
-}
-
-.task-list > .task-item:last-child {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
-}
-
-.timeline-item {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 1.2rem;
-}
-
-.empty-task {
-  color: var(--text-body);
+  padding: 15px 16px;
+  border: 1px solid var(--learn-line-faint);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: var(--learn-panel-shadow-xs);
 }
 
 .task-alert {
-  border-bottom-color: rgba(248, 113, 113, 0.3);
-  background: linear-gradient(90deg, rgba(254, 242, 242, 0.78) 0%, rgba(255, 255, 255, 0) 72%);
-}
-
-.placeholder-item {
-  background: linear-gradient(90deg, rgba(241, 245, 249, 0.72) 0%, rgba(255, 255, 255, 0) 72%);
+  background: rgba(255, 247, 247, 0.96);
+  border-color: rgba(248, 113, 113, 0.18);
 }
 
 .task-main {
   display: grid;
-  gap: 0.42rem;
+  gap: 4px;
   min-width: 0;
 }
 
 .task-main strong {
-  font-size: 1.08rem;
+  color: var(--learn-text-strong);
+  font-size: 0.96rem;
   letter-spacing: -0.03em;
 }
 
-.timeline-item .task-main {
-  flex: 1 1 380px;
-  min-width: 320px;
-}
-
 .task-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .task-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-}
-
-.task-metrics div {
-  padding: 0.2rem 0.72rem;
-  display: grid;
-  gap: 0.22rem;
-  border-left: 1px solid rgba(226, 232, 240, 0.82);
-}
-
-.task-metrics div:first-child {
-  padding-left: 0;
-  border-left: 0;
+  gap: 10px;
 }
 
 .record-metric {
-  position: relative;
-  overflow: hidden;
+  min-width: 60px;
+  display: grid;
+  gap: 4px;
 }
 
 .task-metrics strong {
-  font-size: 0.98rem;
+  color: var(--learn-text-strong);
+  font-size: 0.9rem;
   letter-spacing: -0.03em;
 }
 
-.timeline-metrics {
-  flex: 0 0 auto;
-  min-width: 370px;
-  align-items: center;
-  justify-items: start;
-}
-
-.metric-total {
-  padding: 0.7rem 0.85rem;
-  border-left-color: rgba(191, 219, 254, 0.95) !important;
-}
-
-.metric-total span {
-  color: #1d4ed8;
-}
-
 .metric-total strong {
-  font-size: 1.18rem;
-  font-weight: 800;
-  letter-spacing: -0.05em;
-  background: linear-gradient(90deg, #2563eb 0%, #4338ca 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.metric-objective strong,
-.metric-subjective strong,
-.metric-duration strong {
-  color: #0f172a;
-}
-
-.metric-duration {
-  color: #475569;
+  color: var(--learn-brand-blue);
+  font-size: 1rem;
 }
 
 .task-actions {
   justify-content: flex-end;
+}
+
+.login-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(260px, auto);
+  gap: 24px;
   align-items: center;
 }
 
-.timeline-item .task-actions {
-  flex: 0 0 auto;
-  min-width: 148px;
-  margin-left: auto;
+.login-hero-copy h2 {
+  font-size: 2rem;
+  line-height: 1.06;
+  letter-spacing: -0.05em;
+}
+
+.login-hero-side {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.login-feature-list span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.96);
+  color: var(--learn-text-body);
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
 .eyebrow,
 .status-tag {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.7rem;
   font-weight: 800;
 }
 
 .eyebrow {
   width: fit-content;
-  padding: 0.3rem 0.58rem;
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.94) 0%, rgba(224, 231, 255, 0.9) 100%);
-  color: var(--primary-dark);
-  border: 1px solid rgba(255, 255, 255, 0.74);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  background: rgba(79, 124, 255, 0.1);
+  color: #3157d8;
 }
 
 .eyebrow.muted {
-  background: linear-gradient(90deg, rgba(248, 250, 252, 0.94) 0%, rgba(241, 245, 249, 0.92) 100%);
-  color: #475569;
+  background: rgba(248, 250, 252, 0.96);
+  color: var(--learn-text-body);
 }
 
-.status-tag {
-  padding: 0.3rem 0.62rem;
-}
-
+.status-tag.blue,
+.status-tag.processing,
 .status-tag.active {
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.94) 100%);
-  color: #1d4ed8;
+  background: rgba(79, 124, 255, 0.1);
+  color: #3157d8;
 }
 
-.status-tag.processing {
-  background: linear-gradient(90deg, rgba(219, 234, 254, 0.96) 0%, rgba(224, 231, 255, 0.94) 100%);
-  color: #1d4ed8;
-}
-
+.status-tag.violet,
 .status-tag.review {
-  background: linear-gradient(90deg, rgba(255, 237, 213, 0.98) 0%, rgba(254, 226, 226, 0.94) 100%);
+  background: rgba(139, 124, 255, 0.12);
+  color: #6d5cf6;
+}
+
+.status-tag.orange {
+  background: rgba(251, 146, 60, 0.14);
   color: #c2410c;
 }
 
+.status-tag.emerald {
+  background: rgba(52, 211, 153, 0.14);
+  color: #047857;
+}
+
 .state {
-  padding: 1rem 1.05rem;
-  border-radius: 20px;
-  border: 1px dashed rgba(148, 163, 184, 0.28);
-  background: rgba(248, 250, 252, 0.86);
-  color: var(--text-body);
-}
-
-.state strong {
-  display: block;
-  margin-bottom: 0.35rem;
-  color: var(--text-strong);
-}
-
-.sidebar-empty,
-.dashboard-state {
-  min-height: 108px;
+  min-height: 120px;
   display: grid;
   place-items: center;
   text-align: center;
+  padding: 20px;
+  border: 1px dashed rgba(148, 163, 184, 0.28);
+  border-radius: 18px;
+  background: rgba(248, 250, 252, 0.9);
+}
+
+.state strong {
+  color: var(--learn-text-strong);
 }
 
 .state.error,
@@ -1265,7 +1201,7 @@ const {
 
 .error-text {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   font-weight: 700;
 }
 
@@ -1273,45 +1209,39 @@ const {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-height: 44px;
   border-radius: 999px;
   border: 1px solid transparent;
-  padding: 0.76rem 1.08rem;
+  padding: 0 18px;
   font-size: 0.84rem;
   font-weight: 800;
   cursor: pointer;
-  letter-spacing: -0.01em;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
 .btn.primary {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 52%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #5b7cff 0%, #7c8fff 100%);
   color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 16px 30px rgba(37, 99, 235, 0.26);
+  box-shadow: 0 8px 24px rgba(91, 124, 255, 0.22);
 }
 
 .btn.secondary {
-  border-color: rgba(226, 232, 240, 0.88);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
-  color: var(--text-strong);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 10px 20px rgba(148, 163, 184, 0.08);
+  background: #ffffff;
+  color: var(--learn-text-strong);
+  border-color: #e2e8f0;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 .btn.ghost {
-  border-color: rgba(191, 219, 254, 0.78);
-  background: linear-gradient(180deg, rgba(239, 246, 255, 0.84) 0%, rgba(224, 231, 255, 0.74) 100%);
-  color: var(--primary-dark);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.76),
-    0 10px 20px rgba(96, 165, 250, 0.1);
+  background: rgba(239, 246, 255, 0.92);
+  color: #3157d8;
+  border-color: rgba(191, 219, 254, 0.9);
 }
 
 .btn.small {
-  padding: 0.5rem 0.78rem;
-  font-size: 0.76rem;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 0.74rem;
 }
 
 .btn:disabled {
@@ -1321,154 +1251,162 @@ const {
 }
 
 @media (max-width: 1240px) {
+  .mock-exam-view {
+    width: min(980px, 100%);
+  }
+
   .campaign-shell {
     grid-template-columns: 1fr;
   }
 
   .year-sidebar {
     position: static;
-    max-height: none;
   }
 
-  .year-nav-shell::before,
-  .year-nav-shell::after {
+  .year-nav-shell {
+    padding-left: 0;
+  }
+
+  .year-nav-shell::before {
     display: none;
   }
 
   .year-nav-scroll {
     max-height: none;
-    overflow: visible;
-    padding-right: 0;
-    margin-right: 0;
-    scrollbar-width: auto;
+    overflow-y: visible;
+  }
+
+  .year-nav {
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   }
 }
 
 @media (max-width: 940px) {
   .global-overview-grid,
-  .hero-focus-grid {
+  .dashboard-panel {
     grid-template-columns: 1fr;
+  }
+
+  .dashboard-stage,
+  .hero-panel {
+    grid-column: 1;
+  }
+
+  .dashboard-stage {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
   }
 
   .hero-banner,
-  .task-item {
-    grid-template-columns: 1fr;
-  }
-
-  .hero-banner {
+  .login-hero {
     flex-direction: column;
     align-items: flex-start;
   }
 
+  .hero-card-head {
+    padding-right: 0;
+  }
+
+  .hero-visual {
+    position: static;
+    order: -1;
+  }
+
+  .task-item,
+  .login-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-side-actions,
   .task-actions {
     justify-content: flex-start;
   }
 
-  .timeline-item {
-    flex-wrap: wrap;
+  .hero-side-actions {
+    position: static;
+    width: 100%;
+    grid-template-columns: 1fr;
   }
 
-  .timeline-item .task-actions {
-    margin-left: 0;
-  }
-
-  .overview-block {
-    padding: 0.1rem 0;
-  }
-
-  .overview-block + .overview-block {
-    border-left: 0;
-    border-top: 1px solid rgba(226, 232, 240, 0.72);
-    margin-top: 0.7rem;
-    padding-top: 0.8rem;
-  }
-
-  .hero-focus-card {
-    padding: 0.72rem 0;
-  }
-
-  .hero-focus-card:first-child {
+  .hero-banner {
+    display: grid;
+    gap: 12px;
     padding-top: 0;
   }
 
-  .hero-focus-card + .hero-focus-card {
-    border-left: 0;
-    border-top: 1px solid rgba(148, 163, 184, 0.22);
+  .hero-banner-copy {
+    padding-right: 16px;
+  }
+
+  .feedback-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .task-item {
+    align-items: stretch;
+  }
+
+  .task-metrics {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 720px) {
   .mock-exam-view {
-    gap: 1rem;
+    gap: 16px;
+    padding: 28px 0 20px;
   }
 
-  .global-overview-panel,
-  .year-sidebar,
-  .dashboard-panel,
-  .task-panel,
-  .login-hero,
-  .hero-panel {
-    padding: 1rem;
-    border-radius: 24px;
-  }
-
+  .hero-panel,
   .login-hero {
-    grid-template-columns: 1fr;
+    padding: 18px;
+    border-radius: 18px;
   }
 
-  .dashboard-grid {
-    grid-template-columns: 1fr;
+  .global-overview-grid,
+  .year-nav,
+  .task-list {
+    gap: 12px;
   }
 
-  .stat-card {
-    min-height: auto;
-  }
-
-  .stat-card:nth-child(odd) {
-    border-right: 0;
-  }
-
-  .stat-card:nth-child(n + 2) {
-    border-top: 1px solid rgba(226, 232, 240, 0.72);
+  .workspace-title h1 {
+    font-size: 1.9rem;
   }
 
   .task-metrics {
     grid-template-columns: 1fr;
   }
 
-  .task-metrics div {
-    padding: 0.64rem 0 0;
-    border-left: 0;
-    border-top: 1px solid rgba(226, 232, 240, 0.82);
+  .task-actions,
+  .login-feature-list {
+    width: 100%;
   }
 
-  .task-metrics div:first-child {
-    padding-top: 0;
-    border-top: 0;
+  .task-actions > *,
+  .hero-side-actions > *,
+  .login-hero-side > .btn {
+    width: 100%;
   }
 }
 
 @media (max-width: 560px) {
   .hero-copy h2,
   .login-hero-copy h2 {
-    font-size: clamp(1.9rem, 8vw, 2.5rem);
+    font-size: 1.64rem;
   }
 
-  .overview-substats {
-    grid-template-columns: 1fr;
-    gap: 0.25rem;
+  .year-nav-item,
+  .task-item {
+    padding: 14px;
   }
 
-  .overview-substats small + small {
-    padding-left: 0;
-    border-left: 0;
+  .hero-banner {
+    padding: 12px;
   }
 
-  .login-feature-list span,
-  .actions > *,
-  .task-actions > * {
-    width: 100%;
-    justify-content: center;
+  .hero-banner-copy {
+    padding: 12px 14px;
   }
 }
 </style>

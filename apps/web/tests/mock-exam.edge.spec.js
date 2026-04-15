@@ -184,4 +184,94 @@ test.describe.serial('Edge 模拟考试', () => {
       }
     }
   })
+
+  test('新版模考页在桌面与窄屏下保持清晰层级', async ({ page, request }) => {
+    const credentials = createCredentials('edge_exam_layout_user', '布局员')
+    const { year, question } = await getChoiceFixture(request)
+    let token = ''
+
+    try {
+      await page.goto(buildExamPath('/practice'))
+      await page.getByRole('button', { name: '登录', exact: true }).click()
+      await registerAccount(page, credentials)
+
+      token = await getAccessToken(page)
+      expect(token).toBeTruthy()
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
+      const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
+      await targetYearNavItem.click()
+
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年模考`, exact: true }).click()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+
+      await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
+      await page.locator('.exam-option-btn').first().click()
+      await expect(page.locator('.save-status')).toContainText('已自动保存')
+
+      await page.getByRole('button', { name: '交卷' }).click()
+      await page.getByRole('button', { name: '确认交卷' }).click()
+      await expect(page.locator('.exam-result-view')).toBeVisible()
+
+      await page.getByRole('button', { name: '查看全卷解析', exact: true }).click()
+      await expect(page.locator('.exam-review-view')).toBeVisible()
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+      await expect(targetYearNavItem).toBeVisible()
+
+      const heroPanel = page.locator('.hero-panel')
+      const firstStatCard = page.locator('.dashboard-panel .stat-card').first()
+      const firstRecordCard = page.locator('.task-item.timeline-item').first()
+
+      await expect(heroPanel).toBeVisible()
+      await expect(firstStatCard).toBeVisible()
+      await expect(targetYearNavItem).toBeVisible()
+      await expect(firstRecordCard).toBeVisible()
+
+      const desktopYearBox = await targetYearNavItem.boundingBox()
+      const desktopHeroBox = await heroPanel.boundingBox()
+      const desktopStatBox = await firstStatCard.boundingBox()
+      const desktopRecordBox = await firstRecordCard.boundingBox()
+
+      expect(desktopYearBox).toBeTruthy()
+      expect(desktopHeroBox).toBeTruthy()
+      expect(desktopStatBox).toBeTruthy()
+      expect(desktopRecordBox).toBeTruthy()
+      expect(desktopHeroBox.x).toBeGreaterThan((desktopYearBox.x + desktopYearBox.width) - 24)
+      expect(desktopStatBox.x).toBeGreaterThan(desktopHeroBox.x + desktopHeroBox.width - 24)
+      expect(Math.abs(desktopStatBox.y - desktopHeroBox.y)).toBeLessThan(32)
+      expect(desktopRecordBox.y).toBeGreaterThan(Math.max(desktopHeroBox.y + desktopHeroBox.height, desktopStatBox.y + desktopStatBox.height) - 24)
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.reload()
+
+      const mobileYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
+      const mobileHeroPanel = page.locator('.hero-panel')
+      const mobileFirstStatCard = page.locator('.dashboard-panel .stat-card').first()
+      const mobileFirstRecordCard = page.locator('.task-item.timeline-item').first()
+
+      await expect(mobileYearNavItem).toBeVisible()
+      await expect(mobileHeroPanel).toBeVisible()
+      await expect(mobileFirstStatCard).toBeVisible()
+      await expect(mobileFirstRecordCard).toBeVisible()
+
+      const mobileYearBox = await mobileYearNavItem.boundingBox()
+      const mobileHeroBox = await mobileHeroPanel.boundingBox()
+      const mobileStatBox = await mobileFirstStatCard.boundingBox()
+      const mobileRecordBox = await mobileFirstRecordCard.boundingBox()
+
+      expect(mobileYearBox).toBeTruthy()
+      expect(mobileHeroBox).toBeTruthy()
+      expect(mobileStatBox).toBeTruthy()
+      expect(mobileRecordBox).toBeTruthy()
+      expect(mobileHeroBox.y).toBeGreaterThan(mobileYearBox.y + mobileYearBox.height - 16)
+      expect(mobileStatBox.y).toBeGreaterThan(mobileHeroBox.y + mobileHeroBox.height - 16)
+      expect(mobileRecordBox.y).toBeGreaterThan(mobileStatBox.y + mobileStatBox.height - 16)
+    } finally {
+      if (token) {
+        await deleteAccountByApi(request, token, credentials.password).catch(() => {})
+      }
+    }
+  })
 })

@@ -194,6 +194,7 @@ describe('route page smoke', () => {
             {
               year: 2025,
               status: { tone: 'review', label: '可复盘' },
+              metricHint: '9 场记录',
               ringColor: '#2563eb',
               scoreRingPercent: 72,
               scoreRingLabel: '72%'
@@ -207,6 +208,7 @@ describe('route page smoke', () => {
           selectedYearHistoryRows: ref([
             {
               id: 1,
+              year: 2025,
               finalScoreReady: true,
               finalTotalScore: 56,
               finalTotalPossible: 80,
@@ -216,8 +218,14 @@ describe('route page smoke', () => {
               subjectiveTotalScore: 40,
               subjectiveAnsweredCount: 1,
               subjectiveTotalCount: 1,
+              roundNo: 3,
               usedMinutes: 120,
               displayDescription: '交卷时间：04/02 10:00',
+              feedbackSummary: '本轮记录已归档，可以回看本次节奏和失分分布。',
+              tags: [
+                { label: '第 3 轮', tone: 'blue' },
+                { label: '可复盘', tone: 'violet' }
+              ],
               resultActionLabel: '查看报告',
               reviewActionLabel: '重新复盘'
             }
@@ -243,13 +251,39 @@ describe('route page smoke', () => {
             }
           }),
           selectedYearSummary: ref('当前年份可直接开始真题模考。'),
-          selectedYearFocusFacts: ref([]),
+          selectedYearFocusFacts: ref([
+            { label: '当前状态', value: '可复盘', detail: '这一年当前有可继续处理的任务。' },
+            { label: '推荐时长', value: '147 分钟', detail: '标准 180 分钟' },
+            { label: '训练轮次', value: '第 10 轮', detail: '上一轮表现偏低，本轮小幅放宽时间' }
+          ]),
+          heroMeta: ref({
+            eyebrow: '当前训练卷',
+            title: '2025 年真题模拟',
+            summary: '当前年份可直接开始真题模考。',
+            secondaryActionLabel: '查看记录'
+          }),
+          heroTagList: ref([
+            { label: '可复盘', tone: 'violet' },
+            { label: '建议优先', tone: 'orange' }
+          ]),
           heroBannerText: ref('本场结果已归档，建议立即进入复盘查看逐题反馈。'),
           heroBannerActionLabel: ref('进入复盘'),
           heroBannerActionMode: ref('review'),
           heroBannerStateLabel: ref('可立即复盘'),
           heroBannerVisible: ref(true),
-          dashboardStats: ref([]),
+          dashboardTrendFeedback: ref({
+            label: '趋势反馈',
+            value: '波动',
+            detail: '分数仍在波动，建议先把节奏拉稳',
+            chip: 'TREND',
+            tone: 'flat'
+          }),
+          dashboardStats: ref([
+            { label: '本年均分', value: '5.6', detail: '已完成 9 场模考', chip: 'AVERAGE', tone: 'flat' },
+            { label: '本年最高分', value: '30/80', detail: '最近交卷 04/15 07:29', chip: 'TOP', tone: 'up' },
+            { label: '本年耗时均值', value: '2:30', detail: '平均耗时 2 小时 30 分', chip: 'PACE', tone: 'flat' },
+            { label: '本年正确率', value: '6.9%', detail: '最近成绩较低，建议先做错题回顾。', chip: 'ACCURACY', tone: 'down' }
+          ]),
           launchChecklist: ref(['进入考试', '保存进度']),
           updateSelectedYear() {},
           handleHeroBannerAction() {},
@@ -269,22 +303,31 @@ describe('route page smoke', () => {
     expect(container.textContent).toContain('计算机网络')
     expect(container.textContent).toContain('342 题')
     expect(container.textContent).toContain('可复盘')
+    expect(container.textContent).toContain('建议优先')
     expect(container.textContent).toContain('进入复盘')
+    expect(container.textContent).toContain('查看记录')
     expect(container.textContent).toContain('查看报告')
     expect(container.textContent).toContain('重新复盘')
     expect(container.textContent).toContain('26/40')
-    expect(container.textContent).not.toContain('已完成')
-    expect(container.textContent).not.toContain('建议复盘')
+    expect(container.textContent).toContain('趋势反馈')
     expect(container.textContent).not.toContain('继续作答')
     expect(container.textContent).not.toContain('1 个年份批改中，2 个年份待复盘')
 
     const overviewPanel = container.querySelector('.global-overview-panel')
     const campaignShell = container.querySelector('.campaign-shell')
     const moduleHead = container.querySelector('.module-head')
+    const overviewCards = container.querySelectorAll('.global-overview-grid .overview-block')
+    const statCards = container.querySelectorAll('.dashboard-panel .stat-card')
+    const yearCards = container.querySelectorAll('.year-nav .year-nav-item')
+    const workspaceTitle = container.querySelector('.workspace-title h1')
     expect(overviewPanel).not.toBeNull()
     expect(campaignShell).not.toBeNull()
     expect(moduleHead).toBeNull()
-    expect(overviewPanel.compareDocumentPosition(campaignShell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(overviewCards).toHaveLength(3)
+    expect(statCards).toHaveLength(2)
+    expect(yearCards).toHaveLength(1)
+    expect(workspaceTitle?.textContent).toBe('历年题卷')
+    expect(campaignShell.querySelector('.global-overview-panel')).not.toBeNull()
     expect(container.querySelector('.year-task-badges')).toBeNull()
     app.unmount()
   })
