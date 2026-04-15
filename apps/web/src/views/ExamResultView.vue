@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import LearningBackButton from '../components/LearningBackButton.vue'
-import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
 import { useCurrentExamWorkspaceVisual } from '../composables/useCurrentExamWorkspaceVisual'
 import { useExamResultPage } from '../composables/pages/useExamResultPage'
 
@@ -23,8 +22,6 @@ const {
   heroState,
   heroMeta,
   pageHeroMode,
-  hasActiveSubjectiveGrading,
-  subjectiveStatusSummary,
   ringDisplay,
   objectiveRatio,
   subjectiveOverviewText,
@@ -58,23 +55,17 @@ const subjectGridColumnCount = computed(() => {
     </div>
 
     <template v-else-if="result?.session">
-      <section class="result-top-stage">
-        <header class="result-head">
-          <div class="result-head-row">
-            <LearningBackButton class="page-back-btn" label="返回" @click="goBackToMockExam" />
-            <span v-if="currentExamWorkspaceCard?.title" class="result-workspace-pill">{{ currentExamWorkspaceCard.title }}</span>
-            <h2>真题模考结果</h2>
-            <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
-          </div>
-          <p>
-            客观题成绩已经生成，主观题结果会在这里持续更新。
-            <template v-if="hasActiveSubjectiveGrading">结果会自动更新，你可以先查看已出分题目。</template>
-            <template v-else-if="subjectiveStatusSummary.failed > 0">部分主观题结果暂未生成，你仍可先查看已经完成的部分。</template>
-            <template v-else>本场模拟结果已完整生成，可继续查看各题表现与复盘内容。</template>
-          </p>
-          <p v-if="durationSummaryText" class="result-duration-summary">{{ durationSummaryText }}</p>
-        </header>
+      <header class="result-head">
+        <div class="result-head-row">
+          <LearningBackButton class="page-back-btn" label="返回" @click="goBackToMockExam" />
+          <span v-if="currentExamWorkspaceCard?.title" class="result-workspace-pill">{{ currentExamWorkspaceCard.title }}</span>
+          <h2>真题模考结果</h2>
+          <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
+        </div>
+        <p v-if="durationSummaryText" class="result-duration-summary">{{ durationSummaryText }}</p>
+      </header>
 
+      <section class="result-top-stage">
         <section v-if="pageHeroMode === 'processing'" class="hero-score-card processing-hero-card">
           <div class="processing-hero-main">
             <div class="processing-status-pill">
@@ -147,15 +138,6 @@ const subjectGridColumnCount = computed(() => {
                 <strong>{{ item.value }}</strong>
               </span>
             </div>
-          </div>
-
-          <div v-if="currentExamWorkspaceCard?.iconKey" class="hero-stage-art" aria-hidden="true">
-            <span class="hero-stage-art-halo"></span>
-            <ExamWorkspaceIllustration
-              :icon-key="currentExamWorkspaceCard.iconKey"
-              :id-prefix="`result-hero-${route.query?.exam || 'default'}`"
-              class="hero-stage-illustration"
-            />
           </div>
 
           <div class="hero-ring-card">
@@ -304,7 +286,7 @@ const subjectGridColumnCount = computed(() => {
               >
                 <div class="subjective-card-top archive-card-top">
                   <div class="archive-question-label">
-                    <span class="archive-question-pill heatmap-cell subjective">{{ item.questionId }}</span>
+                    <span class="archive-question-pill">{{ item.questionId }}</span>
                     <small>第 {{ item.questionId }} 题</small>
                   </div>
                   <span class="archive-subject-badge">{{ item.subjectBadge }}</span>
@@ -312,8 +294,10 @@ const subjectGridColumnCount = computed(() => {
                 <div class="archive-score-wrap" :class="{ failed: item.variant === 'failed' }">
                   <strong>{{ item.statusText }}</strong>
                 </div>
-                <span class="archive-tag" :class="`tone-${item.diagnosisTone}`">{{ item.diagnosisTag }}</span>
-                <p class="archive-summary">{{ item.archiveSummary }}</p>
+                <div class="archive-footer">
+                  <span class="archive-tag" :class="`tone-${item.diagnosisTone}`">{{ item.diagnosisTag }}</span>
+                  <p class="archive-summary">{{ item.archiveSummary }}</p>
+                </div>
                 <button
                   v-if="item.canRetryOcr"
                   type="button"
@@ -383,14 +367,14 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .result-top-stage {
-  padding: 1.9rem;
-  display: grid;
-  gap: 1.5rem;
+  padding: 1.85rem 1.9rem;
 }
 
 .result-head {
   display: grid;
-  gap: 0.85rem;
+  gap: 0.9rem;
+  max-width: 58rem;
+  margin-bottom: 0.5rem;
 }
 
 .result-head-row {
@@ -410,10 +394,10 @@ const subjectGridColumnCount = computed(() => {
 
 .result-head p {
   margin: 0;
-  max-width: 52rem;
+  max-width: 50rem;
   color: #64748b;
-  font-size: 0.98rem;
-  line-height: 1.7;
+  font-size: 0.88rem;
+  line-height: 1.6;
 }
 
 .result-duration-summary {
@@ -477,15 +461,15 @@ const subjectGridColumnCount = computed(() => {
 
 .hero-score-card {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
-  gap: 1.5rem;
-  padding: 1.75rem;
-  border-radius: 8px;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92), rgba(255, 255, 255, 0.98));
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  gap: 2.5rem;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
 }
 
 .processing-hero-card {
+  grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.85fr);
   align-items: center;
 }
 
@@ -496,7 +480,7 @@ const subjectGridColumnCount = computed(() => {
 .hero-status-stack,
 .hero-ring-card {
   display: grid;
-  gap: 0.95rem;
+  gap: 0.75rem;
 }
 
 .processing-status-pill {
@@ -552,9 +536,9 @@ const subjectGridColumnCount = computed(() => {
 .processing-hero-description,
 .hero-description {
   margin: 0;
-  max-width: 32rem;
-  font-size: 0.95rem;
-  line-height: 1.75;
+  max-width: 40rem;
+  font-size: 0.9rem;
+  line-height: 1.6;
 }
 
 .processing-chip-row,
@@ -687,6 +671,12 @@ const subjectGridColumnCount = computed(() => {
 
 .hero-score-main {
   align-content: start;
+  justify-items: start;
+}
+
+.result-hero-body {
+  grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);
+  align-items: center;
 }
 
 .hero-score-main small,
@@ -704,7 +694,11 @@ const subjectGridColumnCount = computed(() => {
 .hero-score-main.mode-graded .hero-score-stack,
 .hero-score-main.mode-processing .hero-status-stack,
 .hero-score-main.mode-failed .hero-status-stack {
-  gap: 0.5rem;
+  gap: 0.4rem;
+}
+
+.hero-score-main.mode-graded .hero-meta-row {
+  margin-top: 0.6rem;
 }
 
 .hero-score-value,
@@ -729,53 +723,43 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .hero-meta-chip {
+  min-height: 0;
+  padding: 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.12rem;
-  min-height: 0;
-  padding: 0.75rem 0.9rem;
+  gap: 0.22rem;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
 }
 
 .hero-meta-chip small {
   color: #94a3b8;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 600;
 }
 
 .hero-meta-chip strong {
   color: #0f172a;
-  font-size: 0.95rem;
-}
-
-.hero-stage-art {
-  position: relative;
-  min-height: 220px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-}
-
-.hero-stage-art-halo {
-  position: absolute;
-  inset: 16%;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--card-accent) 12%, transparent), transparent 72%);
-}
-
-.hero-stage-illustration {
-  width: min(100%, 220px);
-  height: auto;
-  position: relative;
-  z-index: 1;
+  font-size: 1rem;
 }
 
 .hero-ring-card {
+  align-self: stretch;
   align-content: center;
   justify-items: center;
-  padding: 1.25rem;
-  background: #ffffff;
-  border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.12);
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+}
+
+.hero-meta-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: 0.9rem 2rem;
+  width: min(100%, 30rem);
 }
 
 .score-ring,
@@ -831,6 +815,7 @@ const subjectGridColumnCount = computed(() => {
   display: grid;
   justify-items: center;
   gap: 0.55rem;
+  width: 100%;
 }
 
 .legend-line {
@@ -861,7 +846,7 @@ const subjectGridColumnCount = computed(() => {
 .result-summary-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
+  gap: 1.5rem;
 }
 
 .dual-track-grid {
@@ -871,7 +856,7 @@ const subjectGridColumnCount = computed(() => {
 .track-card {
   padding: 1.6rem;
   display: grid;
-  gap: 1rem;
+  gap: 0.72rem;
 }
 
 .track-card-head,
@@ -903,8 +888,12 @@ const subjectGridColumnCount = computed(() => {
 .archive-hint,
 .result-list-empty {
   margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.7;
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.track-card .track-progress {
+  margin-top: 0.1rem;
 }
 
 .track-progress,
@@ -959,7 +948,7 @@ const subjectGridColumnCount = computed(() => {
 .subjective-band-head span,
 .heatmap-block-head span {
   display: block;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   line-height: 1.6;
 }
 
@@ -1054,21 +1043,23 @@ const subjectGridColumnCount = computed(() => {
 .heatmap-grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 0.7rem;
+  gap: 0.75rem;
 }
 
 .heatmap-cell {
-  min-height: 4.6rem;
+  aspect-ratio: 1 / 1;
+  min-height: 0;
   display: grid;
   place-items: center;
-  padding: 0.8rem 0.4rem;
-  border-radius: 8px;
-  border: 1px solid transparent;
+  width: 100%;
+  padding: 0.4rem;
+  border-radius: 12px;
+  border: 0;
   box-shadow: none !important;
   font-size: 1rem;
   font-weight: 700;
   color: #334155;
-  transition: transform 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.18s ease;
 }
 
 .heatmap-cell:hover {
@@ -1087,27 +1078,32 @@ const subjectGridColumnCount = computed(() => {
 
 .heatmap-cell.pending,
 .heatmap-cell.unanswered {
-  background: #e2e8f0;
-  color: #475569;
+  background: #f1f5f9;
+  color: #64748b;
 }
 
 .subjective-band {
+  padding: 0;
   display: grid;
-  gap: 1rem;
+  gap: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .subjective-archive-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 1rem;
 }
 
 .subjective-card {
   display: grid;
-  gap: 1rem;
-  padding: 1.25rem;
+  gap: 0.95rem;
+  padding: 1.35rem;
   background: #ffffff !important;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   box-shadow: var(--result-shadow-soft);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
@@ -1128,27 +1124,7 @@ const subjectGridColumnCount = computed(() => {
 .subjective-card.subjective-pending,
 .subjective-card.subjective-failed {
   background: #ffffff !important;
-}
-
-.subjective-card.subjective-high {
-  border-top: 3px solid rgba(34, 197, 94, 0.45);
-}
-
-.subjective-card.subjective-mid {
-  border-top: 3px solid rgba(245, 158, 11, 0.45);
-}
-
-.subjective-card.subjective-low,
-.subjective-card.subjective-failed {
-  border-top: 3px solid rgba(239, 68, 68, 0.4);
-}
-
-.subjective-card.subjective-processing {
-  border-top: 3px solid rgba(59, 130, 246, 0.36);
-}
-
-.subjective-card.subjective-pending {
-  border-top: 3px solid rgba(148, 163, 184, 0.4);
+  border-top: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .archive-card-head {
@@ -1157,8 +1133,7 @@ const subjectGridColumnCount = computed(() => {
 
 .subjective-card-top,
 .archive-card-top,
-.archive-question-label,
-.archive-score-wrap {
+.archive-question-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1170,12 +1145,17 @@ const subjectGridColumnCount = computed(() => {
 }
 
 .archive-question-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 2.4rem;
-  min-width: 2.4rem;
-  padding: 0.4rem;
+  min-width: 2.8rem;
+  padding: 0.4rem 0.7rem;
   border-radius: 8px;
   background: rgba(59, 130, 246, 0.08);
   color: var(--card-accent);
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
 .archive-subject-badge {
@@ -1191,8 +1171,15 @@ const subjectGridColumnCount = computed(() => {
   font-weight: 600;
 }
 
+.archive-score-wrap {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 0.75rem;
+}
+
 .archive-score-wrap strong {
-  font-size: 1.5rem;
+  font-size: 2.25rem;
   font-weight: 800;
   letter-spacing: -0.04em;
   color: #0f172a;
@@ -1200,6 +1187,12 @@ const subjectGridColumnCount = computed(() => {
 
 .archive-score-wrap.failed strong {
   color: #dc2626;
+}
+
+.archive-footer {
+  display: grid;
+  justify-items: start;
+  gap: 0.48rem;
 }
 
 .archive-title-stack {
@@ -1245,6 +1238,11 @@ const subjectGridColumnCount = computed(() => {
   align-items: center;
 }
 
+.archive-tag {
+  justify-self: start;
+  width: fit-content;
+}
+
 .archive-tag.tone-success { background: rgba(34, 197, 94, 0.1); color: #166534; border-color: rgba(34, 197, 94, 0.14); }
 .archive-tag.tone-warning { background: rgba(245, 158, 11, 0.12); color: #92400e; border-color: rgba(245, 158, 11, 0.16); }
 .archive-tag.tone-danger { background: rgba(239, 68, 68, 0.1); color: #991b1b; border-color: rgba(239, 68, 68, 0.14); }
@@ -1271,6 +1269,8 @@ const subjectGridColumnCount = computed(() => {
   background: var(--card-accent);
   color: #ffffff;
   box-shadow: 0 12px 26px color-mix(in srgb, var(--card-accent) 24%, transparent);
+  padding: 0.85rem 2rem;
+  font-size: 0.98rem;
 }
 
 .result-exit-btn:hover {
@@ -1352,15 +1352,18 @@ const subjectGridColumnCount = computed(() => {
     padding-top: 1.5rem;
   }
 
-  .hero-score-card,
   .result-hero-body,
   .processing-hero-card,
   .result-summary-grid {
     grid-template-columns: 1fr;
   }
 
-  .hero-stage-art {
-    min-height: 180px;
+  .hero-ring-card {
+    order: 2;
+  }
+
+  .hero-score-main {
+    order: 1;
   }
 
   .subject-grid {
@@ -1383,9 +1386,12 @@ const subjectGridColumnCount = computed(() => {
   .track-card,
   .result-panel,
   .heatmap-shell,
-  .subjective-band,
-  .hero-score-card {
+  .subjective-band {
     padding: 1.15rem;
+  }
+
+  .subjective-band {
+    padding: 0;
   }
 
   .result-head-row,
@@ -1436,6 +1442,12 @@ const subjectGridColumnCount = computed(() => {
   .subject-grid,
   .subjective-archive-grid {
     grid-template-columns: 1fr;
+  }
+
+  .hero-meta-row {
+    grid-template-columns: 1fr;
+    width: 100%;
+    gap: 0.65rem;
   }
 
   .heatmap-grid {

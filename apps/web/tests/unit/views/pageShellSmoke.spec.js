@@ -112,6 +112,8 @@ describe('route page smoke', () => {
     expect(container.querySelector('.heatmap-shell')).not.toBeNull()
     expect(container.querySelector('.subjective-band')).not.toBeNull()
     expect(container.querySelector('.result-exit-btn')).not.toBeNull()
+    expect(container.querySelector('.result-head')).not.toBeNull()
+    expect(container.querySelector('.result-top-stage')?.contains(container.querySelector('.result-head'))).toBe(false)
     app.unmount()
   })
 
