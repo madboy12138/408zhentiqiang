@@ -23,6 +23,7 @@
 ## 架构与链路
 
 - [多科目题库长期规划](strategy/多科目题库长期规划.md)
+- [学习端专业课与公共课双层导航方案](strategy/学习端专业课与公共课双层导航方案.md)
 - [396 经综适配改造计划](strategy/396经综适配改造计划.md)
 - [录题工作流双端边界说明](backend/录题工作流双端边界说明.md)
 - [考试配置源（config/exams/index.json）](../config/exams/index.json)
