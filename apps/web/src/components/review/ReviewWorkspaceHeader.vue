@@ -59,12 +59,12 @@ defineProps({
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: 0.75rem;
 }
 
 .review-workspace-header-main {
   display: grid;
-  gap: 0.48rem;
+  gap: 0.5rem;
   min-width: 0;
 }
 
@@ -73,108 +73,102 @@ defineProps({
   justify-self: start;
   align-items: center;
   padding: 0.28rem 0.58rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, rgba(255, 255, 255, 0.86) 86%);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--card-accent) 12%, #ffffff 88%) 0%,
-    color-mix(in srgb, var(--card-illustration-alt) 12%, #ffffff 88%) 100%
-  );
-  color: var(--card-accent-strong);
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--card-accent, #3b82f6) 18%, #dbeafe 82%);
+  background: color-mix(in srgb, var(--card-accent, #3b82f6) 8%, #ffffff 92%);
+  color: var(--card-accent-strong, #1d4ed8);
   font-size: 0.76rem;
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.76);
+  font-weight: 700;
 }
 
 .review-workspace-header h3 {
   margin: 0;
   color: #0f172a;
-  font-size: 1.06rem;
-  line-height: 1.45;
+  font-size: 1rem;
+  line-height: 1.4;
 }
 
 .review-workspace-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .review-workspace-chip {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
-  padding: 0.34rem 0.62rem;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 12%, rgba(255, 255, 255, 0.86) 88%);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--card-accent) 9%, #ffffff 91%) 0%,
-    color-mix(in srgb, var(--card-illustration-alt) 10%, #ffffff 90%) 100%
-  );
-  color: var(--card-accent-strong);
+  border-radius: 6px;
+  padding: 0.32rem 0.58rem;
+  border: 1px solid color-mix(in srgb, var(--card-accent, #3b82f6) 14%, #dbeafe 86%);
+  background: color-mix(in srgb, var(--card-accent, #3b82f6) 7%, #ffffff 93%);
+  color: var(--card-accent-strong, #1d4ed8);
   font-size: 0.74rem;
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+  font-weight: 700;
 }
 
 .review-workspace-chip.outline {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
-  border: 1px solid rgba(226, 232, 240, 0.88);
+  background: #ffffff;
+  border-color: #dbe0e8;
   color: #475569;
 }
 
 .review-workspace-chip.answer {
-  background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+  background: #fff7ed;
+  border-color: #fed7aa;
   color: #b45309;
 }
 
 .review-workspace-chip.correct,
 .review-workspace-chip.mastered,
 .review-workspace-chip.status-mastered {
-  background: linear-gradient(180deg, #ecfdf5 0%, #dcfce7 100%);
+  background: #ecfdf5;
+  border-color: #bbf7d0;
   color: #047857;
 }
 
 .review-workspace-chip.wrong,
 .review-workspace-chip.subjective-failed {
-  background: linear-gradient(180deg, #fef2f2 0%, #fee2e2 100%);
+  background: #fef2f2;
+  border-color: #fecaca;
   color: #b91c1c;
 }
 
 .review-workspace-chip.unanswered {
-  background: linear-gradient(180deg, rgba(241, 245, 249, 0.96) 0%, rgba(226, 232, 240, 0.94) 100%);
+  background: #f8fafc;
+  border-color: #e2e8f0;
   color: #64748b;
 }
 
 .review-workspace-chip.subjective-partial {
-  background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+  background: #fff7ed;
+  border-color: #fed7aa;
   color: #b45309;
 }
 
 .review-workspace-chip.reviewed,
 .review-workspace-chip.status-reviewed {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--card-accent) 12%, #ffffff 88%) 0%,
-    color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%) 100%
-  );
-  color: var(--card-accent-strong);
+  background: color-mix(in srgb, var(--card-accent, #3b82f6) 8%, #ffffff 92%);
+  border-color: color-mix(in srgb, var(--card-accent, #3b82f6) 18%, #dbeafe 82%);
+  color: var(--card-accent-strong, #1d4ed8);
 }
 
 .review-workspace-chip.pending,
 .review-workspace-chip.status-pending {
-  background: linear-gradient(180deg, #fff7ed 0%, #ffedd5 100%);
+  background: #fff7ed;
+  border-color: #fdba74;
   color: #c2410c;
 }
 
 .review-workspace-chip.warning {
-  background: linear-gradient(180deg, rgba(241, 245, 249, 0.96) 0%, rgba(226, 232, 240, 0.94) 100%);
+  background: #f8fafc;
+  border-color: #e2e8f0;
   color: #64748b;
 }
 
 .review-workspace-header-aside {
   color: #94a3b8;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 

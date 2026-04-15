@@ -150,27 +150,20 @@ defineEmits(['retry'])
 }
 
 .review-workspace-shell-surface {
-  border: 1px solid var(--review-shell-border, rgba(255, 255, 255, 0.82));
-  border-radius: var(--review-shell-radius, 24px);
-  background: var(--review-shell-surface-bg, linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 100%));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 18px 38px rgba(15, 23, 42, 0.055);
-  backdrop-filter: blur(var(--review-shell-blur, 18px));
+  border: 1px solid var(--review-shell-border, #e5e7eb);
+  border-radius: var(--review-shell-radius, 12px);
+  background: var(--review-shell-surface-bg, #ffffff);
+  box-shadow: var(--review-shell-shadow, none);
 }
 
 .review-workspace-shell-toolbar {
-  padding: var(--review-shell-toolbar-padding, 0.84rem 1.02rem 0.88rem);
+  padding: var(--review-shell-toolbar-padding, 1rem 1.25rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--review-shell-toolbar-gap, 0.8rem);
+  gap: var(--review-shell-toolbar-gap, 1rem);
   flex-shrink: 0;
-  background: var(
-    --review-shell-toolbar-bg,
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.22), transparent 28%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%)
-  );
+  background: var(--review-shell-toolbar-bg, #ffffff);
 }
 
 .review-workspace-shell-state,
@@ -180,12 +173,8 @@ defineEmits(['retry'])
 }
 
 .review-workspace-shell-state-error {
-  border-color: var(--review-shell-error-border, rgba(254, 202, 202, 0.92));
-  background: var(
-    --review-shell-error-bg,
-    radial-gradient(circle at top right, rgba(254, 202, 202, 0.24), transparent 28%),
-    linear-gradient(180deg, rgba(255, 247, 247, 0.96) 0%, rgba(255, 255, 255, 0.92) 100%)
-  );
+  border-color: var(--review-shell-error-border, #fecaca);
+  background: var(--review-shell-error-bg, #fff7f7);
 }
 
 .review-workspace-shell-state p,
@@ -196,48 +185,42 @@ defineEmits(['retry'])
 }
 
 .review-workspace-shell-retry {
-  border-radius: 999px;
-  border: 1px solid var(--review-shell-retry-border, color-mix(in srgb, var(--card-accent) 18%, rgba(255, 255, 255, 0.82) 82%));
-  background: var(
-    --review-shell-retry-bg,
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, color-mix(in srgb, var(--card-accent) 6%, #f8fafc 94%) 100%)
-  );
-  color: var(--review-shell-retry-color, var(--card-accent-strong, #334155));
+  border-radius: 8px;
+  border: 1px solid var(--review-shell-retry-border, #d1d5db);
+  background: var(--review-shell-retry-bg, #ffffff);
+  color: var(--review-shell-retry-color, var(--card-accent-strong, #1d4ed8));
   cursor: pointer;
   padding: 0.5rem 0.84rem;
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 700;
   margin-top: 0.75rem;
 }
 
 .review-workspace-shell-action-state {
-  border-radius: 16px;
+  border-radius: 10px;
   padding: 0.72rem 0.86rem;
   font-size: 0.84rem;
   font-weight: 700;
   flex-shrink: 0;
+  border: 1px solid transparent;
 }
 
 .review-workspace-shell-action-state.tone-error {
-  border: 1px solid #fecaca;
-  background: linear-gradient(180deg, #fff1f2 0%, #fff7f7 100%);
+  border-color: #fecaca;
+  background: #fff7f7;
   color: #b91c1c;
 }
 
 .review-workspace-shell-action-state.tone-success {
-  border: 1px solid color-mix(in srgb, var(--card-accent) 24%, transparent 76%);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 0%,
-    color-mix(in srgb, var(--card-accent) 8%, #f8fafc 92%) 100%
-  );
-  color: var(--card-accent-strong, #15803d);
+  border-color: color-mix(in srgb, var(--card-accent, #3b82f6) 24%, transparent 76%);
+  background: color-mix(in srgb, var(--card-accent, #3b82f6) 8%, #ffffff 92%);
+  color: var(--card-accent-strong, #1d4ed8);
 }
 
 .review-workspace-shell-layout {
   display: grid;
   grid-template-columns: var(--review-shell-layout-columns, minmax(280px, 336px) minmax(0, 1.45fr));
-  gap: var(--review-shell-layout-gap, 1.08rem);
+  gap: var(--review-shell-layout-gap, 1rem);
   min-width: 0;
   min-height: var(--review-shell-layout-min-height, 500px);
   flex: 1 1 0;
@@ -257,11 +240,7 @@ defineEmits(['retry'])
   max-height: var(--review-shell-list-max-height, none);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(
-    --review-shell-list-bg,
-    radial-gradient(circle at top left, rgba(191, 219, 254, 0.16), transparent 28%),
-    linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(241, 245, 249, 0.78) 100%)
-  );
+  background: var(--review-shell-list-bg, #f9fafb);
 }
 
 .review-workspace-shell-workspace {
@@ -274,11 +253,7 @@ defineEmits(['retry'])
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(
-    --review-shell-workspace-bg,
-    radial-gradient(circle at top right, rgba(191, 219, 254, 0.14), transparent 26%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%)
-  );
+  background: var(--review-shell-workspace-bg, #ffffff);
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
 }
@@ -338,6 +313,7 @@ defineEmits(['retry'])
 
   .review-workspace-shell-workspace {
     overflow: visible;
+    min-height: 0;
   }
 }
 

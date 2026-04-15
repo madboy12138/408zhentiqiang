@@ -236,34 +236,53 @@ const selectedItemHeaderChips = computed(() => {
 
 <style scoped>
 .exam-review-view {
-  --glass-border: rgba(255, 255, 255, 0.82);
-  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.88) 100%);
-  --review-shell-border: var(--glass-border);
-  --review-shell-surface-bg: var(--glass-bg);
-  --review-shell-toolbar-bg:
-    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 14%, #ffffff 86%), transparent 28%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
-  --review-shell-layout-columns: minmax(280px, 336px) minmax(0, 1.45fr);
-  --review-shell-layout-min-height: 500px;
-  --review-shell-list-bg:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%), transparent 28%),
-    linear-gradient(180deg, rgba(248, 250, 252, 0.86) 0%, rgba(241, 245, 249, 0.78) 100%);
-  --review-shell-workspace-bg:
-    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 8%, #ffffff 92%), transparent 26%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
+  --review-shell-border: #e5e7eb;
+  --review-shell-surface-bg: #ffffff;
+  --review-shell-toolbar-bg: #ffffff;
+  --review-shell-shadow: none;
+  --review-shell-layout-columns: 280px minmax(0, 1fr);
+  --review-shell-layout-min-height: 600px;
+  --review-shell-layout-gap: 0;
+  --review-shell-gap: 1rem;
+  --review-shell-list-bg: #f9fafb;
+  --review-shell-workspace-bg: #ffffff;
+  --review-shell-radius: 12px;
+  --review-shell-toolbar-padding: 1.1rem 1.25rem;
+  --review-shell-list-padding: 0;
+  --review-shell-list-gap: 0;
+  --review-shell-state-padding: 1.25rem 1.35rem;
+  --review-shell-error-bg: #fff7f7;
+  --review-shell-error-border: #fecaca;
+  --review-shell-footer-padding-top: 0;
+  --brand-blue: #3b82f6;
+  --brand-blue-hover: #2563eb;
+  --brand-blue-quiet: #eff6ff;
   display: flex;
   flex-direction: column;
   min-height: 0;
   height: calc(100dvh - 7.5rem);
   overflow: hidden;
-  background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.08), transparent 20%),
-    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 42%, #f8fafc 100%);
+  align-items: center;
+  padding: 1.5rem 1.25rem 0;
+  background: #f3f4f6;
+}
+
+.exam-review-view :deep(.review-workspace-shell) {
+  max-width: 1200px;
+  width: 100%;
+}
+
+.exam-review-view :deep(.review-layout) {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--review-shell-border);
+  background: #ffffff;
 }
 
 .review-toolbar-main {
-  display: grid;
-  gap: 0.48rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -271,21 +290,21 @@ const selectedItemHeaderChips = computed(() => {
 .review-toolbar-row {
   display: flex;
   align-items: center;
-  gap: 0.62rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
 .review-workspace-pill {
   display: inline-flex;
   align-items: center;
-  min-height: 1.9rem;
-  padding: 0.26rem 0.68rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, rgba(255, 255, 255, 0.86) 86%);
-  background: color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%);
-  color: var(--card-accent-strong);
+  min-height: 1.75rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid #bfdbfe;
+  background: var(--brand-blue-quiet);
+  color: #2563eb;
   font-size: 0.74rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .review-toolbar-row h2 {
@@ -299,50 +318,41 @@ const selectedItemHeaderChips = computed(() => {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.9rem;
+  gap: 1rem;
   flex: 0 1 auto;
 }
 
 .review-toolbar-art {
-  position: relative;
-  width: 116px;
-  height: 92px;
+  width: 88px;
+  height: 72px;
   display: grid;
   place-items: center;
 }
 
 .review-toolbar-art-halo {
-  position: absolute;
-  inset: 8px;
-  border-radius: 999px;
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 16%, #ffffff 84%) 0%, rgba(255, 255, 255, 0.08) 56%, rgba(255, 255, 255, 0) 78%),
-    radial-gradient(circle at 56% 42%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.08) 28%, rgba(255, 255, 255, 0) 68%);
+  display: none;
 }
 
 .review-toolbar-illustration {
-  position: relative;
-  z-index: 1;
   width: 100%;
-  max-width: 98px;
-  filter: drop-shadow(0 14px 22px rgba(15, 23, 42, 0.08));
+  max-width: 72px;
+  filter: none;
 }
 
 .review-toolbar-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 
 .review-toolbar-facts span {
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.76);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, color-mix(in srgb, var(--card-accent) 5%, #f1f5f9 95%) 100%);
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #f3f4f6;
   padding: 0.26rem 0.56rem;
   color: #475569;
   font-size: 0.74rem;
-  font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  font-weight: 600;
 }
 
 .review-toolbar-batch {
@@ -350,39 +360,37 @@ const selectedItemHeaderChips = computed(() => {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: 0.62rem;
+  gap: 0.5rem;
   min-width: min(100%, 18rem);
+  padding: 0.75rem;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #eff6ff;
 }
 
 .batch-wrong-book-btn {
-  border-radius: 8px;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
-  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: var(--brand-blue);
   color: #ffffff;
   cursor: pointer;
-  min-height: 2.28rem;
-  padding: 0.56rem 0.82rem;
+  min-height: 2.25rem;
+  padding: 0.56rem 0.9rem;
   font-size: 0.8rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
   white-space: nowrap;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 12px 22px color-mix(in srgb, var(--card-accent) 16%, rgba(15, 23, 42, 0.04));
-  transition: background-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  transition: background-color 0.18s ease;
 }
 
 .batch-wrong-book-btn:not(:disabled):hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 20px color-mix(in srgb, var(--card-accent) 18%, rgba(15, 23, 42, 0.04));
+  background: var(--brand-blue-hover);
 }
 
 .batch-wrong-book-btn:disabled {
-  border-color: rgba(203, 213, 225, 0.92);
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, rgba(241, 245, 249, 0.88) 100%);
-  color: #64748b;
+  background: #d1d5db;
+  color: #9ca3af;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
 .review-toolbar-batch p {
@@ -390,50 +398,55 @@ const selectedItemHeaderChips = computed(() => {
   max-width: 23rem;
   color: #64748b;
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.45;
 }
 
-.primary-btn {
-  border-radius: 999px;
+.primary-btn,
+.review-exit-btn {
+  border-radius: 6px;
   font-size: 0.82rem;
-  font-weight: 800;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
-  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
+  font-weight: 700;
+  border: 1px solid transparent;
+  background: var(--brand-blue);
   color: #ffffff;
   cursor: pointer;
-  padding: 0.56rem 0.9rem;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 24px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
+  padding: 0.6rem 1rem;
+  transition: background-color 0.18s ease;
+}
+
+.primary-btn:hover,
+.review-exit-btn:hover {
+  background: var(--brand-blue-hover);
 }
 
 .primary-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
 .primary-btn.is-added {
-  border-color: #bbf7d0;
-  background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
-  color: #15803d;
-  box-shadow: none;
+  background: #10b981;
+  color: #ffffff;
 }
 
 .primary-btn.is-added:not(:disabled):hover {
-  border-color: #86efac;
-  background: #dcfce7;
+  background: #059669;
 }
 
 .secondary-btn {
-  border: 1px solid color-mix(in srgb, var(--card-accent) 10%, rgba(226, 232, 240, 0.9) 90%);
+  border: 1px solid #d1d5db;
   border-radius: 6px;
   background: #ffffff;
-  color: var(--card-accent-strong);
+  color: #374151;
   cursor: pointer;
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 600;
   padding: 0.56rem 0.9rem;
+}
+
+.secondary-btn:hover {
+  background: #f9fafb;
 }
 
 .secondary-btn:disabled {
@@ -448,84 +461,48 @@ const selectedItemHeaderChips = computed(() => {
   font-weight: 700;
 }
 
-.review-exit-btn {
-  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
-  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 56%, var(--card-illustration-alt) 100%);
-  color: #ffffff;
-  border-radius: 999px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 26px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
-  min-height: 2.8rem;
-  padding: 0.84rem 1.7rem;
-  font-size: 0.95rem;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.18s ease, box-shadow 0.18s ease;
-}
-
-.review-exit-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 14px 24px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
-}
-
 .review-list-item {
-  --review-item-pad-y: 20px;
-  --review-item-pad-x: 22px;
+  --review-item-pad-y: 1rem;
+  --review-item-pad-x: 1.1rem;
   --review-item-top-height: 18px;
   position: relative;
-  border: 1px solid transparent !important;
+  border: none !important;
   outline: none !important;
   box-shadow: none !important;
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.76) 0%, rgba(248, 250, 252, 0.72) 100%);
+  border-radius: 0;
+  background: transparent;
   padding: var(--review-item-pad-y) var(--review-item-pad-x);
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 0.35rem;
   min-height: 0;
-  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.76),
-    0 8px 18px rgba(148, 163, 184, 0.06);
+  border-bottom: 1px solid #f1f5f9 !important;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .review-list-item::before {
   content: '';
   position: absolute;
   left: 0;
-  top: calc(var(--review-item-pad-y) + (var(--review-item-top-height) / 2));
-  transform: translateY(-50%);
-  height: 16px;
+  top: 0;
+  bottom: 0;
   width: 3px;
-  border-radius: 0 4px 4px 0;
   background: transparent;
   transition: background 0.2s;
 }
 
 .review-list-item:hover {
-  transform: translateY(-1px);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(241, 245, 249, 0.8) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 14px 26px rgba(15, 23, 42, 0.06);
+  background: #f9fafb;
 }
 
 .review-list-item.active {
-  background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%), transparent 44%),
-    linear-gradient(180deg, rgba(239, 246, 255, 0.96) 0%, rgba(244, 247, 255, 0.96) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    0 16px 28px color-mix(in srgb, var(--card-accent) 16%, rgba(15, 23, 42, 0.04));
+  background: #eff6ff;
 }
 
 .review-list-item.active::before {
-  background: var(--card-accent);
+  background: var(--brand-blue);
 }
 
 .review-item-top {
@@ -540,14 +517,14 @@ const selectedItemHeaderChips = computed(() => {
 .review-item-title-line {
   display: inline-flex;
   align-items: center;
-  gap: 15px;
+  gap: 0.6rem;
   min-width: 0;
   flex: 1;
 }
 
 .result-dot {
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 0.4rem;
+  height: 0.4rem;
   border-radius: 999px;
   flex: 0 0 auto;
   background: #cbd5e1;
@@ -570,10 +547,7 @@ const selectedItemHeaderChips = computed(() => {
   background: #0284c7;
 }
 
-.result-dot.subjective-partial {
-  background: #f59e0b;
-}
-
+.result-dot.subjective-partial,
 .result-dot.subjective-pending {
   background: #f59e0b;
 }
@@ -585,7 +559,7 @@ const selectedItemHeaderChips = computed(() => {
 .review-item-title-line strong {
   color: #374151;
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
@@ -593,7 +567,8 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .review-list-item.active .review-item-title-line strong {
-  color: var(--card-accent-strong);
+  color: #2563eb;
+  font-weight: 600;
 }
 
 .review-item-status {
@@ -621,10 +596,7 @@ const selectedItemHeaderChips = computed(() => {
   color: #0369a1;
 }
 
-.review-item-status.subjective-partial {
-  color: #b45309;
-}
-
+.review-item-status.subjective-partial,
 .review-item-status.subjective-pending {
   color: #b45309;
 }
@@ -638,6 +610,7 @@ const selectedItemHeaderChips = computed(() => {
   color: #6b7280;
   font-size: 0.75rem;
   line-height: 1.4;
+  padding-left: 1rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -648,21 +621,20 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .workspace-head {
-  padding: 0.95rem 1.1rem 0.82rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.78);
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e5e7eb;
   display: block;
   flex-shrink: 0;
   position: sticky;
   top: 0;
   z-index: 20;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
-  backdrop-filter: blur(18px);
+  background: #ffffff;
 }
 
 .workspace-static {
   display: grid;
-  gap: 0.68rem;
-  padding: 0.82rem 1.02rem 0.68rem;
+  gap: 0.9rem;
+  padding: 1.1rem 1.25rem 1rem;
   border-bottom: 1px solid #edf2f7;
   align-content: start;
   flex: 0 0 auto;
@@ -672,26 +644,24 @@ const selectedItemHeaderChips = computed(() => {
 
 .analysis-scroll {
   flex: 1 0 auto;
-  padding: 0.82rem 1.02rem 0.68rem;
+  padding: 1rem 1.25rem 1.1rem;
   overflow: visible;
 }
 
 .review-block {
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 20px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.88) 100%);
-  padding: 0.84rem 0.92rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #f8fafc;
+  padding: 1rem 1.1rem;
   height: auto;
   min-height: 0;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 10px 22px rgba(148, 163, 184, 0.05);
+  box-shadow: none;
 }
 
 .review-block h4 {
-  margin: 0 0 0.58rem;
+  margin: 0 0 0.75rem;
   color: #0f172a;
-  font-size: 0.96rem;
+  font-size: 0.95rem;
 }
 
 .stem-block {
@@ -700,29 +670,29 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .options-block {
-  padding: 0.74rem 0.82rem;
+  padding: 0.95rem 1rem;
   overflow: visible;
 }
 
 .review-option-list {
   display: grid;
-  gap: 0.48rem;
+  gap: 0.6rem;
 }
 
 .review-option-list.compact {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.42rem;
+  gap: 0.55rem;
 }
 
 .review-option {
-  border: 1px solid rgba(226, 232, 240, 0.88);
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
-  padding: 0.68rem 0.9rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 0.78rem 0.95rem;
   display: flex;
   align-items: flex-start;
   gap: 0.72rem;
-  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 .review-option-main {
@@ -735,18 +705,17 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .review-option.option-default:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.08);
+  border-color: #cbd5e1;
 }
 
 .review-option.option-correct {
   border-color: #86efac;
-  background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 100%);
+  background: #f0fdf4;
 }
 
 .review-option.option-wrong {
   border-color: #fca5a5;
-  background: linear-gradient(180deg, #fef2f2 0%, #fff1f2 100%);
+  background: #fef2f2;
 }
 
 .option-state-icon {
@@ -772,9 +741,9 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .sub-question-item {
-  border: 1px solid rgba(226, 232, 240, 0.88);
-  border-radius: 14px;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, rgba(255, 255, 255, 0.88) 100%);
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
   padding: 0.72rem 0.78rem;
 }
 
@@ -835,16 +804,14 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .workspace-actions {
-  border-top: 1px solid rgba(255, 255, 255, 0.78);
-  padding: 0.8rem 1.1rem calc(0.86rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #e5e7eb;
+  padding: 0.95rem 1.25rem calc(0.95rem + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.85rem;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.76),
-    0 -10px 20px rgba(15, 23, 42, 0.05);
+  gap: 0.75rem;
+  background: #ffffff;
+  box-shadow: none;
   flex-shrink: 0;
   margin-top: auto;
   position: sticky;
@@ -854,9 +821,9 @@ const selectedItemHeaderChips = computed(() => {
 
 .markdown-content :deep(p) {
   margin: 0.28rem 0;
-  color: #334155;
-  font-size: 0.94rem;
-  line-height: 1.82;
+  color: #4b5563;
+  font-size: 0.9rem;
+  line-height: 1.75;
 }
 
 .review-option .markdown-content :deep(p) {
@@ -872,9 +839,9 @@ const selectedItemHeaderChips = computed(() => {
 .markdown-content :deep(pre) {
   margin: 0.55rem 0;
   padding: 0.8rem 0.9rem;
-  border-radius: 14px;
-  border: 1px solid rgba(219, 234, 254, 0.82);
-  background: linear-gradient(180deg, rgba(248, 251, 255, 0.92) 0%, rgba(255, 255, 255, 0.9) 100%);
+  border-radius: 10px;
+  border: 1px solid #dbeafe;
+  background: #f8fbff;
   overflow-x: auto;
 }
 
@@ -882,7 +849,7 @@ const selectedItemHeaderChips = computed(() => {
   display: block;
   max-width: 100%;
   margin: 0.55rem auto;
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 @media (max-width: 1100px) {
@@ -890,6 +857,7 @@ const selectedItemHeaderChips = computed(() => {
     height: auto;
     min-height: 0;
     overflow: visible;
+    padding: 0.75rem;
   }
 
   .review-toolbar-side {
@@ -900,14 +868,16 @@ const selectedItemHeaderChips = computed(() => {
   }
 
   .review-toolbar-art {
-    width: 104px;
-    height: 82px;
+    width: 80px;
+    height: 68px;
   }
 
   .review-list-item {
-    flex: 0 0 224px;
-    min-height: 88px;
+    flex: 0 0 220px;
+    min-height: 84px;
     scroll-snap-align: start;
+    border-right: 1px solid #f1f5f9 !important;
+    border-bottom: none !important;
   }
 
   .review-toolbar-batch {
@@ -941,11 +911,6 @@ const selectedItemHeaderChips = computed(() => {
     gap: 0.72rem;
   }
 
-  .review-toolbar-art {
-    width: 88px;
-    height: 72px;
-  }
-
   .workspace-actions {
     flex-direction: column;
     align-items: flex-start;
@@ -974,11 +939,14 @@ const selectedItemHeaderChips = computed(() => {
     padding-left: 0.96rem;
     padding-right: 0.96rem;
   }
+
   .workspace-actions {
     gap: 0.7rem;
   }
 
-  .primary-btn {
+  .primary-btn,
+  .secondary-btn,
+  .review-exit-btn {
     width: 100%;
     justify-content: center;
   }
