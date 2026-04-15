@@ -17,7 +17,7 @@ async function expectLandingFollowUpState(page, year) {
   await expect(
     page.locator('.hero-banner').getByRole('button', { name: /^(进入复盘|查看最新结果)$/ })
   ).toBeVisible()
-  await expect(page.locator('.year-nav-item.active')).toContainText(/可复盘|结果生成中/)
+  await expect(page.locator('.year-nav-item.active')).toContainText(/待复盘|批改中/)
   await expect(page.getByText(new RegExp(`${year} 年还没有形成复盘档案`)).first()).toBeVisible()
 }
 
@@ -105,6 +105,10 @@ test.describe.serial('Edge 模拟考试', () => {
     await page.getByRole('button', { name: '返回真题模考首页', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
     await expectLandingFollowUpState(page, year)
+    await expect(page.locator('.year-nav-item.active .year-nav-state')).toContainText(/待复盘|批改中/)
+    await expect(page.locator('.year-nav-item.active .year-nav-score')).toBeVisible()
+    await expect(page.locator('.year-nav-item:not(.active) .year-nav-score')).toHaveCount(0)
+    await expect(page.locator('.year-nav-orb')).toHaveCount(0)
 
     const historyPayload = await fetchAuthedJson(request, token, buildExamApiPath('/api/v1/exams/history'))
     expect(Array.isArray(historyPayload?.items)).toBeTruthy()
@@ -219,6 +223,8 @@ test.describe.serial('Edge 模拟考试', () => {
       await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
       await expect(targetYearNavItem).toBeVisible()
+      await expect(targetYearNavItem.locator('.year-nav-state')).toContainText(/未开始|\d+ 场|待复盘|批改中/)
+      await expect(targetYearNavItem.locator('.year-nav-orb')).toHaveCount(0)
 
       const heroPanel = page.locator('.hero-panel')
       const firstStatCard = page.locator('.dashboard-panel .stat-card').first()
@@ -252,6 +258,8 @@ test.describe.serial('Edge 模拟考试', () => {
       const mobileRecordsPanel = page.locator('.records-panel')
 
       await expect(mobileYearNavItem).toBeVisible()
+      await expect(mobileYearNavItem.locator('.year-nav-state')).toContainText(/未开始|\d+ 场|待复盘|批改中/)
+      await expect(mobileYearNavItem.locator('.year-nav-orb')).toHaveCount(0)
       await expect(mobileHeroPanel).toBeVisible()
       await expect(mobileFirstStatCard).toBeVisible()
       await expect(mobileRecordsPanel).toBeVisible()

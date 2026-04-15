@@ -202,17 +202,21 @@ describe('route page smoke', () => {
           yearCards: ref([
             {
               year: 2025,
-              status: { tone: 'review', label: '可复盘' },
-              metricHint: '9 场记录',
-              ringColor: '#2563eb',
-              scoreRingPercent: 72,
-              scoreRingLabel: '72%'
+              status: { tone: 'review', label: '待复盘' },
+              navLabel: '待复盘',
+              navTone: 'review',
+              navVariant: 'pill',
+              metaText: '结果已生成，建议尽快复盘',
+              selectedScoreLabel: '最近得分',
+              selectedScoreText: '26/40',
+              showSelectedScore: true,
+              hasAttemptHistory: true
             }
           ]),
           recommendation: ref({ year: 2025, action: 'start' }),
           selectedYear: ref(2025),
           selectedYearCard: ref({
-            status: { tone: 'review', label: '可复盘' }
+            status: { tone: 'review', label: '待复盘' }
           }),
           selectedYearHistoryRows: ref([
             {
@@ -233,7 +237,7 @@ describe('route page smoke', () => {
               feedbackSummary: '本轮记录已归档，可以回看本次节奏和失分分布。',
               tags: [
                 { label: '第 3 轮', tone: 'blue' },
-                { label: '可复盘', tone: 'violet' }
+                { label: '已复盘', tone: 'violet' }
               ],
               resultActionLabel: '查看报告',
               reviewActionLabel: '重新复盘'
@@ -261,7 +265,7 @@ describe('route page smoke', () => {
           }),
           selectedYearSummary: ref('当前年份可直接开始真题模考。'),
           selectedYearFocusFacts: ref([
-            { label: '当前状态', value: '可复盘', detail: '这一年当前有可继续处理的任务。' },
+            { label: '当前状态', value: '待复盘', detail: '当前有一场结果待复盘' },
             { label: '推荐时长', value: '147 分钟', detail: '标准 180 分钟' },
             { label: '训练轮次', value: '第 10 轮', detail: '上一轮表现偏低，本轮小幅放宽时间' }
           ]),
@@ -272,13 +276,13 @@ describe('route page smoke', () => {
             secondaryActionLabel: '查看记录'
           }),
           heroTagList: ref([
-            { label: '可复盘', tone: 'violet' },
+            { label: '待复盘', tone: 'review' },
             { label: '建议优先', tone: 'orange' }
           ]),
           heroBannerText: ref('本场结果已归档，建议立即进入复盘查看逐题反馈。'),
           heroBannerActionLabel: ref('进入复盘'),
           heroBannerActionMode: ref('review'),
-          heroBannerStateLabel: ref('可立即复盘'),
+          heroBannerStateLabel: ref('待复盘'),
           heroBannerVisible: ref(true),
           dashboardTrendFeedback: ref({
             label: '趋势反馈',
@@ -311,7 +315,7 @@ describe('route page smoke', () => {
     expect(container.textContent).toContain('4 / 15 套')
     expect(container.textContent).toContain('计算机网络')
     expect(container.textContent).toContain('342 题')
-    expect(container.textContent).toContain('可复盘')
+    expect(container.textContent).toContain('待复盘')
     expect(container.textContent).toContain('建议优先')
     expect(container.textContent).toContain('进入复盘')
     expect(container.textContent).toContain('查看记录')
@@ -320,7 +324,8 @@ describe('route page smoke', () => {
     expect(container.textContent).toContain('26/40')
     expect(container.textContent).toContain('趋势反馈')
     expect(container.textContent).not.toContain('继续作答')
-    expect(container.textContent).not.toContain('1 个年份批改中，2 个年份待复盘')
+    expect(container.textContent).not.toContain('结果生成中')
+    expect(container.textContent).not.toContain('可复盘')
 
     const overviewPanel = container.querySelector('.global-overview-panel')
     const campaignShell = container.querySelector('.campaign-shell')

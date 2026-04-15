@@ -90,34 +90,33 @@ function showHistoryPanel() {
                   :key="item.year"
                   type="button"
                   class="year-nav-item"
-                  :class="[item.status ? `status-${item.status.tone}` : 'idle', { active: item.year === selectedYear }]"
+                  :class="[`nav-tone-${item.navTone}`, { active: item.year === selectedYear }]"
                   @click="updateSelectedYear(item.year)"
                 >
                   <span class="year-nav-rail" aria-hidden="true"></span>
 
-                  <div class="year-nav-copy">
+                  <div class="year-nav-main">
                     <div class="year-nav-heading">
                       <strong>{{ item.year }}</strong>
-                      <span v-if="item.year === selectedYear" class="year-nav-hint">{{ item.metricHint }}</span>
                     </div>
-                    <div v-if="item.year !== selectedYear" class="year-nav-meta">
-                      {{ item.status?.label || item.highlightTag?.label || item.metricHint }}
-                    </div>
-                    <div v-if="item.year === selectedYear" class="year-nav-tags">
-                      <span v-if="item.status" class="status-tag" :class="item.status.tone">{{ item.status.label }}</span>
-                      <span v-else-if="item.highlightTag" class="status-tag" :class="item.highlightTag.tone">{{ item.highlightTag.label }}</span>
+                    <div class="year-nav-details">
+                      <span class="year-nav-meta">{{ item.metaText }}</span>
+                      <span v-if="item.showSelectedScore" class="year-nav-score">
+                        <span class="year-nav-score-label">{{ item.selectedScoreLabel }}</span>
+                        <strong>{{ item.selectedScoreText }}</strong>
+                      </span>
                     </div>
                   </div>
 
-                  <div
-                    class="year-nav-orb"
-                    :style="{
-                      '--year-ring-progress': `${item.scoreRingPercent}%`,
-                      '--year-ring-color': item.ringColor
-                    }"
-                    aria-hidden="true"
-                  >
-                    <span>{{ item.scoreRingLabel }}</span>
+                  <div class="year-nav-side">
+                    <span class="year-nav-state" :class="[`tone-${item.navTone}`, `variant-${item.navVariant}`]">
+                      <span
+                        v-if="item.navTone === 'active' || item.navTone === 'processing'"
+                        class="year-nav-state-dot"
+                        aria-hidden="true"
+                      ></span>
+                      {{ item.navLabel }}
+                    </span>
                   </div>
                 </button>
               </div>
@@ -606,17 +605,15 @@ function showHistoryPanel() {
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  min-height: 66px;
-  gap: 12px;
-  padding: 12px 12px 12px 16px;
+  align-items: start;
+  min-height: 68px;
+  gap: 10px 14px;
+  padding: 12px 14px 12px 18px;
   text-align: left;
-  border: 1px solid rgba(226, 232, 240, 0.7);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.7);
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.02),
-    0 10px 24px rgba(15, 23, 42, 0.04);
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
@@ -627,17 +624,14 @@ function showHistoryPanel() {
 
 .year-nav-item:hover {
   transform: none;
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.02),
-    0 14px 28px rgba(15, 23, 42, 0.05);
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.56);
 }
 
 .year-nav-rail {
   position: absolute;
-  top: 10px;
-  bottom: 10px;
-  left: 5px;
+  top: 12px;
+  bottom: 12px;
+  left: 7px;
   width: 3px;
   border-radius: 999px;
   background: linear-gradient(180deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
@@ -646,9 +640,9 @@ function showHistoryPanel() {
 }
 
 .year-nav-item.active {
-  min-height: 86px;
-  padding: 14px 14px 14px 20px;
-  border-color: rgba(226, 232, 240, 0.9);
+  min-height: 84px;
+  padding: 14px 16px 14px 22px;
+  border-color: rgba(226, 232, 240, 0.92);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 249, 255, 0.96) 100%);
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.02),
@@ -659,26 +653,17 @@ function showHistoryPanel() {
   opacity: 1;
 }
 
-.year-nav-item.status-review:not(.active) {
-  border-color: transparent;
-}
-
-.year-nav-item.status-processing:not(.active),
-.year-nav-item.status-active:not(.active) {
-  border-color: transparent;
-}
-
-.year-nav-copy {
+.year-nav-main {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
 .year-nav-heading {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .year-nav-heading strong {
@@ -692,78 +677,102 @@ function showHistoryPanel() {
   font-size: 1.08rem;
 }
 
-.year-nav-hint {
-  display: inline-flex;
+.year-nav-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
   align-items: center;
-  min-height: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: rgba(248, 250, 252, 0.96);
-  color: var(--learn-text-soft);
-  font-size: 0.62rem;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .year-nav-meta {
   color: var(--learn-text-soft);
-  font-size: 0.64rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.35;
 }
 
-.year-nav-tags {
-  display: flex;
-  flex-wrap: wrap;
+.year-nav-score {
+  display: inline-flex;
+  align-items: baseline;
   gap: 6px;
+  justify-self: end;
+  min-width: 0;
+  white-space: nowrap;
 }
 
-.year-nav-item.active .year-nav-hint {
-  background: rgba(248, 250, 252, 0.96);
+.year-nav-score-label {
   color: var(--learn-text-muted);
-  padding: 0 8px;
-  min-height: 20px;
+  font-size: 0.62rem;
+  font-weight: 700;
 }
 
-.year-nav-orb {
-  position: relative;
-  width: 42px;
-  height: 42px;
-  flex: none;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background:
-    conic-gradient(var(--year-ring-color, #94a3b8) 0 var(--year-ring-progress, 0%), rgba(226, 232, 240, 0.96) var(--year-ring-progress, 0%) 100%);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.9),
-    0 6px 14px rgba(15, 23, 42, 0.08);
-}
-
-.year-nav-orb::before {
-  content: '';
-  position: absolute;
-  inset: 4px;
-  border-radius: inherit;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(226, 232, 240, 0.86);
-}
-
-.year-nav-orb span {
-  position: relative;
-  z-index: 1;
-  color: var(--learn-text-muted);
-  font-size: 0.64rem;
-  font-weight: 800;
+.year-nav-score strong {
+  color: var(--learn-text-strong);
+  font-size: 0.82rem;
   line-height: 1;
 }
 
-.year-nav-item.active .year-nav-orb {
-  width: 50px;
-  height: 50px;
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.96),
-    0 10px 22px color-mix(in srgb, var(--card-accent) 22%, rgba(15, 23, 42, 0.02));
+.year-nav-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.year-nav-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.year-nav-state.variant-pill {
+  padding: 0 10px;
+  border-radius: 999px;
+}
+
+.year-nav-state.variant-text {
+  padding: 0;
+}
+
+.year-nav-state-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.year-nav-state.tone-active,
+.year-nav-state.tone-processing {
+  color: var(--learn-brand-blue);
+}
+
+.year-nav-state.tone-review {
+  background: rgba(251, 146, 60, 0.14);
+  color: #c2410c;
+}
+
+.year-nav-state.tone-idle {
+  color: rgba(100, 116, 139, 0.8);
+}
+
+.year-nav-state.tone-neutral {
+  color: var(--learn-text-body);
+}
+
+.year-nav-item.nav-tone-review:not(.active):hover {
+  background: rgba(255, 247, 237, 0.72);
+}
+
+.year-nav-item.nav-tone-processing:not(.active):hover,
+.year-nav-item.nav-tone-active:not(.active):hover {
+  background: rgba(239, 246, 255, 0.8);
 }
 
 .dashboard-panel {
@@ -1254,8 +1263,12 @@ function showHistoryPanel() {
   color: var(--card-accent-strong);
 }
 
-.status-tag.violet,
 .status-tag.review {
+  background: rgba(251, 146, 60, 0.14);
+  color: #c2410c;
+}
+
+.status-tag.violet {
   background: rgba(139, 124, 255, 0.12);
   color: #6d5cf6;
 }
@@ -1368,7 +1381,7 @@ function showHistoryPanel() {
   }
 
   .year-nav {
-    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
   }
 }
 
@@ -1490,6 +1503,23 @@ function showHistoryPanel() {
   .year-nav-item,
   .task-item {
     padding: 14px;
+  }
+
+  .year-nav-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .year-nav-side {
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+
+  .year-nav-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .year-nav-score {
+    justify-self: start;
   }
 
   .hero-banner {

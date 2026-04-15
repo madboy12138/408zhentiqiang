@@ -23,7 +23,7 @@ async function expectLandingFollowUpState(page, year) {
   await expect(
     page.locator('.hero-banner').getByRole('button', { name: /^(进入复盘|查看最新结果)$/ })
   ).toBeVisible()
-  await expect(page.locator('.year-nav-item.active')).toContainText(/可复盘|结果生成中/)
+  await expect(page.locator('.year-nav-item.active')).toContainText(/待复盘|批改中/)
   await expect(page.getByText(new RegExp(`${year} 年还没有形成复盘档案`)).first()).toBeVisible()
 }
 

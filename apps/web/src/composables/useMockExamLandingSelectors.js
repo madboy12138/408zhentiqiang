@@ -5,7 +5,6 @@ import {
   formatMinutesCompact,
   formatMinutesLong,
   formatScore,
-  toneColor,
   trendTone
 } from '../utils/mockExamLandingFormatters'
 import {
@@ -33,17 +32,42 @@ export function useMockExamLandingSelectors({
 
   function buildYearStateSummary({ year, status, hasAttemptHistory, latestTimeText, stats, isWeakSpot }) {
     if (status?.tone === 'active') return '继续当前模考'
-    if (status?.tone === 'processing') return '结果整理中'
-    if (status?.tone === 'review') return '可直接复盘'
+    if (status?.tone === 'processing') return '主观题批改中'
+    if (status?.tone === 'review') return '本场结果待复盘'
     if (!hasAttemptHistory) return `${year} 年首轮待开始`
     if (isWeakSpot) return `${year} 年优先补强`
     return `最近更新 ${latestTimeText}`
   }
 
-  function buildYearMetricHint({ hasAttemptHistory, stats, isWeakSpot }) {
-    if (!hasAttemptHistory) return '未开始'
-    if (isWeakSpot) return '补强'
-    return `${Number(stats?.attemptCount || 0)} 场`
+  function buildYearNavDisplay({ status, hasAttemptHistory, stats }) {
+    if (status?.tone === 'active') {
+      return { label: '进行中', tone: 'active', variant: 'text' }
+    }
+    if (status?.tone === 'processing') {
+      return { label: '批改中', tone: 'processing', variant: 'text' }
+    }
+    if (status?.tone === 'review') {
+      return { label: '待复盘', tone: 'review', variant: 'pill' }
+    }
+    if (!hasAttemptHistory) {
+      return { label: '未开始', tone: 'idle', variant: 'text' }
+    }
+    return { label: `${Number(stats?.attemptCount || 0)} 场`, tone: 'neutral', variant: 'text' }
+  }
+
+  function buildYearMetaText({ status, hasAttemptHistory, latestTimeText }) {
+    if (status?.tone === 'active') return '当前考试进行中'
+    if (status?.tone === 'processing') return '主观题批改完成后可查看结果'
+    if (status?.tone === 'review') return '结果已生成，建议尽快复盘'
+    if (!hasAttemptHistory) return '首轮待开始'
+    return `最近更新 ${latestTimeText}`
+  }
+
+  function buildStatusFactDetail(status) {
+    if (status?.tone === 'active') return '当前有未完成考试'
+    if (status?.tone === 'processing') return '主观题正在批改，结果生成后可查看'
+    if (status?.tone === 'review') return '当前有一场结果待复盘'
+    return '可以直接开启新卷'
   }
 
   function buildHistoryInsight(item) {
@@ -68,7 +92,7 @@ export function useMockExamLandingSelectors({
     const subjectiveTotalCount = Number(item?.subjectiveTotalCount || 0)
 
     if (roundNo > 0) tags.push({ label: `第 ${roundNo} 轮`, tone: 'blue' })
-    if (Boolean(item?.hasReviewed)) tags.push({ label: '可复盘', tone: 'violet' })
+    if (Boolean(item?.hasReviewed)) tags.push({ label: '已复盘', tone: 'violet' })
     if (standardDurationMinutes > 0 && usedMinutes > standardDurationMinutes) {
       tags.push({ label: '本轮超时', tone: 'orange' })
     }
@@ -179,44 +203,18 @@ export function useMockExamLandingSelectors({
   )
 
   const analyticsReady = computed(() => Boolean(unref(statsPayload)))
-  function progressPercentForYear(year, stats) {
-    // 即使某一年还没有历史记录，也保留一个最小进度环，
-    // 避免左侧年份导航在首场考试前显得完全塌掉。
-    const attempts = Number(stats?.attemptCount || 0)
-    const session = unref(currentSession)
-    const isCurrentYearActive = session?.id && Number(session.year) === Number(year)
-
-    if ((!stats || attempts <= 0) && !isCurrentYearActive) return 4
-    if ((!stats || attempts <= 0) && isCurrentYearActive) return 24
-
-    let percent = Math.min(100, 34 + attempts * 28)
-    if (isCurrentYearActive) percent = Math.min(96, percent + 10)
-    return percent
-  }
-
-  function scoreRingPercentForYear(year, stats) {
-    const latestScore = Number(stats?.latestObjectiveScore || 0)
-    const latestTotal = Number(stats?.latestObjectiveTotalScore || 0)
-
-    if (latestTotal > 0) {
-      return Math.max(8, Math.min(100, (latestScore / latestTotal) * 100))
-    }
-
-    return progressPercentForYear(year, stats)
-  }
-
   function statusForYear(year) {
     const session = unref(currentSession)
     const numericYear = Number(year)
 
     if (session?.id && Number(session.year) === numericYear) {
-      return { label: '继续作答', tone: 'active' }
+      return { label: '进行中', tone: 'active' }
     }
     if (yearTaskState.value.updatingCandidateIdByYear.has(numericYear)) {
-      return { label: '结果生成中', tone: 'processing' }
+      return { label: '批改中', tone: 'processing' }
     }
     if (yearTaskState.value.reviewCandidateIdByYear.has(numericYear)) {
-      return { label: '可复盘', tone: 'review' }
+      return { label: '待复盘', tone: 'review' }
     }
     return null
   }
@@ -240,6 +238,7 @@ export function useMockExamLandingSelectors({
       const stats = yearStatsMap.value.get(Number(year)) || null
       const hasAttemptHistory = Number(stats?.attemptCount || 0) > 0
       const status = statusForYear(year)
+      const navDisplay = buildYearNavDisplay({ status, hasAttemptHistory, stats })
       const isWeakSpot = Number(weakestYearNumber.value || 0) === Number(year)
       const latestTimeText = hasAttemptHistory && stats?.latestSubmittedAt ? formatDateTime(stats.latestSubmittedAt) : '暂无记录'
 
@@ -253,14 +252,21 @@ export function useMockExamLandingSelectors({
         averageScore: hasAttemptHistory ? `${stats.averageObjectiveScore}` : '--',
         bestScore: hasAttemptHistory ? formatScore(stats.bestObjectiveScore, stats.bestObjectiveTotalScore) : '--',
         latestTimeText,
-        scoreRingPercent: scoreRingPercentForYear(year, stats),
-        scoreRingLabel: hasAttemptHistory ? `${stats.latestObjectiveScore}` : '--',
-        ringColor: toneColor(status?.tone || 'idle'),
-        metricHint: buildYearMetricHint({ hasAttemptHistory, stats, isWeakSpot }),
+        navLabel: navDisplay.label,
+        navTone: navDisplay.tone,
+        navVariant: navDisplay.variant,
+        metaText: buildYearMetaText({ status, hasAttemptHistory, latestTimeText }),
+        selectedScoreLabel: '最近得分',
+        selectedScoreText: hasAttemptHistory ? formatScore(stats.latestObjectiveScore, stats.latestObjectiveTotalScore) : '',
+        showSelectedScore: false,
         summaryText: buildYearStateSummary({ year, status, hasAttemptHistory, latestTimeText, stats, isWeakSpot }),
         highlightTag: isWeakSpot && hasAttemptHistory ? { label: '优先补强', tone: 'orange' } : null
       }
     })
+    .map((item) => ({
+      ...item,
+      showSelectedScore: Number(item.year) === Number(unref(selectedYear)) && item.hasAttemptHistory
+    }))
   )
 
   const weakestYear = computed(() => {
@@ -367,10 +373,10 @@ export function useMockExamLandingSelectors({
       return ''
     }
     if (selectedYearUpdatingSession.value) {
-      return '结果生成中，稍后可直接查看。'
+      return '主观题正在批改，结果生成后可直接查看。'
     }
     if (selectedYearReviewSession.value) {
-      return '本场结果已归档，可直接进入复盘。'
+      return '本场结果已生成，当前待复盘。'
     }
     if (!selectedYearDurationRecommendation.value) {
       return `${year} 年还没有模考记录，先完成首场。`
@@ -389,7 +395,7 @@ export function useMockExamLandingSelectors({
     {
       label: '当前状态',
       value: selectedYearCard.value?.status?.label || '无待办',
-      detail: selectedYearCard.value?.status ? '当前有待处理任务' : '可以直接开启新卷'
+      detail: buildStatusFactDetail(selectedYearCard.value?.status)
     },
     {
       label: '推荐时长',
@@ -483,10 +489,10 @@ export function useMockExamLandingSelectors({
       return ''
     }
     if (selectedYearUpdatingSession.value) {
-      return '结果生成中，稍后回来查看。'
+      return '主观题正在批改，稍后回来查看结果。'
     }
     if (selectedYearReviewSession.value) {
-      return '本场结果已归档，建议直接进入复盘。'
+      return '本场结果已生成，建议直接进入复盘。'
     }
     if (session?.id) {
       return `还有一场 ${session.year} 年模考未完成，建议先完成。`
@@ -559,7 +565,7 @@ export function useMockExamLandingSelectors({
   const heroTagList = computed(() => {
     const tags = []
     if (selectedYearCard.value?.status) {
-      tags.push({ label: selectedYearCard.value.status.label, tone: selectedYearCard.value.status.tone === 'review' ? 'violet' : 'blue' })
+      tags.push({ label: selectedYearCard.value.status.label, tone: selectedYearCard.value.status.tone })
     }
     if (recommendation.value?.year === selectedYearCard.value?.year) {
       tags.push({ label: '建议优先', tone: 'orange' })

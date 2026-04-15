@@ -120,8 +120,8 @@ export function useMockExamPage() {
   }
 
   const heroBannerStateLabel = computed(() => {
-    if (presentation.heroBannerActionMode.value === 'view_result') return '结果生成中'
-    if (presentation.heroBannerActionMode.value === 'review') return '可立即复盘'
+    if (presentation.heroBannerActionMode.value === 'view_result') return '批改中'
+    if (presentation.heroBannerActionMode.value === 'review') return '待复盘'
     return ''
   })
 

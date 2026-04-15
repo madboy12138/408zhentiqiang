@@ -97,11 +97,18 @@ describe('useMockExamLandingSelectors', () => {
       year: 2025
     })
     expect(selectors.selectedYearCard.value.status).toEqual({
-      label: '继续作答',
+      label: '进行中',
       tone: 'active'
     })
+    expect(selectors.selectedYearCard.value.showSelectedScore).toBe(true)
+    expect(selectors.selectedYearCard.value.selectedScoreText).toBe('26/40')
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(0)
     expect(selectors.heroBannerActionLabel.value).toBe('继续当前模考')
+    expect(selectors.selectedYearFocusFacts.value[0]).toMatchObject({
+      label: '当前状态',
+      value: '进行中',
+      detail: '当前有未完成考试'
+    })
     expect(selectors.selectedYearFocusFacts.value[1]).toMatchObject({
       label: '推荐时长',
       value: '166 分钟'
@@ -186,9 +193,13 @@ describe('useMockExamLandingSelectors', () => {
     const card2024 = selectors.yearCards.value.find((item) => item.year === 2024)
     const card2026 = selectors.yearCards.value.find((item) => item.year === 2026)
 
-    expect(card2025.status).toEqual({ label: '可复盘', tone: 'review' })
-    expect(card2024.status).toEqual({ label: '结果生成中', tone: 'processing' })
+    expect(card2025.status).toEqual({ label: '待复盘', tone: 'review' })
+    expect(card2025.navLabel).toBe('待复盘')
+    expect(card2025.navVariant).toBe('pill')
+    expect(card2024.status).toEqual({ label: '批改中', tone: 'processing' })
+    expect(card2024.navLabel).toBe('批改中')
     expect(card2026.status).toBeNull()
+    expect(card2026.navLabel).toBe('未开始')
     expect(selectors.selectedYearHistoryRows.value).toEqual([])
   })
 
@@ -244,6 +255,8 @@ describe('useMockExamLandingSelectors', () => {
     const card2024 = selectors.yearCards.value.find((item) => item.year === 2024)
 
     expect(card2024.status).toBeNull()
+    expect(card2024.navLabel).toBe('1 场')
+    expect(card2024.showSelectedScore).toBe(false)
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(1)
     expect(selectors.selectedYearHistoryRows.value[0].id).toBe(100)
     expect(selectors.selectedYearHistoryRows.value[0].resultActionLabel).toBe('查看报告')
