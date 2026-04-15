@@ -131,6 +131,14 @@ export function normalizeExamYearStats(item) {
 function normalizeExamReviewItem(item, fallbackType = 'choice') {
   const normalizedQuestion = normalizeQuestion(item)
   const legacyType = String(normalizedQuestion.type || item?.type || fallbackType || 'choice')
+  const section = String(item?.section || normalizedQuestion.section || '')
+  const sectionLabel = String(
+    item?.sectionLabel ||
+    normalizedQuestion.sectionLabel ||
+    ((item?.examCode || normalizedQuestion.examCode) && section
+      ? getLearningSectionLabel(item?.examCode || normalizedQuestion.examCode, section)
+      : '')
+  )
   return {
     ...normalizedQuestion,
     type: legacyType,
@@ -143,18 +151,10 @@ function normalizeExamReviewItem(item, fallbackType = 'choice') {
     rubricTemplateKey: String(item?.rubricTemplateKey || normalizedQuestion.rubricTemplateKey || ''),
     rubricVersion: String(item?.rubricVersion || normalizedQuestion.rubricVersion || ''),
     resultViewKey: String(item?.resultViewKey || normalizedQuestion.resultViewKey || ''),
-    section: String(item?.section || normalizedQuestion.section || ''),
-    sectionLabel: String(
-      item?.sectionLabel ||
-      normalizedQuestion.sectionLabel ||
-      getLearningSectionLabel(item?.examCode || normalizedQuestion.examCode, item?.section || normalizedQuestion.section)
-    ),
-    subject: String(item?.section || normalizedQuestion.section || ''),
-    subjectLabel: String(
-      item?.sectionLabel ||
-      normalizedQuestion.sectionLabel ||
-      getLearningSectionLabel(item?.examCode || normalizedQuestion.examCode, item?.section || normalizedQuestion.section)
-    ),
+    section,
+    sectionLabel,
+    subject: section,
+    subjectLabel: sectionLabel,
     selectedOption: String(item?.selectedOption ?? ''),
     subjectiveAnswer: String(item?.subjectiveAnswer ?? ''),
     subjectiveAnswerMode: String(item?.subjectiveAnswerMode ?? 'text'),
@@ -214,7 +214,7 @@ export function normalizeExamYearlyStats(payload) {
 }
 
 export function normalizeExamResult(payload) {
-  const sectionItems = Array.isArray(payload?.sections) ? payload.sections : payload?.subjects
+  const sectionItems = Array.isArray(payload?.sections) ? payload.sections : []
   return {
     session: normalizeExamSession(payload?.session),
     summary: {
@@ -228,18 +228,7 @@ export function normalizeExamResult(payload) {
     },
     sections: Array.isArray(sectionItems)
       ? sectionItems.map((item) => ({
-          section: String(item?.section || item?.subject || ''),
-          subject: String(item?.section || item?.subject || ''),
-          label: String(item?.label || ''),
-          correct: Number(item?.correct ?? 0),
-          submitted: Number(item?.submitted ?? 0),
-          total: Number(item?.total ?? 0)
-        }))
-      : [],
-    subjects: Array.isArray(sectionItems)
-      ? sectionItems.map((item) => ({
-          section: String(item?.section || item?.subject || ''),
-          subject: String(item?.section || item?.subject || ''),
+          section: String(item?.section || ''),
           label: String(item?.label || ''),
           correct: Number(item?.correct ?? 0),
           submitted: Number(item?.submitted ?? 0),

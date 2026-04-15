@@ -10,7 +10,8 @@ describe('normalizeQuestion', () => {
       questionUid: 'q-normalizer-1',
       questionId: 8,
       year: 2025,
-      subjectLabel: '数据结构',
+      examCode: '408',
+      section: 'ds',
       pointIds: ['DS-1-1'],
       options: [{ key: 'B', text: '当前选项', label: '旧选项', content: '旧内容' }],
       correctAnswer: 'B',
@@ -22,6 +23,8 @@ describe('normalizeQuestion', () => {
     expect(result.questionUid).toBe('q-normalizer-1')
     expect(result.id).toBe(8)
     expect(result.questionNo).toBe(8)
+    expect(result.section).toBe('ds')
+    expect(result.sectionLabel).toBe('数据结构')
     expect(result.subjectLabel).toBe('数据结构')
     expect(result.pointIds).toEqual(['DS-1-1'])
     expect(result.options).toEqual([{ key: 'B', text: '当前选项' }])
@@ -33,9 +36,10 @@ describe('normalizeQuestion', () => {
 
   it('no longer accepts snake_case response keys', () => {
     const result = normalizeQuestion({
+      exam_code: '408',
       question_uid: 'legacy-question',
       question_id: 12,
-      subject_label: '旧字段',
+      section: 'ds',
       point_ids: ['LEGACY'],
       options: [{ label: 'A', content: '旧选项' }],
       correct_answer: 'A',
@@ -47,7 +51,9 @@ describe('normalizeQuestion', () => {
     expect(result.questionUid).toBe('')
     expect(result.questionNo).toBe(0)
     expect(result.id).toBe(0)
-    expect(result.subjectLabel).toBe('')
+    expect(result.examCode).toBe('')
+    expect(result.section).toBe('ds')
+    expect(result.sectionLabel).toBe('')
     expect(result.pointIds).toEqual([])
     expect(result.options).toEqual([{ key: '', text: '' }])
     expect(result.correctAnswer).toBe('')
@@ -226,6 +232,7 @@ describe('normalizeOverviewStats', () => {
     expect(camelCaseResult.overview.submittedQuestions).toBe(5)
     expect(camelCaseResult.overview.coverageRate).toBe(50)
     expect(camelCaseResult.overview.objectiveAccuracy).toBe(80)
+    expect(camelCaseResult.sections).toEqual([])
 
     const legacyResult = normalizeOverviewStats({
       overview: {
@@ -233,11 +240,18 @@ describe('normalizeOverviewStats', () => {
         submitted_questions: 5,
         coverage_rate: 50,
         objective_accuracy: 80
-      }
+      },
+      subjects: [
+        {
+          subject: 'ds',
+          label: '数据结构'
+        }
+      ]
     })
     expect(legacyResult.overview.totalQuestions).toBe(0)
     expect(legacyResult.overview.submittedQuestions).toBe(0)
     expect(legacyResult.overview.coverageRate).toBe(0)
     expect(legacyResult.overview.objectiveAccuracy).toBe(0)
+    expect(legacyResult.sections).toEqual([])
   })
 })

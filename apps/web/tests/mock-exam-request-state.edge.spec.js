@@ -20,7 +20,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     let failFirstSave = true
 
     try {
-      await page.goto(buildExamPath('/practice'))
+      await page.goto(buildExamPath('/mock-exam'))
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
@@ -83,7 +83,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
     const credentials = createCredentials('edge_exam_state_user', '状态员')
     const { year } = await getChoiceFixture(request)
 
-    await page.goto(buildExamPath('/practice'))
+    await page.goto(buildExamPath('/mock-exam'))
     await page.getByRole('button', { name: '登录', exact: true }).click()
     await registerAccount(page, credentials)
 
@@ -123,7 +123,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
       })
     })
 
-    await page.goto(buildExamPath('/practice'))
+    await page.goto(buildExamPath('/mock-exam'))
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     const yearCard = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await yearCard.click()

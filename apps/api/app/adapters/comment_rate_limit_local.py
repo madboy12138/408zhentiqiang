@@ -1,8 +1,4 @@
-"""评论限流的本地实现。
-
-当前版本直接基于 comments 表回查最近评论记录，用来承接频率限制和短时去重。
-后续如需切 Redis，只需要保留同名接口并替换底层实现。
-"""
+"""评论限流的本地实现。"""
 
 from __future__ import annotations
 
@@ -50,7 +46,3 @@ def check_comment_rate_limit(*, db: Session, user_id: int, thread_key: str, norm
             return "评论内容重复度过高，请补充有效信息后再发送"
 
     return None
-
-
-def record_comment_submission(*, db: Session, user_id: int, thread_key: str, normalized_content: str, created_at: datetime) -> None:
-    del db, user_id, thread_key, normalized_content, created_at

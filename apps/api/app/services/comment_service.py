@@ -3,7 +3,7 @@
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.adapters.comment_rate_limit_store import check_comment_rate_limit, record_comment_submission
+from app.adapters.comment_rate_limit_local import check_comment_rate_limit
 from app.models import Comment, CommentLike, User
 from app.services.comment_moderation import detect_comment_violation, normalize_comment_content
 from app.services.comment_serializers import serialize_comment
@@ -153,14 +153,6 @@ def create_comment(
     db.add(comment)
     db.commit()
     db.refresh(comment)
-    record_comment_submission(
-        db=db,
-        user_id=user.id,
-        thread_key=thread_key,
-        normalized_content=normalized_payload.detection_text,
-        created_at=comment.created_at,
-    )
-
     payload = serialize_comment(
         comment,
         user_name=user.name,

@@ -54,16 +54,6 @@ class ExamSessionItem(Base):
     score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
-    @property
-    def subject(self) -> str:
-        return self.section
-
-    @property
-    def type(self) -> str:
-        from app.core.exam_fields import to_legacy_question_kind
-
-        return to_legacy_question_kind(self.answer_type)
-
 
 class ExamSessionAnswer(Base):
     __tablename__ = "exam_session_answers"

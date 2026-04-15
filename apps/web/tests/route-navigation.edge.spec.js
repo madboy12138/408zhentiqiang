@@ -37,8 +37,8 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     }
   })
 
-  test('旧 /practice 地址会重定向到模考首页', async ({ page }) => {
-    await page.goto(buildExamPath('/practice'))
+  test('模考首页支持地址直达', async ({ page }) => {
+    await page.goto(buildExamPath('/mock-exam'))
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?exam=${E2E_EXAM_CODE}$`))
     await expect(page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true })).toHaveClass(/active/)
     await expect(page.getByRole('heading', { name: '登录后继续前往当前页面' })).toBeVisible()

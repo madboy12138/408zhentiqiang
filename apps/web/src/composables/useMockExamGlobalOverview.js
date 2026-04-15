@@ -25,7 +25,7 @@ export function useMockExamGlobalOverview({
   })
 
   const weakestSubject = computed(() => {
-    const items = Array.isArray(unref(overviewStatsPayload)?.subjects) ? unref(overviewStatsPayload).subjects : []
+    const items = Array.isArray(unref(overviewStatsPayload)?.sections) ? unref(overviewStatsPayload).sections : []
     const candidates = items
       .filter((item) => Number(item?.objectiveSubmittedQuestions || 0) > 0)
       .sort((left, right) => {
@@ -54,7 +54,7 @@ export function useMockExamGlobalOverview({
       diagnosis: weakest
         ? {
             label: '全局薄弱诊断',
-            value: weakest.label || weakest.section || weakest.subject || '待建立样本',
+            value: weakest.label || weakest.section || '待建立样本',
             detail: `综合正确率垫底 (${formatPercent(weakest.correctRate)}%)，建议优先补强`
           }
         : {

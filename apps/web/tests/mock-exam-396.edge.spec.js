@@ -27,7 +27,7 @@ const ESSAY_ANSWER = [
 ].join('\n\n')
 
 function normalizeQuestionType(item) {
-  return String(item?.questionType || item?.type || '').trim().toLowerCase()
+  return String(item?.questionType || '').trim().toLowerCase()
 }
 
 function findWrongOption(question) {
@@ -107,7 +107,7 @@ test.describe.serial('Edge 396 模拟真题链路', () => {
     expect(wrongOption).toBeTruthy()
 
     try {
-      await page.goto(buildExamPath('/practice', EXAM_CODE))
+      await page.goto(buildExamPath('/mock-exam', EXAM_CODE))
       await expect(page.locator('.brand-title')).toContainText(EXAM_TITLE)
 
       await page.getByRole('button', { name: '登录', exact: true }).click()

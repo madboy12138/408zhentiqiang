@@ -34,7 +34,6 @@ async function flushTimers() {
 describe('useMockExamSessionStore', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    window.localStorage.clear()
     examRepositoryMock.fetchExamSessionDetail.mockReset()
     examRepositoryMock.saveExamAnswer.mockReset()
     examRepositoryMock.submitExamSession.mockReset()
@@ -166,7 +165,7 @@ describe('useMockExamSessionStore', () => {
     expect(store.saveErrorText.value).toContain('未同步')
   })
 
-  it('allows timed-out auto submit to continue with a local fallback snapshot', async () => {
+  it('allows timed-out auto submit to continue when partial saves are allowed', async () => {
     const store = await loadStore()
     await nextTick()
     await Promise.resolve()
@@ -181,6 +180,5 @@ describe('useMockExamSessionStore', () => {
 
     expect(result).toEqual({ status: 'submitted' })
     expect(examRepositoryMock.submitExamSession).toHaveBeenCalledWith(1)
-    expect(window.localStorage.getItem('mock-exam-submit-fallback:1')).toContain('q1')
   })
 })

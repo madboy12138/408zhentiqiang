@@ -23,7 +23,7 @@ async function expectLandingFollowUpState(page, year) {
 
 test.describe.serial('Edge 模拟考试', () => {
   test('游客点击模拟考试会进入登录门禁并可打开登录', async ({ page }) => {
-    await page.goto(buildExamPath('/practice'))
+    await page.goto(buildExamPath('/mock-exam'))
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     await expect(page).toHaveURL(/\/mock-exam(?:\?.*)?$/)
     await openLoginDialogFromProtectedGate(page)
@@ -33,7 +33,7 @@ test.describe.serial('Edge 模拟考试', () => {
     const credentials = createCredentials('edge_exam_user', '考试员')
     const { year, question } = await getChoiceFixture(request)
 
-    await page.goto(buildExamPath('/practice'))
+    await page.goto(buildExamPath('/mock-exam'))
     await page.getByRole('button', { name: '登录', exact: true }).click()
     await registerAccount(page, credentials)
 
@@ -124,7 +124,7 @@ test.describe.serial('Edge 模拟考试', () => {
     let token = ''
 
     try {
-      await page.goto(buildExamPath('/practice'))
+      await page.goto(buildExamPath('/mock-exam'))
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
@@ -158,7 +158,7 @@ test.describe.serial('Edge 模拟考试', () => {
     let token = ''
 
     try {
-      await page.goto(buildExamPath('/practice'))
+      await page.goto(buildExamPath('/mock-exam'))
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
@@ -196,7 +196,7 @@ test.describe.serial('Edge 模拟考试', () => {
     let token = ''
 
     try {
-      await page.goto(buildExamPath('/practice'))
+      await page.goto(buildExamPath('/mock-exam'))
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 

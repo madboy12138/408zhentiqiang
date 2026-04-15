@@ -1,7 +1,6 @@
 function normalizeStatsBucket(item) {
   return {
-    section: item?.section == null ? String(item?.subject || '') : String(item?.section || ''),
-    subject: item?.section == null ? String(item?.subject || '') : String(item?.section || ''),
+    section: String(item?.section || ''),
     label: String(item?.label || ''),
     totalQuestions: Number(item?.totalQuestions ?? 0),
     submittedQuestions: Number(item?.submittedQuestions ?? 0),
@@ -31,7 +30,7 @@ function normalizeStatsBucket(item) {
 }
 
 export function normalizeOverviewStats(payload) {
-  const buckets = Array.isArray(payload?.sections) ? payload.sections : payload?.subjects
+  const buckets = Array.isArray(payload?.sections) ? payload.sections : []
   return {
     filters: {
       examCode: String(payload?.filters?.examCode || ''),
@@ -41,7 +40,6 @@ export function normalizeOverviewStats(payload) {
           : Number(payload?.filters?.year ?? 0)
     },
     overview: normalizeStatsBucket(payload?.overview),
-    sections: Array.isArray(buckets) ? buckets.map(normalizeStatsBucket) : [],
-    subjects: Array.isArray(buckets) ? buckets.map(normalizeStatsBucket) : []
+    sections: Array.isArray(buckets) ? buckets.map(normalizeStatsBucket) : []
   }
 }

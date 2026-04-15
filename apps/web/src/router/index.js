@@ -4,7 +4,6 @@ import {
   isExamSelectionRoute,
   normalizeExamCode
 } from './examRouteContext'
-import { buildMockExamLandingLocation } from './mockExamRouteContext'
 
 const LearningShellLayout = () => import('../layouts/LearningShellLayout.vue')
 const ExamSelectionView = () => import('../views/ExamSelectionView.vue')
@@ -14,14 +13,6 @@ const MockExamView = () => import('../views/MockExamView.vue')
 const ExamSessionView = () => import('../views/ExamSessionView.vue')
 const ExamResultView = () => import('../views/ExamResultView.vue')
 const ExamReviewView = () => import('../views/ExamReviewView.vue')
-
-function redirectLegacyPracticeRoute(to) {
-  const examCode = normalizeExamCode(to.query?.exam)
-  if (!examCode) {
-    return buildExamSelectionLocation('/mock-exam')
-  }
-  return buildMockExamLandingLocation(0, examCode)
-}
 
 const routes = [
   {
@@ -38,10 +29,6 @@ const routes = [
     path: '/',
     component: LearningShellLayout,
     children: [
-      {
-        path: 'practice',
-        redirect: redirectLegacyPracticeRoute
-      },
       {
         path: 'wrong-book',
         name: 'wrong-book',

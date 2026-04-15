@@ -12,9 +12,9 @@ describe('useMockExamGlobalOverview', () => {
         objectiveSubmittedQuestions: 300,
         subjectiveSubmittedQuestions: 42
       },
-      subjects: [
-        { subject: 'ds', label: '数据结构', objectiveSubmittedQuestions: 120, correctRate: 48 },
-        { subject: 'cn', label: '计算机网络', objectiveSubmittedQuestions: 96, correctRate: 32 }
+      sections: [
+        { section: 'ds', label: '数据结构', objectiveSubmittedQuestions: 120, correctRate: 48 },
+        { section: 'cn', label: '计算机网络', objectiveSubmittedQuestions: 96, correctRate: 32 }
       ]
     })
     const questionYears = ref([2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019])
@@ -44,7 +44,7 @@ describe('useMockExamGlobalOverview', () => {
           objectiveSubmittedQuestions: 0,
           subjectiveSubmittedQuestions: 0
         },
-        subjects: [{ subject: 'cn', label: '计算机网络', objectiveSubmittedQuestions: 0, correctRate: 0 }]
+        sections: [{ section: 'cn', label: '计算机网络', objectiveSubmittedQuestions: 0, correctRate: 0 }]
       }),
       questionYears: ref([2026, 2025])
     })

@@ -45,14 +45,14 @@ async function getCompactChoiceFixture(request) {
     const listPayload = await fetchJson(request, buildBackendUrl('/api/v1/questions', { examCode: '408', year, limit: 1000 }))
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
     const question = items.find((item) => {
-      if (String(item?.questionType || item?.type || '') !== 'choice' || !Array.isArray(item?.options) || item.options.length < 2 || item.options.length > 4) {
+      if (String(item?.questionType || '') !== 'choice' || !Array.isArray(item?.options) || item.options.length < 2 || item.options.length > 4) {
         return false
       }
       return item.options.every((option) => stripMarkdownText(option?.text).length > 0 && stripMarkdownText(option?.text).length <= 18)
     })
 
     if (question) {
-      return { year, question: { ...question, subject: String(question?.section || question?.subject || '') } }
+      return { year, question }
     }
   }
 
@@ -71,7 +71,7 @@ async function openExamReview(page, request, options = {}) {
 
   expect(wrongOption).toBeTruthy()
 
-  await page.goto(buildExamPath('/practice'))
+  await page.goto(buildExamPath('/mock-exam'))
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await registerAccount(page, credentials)
 
@@ -154,7 +154,7 @@ test.describe.serial('Edge 考后复盘', () => {
     const credentials = createCredentials('edge_exam_review_subjective_user', '主观复盘员')
     const { year, question } = await getSubjectiveFixture(request)
 
-    await page.goto(buildExamPath('/practice'))
+    await page.goto(buildExamPath('/mock-exam'))
     await page.getByRole('button', { name: '登录', exact: true }).click()
     await registerAccount(page, credentials)
 

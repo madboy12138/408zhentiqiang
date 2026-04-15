@@ -80,7 +80,7 @@ describe('useExamResultPage', () => {
           finalTotalPossible: 80
         },
         summary: {},
-        subjects: [],
+        sections: [],
         objectiveItems: [],
         wrongItems: [],
         subjectiveItems: []
@@ -137,7 +137,7 @@ describe('useExamResultPage', () => {
         questionUid: 'q-subjective',
         questionId: 41,
         year: 2024,
-        subjectLabel: '操作系统',
+        sectionLabel: '操作系统',
         gradingStatus: 'graded',
         scoreAwarded: 10,
         score: 12,

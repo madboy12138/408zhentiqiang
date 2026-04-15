@@ -63,7 +63,7 @@ describe('examNormalizer', () => {
         subjectivePendingCount: 2,
         reviewableCount: 3
       },
-      subjects: [{ subject: 'ds', label: '数据结构', correct: 3, submitted: 4, total: 5 }],
+      sections: [{ section: 'ds', label: '数据结构', correct: 3, submitted: 4, total: 5 }],
       objectiveItems: [
         {
           questionId: 1,
@@ -104,6 +104,9 @@ describe('examNormalizer', () => {
       subjectiveAnswer: '作答',
       referenceAnswer: '参考'
     })
+    expect(result.sections).toEqual([
+      { section: 'ds', label: '数据结构', correct: 3, submitted: 4, total: 5 }
+    ])
 
     const review = normalizeExamReviewPayload({
       summary: { totalReviewItems: 2 },
@@ -189,5 +192,11 @@ describe('examNormalizer', () => {
       selectedOption: '',
       subjectiveAnswer: ''
     })
+
+    expect(
+      normalizeExamResult({
+        subjects: [{ subject: 'ds', label: '数据结构', correct: 3, submitted: 4, total: 5 }]
+      }).sections
+    ).toEqual([])
   })
 })

@@ -421,26 +421,6 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
     }
   }
 
-  function writeSubmitFallbackSnapshot(questionUids) {
-    if (!questionUids.length) return
-    try {
-      window.localStorage.setItem(
-        `mock-exam-submit-fallback:${session.value?.id || 'unknown'}`,
-        JSON.stringify({
-          savedAt: new Date().toISOString(),
-          sessionId: session.value?.id || null,
-          questionUids,
-          answers: questionUids.reduce((map, questionUid) => {
-            map[questionUid] = answersByUid.value[questionUid] || null
-            return map
-          }, {})
-        })
-      )
-    } catch {
-      // Best-effort local fallback only.
-    }
-  }
-
   async function flushPendingSaves(options = {}) {
     const { allowPartial = false, concurrency = 4, deadlineMs = 8000 } = options
     const pendingQuestionUids = getPendingSaveQuestionUids()
@@ -502,10 +482,6 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
 
     await Promise.all(Array.from({ length: workerCount }, () => worker()))
     const unsyncedUids = [...new Set([...failedUids, ...timedOutUids])]
-    if (unsyncedUids.length && allowPartial) {
-      writeSubmitFallbackSnapshot(unsyncedUids)
-    }
-
     if (unsyncedUids.length && !allowPartial) {
       saveErrorText.value = `还有 ${unsyncedUids.length} 道题未同步，请重试后再交卷`
     }

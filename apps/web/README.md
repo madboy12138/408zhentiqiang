@@ -4,7 +4,6 @@
 
 ## 固定路由
 
-- `/practice`
 - `/wrong-book`
 - `/mock-exam`
 - `/mock-exam/session/:sessionId`

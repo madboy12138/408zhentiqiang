@@ -196,9 +196,9 @@ export function useExamResultPage(sessionIdRef) {
   }
 
   const subjectCards = computed(() =>
-    (result.value?.subjects || []).map((subject) => ({
-      ...subject,
-      progress: subject.total ? Math.round((subject.correct / subject.total) * 100) : 0
+    (result.value?.sections || []).map((section) => ({
+      ...section,
+      progress: section.total ? Math.round((section.correct / section.total) * 100) : 0
     }))
   )
 

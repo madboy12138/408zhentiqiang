@@ -34,7 +34,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
     let accessToken = ''
 
     try {
-      await page.goto(buildExamPath('/practice'))
+      await page.goto(buildExamPath('/mock-exam'))
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
@@ -95,7 +95,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
     let accessToken = ''
 
     try {
-      await page.goto(buildExamPath('/practice'))
+      await page.goto(buildExamPath('/mock-exam'))
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await registerAccount(page, credentials)
 
@@ -137,7 +137,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       )
       expect(currentSessionPayload?.session).toBeFalsy()
 
-      await page.goto(buildExamPath('/practice'))
+      await page.goto(buildExamPath('/mock-exam'))
       await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 

@@ -6,8 +6,8 @@ export const WRONG_BOOK_ALL_SUBJECT = 'all'
 function resolveWrongBookArgs(subjectOrOptions = WRONG_BOOK_ALL_SUBJECT, examCode = '') {
   if (subjectOrOptions && typeof subjectOrOptions === 'object' && !Array.isArray(subjectOrOptions)) {
     return {
-      examCode: normalizeExamCode(subjectOrOptions.examCode ?? subjectOrOptions.exam),
-      subject: subjectOrOptions.section ?? subjectOrOptions.subject ?? WRONG_BOOK_ALL_SUBJECT,
+      examCode: normalizeExamCode(subjectOrOptions.examCode),
+      subject: subjectOrOptions.section ?? WRONG_BOOK_ALL_SUBJECT,
       questionUid: subjectOrOptions.questionUid || ''
     }
   }

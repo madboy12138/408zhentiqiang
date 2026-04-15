@@ -4,28 +4,10 @@ import { BACKEND_BASE_URL } from './backendRuntime.js'
 export { BACKEND_BASE_URL }
 export const E2E_EXAM_CODE = '408'
 
-const SUBJECT_LABEL_MAP = {
-  ds: '数据结构',
-  co: '计算机组成原理',
-  os: '操作系统',
-  cn: '计算机网络'
-}
 const SUBJECTIVE_FIXTURE_YEAR = 2026
 
 function normalizeQuestionType(item) {
-  return String(item?.questionType || item?.type || '').trim()
-}
-
-function normalizeQuestionSubject(item) {
-  return String(item?.section || item?.subject || '').trim()
-}
-
-function withQuestionAliases(item) {
-  return {
-    ...item,
-    type: normalizeQuestionType(item),
-    subject: normalizeQuestionSubject(item)
-  }
+  return String(item?.questionType || '').trim()
 }
 
 function appendQueryToPath(pathOrUrl, query = {}) {
@@ -137,7 +119,7 @@ async function getQuestionFixtureByType(request, type) {
     if (targetQuestion) {
       return {
         year,
-        question: withQuestionAliases(targetQuestion)
+        question: targetQuestion
       }
     }
   }
@@ -175,7 +157,7 @@ export async function getNonDefaultChoiceFixture(request) {
     if (targetQuestion) {
       return {
         year,
-        question: withQuestionAliases(targetQuestion)
+        question: targetQuestion
       }
     }
   }

@@ -43,7 +43,7 @@ const subjectTabs = computed(() => {
   ]
 })
 
-const activeSubject = computed(() => normalizeWrongBookSubject(route.query.section ?? route.query.subject, selectedExamCode.value))
+const activeSubject = computed(() => normalizeWrongBookSubject(route.query.section, selectedExamCode.value))
 const activeSubjectLabel = computed(() => {
   const matched = subjectTabs.value.find((tab) => tab.key === activeSubject.value)
   return matched?.label || '全部'

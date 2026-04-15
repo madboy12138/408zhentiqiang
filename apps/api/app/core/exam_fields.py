@@ -35,7 +35,3 @@ def answer_type_uses_option_selection(answer_type: object) -> bool:
 
 def answer_type_uses_text_submission(answer_type: object) -> bool:
     return normalize_answer_type(answer_type) in TEXTUAL_ANSWER_TYPES
-
-
-def to_legacy_question_kind(answer_type: object) -> str:
-    return "choice" if answer_type_uses_option_selection(answer_type) else "subjective"

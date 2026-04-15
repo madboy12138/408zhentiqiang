@@ -7,12 +7,12 @@ import {
 describe('questionNormalizer', () => {
   it('normalizes camelCase question payloads into the app model', () => {
     const normalized = normalizeQuestion({
-      id: 8,
       questionUid: 'q-8',
       questionId: 12,
       year: 2024,
       type: 'subjective',
-      subjectLabel: '数据结构',
+      examCode: '408',
+      section: 'ds',
       pointIds: ['DS-1', ''],
       options: [{ key: 'A', text: '当前选项', label: '旧选项', content: '旧内容' }],
       correctAnswer: 'B',
@@ -26,6 +26,8 @@ describe('questionNormalizer', () => {
       id: 12,
       year: 2024,
       type: 'subjective',
+      section: 'ds',
+      sectionLabel: '数据结构',
       subjectLabel: '数据结构',
       pointIds: ['DS-1'],
       correctAnswer: 'B',
@@ -37,10 +39,12 @@ describe('questionNormalizer', () => {
 
   it('no longer maps legacy snake_case fields', () => {
     const normalized = normalizeQuestion({
-      id: 8,
+      exam_code: '408',
+      answer_type: 'structured_text',
+      question_type: 'comprehensive',
       question_uid: 'q-8',
       question_id: 12,
-      subject_label: '数据结构',
+      section: 'ds',
       point_ids: ['DS-1'],
       options: [{ label: 'A', content: '旧选项' }],
       correct_answer: 'B',
@@ -51,7 +55,11 @@ describe('questionNormalizer', () => {
     expect(normalized.questionUid).toBe('')
     expect(normalized.questionNo).toBe(0)
     expect(normalized.id).toBe(0)
-    expect(normalized.subjectLabel).toBe('')
+    expect(normalized.examCode).toBe('')
+    expect(normalized.answerType).toBe('')
+    expect(normalized.questionType).toBe('')
+    expect(normalized.section).toBe('ds')
+    expect(normalized.sectionLabel).toBe('')
     expect(normalized.pointIds).toEqual([])
     expect(normalized.options).toEqual([{ key: '', text: '' }])
     expect(normalized.correctAnswer).toBe('')

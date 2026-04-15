@@ -14,6 +14,7 @@ from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 
 from app.adapters.exam_subjective_attachment_storage import resolve_managed_exam_subjective_attachment_path
 from app.core.config import settings
+from app.core.exam_fields import answer_type_uses_text_submission
 from app.db.session import SessionLocal
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
 from app.services.exam_serializers import now_utc
@@ -545,7 +546,7 @@ def _resolve_grading_answer_text(
 def prepare_subjective_grading_for_session(db: Session, session: ExamSession, items: Iterable[ExamSessionItem], questions: dict[str, Question]) -> None:
     for item in items:
         question = questions.get(item.question_uid)
-        if not question or question.type != "subjective":
+        if not question or not answer_type_uses_text_submission(question.answer_type):
             continue
         answer = _ensure_subjective_answer_row(db, session_id=session.id, question_uid=item.question_uid)
         mark_answer_as_subjective_pending(answer)
@@ -678,7 +679,7 @@ def run_subjective_grading_for_session(session_id: int) -> None:
 
             for question_uid, item_score in item_snapshots:
                 question = question_map.get(question_uid)
-                if not question or question.type != "subjective":
+                if not question or not answer_type_uses_text_submission(question.answer_type):
                     continue
                 if not _exam_session_exists(db, session_id=active_session_id):
                     return

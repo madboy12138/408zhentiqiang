@@ -54,7 +54,7 @@ describe('route page smoke', () => {
             summary: {
               objectiveAccuracy: 80
             },
-            subjects: [],
+            sections: [],
             objectiveItems: [],
             subjectiveItems: []
           }),

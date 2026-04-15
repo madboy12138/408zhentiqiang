@@ -11,7 +11,7 @@ export function reviewPointLine(item) {
 }
 
 export function reviewSubjectLine(item) {
-  return item?.subjectLabel || item?.subject || '未分类'
+  return item?.sectionLabel || item?.subjectLabel || item?.section || item?.subject || '未分类'
 }
 
 export function reviewResultLabel(item) {

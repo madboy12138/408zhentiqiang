@@ -18,12 +18,8 @@ function normalizeToken(value) {
   return String(value || '').trim()
 }
 
-function normalizeAnswerType(value) {
-  return normalizeToken(value).toLowerCase()
-}
-
 function normalizeLegacyQuestionType(answerType, explicitType) {
-  const normalizedAnswerType = normalizeAnswerType(answerType)
+  const normalizedAnswerType = normalizeToken(answerType).toLowerCase()
   if (normalizedAnswerType === 'structured_text') return 'subjective'
   if (normalizedAnswerType === 'single_choice' || normalizedAnswerType === 'multiple_choice') return 'choice'
 
@@ -35,14 +31,12 @@ function normalizeLegacyQuestionType(answerType, explicitType) {
 }
 
 export function normalizeQuestion(item) {
-  const examCode = normalizeToken(item?.examCode ?? item?.exam_code)
-  const answerType = normalizeToken(item?.answerType ?? item?.answer_type)
-  const questionType = normalizeToken(item?.questionType ?? item?.question_type)
+  const examCode = normalizeToken(item?.examCode)
+  const answerType = normalizeToken(item?.answerType)
+  const questionType = normalizeToken(item?.questionType)
   const questionTypeCode = normalizeToken(item?.questionTypeCode ?? questionType)
-  const section = normalizeToken(item?.section ?? item?.subject)
-  const sectionLabel = section
-    ? getLearningSectionLabel(examCode, section)
-    : normalizeToken(item?.subjectLabel)
+  const section = normalizeToken(item?.section)
+  const sectionLabel = normalizeToken(item?.sectionLabel) || (examCode && section ? getLearningSectionLabel(examCode, section) : '')
   const legacyType = normalizeLegacyQuestionType(answerType, item?.type)
   return {
     questionUid: String(item?.questionUid ?? ''),
@@ -78,7 +72,7 @@ export function normalizeQuestion(item) {
       : [],
     orderNo: Number(item?.orderNo ?? 0),
     score: Number(item?.score ?? 0),
-    gradingRubric: item?.gradingRubric ?? item?.grading_rubric ?? {}
+    gradingRubric: item?.gradingRubric ?? {}
   }
 }
 

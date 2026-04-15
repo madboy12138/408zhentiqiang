@@ -30,7 +30,7 @@ function resolveWorkspaceTarget(mode, route, lastMockExamTarget = null) {
     if (!examCode) return '/wrong-book'
     return buildWrongBookLocation({
       examCode,
-      section: normalizeWrongBookSubject(route?.query?.section ?? route?.query?.subject, examCode)
+      section: normalizeWrongBookSubject(route?.query?.section, examCode)
     })
   }
   if (mode !== 'mockExam') {

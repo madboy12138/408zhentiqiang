@@ -4,7 +4,7 @@ import { reviewPointLine, reviewSecondaryLine } from '../../../src/utils/examRev
 describe('examReviewPresentation', () => {
   it('renders 333 section and point names for review items', () => {
     const item = {
-      subjectLabel: '教育心理学',
+      sectionLabel: '教育心理学',
       pointIds: ['PSY-2-1']
     }
 

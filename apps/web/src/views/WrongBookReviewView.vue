@@ -35,7 +35,7 @@ const {
   wrongCollectedQuestions
 } = useWrongBookPageData(selectedExamCode)
 
-const activeSubject = computed(() => normalizeWrongBookSubject(route.query.section ?? route.query.subject, selectedExamCode.value))
+const activeSubject = computed(() => normalizeWrongBookSubject(route.query.section, selectedExamCode.value))
 const activeSubjectLabel = computed(() => {
   if (activeSubject.value === WRONG_BOOK_ALL_SUBJECT) return '全部错题'
   return sectionConfig.value.find((subject) => subject.key === activeSubject.value)?.name || '当前分类'

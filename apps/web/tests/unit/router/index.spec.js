@@ -20,10 +20,10 @@ describe('router welcome routing', () => {
     expect(router.currentRoute.value.name).toBe('welcome')
   })
 
-  it('redirects guarded routes without exam to /exam-select and preserves redirect', async () => {
+  it('redirects guarded mock-exam route without exam to /exam-select and preserves redirect', async () => {
     const { router } = await import('../../../src/router/index.js')
 
-    await router.push('/practice')
+    await router.push('/mock-exam')
     await router.isReady()
 
     expect(router.currentRoute.value.path).toBe('/exam-select')

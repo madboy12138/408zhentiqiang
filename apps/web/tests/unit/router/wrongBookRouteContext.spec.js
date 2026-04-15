@@ -27,6 +27,20 @@ describe('wrongBookRouteContext', () => {
     })
   })
 
+  it('ignores legacy subject route options', () => {
+    expect(
+      buildWrongBookLocation({
+        examCode: '396',
+        subject: 'logic'
+      })
+    ).toEqual({
+      path: '/wrong-book',
+      query: {
+        exam: '396'
+      }
+    })
+  })
+
   it('keeps review routes scoped by the explicit exam only', () => {
     expect(
       buildWrongBookReviewLocation({

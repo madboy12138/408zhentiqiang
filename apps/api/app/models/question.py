@@ -39,13 +39,3 @@ class Question(Base):
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
-
-    @property
-    def type(self) -> str:
-        from app.core.exam_fields import to_legacy_question_kind
-
-        return to_legacy_question_kind(self.answer_type)
-
-    @property
-    def subject(self) -> str:
-        return self.section
