@@ -41,7 +41,8 @@ test.describe.serial('Edge 模拟考试', () => {
     await expect(page.locator('.mock-exam-view')).toBeVisible()
     await expect(page.locator('.global-overview-panel')).toBeVisible()
     await expect(page.locator('.module-head')).toHaveCount(0)
-    await expect(page.locator('.dashboard-panel')).toContainText('本年数据概览')
+    await expect(page.locator('.hero-panel')).toBeVisible()
+    await expect(page.locator('.hero-panel .hero-banner')).toBeVisible()
 
     const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await expect(targetYearNavItem).toBeVisible()
@@ -227,55 +228,61 @@ test.describe.serial('Edge 模拟考试', () => {
       await expect(targetYearNavItem.locator('.year-nav-orb')).toHaveCount(0)
 
       const heroPanel = page.locator('.hero-panel')
-      const firstStatCard = page.locator('.dashboard-panel .stat-card').first()
+      const firstFooterStat = page.locator('.dashboard-panel .hero-footer-stat').first()
       const recordsPanel = page.locator('.records-panel')
 
       await expect(heroPanel).toBeVisible()
-      await expect(firstStatCard).toBeVisible()
+      await expect(firstFooterStat).toBeVisible()
       await expect(targetYearNavItem).toBeVisible()
       await expect(recordsPanel).toBeVisible()
 
       const desktopYearBox = await targetYearNavItem.boundingBox()
       const desktopHeroBox = await heroPanel.boundingBox()
-      const desktopStatBox = await firstStatCard.boundingBox()
+      const desktopStatBox = await firstFooterStat.boundingBox()
       const desktopRecordBox = await recordsPanel.boundingBox()
 
       expect(desktopYearBox).toBeTruthy()
       expect(desktopHeroBox).toBeTruthy()
       expect(desktopStatBox).toBeTruthy()
       expect(desktopRecordBox).toBeTruthy()
-      expect(desktopHeroBox.x).toBeGreaterThan((desktopYearBox.x + desktopYearBox.width) - 24)
-      expect(desktopStatBox.x).toBeGreaterThan(desktopHeroBox.x + desktopHeroBox.width - 24)
-      expect(Math.abs(desktopStatBox.y - desktopHeroBox.y)).toBeLessThan(32)
-      expect(desktopRecordBox.y).toBeGreaterThan(Math.max(desktopHeroBox.y + desktopHeroBox.height, desktopStatBox.y + desktopStatBox.height) - 24)
+      expect(desktopYearBox.y + desktopYearBox.height).toBeLessThan(desktopHeroBox.y + 24)
+      expect(desktopHeroBox.y).toBeGreaterThan(desktopYearBox.y + desktopYearBox.height - 24)
+      expect(desktopStatBox.y).toBeGreaterThan(desktopHeroBox.y + (desktopHeroBox.height * 0.45))
+      expect(desktopRecordBox.y).toBeGreaterThan(desktopHeroBox.y + desktopHeroBox.height - 24)
 
       await page.setViewportSize({ width: 390, height: 844 })
       await page.reload()
 
       const mobileYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       const mobileHeroPanel = page.locator('.hero-panel')
-      const mobileFirstStatCard = page.locator('.dashboard-panel .stat-card').first()
+      const mobileFirstFooterStat = page.locator('.dashboard-panel .hero-footer-stat').first()
       const mobileRecordsPanel = page.locator('.records-panel')
+      const mobileYearScroll = page.locator('.year-nav-scroll')
 
       await expect(mobileYearNavItem).toBeVisible()
       await expect(mobileYearNavItem.locator('.year-nav-state')).toContainText(/未开始|\d+ 场|待复盘|批改中/)
       await expect(mobileYearNavItem.locator('.year-nav-orb')).toHaveCount(0)
       await expect(mobileHeroPanel).toBeVisible()
-      await expect(mobileFirstStatCard).toBeVisible()
+      await expect(mobileFirstFooterStat).toBeVisible()
       await expect(mobileRecordsPanel).toBeVisible()
 
       const mobileYearBox = await mobileYearNavItem.boundingBox()
       const mobileHeroBox = await mobileHeroPanel.boundingBox()
-      const mobileStatBox = await mobileFirstStatCard.boundingBox()
+      const mobileStatBox = await mobileFirstFooterStat.boundingBox()
       const mobileRecordBox = await mobileRecordsPanel.boundingBox()
+      const yearScrollMetrics = await mobileYearScroll.evaluate((node) => ({
+        clientWidth: node.clientWidth,
+        scrollWidth: node.scrollWidth
+      }))
 
       expect(mobileYearBox).toBeTruthy()
       expect(mobileHeroBox).toBeTruthy()
       expect(mobileStatBox).toBeTruthy()
       expect(mobileRecordBox).toBeTruthy()
+      expect(yearScrollMetrics.scrollWidth).toBeGreaterThan(yearScrollMetrics.clientWidth)
       expect(mobileHeroBox.y).toBeGreaterThan(mobileYearBox.y + mobileYearBox.height - 16)
-      expect(mobileStatBox.y).toBeGreaterThan(mobileHeroBox.y + mobileHeroBox.height - 16)
-      expect(mobileRecordBox.y).toBeGreaterThan(mobileStatBox.y + mobileStatBox.height - 16)
+      expect(mobileStatBox.y).toBeGreaterThan(mobileHeroBox.y + (mobileHeroBox.height * 0.45))
+      expect(mobileRecordBox.y).toBeGreaterThan(mobileHeroBox.y + mobileHeroBox.height - 16)
     } finally {
       if (token) {
         await deleteAccountByApi(request, token, credentials.password).catch(() => {})
