@@ -146,11 +146,14 @@ watch(
 
 <style scoped>
 .exam-session-view {
-  display: grid;
+  min-height: 100dvh;
+  background: #f5f6f8;
 }
 
 .session-state {
-  padding: 1.05rem 1.14rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
   color: #334155;
 }
 

@@ -128,36 +128,31 @@ function setAnswerMode(questionUid, mode) {
 
 <style scoped>
 .exam-subjective-panel {
-  --ocr-primary: #3b82f6;
-  --ocr-primary-strong: #2563eb;
-  --ocr-primary-soft: rgba(59, 130, 246, 0.14);
-  --ocr-border: #e2e8f0;
-  --ocr-surface: #f8fafc;
+  --ocr-primary: #4f80ff;
+  --ocr-primary-strong: #4f80ff;
+  --ocr-primary-soft: rgba(79, 128, 255, 0.14);
+  --ocr-border: #eaecef;
+  --ocr-surface: #fafafa;
   --ocr-surface-strong: #ffffff;
-  --ocr-text: #1e293b;
-  --ocr-text-muted: #64748b;
+  --ocr-text: #1f2937;
+  --ocr-text-muted: #667085;
   --ocr-danger: #b91c1c;
-  --ocr-shadow: 0 18px 38px rgba(15, 23, 42, 0.08);
-  --ocr-shadow-soft: 0 10px 24px rgba(148, 163, 184, 0.12);
+  --ocr-shadow: none;
+  --ocr-shadow-soft: none;
   display: grid;
-  gap: 1rem;
+  gap: 16px;
 }
 
-/* OCR workflow card: keeps the upload/recognition step visually grouped. */
 .ocr-module-container {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(191, 219, 254, 0.84);
-  border-radius: 26px;
-  background:
-    radial-gradient(circle at top right, rgba(96, 165, 250, 0.16), transparent 28%),
-    linear-gradient(180deg, rgba(248, 250, 252, 0.96) 0%, rgba(255, 255, 255, 0.98) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.84),
-    var(--ocr-shadow);
-  padding: 1rem;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fafafa;
+  box-shadow: var(--ocr-shadow);
+  padding: 20px;
   display: grid;
-  gap: 0.9rem;
+  gap: 16px;
 }
 
 .ocr-header {
@@ -168,29 +163,29 @@ function setAnswerMode(questionUid, mode) {
 .answer-mode-toggle {
   display: inline-flex;
   width: fit-content;
-  gap: 0.25rem;
-  padding: 0.24rem;
-  border: 1px solid rgba(191, 219, 254, 0.78);
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #dbe5ff;
   border-radius: 8px;
-  background: rgba(239, 246, 255, 0.82);
+  background: #f0f4ff;
 }
 
 .mode-toggle-btn {
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 4px;
   background: transparent;
-  color: #475569;
+  color: #667085;
   cursor: pointer;
-  font-size: 0.84rem;
+  font-size: 14px;
   font-weight: 800;
-  padding: 0.45rem 0.75rem;
+  padding: 8px 14px;
 }
 
 .mode-toggle-btn.active {
-  border-color: rgba(37, 99, 235, 0.5);
+  border-color: #4f80ff;
   background: #ffffff;
-  color: #1d4ed8;
-  box-shadow: 0 8px 18px rgba(59, 130, 246, 0.12);
+  color: #4f80ff;
+  box-shadow: none;
 }
 
 .ocr-heading {
@@ -203,30 +198,29 @@ function setAnswerMode(questionUid, mode) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 1.75rem;
-  padding: 0.2rem 0.72rem;
-  border-radius: 999px;
-  background: rgba(219, 234, 254, 0.92);
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid #eaecef;
+  background: #ffffff;
   color: var(--ocr-primary-strong);
-  font-size: 0.76rem;
+  font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.04em;
 }
 
 .ocr-title {
   margin: 0;
   color: var(--ocr-text);
-  font-size: 1rem;
+  font-size: 16px;
   font-weight: 800;
-  letter-spacing: -0.02em;
 }
 
 .ocr-tooltip {
   margin: 0;
   max-width: 42rem;
   color: var(--ocr-text-muted);
-  font-size: 0.84rem;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.75;
 }
 
 .ocr-upload-dropzone,
@@ -247,49 +241,34 @@ function setAnswerMode(questionUid, mode) {
 .ocr-upload-dropzone {
   display: grid;
   justify-items: center;
-  gap: 0.48rem;
-  padding: 1.35rem 1rem;
-  border: 1.5px dashed rgba(148, 163, 184, 0.45);
-  border-radius: 24px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.96) 100%);
+  gap: 8px;
+  padding: 24px 16px;
+  border: 1px dashed #bfcff7;
+  border-radius: 8px;
+  background: #ffffff;
   text-align: center;
   cursor: pointer;
-  transition:
-    border-color 180ms ease,
-    background-color 180ms ease,
-    transform 180ms ease,
-    box-shadow 180ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease;
 }
 
 .ocr-upload-dropzone:hover,
 .ocr-upload-dropzone:focus-within {
-  border-color: rgba(59, 130, 246, 0.82);
-  background:
-    linear-gradient(180deg, rgba(239, 246, 255, 0.96) 0%, rgba(248, 250, 252, 0.98) 100%);
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.08);
-  transform: translateY(-1px);
+  border-color: #4f80ff;
+  background: #f5f8ff;
 }
 
 .ocr-upload-dropzone.is-busy {
   cursor: progress;
   border-style: solid;
-  border-color: rgba(59, 130, 246, 0.3);
-  box-shadow: none;
-  transform: none;
+  border-color: rgba(79, 128, 255, 0.3);
 }
 
 .upload-icon {
   position: relative;
-  inline-size: 3.15rem;
-  block-size: 3.15rem;
-  border-radius: 18px;
-  background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.28), transparent 56%),
-    linear-gradient(180deg, rgba(219, 234, 254, 0.9) 0%, rgba(239, 246, 255, 0.86) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 10px 22px rgba(59, 130, 246, 0.1);
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 8px;
+  background: #f0f4ff;
 }
 
 .upload-icon::before,
@@ -321,31 +300,26 @@ function setAnswerMode(questionUid, mode) {
 
 .upload-text {
   color: var(--ocr-text);
-  font-size: 0.95rem;
+  font-size: 15px;
   font-weight: 800;
-  letter-spacing: -0.02em;
 }
 
 .upload-subtext {
   color: var(--ocr-text-muted);
-  font-size: 0.82rem;
+  font-size: 13px;
   line-height: 1.6;
 }
 
-/* Uploaded state: thumbnail and actions become the primary working surface. */
 .ocr-preview-area {
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(15rem, 1fr);
-  gap: 1rem;
+  gap: 16px;
   align-items: center;
-  padding: 0.9rem;
-  border: 1px solid rgba(226, 232, 240, 0.96);
-  border-radius: 24px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.94) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    var(--ocr-shadow-soft);
+  padding: 16px;
+  border: 1px solid #eaecef;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: var(--ocr-shadow-soft);
 }
 
 .preview-image-box {
@@ -360,11 +334,10 @@ function setAnswerMode(questionUid, mode) {
   min-inline-size: 10rem;
   max-inline-size: min(100%, 16rem);
   min-block-size: 7.5rem;
-  padding: 0.42rem;
-  border-radius: 20px;
+  padding: 8px;
+  border-radius: 8px;
   border: 1px solid var(--ocr-border);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.9) 100%);
+  background: #fafafa;
 }
 
 .preview-img {
@@ -372,7 +345,7 @@ function setAnswerMode(questionUid, mode) {
   max-inline-size: 100%;
   block-size: 7.5rem;
   object-fit: contain;
-  border-radius: 14px;
+  border-radius: 6px;
   border: 1px solid rgba(226, 232, 240, 0.94);
   background: #ffffff;
 }
@@ -388,14 +361,14 @@ function setAnswerMode(questionUid, mode) {
 .preview-label,
 .ocr-preview-label {
   color: var(--ocr-text);
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .link-btn,
 .ocr-preview-copy a {
   color: var(--ocr-primary-strong);
-  font-size: 0.82rem;
+  font-size: 13px;
   font-weight: 700;
   text-decoration: none;
   transition: color 160ms ease, opacity 160ms ease;
@@ -403,7 +376,7 @@ function setAnswerMode(questionUid, mode) {
 
 .link-btn:hover,
 .ocr-preview-copy a:hover {
-  color: var(--ocr-primary);
+  color: #2f63e0;
 }
 
 .ocr-preview-copy,
@@ -423,15 +396,15 @@ function setAnswerMode(questionUid, mode) {
 .status-label {
   margin: 0;
   color: var(--ocr-text);
-  font-size: 0.84rem;
+  font-size: 14px;
   font-weight: 800;
 }
 
 .status-text {
   margin: 0;
   color: var(--ocr-text-muted);
-  font-size: 0.83rem;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.75;
 }
 
 .btn-group {
@@ -447,40 +420,29 @@ function setAnswerMode(questionUid, mode) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.65rem;
-  border-radius: 999px;
-  font-size: 0.82rem;
+  min-height: 32px;
+  border-radius: 4px;
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: -0.01em;
-  padding: 0.58rem 0.96rem;
+  padding: 0 16px;
   cursor: pointer;
-  transition:
-    transform 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease,
-    background-color 180ms ease,
-    color 180ms ease,
-    opacity 180ms ease;
+  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, opacity 180ms ease;
 }
 
 .btn-primary,
 .primary-ocr-btn {
-  border: 1px solid var(--ocr-primary-strong);
-  background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 38%, #2563eb 100%);
+  border: 1px solid #4f80ff;
+  background: #4f80ff;
   color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 14px 26px rgba(37, 99, 235, 0.2);
+  box-shadow: none;
 }
 
 .btn-secondary,
 .secondary-ocr-btn {
-  border: 1px solid rgba(203, 213, 225, 0.95);
-  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #d0d5dd;
+  background: #ffffff;
   color: var(--ocr-text);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.78),
-    0 10px 22px rgba(148, 163, 184, 0.1);
+  box-shadow: none;
 }
 
 .btn-primary:hover:not(:disabled),
@@ -488,7 +450,7 @@ function setAnswerMode(questionUid, mode) {
 .primary-ocr-btn:hover:not(:disabled),
 .secondary-ocr-btn:hover:not(:disabled),
 .ocr-inline-upload:hover:not(.is-disabled) {
-  transform: translateY(-1px);
+  border-color: #4f80ff;
 }
 
 .ocr-inline-upload {
@@ -506,12 +468,12 @@ function setAnswerMode(questionUid, mode) {
 
 .ocr-error-text {
   margin: 0;
-  padding: 0.72rem 0.86rem;
-  border-radius: 18px;
+  padding: 12px 14px;
+  border-radius: 8px;
   border: 1px solid rgba(254, 202, 202, 0.92);
   background: rgba(254, 242, 242, 0.9);
   color: var(--ocr-danger);
-  font-size: 0.82rem;
+  font-size: 13px;
 }
 
 /* OCR result remains the second step in the workflow, visually calmer than the upload surface. */
@@ -567,21 +529,19 @@ function setAnswerMode(questionUid, mode) {
   width: 100%;
   min-height: 280px;
   resize: vertical;
-  border-radius: 22px;
-  border: 1px solid rgba(203, 213, 225, 0.95);
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 12px 26px rgba(148, 163, 184, 0.08);
-  padding: 1rem 1.05rem;
-  color: #334155;
-  font-size: 0.92rem;
-  line-height: 1.9;
+  border-radius: 8px;
+  border: 1px solid #eaecef;
+  background: #ffffff;
+  box-shadow: none;
+  padding: 16px;
+  color: #333333;
+  font-size: 15px;
+  line-height: 1.8;
 }
 
 .exam-subjective-input:focus {
-  outline: 2px solid rgba(96, 165, 250, 0.28);
-  border-color: #60a5fa;
+  outline: 2px solid rgba(79, 128, 255, 0.18);
+  border-color: #4f80ff;
 }
 
 @media (max-width: 640px) {
@@ -623,7 +583,7 @@ function setAnswerMode(questionUid, mode) {
   }
 
   .ocr-module-container {
-    padding: 0.88rem;
+    padding: 16px;
   }
 }
 </style>

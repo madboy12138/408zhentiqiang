@@ -179,41 +179,6 @@ watch(
 
 <template>
   <section class="exam-shell">
-    <header class="exam-shell-head learn-toolbar-panel">
-      <div class="exam-head-main">
-        <div class="exam-head-copy">
-          <div class="exam-head-row">
-            <LearningBackButton class="page-back-btn" label="返回真题模考首页" @click="emit('back')" />
-            <span v-if="workspaceCard?.title" class="exam-workspace-pill learn-chip is-primary">{{ workspaceCard.title }}</span>
-          </div>
-          <h2>{{ session.year }} 年真题模考</h2>
-          <p class="exam-head-subtitle" v-if="workspaceCard?.subtitle">{{ workspaceCard.subtitle }}</p>
-          <p>
-            {{ durationHeadline || '客观题自动判分，主观题会保留作答内容供你考后复盘。' }}
-            <template v-if="durationReasonSummary">{{ durationReasonSummary }}</template>
-          </p>
-        </div>
-
-        <div v-if="workspaceCard?.iconKey" class="exam-head-visual" aria-hidden="true">
-          <span class="exam-head-visual-halo"></span>
-          <ExamWorkspaceIllustration
-            :icon-key="workspaceCard.iconKey"
-            :id-prefix="`exam-shell-${session.year}-${workspaceCard.title || 'workspace'}`"
-            class="exam-head-illustration"
-          />
-        </div>
-      </div>
-
-      <div class="exam-head-actions">
-        <div class="exam-progress-chip">
-          <span>已作答</span>
-          <strong>{{ answeredCount }}/{{ questions.length }}</strong>
-        </div>
-        <ExamTimer :remaining-seconds="remainingSeconds" />
-        <button type="button" class="submit-head-btn learn-btn learn-btn-primary" @click="openSubmitDialog()">交卷</button>
-      </div>
-    </header>
-
     <div class="exam-shell-layout">
       <aside class="exam-sidebar">
         <ExamAnswerCard
@@ -235,16 +200,42 @@ watch(
         </div>
       </aside>
 
-      <section v-if="currentQuestion" class="exam-question-panel learn-workspace-panel">
-        <header class="question-panel-head">
-          <div class="question-head-copy">
-            <span class="question-order learn-chip is-primary">{{ currentQuestionNumberText }}</span>
-            <h3>{{ currentQuestion.title || '题目作答区' }}</h3>
+      <section v-if="currentQuestion" class="exam-question-panel">
+        <header class="exam-card-header">
+          <div class="exam-card-header-main">
+            <div class="exam-card-header-row">
+              <LearningBackButton class="page-back-btn" label="返回真题模考首页" @click="emit('back')" />
+              <span v-if="workspaceCard?.title" class="exam-workspace-pill">{{ workspaceCard.title }}</span>
+            </div>
+            <div class="exam-card-title-wrap">
+              <div>
+                <h2>{{ session.year }} 年真题模考</h2>
+                <p v-if="workspaceCard?.subtitle" class="exam-head-subtitle">{{ workspaceCard.subtitle }}</p>
+              </div>
+              <div v-if="workspaceCard?.iconKey" class="exam-head-visual" aria-hidden="true">
+                <ExamWorkspaceIllustration
+                  :icon-key="workspaceCard.iconKey"
+                  :id-prefix="`exam-shell-${session.year}-${workspaceCard.title || 'workspace'}`"
+                  class="exam-head-illustration"
+                />
+              </div>
+            </div>
+            <p class="exam-head-description">
+              {{ durationHeadline || '客观题自动判分，主观题会保留作答内容供你考后复盘。' }}
+              <template v-if="durationReasonSummary">{{ durationReasonSummary }}</template>
+            </p>
           </div>
-          <div class="question-head-side">
-            <div class="question-meta">
-              <span class="meta-chip learn-status-tag">{{ currentQuestion.subjectLabel || currentQuestion.subject }}</span>
-              <span class="meta-chip learn-status-tag">{{ currentQuestionTypeLabel }}</span>
+          <div class="exam-card-header-side">
+            <div class="exam-status-box">
+              <div class="exam-status-item">
+                <span>已作答</span>
+                <strong>{{ answeredCount }}/{{ questions.length }}</strong>
+              </div>
+              <div class="exam-status-item exam-status-time">
+                <span>剩余时间</span>
+                <ExamTimer :remaining-seconds="remainingSeconds" />
+              </div>
+              <button type="button" class="submit-head-btn" @click="openSubmitDialog()">交卷</button>
             </div>
             <p v-if="saveErrorText || saveMessage" class="save-status" :class="{ error: saveErrorText }">
               {{ saveErrorText || saveMessage }}
@@ -253,23 +244,35 @@ watch(
         </header>
 
         <div class="exam-question-scroll">
-          <article class="exam-stem markdown-content" v-html="renderMarkdown(currentQuestion.stem)"></article>
+          <div class="exam-question-inner">
+            <header class="question-panel-head">
+              <div class="question-head-copy">
+                <span class="question-order">{{ currentQuestionNumberText }}</span>
+                <h3>{{ currentQuestion.title || '题目作答区' }}</h3>
+              </div>
+              <div class="question-meta">
+                <span class="meta-chip">{{ currentQuestion.subjectLabel || currentQuestion.subject }}</span>
+                <span class="meta-chip">{{ currentQuestionTypeLabel }}</span>
+              </div>
+            </header>
 
-          <component :is="currentQuestionPanelComponent" v-bind="currentQuestionPanelProps" v-on="currentQuestionPanelListeners" />
+            <article class="question-desc-box markdown-content" v-html="renderMarkdown(currentQuestion.stem)"></article>
+
+            <component :is="currentQuestionPanelComponent" v-bind="currentQuestionPanelProps" v-on="currentQuestionPanelListeners" />
+          </div>
         </div>
 
-        <footer class="exam-bottom-bar">
-          <div class="exam-bottom-left">
-            <button type="button" class="ghost-btn learn-btn learn-btn-secondary" :disabled="!canGoPrev" @click="emit('prev')">上一题</button>
-            <button type="button" class="ghost-btn learn-btn learn-btn-ghost" @click="emit('toggle-mark', currentQuestion.questionUid)">
+        <footer class="bottom-action-bar">
+          <button type="button" class="nav-btn secondary-btn" :disabled="!canGoPrev" @click="emit('prev')">上一题</button>
+
+          <div class="bottom-action-center">
+            <button type="button" class="mark-btn" @click="emit('toggle-mark', currentQuestion.questionUid)">
               {{ isCurrentQuestionMarked ? '取消标记' : '标记本题' }}
             </button>
+            <span class="progress-inline">{{ currentProgressText }}</span>
           </div>
 
-          <div class="exam-bottom-right">
-            <span class="progress-inline">{{ currentProgressText }}</span>
-            <button type="button" class="primary-btn learn-btn learn-btn-primary" :disabled="!canGoNext" @click="emit('next')">下一题</button>
-          </div>
+          <button type="button" class="nav-btn primary-btn" :disabled="!canGoNext" @click="emit('next')">下一题</button>
         </footer>
       </section>
     </div>
@@ -295,215 +298,218 @@ watch(
 
 <style scoped>
 .exam-shell {
-  display: grid;
-  gap: 0.9rem;
-}
-
-.exam-shell-head {
-  padding: 1rem 1.12rem 1.04rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 1rem;
-}
-
-.exam-head-main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 138px;
-  gap: 1rem;
-  align-items: center;
-}
-
-.exam-head-row {
-  display: flex;
-  align-items: center;
-  gap: 0.62rem;
-  flex-wrap: wrap;
-}
-
-.exam-workspace-pill {
-  flex-shrink: 0;
-}
-
-.exam-head-copy h2 {
-  margin: 0;
-  color: #0f172a;
-  font-size: clamp(1.24rem, 2vw, 1.42rem);
-  line-height: 1.15;
-}
-
-.exam-head-subtitle {
-  margin: 0.22rem 0 0;
-  color: var(--learn-text-muted);
-  font-size: 0.84rem;
-  line-height: 1.45;
-}
-
-.exam-head-copy p {
-  margin: 0.42rem 0 0;
-  color: #475569;
-  line-height: 1.62;
-  font-size: 0.89rem;
-}
-
-.exam-head-visual {
-  position: relative;
-  width: 138px;
-  height: 116px;
-  display: grid;
-  place-items: center;
-}
-
-.exam-head-visual-halo {
-  position: absolute;
-  inset: 6px;
-  border-radius: 999px;
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--card-accent) 12%, #ffffff 88%) 0%, rgba(255, 255, 255, 0.06) 56%, rgba(255, 255, 255, 0) 78%),
-    radial-gradient(circle at 55% 42%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.08) 28%, rgba(255, 255, 255, 0) 68%);
-}
-
-.exam-head-illustration {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 118px;
-  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.06));
-}
-
-.exam-head-actions {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.38rem;
-  border-radius: 18px;
-  border: 1px solid var(--learn-line-soft);
-  background: rgba(255, 255, 255, 0.74);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
-}
-
-.exam-progress-chip {
-  display: inline-grid;
-  gap: 0.12rem;
-  border-radius: 14px;
-  border: 1px solid var(--learn-line-soft);
-  background: rgba(255, 255, 255, 0.96);
-  padding: 0.58rem 0.82rem;
-  min-width: 5.8rem;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-
-.exam-progress-chip span {
-  color: #64748b;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.exam-progress-chip strong {
-  color: #0f172a;
-  font-size: 1rem;
-}
-
-.submit-head-btn {
-  min-height: 2.45rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
 }
 
 .exam-shell-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
-  gap: 0.9rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
   min-width: 0;
 }
 
 .exam-sidebar {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  align-self: start;
-  gap: 0.75rem;
+  width: 280px;
+  flex: 0 0 280px;
   position: sticky;
-  top: 0.9rem;
-  max-height: calc(100vh - 1.8rem);
-  min-height: 0;
-  overflow: hidden;
+  top: 20px;
+  align-self: start;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  display: grid;
+  gap: 20px;
+  scrollbar-width: none;
+}
+
+.exam-sidebar::-webkit-scrollbar {
+  display: none;
 }
 
 .exam-side-summary {
-  border: 1px solid var(--learn-line-soft);
-  border-radius: var(--learn-radius-md);
-  background: rgba(255, 255, 255, 0.94);
-  padding: 0.88rem 0.95rem;
+  border: 1px solid #eaecef;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+  padding: 20px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.7rem;
-  box-shadow: var(--learn-panel-shadow-xs);
+  gap: 16px;
 }
 
 .exam-side-summary span {
-  color: #64748b;
-  font-size: 0.76rem;
+  color: #8c8c8c;
+  font-size: 13px;
 }
 
 .exam-side-summary strong {
   display: block;
-  margin-top: 0.18rem;
-  color: #0f172a;
-  font-size: 1.08rem;
+  margin-top: 6px;
+  color: #1f2937;
+  font-size: 24px;
+  line-height: 1.2;
 }
 
 .exam-question-panel {
   min-width: 0;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  min-height: 72vh;
-  max-height: calc(100vh - 1.8rem);
+  min-height: calc(100vh - 40px);
+  max-height: calc(100vh - 40px);
   overflow: hidden;
+  border: 1px solid #eaecef;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
 }
 
-.question-panel-head {
-  padding: 1.15rem 1.2rem 0.75rem;
+.exam-card-header {
+  padding: 16px 24px;
+  border-bottom: 1px solid #eaecef;
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.question-order {
-  width: fit-content;
-}
-
-.question-head-copy {
+.exam-card-header-main {
   min-width: 0;
+  flex: 1 1 520px;
 }
 
-.question-panel-head h3 {
-  margin: 0.5rem 0 0;
-  color: #0f172a;
-  font-size: 1.1rem;
+.exam-card-header-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.question-head-side {
+.exam-workspace-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid #dbe5ff;
+  border-radius: 4px;
+  background: #f0f4ff;
+  color: #4f80ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.exam-card-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.exam-card-title-wrap h2 {
+  margin: 0;
+  color: #1f2937;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.exam-head-subtitle {
+  margin: 4px 0 0;
+  color: #8c8c8c;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.exam-head-description {
+  margin: 10px 0 0;
+  color: #667085;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.exam-head-visual {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.exam-head-illustration {
+  width: 100%;
+  max-width: 48px;
+  filter: none;
+}
+
+.exam-card-header-side {
   display: grid;
   justify-items: end;
-  gap: 0.55rem;
+  gap: 10px;
 }
 
-.question-meta {
+.exam-status-box {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.42rem;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #f0f4ff;
 }
 
-.meta-chip {
-  white-space: nowrap;
+.exam-status-item {
+  display: grid;
+  gap: 2px;
+}
+
+.exam-status-item span {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.exam-status-item strong {
+  color: #1f2937;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.exam-status-time :deep(.exam-timer) {
+  min-height: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.exam-status-time :deep(.timer-label) {
+  display: none;
+}
+
+.exam-status-time :deep(.timer-value) {
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.submit-head-btn {
+  height: 32px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 4px;
+  background: #4f80ff;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .save-status {
   margin: 0;
-  color: #64748b;
-  font-size: 0.78rem;
+  color: #8c8c8c;
+  font-size: 12px;
   line-height: 1.5;
   text-align: right;
 }
@@ -514,133 +520,214 @@ watch(
 
 .exam-question-scroll {
   flex: 1;
-  padding: 0.4rem 1.2rem 0.8rem;
+  padding: 24px;
   overflow: auto;
 }
 
-.exam-stem {
-  color: #1f2937;
-  font-size: 1.12rem;
-  font-weight: 600;
-  line-height: 1.95;
-  letter-spacing: 0.01em;
+.exam-question-inner {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
 }
 
-.exam-bottom-bar {
+.question-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.question-head-copy {
+  min-width: 0;
+}
+
+.question-order {
+  display: inline-block;
+  height: 24px;
+  line-height: 22px;
+  padding: 0 8px;
+  margin-bottom: 16px;
+  border: 1px solid #eaecef;
+  border-radius: 4px;
+  color: #4f80ff;
+  font-size: 12px;
+  font-weight: 700;
+  background: #ffffff;
+}
+
+.question-panel-head h3 {
+  margin: 0;
+  color: #1f2937;
+  font-size: 24px;
+  line-height: 1.4;
+}
+
+.question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.meta-chip {
+  display: inline-block;
+  height: 24px;
+  line-height: 22px;
+  padding: 0 8px;
+  border: 1px solid #eaecef;
+  font-size: 12px;
+  color: #4f80ff;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+.question-desc-box {
+  background-color: #fafafa;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 24px;
+  font-size: 15px;
+  color: #333333;
+  line-height: 1.8;
+  letter-spacing: 0.5px;
+}
+
+.bottom-action-bar {
   position: sticky;
   bottom: 0;
-  z-index: 2;
-  border-top: 1px solid var(--learn-line-muted);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 -6px 18px rgba(15, 23, 42, 0.04);
-  padding: 0.9rem 1.1rem 1rem;
+  z-index: 10;
+  border-top: 1px solid #eaecef;
+  background-color: #ffffff;
+  border-radius: 0 0 8px 8px;
+  padding: 16px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 16px;
 }
 
-.exam-bottom-left,
-.exam-bottom-right {
+.bottom-action-center {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
+  justify-content: center;
+  gap: 16px;
+  flex: 1 1 auto;
 }
 
-.ghost-btn {
-  min-height: 2.35rem;
+.nav-btn,
+.mark-btn {
+  min-height: 32px;
+  padding: 0 16px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.ghost-btn:disabled,
+.secondary-btn {
+  border: 1px solid #d0d5dd;
+  background: #ffffff;
+  color: #344054;
+}
+
+.primary-btn,
+.mark-btn {
+  border: 1px solid transparent;
+}
+
+.mark-btn {
+  background: #f5f8ff;
+  border-color: #dbe5ff;
+  color: #4f80ff;
+}
+
+.nav-btn:disabled,
 .primary-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
 .primary-btn {
-  min-height: 2.35rem;
+  background: #4f80ff;
+  border-color: #4f80ff;
+  color: #ffffff;
 }
 
 .progress-inline {
-  color: #64748b;
-  font-size: 0.8rem;
+  color: #8c8c8c;
+  font-size: 14px;
   font-weight: 700;
 }
 
 .exam-auto-submit-tip {
   border: 1px solid rgba(254, 202, 202, 0.94);
-  border-radius: 20px;
-  background:
-    radial-gradient(circle at top right, rgba(254, 202, 202, 0.26), transparent 26%),
-    linear-gradient(180deg, rgba(255, 241, 242, 0.96) 0%, rgba(255, 255, 255, 0.92) 100%);
+  border-radius: 8px;
+  background: #fff7f7;
   color: #b91c1c;
-  padding: 0.8rem 0.95rem;
-  font-size: 0.86rem;
+  padding: 12px 14px;
+  font-size: 14px;
   font-weight: 700;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.72),
-    0 12px 24px rgba(248, 113, 113, 0.08);
+  margin-top: 16px;
 }
 
-.markdown-content :deep(p) {
+.markdown-content :deep(p),
+.question-desc-box :deep(p) {
   margin: 0.4rem 0;
-  color: #334155;
-  font-size: 1rem;
-  line-height: 1.82;
+  color: #333333;
+  font-size: 15px;
+  line-height: 1.8;
 }
 
-.markdown-content :deep(pre) {
-  margin: 0.7rem 0;
-  padding: 0.9rem 1rem;
-  border-radius: 14px;
-  border: 1px solid rgba(219, 234, 254, 0.82);
-  background: linear-gradient(180deg, rgba(248, 251, 255, 0.92) 0%, rgba(255, 255, 255, 0.9) 100%);
+.markdown-content :deep(pre),
+.question-desc-box :deep(pre) {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  border: 1px solid #eaecef;
+  background: #ffffff;
   overflow-x: auto;
 }
 
-.markdown-content :deep(img) {
+.markdown-content :deep(img),
+.question-desc-box :deep(img) {
   display: block;
   max-width: 100%;
-  margin: 0.55rem auto;
-  border-radius: 14px;
+  margin: 12px auto;
+  border-radius: 8px;
   box-shadow: none;
 }
 
-.markdown-content :deep(p:has(img)) {
-  margin: 0.9rem 0;
-  padding: 1rem;
-  border-radius: 20px;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.9) 0%, rgba(255, 255, 255, 0.84) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.78);
+.markdown-content :deep(p:has(img)),
+.question-desc-box :deep(p:has(img)) {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #eaecef;
 }
 
-.markdown-content :deep(code:not(pre code)) {
+.markdown-content :deep(code:not(pre code)),
+.question-desc-box :deep(code:not(pre code)) {
   background: #eef4ff;
   border-radius: 6px;
-  padding: 0.08rem 0.32rem;
+  padding: 2px 6px;
 }
 
 @media (max-width: 1100px) {
-  .exam-shell-head {
-    grid-template-columns: 1fr;
-  }
-
-  .exam-head-main {
-    grid-template-columns: 1fr;
-  }
-
-  .exam-head-visual {
-    width: 100%;
-    max-width: 138px;
-    justify-self: start;
-  }
-
   .exam-shell-layout {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+
+  .exam-question-panel {
+    order: 1;
   }
 
   .exam-sidebar {
+    order: 2;
+    width: 100%;
+    flex-basis: auto;
     position: static;
     max-height: none;
     overflow: visible;
@@ -648,50 +735,78 @@ watch(
 
   .exam-question-panel {
     max-height: none;
+    min-height: 0;
+  }
+
+  .exam-card-header {
+    align-items: flex-start;
+  }
+
+  .exam-card-header-side {
+    width: 100%;
+    justify-items: start;
+  }
+
+  .exam-status-box {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
   }
 }
 
 @media (max-width: 720px) {
-  .exam-shell-head,
+  .exam-shell {
+    padding: 12px;
+  }
+
+  .exam-shell-layout {
+    gap: 12px;
+  }
+
+  .exam-card-header,
   .question-panel-head,
-  .exam-bottom-bar {
+  .bottom-action-bar {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .exam-head-actions,
+  .exam-card-title-wrap,
   .question-meta,
-  .exam-bottom-left,
-  .exam-bottom-right {
+  .exam-status-box,
+  .bottom-action-center {
     width: 100%;
     justify-content: flex-start;
-  }
-
-  .exam-head-actions {
-    flex-wrap: wrap;
-  }
-
-  .question-head-side {
-    width: 100%;
-    justify-items: start;
   }
 
   .save-status {
     text-align: left;
   }
 
-  .submit-head-btn,
-  .ghost-btn,
-  .primary-btn {
-    min-height: 2.4rem;
+  .exam-card-header,
+  .exam-question-scroll,
+  .bottom-action-bar {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
-  .exam-bottom-bar {
+  .exam-question-scroll {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+
+  .exam-card-title-wrap h2 {
+    font-size: 24px;
+  }
+
+  .bottom-action-bar {
     align-items: stretch;
   }
 
-  .exam-bottom-right {
-    justify-content: space-between;
+  .nav-btn,
+  .mark-btn,
+  .submit-head-btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>

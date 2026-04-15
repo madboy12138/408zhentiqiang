@@ -18,12 +18,12 @@ const emit = defineEmits(['select-option'])
 </script>
 
 <template>
-  <section class="exam-option-grid">
+  <section class="options-grid">
     <button
       v-for="option in question.options"
       :key="option.key"
       type="button"
-      class="exam-option-btn"
+      class="option-item"
       :class="{ active: answer.selectedOption === option.key }"
       @click="emit('select-option', question.questionUid, option.key)"
     >
@@ -34,63 +34,64 @@ const emit = defineEmits(['select-option'])
 </template>
 
 <style scoped>
-.exam-option-grid {
+.options-grid {
   display: grid;
-  gap: 0.68rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
 }
 
-.exam-option-btn {
+.option-item {
   width: 100%;
-  border: 1px solid rgba(219, 227, 238, 0.92);
-  border-radius: 18px;
+  border: 1px solid #eaecef;
+  border-radius: 8px;
   background: #ffffff;
-  padding: 0.82rem 0.9rem;
+  min-height: 48px;
+  padding: 8px 16px;
   display: flex;
-  align-items: flex-start;
-  gap: 0.7rem;
+  align-items: center;
+  gap: 12px;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+  transition: all 0.2s ease;
 }
 
-.exam-option-btn:hover {
-  border-color: rgba(96, 165, 250, 0.42);
-  box-shadow: 0 16px 30px rgba(37, 99, 235, 0.08);
-  transform: translateY(-1px);
+.option-item:hover {
+  border-color: #4f80ff;
+  background-color: #f5f8ff;
+  color: #4f80ff;
 }
 
-.exam-option-btn.active {
-  border-color: #2563eb;
-  background: #eff6ff;
-  box-shadow: 0 18px 32px rgba(37, 99, 235, 0.12);
+.option-item.active {
+  border-color: #4f80ff;
+  background-color: #f5f8ff;
+  color: #4f80ff;
 }
 
 .option-key {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #334155;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f2f4f7;
+  color: #475467;
   display: inline-grid;
   place-items: center;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 800;
   flex-shrink: 0;
+  transition: inherit;
 }
 
-.exam-option-btn.active .option-key {
-  background: #2563eb;
+.option-item:hover .option-key,
+.option-item.active .option-key {
+  background: #4f80ff;
   color: #ffffff;
 }
 
 .option-text {
-  display: flex;
-  align-items: center;
   min-width: 0;
-  min-height: 2rem;
-  color: #334155;
-  font-size: 0.92rem;
-  line-height: 1.75;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.8;
 }
 
 .option-text :deep(p) {

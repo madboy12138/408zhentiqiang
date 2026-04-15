@@ -94,46 +94,47 @@ function answerCardAriaLabel(question) {
 
 <style scoped>
 .exam-answer-card {
-  padding: 1rem 1rem 0.95rem;
+  padding: 24px 20px 20px;
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr);
-  gap: 0.9rem;
+  gap: 16px;
   min-height: 0;
-  max-height: min(42rem, calc(100vh - 11rem));
+  max-height: none;
   overflow: hidden;
 }
 
 .answer-card-head h3 {
   margin: 0;
-  color: #0f172a;
-  font-size: 0.98rem;
+  color: #1f2937;
+  font-size: 18px;
+  line-height: 1.4;
 }
 
 .answer-card-head p {
-  margin: 0.26rem 0 0;
-  color: #64748b;
-  font-size: 0.8rem;
+  margin: 6px 0 0;
+  color: #8c8c8c;
+  font-size: 13px;
   line-height: 1.6;
 }
 
 .answer-card-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.7rem;
+  gap: 12px;
 }
 
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 0.38rem;
-  font-size: 0.74rem;
+  gap: 6px;
+  font-size: 12px;
   font-weight: 700;
-  color: #475569;
+  color: #667085;
 }
 
 .legend-dot {
-  width: 0.5rem;
-  height: 0.5rem;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
   background: #cbd5e1;
   flex: 0 0 auto;
@@ -156,32 +157,25 @@ function answerCardAriaLabel(question) {
   max-height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 0.15rem;
+  padding-right: 4px;
   display: grid;
-  gap: 1rem;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.6) transparent;
-  scrollbar-gutter: stable;
+  gap: 16px;
+  scrollbar-width: none;
 }
 
 .answer-card-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.answer-card-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.6);
+  display: none;
 }
 
 .answer-card-section {
   display: grid;
-  gap: 0.65rem;
+  gap: 10px;
 }
 
 .answer-card-section-head h4 {
   margin: 0;
-  color: var(--learn-text-muted);
-  font-size: 0.74rem;
+  color: #667085;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.03em;
 }
@@ -189,16 +183,16 @@ function answerCardAriaLabel(question) {
 .answer-card-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.48rem;
+  gap: 8px;
 }
 
 .answer-card-item {
   position: relative;
-  min-height: 46px;
-  border: 1px solid var(--learn-line-muted);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.96);
-  color: var(--learn-text-body);
+  min-height: 38px;
+  border: 1px solid #eaecef;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #475467;
   display: inline-grid;
   place-items: center;
   cursor: pointer;
@@ -211,27 +205,27 @@ function answerCardAriaLabel(question) {
 }
 
 .answer-card-item:hover {
-  border-color: color-mix(in srgb, var(--learn-primary) 18%, #dbe3ef 82%);
-  background: rgba(248, 250, 252, 0.98);
-  transform: translateY(-1px);
+  border-color: #4f80ff;
+  background: #f5f8ff;
+  color: #4f80ff;
 }
 
 .answer-card-item.current {
-  border-color: color-mix(in srgb, var(--learn-primary) 34%, transparent 66%);
-  background: linear-gradient(180deg, #5b7cff 0%, #7c8fff 100%);
+  border-color: #4f80ff;
+  background: #4f80ff;
   color: #ffffff;
-  box-shadow: 0 10px 20px rgba(91, 124, 255, 0.18);
+  box-shadow: none;
 }
 
 .answer-card-item.answered {
-  border-color: rgba(16, 185, 129, 0.18);
-  background: linear-gradient(180deg, rgba(236, 253, 245, 0.94) 0%, rgba(255, 255, 255, 0.96) 100%);
-  color: var(--learn-success-text);
+  border-color: #d9efe2;
+  background: #f4fbf7;
+  color: #1d7a46;
 }
 
 .answer-card-item.current.answered {
-  border-color: color-mix(in srgb, var(--learn-primary) 34%, transparent 66%);
-  background: linear-gradient(180deg, #5b7cff 0%, #7c8fff 100%);
+  border-color: #4f80ff;
+  background: #4f80ff;
   color: #ffffff;
 }
 
@@ -242,17 +236,17 @@ function answerCardAriaLabel(question) {
 .answer-card-item.marked::after {
   content: '';
   position: absolute;
-  top: 7px;
-  right: 7px;
+  top: 5px;
+  right: 5px;
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: var(--learn-warning-text);
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.92);
+  background: #f97316;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92);
 }
 
 .answer-card-no {
-  font-size: 1rem;
+  font-size: 15px;
   font-weight: 800;
   line-height: 1;
 }
