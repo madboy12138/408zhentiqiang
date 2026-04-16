@@ -487,7 +487,7 @@ async function handleRemoveCurrentQuestion() {
   border: 1px solid transparent;
   border-radius: 18px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.82) 100%);
-  padding: 0.8rem 0.88rem;
+  padding: 0.96rem 1rem;
   text-align: left;
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
@@ -507,19 +507,22 @@ async function handleRemoveCurrentQuestion() {
 
 .wrong-book-review-item-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.8rem;
 }
 
 .wrong-book-review-item-top strong {
   color: var(--learn-text-strong);
-  font-size: 0.82rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
 }
 
 .wrong-book-review-status {
+  flex: 0 0 auto;
   font-size: 0.72rem;
   font-weight: 800;
+  line-height: 1.25;
 }
 
 .wrong-book-review-status.tone-correct {
@@ -540,19 +543,19 @@ async function handleRemoveCurrentQuestion() {
 
 .wrong-book-review-item-title,
 .wrong-book-review-item-subline {
-  margin: 0.34rem 0 0;
+  margin: 0.48rem 0 0;
 }
 
 .wrong-book-review-item-title {
   color: var(--learn-text-strong);
-  font-size: 0.88rem;
-  line-height: 1.45;
+  font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 .wrong-book-review-item-subline {
   color: var(--learn-text-muted);
   font-size: 0.76rem;
-  line-height: 1.45;
+  line-height: 1.55;
 }
 
 .wrong-book-review-head {
@@ -654,6 +657,7 @@ async function handleRemoveCurrentQuestion() {
 
   .wrong-book-review-item {
     flex: 0 0 240px;
+    min-height: 108px;
     scroll-snap-align: start;
   }
 }

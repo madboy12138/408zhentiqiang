@@ -469,9 +469,9 @@ const selectedItemHeaderChips = computed(() => {
 }
 
 .review-list-item {
-  --review-item-pad-y: 0.95rem;
-  --review-item-pad-x: 1rem;
-  --review-item-top-height: 18px;
+  --review-item-pad-y: 1.1rem;
+  --review-item-pad-x: 1.05rem;
+  --review-item-top-height: 24px;
   position: relative;
   border: none !important;
   outline: none !important;
@@ -479,23 +479,23 @@ const selectedItemHeaderChips = computed(() => {
   border-radius: 8px;
   background: transparent;
   padding: var(--review-item-pad-y) var(--review-item-pad-x);
-  margin: 4px 8px;
+  margin: 6px 8px;
   text-align: left;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  min-height: 0;
+  gap: 0.55rem;
+  min-height: 84px;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 .review-list-item::before {
   content: '';
   position: absolute;
-  left: 3px;
+  left: 6px;
   top: 50%;
   transform: translateY(-50%);
-  height: 16px;
+  height: 26px;
   width: 3px;
   border-radius: 999px;
   background: transparent;
@@ -516,9 +516,9 @@ const selectedItemHeaderChips = computed(() => {
 
 .review-item-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 18px;
+  gap: 0.85rem;
   width: 100%;
   min-height: var(--review-item-top-height);
 }
@@ -526,9 +526,10 @@ const selectedItemHeaderChips = computed(() => {
 .review-item-title-line {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.6rem;
   min-width: 0;
   flex: 1;
+  padding-left: 0.1rem;
 }
 
 .result-dot {
@@ -567,9 +568,9 @@ const selectedItemHeaderChips = computed(() => {
 
 .review-item-title-line strong {
   color: #374151;
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.45;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -585,14 +586,14 @@ const selectedItemHeaderChips = computed(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 1rem;
-  padding: 0.08rem 0.35rem;
+  min-height: 1.35rem;
+  padding: 0.18rem 0.48rem;
   border-radius: 999px;
   background: #f3f4f6;
   color: #7b8794;
-  font-size: 0.68rem;
-  font-weight: 500;
-  line-height: 1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.1;
   white-space: nowrap;
 }
 
@@ -632,8 +633,8 @@ const selectedItemHeaderChips = computed(() => {
   margin: 0;
   color: #6b7280;
   font-size: 0.75rem;
-  line-height: 1.4;
-  padding-left: 14px;
+  line-height: 1.5;
+  padding-left: 1rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -897,9 +898,9 @@ const selectedItemHeaderChips = computed(() => {
 
   .review-list-item {
     flex: 0 0 220px;
-    min-height: 92px;
+    min-height: 100px;
     scroll-snap-align: start;
-    margin: 4px 4px 4px 8px;
+    margin: 6px 4px 6px 8px;
   }
 
   .review-toolbar-batch {
@@ -947,7 +948,7 @@ const selectedItemHeaderChips = computed(() => {
 
   .review-list-item {
     flex-basis: 210px;
-    min-height: 86px;
+    min-height: 94px;
   }
 
   .workspace-head,
