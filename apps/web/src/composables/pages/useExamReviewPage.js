@@ -40,6 +40,7 @@ export function useExamReviewPage(props, emit) {
   const {
     actionErrorText,
     canBatchAddToWrongBook,
+    collectAddableObjectiveWrongItems,
     clearActionError,
     isBatchAddingWrongBook,
     isSavingWrongBook,
@@ -77,6 +78,9 @@ export function useExamReviewPage(props, emit) {
   const selectedItemReviewSections = computed(() => selectedItemReviewModel.value?.contentSections || [])
   const objectiveWrongBookBatchButtonLabel = computed(() => wrongBookBatchButtonLabel(reviewItems.value))
   const canAddObjectiveWrongBookBatch = computed(() => canBatchAddToWrongBook(reviewItems.value))
+  const objectiveWrongBookBatchAddableCount = computed(() => collectAddableObjectiveWrongItems(reviewItems.value).length)
+  const shouldShowBatchWrongBookAction = computed(() => objectiveWrongBookBatchAddableCount.value > 1)
+  const shouldCollapseReviewRail = computed(() => reviewItems.value.length <= 1)
   const selectedItemReviewComponent = computed(
     () => reviewComponentMap[getQuestionReviewComponent(selectedItem.value?.type)] || SubjectiveReviewPanel
   )
@@ -203,10 +207,6 @@ export function useExamReviewPage(props, emit) {
     navigateBackOrReplace(router, buildMockExamLandingLocation(contextYear.value, selectedExamCode.value))
   }
 
-  function footerBackText() {
-    return String(route.query.from || 'landing') === 'result' ? '返回考试结果' : '返回模考首页'
-  }
-
   onMounted(() => {
     ensureMarkdownRuntime()
   })
@@ -255,7 +255,6 @@ export function useExamReviewPage(props, emit) {
     canAddObjectiveWrongBookBatch,
     canRetrySelectedSubjectiveOcr,
     errorText,
-    footerBackText,
     handleBack,
     handleSelectItem,
     isAddingObjectiveWrongBookBatch: isBatchAddingWrongBook,
@@ -275,6 +274,8 @@ export function useExamReviewPage(props, emit) {
     selectedItemReviewComponentProps,
     selectedItemReviewModel,
     selectedItemTypeLabel,
+    shouldCollapseReviewRail,
+    shouldShowBatchWrongBookAction,
     summary,
     wrongBookButtonLabel
   }

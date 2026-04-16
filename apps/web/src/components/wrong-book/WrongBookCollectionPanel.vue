@@ -29,9 +29,10 @@ const props = defineProps({
 const emit = defineEmits(['change-subject', 'start-review', 'open-question', 'remove-question'])
 
 const hasQuestions = computed(() => props.questions.length > 0)
+const shouldShowCollectionAction = computed(() => props.questions.length > 1)
 const primaryActionLabel = computed(() => {
-  if (props.activeSubject === 'all') return '开始复盘'
-  return `复盘${props.activeSubjectLabel}`
+  if (props.activeSubject === 'all') return '开始复盘全部错题'
+  return `开始复盘${props.activeSubjectLabel}`
 })
 const subjectNameMap = computed(() => Object.fromEntries(props.tabs.map((subject) => [subject.key, subject.label])))
 
@@ -92,9 +93,9 @@ function knowledgeLine(question) {
           <p>{{ hasQuestions ? `${questions.length} 题待复盘` : '当前分类暂无错题' }}</p>
         </div>
         <button
+          v-if="shouldShowCollectionAction"
           type="button"
           class="wrong-book-primary-action learn-btn learn-btn-primary"
-          :disabled="!hasQuestions"
           @click="emit('start-review')"
         >
           {{ primaryActionLabel }}
@@ -109,9 +110,9 @@ function knowledgeLine(question) {
         >
           <div class="wrong-book-item-main">
             <span class="wrong-book-item-order">{{ question.year }} · 第 {{ question.id }} 题</span>
-            <button type="button" class="wrong-book-item-title" @click="emit('open-question', question)">
+            <strong class="wrong-book-item-title">
               {{ question.title }}
-            </button>
+            </strong>
             <p class="wrong-book-item-knowledge">{{ knowledgeLine(question) }}</p>
           </div>
 
@@ -331,20 +332,11 @@ function knowledgeLine(question) {
 }
 
 .wrong-book-item-title {
-  border: none;
-  background: transparent;
-  padding: 0;
   margin: 0;
   color: var(--learn-text-strong);
   font-size: 0.92rem;
   font-weight: 800;
   line-height: 1.34;
-  text-align: left;
-  cursor: pointer;
-}
-
-.wrong-book-item-title:hover {
-  color: var(--learn-primary-strong);
 }
 
 .wrong-book-item-knowledge {

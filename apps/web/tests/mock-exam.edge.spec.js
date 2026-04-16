@@ -80,17 +80,20 @@ test.describe.serial('Edge 模拟考试', () => {
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
-    await expect(page.locator('.hero-banner').getByRole('button', { name: '继续当前模考', exact: true })).toBeVisible()
+    await expect(page.locator('.hero-banner').getByRole('button', { name: '继续模考', exact: true })).toBeVisible()
 
-    await page.locator('.hero-banner').getByRole('button', { name: '继续当前模考', exact: true }).click()
+    await page.locator('.hero-banner').getByRole('button', { name: '继续模考', exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/mock-exam/session/${sessionId}\\?.*year=${year}.*$`))
     await expect(getExamChoiceOptionButton(page, question.answer)).toHaveClass(/active/)
 
     await page.getByRole('button', { name: '交卷' }).click()
-    const submitDialog = page.getByRole('dialog', { name: '确认交卷' })
+    const submitDialog = page.getByRole('dialog', { name: '确认交卷？' })
     await expect(submitDialog).toBeVisible()
     await expect(page.locator('.exam-submit-mask')).toBeVisible()
+    await expect(submitDialog).toContainText('交卷后立即评分，主观题答案保留用于复盘。')
+    await expect(submitDialog).toContainText('未作答')
+    await expect(submitDialog).toContainText('返回检查')
 
     const submitDialogStyle = await page.locator('.exam-submit-dialog').evaluate((node) => {
       const style = window.getComputedStyle(node)
@@ -104,7 +107,24 @@ test.describe.serial('Edge 模拟考试', () => {
     expect(submitDialogStyle.backgroundImage).toBe('none')
     expect(submitDialogStyle.borderRadius).toBe('12px')
 
-    await page.getByRole('button', { name: '确认交卷' }).click()
+    const primarySubmitButtonStyle = await submitDialog.getByRole('button', { name: '交卷', exact: true }).evaluate((node) => {
+      const style = window.getComputedStyle(node)
+      return {
+        cardAccent: style.getPropertyValue('--card-accent').trim(),
+        illustrationEnd: style.getPropertyValue('--card-illustration-end').trim(),
+        backgroundColor: style.backgroundColor,
+        backgroundImage: style.backgroundImage,
+        color: style.color,
+        opacity: style.opacity
+      }
+    })
+    expect(primarySubmitButtonStyle.cardAccent).toBeTruthy()
+    expect(primarySubmitButtonStyle.illustrationEnd).toBeTruthy()
+    expect(primarySubmitButtonStyle.backgroundImage).not.toBe('none')
+    expect(primarySubmitButtonStyle.color).toBe('rgb(255, 255, 255)')
+    expect(primarySubmitButtonStyle.opacity).toBe('1')
+
+    await submitDialog.getByRole('button', { name: '交卷', exact: true }).click()
 
     await expect(page.locator('.exam-result-view')).toBeVisible()
     await expect(page.getByText('模考结果')).toBeVisible()
@@ -114,7 +134,7 @@ test.describe.serial('Edge 模拟考试', () => {
     const resultPayload = await fetchAuthedJson(request, token, buildExamApiPath(`/api/v1/exams/sessions/${sessionId}/result`))
     expect(resultPayload?.session?.status).toBe('submitted')
 
-    await page.getByRole('button', { name: '返回模考首页', exact: true }).click()
+    await page.locator('.result-head .page-back-btn').click()
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
     await expectLandingFollowUpState(page, year)
     await expect(page.locator('.year-nav-item.active .year-nav-state')).toContainText(/待复盘|批改中/)
@@ -187,11 +207,11 @@ test.describe.serial('Edge 模拟考试', () => {
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: '交卷' }).click()
-      await page.getByRole('button', { name: '确认交卷' }).click()
+      await page.getByRole('dialog', { name: '确认交卷？' }).getByRole('button', { name: '交卷', exact: true }).click()
       await expect(page.locator('.exam-result-view')).toBeVisible()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/result/\\d+\\?.*year=${year}.*$`))
 
-      await page.getByRole('button', { name: '返回模考首页', exact: true }).click()
+      await page.locator('.result-head .page-back-btn').click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
       await expect(page.locator('.hero-copy h2')).toHaveText(`${year} 年真题模考`)
     } finally {
@@ -279,7 +299,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: '交卷' }).click()
-      await page.getByRole('button', { name: '确认交卷' }).click()
+      await page.getByRole('dialog', { name: '确认交卷？' }).getByRole('button', { name: '交卷', exact: true }).click()
       await expect(page.locator('.exam-result-view')).toBeVisible()
 
       await page.getByRole('button', { name: '查看全卷解析', exact: true }).click()

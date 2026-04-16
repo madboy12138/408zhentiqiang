@@ -58,6 +58,8 @@ const progressText = computed(() => {
   if (!reviewQuestions.value.length || currentIndex.value < 0) return '0 / 0'
   return `${currentIndex.value + 1} / ${reviewQuestions.value.length}`
 })
+const shouldCollapseReviewRail = computed(() => reviewQuestions.value.length <= 1)
+const shouldShowWorkflowFooter = computed(() => reviewQuestions.value.length > 1)
 const currentQuestionKey = computed(() => practiceBridge.questionKey(currentQuestion.value))
 const currentSelectedOption = computed(() => {
   if (!currentQuestion.value) return ''
@@ -271,6 +273,7 @@ async function handleRemoveCurrentQuestion() {
       list-class="wrong-book-review-list"
       workspace-class="wrong-book-review-workspace"
       empty-class="wrong-book-review-empty"
+      :show-list="!shouldCollapseReviewRail"
     >
       <template #toolbar>
         <div class="wrong-book-review-toolbar-main">
@@ -412,11 +415,12 @@ async function handleRemoveCurrentQuestion() {
         </div>
 
         <ReviewWorkspaceNavFooter
+          v-if="shouldShowWorkflowFooter"
           root-class="wrong-book-review-footer"
           prev-class="learn-btn learn-btn-secondary"
           next-class="learn-btn learn-btn-primary"
           prev-text="上一题"
-          :next-text="hasNext ? '下一题' : '返回列表'"
+          :next-text="hasNext ? '下一题' : '完成本组复盘'"
           :progress-text="progressText"
           :can-prev="hasPrev"
           @prev="handlePrev"

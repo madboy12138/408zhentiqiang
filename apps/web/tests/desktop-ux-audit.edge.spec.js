@@ -173,12 +173,14 @@ test.describe.serial('桌面端用户体验巡检', () => {
       })
 
       await page.getByRole('button', { name: '交卷', exact: true }).click()
-      await expect(page.getByRole('dialog', { name: '确认交卷' })).toBeVisible()
+      const submitDialog = page.getByRole('dialog', { name: '确认交卷？' })
+      await expect(submitDialog).toBeVisible()
+      await expect(submitDialog).toContainText('交卷后立即评分，主观题答案保留用于复盘。')
       await audit.capture(page, 'S10', '交卷确认弹窗', {
         name: 'exam-submit-confirm',
         description: '交卷前的确认提示、风险说明与主次动作。'
       })
-      await page.getByRole('button', { name: '确认交卷', exact: true }).click()
+      await page.getByRole('dialog', { name: '确认交卷？' }).getByRole('button', { name: '交卷', exact: true }).click()
 
       await expect(page.locator('.exam-result-view')).toBeVisible()
       await expect(page.getByText('主观题结果').first()).toBeVisible()
@@ -210,10 +212,9 @@ test.describe.serial('桌面端用户体验巡检', () => {
         description: '复盘页的当前题上下文、左右结构与错题本动作。'
       })
 
-      const batchWrongBookButton = page.getByRole('button', { name: /一键加入 .*客观错题/ }).first()
-      await expect(batchWrongBookButton).toBeVisible()
-      await batchWrongBookButton.click()
-      await expect(page.getByRole('button', { name: '客观错题已全部加入', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: /一键加入 .*客观错题/ })).toHaveCount(0)
+      await page.getByRole('button', { name: '加入错题本', exact: true }).click()
+      await expect(page.getByRole('button', { name: '已加入错题本', exact: true })).toBeVisible()
 
       await page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true }).click()
       await expect(page.locator('.wrong-book-page')).toBeVisible()

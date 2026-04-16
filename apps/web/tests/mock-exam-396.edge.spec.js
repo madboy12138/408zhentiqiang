@@ -137,7 +137,7 @@ test.describe.serial('Edge 396 模拟真题链路', () => {
       await expect(page.locator('.save-status')).toContainText('已自动保存')
 
       await page.getByRole('button', { name: '交卷' }).click()
-      await page.getByRole('button', { name: '确认交卷' }).click()
+      await page.getByRole('dialog', { name: '确认交卷？' }).getByRole('button', { name: '交卷', exact: true }).click()
 
       await expect(page.locator('.exam-result-view')).toBeVisible()
       await expect(page.getByText(`${TARGET_YEAR} 年真题模考`).first()).toBeVisible()
@@ -149,13 +149,10 @@ test.describe.serial('Edge 396 模拟真题链路', () => {
       completeSubjectiveGradingInBackend(sessionId)
       await waitForSubjectiveGrading(request, token, sessionId)
 
-      const finalScoreHeading = page.getByText('最终总分')
-      if (!(await finalScoreHeading.isVisible().catch(() => false))) {
-        await page.reload()
-      }
-
+      await page.reload()
+      const finalScoreHeading = page.locator('.hero-score-stack').getByText('总分', { exact: true })
       await expect(finalScoreHeading).toBeVisible()
-      await expect(page.getByText('客观题与主观题成绩都已汇总完成，你可以继续查看各题表现与复盘内容。')).toBeVisible()
+      await expect(page.getByText('查看各题结果与复盘。')).toBeVisible()
       await expect(
         page.locator('.subjective-archive-card', { hasText: `第 ${essayQuestion.questionId} 题` }).first()
       ).not.toContainText(/等待批改|批改中|结果暂未生成/)
@@ -176,10 +173,10 @@ test.describe.serial('Edge 396 模拟真题链路', () => {
       await expect(page.locator('.workspace-meta')).toContainText('主观题')
       await expect(page.locator('.subjective-answer-block')).toContainText(ESSAY_TITLE)
 
-      const batchWrongBookButton = page.getByRole('button', { name: '一键加入 1 道客观错题', exact: true })
-      await expect(batchWrongBookButton).toBeVisible()
-      await batchWrongBookButton.click()
-      await expect(page.getByRole('button', { name: '客观错题已全部加入', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: /一键加入 .*客观错题/ })).toHaveCount(0)
+      await choiceReviewItem.click()
+      await page.getByRole('button', { name: '加入错题本', exact: true }).click()
+      await expect(page.getByRole('button', { name: '已加入错题本', exact: true })).toBeVisible()
 
       const wrongBookPayload = await fetchAuthedJson(request, token, buildExamApiPath('/api/v1/wrong-book', {}, EXAM_CODE))
       expect(Array.isArray(wrongBookPayload?.items)).toBeTruthy()

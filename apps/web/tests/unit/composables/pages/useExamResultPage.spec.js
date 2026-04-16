@@ -158,4 +158,23 @@ describe('useExamResultPage', () => {
 
     mounted.unmount()
   })
+
+  it('hides the wrong-only review entry when no objective wrong items remain', async () => {
+    resultStoreState.current.result.value.objectiveItems = [
+      {
+        questionUid: 'q-correct',
+        questionId: 1,
+        type: 'choice',
+        selectedOption: 'A',
+        correctAnswer: 'A'
+      }
+    ]
+
+    const { useExamResultPage } = await import('../../../../src/composables/pages/useExamResultPage.js')
+    const mounted = await mountComposable(() => useExamResultPage(ref(12)))
+
+    expect(mounted.exposed.shouldShowSecondaryReviewEntry.value).toBe(false)
+
+    mounted.unmount()
+  })
 })

@@ -67,6 +67,10 @@ defineProps({
   footerClass: {
     type: [String, Array, Object],
     default: ''
+  },
+  showList: {
+    type: Boolean,
+    default: true
   }
 })
 
@@ -111,8 +115,16 @@ defineEmits(['retry'])
         {{ actionErrorText }}
       </div>
 
-      <div v-if="hasItems" class="review-workspace-shell-layout" :class="layoutClass">
-        <aside class="review-workspace-shell-list review-workspace-shell-surface" :class="listClass">
+      <div
+        v-if="hasItems"
+        class="review-workspace-shell-layout"
+        :class="[layoutClass, { 'review-workspace-shell-layout-single': !showList }]"
+      >
+        <aside
+          v-if="showList"
+          class="review-workspace-shell-list review-workspace-shell-surface"
+          :class="listClass"
+        >
           <slot name="list" />
         </aside>
 
@@ -226,6 +238,10 @@ defineEmits(['retry'])
   flex: 1 1 0;
   align-items: stretch;
   overflow: hidden;
+}
+
+.review-workspace-shell-layout.review-workspace-shell-layout-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .review-workspace-shell-list {

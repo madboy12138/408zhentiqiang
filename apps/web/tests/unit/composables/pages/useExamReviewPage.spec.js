@@ -10,6 +10,11 @@ const routerBackMock = vi.hoisted(() => vi.fn())
 const reviewStoreState = vi.hoisted(() => ({
   current: null
 }))
+const wrongBookState = vi.hoisted(() => ({
+  canBatchAddToWrongBook: vi.fn(() => false),
+  collectAddableObjectiveWrongItems: vi.fn(() => []),
+  wrongBookBatchButtonLabel: vi.fn(() => '暂无客观错题可加入')
+}))
 
 vi.mock('vue-router', () => ({
   useRoute: () => routeState.current,
@@ -23,12 +28,13 @@ vi.mock('vue-router', () => ({
 vi.mock('../../../../src/composables/useExamReviewWrongBook.js', () => ({
   useExamReviewWrongBook: () => ({
     actionErrorText: ref(''),
-    canBatchAddToWrongBook: vi.fn(() => false),
+    canBatchAddToWrongBook: wrongBookState.canBatchAddToWrongBook,
+    collectAddableObjectiveWrongItems: wrongBookState.collectAddableObjectiveWrongItems,
     clearActionError: vi.fn(),
     isBatchAddingWrongBook: ref(false),
     isSavingWrongBook: vi.fn(() => false),
     isInWrongBook: vi.fn(() => false),
-    wrongBookBatchButtonLabel: vi.fn(() => '暂无客观错题可加入'),
+    wrongBookBatchButtonLabel: wrongBookState.wrongBookBatchButtonLabel,
     wrongBookButtonLabel: vi.fn(() => '加入错题本'),
     syncWrongBookState: vi.fn(),
     addSingleToWrongBook: vi.fn(),
@@ -90,6 +96,12 @@ describe('useExamReviewPage', () => {
     routerPushMock.mockReset()
     routerReplaceMock.mockReset()
     routerBackMock.mockReset()
+    wrongBookState.canBatchAddToWrongBook.mockReset()
+    wrongBookState.canBatchAddToWrongBook.mockReturnValue(false)
+    wrongBookState.collectAddableObjectiveWrongItems.mockReset()
+    wrongBookState.collectAddableObjectiveWrongItems.mockReturnValue([])
+    wrongBookState.wrongBookBatchButtonLabel.mockReset()
+    wrongBookState.wrongBookBatchButtonLabel.mockReturnValue('暂无客观错题可加入')
     window.history.replaceState(null, '', '/')
     reviewStoreState.current = {
       loading: ref(false),
@@ -240,6 +252,43 @@ describe('useExamReviewPage', () => {
     reviewStoreState.current.selectItem.mockClear()
     await mounted.exposed.loadReviewWorkspace()
     expect(reviewStoreState.current.selectItem).not.toHaveBeenCalled()
+
+    mounted.unmount()
+  })
+
+  it('collapses the review rail when only one review item remains', async () => {
+    routeState.current = reactive({
+      query: { from: 'result', year: '2024' }
+    })
+    reviewStoreState.current.reviewItems = ref([{ questionUid: 'only-question' }])
+
+    const { useExamReviewPage } = await import('../../../../src/composables/pages/useExamReviewPage.js')
+    const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
+
+    expect(mounted.exposed.shouldCollapseReviewRail.value).toBe(true)
+    expect(mounted.exposed.shouldShowBatchWrongBookAction.value).toBe(false)
+
+    mounted.unmount()
+  })
+
+  it('keeps collection actions visible when multiple objective wrong items can be batch-added', async () => {
+    routeState.current = reactive({
+      query: { from: 'result', year: '2024' }
+    })
+    reviewStoreState.current.reviewItems = ref([
+      { questionUid: 'question-1', type: 'choice' },
+      { questionUid: 'question-2', type: 'choice' }
+    ])
+    wrongBookState.collectAddableObjectiveWrongItems.mockReturnValue([
+      { questionUid: 'question-1' },
+      { questionUid: 'question-2' }
+    ])
+
+    const { useExamReviewPage } = await import('../../../../src/composables/pages/useExamReviewPage.js')
+    const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
+
+    expect(mounted.exposed.shouldCollapseReviewRail.value).toBe(false)
+    expect(mounted.exposed.shouldShowBatchWrongBookAction.value).toBe(true)
 
     mounted.unmount()
   })

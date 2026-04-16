@@ -207,6 +207,7 @@ export function useExamResultPage(sessionIdRef) {
   const wrongObjectiveCount = computed(() =>
     objectiveResultCells.value.filter((item) => item.section === 'objective' && item.tone !== 'correct').length
   )
+  const shouldShowSecondaryReviewEntry = computed(() => wrongObjectiveCount.value > 0)
 
   const objectiveLegendItems = [
     { tone: 'correct', label: '正确' },
@@ -416,6 +417,7 @@ export function useExamResultPage(sessionIdRef) {
     durationSummaryText,
     startReview,
     goBackToMockExam,
+    shouldShowSecondaryReviewEntry,
     wrongObjectiveCount,
     loadResult
   }

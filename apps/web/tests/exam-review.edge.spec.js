@@ -89,7 +89,7 @@ async function openExamReview(page, request, options = {}) {
   await expect(page.locator('.save-status')).toContainText('已自动保存')
 
   await page.getByRole('button', { name: '交卷' }).click()
-  await page.getByRole('button', { name: '确认交卷' }).click()
+  await page.getByRole('dialog', { name: '确认交卷？' }).getByRole('button', { name: '交卷', exact: true }).click()
   await expect(page.locator('.exam-result-view')).toBeVisible()
   if (options.clickReviewEntry !== false) {
     await page.getByRole('button', { name: options.reviewEntryButtonName || '仅查看错题解析' }).click()
@@ -115,14 +115,14 @@ test.describe.serial('Edge 考后复盘', () => {
     expect(Array.isArray(wrongBookBefore?.items)).toBeTruthy()
     expect(wrongBookBefore.items.some((item) => item.questionUid === question.questionUid)).toBeFalsy()
 
-    await expect(page.getByRole('button', { name: '返回考试结果' })).toBeVisible()
-    await expect(page.locator('.review-list-item').first()).toContainText(`第 ${question.questionId} 题`)
-    await expect(page.locator('.review-list-item.active .review-item-status')).toContainText('错误')
-    await expect(page.locator('.review-list-item.active .result-dot.wrong')).toBeVisible()
+    await expect(page.locator('.page-back-btn')).toBeVisible()
+    await expect(page.locator('.review-workspace-shell-list')).toBeVisible()
+    expect(await page.locator('.review-list-item').count()).toBeGreaterThan(1)
     await expect(page.locator('.analysis-block')).toBeVisible()
     await expect(page.locator('.workspace-actions')).toBeVisible()
-    await page.getByRole('button', { name: '一键加入 1 道客观错题', exact: true }).click()
-    await expect(page.getByRole('button', { name: '客观错题已全部加入', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /一键加入 .*客观错题/ })).toHaveCount(0)
+    await page.getByRole('button', { name: '加入错题本', exact: true }).click()
+    await expect(page.getByRole('button', { name: '已加入错题本', exact: true })).toBeVisible()
 
     const wrongBookPayload = await fetchAuthedJson(request, token, buildExamApiPath('/api/v1/wrong-book'))
     expect(Array.isArray(wrongBookPayload?.items)).toBeTruthy()
@@ -171,7 +171,7 @@ test.describe.serial('Edge 考后复盘', () => {
     await expect(page.locator('.save-status')).toContainText('已自动保存')
 
     await page.getByRole('button', { name: '交卷' }).click()
-    await page.getByRole('button', { name: '确认交卷' }).click()
+    await page.getByRole('dialog', { name: '确认交卷？' }).getByRole('button', { name: '交卷', exact: true }).click()
     await expect(page.locator('.exam-result-view')).toBeVisible()
 
     const token = await getAccessToken(page)

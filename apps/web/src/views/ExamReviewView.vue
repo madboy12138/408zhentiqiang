@@ -60,7 +60,8 @@ const {
   loadReviewWorkspace,
   handleSelectItem,
   handleBack,
-  footerBackText
+  shouldCollapseReviewRail,
+  shouldShowBatchWrongBookAction
 } = useExamReviewPage(props, emit)
 
 const selectedItemHeaderChips = computed(() => {
@@ -108,7 +109,7 @@ const selectedItemHeaderChips = computed(() => {
       list-class="review-list"
       workspace-class="review-workspace"
       empty-class="review-empty"
-      footer-class="review-exit-actions"
+      :show-list="!shouldCollapseReviewRail"
       @retry="loadReviewWorkspace"
     >
       <template #toolbar>
@@ -132,7 +133,7 @@ const selectedItemHeaderChips = computed(() => {
               class="review-toolbar-illustration"
             />
           </div>
-          <div v-if="reviewItems.length" class="review-toolbar-batch">
+          <div v-if="reviewItems.length && shouldShowBatchWrongBookAction" class="review-toolbar-batch">
             <button
               type="button"
               class="batch-wrong-book-btn"
@@ -222,10 +223,6 @@ const selectedItemHeaderChips = computed(() => {
       <template #empty>
         <strong>暂无可复盘题目</strong>
         <p>返回结果页，或继续下一场模考。</p>
-      </template>
-
-      <template #footer>
-        <button type="button" class="review-exit-btn" @click="handleBack">{{ footerBackText() }}</button>
       </template>
     </ReviewWorkspaceShell>
   </section>
@@ -406,8 +403,7 @@ const selectedItemHeaderChips = computed(() => {
   line-height: 1.45;
 }
 
-.primary-btn,
-.review-exit-btn {
+.primary-btn {
   border-radius: 6px;
   font-size: 0.82rem;
   font-weight: 700;
@@ -419,8 +415,7 @@ const selectedItemHeaderChips = computed(() => {
   transition: background-color 0.18s ease;
 }
 
-.primary-btn:hover,
-.review-exit-btn:hover {
+.primary-btn:hover {
   background: var(--brand-blue-hover);
 }
 
@@ -965,8 +960,7 @@ const selectedItemHeaderChips = computed(() => {
   }
 
   .primary-btn,
-  .secondary-btn,
-  .review-exit-btn {
+  .secondary-btn {
     width: 100%;
     justify-content: center;
   }

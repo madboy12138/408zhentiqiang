@@ -28,7 +28,7 @@ const {
   durationSummaryText,
   subjectCards,
   objectiveResultCells,
-  wrongObjectiveCount,
+  shouldShowSecondaryReviewEntry,
   objectiveLegendItems,
   subjectiveHeatmapCards,
   retryOcrErrorText,
@@ -92,9 +92,9 @@ const subjectGridColumnCount = computed(() => {
                 查看全卷解析
               </button>
               <button
+                v-if="shouldShowSecondaryReviewEntry"
                 type="button"
                 class="hero-action-btn hero-action-btn-secondary"
-                :disabled="wrongObjectiveCount === 0"
                 @click="startReview('wrong_only')"
               >
                 仅查看错题解析
@@ -154,9 +154,9 @@ const subjectGridColumnCount = computed(() => {
                 查看全卷解析
               </button>
               <button
+                v-if="shouldShowSecondaryReviewEntry"
                 type="button"
                 class="hero-action-btn hero-action-btn-secondary"
-                :disabled="wrongObjectiveCount === 0"
                 @click="startReview('wrong_only')"
               >
                 仅查看错题解析
@@ -323,9 +323,6 @@ const subjectGridColumnCount = computed(() => {
         </div>
       </section>
 
-      <div class="result-exit-actions">
-        <button type="button" class="result-exit-btn" @click="goBackToMockExam">返回模考首页</button>
-      </div>
     </template>
   </section>
 </template>
@@ -1043,8 +1040,7 @@ const subjectGridColumnCount = computed(() => {
 
 .secondary-btn,
 .ghost-action-btn,
-.retry-ocr-btn,
-.result-exit-btn {
+.retry-ocr-btn {
   min-height: 2.65rem;
   padding: 0.72rem 1.12rem;
   border-radius: 8px;
@@ -1059,8 +1055,7 @@ const subjectGridColumnCount = computed(() => {
 
 .secondary-btn:hover,
 .ghost-action-btn:hover,
-.retry-ocr-btn:hover,
-.result-exit-btn:hover {
+.retry-ocr-btn:hover {
   transform: translateY(-1px);
   box-shadow: var(--result-shadow-soft);
 }
@@ -1068,7 +1063,6 @@ const subjectGridColumnCount = computed(() => {
 .secondary-btn:focus-visible,
 .ghost-action-btn:focus-visible,
 .retry-ocr-btn:focus-visible,
-.result-exit-btn:focus-visible,
 .heatmap-cell:focus-visible,
 .subjective-archive-card:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--card-accent) 58%, white);
@@ -1314,25 +1308,6 @@ const subjectGridColumnCount = computed(() => {
   padding: 1rem 0;
 }
 
-.result-exit-actions {
-  margin-top: 0.25rem;
-  display: flex;
-  justify-content: center;
-}
-
-.result-exit-btn {
-  border: 0;
-  background: var(--card-accent);
-  color: #ffffff;
-  box-shadow: 0 12px 26px color-mix(in srgb, var(--card-accent) 24%, transparent);
-  padding: 0.85rem 2rem;
-  font-size: 0.98rem;
-}
-
-.result-exit-btn:hover {
-  background: color-mix(in srgb, var(--card-accent) 92%, #ffffff);
-}
-
 @keyframes processingStatusPulse {
   0%,
   100% {
@@ -1396,7 +1371,6 @@ const subjectGridColumnCount = computed(() => {
   .secondary-btn,
   .ghost-action-btn,
   .retry-ocr-btn,
-  .result-exit-btn,
   .heatmap-cell {
     transition: none;
   }

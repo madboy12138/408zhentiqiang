@@ -88,6 +88,7 @@ describe('route page smoke', () => {
           subjectCards: ref([]),
           objectiveResultCells: ref([]),
           wrongObjectiveCount: ref(0),
+          shouldShowSecondaryReviewEntry: ref(false),
           objectiveLegendItems: [],
           subjectiveHeatmapCards: ref([]),
           retryOcrErrorText: ref(''),
@@ -111,7 +112,7 @@ describe('route page smoke', () => {
     expect(container.querySelector('.subject-grid')).not.toBeNull()
     expect(container.querySelector('.heatmap-shell')).not.toBeNull()
     expect(container.querySelector('.subjective-band')).not.toBeNull()
-    expect(container.querySelector('.result-exit-btn')).not.toBeNull()
+    expect(container.querySelector('.result-exit-btn')).toBeNull()
     expect(container.querySelector('.result-head')).not.toBeNull()
     expect(container.querySelector('.result-top-stage')?.contains(container.querySelector('.result-head'))).toBe(false)
     app.unmount()
@@ -176,7 +177,8 @@ describe('route page smoke', () => {
           loadReviewWorkspace() {},
           handleSelectItem() {},
           handleBack() {},
-          footerBackText: () => '返回考试结果'
+          shouldCollapseReviewRail: ref(true),
+          shouldShowBatchWrongBookAction: ref(false)
         }
       }
     }))

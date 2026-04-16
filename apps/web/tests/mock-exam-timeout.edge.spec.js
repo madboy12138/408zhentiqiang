@@ -74,7 +74,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       )
       expect(currentSessionPayload?.session).toBeFalsy()
 
-      await page.getByRole('button', { name: '返回模考首页', exact: true }).click()
+      await page.locator('.result-head .page-back-btn').click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
       await expectLandingFollowUpState(page, year)
     } finally {
