@@ -134,9 +134,11 @@ function knowledgeLine(question) {
               type="button"
               class="wrong-book-remove-btn"
               title="移出错题本"
+              aria-label="移出错题本"
               @click="emit('remove-question', question)"
             >
-              ★
+              <span class="wrong-book-remove-btn-icon" aria-hidden="true">×</span>
+              <span class="wrong-book-remove-btn-text">移出错题本</span>
             </button>
           </div>
         </article>
@@ -415,12 +417,17 @@ function knowledgeLine(question) {
 }
 
 .wrong-book-remove-btn {
-  width: 2rem;
-  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  min-height: 2rem;
+  padding: 0.34rem 0.68rem;
   border: 1px solid var(--learn-line-soft);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
   color: var(--learn-text-soft);
+  font-size: 0.8rem;
+  font-weight: 800;
   cursor: pointer;
   transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
 }
@@ -429,6 +436,24 @@ function knowledgeLine(question) {
   transform: scale(1.06);
   background: #fee2e2;
   color: #ef4444;
+}
+
+.wrong-book-remove-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: currentColor;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.75rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.wrong-book-remove-btn-text {
+  white-space: nowrap;
 }
 
 .wrong-book-empty {

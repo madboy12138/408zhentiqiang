@@ -89,6 +89,19 @@ const subjectGridColumnCount = computed(() => {
                 <strong>{{ `${Number(result.session.usedMinutes || 0)} 分钟` }}</strong>
               </span>
             </div>
+            <div class="hero-action-row heatmap-actions">
+              <button type="button" class="hero-action-btn hero-action-btn-primary" @click="startReview('all')">
+                查看全卷解析
+              </button>
+              <button
+                type="button"
+                class="hero-action-btn hero-action-btn-secondary"
+                :disabled="wrongObjectiveCount === 0"
+                @click="startReview('wrong_only')"
+              >
+                仅查看错题解析
+              </button>
+            </div>
           </div>
           <div class="processing-hero-visual" aria-hidden="true">
             <div class="processing-visual-wrap">
@@ -137,6 +150,19 @@ const subjectGridColumnCount = computed(() => {
                 <small>{{ item.label }}</small>
                 <strong>{{ item.value }}</strong>
               </span>
+            </div>
+            <div class="hero-action-row heatmap-actions">
+              <button type="button" class="hero-action-btn hero-action-btn-primary" @click="startReview('all')">
+                查看全卷解析
+              </button>
+              <button
+                type="button"
+                class="hero-action-btn hero-action-btn-secondary"
+                :disabled="wrongObjectiveCount === 0"
+                @click="startReview('wrong_only')"
+              >
+                仅查看错题解析
+              </button>
             </div>
           </div>
 
@@ -220,17 +246,6 @@ const subjectGridColumnCount = computed(() => {
           <div>
             <h3>客观题答题明细（1-40）</h3>
             <span>保留整卷客观题作答情况，便于快速查看解析。</span>
-          </div>
-          <div class="heatmap-actions">
-            <button type="button" class="secondary-btn" @click="startReview('all')">查看全卷解析</button>
-            <button
-              type="button"
-              class="ghost-action-btn"
-              :disabled="wrongObjectiveCount === 0"
-              @click="startReview('wrong_only')"
-            >
-              仅查看错题解析
-            </button>
           </div>
         </div>
         <div class="heatmap-shell objective-shell">
@@ -543,12 +558,58 @@ const subjectGridColumnCount = computed(() => {
 
 .processing-chip-row,
 .hero-meta-row,
+.hero-action-row,
 .archive-meta-row,
 .heatmap-legend,
 .heatmap-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.hero-action-row {
+  align-items: center;
+  margin-top: 0.3rem;
+}
+
+.hero-action-btn {
+  min-height: 2.75rem;
+  padding: 0.7rem 1.15rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.hero-action-btn-primary {
+  border-color: color-mix(in srgb, var(--card-accent) 30%, #ffffff 70%);
+  background: var(--card-accent);
+  color: #ffffff;
+  box-shadow: 0 12px 26px color-mix(in srgb, var(--card-accent) 24%, transparent);
+}
+
+.hero-action-btn-secondary {
+  background: #f8fafc;
+}
+
+.hero-action-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--result-shadow-soft);
+}
+
+.hero-action-btn-primary:hover {
+  background: color-mix(in srgb, var(--card-accent) 92%, #ffffff);
+}
+
+.hero-action-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+  box-shadow: none;
 }
 
 .processing-chip {

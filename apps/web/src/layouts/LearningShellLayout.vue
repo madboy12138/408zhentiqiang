@@ -1,7 +1,8 @@
 <script setup>
-import { RouterView } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppTopBar from '../components/AppTopBar.vue'
 import { useAppChromeState } from '../stores/useAppChromeState'
+import { buildExamSelectionLocation } from '../router/examRouteContext'
 
 const {
   isLoggedIn,
@@ -18,11 +19,17 @@ const {
   requiresLoginGate,
   handleWorkspaceModeChange
 } = useAppChromeState()
+const route = useRoute()
+const router = useRouter()
 
 function resolveShellRouteKey(route) {
   const routeName = String(route?.name || 'shell-page')
   const params = JSON.stringify(route?.params || {})
   return `${routeName}:${params}`
+}
+
+async function handleChangeSubjectClick() {
+  await router.push(buildExamSelectionLocation(route))
 }
 </script>
 
@@ -38,6 +45,7 @@ function resolveShellRouteKey(route) {
           :exam-title="currentExamTitle"
           @update:workspace-mode="handleWorkspaceModeChange"
           @login-click="openLoginDialog"
+          @change-subject-click="handleChangeSubjectClick"
           @change-avatar-click="openAvatarDialog"
           @logout-click="logout"
         />

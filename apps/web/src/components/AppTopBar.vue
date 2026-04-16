@@ -26,7 +26,13 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['update:workspaceMode', 'login-click', 'logout-click', 'change-avatar-click'])
+const emit = defineEmits([
+  'update:workspaceMode',
+  'login-click',
+  'logout-click',
+  'change-avatar-click',
+  'change-subject-click'
+])
 
 function switchMode(mode) {
   emit('update:workspaceMode', mode)
@@ -69,6 +75,7 @@ function switchMode(mode) {
     <div class="top-actions">
       <button v-if="!isLoggedIn" type="button" class="login-link" @click="emit('login-click')">登录</button>
       <div v-else class="user-actions">
+        <button type="button" class="subject-link" @click="emit('change-subject-click')">切换科目</button>
         <button type="button" class="user-pill" :title="userName" @click="emit('change-avatar-click')">
           <img :src="userAvatar" :alt="`${userName || '用户'}头像`" class="user-avatar" />
           <span class="user-name">{{ userName }}</span>
@@ -253,6 +260,28 @@ function switchMode(mode) {
   gap: 0.32rem;
 }
 
+.subject-link {
+  min-height: 1.9rem;
+  padding: 0.22rem 0.7rem;
+  border: 1px solid var(--learn-line-soft);
+  border-radius: 8px;
+  background: var(--learn-panel-bg-solid);
+  color: var(--learn-text-body);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: var(--learn-panel-shadow-soft);
+  backdrop-filter: blur(18px);
+  white-space: nowrap;
+}
+
+.subject-link:hover {
+  border-color: rgba(191, 219, 254, 0.88);
+  color: var(--learn-primary-strong);
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.84) 0%, rgba(224, 231, 255, 0.74) 100%);
+}
+
 .user-pill {
   display: inline-flex;
   align-items: center;
@@ -379,6 +408,12 @@ function switchMode(mode) {
     font-size: 1.12rem;
   }
 
+  .subject-link {
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+    font-size: 0.76rem;
+  }
+
   .segmented-nav {
     gap: 0.25rem;
   }
@@ -391,6 +426,10 @@ function switchMode(mode) {
 
   .nav-tab.active {
     font-size: 0.98rem;
+  }
+
+  .user-name {
+    max-width: 5.6rem;
   }
 }
 </style>

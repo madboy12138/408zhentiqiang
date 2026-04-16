@@ -232,6 +232,7 @@ onBeforeUnmount(() => {
               <span class="exam-category-label">{{ exam.categoryLabel }}</span>
               <h2>{{ exam.cardTitle }}</h2>
               <p class="exam-card-subtitle">{{ exam.cardSubtitle }}</p>
+              <span class="exam-card-cta">进入 {{ exam.cardTitle }} 工作区</span>
 
               <div class="exam-section-pills">
                 <span v-for="section in exam.visibleSections" :key="section.code" class="section-pill">
@@ -735,6 +736,21 @@ onBeforeUnmount(() => {
   color: #526277;
   font-size: 0.94rem;
   line-height: 1.6;
+}
+
+.exam-card-cta {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  margin-top: 0.72rem;
+  padding: 0.42rem 0.72rem;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 18%, #dbe3ef 82%);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--card-accent-strong);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .exam-section-pills {
