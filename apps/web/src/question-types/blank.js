@@ -144,14 +144,6 @@ export const blankQuestionType = {
               kind: 'markdown',
               value: acceptedAnswers.slice(1).map((answer) => wrapFormulaMarkdown(answer)).join('\n\n')
             }]
-          : []),
-        ...(normalizeToken(item?.gradingRubric?.extension?.gradingNotes)
-          ? [{
-              key: 'blank-grading-notes',
-              title: '判分说明',
-              kind: 'text',
-              value: normalizeToken(item?.gradingRubric?.extension?.gradingNotes)
-            }]
           : [])
       ]
     }

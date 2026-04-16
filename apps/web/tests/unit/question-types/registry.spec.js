@@ -221,8 +221,7 @@ describe('question type registry', () => {
     expect(reviewModel.contentSections.map((section) => section.key)).toEqual([
       'blank-submitted-answer',
       'blank-correct-answer',
-      'blank-accepted-aliases',
-      'blank-grading-notes'
+      'blank-accepted-aliases'
     ])
   })
 })
