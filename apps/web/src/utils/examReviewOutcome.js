@@ -34,6 +34,61 @@ function resolveChoiceOutcome(item = {}) {
   }
 }
 
+function resolveBlankOutcome(item = {}) {
+  const subjectiveAnswer = String(item?.subjectiveAnswer || '').trim()
+  const matchStatus = String(item?.gradingResult?.extension?.matchStatus || '').trim()
+  const matchedAnswer = String(item?.gradingResult?.extension?.matchedAnswer || '').trim()
+  const scoreAwarded = normalizeScore(item?.scoreAwarded)
+  const totalScore = normalizeScore(item?.score)
+  const scoreText = totalScore > 0 ? `${scoreAwarded}/${totalScore}` : ''
+
+  if (!subjectiveAnswer) {
+    return {
+      type: 'blank',
+      key: 'blank-unanswered',
+      label: '未作答',
+      tone: 'unanswered',
+      chipTone: 'unanswered',
+      scoreText,
+      summary: '填空题未作答',
+      matchedAnswer: '',
+      isAnswered: false,
+      isFinal: true,
+      isGraded: true
+    }
+  }
+
+  if (matchStatus === 'matched' || (totalScore > 0 && scoreAwarded >= totalScore)) {
+    return {
+      type: 'blank',
+      key: 'blank-correct',
+      label: '正确',
+      tone: 'correct',
+      chipTone: 'correct',
+      scoreText,
+      summary: '填空题答对',
+      matchedAnswer,
+      isAnswered: true,
+      isFinal: true,
+      isGraded: true
+    }
+  }
+
+  return {
+    type: 'blank',
+    key: 'blank-wrong',
+    label: '错误',
+    tone: 'wrong',
+    chipTone: 'wrong',
+    scoreText,
+    summary: '填空题答错',
+    matchedAnswer: '',
+    isAnswered: true,
+    isFinal: true,
+    isGraded: true
+  }
+}
+
 function resolveSubjectiveGradedOutcome(item = {}) {
   const scoreAwarded = normalizeScore(item?.scoreAwarded)
   const totalScore = normalizeScore(item?.score)
@@ -128,6 +183,9 @@ function resolveSubjectiveOutcome(item = {}) {
 
 export function resolveExamReviewOutcome(item = {}) {
   const questionType = normalizeQuestionType(item)
+  if (questionType === 'blank') {
+    return resolveBlankOutcome(item)
+  }
   if (questionType === 'subjective') {
     return resolveSubjectiveOutcome(item)
   }

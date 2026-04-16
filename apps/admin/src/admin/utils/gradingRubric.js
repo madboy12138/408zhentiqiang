@@ -1,4 +1,6 @@
 import {
+  BLANK_RUBRIC_TEMPLATE_KEY,
+  BLANK_RUBRIC_TEMPLATE_VERSION,
   ESSAY_DIMENSIONS,
   ESSAY_RUBRIC_TEMPLATE_KEY,
   ESSAY_RUBRIC_TEMPLATE_VERSION,
@@ -8,6 +10,8 @@ import {
 } from '@408zhentiqiang/frontend-shared/domain/rubric'
 
 export {
+  BLANK_RUBRIC_TEMPLATE_KEY,
+  BLANK_RUBRIC_TEMPLATE_VERSION,
   ESSAY_DIMENSIONS,
   ESSAY_RUBRIC_TEMPLATE_KEY,
   ESSAY_RUBRIC_TEMPLATE_VERSION,
@@ -15,6 +19,9 @@ export {
   RUBRIC_STATUS,
   RUBRIC_STRICTNESS
 }
+
+export const BLANK_FORMULA_INPUT_MODE = 'formula_editor'
+export const BLANK_FORMULA_NORMALIZATION_PROFILE = 'formula_latex_v1'
 
 function normalizeScore(rawValue, fallback = 0) {
   const value = Number(rawValue)
@@ -69,6 +76,16 @@ function createEmptyEssayExtension() {
     outline: {
       expectedSections: []
     }
+  }
+}
+
+function createEmptyBlankExtension() {
+  return {
+    inputMode: BLANK_FORMULA_INPUT_MODE,
+    normalizationProfile: BLANK_FORMULA_NORMALIZATION_PROFILE,
+    correctAnswer: '',
+    acceptedAliases: [],
+    gradingNotes: ''
   }
 }
 
@@ -136,12 +153,49 @@ function isEssayQuestionType(questionType) {
   return String(questionType || '').trim() === 'essay'
 }
 
+export function isBlankQuestionType(questionType) {
+  return String(questionType || '').trim() === 'blank'
+}
+
 function isEssayRubric(rawValue, questionType = '') {
   if (isEssayQuestionType(questionType)) return true
   return String(rawValue?.templateKey || '').trim() === ESSAY_RUBRIC_TEMPLATE_KEY
 }
 
+export function isBlankRubric(rawValue, questionType = '') {
+  if (isBlankQuestionType(questionType)) return true
+  return String(rawValue?.templateKey || '').trim() === BLANK_RUBRIC_TEMPLATE_KEY
+}
+
+function normalizeBlankExtension(rawValue) {
+  const extension = rawValue?.extension && typeof rawValue.extension === 'object' ? rawValue.extension : {}
+  const correctAnswer = String(extension.correctAnswer || '').trim()
+  const acceptedAliases = normalizeTextList(extension.acceptedAliases)
+    .filter((item) => item !== correctAnswer)
+    .filter((item, index, list) => item && list.indexOf(item) === index)
+  return {
+    inputMode: BLANK_FORMULA_INPUT_MODE,
+    normalizationProfile: BLANK_FORMULA_NORMALIZATION_PROFILE,
+    correctAnswer,
+    acceptedAliases,
+    gradingNotes: String(extension.gradingNotes || '').trim()
+  }
+}
+
 export function createEmptyGradingRubric(status = 'published', options = {}) {
+  if (isBlankQuestionType(options?.questionType) || String(options?.templateKey || '').trim() === BLANK_RUBRIC_TEMPLATE_KEY) {
+    return {
+      templateKey: BLANK_RUBRIC_TEMPLATE_KEY,
+      templateVersion: BLANK_RUBRIC_TEMPLATE_VERSION,
+      version: BLANK_RUBRIC_TEMPLATE_VERSION || 'v1',
+      status: normalizeStatus(status, 'published'),
+      updatedBy: '',
+      updatedAt: '',
+      totalScore: 0,
+      subQuestions: [],
+      extension: createEmptyBlankExtension()
+    }
+  }
   if (isEssayQuestionType(options?.questionType) || String(options?.templateKey || '').trim() === ESSAY_RUBRIC_TEMPLATE_KEY) {
     const extension = createEmptyEssayExtension()
     const subQuestions = extension.dimensions.map((item) => createEssayRubricSubQuestion(item))
@@ -269,6 +323,9 @@ function normalizeEssaySubQuestions(sourceSubQuestions) {
 }
 
 function hasMeaningfulRubricContent(rubric) {
+  if (isBlankRubric(rubric)) {
+    return Boolean(String(rubric?.extension?.correctAnswer || '').trim())
+  }
   const items = Array.isArray(rubric?.subQuestions) ? rubric.subQuestions : []
   return items.some((item) => {
     if (String(item?.prompt || '').trim()) return true
@@ -283,6 +340,21 @@ function hasMeaningfulRubricContent(rubric) {
 export function normalizeGradingRubric(rawValue, fallbackStatus = 'published', options = {}) {
   if (!rawValue || typeof rawValue !== 'object') {
     return createEmptyGradingRubric(fallbackStatus, options)
+  }
+
+  const blankMode = isBlankRubric(rawValue, options?.questionType)
+  if (blankMode) {
+    return {
+      templateKey: BLANK_RUBRIC_TEMPLATE_KEY,
+      templateVersion: BLANK_RUBRIC_TEMPLATE_VERSION,
+      version: String(rawValue.version || BLANK_RUBRIC_TEMPLATE_VERSION || 'v1'),
+      status: normalizeStatus(rawValue.status, fallbackStatus),
+      updatedBy: String(rawValue.updatedBy || ''),
+      updatedAt: String(rawValue.updatedAt || ''),
+      totalScore: 0,
+      subQuestions: [],
+      extension: normalizeBlankExtension(rawValue)
+    }
   }
 
   const sourceSubQuestions = Array.isArray(rawValue.subQuestions) ? rawValue.subQuestions : []
@@ -331,6 +403,22 @@ export function collectGradingRubricWarnings(rawValue, options = {}) {
   if (!hasMeaningfulRubricContent(rubric)) {
     warnings.push(rubric.status === 'draft' ? '当前还没有评分依据草稿。' : '当前还没有正式评分依据。')
     return warnings
+  }
+
+  if (isBlankRubric(rubric, options?.questionType)) {
+    if (!String(rubric?.extension?.correctAnswer || '').trim()) {
+      warnings.push('请填写标准答案。')
+    }
+    if (String(rubric?.extension?.inputMode || '').trim() !== BLANK_FORMULA_INPUT_MODE) {
+      warnings.push(`inputMode 必须为 ${BLANK_FORMULA_INPUT_MODE}。`)
+    }
+    if (String(rubric?.extension?.normalizationProfile || '').trim() !== BLANK_FORMULA_NORMALIZATION_PROFILE) {
+      warnings.push(`normalizationProfile 必须为 ${BLANK_FORMULA_NORMALIZATION_PROFILE}。`)
+    }
+    if (!Array.isArray(rubric?.extension?.acceptedAliases)) {
+      warnings.push('等价答案列表格式非法。')
+    }
+    return [...new Set(warnings)]
   }
 
   const sumScore = rubric.subQuestions.reduce((total, item) => total + normalizeScore(item.maxScore, 0), 0)
@@ -390,6 +478,7 @@ export function summarizeRubricVersion(rawValue, options = {}) {
     totalScore: rubric.totalScore,
     subQuestionCount: rubric.subQuestions.length,
     hasContent: hasMeaningfulRubricContent(rubric),
+    isBlank: rubric.templateKey === BLANK_RUBRIC_TEMPLATE_KEY,
     isEssay: rubric.templateKey === ESSAY_RUBRIC_TEMPLATE_KEY,
     updatedBy: rubric.updatedBy,
     updatedAt: rubric.updatedAt

@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.core.exam_config import get_exam_definition
+from app.core.exam_fields import answer_type_uses_formula_submission
 from app.core.exam_session_state import resolve_exam_session_states
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
 from app.services.exam_duration import calculate_used_minutes
@@ -210,6 +211,11 @@ def serialize_exam_answer(answer: ExamSessionAnswer) -> dict:
 def build_reference_answer(question: Question) -> str:
     # 主观题优先使用 question.answer；若答案拆在 subQuestions 里，
     # 再按子问顺序拼成一段供复盘页展示的参考答案。
+    if answer_type_uses_formula_submission(question.answer_type):
+        rubric = question.grading_rubric if isinstance(question.grading_rubric, dict) else {}
+        extension = rubric.get("extension") if isinstance(rubric.get("extension"), dict) else {}
+        return str(extension.get("correctAnswer") or "").strip()
+
     reference_answer = str(question.answer or "").strip()
     if reference_answer or not isinstance(question.sub_questions, list):
         return reference_answer
@@ -248,7 +254,7 @@ def serialize_exam_review_item(question: Question, answer: ExamSessionAnswer | N
         "stem": question.stem,
         "analysis": question.analysis,
         "options": question.options,
-        "correctAnswer": question.answer,
+        "correctAnswer": build_reference_answer(question),
         "selectedOption": answer.selected_option if answer else "",
         "subjectiveAnswer": answer.subjective_answer if answer else "",
         "subjectiveAnswerMode": answer.subjective_answer_mode if answer else "text",

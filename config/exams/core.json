@@ -53,6 +53,12 @@
           "allowedSections": ["math", "logic"]
         },
         {
+          "code": "blank",
+          "label": "填空题",
+          "allowedAnswerTypes": ["formula_text"],
+          "allowedSections": ["math"]
+        },
+        {
           "code": "essay",
           "label": "写作题",
           "allowedAnswerTypes": ["structured_text"],
@@ -110,6 +116,12 @@
           "allowedSections": ["math", "logic"]
         },
         {
+          "code": "blank",
+          "label": "填空题",
+          "allowedAnswerTypes": ["formula_text"],
+          "allowedSections": ["math"]
+        },
+        {
           "code": "essay",
           "label": "写作题",
           "allowedAnswerTypes": ["structured_text"],
@@ -142,6 +154,12 @@
           "label": "解答题",
           "allowedAnswerTypes": ["structured_text"],
           "allowedSections": ["advanced_math", "linear_algebra", "probability"]
+        },
+        {
+          "code": "blank",
+          "label": "填空题",
+          "allowedAnswerTypes": ["formula_text"],
+          "allowedSections": ["advanced_math", "linear_algebra", "probability"]
         }
       ],
       "durationPolicy": {
@@ -168,6 +186,12 @@
           "code": "comprehensive",
           "label": "解答题",
           "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["advanced_math", "linear_algebra"]
+        },
+        {
+          "code": "blank",
+          "label": "填空题",
+          "allowedAnswerTypes": ["formula_text"],
           "allowedSections": ["advanced_math", "linear_algebra"]
         }
       ],
@@ -196,6 +220,12 @@
           "code": "comprehensive",
           "label": "解答题",
           "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["advanced_math", "linear_algebra", "probability"]
+        },
+        {
+          "code": "blank",
+          "label": "填空题",
+          "allowedAnswerTypes": ["formula_text"],
           "allowedSections": ["advanced_math", "linear_algebra", "probability"]
         }
       ],

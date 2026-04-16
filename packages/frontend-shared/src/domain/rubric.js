@@ -35,6 +35,8 @@ export const SUBJECTIVE_RUBRIC_TEMPLATE_KEY = normalizeToken(rubricContractDocum
 export const SUBJECTIVE_RUBRIC_TEMPLATE_VERSION = normalizeToken(rubricContractDocument?.generic?.templateVersion)
 export const ESSAY_RUBRIC_TEMPLATE_KEY = normalizeToken(rubricContractDocument?.essay?.templateKey)
 export const ESSAY_RUBRIC_TEMPLATE_VERSION = normalizeToken(rubricContractDocument?.essay?.templateVersion)
+export const BLANK_RUBRIC_TEMPLATE_KEY = normalizeToken(rubricContractDocument?.blank?.templateKey)
+export const BLANK_RUBRIC_TEMPLATE_VERSION = normalizeToken(rubricContractDocument?.blank?.templateVersion)
 export const ESSAY_DIMENSIONS = Object.freeze(
   (Array.isArray(rubricContractDocument?.essay?.dimensions) ? rubricContractDocument.essay.dimensions : []).map((item) => ({
     key: normalizeToken(item?.key),

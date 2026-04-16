@@ -4,7 +4,13 @@ import { vendorManualChunks } from '@408zhentiqiang/frontend-shared/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue({
+    template: {
+      compilerOptions: {
+        isCustomElement: (tag) => tag === 'math-field'
+      }
+    }
+  })],
   server: {
     host: '127.0.0.1'
   },

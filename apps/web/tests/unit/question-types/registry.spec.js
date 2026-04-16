@@ -151,4 +151,78 @@ describe('question type registry', () => {
       'reference-answer'
     ])
   })
+
+  it('scores blank questions through normalized formula matching', () => {
+    const question = {
+      id: 4,
+      questionUid: 'blank-4',
+      type: 'blank',
+      gradingRubric: {
+        extension: {
+          correctAnswer: '\\frac{1}{2}',
+          acceptedAliases: ['0.5'],
+          gradingNotes: '只做规则判分。'
+        }
+      }
+    }
+
+    const submission = buildPracticeSubmission(question, {
+      subjectiveAnswer: '$\\dfrac{1.0}{2.00}$'
+    })
+
+    expect(submission).toEqual({
+      selectedOption: '',
+      subjectiveAnswer: '$\\dfrac{1.0}{2.00}$',
+      isCorrect: true
+    })
+    expect(validatePracticeSubmission(question, submission)).toBe(true)
+    expect(resolveQuestionAnswerStatus(question, submission)).toBe('correct')
+    expect(shouldAutoCollectWrong(question, submission)).toBe(false)
+
+    const resultCell = buildResultCell({
+      ...question,
+      subjectiveAnswer: '0.500',
+      score: 4,
+      scoreAwarded: 4,
+      gradingResult: {
+        extension: {
+          acceptedAnswers: ['\\frac{1}{2}', '0.5'],
+          matchStatus: 'matched',
+          matchedAnswer: '0.5'
+        }
+      }
+    })
+    expect(resultCell).toMatchObject({
+      tone: 'correct',
+      label: '正确',
+      section: 'objective'
+    })
+
+    const reviewModel = buildReviewViewModel({
+      ...question,
+      subjectiveAnswer: '0.500',
+      score: 4,
+      scoreAwarded: 4,
+      gradingResult: {
+        extension: {
+          acceptedAnswers: ['\\frac{1}{2}', '0.5'],
+          matchStatus: 'matched',
+          matchedAnswer: '0.5'
+        }
+      }
+    })
+
+    expect(reviewModel.answerSummaryValue).toBe('正确')
+    expect(reviewModel.headerChips).toEqual([
+      { key: 'blank-outcome', text: '判定：正确', tone: 'correct' },
+      { key: 'blank-score', text: '得分：4/4', tone: 'correct' },
+      { key: 'blank-match', text: '命中：0.5', tone: 'correct' }
+    ])
+    expect(reviewModel.contentSections.map((section) => section.key)).toEqual([
+      'blank-submitted-answer',
+      'blank-correct-answer',
+      'blank-accepted-aliases',
+      'blank-grading-notes'
+    ])
+  })
 })

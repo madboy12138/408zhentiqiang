@@ -46,7 +46,7 @@ export const choiceQuestionType = {
       return {
         tone: 'unanswered',
         label: '未作答',
-        description: '客观题未作答',
+        description: '选择题未作答',
         section: 'objective'
       }
     }
@@ -54,14 +54,14 @@ export const choiceQuestionType = {
       return {
         tone: 'correct',
         label: '正确',
-        description: '客观题答对',
+        description: '选择题答对',
         section: 'objective'
       }
     }
     return {
       tone: 'wrong',
       label: '错误',
-      description: '客观题答错',
+      description: '选择题答错',
       section: 'objective'
     }
   },

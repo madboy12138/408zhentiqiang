@@ -67,11 +67,12 @@ export function resolveSubmissionStatus({
 } = {}) {
   const normalizedType = String(questionType || '').trim()
 
-  if (normalizedType === 'choice') {
+  if (normalizedType === 'choice' || normalizedType === 'blank') {
     if (typeof isCorrect === 'boolean') {
       return isCorrect ? 'correct' : 'wrong'
     }
-    return String(selectedOption || '').trim() ? 'wrong' : 'unanswered'
+    const answerValue = normalizedType === 'blank' ? subjectiveAnswer : selectedOption
+    return String(answerValue || '').trim() ? 'wrong' : 'unanswered'
   }
 
   return String(subjectiveAnswer || '').trim() ? 'answered' : 'unanswered'

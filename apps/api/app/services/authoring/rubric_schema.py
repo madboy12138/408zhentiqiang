@@ -3,12 +3,19 @@ from __future__ import annotations
 import re
 
 from app.core.rubric_contract import (
+    BLANK_RUBRIC_TEMPLATE_KEY,
+    BLANK_RUBRIC_TEMPLATE_VERSION,
     ESSAY_DIMENSIONS,
     ESSAY_RUBRIC_TEMPLATE_KEY,
     ESSAY_RUBRIC_TEMPLATE_VERSION,
     PARTIAL_POLICY_SET,
     RUBRIC_STATUS_SET,
     STRICTNESS_SET,
+)
+from app.services.blank_scoring import (
+    BLANK_FORMULA_INPUT_MODE,
+    BLANK_FORMULA_NORMALIZATION_PROFILE,
+    normalize_blank_rubric_extension,
 )
 
 
@@ -295,6 +302,7 @@ def parse_grading_rubric(
 
     effective_template_key = str(raw_value.get("templateKey") or template_key or "").strip()
     is_essay_rubric = effective_template_key == ESSAY_RUBRIC_TEMPLATE_KEY or str(question_type or "").strip() == "essay"
+    is_blank_rubric = effective_template_key == BLANK_RUBRIC_TEMPLATE_KEY or str(question_type or "").strip() == "blank"
 
     if is_essay_rubric:
         raw_sub_questions = raw_value.get("subQuestions") or []
@@ -313,6 +321,30 @@ def parse_grading_rubric(
             "totalScore": total_score,
             "subQuestions": sub_questions,
             "extension": normalize_essay_rubric_extension(raw_value.get("extension"), sub_questions),
+        }
+
+    if is_blank_rubric:
+        raw_sub_questions = raw_value.get("subQuestions") or []
+        if raw_sub_questions not in (None, "", []):
+            raise ValueError("blank 填空题不支持 gradingRubric.subQuestions")
+        normalized_status = str(raw_value.get("status") or default_status).strip().lower()
+        extension = normalize_blank_rubric_extension(raw_value.get("extension"))
+        if extension["inputMode"] != BLANK_FORMULA_INPUT_MODE:
+            raise ValueError("blank 填空题 inputMode 必须是 formula_editor")
+        if extension["normalizationProfile"] != BLANK_FORMULA_NORMALIZATION_PROFILE:
+            raise ValueError("blank 填空题 normalizationProfile 必须是 formula_latex_v1")
+        if normalized_status == "published" and not extension["correctAnswer"]:
+            raise ValueError("blank 填空题缺少标准答案")
+        return {
+            "templateKey": BLANK_RUBRIC_TEMPLATE_KEY,
+            "templateVersion": str(raw_value.get("templateVersion") or template_version or BLANK_RUBRIC_TEMPLATE_VERSION).strip() or BLANK_RUBRIC_TEMPLATE_VERSION,
+            "version": str(raw_value.get("version") or "v1").strip() or "v1",
+            "status": normalized_status if normalized_status in RUBRIC_STATUS_SET else default_status,
+            "updatedBy": str(raw_value.get("updatedBy") or "").strip(),
+            "updatedAt": str(raw_value.get("updatedAt") or "").strip(),
+            "totalScore": parse_score_value(raw_value.get("totalScore"), default=0),
+            "subQuestions": [],
+            "extension": extension,
         }
 
     raw_sub_questions = raw_value.get("subQuestions") or []

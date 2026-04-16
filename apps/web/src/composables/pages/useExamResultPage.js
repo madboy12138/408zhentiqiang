@@ -116,7 +116,7 @@ export function useExamResultPage(sessionIdRef) {
 
     return [
       { key: 'duration', label: '考试用时', value: `${Number(session.usedMinutes || 0)} 分钟` },
-      { key: 'objective', label: '客观题', value: `${breakdown.objectiveAwardedScore}/${breakdown.objectiveTotalScore}` }
+      { key: 'objective', label: '即时判分题', value: `${breakdown.objectiveAwardedScore}/${breakdown.objectiveTotalScore}` }
     ]
   })
 
@@ -136,7 +136,7 @@ export function useExamResultPage(sessionIdRef) {
     return {
       mode: 'score',
       objectivePercent,
-      objectiveLabel: `客观题 ${breakdown.objectiveAwardedScore} 分`,
+      objectiveLabel: `即时判分题 ${breakdown.objectiveAwardedScore} 分`,
       subjectiveLabel: `主观题 ${breakdown.subjectiveAwardedScore} 分`
     }
   })

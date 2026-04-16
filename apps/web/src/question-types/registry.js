@@ -1,10 +1,12 @@
 import { choiceQuestionType } from './choice'
+import { blankQuestionType } from './blank'
 import { subjectiveQuestionType } from './subjective'
 import { resolveQuestionUiType } from '@408zhentiqiang/frontend-shared/domain/question-taxonomy'
 
 // 题型注册表是练习、模考、复盘等场景共享的单一入口，新增题型时优先扩这里。
 const registry = {
   choice: choiceQuestionType,
+  blank: blankQuestionType,
   subjective: subjectiveQuestionType
 }
 
@@ -65,7 +67,7 @@ const unsupportedQuestionType = {
 
 const answerCardSectionOrder = ['objective', 'subjective']
 const answerCardSectionLabelMap = {
-  objective: '客观题',
+  objective: '即时判分题',
   subjective: '主观题'
 }
 
@@ -119,7 +121,11 @@ export function questionUsesOptionSelection(type) {
 }
 
 export function questionUsesTextSubmission(type) {
-  return getQuestionInputMode(type) === 'text'
+  return ['text', 'formula'].includes(getQuestionInputMode(type))
+}
+
+export function questionUsesFormulaSubmission(type) {
+  return getQuestionInputMode(type) === 'formula'
 }
 
 export function isChoiceQuestionType(type) {

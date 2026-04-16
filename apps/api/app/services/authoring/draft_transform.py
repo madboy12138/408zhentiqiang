@@ -3,7 +3,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from app.core.exam_fields import answer_type_uses_option_selection, normalize_answer_type
+from app.core.exam_fields import (
+    answer_type_uses_formula_submission,
+    answer_type_uses_option_selection,
+    normalize_answer_type,
+)
 from app.db.session import SessionLocal
 from app.services.scoring_metadata_service import (
     derive_question_type_semantics_from_config,
@@ -187,6 +191,27 @@ def build_question_row_from_source(
         else:
             if answer not in option_keys:
                 raise ValueError(f"{source_label} answer 必须命中 options.key")
+    elif answer_type_uses_formula_submission(answer_type):
+        answer = ""
+        sub_questions = []
+        if str(data.get("answer") or "").strip():
+            raise ValueError(f"{source_label} blank 填空题 answer 必须为空")
+        if data.get("subQuestions") not in (None, "", []):
+            raise ValueError(f"{source_label} blank 填空题 subQuestions 必须为空")
+        grading_rubric = parse_grading_rubric(
+            data.get("gradingRubric") or {},
+            default_status="published",
+            template_key=str(question_semantics.get("rubricTemplateKey") or "").strip(),
+            template_version=str(question_semantics.get("rubricVersion") or "").strip(),
+            question_type=question_type,
+        )
+        grading_rubric_draft = parse_grading_rubric(
+            data.get("gradingRubricDraft") or {},
+            default_status="draft",
+            template_key=str(question_semantics.get("rubricTemplateKey") or "").strip(),
+            template_version=str(question_semantics.get("rubricVersion") or "").strip(),
+            question_type=question_type,
+        )
     else:
         answer = str(data.get("answer") or "").strip()
         sub_questions = parse_sub_questions(data.get("subQuestions"))

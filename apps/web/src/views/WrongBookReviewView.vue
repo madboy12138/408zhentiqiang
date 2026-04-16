@@ -7,6 +7,7 @@ import ReviewWorkspaceNavFooter from '../components/review/ReviewWorkspaceNavFoo
 import ReviewWorkspaceShell from '../components/review/ReviewWorkspaceShell.vue'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { useWrongBookPageData } from '../composables/pages/useWrongBookPageData'
+import QuestionDrawerBlankPanel from '../components/question-drawer/QuestionDrawerBlankPanel.vue'
 import QuestionDrawerChoicePanel from '../components/question-drawer/QuestionDrawerChoicePanel.vue'
 import QuestionDrawerSubjectivePanel from '../components/question-drawer/QuestionDrawerSubjectivePanel.vue'
 import { getLearningSectionConfig } from '../constants/subjectConfig'
@@ -20,7 +21,7 @@ import {
 import { navigateBackOrReplace } from '../router/backNavigation'
 import { getQuestionStatusLabel, getWrongBookStatusMeta, normalizeQuestionStatus } from '../utils/questionStatus'
 import { reviewPointLine, reviewSecondaryLine } from '../utils/examReviewPresentation'
-import { questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
+import { questionUsesFormulaSubmission, questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
 
 const route = useRoute()
 const router = useRouter()
@@ -351,6 +352,21 @@ async function handleRemoveCurrentQuestion() {
               :render-markdown="renderMarkdown"
               :is-correct="currentSelectedOption === currentQuestion.answer"
               @select="handleSelectOption"
+            />
+
+            <QuestionDrawerBlankPanel
+              v-else-if="questionUsesFormulaSubmission(currentQuestion.type)"
+              :is-logged-in="true"
+              :draft-text="currentSubjectiveDraft"
+              :draft-hint="currentSubmitted ? '已提交，可修改后重交。' : '修改后可重新提交。'"
+              :character-count="String(currentSubjectiveDraft || '').length"
+              :submission-summary="currentSubmissionTimeText ? `最近提交于 ${currentSubmissionTimeText}` : '未提交'"
+              :can-resubmit="false"
+              :submit-disabled="submitDisabled"
+              :has-latest-answer="Boolean(String(currentSubjectiveAnswer || '').trim())"
+              :latest-answer="currentSubjectiveAnswer"
+              :render-markdown="renderMarkdown"
+              @update-draft="handleUpdateSubjectiveDraft"
             />
 
             <QuestionDrawerSubjectivePanel

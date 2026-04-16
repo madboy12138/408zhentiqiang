@@ -6,8 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.exam_config import require_exam_definition
-from app.core.exam_fields import answer_type_uses_option_selection
-from app.models import ExamSession, ExamSessionItem, Question, User
+from app.core.exam_fields import answer_type_uses_formula_submission, answer_type_uses_option_selection
+from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question, User
+from app.services.blank_scoring import build_blank_scoring_result
 from app.services.exam_duration import (
     DURATION_SOURCE_DYNAMIC_V2,
     DURATION_VERSION_V2,
@@ -31,32 +32,68 @@ def finalize_session(db: Session, session: ExamSession, status: str = "submitted
 
     for item in bundle.items:
         question = bundle.question_map.get(item.question_uid)
-        if not question or not answer_type_uses_option_selection(question.answer_type):
+        if not question:
+            continue
+
+        answer = bundle.answer_map.get(item.question_uid)
+        if answer_type_uses_option_selection(question.answer_type):
+            objective_total_score += item.score
+            if not answer:
+                continue
+
+            is_correct = str(answer.selected_option or "").strip().upper() == str(question.answer or "").strip().upper()
+            answer.is_correct = is_correct
+            answer.score_awarded = item.score if is_correct else 0
+            answer.subjective_grading_status = "not_applicable"
+            answer.subjective_grading_summary = ""
+            answer.subjective_grading_result = {}
+            answer.subjective_graded_at = None
+            answer.subjective_grading_error = ""
+            answer.subjective_answer_mode = "text"
+            answer.subjective_ocr_text = ""
+            answer.subjective_ocr_status = "not_applicable"
+            answer.subjective_ocr_warnings = []
+            answer.subjective_ocr_error = ""
+            answer.subjective_ocr_processed_at = None
+            answer.saved_at = now_utc()
+            db.add(answer)
+            if is_correct:
+                objective_score += item.score
+            continue
+
+        if not answer_type_uses_formula_submission(question.answer_type):
             continue
 
         objective_total_score += item.score
-        answer = bundle.answer_map.get(item.question_uid)
         if not answer:
-            continue
-
-        is_correct = str(answer.selected_option or "").strip().upper() == str(question.answer or "").strip().upper()
-        answer.is_correct = is_correct
-        answer.score_awarded = item.score if is_correct else 0
-        answer.subjective_grading_status = "not_applicable"
-        answer.subjective_grading_summary = ""
-        answer.subjective_grading_result = {}
-        answer.subjective_graded_at = None
-        answer.subjective_grading_error = ""
+            answer = ExamSessionAnswer(session_id=session.id, question_uid=item.question_uid)
+        scoring_result = build_blank_scoring_result(
+            question=question,
+            grading_rubric=question.grading_rubric or {},
+            answer_text=str(answer.subjective_answer or "").strip(),
+            item_score=int(item.score or 0),
+        )
+        awarded_score = int(scoring_result.get("awardedScore") or 0)
+        match_status = str(scoring_result.get("extension", {}).get("matchStatus") or "").strip()
+        answer.selected_option = ""
         answer.subjective_answer_mode = "text"
+        answer.subjective_answer_attachment = {}
         answer.subjective_ocr_text = ""
         answer.subjective_ocr_status = "not_applicable"
         answer.subjective_ocr_warnings = []
         answer.subjective_ocr_error = ""
         answer.subjective_ocr_processed_at = None
+        answer.is_correct = match_status == "matched"
+        answer.score_awarded = awarded_score
+        answer.subjective_grading_status = "not_applicable"
+        answer.subjective_grading_summary = str(scoring_result.get("summary") or "").strip()
+        answer.subjective_grading_result = scoring_result
+        answer.subjective_graded_at = now_utc()
+        answer.subjective_grading_error = ""
         answer.saved_at = now_utc()
         db.add(answer)
-        if is_correct:
-            objective_score += item.score
+        if awarded_score > 0:
+            objective_score += awarded_score
 
     prepare_subjective_grading_for_session(db, session, bundle.items, bundle.question_map)
 

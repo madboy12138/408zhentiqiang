@@ -1,6 +1,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { getOrderedPointEntriesBySubject, getSyllabusPointName, getSyllabusSubjectNameByKey } from '../../data/questionBank/syllabus'
 import {
+  answerTypeUsesFormula,
   answerTypeUsesOptions,
   createQuestionDraftDefaults,
   getAnswerTypeLabel,
@@ -210,6 +211,7 @@ export function useAdminQuestionDraftForm({
 
   const availableAnswerKeys = computed(() => choiceOptions.value.filter((item) => item.text.trim()).map((item) => item.key))
   const isChoice = computed(() => answerTypeUsesOptions(form.answerType))
+  const isBlank = computed(() => String(form.questionType || '').trim() === 'blank' || answerTypeUsesFormula(form.answerType))
 
   function ensureAnswerStillValid() {
     if (!isChoice.value) return
@@ -283,7 +285,7 @@ export function useAdminQuestionDraftForm({
       answer: isChoice.value ? form.answer : '',
       stem: form.stem,
       analysis: form.analysis,
-      subQuestions: isChoice.value ? [] : subQuestions.value,
+      subQuestions: isChoice.value || isBlank.value ? [] : subQuestions.value,
       gradingRubric: isChoice.value ? {} : normalizeGradingRubric(form.gradingRubric, 'published', { questionType: form.questionType }),
       gradingRubricDraft: isChoice.value ? {} : normalizeGradingRubricDraft(form.gradingRubricDraft, { questionType: form.questionType })
     }
@@ -326,6 +328,12 @@ export function useAdminQuestionDraftForm({
       subQuestionText.value = ''
       form.gradingRubric = createEmptyGradingRubric()
       form.gradingRubricDraft = createEmptyGradingRubricDraft()
+    } else if (nextQuestionType === 'blank' || answerTypeUsesFormula(nextAnswerType)) {
+      replaceOptions(createDefaultOptions(), 4)
+      subQuestionText.value = ''
+      form.answer = ''
+      form.gradingRubric = normalizeGradingRubric(question.gradingRubric, 'published', { questionType: nextQuestionType })
+      form.gradingRubricDraft = normalizeGradingRubricDraft(question.gradingRubricDraft, { questionType: nextQuestionType })
     } else {
       replaceOptions(createDefaultOptions(), 4)
       subQuestionText.value = subQuestionItemsToText(question.subQuestions)
@@ -395,6 +403,7 @@ export function useAdminQuestionDraftForm({
     choiceOptions,
     availableAnswerKeys,
     isChoice,
+    isBlank,
     sectionOptions,
     questionTypeOptions,
     answerTypeOptions,

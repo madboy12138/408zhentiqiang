@@ -45,6 +45,8 @@ SUBJECTIVE_RUBRIC_TEMPLATE_KEY = _normalize_token(load_rubric_contract_document(
 SUBJECTIVE_RUBRIC_TEMPLATE_VERSION = _normalize_token(load_rubric_contract_document().get("generic", {}).get("templateVersion"))
 ESSAY_RUBRIC_TEMPLATE_KEY = _normalize_token(load_rubric_contract_document().get("essay", {}).get("templateKey"))
 ESSAY_RUBRIC_TEMPLATE_VERSION = _normalize_token(load_rubric_contract_document().get("essay", {}).get("templateVersion"))
+BLANK_RUBRIC_TEMPLATE_KEY = _normalize_token(load_rubric_contract_document().get("blank", {}).get("templateKey"))
+BLANK_RUBRIC_TEMPLATE_VERSION = _normalize_token(load_rubric_contract_document().get("blank", {}).get("templateVersion"))
 ESSAY_DIMENSIONS = tuple(
     {
         "key": _normalize_token(item.get("key")),

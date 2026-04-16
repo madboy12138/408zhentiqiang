@@ -12,6 +12,8 @@ from app.core.exam_config import (
 )
 from app.core.question_taxonomy import require_question_taxonomy_definition
 from app.core.rubric_contract import (
+    BLANK_RUBRIC_TEMPLATE_KEY,
+    BLANK_RUBRIC_TEMPLATE_VERSION,
     ESSAY_RUBRIC_TEMPLATE_KEY,
     ESSAY_RUBRIC_TEMPLATE_VERSION,
     SUBJECTIVE_RUBRIC_TEMPLATE_KEY,
@@ -80,7 +82,7 @@ def _build_default_question_type_rows() -> list[dict]:
                     ),
                     "rubric_required": taxonomy_definition.rubric_required,
                     "extension_schema": {
-                        "kind": "essay" if question_type.code == "essay" else "generic",
+                        "kind": "essay" if question_type.code == "essay" else "blank_formula" if question_type.code == "blank" else "generic",
                         "resultContract": "v1",
                         "uiType": taxonomy_definition.ui_type,
                     },
@@ -396,6 +398,8 @@ def derive_question_type_semantics_from_config(
             if rubric_template_key == ESSAY_RUBRIC_TEMPLATE_KEY
             else SUBJECTIVE_RUBRIC_TEMPLATE_VERSION
             if rubric_template_key == SUBJECTIVE_RUBRIC_TEMPLATE_KEY
+            else BLANK_RUBRIC_TEMPLATE_VERSION
+            if rubric_template_key == BLANK_RUBRIC_TEMPLATE_KEY
             else ""
         ),
         "resultViewKey": default_result_view_key_for_question_type(
@@ -405,7 +409,7 @@ def derive_question_type_semantics_from_config(
         "rubricRequired": taxonomy_definition.rubric_required,
         "template": None,
         "extensionSchema": {
-            "kind": "essay" if question_type_definition.code == "essay" else "generic",
+            "kind": "essay" if question_type_definition.code == "essay" else "blank_formula" if question_type_definition.code == "blank" else "generic",
             "resultContract": "v1",
             "uiType": taxonomy_definition.ui_type,
         },

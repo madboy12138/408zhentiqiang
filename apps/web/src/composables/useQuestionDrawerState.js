@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
+import { questionUsesFormulaSubmission, questionUsesOptionSelection, questionUsesTextSubmission } from '../question-types/registry'
 
 // 题目抽屉的本地交互状态集中在这里维护：题签切换、主观题草稿、
 // 解析展开与点赞动画都由这一层统一编排。
@@ -18,10 +18,11 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const explanationToggleText = computed(() => (showExplanation.value ? '收起解析' : '查看解析'))
   const explanationPanelId = computed(() => `question-analysis-${props.question?.questionUid || props.question?.id || 'empty'}`)
   const usesOptionSelection = computed(() => questionUsesOptionSelection(props.question?.type))
+  const usesFormulaSubmission = computed(() => questionUsesFormulaSubmission(props.question?.type))
   const usesTextSubmission = computed(() => questionUsesTextSubmission(props.question?.type))
   const submitActionText = computed(() => {
     if (!props.isLoggedIn) return '登录后作答'
-    return usesTextSubmission.value ? '提交作答' : '提交答案'
+    return usesTextSubmission.value && !usesFormulaSubmission.value ? '提交作答' : '提交答案'
   })
   const canOpenDiscussion = computed(() => {
     if (!props.isLoggedIn) return false
@@ -54,6 +55,12 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const subjectiveDraftHint = computed(() => {
     // 主观题提示语围绕“是否登录、是否已有提交、当前是否改动草稿”三类状态切换，
     // 避免在抽屉里额外铺一堆提示逻辑。
+    if (usesFormulaSubmission.value) {
+      if (!props.isLoggedIn) return '登录后可记录填空题答案与复盘过程。'
+      if (!hasLatestSubjectiveAnswer.value) return '支持多次提交，系统会保留最近一次答案。'
+      if (hasSubjectiveDraftChanges.value) return '你已修改答案，再次提交后会覆盖最近一次提交。'
+      return '当前答案与最近一次提交保持一致。'
+    }
     if (!props.isLoggedIn) return '登录后可记录主观题作答与复盘过程。'
     if (!hasLatestSubjectiveAnswer.value) return '支持多次提交，系统会保留最近一次作答。'
     if (hasSubjectiveDraftChanges.value) return '你已修改作答内容，再次提交后会覆盖最近一次提交。'
@@ -67,7 +74,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     if (latestSubmissionTimeText.value) {
       pieces.push(`最近提交于 ${latestSubmissionTimeText.value}`)
     }
-    return pieces.join(' · ') || '最近一次主观题作答'
+    return pieces.join(' · ') || (usesFormulaSubmission.value ? '最近一次答案提交' : '最近一次主观题作答')
   })
   const canResubmitSubjective = computed(() => {
     if (!props.isLoggedIn || !usesTextSubmission.value || !isSubmitted.value) return false

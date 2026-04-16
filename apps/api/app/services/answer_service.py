@@ -9,9 +9,10 @@ from datetime import UTC, datetime
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.core.exam_fields import answer_type_uses_option_selection
+from app.core.exam_fields import answer_type_uses_formula_submission, answer_type_uses_option_selection
 from app.models import User, UserAnswerSubmission, UserQuestionTag
 from app.services.answer_serializers import serialize_submission, serialize_tag_item, serialize_tag_result
+from app.services.blank_scoring import build_blank_scoring_result
 from app.services.question_lookup import find_question_by_identity
 from app.services.service_errors import NotFoundError, ValidationError
 
@@ -163,6 +164,19 @@ def submit_answer(
             raise ValidationError("选项不合法")
         normalized_subjective_answer = ""
         is_correct = normalized_selected_option == str(question.answer or "").strip()
+    elif answer_type_uses_formula_submission(question.answer_type):
+        normalized_selected_option = ""
+        if not normalized_subjective_answer:
+            raise ValidationError("请填写答案")
+        if len(normalized_subjective_answer) > 1000:
+            raise ValidationError("填空题作答内容过长")
+        scoring_result = build_blank_scoring_result(
+            question=question,
+            grading_rubric=question.grading_rubric or {},
+            answer_text=normalized_subjective_answer,
+            item_score=int(question.score or 0),
+        )
+        is_correct = scoring_result.get("extension", {}).get("matchStatus") == "matched"
     else:
         # 主观题不做自动判分，只保留文本答案并限制长度。
         normalized_selected_option = ""

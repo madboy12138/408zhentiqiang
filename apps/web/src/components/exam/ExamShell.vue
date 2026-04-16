@@ -1,8 +1,14 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useMarkdownRuntime } from '../../composables/useMarkdownRuntime'
-import { getQuestionExamComponent, getQuestionTypeLabel, questionUsesOptionSelection } from '../../question-types/registry'
+import {
+  getQuestionExamComponent,
+  getQuestionTypeLabel,
+  questionUsesFormulaSubmission,
+  questionUsesOptionSelection
+} from '../../question-types/registry'
 import ExamAnswerCard from './ExamAnswerCard.vue'
+import ExamBlankPanel from './ExamBlankPanel.vue'
 import ExamChoicePanel from './ExamChoicePanel.vue'
 import ExamSubjectivePanel from './ExamSubjectivePanel.vue'
 import ExamSubmitDialog from './ExamSubmitDialog.vue'
@@ -98,6 +104,7 @@ const emit = defineEmits([
 const submitDialogOpen = ref(false)
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const examQuestionComponentMap = {
+  ExamBlankPanel,
   ExamChoicePanel,
   ExamSubjectivePanel
 }
@@ -129,6 +136,13 @@ const currentQuestionPanelProps = computed(() => {
       renderMarkdown
     }
   }
+  if (questionUsesFormulaSubmission(props.currentQuestion.type)) {
+    return {
+      question: props.currentQuestion,
+      answer: props.currentAnswer,
+      renderMarkdown
+    }
+  }
   return {
     question: props.currentQuestion,
     answer: props.currentAnswer,
@@ -139,6 +153,11 @@ const currentQuestionPanelListeners = computed(() => {
   if (questionUsesOptionSelection(props.currentQuestion?.type)) {
     return {
       'select-option': (...args) => emit('select-option', ...args)
+    }
+  }
+  if (questionUsesFormulaSubmission(props.currentQuestion?.type)) {
+    return {
+      'update-subjective-answer': (...args) => emit('update-subjective-answer', ...args)
     }
   }
   return {
@@ -225,7 +244,7 @@ watch(
               </div>
             </div>
             <p class="exam-head-description">
-              {{ durationHeadline || '客观题会先出分，主观题答案会保留供你复盘。' }}
+              {{ durationHeadline || '即时判分题会先出分，主观题答案会保留供你复盘。' }}
               <template v-if="durationReasonSummary">{{ durationReasonSummary }}</template>
             </p>
           </div>

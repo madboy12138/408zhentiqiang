@@ -32,6 +32,10 @@ function normalizeDurationRecommendation(item) {
   }
 }
 
+function normalizeToken(value) {
+  return String(value || '').trim()
+}
+
 export function normalizeExamSession(session) {
   if (!session) return null
   const normalizedSession = {
@@ -149,6 +153,15 @@ function normalizeExamReviewItem(item) {
       ? getLearningSectionLabel(item?.examCode || normalizedQuestion.examCode, section)
       : '')
   )
+  const rubricCorrectAnswer = String(item?.gradingRubric?.extension?.correctAnswer ?? '')
+  const gradingAcceptedAnswers = Array.isArray(item?.gradingResult?.extension?.acceptedAnswers)
+    ? item.gradingResult.extension.acceptedAnswers
+    : []
+  const resolvedCorrectAnswer =
+    normalizeToken(item?.correctAnswer) ||
+    normalizeToken(normalizedQuestion.correctAnswer) ||
+    normalizeToken(rubricCorrectAnswer) ||
+    normalizeToken(gradingAcceptedAnswers[0])
   return {
     ...normalizedQuestion,
     questionId: Number(item?.questionId ?? normalizedQuestion.id ?? 0),
@@ -174,8 +187,15 @@ function normalizeExamReviewItem(item) {
     subjectiveOcrError: String(item?.subjectiveOcrError ?? ''),
     subjectiveOcrProcessedAt: String(item?.subjectiveOcrProcessedAt ?? ''),
     referenceAnswer: String(item?.referenceAnswer ?? ''),
-    correctAnswer: String(item?.correctAnswer ?? normalizedQuestion.answer ?? ''),
+    correctAnswer: resolvedCorrectAnswer,
     scoreAwarded: Number(item?.scoreAwarded ?? 0),
+    isCorrect: typeof item?.isCorrect === 'boolean'
+      ? item.isCorrect
+      : String(item?.status || '') === 'correct'
+        ? true
+        : String(item?.status || '') === 'wrong'
+          ? false
+          : null,
     gradingStatus: String(item?.gradingStatus ?? 'not_applicable'),
     gradingSummary: String(item?.gradingSummary ?? ''),
     gradingError: String(item?.gradingError ?? ''),

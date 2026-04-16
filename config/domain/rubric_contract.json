@@ -16,6 +16,10 @@
       { "key": "language", "label": "语言表达", "maxScore": 4 }
     ]
   },
+  "blank": {
+    "templateKey": "blank_formula_rubric",
+    "templateVersion": "v1"
+  },
   "templates": [
     {
       "templateKey": "subjective_rubric",
@@ -45,6 +49,21 @@
       "extensionSchema": {
         "allowedKeys": ["dimensions", "styleNotes", "outline"],
         "kind": "essay"
+      }
+    },
+    {
+      "templateKey": "blank_formula_rubric",
+      "version": "v1",
+      "label": "填空题公式判分模板",
+      "status": "active",
+      "baseSchema": {
+        "supportsSubQuestions": false,
+        "supportsScoringPoints": false,
+        "resultContract": "v1"
+      },
+      "extensionSchema": {
+        "allowedKeys": ["inputMode", "normalizationProfile", "correctAnswer", "acceptedAliases", "gradingNotes"],
+        "kind": "blank_formula"
       }
     }
   ]

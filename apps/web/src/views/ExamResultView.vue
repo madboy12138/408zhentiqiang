@@ -74,12 +74,12 @@ const subjectGridColumnCount = computed(() => {
             </div>
             <div class="processing-copy-stack">
               <h3 class="processing-hero-title">主观题正在批改中</h3>
-              <p class="processing-hero-highlight">客观题已出分</p>
+              <p class="processing-hero-highlight">即时判分题已出分</p>
               <p class="processing-hero-description">主观题结果更新中。</p>
             </div>
             <div class="processing-chip-row">
               <span class="processing-chip">
-                <small>客观题得分</small>
+                <small>即时判分题得分</small>
                 <strong>{{ `${result.session.objectiveScore}/${result.session.objectiveTotalScore}` }}</strong>
               </span>
               <span class="processing-chip">
@@ -192,7 +192,7 @@ const subjectGridColumnCount = computed(() => {
       <section class="result-summary-grid dual-track-grid">
         <article class="track-card summary-card objective-track-card">
           <div class="track-card-head">
-            <small>客观题</small>
+            <small>即时判分题</small>
             <span class="track-rate-pill">{{ `${result.summary.objectiveAccuracy}%` }} 正确率</span>
           </div>
           <div class="track-score-row">
@@ -241,13 +241,13 @@ const subjectGridColumnCount = computed(() => {
       <section class="result-section objective-detail-section">
         <div class="section-head">
           <div>
-            <h3>客观题答题明细（1-40）</h3>
+            <h3>即时判分题答题明细</h3>
           </div>
         </div>
         <div class="heatmap-shell objective-shell">
           <div class="heatmap-block-head">
             <div>
-              <h4>客观题作答情况</h4>
+              <h4>即时判分题作答情况</h4>
               <span>绿色为答对，红色为答错，灰色为未作答。</span>
             </div>
             <div class="heatmap-legend">
@@ -268,7 +268,7 @@ const subjectGridColumnCount = computed(() => {
               <span>{{ item.questionId }}</span>
             </button>
           </div>
-          <div v-else class="empty-tip result-list-empty">暂无客观题结果。</div>
+          <div v-else class="empty-tip result-list-empty">暂无即时判分题结果。</div>
         </div>
       </section>
 

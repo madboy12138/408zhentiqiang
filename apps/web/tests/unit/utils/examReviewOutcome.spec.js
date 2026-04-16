@@ -128,4 +128,39 @@ describe('exam review outcome', () => {
       isFinal: false
     })
   })
+
+  it('resolves blank questions with rule-based match details', () => {
+    expect(
+      resolveExamReviewOutcome({
+        type: 'blank',
+        subjectiveAnswer: '0.500',
+        scoreAwarded: 4,
+        score: 4,
+        gradingResult: {
+          extension: {
+            matchStatus: 'matched',
+            matchedAnswer: '0.5'
+          }
+        }
+      })
+    ).toMatchObject({
+      label: '正确',
+      tone: 'correct',
+      matchedAnswer: '0.5',
+      scoreText: '4/4'
+    })
+
+    expect(
+      resolveExamReviewOutcome({
+        type: 'blank',
+        subjectiveAnswer: '',
+        scoreAwarded: 0,
+        score: 4
+      })
+    ).toMatchObject({
+      label: '未作答',
+      tone: 'unanswered',
+      isAnswered: false
+    })
+  })
 })

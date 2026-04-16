@@ -1,7 +1,7 @@
 import { computed, reactive, ref } from 'vue'
 import { emitQuestionBankUpdate } from '../../../utils/questionBankSync'
 import { getExamName } from '../../utils/examConfig'
-import { hasRubricContent } from '../../utils/gradingRubric'
+import { hasRubricContent, normalizeGradingRubric } from '../../utils/gradingRubric'
 import {
   previewQuestionDraft,
   publishQuestionDraft,
@@ -22,6 +22,15 @@ export function useAuthoringPreviewPublishModel({
   const preview = ref(null)
   const lastPreviewSignature = ref('')
   const copySuccess = ref('')
+
+  function summarizeBlankRubric(rawValue, fallback = 'published') {
+    const rubric = normalizeGradingRubric(rawValue, fallback, { questionType: draftModel.form.questionType })
+    const extension = rubric?.extension || {}
+    const aliasCount = Array.isArray(extension.acceptedAliases) ? extension.acceptedAliases.length : 0
+    const correctAnswer = String(extension.correctAnswer || '').trim()
+    if (!correctAnswer) return '未填写标准答案'
+    return aliasCount > 0 ? `已填写标准答案，含 ${aliasCount} 个等价答案` : '已填写标准答案'
+  }
 
   const previewQuestion = computed(() => preview.value?.question || null)
   const markdownOutput = computed(() => preview.value?.markdown || '')
@@ -75,12 +84,22 @@ export function useAuthoringPreviewPublishModel({
               ? `${draftModel.choiceOptions.length} 个选项，答案 ${draftModel.form.answer || '-'}`
               : '至少保留 2 个有效选项'
         }
-      : {
+      : draftModel.isBlank
+        ? {
+            label: '公式答案',
+            ok: hasRubricContent(draftModel.form.gradingRubric, { questionType: draftModel.form.questionType }),
+            detail: hasRubricContent(draftModel.form.gradingRubric, { questionType: draftModel.form.questionType })
+              ? summarizeBlankRubric(draftModel.form.gradingRubric, 'published')
+              : hasRubricContent(draftModel.form.gradingRubricDraft, { questionType: draftModel.form.questionType })
+                ? `已有草稿待发布（${summarizeBlankRubric(draftModel.form.gradingRubricDraft, 'draft')}）`
+                : '尚未填写标准答案'
+          }
+        : {
           label: '展示小问',
           ok: draftModel.subQuestions.length > 0 || Boolean(draftModel.form.analysis.trim()),
           detail: draftModel.subQuestions.length ? `${draftModel.subQuestions.length} 个小问` : 'AI 可根据题干自动识别小问'
         },
-    ...(draftModel.isChoice
+    ...(draftModel.isChoice || draftModel.isBlank
       ? []
       : [
           {
@@ -151,7 +170,7 @@ export function useAuthoringPreviewPublishModel({
   const previewActionDisabled = computed(() => loadingAction.value !== '' || !draftModel.hasDraftExam)
   const heroMetrics = computed(() => [
     { label: '考试', value: draftModel.hasDraftExam ? `${draftModel.form.examCode} · ${getExamName(draftModel.form.examCode)}` : '未选择' },
-    { label: '题型', value: draftModel.isChoice ? '选择题' : '主观题' },
+    { label: '题型', value: draftModel.isChoice ? '选择题' : draftModel.isBlank ? '填空题' : '主观题' },
     { label: '完成度', value: `${readinessSummary.value.completedCount}/${readinessSummary.value.totalCount}` }
   ])
 

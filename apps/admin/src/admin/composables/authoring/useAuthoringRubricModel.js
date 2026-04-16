@@ -45,6 +45,7 @@ export function useAuthoringRubricModel({
     String(draftRubric.value?.templateKey || '').trim() === ESSAY_RUBRIC_TEMPLATE_KEY ||
     String(publishedRubric.value?.templateKey || '').trim() === ESSAY_RUBRIC_TEMPLATE_KEY
   ))
+  const isBlankMode = computed(() => draftModel.isBlank)
   const hasPublishedContent = computed(() => hasRubricContent(publishedRubric.value, { questionType: draftModel.form.questionType }))
   const hasDraftContent = computed(() => hasRubricContent(draftRubric.value, { questionType: draftModel.form.questionType }))
   const publishedSummary = computed(() => summarize(publishedRubric.value, 'published'))
@@ -68,6 +69,11 @@ export function useAuthoringRubricModel({
 
   function syncDraftTotalScore() {
     const normalizedDraft = normalizeGradingRubricDraft(draftRubric.value, { questionType: draftModel.form.questionType })
+    if (isBlankMode.value) {
+      normalizedDraft.totalScore = 0
+      draftRubric.value = normalizedDraft
+      return
+    }
     const sumScore = normalizedDraft.subQuestions.reduce((total, item) => total + Number(item.maxScore || 0), 0)
     normalizedDraft.totalScore = Number(sumScore.toFixed(2))
     if (isEssayMode.value) {
@@ -157,6 +163,10 @@ export function useAuthoringRubricModel({
       setMessage('error', '请选择考试')
       return
     }
+    if (isBlankMode.value) {
+      setMessage('error', '填空题不支持 AI 生成评分依据。')
+      return
+    }
     if (draftModel.isChoice) {
       setMessage('error', '只有主观题支持生成评分依据。')
       return
@@ -193,6 +203,7 @@ export function useAuthoringRubricModel({
     draftSummary,
     draftCompletenessWarnings,
     isEssayMode,
+    isBlankMode,
     hasPublishedContent,
     hasDraftContent,
     formatDebug,

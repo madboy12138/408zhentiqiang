@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.exam_config import require_exam_definition
-from app.core.exam_fields import answer_type_uses_option_selection
+from app.core.exam_fields import answer_type_uses_immediate_scoring
 from app.models import Question, User, UserAnswerSubmission, UserQuestionTag, WrongBookItem
 
 
@@ -140,7 +140,7 @@ def build_overview_stats(db: Session, *, user: User, exam_code: str, year: int |
         bucket = section_buckets[question.section]
         # “尝试次数相关指标”按全部客观题提交累计，
         # 因此每一条 submission 都要参与统计。
-        if answer_type_uses_option_selection(question.answer_type):
+        if answer_type_uses_immediate_scoring(question.answer_type):
             overview["objectiveAttemptCount"] += 1
             bucket["objectiveAttemptCount"] += 1
             if item.is_correct is True:
@@ -164,7 +164,7 @@ def build_overview_stats(db: Session, *, user: User, exam_code: str, year: int |
         overview["submittedQuestions"] += 1
         bucket["submittedQuestions"] += 1
 
-        if answer_type_uses_option_selection(question.answer_type):
+        if answer_type_uses_immediate_scoring(question.answer_type):
             overview["objectiveSubmittedQuestions"] += 1
             bucket["objectiveSubmittedQuestions"] += 1
             if item.is_correct is True:

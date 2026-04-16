@@ -265,6 +265,41 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(payload["items"][0]["rubricTemplateKey"], "essay_rubric")
         self.assertEqual(payload["items"][0]["resultViewKey"], "essay")
 
+    def test_metadata_includes_blank_for_301_advanced_math(self) -> None:
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/admin/authoring/metadata",
+            params={"examCode": "301", "section": "advanced_math"},
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["examCode"], "301")
+        self.assertEqual(payload["sectionCode"], "advanced_math")
+        self.assertEqual([item["code"] for item in payload["items"]], ["blank", "choice", "comprehensive"])
+        self.assertEqual(payload["items"][0]["allowedAnswerTypes"], ["formula_text"])
+        self.assertEqual(payload["items"][0]["rubricTemplateKey"], "blank_formula_rubric")
+        self.assertEqual(payload["items"][0]["resultViewKey"], "blank")
+
+    def test_metadata_excludes_blank_for_199_logic_and_408_ds(self) -> None:
+        logic_response = self.client.get(
+            f"{settings.api_v1_prefix}/admin/authoring/metadata",
+            params={"examCode": "199", "section": "logic"},
+            headers=self._admin_headers(),
+        )
+        ds_response = self.client.get(
+            f"{settings.api_v1_prefix}/admin/authoring/metadata",
+            params={"examCode": "408", "section": "ds"},
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(logic_response.status_code, 200)
+        self.assertEqual(logic_response.json()["items"][0]["code"], "choice")
+        self.assertEqual([item["code"] for item in logic_response.json()["items"]], ["choice"])
+
+        self.assertEqual(ds_response.status_code, 200)
+        self.assertEqual([item["code"] for item in ds_response.json()["items"]], ["choice", "comprehensive"])
+
     def test_legacy_load_endpoint_is_no_longer_available(self) -> None:
         response = self.client.get(
             f"{settings.api_v1_prefix}/admin/authoring/load",
@@ -385,6 +420,132 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(payload["question"]["resultViewKey"], "choice")
         self.assertIn("examCode: '199'", payload["markdown"])
         self.assertIn("questionType: choice", payload["markdown"])
+
+    def test_preview_supports_301_blank_draft(self) -> None:
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/admin/authoring/preview",
+            json={
+                "questionUid": "",
+                "examCode": "301",
+                "year": 2026,
+                "questionId": 12,
+                "answerType": "formula_text",
+                "questionType": "blank",
+                "section": "advanced_math",
+                "score": 4,
+                "title": "301 填空题预览测试",
+                "pointIds": ["MATH-1-1"],
+                "options": [],
+                "answer": "",
+                "stem": "已知极限值为 __ 。",
+                "analysis": "关注分式与小数写法。",
+                "subQuestions": [],
+                "gradingRubric": {
+                    "templateKey": "blank_formula_rubric",
+                    "templateVersion": "v1",
+                    "status": "published",
+                    "extension": {
+                        "correctAnswer": r"\frac{1}{2}",
+                        "acceptedAliases": ["0.5", r"\dfrac{1}{2}"],
+                        "gradingNotes": "只做规则判分。"
+                    },
+                },
+                "gradingRubricDraft": {
+                    "templateKey": "blank_formula_rubric",
+                    "templateVersion": "v1",
+                    "status": "draft",
+                    "extension": {
+                        "correctAnswer": r"\frac{1}{2}",
+                        "acceptedAliases": ["0.5"],
+                        "gradingNotes": "草稿说明。"
+                    },
+                },
+                "overwrite": True,
+            },
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["question"]["examCode"], "301")
+        self.assertEqual(payload["question"]["questionType"], "blank")
+        self.assertEqual(payload["question"]["answerType"], "formula_text")
+        self.assertEqual(payload["question"]["answer"], "")
+        self.assertEqual(payload["question"]["subQuestions"], [])
+        self.assertEqual(payload["question"]["gradingRubric"]["templateKey"], "blank_formula_rubric")
+        self.assertEqual(payload["question"]["gradingRubric"]["extension"]["correctAnswer"], r"\frac{1}{2}")
+        self.assertIn("answerType: formula_text", payload["markdown"])
+        self.assertIn("questionType: blank", payload["markdown"])
+        self.assertIn("rubricTemplateKey: blank_formula_rubric", payload["markdown"])
+        self.assertIn(r"correctAnswer: \frac{1}{2}", payload["markdown"])
+
+    def test_preview_rejects_blank_without_correct_answer(self) -> None:
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/admin/authoring/preview",
+            json={
+                "questionUid": "",
+                "examCode": "301",
+                "year": 2026,
+                "questionId": 12,
+                "answerType": "formula_text",
+                "questionType": "blank",
+                "section": "advanced_math",
+                "score": 4,
+                "title": "301 填空题预览测试",
+                "pointIds": ["MATH-1-1"],
+                "options": [],
+                "answer": "",
+                "stem": "已知极限值为 __ 。",
+                "analysis": "关注分式与小数写法。",
+                "subQuestions": [],
+                "gradingRubric": {
+                    "templateKey": "blank_formula_rubric",
+                    "templateVersion": "v1",
+                    "status": "published",
+                    "extension": {
+                        "correctAnswer": "",
+                        "acceptedAliases": ["0.5"],
+                        "gradingNotes": "只做规则判分。"
+                    },
+                },
+                "gradingRubricDraft": {
+                    "templateKey": "blank_formula_rubric",
+                    "templateVersion": "v1",
+                    "status": "draft",
+                    "extension": {
+                        "correctAnswer": "",
+                        "acceptedAliases": ["0.5"],
+                        "gradingNotes": "草稿说明。"
+                    },
+                },
+                "overwrite": True,
+            },
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("blank 填空题缺少标准答案", response.json()["detail"])
+
+    def test_generate_grading_rubric_rejects_blank(self) -> None:
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/admin/authoring/generate-grading-rubric",
+            json={
+                "examCode": "301",
+                "title": "301 填空题",
+                "answerType": "formula_text",
+                "questionType": "blank",
+                "section": "advanced_math",
+                "score": 4,
+                "answer": "",
+                "stem": "已知极限值为 __ 。",
+                "analysis": "关注分式与小数写法。",
+                "subQuestions": [],
+            },
+            headers=self._admin_headers(),
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.json()["detail"], "填空题不支持 AI 生成评分依据。")
 
     def test_generate_grading_rubric_supports_396_essay_context(self) -> None:
         with patch("app.api.v1.endpoints.admin_authoring.generate_grading_rubric") as mock_generate:

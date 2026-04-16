@@ -1,5 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue'
+import { BLANK_RUBRIC_TEMPLATE_KEY } from '../../utils/gradingRubric'
 
 const props = defineProps({
   previewModel: { type: Object, required: true },
@@ -19,6 +20,15 @@ function isEssayQuestion(question) {
   return String(question?.questionType || '').trim() === 'essay'
 }
 
+function isBlankQuestion(question) {
+  return (
+    String(question?.questionType || '').trim() === 'blank' ||
+    String(question?.answerType || '').trim() === 'formula_text' ||
+    String(question?.gradingRubric?.templateKey || '').trim() === BLANK_RUBRIC_TEMPLATE_KEY ||
+    String(question?.gradingRubricDraft?.templateKey || '').trim() === BLANK_RUBRIC_TEMPLATE_KEY
+  )
+}
+
 function essayDimensionCount(rubric) {
   return Array.isArray(rubric?.extension?.dimensions) ? rubric.extension.dimensions.length : 0
 }
@@ -29,6 +39,29 @@ function essayStyleNoteCount(rubric) {
 
 function essayOutlineCount(rubric) {
   return Array.isArray(rubric?.extension?.outline?.expectedSections) ? rubric.extension.outline.expectedSections.length : 0
+}
+
+function wrapFormula(value) {
+  const text = String(value || '').trim()
+  return text ? props.renderMarkdown(`$$${text}$$`) : '<p class="blank-empty">未填写</p>'
+}
+
+function blankAliases(rubric) {
+  return Array.isArray(rubric?.extension?.acceptedAliases)
+    ? rubric.extension.acceptedAliases.filter((item) => String(item || '').trim())
+    : []
+}
+
+function blankNotes(rubric) {
+  return String(rubric?.extension?.gradingNotes || '').trim()
+}
+
+function hasBlankPreview(rubric) {
+  return Boolean(
+    String(rubric?.extension?.correctAnswer || '').trim() ||
+      blankAliases(rubric).length ||
+      blankNotes(rubric)
+  )
 }
 
 watch(
@@ -116,6 +149,69 @@ watch(
                 </div>
                 <p class="muted small">答案：{{ props.previewModel.previewQuestion.answer }}</p>
               </section>
+              <section v-else-if="isBlankQuestion(props.previewModel.previewQuestion)" class="preview-section">
+                <h4>填空判分配置</h4>
+                <div class="blank-preview-grid">
+                  <article
+                    v-if="hasBlankPreview(props.previewModel.previewQuestion.gradingRubric)"
+                    class="blank-preview-card"
+                  >
+                    <strong>正式版</strong>
+                    <div class="blank-preview-block">
+                      <span>标准答案</span>
+                      <div class="markdown-content" v-html="wrapFormula(props.previewModel.previewQuestion.gradingRubric?.extension?.correctAnswer)"></div>
+                    </div>
+                    <div class="blank-preview-block">
+                      <span>等价答案</span>
+                      <ul v-if="blankAliases(props.previewModel.previewQuestion.gradingRubric).length" class="sub-list">
+                        <li
+                          v-for="item in blankAliases(props.previewModel.previewQuestion.gradingRubric)"
+                          :key="`published-${item}`"
+                          class="markdown-content"
+                          v-html="wrapFormula(item)"
+                        ></li>
+                      </ul>
+                      <p v-else class="blank-empty">未填写</p>
+                    </div>
+                    <div class="blank-preview-block">
+                      <span>判分说明</span>
+                      <p class="muted small">{{ blankNotes(props.previewModel.previewQuestion.gradingRubric) || '未填写' }}</p>
+                    </div>
+                  </article>
+                  <article
+                    v-if="hasBlankPreview(props.previewModel.previewQuestion.gradingRubricDraft)"
+                    class="blank-preview-card"
+                  >
+                    <strong>草稿</strong>
+                    <div class="blank-preview-block">
+                      <span>标准答案</span>
+                      <div class="markdown-content" v-html="wrapFormula(props.previewModel.previewQuestion.gradingRubricDraft?.extension?.correctAnswer)"></div>
+                    </div>
+                    <div class="blank-preview-block">
+                      <span>等价答案</span>
+                      <ul v-if="blankAliases(props.previewModel.previewQuestion.gradingRubricDraft).length" class="sub-list">
+                        <li
+                          v-for="item in blankAliases(props.previewModel.previewQuestion.gradingRubricDraft)"
+                          :key="`draft-${item}`"
+                          class="markdown-content"
+                          v-html="wrapFormula(item)"
+                        ></li>
+                      </ul>
+                      <p v-else class="blank-empty">未填写</p>
+                    </div>
+                    <div class="blank-preview-block">
+                      <span>判分说明</span>
+                      <p class="muted small">{{ blankNotes(props.previewModel.previewQuestion.gradingRubricDraft) || '未填写' }}</p>
+                    </div>
+                  </article>
+                </div>
+                <p
+                  v-if="!hasBlankPreview(props.previewModel.previewQuestion.gradingRubric) && !hasBlankPreview(props.previewModel.previewQuestion.gradingRubricDraft)"
+                  class="muted small"
+                >
+                  尚未填写标准答案。
+                </p>
+              </section>
               <section v-else-if="props.previewModel.previewQuestion.subQuestions.length" class="preview-section">
                 <h4>小问列表</h4>
                 <ul class="sub-list">
@@ -123,7 +219,7 @@ watch(
                 </ul>
               </section>
               <section
-                v-if="!isChoiceQuestion(props.previewModel.previewQuestion) && props.previewModel.previewQuestion.gradingRubric?.subQuestions?.length"
+                v-if="!isChoiceQuestion(props.previewModel.previewQuestion) && !isBlankQuestion(props.previewModel.previewQuestion) && props.previewModel.previewQuestion.gradingRubric?.subQuestions?.length"
                 class="preview-section">
                 <h4>正式评分依据摘要</h4>
                 <p class="muted small">
@@ -144,7 +240,7 @@ watch(
                 </p>
               </section>
               <section
-                v-if="!isChoiceQuestion(props.previewModel.previewQuestion) && props.previewModel.previewQuestion.gradingRubricDraft?.subQuestions?.length"
+                v-if="!isChoiceQuestion(props.previewModel.previewQuestion) && !isBlankQuestion(props.previewModel.previewQuestion) && props.previewModel.previewQuestion.gradingRubricDraft?.subQuestions?.length"
                 class="preview-section">
                 <h4>评分依据草稿摘要</h4>
                 <p class="muted small">
@@ -449,6 +545,36 @@ watch(
   gap: 10px
 }
 
+.blank-preview-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr))
+}
+
+.blank-preview-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e5edf7;
+  border-radius: 18px;
+  background: #fcfdff
+}
+
+.blank-preview-card strong,
+.blank-preview-block span {
+  color: #334155
+}
+
+.blank-preview-block {
+  display: grid;
+  gap: 8px
+}
+
+.blank-empty {
+  margin: 0;
+  color: #64748b
+}
+
 .render-option {
   display: flex;
   gap: 10px;
@@ -565,6 +691,10 @@ watch(
   .preview-paper-frame {
     width: 100%;
     padding: 14px
+  }
+
+  .blank-preview-grid {
+    grid-template-columns: 1fr
   }
 }
 </style>

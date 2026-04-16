@@ -26,17 +26,28 @@
       "defaultRubricTemplateKey": "essay_rubric",
       "defaultRubricVersion": "v1",
       "rubricRequired": true
+    },
+    {
+      "code": "blank",
+      "uiType": "blank",
+      "defaultScorerKey": "rule_based_blank",
+      "defaultResultViewKey": "blank",
+      "defaultRubricTemplateKey": "blank_formula_rubric",
+      "defaultRubricVersion": "v1",
+      "rubricRequired": true
     }
   ],
   "resultViewUiTypes": {
     "choice": "choice",
     "subjective": "subjective",
-    "essay": "subjective"
+    "essay": "subjective",
+    "blank": "blank"
   },
   "answerTypeUiTypes": {
     "single_choice": "choice",
     "multiple_choice": "choice",
     "structured_text": "subjective",
-    "text": "subjective"
+    "text": "subjective",
+    "formula_text": "blank"
   }
 }

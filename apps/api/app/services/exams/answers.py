@@ -9,7 +9,7 @@ from app.adapters.exam_subjective_attachment_storage import (
     remove_managed_exam_subjective_attachment,
     store_exam_subjective_attachment_bytes,
 )
-from app.core.exam_fields import answer_type_uses_option_selection
+from app.core.exam_fields import answer_type_uses_formula_submission, answer_type_uses_option_selection
 from app.models import ExamSessionAnswer, User
 from app.services.exam_serializers import now_utc, serialize_exam_answer
 from app.services.service_errors import ConflictError, ValidationError
@@ -70,6 +70,11 @@ def save_exam_answer(
             if normalized_option not in option_keys:
                 raise ValidationError("选项无效")
         normalized_subjective_answer = ""
+    elif answer_type_uses_formula_submission(question.answer_type):
+        normalized_option = ""
+        normalized_subjective_answer_mode = "text"
+        if len(normalized_subjective_answer) > 1000:
+            raise ValidationError("填空题答案不能超过 1000 个字符")
     else:
         normalized_option = ""
         normalized_subjective_answer_mode = normalize_subjective_answer_mode(subjective_answer_mode)
@@ -91,7 +96,7 @@ def save_exam_answer(
     answer.selected_option = normalized_option
     answer.subjective_answer = normalized_subjective_answer
     answer.subjective_answer_mode = normalized_subjective_answer_mode
-    if answer_type_uses_option_selection(question.answer_type) or normalized_subjective_answer_mode == "text":
+    if answer_type_uses_option_selection(question.answer_type) or answer_type_uses_formula_submission(question.answer_type) or normalized_subjective_answer_mode == "text":
         answer.subjective_answer_attachment = {}
         clear_subjective_ocr_state(answer)
     elif not str((answer.subjective_answer_attachment or {}).get("url") or "").strip():
@@ -105,7 +110,7 @@ def save_exam_answer(
     db.add(answer)
     db.commit()
     db.refresh(answer)
-    if answer_type_uses_option_selection(question.answer_type) or normalized_subjective_answer_mode == "text":
+    if answer_type_uses_option_selection(question.answer_type) or answer_type_uses_formula_submission(question.answer_type) or normalized_subjective_answer_mode == "text":
         remove_managed_exam_subjective_attachment(previous_attachment)
 
     return {"message": "ok", "savedAt": answer.saved_at, "answer": serialize_exam_answer(answer)}
@@ -127,7 +132,7 @@ def upload_exam_subjective_answer_image(
         raise ConflictError("考试已结束，不能继续上传主观题作答图")
 
     _item, question = resolve_session_item_or_404(db, session, question_uid)
-    if answer_type_uses_option_selection(question.answer_type):
+    if answer_type_uses_option_selection(question.answer_type) or answer_type_uses_formula_submission(question.answer_type):
         raise ValidationError("只有主观题支持上传作答图")
 
     try:
@@ -184,7 +189,7 @@ def retry_exam_subjective_answer_ocr(db: Session, *, user: User, session_id: int
         raise ConflictError("只有交卷后的图片作答支持重新识别")
 
     _item, question = resolve_session_item_or_404(db, session, question_uid)
-    if answer_type_uses_option_selection(question.answer_type):
+    if answer_type_uses_option_selection(question.answer_type) or answer_type_uses_formula_submission(question.answer_type):
         raise ValidationError("只有主观题支持重新识别")
 
     answer = db.scalar(

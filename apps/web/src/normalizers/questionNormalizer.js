@@ -35,6 +35,12 @@ export function normalizeQuestion(item) {
     subjectiveAnswer: item?.subjectiveAnswer,
     subjectiveAnswerAttachment: item?.subjectiveAnswerAttachment
   })
+  const gradingRubric = item?.gradingRubric ?? {}
+  const rubricCorrectAnswer = normalizeToken(gradingRubric?.extension?.correctAnswer)
+  const resolvedCorrectAnswer =
+    normalizeToken(item?.correctAnswer) ||
+    normalizeToken(item?.answer) ||
+    rubricCorrectAnswer
   return {
     questionUid: String(item?.questionUid ?? ''),
     questionNo: Number(item?.questionId ?? 0),
@@ -62,14 +68,14 @@ export function normalizeQuestion(item) {
       : [],
     options: Array.isArray(item?.options) ? item.options.map(normalizeQuestionOption) : [],
     answer: String(item?.answer || ''),
-    correctAnswer: String(item?.correctAnswer ?? item?.answer ?? ''),
+    correctAnswer: resolvedCorrectAnswer,
     referenceAnswer: String(item?.referenceAnswer ?? ''),
     subQuestions: Array.isArray(item?.subQuestions)
       ? item.subQuestions.map(normalizeSubQuestion)
       : [],
     orderNo: Number(item?.orderNo ?? 0),
     score: Number(item?.score ?? 0),
-    gradingRubric: item?.gradingRubric ?? {}
+    gradingRubric
   }
 }
 

@@ -4,7 +4,7 @@ function normalizeToken(value) {
   return String(value || '').trim().toLowerCase()
 }
 
-const uiTypes = new Set(['choice', 'subjective', 'unsupported'])
+const uiTypes = new Set(['choice', 'subjective', 'blank', 'unsupported'])
 
 function normalizeDefinition(input = {}) {
   const code = normalizeToken(input.code)

@@ -65,7 +65,7 @@ export function useMockExamGlobalOverview({
       accumulation: {
         label: '总练习题量',
         value: overview ? `${Number(overview.submittedQuestions || 0)} 题` : '--',
-        objectiveText: `客观题 ${overview ? Number(overview.objectiveSubmittedQuestions || 0) : '--'}`,
+        objectiveText: `即时判分题 ${overview ? Number(overview.objectiveSubmittedQuestions || 0) : '--'}`,
         subjectiveText: `主观题 ${overview ? Number(overview.subjectiveSubmittedQuestions || 0) : '--'}`
       }
     }

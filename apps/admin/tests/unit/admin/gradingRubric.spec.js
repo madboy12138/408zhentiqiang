@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  BLANK_RUBRIC_TEMPLATE_KEY,
   ESSAY_RUBRIC_TEMPLATE_KEY,
   collectGradingRubricWarnings,
   hasRubricContent,
@@ -36,5 +37,36 @@ describe('gradingRubric essay helpers', () => {
 
     expect(hasRubricContent(rubric, { questionType: 'essay' })).toBe(false)
     expect(collectGradingRubricWarnings(rubric, { questionType: 'essay' })).toEqual(['当前还没有评分依据草稿。'])
+  })
+
+  it('normalizes blank rubric draft into fixed formula schema', () => {
+    const rubric = normalizeGradingRubricDraft(
+      {
+        extension: {
+          correctAnswer: ' \\frac{1}{2} ',
+          acceptedAliases: '0.5\n\\dfrac{1}{2}',
+          gradingNotes: ' 只做规则判分。 '
+        }
+      },
+      { questionType: 'blank' }
+    )
+
+    expect(rubric.templateKey).toBe(BLANK_RUBRIC_TEMPLATE_KEY)
+    expect(rubric.subQuestions).toEqual([])
+    expect(rubric.extension).toEqual({
+      inputMode: 'formula_editor',
+      normalizationProfile: 'formula_latex_v1',
+      correctAnswer: '\\frac{1}{2}',
+      acceptedAliases: ['0.5', '\\dfrac{1}{2}'],
+      gradingNotes: '只做规则判分。'
+    })
+    expect(hasRubricContent(rubric, { questionType: 'blank' })).toBe(true)
+  })
+
+  it('reports empty blank rubric draft as missing content', () => {
+    const rubric = normalizeGradingRubricDraft({}, { questionType: 'blank' })
+
+    expect(hasRubricContent(rubric, { questionType: 'blank' })).toBe(false)
+    expect(collectGradingRubricWarnings(rubric, { questionType: 'blank' })).toEqual(['当前还没有评分依据草稿。'])
   })
 })

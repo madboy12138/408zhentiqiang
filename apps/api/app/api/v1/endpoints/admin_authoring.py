@@ -144,6 +144,8 @@ def publish_question_draft(payload: QuestionDraftInput, db: Session = Depends(ge
 
 @router.post("/generate-grading-rubric")
 def generate_question_grading_rubric(payload: QuestionRubricGenerationInput) -> dict:
+    if str(payload.questionType or "").strip() == "blank" or str(payload.answerType or "").strip() == "formula_text":
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="填空题不支持 AI 生成评分依据。")
     if str(payload.answerType or "").strip() not in {"text", "structured_text"}:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="只有主观题支持生成评分依据。")
 

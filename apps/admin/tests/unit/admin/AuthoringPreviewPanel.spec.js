@@ -200,4 +200,42 @@ describe('AuthoringPreviewPanel', () => {
 
     view.unmount()
   })
+
+  it('renders blank formula answers from rubric extensions', () => {
+    const view = mountPreviewPanel({
+      previewModel: {
+        previewQuestion: createPreviewQuestion({
+          examCode: '301',
+          questionType: 'blank',
+          answerType: 'formula_text',
+          options: [],
+          answer: '',
+          gradingRubric: {
+            templateKey: 'blank_formula_rubric',
+            extension: {
+              correctAnswer: '\\frac{1}{2}',
+              acceptedAliases: ['0.5'],
+              gradingNotes: '只做规则判分。'
+            }
+          },
+          gradingRubricDraft: {
+            templateKey: 'blank_formula_rubric',
+            extension: {
+              correctAnswer: '\\frac{1}{2}',
+              acceptedAliases: ['0.50'],
+              gradingNotes: '草稿说明。'
+            }
+          }
+        })
+      }
+    })
+
+    expect(view.container.textContent).toContain('填空判分配置')
+    expect(view.container.textContent).toContain('正式版')
+    expect(view.container.textContent).toContain('草稿')
+    expect(view.container.textContent).toContain('只做规则判分。')
+    expect(view.container.textContent).toContain('草稿说明。')
+
+    view.unmount()
+  })
 })

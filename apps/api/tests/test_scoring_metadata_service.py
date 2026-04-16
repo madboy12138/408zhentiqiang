@@ -49,7 +49,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(semantics["rubricTemplateKey"], "subjective_rubric")
         self.assertEqual(semantics["rubricVersion"], "v1")
         self.assertEqual(semantics["resultViewKey"], "subjective")
-        self.assertEqual([item["code"] for item in metadata_items], ["choice", "comprehensive"])
+        self.assertEqual([item["code"] for item in metadata_items], ["blank", "choice", "comprehensive"])
 
     def test_resolve_question_type_semantics_for_333_comprehensive(self) -> None:
         with self.SessionLocal() as db:
@@ -105,7 +105,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(semantics["scorerKey"], "rule_based_objective")
         self.assertEqual(semantics["rubricTemplateKey"], "")
         self.assertEqual(semantics["resultViewKey"], "choice")
-        self.assertEqual([item["code"] for item in metadata_items], ["choice"])
+        self.assertEqual([item["code"] for item in metadata_items], ["blank", "choice"])
 
     def test_resolve_question_type_semantics_for_199_essay(self) -> None:
         with self.SessionLocal() as db:
@@ -125,6 +125,39 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(semantics["rubricVersion"], "v1")
         self.assertEqual(semantics["resultViewKey"], "essay")
         self.assertEqual([item["code"] for item in metadata_items], ["essay"])
+
+    def test_resolve_question_type_semantics_for_301_blank(self) -> None:
+        with self.SessionLocal() as db:
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code="301",
+                section_code="advanced_math",
+                answer_type="formula_text",
+                question_type_code="blank",
+            )
+            metadata_items = list_exam_question_type_metadata(db, exam_code="301", section_code="advanced_math")
+
+        self.assertEqual(semantics["examName"], "数学一")
+        self.assertEqual(semantics["sectionLabel"], "高等数学")
+        self.assertEqual(semantics["questionTypeLabel"], "填空题")
+        self.assertEqual(semantics["scorerKey"], "rule_based_blank")
+        self.assertEqual(semantics["rubricTemplateKey"], "blank_formula_rubric")
+        self.assertEqual(semantics["rubricVersion"], "v1")
+        self.assertEqual(semantics["resultViewKey"], "blank")
+        self.assertEqual([item["code"] for item in metadata_items], ["blank", "choice", "comprehensive"])
+
+    def test_metadata_includes_blank_for_199_math_only(self) -> None:
+        with self.SessionLocal() as db:
+            math_items = list_exam_question_type_metadata(db, exam_code="199", section_code="math")
+            logic_items = list_exam_question_type_metadata(db, exam_code="199", section_code="logic")
+            ds_items = list_exam_question_type_metadata(db, exam_code="408", section_code="ds")
+
+        self.assertEqual([item["code"] for item in math_items], ["blank", "choice"])
+        self.assertEqual(math_items[0]["allowedAnswerTypes"], ["formula_text"])
+        self.assertEqual(math_items[0]["rubricTemplateKey"], "blank_formula_rubric")
+        self.assertEqual(math_items[0]["resultViewKey"], "blank")
+        self.assertEqual([item["code"] for item in logic_items], ["choice"])
+        self.assertEqual([item["code"] for item in ds_items], ["choice", "comprehensive"])
 
     def test_build_question_row_from_source_adds_scoring_metadata_fields(self) -> None:
         row = build_question_row_from_source(
@@ -208,6 +241,44 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(row["section"], "principles")
         self.assertEqual(row["grading_rubric"]["templateKey"], "subjective_rubric")
         self.assertEqual(row["grading_rubric"]["templateVersion"], "v1")
+
+    def test_build_question_row_from_source_supports_blank_formula(self) -> None:
+        row = build_question_row_from_source(
+            {
+                "examCode": "301",
+                "year": 2026,
+                "questionId": 12,
+                "answerType": "formula_text",
+                "questionType": "blank",
+                "section": "advanced_math",
+                "score": 4,
+                "title": "301 填空题",
+                "pointIds": ["MATH-1-1"],
+                "answer": "",
+                "subQuestions": [],
+                "gradingRubric": {
+                    "templateKey": "blank_formula_rubric",
+                    "templateVersion": "v1",
+                    "status": "published",
+                    "extension": {
+                        "correctAnswer": r"\frac{1}{2}",
+                        "acceptedAliases": ["0.5"],
+                        "gradingNotes": "只做规则判分。"
+                    },
+                },
+            },
+            stem="已知极限值为 __ 。",
+            analysis="关注分式与小数写法。",
+            source_label="301 填空题",
+        )
+
+        self.assertEqual(row["scorer_key"], "rule_based_blank")
+        self.assertEqual(row["rubric_template_key"], "blank_formula_rubric")
+        self.assertEqual(row["rubric_template_version"], "v1")
+        self.assertEqual(row["result_view_key"], "blank")
+        self.assertEqual(row["answer"], "")
+        self.assertEqual(row["sub_questions"], [])
+        self.assertEqual(row["grading_rubric"]["extension"]["correctAnswer"], r"\frac{1}{2}")
 
 
 if __name__ == "__main__":

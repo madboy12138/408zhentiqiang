@@ -114,6 +114,7 @@ onMounted(async () => {
           :rubric-model="page.rubricModel"
           :media-model="page.mediaModel"
           :editor-model="page.editorModel"
+          :render-markdown="renderMarkdown"
           :change-exam="page.handleDraftExamChange"
         />
       </section>

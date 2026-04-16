@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive } from 'vue'
+import BlankFormulaRubricPanel from './BlankFormulaRubricPanel.vue'
 import SubjectiveGradingRubricPanel from './SubjectiveGradingRubricPanel.vue'
 
 const rawProps = defineProps({
@@ -8,6 +9,10 @@ const rawProps = defineProps({
   rubricModel: { type: Object, required: true },
   mediaModel: { type: Object, required: true },
   editorModel: { type: Object, required: true },
+  renderMarkdown: {
+    type: Function,
+    default: (source) => String(source || '')
+  },
   changeExam: { type: Function, required: true }
 })
 
@@ -29,6 +34,7 @@ const props = reactive({
   get questionTypeOptions() { return draft.questionTypeOptions },
   get answerTypeOptions() { return draft.answerTypeOptions },
   get isChoice() { return draft.isChoice },
+  get isBlank() { return draft.isBlank },
   get availableAnswerKeys() { return draft.availableAnswerKeys },
   get maxChoiceOptions() { return draft.MAX_CHOICE_OPTIONS },
   get identityLocked() { return draft.identityLocked },
@@ -277,8 +283,16 @@ const toggleFocusSection = editor.toggleFocusSection
             <section v-show="!isFocusMode" class="section surface" data-section="options">
           <div class="section-head">
             <div>
-              <h3>{{ props.isChoice ? '选项与答案' : '主观题结构' }}</h3>
-              <p class="section-copy">{{ props.isChoice ? '答案直接绑定在选项卡上，审题时不需要再对照额外下拉框。' : '默认由 AI 根据完整题干自动识别小问。' }}</p>
+              <h3>{{ props.isChoice ? '选项与答案' : props.isBlank ? '填空评分' : '主观题结构' }}</h3>
+              <p class="section-copy">
+                {{
+                  props.isChoice
+                    ? '答案直接绑定在选项卡上。'
+                    : props.isBlank
+                      ? '标准答案、等价答案与公式预览集中维护。'
+                      : '默认由 AI 根据完整题干自动识别小问。'
+                }}
+              </p>
             </div>
             <button v-if="props.isChoice" type="button" class="ghost-btn" :disabled="props.options.length >= props.maxChoiceOptions" @click="props.addOption">
               添加选项
@@ -341,6 +355,13 @@ const toggleFocusSection = editor.toggleFocusSection
                 ></textarea>
               </article>
             </div>
+          </template>
+
+          <template v-else-if="props.isBlank">
+            <BlankFormulaRubricPanel
+              :rubric-model="rubric"
+              :render-markdown="rawProps.renderMarkdown"
+            />
           </template>
 
           <template v-else>

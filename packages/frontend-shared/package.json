@@ -10,6 +10,7 @@
     "./domain/question-taxonomy": "./src/domain/questionTaxonomy.js",
     "./domain/rubric": "./src/domain/rubric.js",
     "./domain/exam-session-state": "./src/domain/examSessionState.js",
+    "./formula": "./src/formula/normalization.js",
     "./markdown": "./src/markdown/index.js",
     "./markdown/runtime": "./src/markdown/runtime.js",
     "./question-bank": "./src/questionBank/index.js",

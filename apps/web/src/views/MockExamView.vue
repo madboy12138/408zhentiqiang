@@ -368,7 +368,7 @@ const heroFooterStats = computed(() => {
                         <strong>{{ formatScore(item.finalTotalScore, item.finalTotalPossible) }}</strong>
                       </div>
                       <div class="record-metric metric-objective">
-                        <span>客观题</span>
+                        <span>即时判分题</span>
                         <strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong>
                       </div>
                       <div class="record-metric metric-subjective">

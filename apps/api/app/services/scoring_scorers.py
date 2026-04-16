@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.services.blank_scoring import build_blank_scoring_result
 from app.services.scoring_contracts import build_scoring_result_contract
 
 
@@ -77,4 +78,21 @@ def score_with_essay_rubric(
         rubric_template_key=str(semantics.get("rubricTemplateKey") or "").strip(),
         rubric_version=str(semantics.get("rubricVersion") or "").strip(),
         result_view_key=str(semantics.get("resultViewKey") or "essay").strip(),
+    )
+
+
+def score_with_rule_based_blank(
+    *,
+    question,
+    grading_rubric: dict[str, Any],
+    answer_text: str,
+    item_score: int,
+    semantics: dict[str, Any],
+) -> dict[str, Any]:
+    return build_blank_scoring_result(
+        question=question,
+        grading_rubric=grading_rubric,
+        answer_text=answer_text,
+        item_score=item_score,
+        semantics=semantics,
     )

@@ -35,7 +35,7 @@ def _normalize_definition(input_value: object) -> QuestionTaxonomyDefinition:
     source = input_value if isinstance(input_value, dict) else {}
     code = _normalize_token(source.get("code"))
     ui_type = _normalize_token(source.get("uiType"))
-    if not code or ui_type not in {"choice", "subjective"}:
+    if not code or ui_type not in {"choice", "subjective", "blank"}:
         raise ValueError(f"invalid question taxonomy definition: {code or '<empty>'}")
     return QuestionTaxonomyDefinition(
         code=code,

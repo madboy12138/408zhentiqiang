@@ -9,10 +9,12 @@ import { useQuestionDrawerNav } from '../composables/useQuestionDrawerNav'
 import { useQuestionDrawerState } from '../composables/useQuestionDrawerState'
 import {
   getQuestionPracticeComponent,
+  questionUsesFormulaSubmission,
   questionUsesOptionSelection,
   questionUsesTextSubmission
 } from '../question-types/registry'
 import QuestionDrawerBottomBar from './question-drawer/QuestionDrawerBottomBar.vue'
+import QuestionDrawerBlankPanel from './question-drawer/QuestionDrawerBlankPanel.vue'
 import QuestionDrawerChoicePanel from './question-drawer/QuestionDrawerChoicePanel.vue'
 import QuestionDrawerHeader from './question-drawer/QuestionDrawerHeader.vue'
 import QuestionDrawerSubjectivePanel from './question-drawer/QuestionDrawerSubjectivePanel.vue'
@@ -122,6 +124,7 @@ const emit = defineEmits([
 ])
 
 const practicePanelComponentMap = {
+  QuestionDrawerBlankPanel,
   QuestionDrawerChoicePanel,
   QuestionDrawerSubjectivePanel
 }
@@ -182,6 +185,21 @@ const practicePanelProps = computed(() => {
     }
   }
 
+  if (questionUsesFormulaSubmission(props.question?.type)) {
+    return {
+      isLoggedIn: props.isLoggedIn,
+      draftText: subjectiveDraftText.value,
+      draftHint: subjectiveDraftHint.value,
+      characterCount: subjectiveCharacterCount.value,
+      submissionSummary: subjectiveSubmissionSummary.value,
+      canResubmit: canResubmitSubjective.value,
+      submitDisabled: submitDisabled.value,
+      hasLatestAnswer: hasLatestSubjectiveAnswer.value,
+      latestAnswer: normalizedSubjectiveAnswer.value,
+      renderMarkdown
+    }
+  }
+
   if (questionUsesTextSubmission(props.question?.type)) {
     return {
       subQuestions: props.question?.subQuestions || [],
@@ -209,7 +227,7 @@ const practicePanelListeners = computed(() => {
     }
   }
 
-  if (questionUsesTextSubmission(props.question?.type)) {
+  if (questionUsesFormulaSubmission(props.question?.type) || questionUsesTextSubmission(props.question?.type)) {
     return {
       'update-draft': handleSubjectiveInput,
       submit: handleSubmit

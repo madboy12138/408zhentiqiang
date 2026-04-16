@@ -9,6 +9,7 @@ import {
 const answerTypeLabelMap = {
   single_choice: '单选',
   multiple_choice: '多选',
+  formula_text: '公式填空',
   structured_text: '结构化文本',
   text: '文本'
 }
@@ -99,6 +100,10 @@ export function getAnswerTypeLabel(answerType) {
 export function answerTypeUsesOptions(answerType) {
   const normalizedAnswerType = normalizeToken(answerType)
   return normalizedAnswerType === 'single_choice' || normalizedAnswerType === 'multiple_choice'
+}
+
+export function answerTypeUsesFormula(answerType) {
+  return normalizeToken(answerType) === 'formula_text'
 }
 
 export function createQuestionDraftDefaults(examCode) {

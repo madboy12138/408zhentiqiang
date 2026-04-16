@@ -12,9 +12,10 @@ import time
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.core.exam_fields import answer_type_uses_option_selection
+from app.core.exam_fields import answer_type_uses_immediate_scoring, answer_type_uses_text_submission
 from app.models import ExamSession, User
 from app.services.exam_serializers import (
+    build_reference_answer,
     get_section_label,
     normalize_subjective_answer_attachment,
     normalize_subjective_ocr_warnings,
@@ -62,7 +63,7 @@ def get_reviewable_exam_items(
         answer = bundle.answer_map.get(item.question_uid)
         include_item = True
 
-        if answer_type_uses_option_selection(question.answer_type):
+        if answer_type_uses_immediate_scoring(question.answer_type):
             # 客观题在 reviewable / wrong_only 下都只看“做错或未答”的题；
             # all 才会把整张卷子完整放出来。
             is_correct = bool(answer and answer.is_correct)
@@ -82,7 +83,7 @@ def session_needs_subjective_grading(db: Session, session: ExamSession) -> bool:
     bundle = load_session_bundle(db, session)
     for item in bundle.items:
         question = bundle.question_map.get(item.question_uid)
-        if not question or answer_type_uses_option_selection(question.answer_type):
+        if not question or not answer_type_uses_text_submission(question.answer_type):
             continue
         answer = bundle.answer_map.get(item.question_uid)
         status = str(answer.subjective_grading_status if answer else "not_applicable").strip() or "not_applicable"
@@ -119,13 +120,22 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
         bucket["label"] = get_section_label(question.exam_code, question.section)
         bucket["total"] += 1
 
-        if answer_type_uses_option_selection(question.answer_type):
-            # 结果页里客观题既要生成逐题列表，也要同步累加分科统计和错题列表。
+        if answer_type_uses_immediate_scoring(question.answer_type):
+            # 结果页里即时判分题既要生成逐题列表，也要同步累加分科统计和错题列表。
             objective_count += 1
-            if answer and answer.selected_option:
+            submitted_option = str(answer.selected_option if answer else "").strip()
+            submitted_answer = str(answer.subjective_answer if answer else "").strip()
+            correct_answer = build_reference_answer(question)
+            if answer and (submitted_option or submitted_answer):
                 bucket["submitted"] += 1
 
-            status = "correct" if answer and answer.is_correct else ("wrong" if answer and answer.selected_option else "unanswered")
+            status = (
+                "correct"
+                if answer and answer.is_correct
+                else "wrong"
+                if answer and (submitted_option or submitted_answer)
+                else "unanswered"
+            )
             objective_items.append(
                 {
                     "questionUid": item.question_uid,
@@ -143,9 +153,13 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
                     "resultViewKey": question.result_view_key,
                     "score": item.score,
                     "title": question.title,
-                    "selectedOption": answer.selected_option if answer else "",
-                    "correctAnswer": question.answer,
+                    "selectedOption": submitted_option,
+                    "subjectiveAnswer": submitted_answer,
+                    "correctAnswer": correct_answer,
                     "status": status,
+                    "isCorrect": bool(answer and answer.is_correct),
+                    "scoreAwarded": int(answer.score_awarded or 0) if answer else 0,
+                    "gradingResult": answer.subjective_grading_result if answer else {},
                 }
             )
 
@@ -170,8 +184,12 @@ def build_exam_result_payload(db: Session, session: ExamSession) -> dict:
                         "resultViewKey": question.result_view_key,
                         "score": item.score,
                         "title": question.title,
-                        "selectedOption": answer.selected_option if answer else "",
-                        "correctAnswer": question.answer,
+                        "selectedOption": submitted_option,
+                        "subjectiveAnswer": submitted_answer,
+                        "correctAnswer": correct_answer,
+                        "isCorrect": bool(answer and answer.is_correct),
+                        "scoreAwarded": int(answer.score_awarded or 0) if answer else 0,
+                        "gradingResult": answer.subjective_grading_result if answer else {},
                     }
                 )
             continue
