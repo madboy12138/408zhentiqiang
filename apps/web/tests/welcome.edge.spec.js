@@ -34,19 +34,19 @@ test.describe('迎宾页 Edge', () => {
     })
   })
 
-  test('我的科目为空时可以切换到专业课和公共课', async ({ page }) => {
+  test('我的科目为空时不展示多余说明和快捷按钮，仍可通过 tabs 切换分类', async ({ page }) => {
     await page.goto('/')
 
     await page.locator('.welcome-category-tabs').getByRole('button', { name: '我的科目' }).click()
     await expect(page.locator('.welcome-empty')).toContainText('登录后可收藏科目')
-    await expect(page.locator('.welcome-empty')).toContainText('登录后可将常用科目加入“我的科目”。')
+    await expect(page.locator('.welcome-empty')).not.toContainText('登录后可将常用科目加入“我的科目”。')
+    await expect(page.locator('.welcome-empty-actions')).toHaveCount(0)
 
-    await page.locator('.welcome-empty-actions').getByRole('button', { name: '公共课' }).click()
+    await page.locator('.welcome-category-tabs').getByRole('button', { name: '公共课' }).click()
     await expect(page.locator('.exam-card')).toHaveCount(3)
     await expect(page.locator('.exam-card').filter({ hasText: '301 数一' })).toHaveCount(1)
 
-    await page.locator('.welcome-category-tabs').getByRole('button', { name: '我的科目' }).click()
-    await page.locator('.welcome-empty-actions').getByRole('button', { name: '专业课' }).click()
+    await page.locator('.welcome-category-tabs').getByRole('button', { name: '专业课' }).click()
     await expect(page.locator('.exam-card')).toHaveCount(4)
     await expect(page.locator('.exam-card').filter({ hasText: '408 计科' })).toHaveCount(1)
   })

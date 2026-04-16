@@ -115,32 +115,29 @@ describe('ExamSelectionView', () => {
     await nextTick()
 
     expect(container.textContent).toContain('登录后可收藏科目')
-    expect(container.textContent).toContain('登录后可将常用科目加入“我的科目”。')
+    expect(container.textContent).not.toContain('登录后可将常用科目加入“我的科目”。')
     expect(container.querySelectorAll('.exam-card')).toHaveLength(0)
     app.unmount()
   })
 
-  it('shows the favorite empty state and lets the user switch to business tabs', async () => {
+  it('shows the favorite empty state without redundant helper copy or quick actions', async () => {
     const { app, container } = await mountView()
     const favoriteTab = findTab(container, '我的科目')
-    const majorAction = () => Array.from(container.querySelectorAll('.empty-action-button')).find((button) =>
-      button.textContent?.includes('专业课')
-    )
-    const publicAction = () => Array.from(container.querySelectorAll('.empty-action-button')).find((button) =>
-      button.textContent?.includes('公共课')
-    )
+    const majorTab = findTab(container, '专业课')
+    const publicTab = findTab(container, '公共课')
 
     expect(favoriteTab).toBeTruthy()
+    expect(majorTab).toBeTruthy()
+    expect(publicTab).toBeTruthy()
 
     favoriteTab.click()
     await nextTick()
 
     expect(container.textContent).toContain('登录后可收藏科目')
-    expect(container.textContent).toContain('登录后可将常用科目加入“我的科目”。')
-    expect(majorAction()).toBeTruthy()
-    expect(publicAction()).toBeTruthy()
+    expect(container.textContent).not.toContain('登录后可将常用科目加入“我的科目”。')
+    expect(container.querySelectorAll('.empty-action-button')).toHaveLength(0)
 
-    publicAction()?.click()
+    publicTab.click()
     await nextTick()
 
     expect(container.querySelector('.category-tab.is-active')?.textContent).toContain('公共课')
@@ -152,7 +149,7 @@ describe('ExamSelectionView', () => {
     favoriteTab.click()
     await nextTick()
 
-    majorAction()?.click()
+    majorTab.click()
     await nextTick()
 
     expect(container.querySelector('.category-tab.is-active')?.textContent).toContain('专业课')

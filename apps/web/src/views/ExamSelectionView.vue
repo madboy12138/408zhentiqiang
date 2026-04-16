@@ -95,14 +95,12 @@ const emptyState = computed(() => {
   if (activeDisplayTab.value === 'favorite') {
     if (!isFavoriteEnabled.value) {
       return {
-        title: '登录后可收藏科目',
-        description: '登录后可将常用科目加入“我的科目”。'
+        title: '登录后可收藏科目'
       }
     }
 
     return {
-      title: '暂无常用科目',
-      description: '收藏后可快速进入。'
+      title: '暂无常用科目'
     }
   }
 
@@ -361,13 +359,7 @@ onBeforeUnmount(() => {
             </svg>
           </div>
           <strong>{{ emptyState.title }}</strong>
-          <p>{{ emptyState.description }}</p>
-          <div v-if="activeDisplayTab === 'favorite'" class="welcome-empty-actions">
-            <button type="button" class="empty-action-button" @click="handleDisplayTabChange('major')">专业课</button>
-            <button type="button" class="empty-action-button is-secondary" @click="handleDisplayTabChange('public')">
-              公共课
-            </button>
-          </div>
+          <p v-if="emptyState.description">{{ emptyState.description }}</p>
         </section>
       </section>
     </main>
@@ -986,44 +978,6 @@ onBeforeUnmount(() => {
   line-height: 1.72;
 }
 
-.welcome-empty-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.empty-action-button {
-  min-height: 2.5rem;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 8px;
-  background: #165dff;
-  color: #ffffff;
-  font-size: 0.92rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition:
-    background 0.18s ease,
-    box-shadow 0.18s ease;
-}
-
-.empty-action-button:hover {
-  background: #0e4dd8;
-  box-shadow: 0 10px 20px rgba(22, 93, 255, 0.16);
-}
-
-.empty-action-button.is-secondary {
-  background: #e8f3ff;
-  color: #165dff;
-}
-
-.empty-action-button.is-secondary:hover {
-  background: #d6e8ff;
-  box-shadow: none;
-}
-
 @media (max-width: 900px) {
   .welcome-header,
   .section-header {
@@ -1072,16 +1026,6 @@ onBeforeUnmount(() => {
   }
 
   .enter-exam-button {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .welcome-empty-actions {
-    width: 100%;
-    flex-direction: column;
-  }
-
-  .empty-action-button {
     width: 100%;
     justify-content: center;
   }
