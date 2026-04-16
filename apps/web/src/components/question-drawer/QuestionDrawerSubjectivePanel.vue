@@ -1,8 +1,19 @@
 <script setup>
+import { computed } from 'vue'
+import { getVisibleSubQuestions } from '../../utils/subQuestionDisplay'
+
 const props = defineProps({
   subQuestions: {
     type: Array,
     default: () => []
+  },
+  stemText: {
+    type: String,
+    default: ''
+  },
+  renderMarkdown: {
+    type: Function,
+    default: (value) => String(value || '')
   },
   isLoggedIn: {
     type: Boolean,
@@ -48,6 +59,8 @@ const props = defineProps({
 
 const emit = defineEmits(['update-draft', 'submit'])
 
+const visibleSubQuestions = computed(() => getVisibleSubQuestions(props.subQuestions, props.stemText))
+
 function handleInput(event) {
   // 主观题输入保持受控模式，草稿真正存放在外层状态里，便于切题后恢复。
   emit('update-draft', String(event?.target?.value || ''))
@@ -57,6 +70,20 @@ function handleInput(event) {
 <template>
   <div class="subjective-panel">
     <section class="subjective-workspace learn-glass-card">
+      <div v-if="visibleSubQuestions.length" class="subjective-prompts">
+        <p class="subjective-prompts-title">作答要求</p>
+        <ol class="subjective-prompts-list">
+          <li
+            v-for="(item, index) in visibleSubQuestions"
+            :key="item.id"
+            class="subjective-prompts-item"
+          >
+            <span v-if="visibleSubQuestions.length > 1" class="subjective-prompts-index">({{ index + 1 }})</span>
+            <div class="subjective-prompts-text markdown-content" v-html="renderMarkdown(item.stem)"></div>
+          </li>
+        </ol>
+      </div>
+
       <div class="subjective-head">
         <div>
           <span class="essay-label">我的作答</span>
@@ -141,6 +168,45 @@ function handleInput(event) {
 .subjective-workspace {
   display: grid;
   gap: 0.75rem;
+}
+
+.subjective-prompts {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.subjective-prompts-title {
+  margin: 0;
+  color: var(--learn-text-strong);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.subjective-prompts-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.subjective-prompts-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  color: var(--learn-text-body);
+  line-height: 1.7;
+}
+
+.subjective-prompts-index {
+  flex-shrink: 0;
+  color: var(--learn-text-muted);
+  font-size: 0.84rem;
+  line-height: 1.7;
+}
+
+.subjective-prompts-text :deep(p) {
+  margin: 0;
 }
 
 .subjective-head,

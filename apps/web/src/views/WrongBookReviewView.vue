@@ -372,6 +372,7 @@ async function handleRemoveCurrentQuestion() {
             <QuestionDrawerSubjectivePanel
               v-else
               :sub-questions="currentQuestion.subQuestions || []"
+              :stem-text="currentQuestion.stem || ''"
               :is-logged-in="true"
               :draft-text="currentSubjectiveDraft"
               :draft-hint="currentSubmitted ? '已提交，可修改后重交。' : '修改后可重新提交。'"
@@ -382,6 +383,7 @@ async function handleRemoveCurrentQuestion() {
               :submit-disabled="submitDisabled"
               :has-latest-answer="Boolean(String(currentSubjectiveAnswer || '').trim())"
               :latest-answer="currentSubjectiveAnswer"
+              :render-markdown="renderMarkdown"
               @update-draft="handleUpdateSubjectiveDraft"
             />
 

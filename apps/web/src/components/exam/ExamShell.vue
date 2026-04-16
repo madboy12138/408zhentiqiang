@@ -153,7 +153,8 @@ const currentQuestionPanelProps = computed(() => {
   return {
     question: props.currentQuestion,
     answer: props.currentAnswer,
-    imageState: props.currentSubjectiveImageState
+    imageState: props.currentSubjectiveImageState,
+    renderMarkdown
   }
 })
 const currentQuestionPanelListeners = computed(() => {
