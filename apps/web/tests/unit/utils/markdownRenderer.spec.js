@@ -15,4 +15,14 @@ describe('web markdownRenderer', () => {
     expect(html).toContain('<p>第一段</p>')
     expect(html).toContain('<p>第二段</p>')
   })
+  it('renders pure math option content with katex instead of raw text', () => {
+    const html = renderMarkdown('$\\frac{1}{14}$')
+    const container = document.createElement('div')
+    container.innerHTML = html
+
+    expect(container.querySelector('.katex')).not.toBeNull()
+    expect(html).not.toContain('$')
+    expect(container.textContent).toContain('1')
+    expect(container.textContent).toContain('14')
+  })
 })

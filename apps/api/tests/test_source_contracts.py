@@ -64,6 +64,25 @@ def collect_legacy_keys(value, *, path: str = "") -> list[str]:
 
 
 class SourceContractTestCase(unittest.TestCase):
+    def build_choice_payload(self, **overrides) -> dict:
+        payload = {
+            "examCode": "396",
+            "year": 2025,
+            "questionId": 1,
+            "answerType": "single_choice",
+            "questionType": "choice",
+            "section": "math",
+            "score": 2,
+            "title": "公式校验测试题",
+            "pointIds": ["MATH-1-1"],
+            "options": [{"key": "A", "text": "A"}, {"key": "B", "text": "B"}],
+            "answer": "A",
+            "stem": "题干",
+            "analysis": "解析",
+        }
+        payload.update(overrides)
+        return payload
+
     def test_question_source_requires_camel_case_metadata_keys(self) -> None:
         with self.assertRaisesRegex(ValueError, "pointIds"):
             build_question_row_from_source(
@@ -137,6 +156,92 @@ class SourceContractTestCase(unittest.TestCase):
         self.assertEqual(rubric["subQuestions"][0]["sourceQuestionIndexes"], [1])
         self.assertEqual(rubric["extension"]["dimensions"][0]["key"], "task_response")
         self.assertEqual(rubric["extension"]["dimensions"][3]["label"], "语言表达")
+
+    def test_question_payload_rejects_bare_latex_in_choice_option_text(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"options\[0\]\.text 检测到未包裹的 LaTeX 公式"):
+            validate_and_transform_payload(
+                self.build_choice_payload(
+                    options=[{"key": "A", "text": r"\frac{1}{14}"}, {"key": "B", "text": "B"}],
+                )
+            )
+
+    def test_question_payload_accepts_wrapped_latex_in_choice_option_text(self) -> None:
+        row = validate_and_transform_payload(
+            self.build_choice_payload(
+                options=[{"key": "A", "text": r"$\frac{1}{14}$"}, {"key": "B", "text": "B"}],
+            )
+        )
+
+        self.assertEqual(row["options"][0]["text"], r"$\frac{1}{14}$")
+
+    def test_question_payload_accepts_inline_formula_in_stem(self) -> None:
+        row = validate_and_transform_payload(
+            self.build_choice_payload(
+                stem=r"已知 $P(B\mid A)=\frac{1}{2}$，则正确结论是（ ）。",
+            )
+        )
+
+        self.assertIn(r"$P(B\mid A)=\frac{1}{2}$", row["stem"])
+
+    def test_question_payload_rejects_unsupported_formula_delimiters(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"stem 使用了不支持的公式定界符 \\( \\)，请改为 \$\.\.\.\$"):
+            validate_and_transform_payload(
+                self.build_choice_payload(
+                    stem=r"已知 \(\frac{1}{2}\) 为概率值，则结论是（ ）。",
+                )
+            )
+
+    def test_question_payload_rejects_unclosed_math_delimiter(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"analysis 数学定界符未闭合"):
+            validate_and_transform_payload(
+                self.build_choice_payload(
+                    analysis=r"根据题意可得 $\frac{1}{2}。",
+                )
+            )
+
+    def test_question_payload_ignores_code_and_images_during_formula_validation(self) -> None:
+        row = validate_and_transform_payload(
+            self.build_choice_payload(
+                analysis="```tex\n\\frac{1}{14}\n```\n\n`\\frac{1}{7}`\n\n![题图](/question-assets/396/2025/1/demo.png)",
+            )
+        )
+
+        self.assertIn("```tex", row["analysis"])
+
+    def test_blank_payload_rejects_bare_latex_in_correct_answer(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError,
+            r"gradingRubric\.extension\.correctAnswer 检测到未包裹的 LaTeX 公式",
+        ):
+            validate_and_transform_payload(
+                {
+                    "examCode": "301",
+                    "year": 2026,
+                    "questionId": 12,
+                    "answerType": "formula_text",
+                    "questionType": "blank",
+                    "section": "advanced_math",
+                    "score": 4,
+                    "title": "blank 公式校验测试",
+                    "pointIds": ["AM-1-1"],
+                    "options": [],
+                    "answer": "",
+                    "stem": "已知极限值为 __ 。",
+                    "analysis": "关注分式写法。",
+                    "subQuestions": [],
+                    "gradingRubric": {
+                        "templateKey": "blank_formula_rubric",
+                        "templateVersion": "v1",
+                        "status": "published",
+                        "extension": {
+                            "correctAnswer": r"\frac{1}{2}",
+                            "acceptedAliases": ["0.5"],
+                            "gradingNotes": "只做规则判分。",
+                        },
+                    },
+                    "gradingRubricDraft": {},
+                }
+            )
 
     def test_question_payload_ignores_legacy_question_uid_key(self) -> None:
         row = validate_and_transform_payload(

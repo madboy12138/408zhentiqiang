@@ -445,7 +445,7 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
                     "templateVersion": "v1",
                     "status": "published",
                     "extension": {
-                        "correctAnswer": r"\frac{1}{2}",
+                        "correctAnswer": r"$\frac{1}{2}$",
                         "acceptedAliases": ["0.5", r"\dfrac{1}{2}"],
                         "gradingNotes": "只做规则判分。"
                     },
@@ -455,7 +455,7 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
                     "templateVersion": "v1",
                     "status": "draft",
                     "extension": {
-                        "correctAnswer": r"\frac{1}{2}",
+                        "correctAnswer": r"$\frac{1}{2}$",
                         "acceptedAliases": ["0.5"],
                         "gradingNotes": "草稿说明。"
                     },
@@ -473,11 +473,11 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(payload["question"]["answer"], "")
         self.assertEqual(payload["question"]["subQuestions"], [])
         self.assertEqual(payload["question"]["gradingRubric"]["templateKey"], "blank_formula_rubric")
-        self.assertEqual(payload["question"]["gradingRubric"]["extension"]["correctAnswer"], r"\frac{1}{2}")
+        self.assertEqual(payload["question"]["gradingRubric"]["extension"]["correctAnswer"], r"$\frac{1}{2}$")
         self.assertIn("answerType: formula_text", payload["markdown"])
         self.assertIn("questionType: blank", payload["markdown"])
         self.assertIn("rubricTemplateKey: blank_formula_rubric", payload["markdown"])
-        self.assertIn(r"correctAnswer: \frac{1}{2}", payload["markdown"])
+        self.assertIn(r"correctAnswer: $\frac{1}{2}$", payload["markdown"])
 
     def test_preview_rejects_blank_without_correct_answer(self) -> None:
         response = self.client.post(

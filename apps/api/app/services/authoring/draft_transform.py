@@ -18,6 +18,17 @@ from .markdown_codec import parse_front_matter, parse_sections
 from .rubric_schema import parse_grading_rubric, parse_score_value, parse_sub_questions
 
 
+FORMULA_COMMAND_RE = re.compile(
+    r"\\(?:frac|dfrac|tfrac|sqrt|sum|prod|int|oint|lim|sin|cos|tan|cot|sec|csc|ln|log|exp|partial|mathrm|mathbb|mathbf|left|right|begin|end|mid|times|cdot)\b"
+)
+FORMULA_IGNORED_REGION_PATTERNS = (
+    re.compile(r"```[\s\S]*?```"),
+    re.compile(r"~~~[\s\S]*?~~~"),
+    re.compile(r"`[^`\n]*`"),
+    re.compile(r"!\[[^\]]*]\([^)\n]*\)"),
+)
+
+
 def parse_point_ids(raw_value) -> list[str]:
     if isinstance(raw_value, str):
         tokens = re.split(r"[\s,，;；]+", raw_value)
@@ -78,6 +89,113 @@ def normalize_answer_value(raw_value, *, answer_type: str) -> str:
             seen.add(item)
         return ",".join(normalized_tokens)
     return str(raw_value or "").strip().upper()
+
+
+def _mask_formula_ignored_regions(text: str) -> str:
+    masked = text
+    for pattern in FORMULA_IGNORED_REGION_PATTERNS:
+        masked = pattern.sub(lambda match: " " * len(match.group(0)), masked)
+    return masked
+
+
+def _is_unescaped_dollar(text: str, index: int) -> bool:
+    if text[index] != "$":
+        return False
+    backslash_count = 0
+    cursor = index - 1
+    while cursor >= 0 and text[cursor] == "\\":
+        backslash_count += 1
+        cursor -= 1
+    return backslash_count % 2 == 0
+
+
+def _mask_math_regions(text: str) -> tuple[str, str | None, int | None]:
+    output: list[str] = []
+    state: str | None = None
+    open_index: int | None = None
+    index = 0
+
+    while index < len(text):
+        if _is_unescaped_dollar(text, index):
+            token_length = 2 if index + 1 < len(text) and text[index + 1] == "$" else 1
+            token_kind = "display" if token_length == 2 else "inline"
+
+            if state is None:
+                state = token_kind
+                open_index = index
+                output.extend(" " * token_length)
+                index += token_length
+                continue
+
+            if state == token_kind:
+                state = None
+                open_index = None
+                output.extend(" " * token_length)
+                index += token_length
+                continue
+
+        output.append(" " if state else text[index])
+        index += 1
+
+    return "".join(output), state, open_index
+
+
+def _build_formula_preview(text: str, start: int, *, width: int = 40) -> str:
+    fragment = text[start : start + width]
+    return " ".join(fragment.replace("\r", " ").replace("\n", " ").split())
+
+
+def _validate_formula_text(field_path: str, raw_text: str, *, source_label: str) -> None:
+    text = str(raw_text or "")
+    if not text.strip():
+        return
+
+    masked = _mask_formula_ignored_regions(text)
+
+    inline_delimiter_match = re.search(r"\\\(", masked)
+    if inline_delimiter_match:
+        preview = _build_formula_preview(text, inline_delimiter_match.start())
+        raise ValueError(f"{source_label} {field_path} 使用了不支持的公式定界符 \\( \\)，请改为 $...$：{preview}")
+
+    display_delimiter_match = re.search(r"\\\[", masked)
+    if display_delimiter_match:
+        preview = _build_formula_preview(text, display_delimiter_match.start())
+        raise ValueError(f"{source_label} {field_path} 使用了不支持的公式定界符 \\[ \\]，请改为 $$...$$：{preview}")
+
+    math_masked, unclosed_kind, open_index = _mask_math_regions(masked)
+    if unclosed_kind:
+        preview = _build_formula_preview(text, open_index or 0)
+        raise ValueError(f"{source_label} {field_path} 数学定界符未闭合：{preview}")
+
+    bare_command_match = FORMULA_COMMAND_RE.search(math_masked)
+    if bare_command_match:
+        preview = _build_formula_preview(text, bare_command_match.start())
+        raise ValueError(f"{source_label} {field_path} 检测到未包裹的 LaTeX 公式：{preview}")
+
+
+def _validate_formula_fields(
+    *,
+    source_label: str,
+    stem_text: str,
+    analysis_text: str,
+    options: list[dict],
+    sub_questions: list[dict],
+    grading_rubric: dict,
+    answer_type: str,
+) -> None:
+    _validate_formula_text("stem", stem_text, source_label=source_label)
+    _validate_formula_text("analysis", analysis_text, source_label=source_label)
+
+    for index, option in enumerate(options):
+        _validate_formula_text(f"options[{index}].text", str(option.get("text") or ""), source_label=source_label)
+
+    for index, item in enumerate(sub_questions):
+        _validate_formula_text(f"subQuestions[{index}].stem", str(item.get("stem") or ""), source_label=source_label)
+
+    if answer_type_uses_formula_submission(answer_type):
+        extension = grading_rubric.get("extension") if isinstance(grading_rubric, dict) else {}
+        correct_answer = extension.get("correctAnswer") if isinstance(extension, dict) else ""
+        _validate_formula_text("gradingRubric.extension.correctAnswer", str(correct_answer or ""), source_label=source_label)
 
 
 def _resolve_score(data: dict, *, answer_type: str, sub_questions: list[dict], grading_rubric: dict, source_label: str) -> int:
@@ -236,6 +354,16 @@ def build_question_row_from_source(
         sub_questions=sub_questions,
         grading_rubric=grading_rubric,
         source_label=source_label,
+    )
+
+    _validate_formula_fields(
+        source_label=source_label,
+        stem_text=stem_text,
+        analysis_text=analysis_text,
+        options=options,
+        sub_questions=sub_questions,
+        grading_rubric=grading_rubric,
+        answer_type=answer_type,
     )
 
     return {
