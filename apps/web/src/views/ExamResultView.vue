@@ -47,11 +47,11 @@ const subjectGridColumnCount = computed(() => {
 
 <template>
   <section class="exam-result-view" :style="currentExamAccentStyle">
-    <div v-if="loading && !result?.session" class="result-state loading">正在加载本场模拟结果...</div>
+    <div v-if="loading && !result?.session" class="result-state loading">结果加载中...</div>
     <div v-else-if="errorText && !result?.session" class="result-state error">
       <strong>结果加载失败</strong>
       <p>{{ errorText }}</p>
-      <span class="state-hint">系统会自动重试，请稍候。</span>
+      <span class="state-hint">稍后重试。</span>
     </div>
 
     <template v-else-if="result?.session">
@@ -59,7 +59,7 @@ const subjectGridColumnCount = computed(() => {
         <div class="result-head-row">
           <LearningBackButton class="page-back-btn" label="返回" @click="goBackToMockExam" />
           <span v-if="currentExamWorkspaceCard?.title" class="result-workspace-pill">{{ currentExamWorkspaceCard.title }}</span>
-          <h2>真题模考结果</h2>
+          <h2>模考结果</h2>
           <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
         </div>
         <p v-if="durationSummaryText" class="result-duration-summary">{{ durationSummaryText }}</p>
@@ -70,14 +70,12 @@ const subjectGridColumnCount = computed(() => {
           <div class="processing-hero-main">
             <div class="processing-status-pill">
               <span class="processing-status-dot" aria-hidden="true"></span>
-              <span>AI 导师深度批阅中...</span>
+              <span>批改中</span>
             </div>
             <div class="processing-copy-stack">
               <h3 class="processing-hero-title">主观题正在批改中</h3>
-              <p class="processing-hero-highlight">客观题成绩已生成，结果会自动更新</p>
-              <p class="processing-hero-description">
-                系统正在整理主观题结果，并陆续生成每道题的批改反馈。
-              </p>
+              <p class="processing-hero-highlight">客观题已出分</p>
+              <p class="processing-hero-description">主观题结果更新中。</p>
             </div>
             <div class="processing-chip-row">
               <span class="processing-chip">
@@ -184,8 +182,8 @@ const subjectGridColumnCount = computed(() => {
               <span class="legend-line subjective">{{ ringDisplay?.subjectiveLabel }}</span>
             </div>
             <div v-else class="score-ring-legend muted">
-              <span class="legend-line objective">部分题目结果暂未生成</span>
-              <span class="legend-line subjective">可先查看已完成部分</span>
+              <span class="legend-line objective">部分题目未出分</span>
+              <span class="legend-line subjective">先看已完成部分</span>
             </div>
           </div>
         </section>
@@ -194,13 +192,13 @@ const subjectGridColumnCount = computed(() => {
       <section class="result-summary-grid dual-track-grid">
         <article class="track-card summary-card objective-track-card">
           <div class="track-card-head">
-            <small>客观题攻坚表现</small>
+            <small>客观题</small>
             <span class="track-rate-pill">{{ `${result.summary.objectiveAccuracy}%` }} 正确率</span>
           </div>
           <div class="track-score-row">
             <strong>{{ `${result.session.objectiveScore}/${result.session.objectiveTotalScore}` }}</strong>
           </div>
-          <p>客观题成绩已经汇总，这部分结果会直接计入本场总分。</p>
+          <p>已计入总分。</p>
           <div class="track-progress" aria-hidden="true">
             <span :style="{ width: `${objectiveRatio}%` }"></span>
           </div>
@@ -208,8 +206,8 @@ const subjectGridColumnCount = computed(() => {
 
         <article class="track-card summary-card subjective-track-card">
           <div class="track-card-head">
-            <small>主观题待复盘</small>
-            <span class="track-status-pill">诊断摘要</span>
+            <small>主观题</small>
+            <span class="track-status-pill">状态</span>
           </div>
           <div class="track-score-row">
             <strong>{{ `${result.session.subjectiveAwardedScore}/${result.session.subjectiveTotalScore}` }}</strong>
@@ -223,9 +221,8 @@ const subjectGridColumnCount = computed(() => {
       <section class="result-panel">
         <div class="section-head">
           <div class="section-title-group">
-            <span class="section-badge">全卷综合统计</span>
+            <span class="section-badge">分科表现</span>
           </div>
-          <span>按本次试卷的题目分布查看整体答题情况</span>
         </div>
         <div class="subject-grid" :style="{ '--subject-columns': subjectGridColumnCount }">
           <article v-for="subject in subjectCards" :key="subject.subject" class="subject-card">
@@ -245,7 +242,6 @@ const subjectGridColumnCount = computed(() => {
         <div class="section-head">
           <div>
             <h3>客观题答题明细（1-40）</h3>
-            <span>保留整卷客观题作答情况，便于快速查看解析。</span>
           </div>
         </div>
         <div class="heatmap-shell objective-shell">
@@ -272,15 +268,14 @@ const subjectGridColumnCount = computed(() => {
               <span>{{ item.questionId }}</span>
             </button>
           </div>
-          <div v-else class="empty-tip result-list-empty">当前还没有可展示的客观题作答情况。</div>
+          <div v-else class="empty-tip result-list-empty">暂无客观题结果。</div>
         </div>
       </section>
 
       <section class="result-section subjective-archive-section">
         <div class="section-head">
           <div>
-            <h3>主观题智能档案</h3>
-            <span>按每道题的当前结果整理主观题反馈，便于快速定位需要回看的内容。</span>
+            <h3>主观题结果</h3>
           </div>
         </div>
         <p v-if="retryOcrErrorText" class="error-text">{{ retryOcrErrorText }}</p>
@@ -320,16 +315,16 @@ const subjectGridColumnCount = computed(() => {
                   :disabled="isRetryingSubjectiveOcr(item.questionUid)"
                   @click.stop="retrySubjectiveOcr(item)"
                 >
-                  {{ isRetryingSubjectiveOcr(item.questionUid) ? '正在重新识别...' : '重新识别原图' }}
+                  {{ isRetryingSubjectiveOcr(item.questionUid) ? '识别中...' : '重新识别' }}
                 </button>
               </article>
           </div>
-          <div v-else class="empty-tip result-list-empty">当前还没有可展示的主观题结果。</div>
+          <div v-else class="empty-tip result-list-empty">暂无主观题结果。</div>
         </div>
       </section>
 
       <div class="result-exit-actions">
-        <button type="button" class="result-exit-btn" @click="goBackToMockExam">返回真题模考首页</button>
+        <button type="button" class="result-exit-btn" @click="goBackToMockExam">返回模考首页</button>
       </div>
     </template>
   </section>

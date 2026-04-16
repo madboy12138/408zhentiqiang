@@ -181,7 +181,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
       await page.getByRole('button', { name: '确认交卷', exact: true }).click()
 
       await expect(page.locator('.exam-result-view')).toBeVisible()
-      await expect(page.getByText('主观题智能档案').first()).toBeVisible()
+      await expect(page.getByText('主观题结果').first()).toBeVisible()
       await audit.capture(page, 'S11', '结果页', {
         fullPage: true,
         name: 'exam-result',

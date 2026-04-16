@@ -121,8 +121,6 @@ test.describe.serial('Edge 考后复盘', () => {
     await expect(page.locator('.review-list-item.active .result-dot.wrong')).toBeVisible()
     await expect(page.locator('.analysis-block')).toBeVisible()
     await expect(page.locator('.workspace-actions')).toBeVisible()
-    await expect(page.getByText('仅加入已作答且判错的客观题；主观题、未答题和正确题不会加入错题本。')).toBeVisible()
-
     await page.getByRole('button', { name: '一键加入 1 道客观错题', exact: true }).click()
     await expect(page.getByRole('button', { name: '客观错题已全部加入', exact: true })).toBeVisible()
 
@@ -181,7 +179,7 @@ test.describe.serial('Edge 考后复盘', () => {
     const sessionId = Number(page.url().match(/\/mock-exam\/result\/(\d+)/)?.[1] || 0)
     expect(sessionId).toBeGreaterThan(0)
 
-    const subjectiveSummaryCard = page.locator('.summary-card').filter({ hasText: '主观题待复盘' }).first()
+    const subjectiveSummaryCard = page.locator('.summary-card').filter({ hasText: '主观题' }).first()
     const subjectiveArchiveEntry = page.getByRole('button', {
       name: `查看 ${year} 年第 ${question.questionId} 题全卷解析`
     })

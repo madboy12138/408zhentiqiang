@@ -39,7 +39,6 @@ const {
   wrongBookButtonLabel,
   addSingleToWrongBook,
   objectiveWrongBookBatchButtonLabel,
-  objectiveWrongBookBatchHint,
   canAddObjectiveWrongBookBatch,
   isAddingObjectiveWrongBookBatch,
   addObjectiveWrongBookBatch,
@@ -102,7 +101,7 @@ const selectedItemHeaderChips = computed(() => {
       :has-workspace="Boolean(selectedItem)"
       :error-text="errorText"
       error-title="考试复盘加载失败"
-      loading-text="正在加载本场考试复盘内容..."
+      loading-text="复盘加载中..."
       :action-error-text="actionErrorText"
       toolbar-class="review-toolbar"
       layout-class="review-layout"
@@ -121,7 +120,7 @@ const selectedItemHeaderChips = computed(() => {
           </div>
           <div class="review-toolbar-facts">
             <span>{{ reviewScopeLabel }}</span>
-            <span>当前题量 {{ summary.totalReviewItems }}</span>
+            <span>{{ `${summary.totalReviewItems} 题` }}</span>
           </div>
         </div>
         <div class="review-toolbar-side">
@@ -139,12 +138,10 @@ const selectedItemHeaderChips = computed(() => {
               class="batch-wrong-book-btn"
               :disabled="!canAddObjectiveWrongBookBatch"
               :aria-busy="isAddingObjectiveWrongBookBatch ? 'true' : 'false'"
-              :title="objectiveWrongBookBatchHint"
               @click="addObjectiveWrongBookBatch"
             >
               {{ objectiveWrongBookBatchButtonLabel }}
             </button>
-            <p>{{ objectiveWrongBookBatchHint }}</p>
           </div>
         </div>
       </template>
@@ -176,7 +173,7 @@ const selectedItemHeaderChips = computed(() => {
             <ReviewWorkspaceHeader
               :order-text="`第 ${selectedItem.questionId} 题`"
               order-class="question-order"
-              :title="selectedItem.title || '错题复盘区'"
+              :title="selectedItem.title || '题目详情'"
               meta-class="workspace-meta"
               :chips="selectedItemHeaderChips"
             />
@@ -207,7 +204,7 @@ const selectedItemHeaderChips = computed(() => {
               :disabled="isRetryingSubjectiveOcr"
               @click="retrySelectedSubjectiveOcr"
             >
-              {{ isRetryingSubjectiveOcr ? '正在重新识别...' : '重新识别原图' }}
+              {{ isRetryingSubjectiveOcr ? '识别中...' : '重新识别' }}
             </button>
             <button
               type="button"
@@ -223,8 +220,8 @@ const selectedItemHeaderChips = computed(() => {
       </template>
 
       <template #empty>
-        <strong>这场考试暂时没有需要复盘的题目</strong>
-        <p>这次状态不错，可以直接返回结果页查看成绩，或者继续下一场模拟。</p>
+        <strong>暂无可复盘题目</strong>
+        <p>返回结果页，或继续下一场模考。</p>
       </template>
 
       <template #footer>

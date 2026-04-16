@@ -23,7 +23,6 @@ vi.mock('vue-router', () => ({
 vi.mock('../../../../src/composables/useExamReviewWrongBook.js', () => ({
   useExamReviewWrongBook: () => ({
     actionErrorText: ref(''),
-    batchHintText: '仅加入已作答且判错的客观题；主观题、未答题和正确题不会加入错题本。',
     canBatchAddToWrongBook: vi.fn(() => false),
     clearActionError: vi.fn(),
     isBatchAddingWrongBook: ref(false),

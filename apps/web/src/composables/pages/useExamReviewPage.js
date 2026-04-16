@@ -39,7 +39,6 @@ export function useExamReviewPage(props, emit) {
 
   const {
     actionErrorText,
-    batchHintText,
     canBatchAddToWrongBook,
     clearActionError,
     isBatchAddingWrongBook,
@@ -76,7 +75,6 @@ export function useExamReviewPage(props, emit) {
   const selectedItemTypeLabel = computed(() => getQuestionTypeLabel(selectedItem.value?.type))
   const selectedItemReviewModel = computed(() => buildReviewViewModel(selectedItem.value || {}))
   const selectedItemReviewSections = computed(() => selectedItemReviewModel.value?.contentSections || [])
-  const objectiveWrongBookBatchHint = computed(() => batchHintText)
   const objectiveWrongBookBatchButtonLabel = computed(() => wrongBookBatchButtonLabel(reviewItems.value))
   const canAddObjectiveWrongBookBatch = computed(() => canBatchAddToWrongBook(reviewItems.value))
   const selectedItemReviewComponent = computed(
@@ -206,7 +204,7 @@ export function useExamReviewPage(props, emit) {
   }
 
   function footerBackText() {
-    return String(route.query.from || 'landing') === 'result' ? '返回考试结果' : '返回真题模考首页'
+    return String(route.query.from || 'landing') === 'result' ? '返回考试结果' : '返回模考首页'
   }
 
   onMounted(() => {
@@ -267,7 +265,6 @@ export function useExamReviewPage(props, emit) {
     loadReviewWorkspace,
     loading,
     objectiveWrongBookBatchButtonLabel,
-    objectiveWrongBookBatchHint,
     reviewItems,
     reviewScopeLabel,
     renderMarkdown,

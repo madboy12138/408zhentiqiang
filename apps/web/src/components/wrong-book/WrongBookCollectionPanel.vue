@@ -30,8 +30,8 @@ const emit = defineEmits(['change-subject', 'start-review', 'open-question', 're
 
 const hasQuestions = computed(() => props.questions.length > 0)
 const primaryActionLabel = computed(() => {
-  if (props.activeSubject === 'all') return '开始复盘全部错题'
-  return `开始复盘${props.activeSubjectLabel}`
+  if (props.activeSubject === 'all') return '开始复盘'
+  return `复盘${props.activeSubjectLabel}`
 })
 const subjectNameMap = computed(() => Object.fromEntries(props.tabs.map((subject) => [subject.key, subject.label])))
 
@@ -63,8 +63,7 @@ function knowledgeLine(question) {
     <header class="wrong-book-summary learn-glass-panel learn-hero-panel">
       <div class="wrong-book-summary-copy">
         <span class="learn-eyebrow">错题复盘</span>
-        <h2>更快定位错题，按学科进入连续复盘</h2>
-        <p>把长页面压缩成一个清晰工作区，先选学科，再进入专注复盘流程。</p>
+        <h2>按学科开始复盘错题</h2>
       </div>
       <div class="wrong-book-summary-stats">
         <strong>{{ totalWrongCount }}</strong>
@@ -90,7 +89,7 @@ function knowledgeLine(question) {
       <div class="wrong-book-list-toolbar">
         <div>
           <h3>{{ activeSubjectLabel }}</h3>
-          <p>{{ hasQuestions ? `当前列表共 ${questions.length} 道题，可直接进入连续复盘。` : '当前分类暂时没有待复盘错题。' }}</p>
+          <p>{{ hasQuestions ? `${questions.length} 题待复盘` : '当前分类暂无错题' }}</p>
         </div>
         <button
           type="button"
@@ -150,8 +149,7 @@ function knowledgeLine(question) {
             <path d="M5 12.5 9.2 17 19 7.5" />
           </svg>
         </div>
-        <strong>这一类暂时没有待复盘题</strong>
-        <p>可以切换其他学科，或者继续做题积累新的复盘样本。</p>
+        <strong>这一类暂无错题</strong>
       </div>
     </section>
   </section>

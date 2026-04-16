@@ -276,8 +276,8 @@ async function handleRemoveCurrentQuestion() {
         <div class="wrong-book-review-toolbar-main">
           <LearningBackButton class="wrong-book-back-btn" label="返回错题列表" @click="goBackToList" />
           <div>
-            <h2>连续复盘</h2>
-            <p>{{ activeSubjectLabel }} · {{ reviewQuestions.length }} 道题 · 当前进度 {{ progressText }}</p>
+            <h2>错题复盘</h2>
+            <p>{{ activeSubjectLabel }} · {{ reviewQuestions.length }} 题 · {{ progressText }}</p>
           </div>
         </div>
         <button
@@ -292,8 +292,7 @@ async function handleRemoveCurrentQuestion() {
 
       <template #empty>
         <div class="wrong-book-review-empty-copy">
-          <strong>当前范围没有待复盘题</strong>
-          <p>这类错题已经清空，可以返回列表继续筛选其他学科。</p>
+          <strong>暂无可复盘错题</strong>
           <button type="button" class="learn-btn learn-btn-primary" @click="goBackToList">返回错题列表</button>
         </div>
       </template>
@@ -356,10 +355,10 @@ async function handleRemoveCurrentQuestion() {
               :sub-questions="currentQuestion.subQuestions || []"
               :is-logged-in="true"
               :draft-text="currentSubjectiveDraft"
-              :draft-hint="currentSubmitted ? '已进入本轮复盘结果态，再次编辑后可重新提交。' : '支持多次修改后重新提交本题作答。'"
+              :draft-hint="currentSubmitted ? '已提交，可修改后重交。' : '修改后可重新提交。'"
               :character-count="String(currentSubjectiveDraft || '').length"
               :max-length="5000"
-              :submission-summary="currentSubmissionTimeText ? `最近提交于 ${currentSubmissionTimeText}` : '本轮复盘尚未提交'"
+              :submission-summary="currentSubmissionTimeText ? `最近提交于 ${currentSubmissionTimeText}` : '未提交'"
               :can-resubmit="false"
               :submit-disabled="submitDisabled"
               :has-latest-answer="Boolean(String(currentSubjectiveAnswer || '').trim())"
@@ -392,9 +391,9 @@ async function handleRemoveCurrentQuestion() {
               :class="`state-${currentSubmissionSyncState}`"
               role="status"
             >
-              <span v-if="currentSubmissionSyncState === 'syncing'">正在同步本次复盘...</span>
-              <span v-else-if="currentSubmissionSyncState === 'synced'">本次复盘已同步</span>
-              <span v-else>{{ currentSubmissionSyncError || '复盘同步失败，请稍后重试' }}</span>
+              <span v-if="currentSubmissionSyncState === 'syncing'">同步中...</span>
+              <span v-else-if="currentSubmissionSyncState === 'synced'">已同步</span>
+              <span v-else>{{ currentSubmissionSyncError || '同步失败，请重试' }}</span>
               <button
                 v-if="currentSubmissionSyncState === 'failed'"
                 type="button"

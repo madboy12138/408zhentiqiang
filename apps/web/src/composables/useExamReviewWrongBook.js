@@ -6,7 +6,6 @@ export function useExamReviewWrongBook({ wrongBookStore, examCode = '', onUpdate
   const normalizedExamCode = String(examCode || '').trim()
   const actionErrorText = ref('')
   const isBatchAddingWrongBook = ref(false)
-  const batchHintText = '仅加入已作答且判错的客观题；主观题、未答题和正确题不会加入错题本。'
 
   const wrongBookByUid = computed(() => {
     return Object.entries(store.itemsByKey).reduce((map, [key, meta]) => {
@@ -164,7 +163,6 @@ export function useExamReviewWrongBook({ wrongBookStore, examCode = '', onUpdate
 
   return {
     actionErrorText,
-    batchHintText,
     canBatchAddToWrongBook,
     clearActionError,
     collectAddableObjectiveWrongItems,
