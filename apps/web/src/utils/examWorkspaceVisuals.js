@@ -1,4 +1,4 @@
-import { getExamDefinition } from '@408zhentiqiang/frontend-shared/exams'
+import { getExamWorkspaceCard } from '@408zhentiqiang/frontend-shared/exams/workspace'
 import { normalizeExamCode } from '../router/examRouteContext'
 
 const FALLBACK_ACCENT_TONE = 'blue'
@@ -86,7 +86,7 @@ export function buildWorkspaceAccentStyle(input) {
 
 export function getWorkspaceCardByExamCode(examCode) {
   const normalizedCode = normalizeExamCode(examCode)
-  return getExamDefinition(normalizedCode)?.workspaceCard || null
+  return getExamWorkspaceCard(normalizedCode)
 }
 
 export function getWorkspaceVisualByExamCode(examCode) {

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
+import { requireExamWorkspaceCard } from '@408zhentiqiang/frontend-shared/exams/workspace'
 import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
 import { useAuth } from '../composables/useAuth'
 import { buildWorkspaceAccentStyle } from '../utils/examWorkspaceVisuals'
@@ -28,12 +29,13 @@ const activeCategory = ref('all')
 const searchTerm = ref('')
 
 function createSearchText(exam) {
+  const workspaceCard = requireExamWorkspaceCard(exam.code)
   return [
     exam.code,
     exam.name,
-    exam.workspaceCard.title,
-    exam.workspaceCard.subtitle,
-    ...(exam.workspaceCard.searchAliases || [])
+    workspaceCard.title,
+    workspaceCard.subtitle,
+    ...(workspaceCard.searchAliases || [])
   ]
     .join(' ')
     .toLowerCase()
@@ -41,21 +43,22 @@ function createSearchText(exam) {
 
 const exams = computed(() =>
   listExamDefinitions().map((exam) => {
+    const workspaceCard = requireExamWorkspaceCard(exam.code)
     const visibleSections = exam.sections.slice(0, MAX_VISIBLE_SECTIONS)
     const hiddenSectionCount = Math.max(exam.sections.length - visibleSections.length, 0)
 
     return {
       ...exam,
-      cardTitle: exam.workspaceCard.title,
-      cardSubtitle: exam.workspaceCard.subtitle,
-      iconKey: exam.workspaceCard.iconKey,
-      accentTone: exam.workspaceCard.accentTone,
-      categoryKey: exam.workspaceCard.categoryKey,
-      categoryLabel: exam.workspaceCard.categoryLabel,
+      cardTitle: workspaceCard.title,
+      cardSubtitle: workspaceCard.subtitle,
+      iconKey: workspaceCard.iconKey,
+      accentTone: workspaceCard.accentTone,
+      categoryKey: workspaceCard.categoryKey,
+      categoryLabel: workspaceCard.categoryLabel,
       searchText: createSearchText(exam),
       visibleSections,
       hiddenSectionCount,
-      accentStyle: buildWorkspaceAccentStyle(exam.workspaceCard)
+      accentStyle: buildWorkspaceAccentStyle(workspaceCard)
     }
   })
 )

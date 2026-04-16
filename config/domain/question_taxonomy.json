@@ -1,0 +1,42 @@
+{
+  "definitions": [
+    {
+      "code": "choice",
+      "uiType": "choice",
+      "defaultScorerKey": "rule_based_objective",
+      "defaultResultViewKey": "choice",
+      "defaultRubricTemplateKey": "",
+      "defaultRubricVersion": "",
+      "rubricRequired": false
+    },
+    {
+      "code": "comprehensive",
+      "uiType": "subjective",
+      "defaultScorerKey": "subjective_rubric",
+      "defaultResultViewKey": "subjective",
+      "defaultRubricTemplateKey": "subjective_rubric",
+      "defaultRubricVersion": "v1",
+      "rubricRequired": true
+    },
+    {
+      "code": "essay",
+      "uiType": "subjective",
+      "defaultScorerKey": "essay",
+      "defaultResultViewKey": "essay",
+      "defaultRubricTemplateKey": "essay_rubric",
+      "defaultRubricVersion": "v1",
+      "rubricRequired": true
+    }
+  ],
+  "resultViewUiTypes": {
+    "choice": "choice",
+    "subjective": "subjective",
+    "essay": "subjective"
+  },
+  "answerTypeUiTypes": {
+    "single_choice": "choice",
+    "multiple_choice": "choice",
+    "structured_text": "subjective",
+    "text": "subjective"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "strictness": ["strict", "normal", "loose"],
+  "status": ["draft", "published"],
+  "partialPolicies": ["allow_partial", "all_or_nothing", "half_if_partial"],
+  "generic": {
+    "templateKey": "subjective_rubric",
+    "templateVersion": "v1"
+  },
+  "essay": {
+    "templateKey": "essay_rubric",
+    "templateVersion": "v1",
+    "dimensions": [
+      { "key": "task_response", "label": "审题立意", "maxScore": 5 },
+      { "key": "organization", "label": "结构组织", "maxScore": 5 },
+      { "key": "argumentation", "label": "论证内容", "maxScore": 6 },
+      { "key": "language", "label": "语言表达", "maxScore": 4 }
+    ]
+  },
+  "templates": [
+    {
+      "templateKey": "subjective_rubric",
+      "version": "v1",
+      "label": "通用主观题评分模板",
+      "status": "active",
+      "baseSchema": {
+        "supportsSubQuestions": true,
+        "supportsScoringPoints": true,
+        "resultContract": "v1"
+      },
+      "extensionSchema": {
+        "allowedKeys": ["notes", "gradingFocus", "keywords"],
+        "kind": "generic"
+      }
+    },
+    {
+      "templateKey": "essay_rubric",
+      "version": "v1",
+      "label": "写作题评分模板",
+      "status": "active",
+      "baseSchema": {
+        "supportsSubQuestions": true,
+        "supportsScoringPoints": true,
+        "resultContract": "v1"
+      },
+      "extensionSchema": {
+        "allowedKeys": ["dimensions", "styleNotes", "outline"],
+        "kind": "essay"
+      }
+    }
+  ]
+}

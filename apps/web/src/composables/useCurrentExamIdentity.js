@@ -1,10 +1,10 @@
 import { computed } from 'vue'
-import { getExamDefinition } from '@408zhentiqiang/frontend-shared/exams'
+import { getExamWorkspaceCard } from '@408zhentiqiang/frontend-shared/exams/workspace'
 import { normalizeExamCode } from '../router/examRouteContext'
 
 function resolveExamTitle(route) {
   const examCode = normalizeExamCode(route?.query?.exam)
-  return String(getExamDefinition(examCode)?.workspaceCard?.title || '').trim()
+  return String(getExamWorkspaceCard(examCode)?.title || '').trim()
 }
 
 export function useCurrentExamIdentity(route) {

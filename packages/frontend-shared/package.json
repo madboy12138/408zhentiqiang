@@ -6,6 +6,10 @@
   "exports": {
     "./api-base-url": "./src/apiBaseUrl/index.js",
     "./exams": "./src/exams/index.js",
+    "./exams/workspace": "./src/exams/workspace.js",
+    "./domain/question-taxonomy": "./src/domain/questionTaxonomy.js",
+    "./domain/rubric": "./src/domain/rubric.js",
+    "./domain/exam-session-state": "./src/domain/examSessionState.js",
     "./markdown": "./src/markdown/index.js",
     "./markdown/runtime": "./src/markdown/runtime.js",
     "./question-bank": "./src/questionBank/index.js",

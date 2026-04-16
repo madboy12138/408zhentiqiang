@@ -1,28 +1,12 @@
-import examConfigDocument from '../../../../config/exams/index.json'
+import examConfigDocument from '../../../../config/exams/core.json'
 
 function normalizeToken(value) {
   return String(value || '').trim()
 }
 
-const WORKSPACE_CARD_ICON_KEYS = new Set(['cpu-core', 'finance-graph', 'book-sprout', 'target-growth'])
-const WORKSPACE_CARD_ACCENT_TONES = new Set(['blue', 'indigo', 'teal', 'orange'])
-
 function normalizeDefinition(input = {}) {
   const code = normalizeToken(input.code)
   const name = normalizeToken(input.name)
-  const workspaceCardInput =
-    typeof input.workspaceCard === 'object' && input.workspaceCard ? input.workspaceCard : {}
-  const workspaceCard = {
-    title: normalizeToken(workspaceCardInput.title),
-    subtitle: normalizeToken(workspaceCardInput.subtitle),
-    iconKey: normalizeToken(workspaceCardInput.iconKey),
-    accentTone: normalizeToken(workspaceCardInput.accentTone),
-    categoryKey: normalizeToken(workspaceCardInput.categoryKey),
-    categoryLabel: normalizeToken(workspaceCardInput.categoryLabel),
-    searchAliases: (Array.isArray(workspaceCardInput.searchAliases) ? workspaceCardInput.searchAliases : [])
-      .map((item) => normalizeToken(item))
-      .filter(Boolean)
-  }
   const standardDurationMinutes = Number(input.standardDurationMinutes || 0)
   const totalScore = Number(input.totalScore || 0)
   const sections = (Array.isArray(input.sections) ? input.sections : [])
@@ -50,23 +34,6 @@ function normalizeDefinition(input = {}) {
   if (!code || !name) {
     throw new Error('Exam config item must define code and name')
   }
-  if (
-    !workspaceCard.title ||
-    !workspaceCard.subtitle ||
-    !workspaceCard.iconKey ||
-    !workspaceCard.accentTone ||
-    !workspaceCard.categoryKey ||
-    !workspaceCard.categoryLabel ||
-    !workspaceCard.searchAliases.length
-  ) {
-    throw new Error(`Exam ${code} must define a complete workspaceCard`)
-  }
-  if (!WORKSPACE_CARD_ICON_KEYS.has(workspaceCard.iconKey)) {
-    throw new Error(`Exam ${code} must define a supported workspaceCard.iconKey`)
-  }
-  if (!WORKSPACE_CARD_ACCENT_TONES.has(workspaceCard.accentTone)) {
-    throw new Error(`Exam ${code} must define a supported workspaceCard.accentTone`)
-  }
   if (!Number.isFinite(standardDurationMinutes) || standardDurationMinutes <= 0) {
     throw new Error(`Exam ${code} must define a positive standardDurationMinutes`)
   }
@@ -83,7 +50,6 @@ function normalizeDefinition(input = {}) {
   return {
     code,
     name,
-    workspaceCard,
     standardDurationMinutes,
     totalScore,
     sections,
