@@ -1,5 +1,6 @@
 import { normalizeQuestion } from './questionNormalizer'
 import { getLearningSectionLabel } from '../constants/subjectConfig'
+import { resolveExamSessionStates } from '@408zhentiqiang/frontend-shared/domain/exam-session-state'
 
 function normalizeSubjectiveAnswerAttachment(attachment) {
   const url = String(attachment?.url ?? '')
@@ -33,7 +34,7 @@ function normalizeDurationRecommendation(item) {
 
 export function normalizeExamSession(session) {
   if (!session) return null
-  return {
+  const normalizedSession = {
     id: Number(session?.id ?? 0),
     examCode: String(session?.examCode || ''),
     examName: String(session?.examName || ''),
@@ -71,6 +72,16 @@ export function normalizeExamSession(session) {
         ? null
         : Number(session?.finalTotalPossible ?? 0),
     finalScoreReady: Boolean(session?.finalScoreReady)
+  }
+  const resolvedStates = resolveExamSessionStates({
+    ...normalizedSession,
+    resultState: session?.resultState,
+    reviewState: session?.reviewState
+  })
+  return {
+    ...normalizedSession,
+    resultState: String(session?.resultState || resolvedStates.resultState || ''),
+    reviewState: String(session?.reviewState || resolvedStates.reviewState || '')
   }
 }
 
@@ -128,9 +139,8 @@ export function normalizeExamYearStats(item) {
   }
 }
 
-function normalizeExamReviewItem(item, fallbackType = 'choice') {
+function normalizeExamReviewItem(item) {
   const normalizedQuestion = normalizeQuestion(item)
-  const legacyType = String(normalizedQuestion.type || item?.type || fallbackType || 'choice')
   const section = String(item?.section || normalizedQuestion.section || '')
   const sectionLabel = String(
     item?.sectionLabel ||
@@ -141,7 +151,6 @@ function normalizeExamReviewItem(item, fallbackType = 'choice') {
   )
   return {
     ...normalizedQuestion,
-    type: legacyType,
     questionId: Number(item?.questionId ?? normalizedQuestion.id ?? 0),
     examCode: String(item?.examCode || normalizedQuestion.examCode || ''),
     answerType: String(item?.answerType || normalizedQuestion.answerType || ''),
@@ -236,13 +245,13 @@ export function normalizeExamResult(payload) {
         }))
       : [],
     objectiveItems: Array.isArray(payload?.objectiveItems)
-      ? payload.objectiveItems.map((item) => normalizeExamReviewItem(item, 'choice'))
+      ? payload.objectiveItems.map((item) => normalizeExamReviewItem(item))
       : [],
     wrongItems: Array.isArray(payload?.wrongItems)
-      ? payload.wrongItems.map((item) => normalizeExamReviewItem(item, 'choice'))
+      ? payload.wrongItems.map((item) => normalizeExamReviewItem(item))
       : [],
     subjectiveItems: Array.isArray(payload?.subjectiveItems)
-      ? payload.subjectiveItems.map((item) => normalizeExamReviewItem(item, 'subjective'))
+      ? payload.subjectiveItems.map((item) => normalizeExamReviewItem(item))
       : []
   }
 }

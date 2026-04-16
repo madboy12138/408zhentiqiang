@@ -1,10 +1,66 @@
 import { choiceQuestionType } from './choice'
 import { subjectiveQuestionType } from './subjective'
+import { resolveQuestionUiType } from '@408zhentiqiang/frontend-shared/domain/question-taxonomy'
 
 // 题型注册表是练习、模考、复盘等场景共享的单一入口，新增题型时优先扩这里。
 const registry = {
   choice: choiceQuestionType,
   subjective: subjectiveQuestionType
+}
+
+const unsupportedQuestionType = {
+  type: 'unsupported',
+  label: '未支持题型',
+  guideStatIcon: 'note',
+  specialPracticeGroup: 'unsupported',
+  answerCardSection: 'subjective',
+  answerInputMode: 'unsupported',
+  practiceComponent: 'QuestionDrawerSubjectivePanel',
+  examComponent: 'ExamSubjectivePanel',
+  reviewComponent: 'SubjectiveReviewPanel',
+  isAnswered() {
+    return false
+  },
+  serializeSubmission() {
+    return {
+      selectedOption: '',
+      subjectiveAnswer: '',
+      isCorrect: null
+    }
+  },
+  validateSubmission() {
+    return false
+  },
+  resolveStatus() {
+    return 'unanswered'
+  },
+  shouldAutoCollectWrong() {
+    return false
+  },
+  buildResultCell(item = {}) {
+    return {
+      tone: 'subjective-failed',
+      label: '未支持题型',
+      description: `题型 ${String(item?.questionTypeCode || item?.questionType || item?.type || 'unknown').trim()} 暂未接入`,
+      section: 'subjective'
+    }
+  },
+  buildReviewModel() {
+    return {
+      answerSummaryLabel: '当前状态',
+      answerSummaryValue: '未支持题型',
+      correctAnswer: '',
+      headerChips: [],
+      contentSections: [
+        {
+          key: 'unsupported-question-type',
+          title: '说明',
+          kind: 'text',
+          value: '当前题型 contract 未接入学习端渲染。'
+        }
+      ]
+    }
+  }
 }
 
 const answerCardSectionOrder = ['objective', 'subjective']
@@ -15,27 +71,15 @@ const answerCardSectionLabelMap = {
 
 function normalizeQuestionType(type) {
   const normalized = String(type || '').trim().toLowerCase()
-  return registry[normalized] ? normalized : 'choice'
+  return registry[normalized] ? normalized : 'unsupported'
 }
 
 export function inferQuestionType(input = {}) {
-  const answerType = String(input?.answerType || '').trim().toLowerCase()
-  if (answerType === 'structured_text') {
-    return 'subjective'
-  }
-  if (answerType === 'single_choice' || answerType === 'multiple_choice') {
-    return 'choice'
-  }
-
-  const explicitType = String(input?.type || '').trim().toLowerCase()
-  if (registry[explicitType]) {
-    return explicitType
-  }
-  return String(input?.subjectiveAnswer || '').trim() ? 'subjective' : 'choice'
+  return resolveQuestionUiType(input)
 }
 
 export function getQuestionTypeDefinition(type) {
-  return registry[normalizeQuestionType(type)]
+  return registry[normalizeQuestionType(type)] || unsupportedQuestionType
 }
 
 export function listQuestionTypeDefinitions() {
@@ -47,7 +91,7 @@ export function getQuestionTypeLabel(type) {
 }
 
 export function getQuestionInputMode(type) {
-  return getQuestionTypeDefinition(type).answerInputMode || 'selection'
+  return getQuestionTypeDefinition(type).answerInputMode || 'unsupported'
 }
 
 export function getSpecialPracticeGroup(type) {

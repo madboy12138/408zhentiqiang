@@ -230,13 +230,13 @@ describe('useAdminAuthoringPage', () => {
 
     expect(store.readinessSummary.value).toEqual({
       completedCount: 0,
-      totalCount: 6,
-      summaryText: '待补充：基本信息、题型与分值，等 4 项待补充',
+      totalCount: 7,
+      summaryText: '待补充：基本信息、题型与分值，等 5 项待补充',
       isComplete: false
     })
     expect(store.canPublish.value).toBe(false)
-    expect(store.publishStatusText.value).toBe('待补充：基本信息、题型与分值，等 4 项待补充')
-    expect(store.publishDisabledReason.value).toBe('待补充：基本信息、题型与分值，等 4 项待补充')
+    expect(store.publishStatusText.value).toBe('待补充：基本信息、题型与分值，等 5 项待补充')
+    expect(store.publishDisabledReason.value).toBe('待补充：基本信息、题型与分值，等 5 项待补充')
   })
 
   it('keeps knowledge point search and selected tags in sync with pointIdsText', async () => {

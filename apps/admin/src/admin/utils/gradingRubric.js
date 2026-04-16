@@ -1,13 +1,20 @@
-export const RUBRIC_STRICTNESS = ['strict', 'normal', 'loose']
-export const RUBRIC_STATUS = ['draft', 'published']
-export const RUBRIC_PARTIAL_POLICIES = ['allow_partial', 'all_or_nothing', 'half_if_partial']
-export const ESSAY_RUBRIC_TEMPLATE_KEY = 'essay_rubric'
-export const ESSAY_DIMENSIONS = [
-  { key: 'task_response', label: '审题立意', maxScore: 5 },
-  { key: 'organization', label: '结构组织', maxScore: 5 },
-  { key: 'argumentation', label: '论证内容', maxScore: 6 },
-  { key: 'language', label: '语言表达', maxScore: 4 }
-]
+import {
+  ESSAY_DIMENSIONS,
+  ESSAY_RUBRIC_TEMPLATE_KEY,
+  ESSAY_RUBRIC_TEMPLATE_VERSION,
+  RUBRIC_PARTIAL_POLICIES,
+  RUBRIC_STATUS,
+  RUBRIC_STRICTNESS
+} from '@408zhentiqiang/frontend-shared/domain/rubric'
+
+export {
+  ESSAY_DIMENSIONS,
+  ESSAY_RUBRIC_TEMPLATE_KEY,
+  ESSAY_RUBRIC_TEMPLATE_VERSION,
+  RUBRIC_PARTIAL_POLICIES,
+  RUBRIC_STATUS,
+  RUBRIC_STRICTNESS
+}
 
 function normalizeScore(rawValue, fallback = 0) {
   const value = Number(rawValue)
@@ -140,7 +147,7 @@ export function createEmptyGradingRubric(status = 'published', options = {}) {
     const subQuestions = extension.dimensions.map((item) => createEssayRubricSubQuestion(item))
     return {
       templateKey: ESSAY_RUBRIC_TEMPLATE_KEY,
-      templateVersion: 'v1',
+      templateVersion: ESSAY_RUBRIC_TEMPLATE_VERSION,
       version: 'v2',
       status: normalizeStatus(status, 'published'),
       updatedBy: '',

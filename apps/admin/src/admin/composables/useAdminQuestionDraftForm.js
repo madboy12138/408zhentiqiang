@@ -1,13 +1,9 @@
 import { computed, reactive, ref, watch } from 'vue'
-import { getOrderedPointEntriesBySubject, getSyllabusPointName } from '../../data/questionBank/syllabus'
-import { specialPracticeSubjectNameMap } from '../../utils/specialPracticeTreeBuilder'
+import { getOrderedPointEntriesBySubject, getSyllabusPointName, getSyllabusSubjectNameByKey } from '../../data/questionBank/syllabus'
 import {
   answerTypeUsesOptions,
   createQuestionDraftDefaults,
   getAnswerTypeLabel,
-  getAnswerTypeOptions,
-  getQuestionTypeLabel as resolveQuestionTypeLabel,
-  getQuestionTypeOptions,
   getSectionLabel as resolveSectionLabel,
   getSectionOptions,
   getSectionTaxonomyKey,
@@ -62,8 +58,8 @@ export function createDefaultDraftForm({ includeOverwrite = false, initialYear, 
     examCode: defaults.examCode,
     year: Number(initialYear) || getDefaultYear(),
     questionId: 1,
-    answerType: defaults.answerType,
-    questionType: defaults.questionType,
+    answerType: '',
+    questionType: '',
     section: defaults.section,
     score: defaults.score,
     title: '',
@@ -71,8 +67,8 @@ export function createDefaultDraftForm({ includeOverwrite = false, initialYear, 
     stem: '',
     analysis: '',
     answer: 'A',
-    gradingRubric: createEmptyGradingRubric('published', { questionType: defaults.questionType }),
-    gradingRubricDraft: createEmptyGradingRubricDraft({ questionType: defaults.questionType })
+    gradingRubric: createEmptyGradingRubric('published', { questionType: '' }),
+    gradingRubricDraft: createEmptyGradingRubricDraft({ questionType: '' })
   }
 
   if (includeOverwrite) {
@@ -142,25 +138,17 @@ export function useAdminQuestionDraftForm({
   const sectionOptions = computed(() => getSectionOptions(form.examCode))
   const questionTypeOptions = computed(() => {
     const metadataItems = normalizeQuestionTypeMetadataItems(questionTypeMetadataRef?.value)
-    if (metadataItems.length) {
-      const metadataOptions = buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
-      if (metadataOptions.length) return metadataOptions
-    }
-    return getQuestionTypeOptions(form.examCode, form.section)
+    return buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
   })
   const answerTypeOptions = computed(() => {
     const metadataItems = normalizeQuestionTypeMetadataItems(questionTypeMetadataRef?.value)
-    if (metadataItems.length) {
-      const metadataQuestionType = buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
-        .find((item) => item.value === String(form.questionType || '').trim())
-      if (metadataQuestionType) {
-        return metadataQuestionType.allowedAnswerTypes.map((answerType) => ({
-          value: answerType,
-          label: getAnswerTypeLabel(answerType)
-        }))
-      }
-    }
-    return getAnswerTypeOptions(form.examCode, form.questionType, form.section)
+    const metadataQuestionType = buildQuestionTypeOptionsFromMetadata(metadataItems, form.examCode, form.section)
+      .find((item) => item.value === String(form.questionType || '').trim())
+    if (!metadataQuestionType) return []
+    return metadataQuestionType.allowedAnswerTypes.map((answerType) => ({
+      value: answerType,
+      label: getAnswerTypeLabel(answerType)
+    }))
   })
 
   const pointIds = computed(() =>
@@ -172,7 +160,7 @@ export function useAdminQuestionDraftForm({
 
   const pointSuggestions = computed(() => {
     const taxonomyKey = getSectionTaxonomyKey(form.examCode, form.section)
-    const syllabusSubject = specialPracticeSubjectNameMap[taxonomyKey] || ''
+    const syllabusSubject = getSyllabusSubjectNameByKey(taxonomyKey)
     return syllabusSubject ? getOrderedPointEntriesBySubject(syllabusSubject) : []
   })
   const selectedPointEntries = computed(() =>
@@ -262,12 +250,12 @@ export function useAdminQuestionDraftForm({
     }
 
     const normalizedQuestionType = String(form.questionType || '').trim()
-    if (!questionTypeOptions.value.some((questionType) => questionType.value === normalizedQuestionType)) {
+    if (questionTypeOptions.value.length && !questionTypeOptions.value.some((questionType) => questionType.value === normalizedQuestionType)) {
       form.questionType = String(questionTypeOptions.value[0]?.value || '')
     }
 
     const normalizedAnswerType = String(form.answerType || '').trim()
-    if (!answerTypeOptions.value.some((answerType) => answerType.value === normalizedAnswerType)) {
+    if (answerTypeOptions.value.length && !answerTypeOptions.value.some((answerType) => answerType.value === normalizedAnswerType)) {
       form.answerType = String(answerTypeOptions.value[0]?.value || '')
     }
 
@@ -356,7 +344,7 @@ export function useAdminQuestionDraftForm({
     if (metadataItems.length) {
       return getMetadataQuestionTypeLabel(metadataItems, questionType)
     }
-    return resolveQuestionTypeLabel(examCode, questionType)
+    return String(questionType || '').trim()
   }
 
   function sectionLabel(examCode, section) {

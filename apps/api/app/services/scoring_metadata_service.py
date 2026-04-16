@@ -10,12 +10,15 @@ from app.core.exam_config import (
     get_exam_section_definition,
     list_exam_definitions,
 )
-from app.core.exam_fields import answer_type_uses_option_selection
+from app.core.question_taxonomy import require_question_taxonomy_definition
+from app.core.rubric_contract import (
+    ESSAY_RUBRIC_TEMPLATE_KEY,
+    ESSAY_RUBRIC_TEMPLATE_VERSION,
+    SUBJECTIVE_RUBRIC_TEMPLATE_KEY,
+    SUBJECTIVE_RUBRIC_TEMPLATE_VERSION,
+    list_rubric_template_definitions,
+)
 from app.models import ExamQuestionTypeBinding, QuestionTypeDefinition, RubricTemplate
-
-
-SUBJECTIVE_RUBRIC_TEMPLATE_KEY = "subjective_rubric"
-ESSAY_RUBRIC_TEMPLATE_KEY = "essay_rubric"
 
 
 def _normalize_token(value: object) -> str:
@@ -35,33 +38,21 @@ def _normalize_answer_types(values: Iterable[object]) -> list[str]:
 
 
 def default_scorer_key_for_question_type(*, question_type_code: str, allowed_answer_types: Iterable[object]) -> str:
-    normalized_question_type = _normalize_token(question_type_code)
-    normalized_answer_types = _normalize_answer_types(allowed_answer_types)
-    if normalized_question_type == "essay":
-        return "essay"
-    if normalized_answer_types and all(answer_type_uses_option_selection(item) for item in normalized_answer_types):
-        return "rule_based_objective"
-    return "subjective_rubric"
+    del allowed_answer_types
+    taxonomy_definition = require_question_taxonomy_definition(question_type_code)
+    return taxonomy_definition.default_scorer_key
 
 
 def default_result_view_key_for_question_type(*, question_type_code: str, allowed_answer_types: Iterable[object]) -> str:
-    normalized_question_type = _normalize_token(question_type_code)
-    normalized_answer_types = _normalize_answer_types(allowed_answer_types)
-    if normalized_question_type == "essay":
-        return "essay"
-    if normalized_answer_types and all(answer_type_uses_option_selection(item) for item in normalized_answer_types):
-        return "choice"
-    return "subjective"
+    del allowed_answer_types
+    taxonomy_definition = require_question_taxonomy_definition(question_type_code)
+    return taxonomy_definition.default_result_view_key
 
 
 def default_rubric_template_key_for_question_type(*, question_type_code: str, allowed_answer_types: Iterable[object]) -> str:
-    normalized_question_type = _normalize_token(question_type_code)
-    normalized_answer_types = _normalize_answer_types(allowed_answer_types)
-    if normalized_answer_types and all(answer_type_uses_option_selection(item) for item in normalized_answer_types):
-        return ""
-    if normalized_question_type == "essay":
-        return ESSAY_RUBRIC_TEMPLATE_KEY
-    return SUBJECTIVE_RUBRIC_TEMPLATE_KEY
+    del allowed_answer_types
+    taxonomy_definition = require_question_taxonomy_definition(question_type_code)
+    return taxonomy_definition.default_rubric_template_key
 
 
 def _build_default_question_type_rows() -> list[dict]:
@@ -72,10 +63,8 @@ def _build_default_question_type_rows() -> list[dict]:
             if question_type.code in seen_codes:
                 continue
             seen_codes.add(question_type.code)
+            taxonomy_definition = require_question_taxonomy_definition(question_type.code)
             allowed_answer_types = _normalize_answer_types(question_type.allowed_answer_types)
-            rubric_required = bool(allowed_answer_types) and not all(
-                answer_type_uses_option_selection(item) for item in allowed_answer_types
-            )
             rows.append(
                 {
                     "code": question_type.code,
@@ -89,10 +78,11 @@ def _build_default_question_type_rows() -> list[dict]:
                         question_type_code=question_type.code,
                         allowed_answer_types=allowed_answer_types,
                     ),
-                    "rubric_required": rubric_required,
+                    "rubric_required": taxonomy_definition.rubric_required,
                     "extension_schema": {
                         "kind": "essay" if question_type.code == "essay" else "generic",
                         "resultContract": "v1",
+                        "uiType": taxonomy_definition.ui_type,
                     },
                 }
             )
@@ -102,35 +92,14 @@ def _build_default_question_type_rows() -> list[dict]:
 def _build_default_rubric_templates() -> list[dict]:
     return [
         {
-            "template_key": SUBJECTIVE_RUBRIC_TEMPLATE_KEY,
-            "version": "v1",
-            "label": "通用主观题评分模板",
-            "status": "active",
-            "base_schema": {
-                "supportsSubQuestions": True,
-                "supportsScoringPoints": True,
-                "resultContract": "v1",
-            },
-            "extension_schema": {
-                "allowedKeys": ["notes", "gradingFocus", "keywords"],
-                "kind": "generic",
-            },
-        },
-        {
-            "template_key": ESSAY_RUBRIC_TEMPLATE_KEY,
-            "version": "v1",
-            "label": "写作题评分模板",
-            "status": "active",
-            "base_schema": {
-                "supportsSubQuestions": True,
-                "supportsScoringPoints": True,
-                "resultContract": "v1",
-            },
-            "extension_schema": {
-                "allowedKeys": ["dimensions", "styleNotes", "outline"],
-                "kind": "essay",
-            },
-        },
+            "template_key": str(item.get("templateKey") or "").strip(),
+            "version": str(item.get("version") or "").strip(),
+            "label": str(item.get("label") or "").strip(),
+            "status": str(item.get("status") or "").strip(),
+            "base_schema": dict(item.get("baseSchema") or {}),
+            "extension_schema": dict(item.get("extensionSchema") or {}),
+        }
+        for item in list_rubric_template_definitions()
     ]
 
 
@@ -262,6 +231,7 @@ def serialize_question_type_metadata(
         "defaultResultViewKey": definition.default_result_view_key,
         "rubricRequired": bool(definition.rubric_required),
         "extensionSchema": dict(definition.extension_schema or {}),
+        "uiType": str((definition.extension_schema or {}).get("uiType") or "").strip(),
         "scorerKey": binding.scorer_key if binding else definition.default_scorer_key,
         "rubricTemplateKey": binding.rubric_template_key if binding else "",
         "rubricVersion": binding.rubric_template_version if binding else "",
@@ -365,6 +335,7 @@ def resolve_question_type_semantics(
         "questionTypeCode": question_type_definition.code,
         "questionTypeLabel": question_type_definition.label,
         "allowedAnswerTypes": allowed_answer_types,
+        "uiType": str((question_type_definition.extension_schema or {}).get("uiType") or "").strip(),
         "scorerKey": binding.scorer_key,
         "rubricTemplateKey": binding.rubric_template_key,
         "rubricVersion": binding.rubric_template_version,
@@ -405,6 +376,7 @@ def derive_question_type_semantics_from_config(
         question_type_code=question_type_definition.code,
         allowed_answer_types=allowed_answer_types,
     )
+    taxonomy_definition = require_question_taxonomy_definition(question_type_definition.code)
     return {
         "examCode": exam_definition.code,
         "examName": exam_definition.name,
@@ -413,22 +385,28 @@ def derive_question_type_semantics_from_config(
         "questionTypeCode": question_type_definition.code,
         "questionTypeLabel": question_type_definition.label,
         "allowedAnswerTypes": allowed_answer_types,
+        "uiType": taxonomy_definition.ui_type,
         "scorerKey": default_scorer_key_for_question_type(
             question_type_code=question_type_definition.code,
             allowed_answer_types=allowed_answer_types,
         ),
         "rubricTemplateKey": rubric_template_key,
-        "rubricVersion": "v1" if rubric_template_key else "",
+        "rubricVersion": (
+            ESSAY_RUBRIC_TEMPLATE_VERSION
+            if rubric_template_key == ESSAY_RUBRIC_TEMPLATE_KEY
+            else SUBJECTIVE_RUBRIC_TEMPLATE_VERSION
+            if rubric_template_key == SUBJECTIVE_RUBRIC_TEMPLATE_KEY
+            else ""
+        ),
         "resultViewKey": default_result_view_key_for_question_type(
             question_type_code=question_type_definition.code,
             allowed_answer_types=allowed_answer_types,
         ),
-        "rubricRequired": bool(allowed_answer_types) and not all(
-            answer_type_uses_option_selection(item) for item in allowed_answer_types
-        ),
+        "rubricRequired": taxonomy_definition.rubric_required,
         "template": None,
         "extensionSchema": {
             "kind": "essay" if question_type_definition.code == "essay" else "generic",
             "resultContract": "v1",
+            "uiType": taxonomy_definition.ui_type,
         },
     }

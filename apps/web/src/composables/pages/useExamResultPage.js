@@ -51,9 +51,7 @@ export function useExamResultPage(sessionIdRef) {
     const subjectiveItems = Array.isArray(result.value?.subjectiveItems) ? result.value.subjectiveItems : []
     const subjectiveAwardedScore = subjectiveItems.reduce((sum, item) => sum + Number(item?.scoreAwarded ?? 0), 0)
     const subjectiveTotalScore = subjectiveItems.reduce((sum, item) => sum + Number(item?.score ?? 0), 0)
-    const finalScoreReady = Boolean(
-      session.finalScoreReady ?? (!hasActiveSubjectiveGrading.value && subjectiveStatusSummary.value.failed === 0)
-    )
+    const finalScoreReady = session.resultState === 'finalized'
     const finalTotalScore = finalScoreReady
       ? Number(session.finalTotalScore ?? (session.objectiveScore + subjectiveAwardedScore))
       : null
@@ -73,10 +71,9 @@ export function useExamResultPage(sessionIdRef) {
   })
 
   const pageHeroMode = computed(() => {
-    const breakdown = scoreBreakdown.value
-    if (!breakdown) return 'processing'
-    if (breakdown.finalScoreReady) return 'graded'
-    if (subjectiveStatusSummary.value.failed > 0) return 'failed'
+    const resultState = String(result.value?.session?.resultState || '')
+    if (resultState === 'finalized') return 'graded'
+    if (resultState === 'grading_failed') return 'failed'
     return 'processing'
   })
 

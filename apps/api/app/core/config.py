@@ -27,7 +27,9 @@ class Settings(BaseSettings):
     exam_subjective_upload_dir: str = "exam-subjective-answers"
     exam_subjective_upload_max_bytes: int = 5 * 1024 * 1024
     question_asset_upload_max_bytes: int = 5 * 1024 * 1024
-    exam_config_path: str = str(Path(__file__).resolve().parents[4] / "config" / "exams" / "index.json")
+    exam_config_path: str = str(Path(__file__).resolve().parents[4] / "config" / "exams" / "core.json")
+    question_taxonomy_path: str = str(Path(__file__).resolve().parents[4] / "config" / "domain" / "question_taxonomy.json")
+    rubric_contract_path: str = str(Path(__file__).resolve().parents[4] / "config" / "domain" / "rubric_contract.json")
     question_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "questions")
     question_asset_root: str = str(Path(__file__).resolve().parents[4] / "assets" / "question-assets")
     rubric_generation_api_key: str = ""

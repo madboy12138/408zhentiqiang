@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.core.exam_config import get_exam_definition
+from app.core.exam_session_state import resolve_exam_session_states
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
 from app.services.exam_duration import calculate_used_minutes
 
@@ -83,6 +84,18 @@ def serialize_exam_session(
             session.duration_minutes if session.status == "expired" else 0,
         )
 
+    resolved_subjective_failed_count = int(subjective_failed_count or 0)
+    resolved_subjective_pending_count = int(subjective_pending_count or 0)
+    resolved_subjective_processing_count = int(subjective_processing_count or 0)
+    session_states = resolve_exam_session_states(
+        status=session.status,
+        final_score_ready=bool(final_score_ready),
+        subjective_failed_count=resolved_subjective_failed_count,
+        subjective_pending_count=resolved_subjective_pending_count,
+        subjective_processing_count=resolved_subjective_processing_count,
+        has_reviewed=session.reviewed_at is not None,
+    )
+
     return {
         "id": session.id,
         "examCode": session.exam_code,
@@ -101,6 +114,8 @@ def serialize_exam_session(
         "submittedAt": as_utc(session.submitted_at),
         "reviewedAt": as_utc(session.reviewed_at),
         "hasReviewed": session.reviewed_at is not None,
+        "resultState": session_states["resultState"],
+        "reviewState": session_states["reviewState"],
         "objectiveScore": session.objective_score,
         "objectiveTotalScore": session.objective_total_score,
         "usedMinutes": int(resolved_used_minutes or 0),
@@ -109,9 +124,9 @@ def serialize_exam_session(
         "subjectiveAwardedScore": int(subjective_awarded_score or 0),
         "subjectiveTotalScore": int(subjective_total_score or 0),
         "subjectiveGradedCount": int(subjective_graded_count or 0),
-        "subjectiveFailedCount": int(subjective_failed_count or 0),
-        "subjectivePendingCount": int(subjective_pending_count or 0),
-        "subjectiveProcessingCount": int(subjective_processing_count or 0),
+        "subjectiveFailedCount": resolved_subjective_failed_count,
+        "subjectivePendingCount": resolved_subjective_pending_count,
+        "subjectiveProcessingCount": resolved_subjective_processing_count,
         "finalTotalScore": final_total_score,
         "finalTotalPossible": final_total_possible,
         "finalScoreReady": bool(final_score_ready),

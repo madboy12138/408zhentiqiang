@@ -2,16 +2,13 @@ from __future__ import annotations
 
 import re
 
-
-STRICTNESS_SET = {"strict", "normal", "loose"}
-RUBRIC_STATUS_SET = {"draft", "published"}
-PARTIAL_POLICY_SET = {"allow_partial", "all_or_nothing", "half_if_partial"}
-ESSAY_RUBRIC_TEMPLATE_KEY = "essay_rubric"
-ESSAY_DIMENSIONS = (
-    {"key": "task_response", "label": "审题立意", "maxScore": 5},
-    {"key": "organization", "label": "结构组织", "maxScore": 5},
-    {"key": "argumentation", "label": "论证内容", "maxScore": 6},
-    {"key": "language", "label": "语言表达", "maxScore": 4},
+from app.core.rubric_contract import (
+    ESSAY_DIMENSIONS,
+    ESSAY_RUBRIC_TEMPLATE_KEY,
+    ESSAY_RUBRIC_TEMPLATE_VERSION,
+    PARTIAL_POLICY_SET,
+    RUBRIC_STATUS_SET,
+    STRICTNESS_SET,
 )
 
 
@@ -308,7 +305,7 @@ def parse_grading_rubric(
         normalized_status = str(raw_value.get("status") or default_status).strip().lower()
         return {
             "templateKey": ESSAY_RUBRIC_TEMPLATE_KEY,
-            "templateVersion": str(raw_value.get("templateVersion") or template_version or "v1").strip() or "v1",
+            "templateVersion": str(raw_value.get("templateVersion") or template_version or ESSAY_RUBRIC_TEMPLATE_VERSION).strip() or ESSAY_RUBRIC_TEMPLATE_VERSION,
             "version": str(raw_value.get("version") or "v2").strip() or "v2",
             "status": normalized_status if normalized_status in RUBRIC_STATUS_SET else default_status,
             "updatedBy": str(raw_value.get("updatedBy") or "").strip(),

@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.exam_session_state import resolve_exam_session_states
 from app.core.config import settings
 from app.models import ExamSession
 from app.services.exam_serializers import now_utc
@@ -105,15 +106,29 @@ def build_exam_stream_payload(db: Session, session_id: int) -> tuple[ExamSession
         return None, None
 
     metrics = build_session_metric_map(db, [session]).get(session.id, {})
+    resolved_final_score_ready = bool(metrics.get("finalScoreReady"))
+    resolved_subjective_pending_count = int(metrics.get("subjectivePendingCount") or 0)
+    resolved_subjective_processing_count = int(metrics.get("subjectiveProcessingCount") or 0)
+    resolved_subjective_failed_count = int(metrics.get("subjectiveFailedCount") or 0)
+    session_states = resolve_exam_session_states(
+        status=session.status,
+        final_score_ready=resolved_final_score_ready,
+        subjective_pending_count=resolved_subjective_pending_count,
+        subjective_processing_count=resolved_subjective_processing_count,
+        subjective_failed_count=resolved_subjective_failed_count,
+        has_reviewed=bool(session.reviewed_at),
+    )
     payload = {
         "sessionId": int(session.id),
         "examCode": session.exam_code,
         "year": int(session.year or 0),
-        "finalScoreReady": bool(metrics.get("finalScoreReady")),
-        "subjectivePendingCount": int(metrics.get("subjectivePendingCount") or 0),
-        "subjectiveProcessingCount": int(metrics.get("subjectiveProcessingCount") or 0),
+        "finalScoreReady": resolved_final_score_ready,
+        "resultState": session_states["resultState"],
+        "reviewState": session_states["reviewState"],
+        "subjectivePendingCount": resolved_subjective_pending_count,
+        "subjectiveProcessingCount": resolved_subjective_processing_count,
         "subjectiveGradedCount": int(metrics.get("subjectiveGradedCount") or 0),
-        "subjectiveFailedCount": int(metrics.get("subjectiveFailedCount") or 0),
+        "subjectiveFailedCount": resolved_subjective_failed_count,
         "hasReviewed": bool(session.reviewed_at),
     }
     return session, payload

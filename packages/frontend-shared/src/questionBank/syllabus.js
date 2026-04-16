@@ -210,6 +210,13 @@ const SUBJECT_META = {
   }
 }
 
+export function getSyllabusSubjectNameByKey(subjectKey) {
+  const normalizedSubjectKey = String(subjectKey || '').trim()
+  return (
+    Object.entries(SUBJECT_META).find(([, meta]) => String(meta?.key || '').trim() === normalizedSubjectKey)?.[0] || ''
+  )
+}
+
 function parsePointId(pointId) {
   const [subjectCode = '', chapterNumber = '', pointNumber = ''] = String(pointId || '').split('-')
   return {

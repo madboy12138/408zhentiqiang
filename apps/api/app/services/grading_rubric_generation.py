@@ -7,15 +7,13 @@ from typing import Any
 import httpx
 
 from app.core.config import settings
+from app.core.rubric_contract import ESSAY_RUBRIC_TEMPLATE_KEY
 from app.db.session import SessionLocal
 from app.services.authoring.rubric_schema import parse_grading_rubric, parse_sub_questions
 from app.services.scoring_metadata_service import (
     derive_question_type_semantics_from_config,
     resolve_question_type_semantics,
 )
-
-ESSAY_RUBRIC_TEMPLATE_KEY = "essay_rubric"
-
 
 def is_essay_question_type(exam_context: dict[str, str]) -> bool:
     return str(exam_context.get("rubricTemplateKey") or "").strip() == ESSAY_RUBRIC_TEMPLATE_KEY

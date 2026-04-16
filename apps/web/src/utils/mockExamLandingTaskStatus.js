@@ -1,19 +1,19 @@
+import { resolveExamSessionStates } from '@408zhentiqiang/frontend-shared/domain/exam-session-state'
+
 function resolveHistoryTime(item) {
   return Date.parse(item?.submittedAt || item?.startedAt || '') || 0
 }
 
 export function isSubjectiveUpdatingSession(session) {
-  if (!session || session.status === 'in_progress') return false
-  if (Boolean(session.finalScoreReady)) return false
-  const pending = Number(session.subjectivePendingCount || 0)
-  const processing = Number(session.subjectiveProcessingCount || 0)
-  return pending + processing > 0
+  if (!session) return false
+  const { resultState } = resolveExamSessionStates(session)
+  return resultState === 'grading_pending' || resultState === 'grading_processing'
 }
 
 export function isReviewRecommendedSession(session) {
-  if (!session || session.status === 'in_progress') return false
-  if (!Boolean(session.finalScoreReady)) return false
-  return !Boolean(session.hasReviewed)
+  if (!session) return false
+  const { reviewState } = resolveExamSessionStates(session)
+  return reviewState === 'reviewable'
 }
 
 export function buildMockExamYearTaskState(historyItems = [], options = {}) {

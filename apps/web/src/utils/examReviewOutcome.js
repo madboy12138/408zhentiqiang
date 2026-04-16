@@ -1,5 +1,7 @@
+import { resolveQuestionUiType } from '@408zhentiqiang/frontend-shared/domain/question-taxonomy'
+
 function normalizeQuestionType(item = {}) {
-  return String(item?.type || '').trim().toLowerCase() === 'subjective' ? 'subjective' : 'choice'
+  return resolveQuestionUiType(item)
 }
 
 function normalizeOption(value) {
@@ -125,7 +127,22 @@ function resolveSubjectiveOutcome(item = {}) {
 }
 
 export function resolveExamReviewOutcome(item = {}) {
-  return normalizeQuestionType(item) === 'subjective'
-    ? resolveSubjectiveOutcome(item)
-    : resolveChoiceOutcome(item)
+  const questionType = normalizeQuestionType(item)
+  if (questionType === 'subjective') {
+    return resolveSubjectiveOutcome(item)
+  }
+  if (questionType === 'choice') {
+    return resolveChoiceOutcome(item)
+  }
+  return {
+    type: 'unsupported',
+    key: 'unsupported',
+    label: '未支持题型',
+    tone: 'subjective-failed',
+    chipTone: 'subjective-failed',
+    scoreText: '',
+    isAnswered: false,
+    isFinal: false,
+    isGraded: false
+  }
 }

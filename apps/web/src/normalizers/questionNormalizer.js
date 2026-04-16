@@ -1,4 +1,5 @@
 import { getLearningSectionLabel } from '../constants/subjectConfig'
+import { resolveQuestionUiType } from '@408zhentiqiang/frontend-shared/domain/question-taxonomy'
 
 function normalizeQuestionOption(option) {
   return {
@@ -18,18 +19,6 @@ function normalizeToken(value) {
   return String(value || '').trim()
 }
 
-function normalizeLegacyQuestionType(answerType, explicitType) {
-  const normalizedAnswerType = normalizeToken(answerType).toLowerCase()
-  if (normalizedAnswerType === 'structured_text') return 'subjective'
-  if (normalizedAnswerType === 'single_choice' || normalizedAnswerType === 'multiple_choice') return 'choice'
-
-  const normalizedExplicitType = normalizeToken(explicitType).toLowerCase()
-  if (normalizedExplicitType === 'choice' || normalizedExplicitType === 'subjective') {
-    return normalizedExplicitType
-  }
-  return 'unsupported'
-}
-
 export function normalizeQuestion(item) {
   const examCode = normalizeToken(item?.examCode)
   const answerType = normalizeToken(item?.answerType)
@@ -37,7 +26,15 @@ export function normalizeQuestion(item) {
   const questionTypeCode = normalizeToken(item?.questionTypeCode ?? questionType)
   const section = normalizeToken(item?.section)
   const sectionLabel = normalizeToken(item?.sectionLabel) || (examCode && section ? getLearningSectionLabel(examCode, section) : '')
-  const legacyType = normalizeLegacyQuestionType(answerType, item?.type)
+  const uiType = resolveQuestionUiType({
+    type: item?.type,
+    answerType,
+    questionType,
+    questionTypeCode,
+    resultViewKey: item?.resultViewKey,
+    subjectiveAnswer: item?.subjectiveAnswer,
+    subjectiveAnswerAttachment: item?.subjectiveAnswerAttachment
+  })
   return {
     questionUid: String(item?.questionUid ?? ''),
     questionNo: Number(item?.questionId ?? 0),
@@ -54,7 +51,7 @@ export function normalizeQuestion(item) {
     resultViewKey: normalizeToken(item?.resultViewKey),
     section,
     sectionLabel,
-    type: legacyType,
+    type: uiType,
     subject: section,
     subjectLabel: sectionLabel,
     title: String(item?.title || ''),
