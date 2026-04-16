@@ -346,8 +346,8 @@ const practicePanelListeners = computed(() => {
 
           <div v-if="!isLoggedIn" class="guest-lock-card">
             <div class="guest-lock-copy">
-              <strong>游客模式仅支持浏览题目内容</strong>
-              <p>登录后可作答、查看解析、加入错题本，并参与题目讨论。</p>
+              <strong>登录后可开始作答</strong>
+              <p>登录后可查看解析、加入错题本和参与讨论。</p>
             </div>
             <button class="guest-login-btn" @click="emit('require-login')">立即登录</button>
           </div>
@@ -383,9 +383,7 @@ const practicePanelListeners = computed(() => {
       />
     </div>
 
-    <div class="drawer-body empty" v-else>
-      点击左侧任意题目，可在此查看题干；登录后可继续作答、查看解析与加入错题本。
-    </div>
+    <div class="drawer-body empty" v-else>选择题目后在这里查看内容。</div>
   </aside>
 </template>
 

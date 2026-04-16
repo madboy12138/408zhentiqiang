@@ -29,6 +29,10 @@ const props = defineProps({
   saveProgress: {
     type: Object,
     default: () => ({})
+  },
+  accentStyle: {
+    type: Object,
+    default: () => ({})
   }
 })
 
@@ -40,16 +44,16 @@ const unsyncedCount = computed(() => {
     (Array.isArray(props.saveProgress?.timedOutUids) ? props.saveProgress.timedOutUids.length : 0)
 })
 
-const dialogTitle = computed(() => (props.timedOut ? '考试已到时，准备交卷' : '确认现在交卷吗？'))
+const dialogTitle = computed(() => (props.timedOut ? '考试已结束' : '确认交卷？'))
 
 const dialogCopy = computed(() => {
   if (props.saveProgress?.active) {
-    return `正在保存交卷前的最后修改：${Number(props.saveProgress?.completed || 0)} / ${Number(props.saveProgress?.total || 0)} 道题。`
+    return `正在保存最后修改：${Number(props.saveProgress?.completed || 0)} / ${Number(props.saveProgress?.total || 0)} 题。`
   }
-  if (unsyncedCount.value > 0) return `还有 ${unsyncedCount.value} 道题未同步，请先重试保存。`
+  if (unsyncedCount.value > 0) return `还有 ${unsyncedCount.value} 题未保存，请先重试。`
   return props.timedOut
-    ? '系统会先把还没落库的答案补保存，再提交本场考试。'
-    : '交卷后客观题会立即判分，主观题会保留作答内容供你后续复盘。'
+    ? '考试已到时，请先完成保存再交卷。'
+    : '交卷后立即评分，主观题答案保留用于复盘。'
 })
 </script>
 
@@ -64,7 +68,8 @@ const dialogCopy = computed(() => {
         class="exam-submit-dialog"
         role="dialog"
         aria-modal="true"
-        :aria-label="timedOut ? '超时交卷提醒' : '确认交卷'"
+        :aria-label="dialogTitle"
+        :style="accentStyle"
       >
         <header class="submit-dialog-head">
           <h3>{{ dialogTitle }}</h3>
@@ -84,7 +89,7 @@ const dialogCopy = computed(() => {
               <dd>{{ answeredCount }}/{{ totalCount }}</dd>
             </div>
             <div class="stats-item">
-              <dt>待检查</dt>
+              <dt>未作答</dt>
               <dd :class="{ warning: pendingReviewCount > 0 }">{{ pendingReviewCount }}</dd>
             </div>
             <div class="stats-item">
@@ -111,10 +116,10 @@ const dialogCopy = computed(() => {
 
         <footer class="submit-dialog-actions">
           <button type="button" class="secondary-btn" :disabled="submitting" @click="emit('close')">
-            继续作答
+            返回检查
           </button>
           <button type="button" class="primary-btn" :disabled="submitting || unsyncedCount > 0" @click="emit('confirm')">
-            {{ submitting ? '正在交卷...' : '确认交卷' }}
+            {{ submitting ? '交卷中...' : '交卷' }}
           </button>
         </footer>
       </section>

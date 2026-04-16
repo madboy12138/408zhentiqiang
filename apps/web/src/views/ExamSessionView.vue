@@ -128,6 +128,7 @@ watch(
       :submitting="submitting"
       :auto-submitting="autoSubmitting"
       :submit-save-progress="submitSaveProgress"
+      :accent-style="currentExamAccentStyle"
       :workspace-card="currentExamWorkspaceCard"
       @back="handleBack"
       @select-question="selectQuestion"

@@ -40,7 +40,7 @@ function setAnswerMode(questionUid, mode) {
           <span class="ocr-step-chip">作答方式</span>
           <h3 class="ocr-title">主观题作答</h3>
         </div>
-        <p class="ocr-tooltip">严格模考中，图片作答会先保存原图，交卷后再自动识别并判分。</p>
+        <p class="ocr-tooltip">图片作答会保留原图，交卷后自动识别。</p>
       </div>
 
       <div class="answer-mode-toggle" role="group" aria-label="主观题作答方式">
@@ -75,28 +75,26 @@ function setAnswerMode(questionUid, mode) {
           @change="handleFileChange($event, question.questionUid)"
         >
         <span class="upload-icon" aria-hidden="true"></span>
-        <span class="upload-text">{{ imageState.uploading ? '正在上传图片...' : '点击或将图片拖拽到此处上传' }}</span>
+        <span class="upload-text">{{ imageState.uploading ? '正在上传...' : '上传图片' }}</span>
         <span class="upload-subtext">
-          {{ imageState.uploading ? '请稍候，图片保存后即可继续作答其他题。' : '支持 JPG / PNG / WEBP / GIF，最大 5MB；交卷后自动识别。' }}
+          {{ imageState.uploading ? '请稍候。' : '支持 JPG / PNG / WEBP / GIF，最大 5MB。' }}
         </span>
       </label>
 
       <div v-else-if="answer.subjectiveAnswerMode === 'image'" class="ocr-preview-area">
         <div class="preview-image-box">
           <div class="preview-image-frame">
-            <img :src="answer.subjectiveAnswerAttachment.url" alt="当前留档图片" class="preview-img">
+            <img :src="answer.subjectiveAnswerAttachment.url" alt="已上传图片" class="preview-img">
           </div>
           <div class="image-actions">
-            <span class="preview-label">当前留档图片</span>
-            <a :href="answer.subjectiveAnswerAttachment.url" target="_blank" rel="noreferrer" class="link-btn">查看原图</a>
+            <span class="preview-label">已上传图片</span>
+            <a :href="answer.subjectiveAnswerAttachment.url" target="_blank" rel="noreferrer" class="link-btn">查看图片</a>
           </div>
         </div>
 
         <div class="preview-controls">
-          <p class="status-label">图片已保存</p>
-          <p class="status-text">
-            当前图片会作为本题计时内提交内容。交卷后系统会自动识别原图并进入判分。
-          </p>
+          <p class="status-label">已保存</p>
+          <p class="status-text">交卷后自动识别并判分。</p>
           <div class="btn-group">
             <label class="btn-secondary ocr-inline-upload" :class="{ 'is-disabled': imageState.uploading }">
               <input
@@ -120,7 +118,7 @@ function setAnswerMode(questionUid, mode) {
       class="exam-subjective-input"
       :value="answer.subjectiveAnswer"
       maxlength="5000"
-      placeholder="按正式考试的节奏写下推导过程和关键结论。"
+      placeholder="填写推导过程和关键结论。"
       @input="emit('update-subjective-answer', question.questionUid, $event.target.value)"
     ></textarea>
   </section>

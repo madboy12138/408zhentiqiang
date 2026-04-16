@@ -59,7 +59,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
       await expect(page.locator('.save-status')).toContainText('已自动保存')
 
       await page.getByRole('button', { name: '交卷' }).click()
-      await page.getByRole('button', { name: '确认交卷' }).click()
+      await page.getByRole('dialog', { name: '确认交卷？' }).getByRole('button', { name: '交卷', exact: true }).click()
       await expect(page.locator('.exam-result-view')).toBeVisible()
 
       const historyPayload = await fetchAuthedJson(request, accessToken, buildExamApiPath('/api/v1/exams/history'))

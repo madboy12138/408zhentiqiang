@@ -71,6 +71,10 @@ const props = defineProps({
     type: Object,
     default: () => ({})
   },
+  accentStyle: {
+    type: Object,
+    default: () => ({})
+  },
   workspaceCard: {
     type: Object,
     default: null
@@ -289,6 +293,7 @@ watch(
       :submitting="submitting"
       :timed-out="autoSubmitting"
       :save-progress="submitSaveProgress"
+      :accent-style="accentStyle"
       @close="closeSubmitDialog"
       @confirm="confirmSubmit"
       @retry-failed-saves="emit('retry-failed-saves')"
