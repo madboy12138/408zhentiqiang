@@ -31,12 +31,12 @@ export function useMockExamLandingSelectors({
   }
 
   function buildYearStateSummary({ year, status, hasAttemptHistory, latestTimeText, stats, isWeakSpot }) {
-    if (status?.tone === 'active') return '继续当前模考'
-    if (status?.tone === 'processing') return '主观题批改中'
-    if (status?.tone === 'review') return '本场结果待复盘'
-    if (!hasAttemptHistory) return `${year} 年首轮待开始`
+    if (status?.tone === 'active') return '进行中'
+    if (status?.tone === 'processing') return '批改中'
+    if (status?.tone === 'review') return '待复盘'
+    if (!hasAttemptHistory) return `${year} 年首场待开始`
     if (isWeakSpot) return `${year} 年优先补强`
-    return `最近更新 ${latestTimeText}`
+    return `更新于 ${latestTimeText}`
   }
 
   function buildYearNavDisplay({ status, hasAttemptHistory, stats }) {
@@ -56,18 +56,18 @@ export function useMockExamLandingSelectors({
   }
 
   function buildYearMetaText({ status, hasAttemptHistory, latestTimeText }) {
-    if (status?.tone === 'active') return '当前考试进行中'
-    if (status?.tone === 'processing') return '主观题批改完成后可查看结果'
-    if (status?.tone === 'review') return '结果已生成，建议尽快复盘'
-    if (!hasAttemptHistory) return '首轮待开始'
-    return `最近更新 ${latestTimeText}`
+    if (status?.tone === 'active') return '进行中'
+    if (status?.tone === 'processing') return '批改后可看结果'
+    if (status?.tone === 'review') return '结果待复盘'
+    if (!hasAttemptHistory) return '待开始'
+    return `更新于 ${latestTimeText}`
   }
 
   function buildStatusFactDetail(status) {
-    if (status?.tone === 'active') return '当前有未完成考试'
-    if (status?.tone === 'processing') return '主观题正在批改，结果生成后可查看'
-    if (status?.tone === 'review') return '当前有一场结果待复盘'
-    return '可以直接开启新卷'
+    if (status?.tone === 'active') return '有未完成考试'
+    if (status?.tone === 'processing') return '批改中，稍后可看'
+    if (status?.tone === 'review') return '有结果待复盘'
+    return '可直接开始'
   }
 
   function buildHistoryInsight(item) {
@@ -76,11 +76,11 @@ export function useMockExamLandingSelectors({
     const objectivePercent = scorePercent(item?.objectiveScore, item?.objectiveTotalScore)
     const overtime = Number(item?.standardDurationMinutes || 0) > 0 && Number(item?.usedMinutes || 0) > Number(item?.standardDurationMinutes || 0)
 
-    if (hasFinalScore && finalPercent >= 75) return '本轮发挥稳定，适合继续保持整卷节奏。'
-    if (hasFinalScore && finalPercent <= 40) return '本轮成绩偏低，建议先回看错题和主观题反馈。'
-    if (objectivePercent >= 70) return '客观题状态较稳，可以把注意力放到失分点复盘上。'
-    if (overtime) return '本轮用时偏长，复盘时优先看卡顿题型。'
-    return '本轮记录已归档，可以回看本次节奏和失分分布。'
+    if (hasFinalScore && finalPercent >= 75) return '节奏稳定'
+    if (hasFinalScore && finalPercent <= 40) return '先看错题和主观题'
+    if (objectivePercent >= 70) return '可先看失分点'
+    if (overtime) return '先看用时偏长题型'
+    return '回看节奏和失分'
   }
 
   function buildHistoryTags(item) {
@@ -247,7 +247,7 @@ export function useMockExamLandingSelectors({
         stats,
         status,
         hasAttemptHistory,
-        attemptText: hasAttemptHistory ? `${stats.attemptCount} 场模拟` : '尚未建立基线',
+        attemptText: hasAttemptHistory ? `${stats.attemptCount} 场模拟` : '暂无记录',
         mainScore: hasAttemptHistory ? formatScore(stats.latestObjectiveScore, stats.latestObjectiveTotalScore) : '--',
         averageScore: hasAttemptHistory ? `${stats.averageObjectiveScore}` : '--',
         bestScore: hasAttemptHistory ? formatScore(stats.bestObjectiveScore, stats.bestObjectiveTotalScore) : '--',
@@ -280,12 +280,12 @@ export function useMockExamLandingSelectors({
     const session = unref(currentSession)
     const currentSelectedYear = Number(unref(selectedYear) || 0)
 
-    // 推荐顺序固定为：先完成未结束考试，再补最弱年份，再建立未做年份基线，
-    // 最后才回到当前手动选中的主线年份。
+    // 推荐顺序：先完成进行中的考试，再补最弱年份，再开始未做年份，
+    // 最后回到当前选中的年份。
     if (session?.id) {
       return {
-        title: `优先完成 ${session.year} 年这场考试`,
-        reason: '这场考试仍在进行中，先完成这一年，再看下一步安排。',
+        title: `先完成 ${session.year} 年`,
+        reason: '这一场还没结束。',
         action: 'resume',
         year: session.year
       }
@@ -293,8 +293,8 @@ export function useMockExamLandingSelectors({
     if (weakestYear.value?.stats) {
       const gap = Math.max(overall.value.averageObjectiveScore - weakestYear.value.stats.averageObjectiveScore, 0).toFixed(1)
       return {
-        title: `${weakestYear.value.year} 年是当前优先补强点`,
-        reason: `${weakestYear.value.year} 年均分比整体均分低 ${gap} 分，适合先集中补这一年。`,
+        title: `${weakestYear.value.year} 年优先补强`,
+        reason: `${weakestYear.value.year} 年均分低 ${gap} 分。`,
         action: 'start',
         year: weakestYear.value.year
       }
@@ -302,15 +302,15 @@ export function useMockExamLandingSelectors({
     const unstarted = yearCards.value.find((item) => Number(item.stats?.attemptCount || 0) <= 0)
     if (unstarted) {
       return {
-        title: `先建立 ${unstarted.year} 年基线`,
-        reason: '这一年还没有完整记录，先做首轮，后面年份节奏才更清楚。',
+        title: `先做 ${unstarted.year} 年首场`,
+        reason: '这一年还没有记录。',
         action: 'start',
         year: unstarted.year
       }
     }
     return {
-      title: `继续 ${currentSelectedYear} 年主线`,
-      reason: '当前没有未完成考试，也没有明显掉队年份，可以按当前主线继续整卷练习。',
+      title: `继续 ${currentSelectedYear} 年`,
+      reason: '按当前节奏继续模考。',
       action: 'start',
       year: currentSelectedYear
     }
@@ -349,12 +349,12 @@ export function useMockExamLandingSelectors({
         displayDescription: `交卷时间：${formatDateTime(item.submittedAt || item.startedAt)}`,
         durationText:
           item.durationMinutes && item.standardDurationMinutes
-            ? `训练时长：${item.durationMinutes} 分钟 / 标准 ${item.standardDurationMinutes} 分钟`
+            ? `用时：${item.durationMinutes} 分钟 / 标准 ${item.standardDurationMinutes} 分钟`
             : '',
         durationReasonSummary: String(item.durationSnapshot?.reasonSummary || ''),
         tags: buildHistoryTags(item),
-        resultActionLabel: '查看报告',
-        reviewActionLabel: '重新复盘'
+        resultActionLabel: '查看结果',
+        reviewActionLabel: '去复盘'
       }))
       .slice(0, 6)
   })
@@ -364,7 +364,7 @@ export function useMockExamLandingSelectors({
     const year = selectedYearCard.value?.year || Number(unref(selectedYear) || 0)
 
     if (session?.id && Number(session.year) === Number(year)) {
-      return `已作答 ${formatMinutesLong(session.usedMinutes)}，建议先完成本场。`
+      return `已作答 ${formatMinutesLong(session.usedMinutes)}，先完成本场。`
     }
     if (heroFallbackSnapshot.value?.summaryText) {
       return heroFallbackSnapshot.value.summaryText
@@ -373,22 +373,22 @@ export function useMockExamLandingSelectors({
       return ''
     }
     if (selectedYearUpdatingSession.value) {
-      return '主观题正在批改，结果生成后可直接查看。'
+      return '主观题批改中'
     }
     if (selectedYearReviewSession.value) {
-      return '本场结果已生成，当前待复盘。'
+      return '结果已出，直接复盘'
     }
     if (!selectedYearDurationRecommendation.value) {
-      return `${year} 年还没有模考记录，先完成首场。`
+      return `${year} 年还没有记录，先做首场。`
     }
-    return selectedYearDurationRecommendation.value.reasonSummary || `${year} 年可以按当前推荐时长继续训练。`
+    return selectedYearDurationRecommendation.value.reasonSummary || `${year} 年可以按当前推荐时长继续模考。`
   })
 
   function buildRecommendationDetail(recommendation) {
     const performanceLevel = String(recommendation?.snapshot?.performanceLevel || '')
-    if (performanceLevel === 'weak') return '上一轮表现偏低，本轮小幅放宽时间'
-    if (performanceLevel === 'strong') return '上一轮表现突出，本轮继续轻压时'
-    return recommendation?.reasonSummary || '完成首轮后开始沉淀'
+    if (performanceLevel === 'weak') return '留出一点时间'
+    if (performanceLevel === 'strong') return '继续压时'
+    return recommendation?.reasonSummary || '完成首场后再看'
   }
 
   const selectedYearFocusFacts = computed(() => [
@@ -404,10 +404,10 @@ export function useMockExamLandingSelectors({
         : '--',
       detail: selectedYearDurationRecommendation.value
         ? `标准 ${selectedYearDurationRecommendation.value.standardDurationMinutes} 分钟`
-        : '首轮后生成建议'
+        : '待生成'
     },
     {
-      label: '训练轮次',
+      label: '轮次',
       value: selectedYearDurationRecommendation.value?.snapshot?.roundNo
         ? `第 ${selectedYearDurationRecommendation.value.snapshot.roundNo} 轮`
         : '--',
@@ -480,7 +480,7 @@ export function useMockExamLandingSelectors({
     const currentSelectedYear = Number(unref(selectedYear) || 0)
 
     if (session?.id && Number(session.year) === currentSelectedYear) {
-      return `${currentSelectedYear} 年模考仍在进行中。先完成这一场，再看下一步。`
+      return `${currentSelectedYear} 年仍在进行中。先完成本场。`
     }
     if (heroFallbackSnapshot.value?.bannerText) {
       return heroFallbackSnapshot.value.bannerText
@@ -489,37 +489,37 @@ export function useMockExamLandingSelectors({
       return ''
     }
     if (selectedYearUpdatingSession.value) {
-      return '主观题正在批改，稍后回来查看结果。'
+      return '主观题批改中，稍后看结果。'
     }
     if (selectedYearReviewSession.value) {
-      return '本场结果已生成，建议直接进入复盘。'
+      return '结果已出，直接进入复盘。'
     }
     if (session?.id) {
-      return `还有一场 ${session.year} 年模考未完成，建议先完成。`
+      return `还有一场 ${session.year} 年未完成，先完成。`
     }
     if (selectedYearDurationRecommendation.value) {
       const recommendation = selectedYearDurationRecommendation.value
-      return `推荐 ${recommendation.recommendedDurationMinutes} 分钟，标准 ${recommendation.standardDurationMinutes} 分钟。${recommendation.reasonSummary}`
+      return `建议 ${recommendation.recommendedDurationMinutes} 分钟，标准 ${recommendation.standardDurationMinutes} 分钟。${recommendation.reasonSummary}`
     }
-    return `${currentSelectedYear} 年尚无模考记录，现在开始建立基线。`
+    return `${currentSelectedYear} 年还没有记录，先开始。`
   })
 
   const heroBannerActionLabel = computed(() => {
-    if (heroBannerActionMode.value === 'resume') return '继续当前模考'
-    if (heroBannerActionMode.value === 'view_result') return '查看最新结果'
-    if (heroBannerActionMode.value === 'review') return '进入复盘'
+    if (heroBannerActionMode.value === 'resume') return '继续模考'
+    if (heroBannerActionMode.value === 'view_result') return '查看结果'
+    if (heroBannerActionMode.value === 'review') return '去复盘'
     return primaryActionLabel.value
   })
 
-  const launchChecklist = ['动态训练时长', '答题自动保存', '支持中断恢复', '交卷后查看报告']
+  const launchChecklist = ['继续上次', '自动保存', '中断可续', '查看结果']
 
   const selectedYearMetrics = computed(() => {
     if (Number(selectedYearStats.value?.attemptCount || 0) <= 0) {
       return [
-        { label: '本年均分', value: '--', detail: '完成本年首场模考后生成', chip: 'AVERAGE', tone: 'flat' },
-        { label: '本年最高分', value: '--', detail: '本年成绩峰值会显示在这里', chip: 'TOP', tone: 'flat' },
-        { label: '本年耗时均值', value: '--', detail: '完成交卷后开始统计用时', chip: 'PACE', tone: 'flat' },
-        { label: '本年正确率', value: '--', detail: '本年客观题正确率将在这里更新', chip: 'ACCURACY', tone: 'flat' }
+        { label: '本年均分', value: '--', detail: '待生成', chip: 'AVERAGE', tone: 'flat' },
+        { label: '本年最高分', value: '--', detail: '待记录', chip: 'TOP', tone: 'flat' },
+        { label: '本年耗时均值', value: '--', detail: '待统计', chip: 'PACE', tone: 'flat' },
+        { label: '本年正确率', value: '--', detail: '待更新', chip: 'ACCURACY', tone: 'flat' }
       ]
     }
 
@@ -527,7 +527,7 @@ export function useMockExamLandingSelectors({
       {
         label: '本年均分',
         value: `${selectedYearStats.value.averageObjectiveScore}`,
-        detail: `${selectedYearStats.value.attemptCount} 场记录`,
+        detail: `${selectedYearStats.value.attemptCount} 场`,
         chip: 'AVERAGE',
         tone: trendTone(selectedYearStats.value.trendDelta)
       },
@@ -536,7 +536,7 @@ export function useMockExamLandingSelectors({
         value: formatScore(selectedYearStats.value.bestObjectiveScore, selectedYearStats.value.bestObjectiveTotalScore),
         detail: selectedYearStats.value.latestSubmittedAt
           ? `最近交卷 ${selectedYearCard.value.latestTimeText}`
-          : '首场后生成',
+          : '待生成',
         chip: 'TOP',
         tone: 'up'
       },
@@ -545,7 +545,7 @@ export function useMockExamLandingSelectors({
         value: formatMinutesCompact(selectedYearStats.value.averageDurationMinutes),
         detail:
           Number(selectedYearStats.value.averageDurationMinutes || 0) > Number(selectedYearDurationRecommendation.value?.standardDurationMinutes || 0)
-            ? '最近整体用时偏长'
+            ? '用时偏长'
             : `平均耗时 ${formatMinutesLong(selectedYearStats.value.averageDurationMinutes)}`,
         chip: 'PACE',
         tone: trendTone(selectedYearStats.value.trendDelta)
@@ -571,7 +571,7 @@ export function useMockExamLandingSelectors({
       tags.push({ label: '建议优先', tone: 'orange' })
     }
     if (!selectedYearCard.value?.hasAttemptHistory) {
-      tags.push({ label: '首轮建线', tone: 'emerald' })
+      tags.push({ label: '首场', tone: 'emerald' })
     }
     if (selectedYearCard.value?.highlightTag) {
       tags.push(selectedYearCard.value.highlightTag)
@@ -580,10 +580,10 @@ export function useMockExamLandingSelectors({
   })
 
   const heroMeta = computed(() => ({
-    eyebrow: '当前训练卷',
-    title: `${selectedYearCard.value?.year || Number(unref(selectedYear) || 0)} 年真题模拟`,
+    eyebrow: '当前模考',
+    title: `${selectedYearCard.value?.year || Number(unref(selectedYear) || 0)} 年真题模考`,
     summary: selectedYearSummary.value,
-    secondaryActionLabel: selectedYearHistoryRows.value.length ? '查看记录' : '查看年份'
+    secondaryActionLabel: selectedYearHistoryRows.value.length ? '看记录' : '切换年份'
   }))
 
   const dashboardStats = computed(() => selectedYearMetrics.value)

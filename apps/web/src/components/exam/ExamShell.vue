@@ -204,7 +204,7 @@ watch(
         <header class="exam-card-header">
           <div class="exam-card-header-main">
             <div class="exam-card-header-row">
-              <LearningBackButton class="page-back-btn" label="返回真题模考首页" @click="emit('back')" />
+              <LearningBackButton class="page-back-btn" label="返回模考首页" @click="emit('back')" />
               <span v-if="workspaceCard?.title" class="exam-workspace-pill">{{ workspaceCard.title }}</span>
             </div>
             <div class="exam-card-title-wrap">

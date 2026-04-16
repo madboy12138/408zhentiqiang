@@ -30,7 +30,7 @@ vi.mock('../../../src/components/exam/ExamShell.vue', () => ({
         h('button', {
           class: 'exam-shell-back-stub',
           onClick: () => emit('back')
-        }, '返回真题模考首页')
+        }, '返回模考首页')
     }
   })
 }))

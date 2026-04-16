@@ -60,10 +60,10 @@ describe('route page smoke', () => {
           }),
           heroState: ref({
             eyebrow: '2025 年真题模考',
-            kicker: '本场模拟成绩已生成',
+            kicker: '成绩已出',
             mode: 'graded',
-            status: '结果已更新',
-            title: '最终总分',
+            status: '已出分',
+            title: '总分',
             score: '56',
             total: '80',
             description: '测试结果页渲染'
@@ -83,8 +83,8 @@ describe('route page smoke', () => {
             subjectiveLabel: '主观题 24 分'
           }),
           objectiveRatio: ref(80),
-          subjectiveOverviewText: ref('主观题结果已全部生成。'),
-          durationSummaryText: ref('本场训练总用时 168 分钟。'),
+          subjectiveOverviewText: ref('主观题已出分。'),
+          durationSummaryText: ref('用时 168 分钟，标准 180 分钟。'),
           subjectCards: ref([]),
           objectiveResultCells: ref([]),
           wrongObjectiveCount: ref(0),
@@ -106,7 +106,7 @@ describe('route page smoke', () => {
     })
 
     expect(errorHandler).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('真题模考结果')
+    expect(container.textContent).toContain('模考结果')
     expect(container.querySelector('.dual-track-grid')?.querySelectorAll('.track-card')).toHaveLength(2)
     expect(container.querySelector('.subject-grid')).not.toBeNull()
     expect(container.querySelector('.heatmap-shell')).not.toBeNull()
@@ -127,7 +127,6 @@ describe('route page smoke', () => {
           wrongBookButtonLabel: () => '加入错题本',
           addSingleToWrongBook() {},
           objectiveWrongBookBatchButtonLabel: ref('一键加入 1 道客观错题'),
-          objectiveWrongBookBatchHint: ref('仅加入已作答且判错的客观题；主观题、未答题和正确题不会加入错题本。'),
           canAddObjectiveWrongBookBatch: ref(true),
           isAddingObjectiveWrongBookBatch: ref(false),
           addObjectiveWrongBookBatch() {},
@@ -250,8 +249,8 @@ describe('route page smoke', () => {
                 { label: '第 3 轮', tone: 'blue' },
                 { label: '已复盘', tone: 'violet' }
               ],
-              resultActionLabel: '查看报告',
-              reviewActionLabel: '重新复盘'
+              resultActionLabel: '查看结果',
+              reviewActionLabel: '去复盘'
             }
           ]),
           globalOverviewPanel: ref({
@@ -276,22 +275,22 @@ describe('route page smoke', () => {
           }),
           selectedYearSummary: ref('当前年份可直接开始真题模考。'),
           selectedYearFocusFacts: ref([
-            { label: '当前状态', value: '待复盘', detail: '当前有一场结果待复盘' },
+            { label: '当前状态', value: '待复盘', detail: '有结果待复盘' },
             { label: '推荐时长', value: '147 分钟', detail: '标准 180 分钟' },
-            { label: '训练轮次', value: '第 10 轮', detail: '上一轮表现偏低，本轮小幅放宽时间' }
+            { label: '轮次', value: '第 10 轮', detail: '留出一点时间' }
           ]),
           heroMeta: ref({
-            eyebrow: '当前训练卷',
-            title: '2025 年真题模拟',
+            eyebrow: '当前模考',
+            title: '2025 年真题模考',
             summary: '当前年份可直接开始真题模考。',
-            secondaryActionLabel: '查看记录'
+            secondaryActionLabel: '看记录'
           }),
           heroTagList: ref([
             { label: '待复盘', tone: 'review' },
             { label: '建议优先', tone: 'orange' }
           ]),
-          heroBannerText: ref('本场结果已归档，建议立即进入复盘查看逐题反馈。'),
-          heroBannerActionLabel: ref('进入复盘'),
+          heroBannerText: ref('结果已出，直接进入复盘。'),
+          heroBannerActionLabel: ref('去复盘'),
           heroBannerActionMode: ref('review'),
           heroBannerStateLabel: ref('待复盘'),
           heroBannerVisible: ref(true),
@@ -322,16 +321,16 @@ describe('route page smoke', () => {
 
     expect(errorHandler).not.toHaveBeenCalled()
     expect(container.textContent).toContain('真题模考')
-    expect(container.textContent).toContain('全局刷卷总览')
+    expect(container.textContent).toContain('年度概览')
     expect(container.textContent).toContain('4 / 15 套')
     expect(container.textContent).toContain('计算机网络')
     expect(container.textContent).toContain('342 题')
     expect(container.textContent).toContain('待复盘')
     expect(container.textContent).toContain('建议优先')
-    expect(container.textContent).toContain('进入复盘')
-    expect(container.textContent).toContain('查看记录')
-    expect(container.textContent).toContain('查看报告')
-    expect(container.textContent).toContain('重新复盘')
+    expect(container.textContent).toContain('去复盘')
+    expect(container.textContent).toContain('看记录')
+    expect(container.textContent).toContain('查看结果')
+    expect(container.textContent).toContain('去复盘')
     expect(container.textContent).toContain('26/40')
     expect(container.textContent).toContain('趋势反馈')
     expect(container.textContent).not.toContain('继续作答')
@@ -351,7 +350,7 @@ describe('route page smoke', () => {
     expect(overviewCards).toHaveLength(3)
     expect(heroFooterStats).toHaveLength(4)
     expect(yearCards).toHaveLength(1)
-    expect(workspaceTitle?.textContent).toBe('历年题卷')
+    expect(workspaceTitle?.textContent).toBe('历年模考')
     expect(campaignShell.querySelector('.global-overview-panel')).not.toBeNull()
     expect(campaignShell.querySelector('.hero-panel .hero-footer-stats')).not.toBeNull()
     expect(container.querySelector('.year-task-badges')).toBeNull()

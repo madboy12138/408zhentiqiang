@@ -9,7 +9,7 @@ const route = useRoute()
 const recordsPanelRef = ref(null)
 const { currentExamWorkspaceCard, currentExamAccentStyle } = useCurrentExamWorkspaceVisual(route)
 const currentExamTitle = computed(() => currentExamWorkspaceCard.value?.title || '真题模考')
-const currentExamSubtitle = computed(() => currentExamWorkspaceCard.value?.subtitle || '历年题卷训练工作台')
+const currentExamSubtitle = computed(() => currentExamWorkspaceCard.value?.subtitle || '按年份开始模考')
 
 const {
   statsLoading,
@@ -92,8 +92,8 @@ const heroFooterStats = computed(() => {
     <section v-if="!isLoggedIn" class="login-hero">
       <div class="login-hero-copy">
         <span class="eyebrow">真题模考</span>
-        <h2>登录后接着刷整卷记录</h2>
-        <p>年份进度、复盘档案和最近结果都会留在这里，回来就能直接续上。</p>
+        <h2>登录后继续模考</h2>
+        <p>继续上次进度。</p>
       </div>
 
       <div class="login-hero-side">
@@ -109,7 +109,7 @@ const heroFooterStats = computed(() => {
         <div class="login-feature-list">
           <span v-for="item in launchChecklist" :key="item">{{ item }}</span>
         </div>
-        <button type="button" class="btn primary" @click="openLoginDialog">登录后开始</button>
+        <button type="button" class="btn primary" @click="openLoginDialog">登录后继续</button>
       </div>
     </section>
 
@@ -117,7 +117,7 @@ const heroFooterStats = computed(() => {
       <section class="campaign-shell">
         <div class="campaign-main">
           <header class="workspace-title">
-            <h1>历年题卷</h1>
+            <h1>历年模考</h1>
             <p class="workspace-subtitle">{{ currentExamTitle }} · {{ currentExamSubtitle }}</p>
           </header>
 
@@ -157,13 +157,13 @@ const heroFooterStats = computed(() => {
                 </div>
               </div>
 
-              <div v-else class="state sidebar-empty">正在整理可开练年份，稍后会在这里显示。</div>
+              <div v-else class="state sidebar-empty">正在加载年份...</div>
             </div>
           </section>
 
-          <section class="global-overview-panel" aria-label="全局刷卷总览">
+          <section class="global-overview-panel" aria-label="年度概览">
             <div class="section-copy overview-copy-head">
-              <h3>{{ globalOverviewPanel.title }}</h3>
+              <h3>年度概览</h3>
             </div>
 
             <div class="global-overview-grid">
@@ -231,7 +231,7 @@ const heroFooterStats = computed(() => {
                   <div class="hero-primary-stat">
                     <span>{{ dashboardStats[0]?.label || '本年均分' }}</span>
                     <strong>{{ dashboardStats[0]?.value || '--' }}</strong>
-                    <p>{{ dashboardStats[0]?.detail || '完成首场模考后显示' }}</p>
+                    <p>{{ dashboardStats[0]?.detail || '待生成' }}</p>
                   </div>
 
                   <div v-if="heroTagList.length" class="hero-tags">
@@ -326,7 +326,7 @@ const heroFooterStats = computed(() => {
 
           <section ref="recordsPanelRef" class="records-panel task-panel">
             <div class="section-copy">
-              <h3>历次模考记录</h3>
+              <h3>模考记录</h3>
             </div>
 
             <div class="tab-panel">
@@ -343,7 +343,7 @@ const heroFooterStats = computed(() => {
                     <div class="task-head">
                       <div class="task-main">
                         <div class="task-heading">
-                          <strong>{{ item.year }} 年真题模考</strong>
+                          <strong>{{ item.year }} 年模考</strong>
                           <div v-if="item.tags?.length" class="record-tags">
                             <span v-for="tag in item.tags" :key="tag.label" class="status-tag" :class="tag.tone">{{ tag.label }}</span>
                           </div>
@@ -385,8 +385,7 @@ const heroFooterStats = computed(() => {
 
                 <article v-else-if="historyHydratedOnce" class="task-item empty-task">
                   <div class="task-main">
-                    <strong>{{ selectedYear }} 年还没有形成复盘档案</strong>
-                    <p>完成这年的整卷训练并进入复盘后，这里的卡片会按轮次收录下来。</p>
+                    <strong>{{ selectedYear }} 年还没有记录</strong>
                   </div>
                 </article>
               </div>

@@ -103,18 +103,18 @@ describe('useMockExamLandingSelectors', () => {
     expect(selectors.selectedYearCard.value.showSelectedScore).toBe(true)
     expect(selectors.selectedYearCard.value.selectedScoreText).toBe('26/40')
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(0)
-    expect(selectors.heroBannerActionLabel.value).toBe('继续当前模考')
+    expect(selectors.heroBannerActionLabel.value).toBe('继续模考')
     expect(selectors.selectedYearFocusFacts.value[0]).toMatchObject({
       label: '当前状态',
       value: '进行中',
-      detail: '当前有未完成考试'
+      detail: '有未完成考试'
     })
     expect(selectors.selectedYearFocusFacts.value[1]).toMatchObject({
       label: '推荐时长',
       value: '166 分钟'
     })
     expect(selectors.selectedYearFocusFacts.value[2]).toMatchObject({
-      label: '训练轮次',
+      label: '轮次',
       detail: '你已完成 1 轮训练，上一轮表现稳定，本轮按第 2 轮节奏训练。'
     })
   })
@@ -259,8 +259,8 @@ describe('useMockExamLandingSelectors', () => {
     expect(card2024.showSelectedScore).toBe(false)
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(1)
     expect(selectors.selectedYearHistoryRows.value[0].id).toBe(100)
-    expect(selectors.selectedYearHistoryRows.value[0].resultActionLabel).toBe('查看报告')
-    expect(selectors.selectedYearHistoryRows.value[0].reviewActionLabel).toBe('重新复盘')
+    expect(selectors.selectedYearHistoryRows.value[0].resultActionLabel).toBe('查看结果')
+    expect(selectors.selectedYearHistoryRows.value[0].reviewActionLabel).toBe('去复盘')
   })
 
   it('uses weak-performance copy instead of the old no-pressure wording', () => {
@@ -298,6 +298,6 @@ describe('useMockExamLandingSelectors', () => {
       })
     })
 
-    expect(selectors.selectedYearFocusFacts.value[2].detail).toBe('上一轮表现偏低，本轮小幅放宽时间')
+    expect(selectors.selectedYearFocusFacts.value[2].detail).toBe('留出一点时间')
   })
 })
