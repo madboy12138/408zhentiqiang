@@ -4,7 +4,7 @@
  */
 import { ref, watch } from 'vue'
 
-export function useBoardUiState(initialYear = 2026) {
+export function useBoardUiState(initialYear = null) {
   const selectedYear = ref(initialYear)
   const selectedQuestionUid = ref('')
   const selectedQuestionYear = ref(null)

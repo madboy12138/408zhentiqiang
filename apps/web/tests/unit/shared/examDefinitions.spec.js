@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
-import { getExamWorkspaceCard, listExamWorkspaceCards } from '@408zhentiqiang/frontend-shared/exams/workspace'
+import {
+  getExamWorkspaceCard,
+  listExamWorkspaceCards,
+  listExamWorkspaceCategories
+} from '@408zhentiqiang/frontend-shared/exams/workspace'
 
 describe('exam definitions', () => {
   it('splits exam core and workspace card metadata', () => {
@@ -33,6 +37,18 @@ describe('exam definitions', () => {
     })
   })
 
+  it('uses the canonical major/public navigation categories', () => {
+    expect(listExamWorkspaceCategories()).toEqual([
+      { key: 'major', label: '专业课', order: 0 },
+      { key: 'public', label: '公共课', order: 1 }
+    ])
+
+    listExamWorkspaceCards().forEach((workspaceCard) => {
+      expect(['major', 'public']).toContain(workspaceCard.categoryKey)
+      expect(['专业课', '公共课']).toContain(workspaceCard.categoryLabel)
+    })
+  })
+
   it('defines the 333 section and question type contract', () => {
     const exam = listExamDefinitions().find((item) => item.code === '333')
     const workspaceCard = getExamWorkspaceCard('333')
@@ -47,8 +63,8 @@ describe('exam definitions', () => {
       subtitle: '教育综合',
       iconKey: 'book-sprout',
       accentTone: 'teal',
-      categoryKey: 'education',
-      categoryLabel: '教育学',
+      categoryKey: 'major',
+      categoryLabel: '专业课',
       searchAliases: expect.arrayContaining(['333', '教综'])
     })
     expect(exam.sections.map((section) => section.code)).toEqual([
@@ -83,8 +99,8 @@ describe('exam definitions', () => {
       subtitle: '管理类综合能力',
       iconKey: 'target-growth',
       accentTone: 'orange',
-      categoryKey: 'management',
-      categoryLabel: '管理学',
+      categoryKey: 'major',
+      categoryLabel: '专业课',
       searchAliases: expect.arrayContaining(['199', '管综'])
     })
     expect(exam.sections.map((section) => section.code)).toEqual(['math', 'logic', 'writing'])

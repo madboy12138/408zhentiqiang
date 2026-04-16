@@ -8,7 +8,7 @@ import { useAppShellWrongBookBridge } from '../../stores/app-shell/useAppShellWr
 export function useWrongBookPageData(examCode) {
   const auth = useAuth()
   const questionBankStore = useQuestionBankStore()
-  const selectedYear = ref(2026)
+  const selectedYear = ref(null)
   const selectedQuestionUid = ref('')
   const selectedQuestionYear = ref(null)
 
@@ -43,7 +43,7 @@ export function useWrongBookPageData(examCode) {
     wrongCollection: wrongBookBridge.wrongCollection,
     questionKey: practiceBridge.questionKey,
     formatCollectionTime: wrongBookBridge.formatCollectionTime,
-    getQuestionsForYear: questionBankStore.getQuestionsByYearCached
+    getQuestionsForYear: (year) => questionBankStore.getQuestionsByYearCached(year, String(examCode?.value || ''))
   })
 
   watch(

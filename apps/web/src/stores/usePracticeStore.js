@@ -15,7 +15,10 @@ import { getQuestionKey } from '../utils/questionIdentity'
 // 解析展开状态以及服务端回放后的提交元数据，避免不同工作区各管一份。
 
 let practiceStore
-const UNSCOPED_EXAM_BUCKET = '__default__'
+
+function normalizeExamCode(examCode = '') {
+  return String(examCode || '').trim()
+}
 
 function createPracticeStore() {
   const questionStatus = reactive({})
@@ -36,7 +39,8 @@ function createPracticeStore() {
   }
 
   function ensureDraftBucket(examCode = '') {
-    const normalizedExamCode = String(examCode || '').trim() || UNSCOPED_EXAM_BUCKET
+    const normalizedExamCode = normalizeExamCode(examCode)
+    if (!normalizedExamCode) return null
     if (!subjectiveDraftMap[normalizedExamCode] || typeof subjectiveDraftMap[normalizedExamCode] !== 'object') {
       subjectiveDraftMap[normalizedExamCode] = {}
     }
@@ -44,8 +48,9 @@ function createPracticeStore() {
   }
 
   function persistSubjectiveDrafts(examCode = '') {
-    const normalizedExamCode = String(examCode || '').trim() || UNSCOPED_EXAM_BUCKET
-    writePracticeDrafts(normalizedExamCode, ensureDraftBucket(normalizedExamCode))
+    const normalizedExamCode = normalizeExamCode(examCode)
+    if (!normalizedExamCode) return
+    writePracticeDrafts(normalizedExamCode, ensureDraftBucket(normalizedExamCode) || {})
   }
 
   function clearRemotePracticeState() {
@@ -92,9 +97,9 @@ function createPracticeStore() {
 
   function resolveDraftEntryKey(input, examCode = '') {
     const key = resolveKey(input)
-    const normalizedExamCode = String(examCode || '').trim()
-    if (!key) return ''
-    return normalizedExamCode ? `${normalizedExamCode}:${key}` : key
+    const normalizedExamCode = normalizeExamCode(examCode)
+    if (!key || !normalizedExamCode) return ''
+    return `${normalizedExamCode}:${key}`
   }
 
   function applySubmissionRecord(item) {
@@ -174,7 +179,10 @@ function createPracticeStore() {
   }
 
   function subjectiveDraftFor(input, examCode = '') {
-    return ensureDraftBucket(examCode)[resolveDraftEntryKey(input, examCode)] || ''
+    const draftBucket = ensureDraftBucket(examCode)
+    const key = resolveDraftEntryKey(input, examCode)
+    if (!draftBucket || !key) return ''
+    return draftBucket[key] || ''
   }
 
   function subjectiveAnswerFor(input) {
@@ -203,6 +211,7 @@ function createPracticeStore() {
     const key = resolveDraftEntryKey(input, examCode)
     if (!key) return
     const draftBucket = ensureDraftBucket(examCode)
+    if (!draftBucket) return
 
     const nextText = String(draftText || '').slice(0, 5000)
     if (nextText.length > 0) {
@@ -256,7 +265,7 @@ function createPracticeStore() {
 
     const examCode = String(options?.examCode || '').trim()
     const draftEntryKey = resolveDraftEntryKey(question, examCode)
-    const draftText = String(options?.subjectiveAnswer ?? ensureDraftBucket(examCode)[draftEntryKey] ?? '').trim()
+    const draftText = String(options?.subjectiveAnswer ?? ensureDraftBucket(examCode)?.[draftEntryKey] ?? '').trim()
     const submission = buildPracticeSubmission(question, {
       selectedOption: choiceAnswers[key] || '',
       subjectiveAnswer: draftText
@@ -288,8 +297,11 @@ function createPracticeStore() {
     if (usesTextSubmission) {
       // 主观题提交后，草稿职责结束，后续展示改为“已提交答案”视角。
       subjectiveAnswerMap[key] = submission.subjectiveAnswer
-      delete ensureDraftBucket(examCode)[draftEntryKey]
-      persistSubjectiveDrafts(examCode)
+      const draftBucket = ensureDraftBucket(examCode)
+      if (draftBucket && draftEntryKey) {
+        delete draftBucket[draftEntryKey]
+        persistSubjectiveDrafts(examCode)
+      }
     }
 
     if (options?.isLoggedIn) {

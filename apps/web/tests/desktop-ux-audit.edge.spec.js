@@ -246,8 +246,8 @@ test.describe.serial('桌面端用户体验巡检', () => {
       await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
-      const topbarExamSwitchButton = page.locator('.topbar').getByRole('button', { name: '切换科目', exact: true })
-      let switchActionPath = '通过顶栏在模考/错题间切换 -> 点击顶栏“切换科目” -> 选择 396。'
+      const topbarExamSwitchButton = page.locator('.topbar').getByRole('button', { name: '当前考试', exact: true })
+      let switchActionPath = '通过顶栏在模考/错题间切换 -> 点击顶栏“当前考试” -> 进入 396。'
 
       await expect(topbarExamSwitchButton).toBeVisible()
       await audit.capture(page, 'S15', '顶栏切科入口', {
@@ -257,7 +257,11 @@ test.describe.serial('桌面端用户体验巡检', () => {
       await topbarExamSwitchButton.click()
 
       await expect(page).toHaveURL(/\/exam-select\?redirect=/)
-      await page.getByRole('button', { name: /396 经综/ }).click()
+      await page
+        .locator('.exam-card')
+        .filter({ hasText: '396 经综' })
+        .getByRole('button', { name: '进入考试', exact: true })
+        .click()
       await expect(page).toHaveURL(/\/mock-exam\?(?:exam=396(?:&year=\d+)?|year=\d+&exam=396)$/)
       await expect(page.getByLabel('396 经综真题墙')).toBeVisible()
       await audit.capture(page, 'S16', '切科后目标页', {

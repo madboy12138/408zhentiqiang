@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildMockExamLandingLocation,
+  buildMockExamLandingQuery,
   buildMockExamResultLocation,
   buildMockExamReviewLocation,
   buildMockExamSessionLocation,
@@ -40,9 +41,13 @@ describe('mockExamRouteContext', () => {
       year: '2024'
     })
 
-    expect(buildMockExamLandingLocation(0, { scope: 'all', year: '2025' })).toEqual({
+    expect(buildMockExamLandingQuery(0, '408')).toEqual({
+      exam: '408'
+    })
+
+    expect(buildMockExamLandingLocation(0, '408')).toEqual({
       path: '/mock-exam',
-      query: { scope: 'all' }
+      query: { exam: '408' }
     })
 
     expect(buildMockExamSessionLocation(12, 2024)).toEqual({

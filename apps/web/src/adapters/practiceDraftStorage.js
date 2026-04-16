@@ -1,5 +1,8 @@
 const STORAGE_KEY = 'question.subjective-drafts.v2'
-const UNSCOPED_EXAM_BUCKET = '__default__'
+
+function normalizeExamCode(examCode = '') {
+  return String(examCode || '').trim()
+}
 
 function resolveStorage() {
   if (typeof window === 'undefined') return null
@@ -37,7 +40,8 @@ export function readPracticeDraftBuckets() {
 }
 
 export function readPracticeDrafts(examCode = '') {
-  const bucketKey = String(examCode || '').trim() || UNSCOPED_EXAM_BUCKET
+  const bucketKey = normalizeExamCode(examCode)
+  if (!bucketKey) return {}
   return readPracticeDraftBuckets()[bucketKey] || {}
 }
 
@@ -45,7 +49,8 @@ export function writePracticeDrafts(examCode, draftMap) {
   const storage = resolveStorage()
   if (!storage) return
 
-  const normalizedExamCode = String(examCode || '').trim() || UNSCOPED_EXAM_BUCKET
+  const normalizedExamCode = normalizeExamCode(examCode)
+  if (!normalizedExamCode) return
 
   const snapshot = readPracticeDraftBuckets()
   const normalizedDraftMap = normalizeDraftMap(draftMap)

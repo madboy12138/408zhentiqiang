@@ -25,6 +25,10 @@ function resolveMockExamQueryArgs(examCodeOrExtra = '', extraQuery = {}) {
   }
 }
 
+export function buildMockExamLandingQuery(year, examCode = '') {
+  return buildMockExamYearQuery(year, normalizeExamCode(examCode))
+}
+
 export function buildMockExamYearQuery(year, examCodeOrExtra = '', extraQuery = {}) {
   const resolved = resolveMockExamQueryArgs(examCodeOrExtra, extraQuery)
   const query = buildExamScopedQuery(normalizeExamCode(resolved.examCode), resolved.extraQuery)
@@ -38,11 +42,10 @@ export function buildMockExamYearQuery(year, examCodeOrExtra = '', extraQuery = 
   return query
 }
 
-export function buildMockExamLandingLocation(year, examCodeOrExtra = '', extraQuery = {}) {
-  const resolved = resolveMockExamQueryArgs(examCodeOrExtra, extraQuery)
+export function buildMockExamLandingLocation(year, examCode = '') {
   return {
     path: '/mock-exam',
-    query: buildMockExamYearQuery(year, resolved.examCode, resolved.extraQuery)
+    query: buildMockExamLandingQuery(year, examCode)
   }
 }
 

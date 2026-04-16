@@ -28,6 +28,7 @@ vi.mock('../../../src/composables/useAuth', async () => {
   authStateRef.state ||= reactive({
     isLoggedIn: false,
     userName: '',
+    userAccount: '',
     userAvatar: ''
   })
   authStateRef.refs ||= toRefs(authStateRef.state)
@@ -50,18 +51,15 @@ async function mountView() {
   return { app, container }
 }
 
-async function flushWelcomeTransition() {
-  await new Promise((resolve) => window.setTimeout(resolve, 350))
-  await nextTick()
-}
-
 describe('ExamSelectionView', () => {
   beforeEach(async () => {
     await import('../../../src/composables/useAuth')
     routeState.query = {}
     authStateRef.state.isLoggedIn = false
     authStateRef.state.userName = ''
+    authStateRef.state.userAccount = ''
     authStateRef.state.userAvatar = ''
+    window.localStorage.clear()
     authMocks.openLoginDialog.mockReset()
     authMocks.openRegisterDialog.mockReset()
     authMocks.openAvatarDialog.mockReset()
@@ -75,115 +73,102 @@ describe('ExamSelectionView', () => {
     vi.useRealTimers()
   })
 
-  it('renders the welcome headline, exam cards, section pills, and meta', async () => {
+  it('renders the fixed major/public first layer and major exam cards by default', async () => {
     const { app, container } = await mountView()
 
-    expect(container.textContent).toContain('选择你的专属备考阵地')
-    expect(container.textContent).toContain('每门考试独立分域，进来就能直接进入对应题库、模考与复盘工作区。')
-    expect(container.textContent).toContain('统一科目入口')
-    expect(container.textContent).toContain('全部')
-    expect(container.textContent).toContain('工学')
-    expect(container.textContent).toContain('经济学')
-    expect(container.textContent).toContain('教育学')
-    expect(container.textContent).toContain('管理学')
+    expect(container.textContent).toContain('先选分类，再进入考试')
+    expect(container.textContent).toContain('业务上下文始终只有 exam')
+    expect(container.textContent).toContain('专业课')
+    expect(container.textContent).toContain('公共课')
+    expect(container.querySelectorAll('.exam-card')).toHaveLength(4)
     expect(container.textContent).toContain('408 计科')
     expect(container.textContent).toContain('396 经综')
     expect(container.textContent).toContain('333 教综')
     expect(container.textContent).toContain('199 管综')
-    expect(container.textContent).toContain('数据结构')
-    expect(container.textContent).toContain('逻辑推理')
-    expect(container.textContent).toContain('教育学原理')
-    expect(container.textContent).toContain('150 分')
-    expect(container.textContent).toContain('200 分')
-    expect(container.textContent).toContain('180 分钟')
-
-    const cards = container.querySelectorAll('.exam-card')
-    expect(cards).toHaveLength(4)
     app.unmount()
   })
 
-  it('filters cards by category tab', async () => {
+  it('keeps the public tab framework even when no public exam exists yet', async () => {
     const { app, container } = await mountView()
 
-    const educationTab = Array.from(container.querySelectorAll('.category-tab')).find((button) =>
-      button.textContent?.includes('教育学')
+    const publicTab = Array.from(container.querySelectorAll('.category-tab')).find((button) =>
+      button.textContent?.includes('公共课')
     )
-    expect(educationTab).toBeTruthy()
+    expect(publicTab).toBeTruthy()
 
-    educationTab.click()
-    await nextTick()
-    await flushWelcomeTransition()
-
-    const cards = Array.from(container.querySelectorAll('.exam-card'))
-    expect(cards).toHaveLength(1)
-    expect(cards[0].textContent).toContain('333 教综')
-    expect(container.textContent).not.toContain('暂无匹配科目')
-    app.unmount()
-  })
-
-  it('filters cards by search term and renders the section overflow badge', async () => {
-    const { app, container } = await mountView()
-
-    const input = container.querySelector('input[type="search"]')
-    expect(input).toBeTruthy()
-
-    input.value = '教育'
-    input.dispatchEvent(new Event('input'))
-    await nextTick()
-    await flushWelcomeTransition()
-
-    const cards = Array.from(container.querySelectorAll('.exam-card'))
-    expect(cards).toHaveLength(1)
-    expect(cards[0].textContent).toContain('333 教综')
-    expect(cards[0].textContent).toContain('+1')
-    app.unmount()
-  })
-
-  it('shows and hides the search clear control based on input state', async () => {
-    const { app, container } = await mountView()
-
-    const input = container.querySelector('input[type="search"]')
-    expect(input).toBeTruthy()
-    expect(container.querySelector('[aria-label="清空搜索"]')).toBeNull()
-
-    input.value = '199'
-    input.dispatchEvent(new Event('input'))
+    publicTab.click()
     await nextTick()
 
-    const clearButton = container.querySelector('[aria-label="清空搜索"]')
-    expect(clearButton).toBeTruthy()
-
-    clearButton.click()
-    await nextTick()
-
-    expect(input.value).toBe('')
-    expect(container.querySelector('[aria-label="清空搜索"]')).toBeNull()
-    app.unmount()
-  })
-
-  it('shows an empty state when category and search have no intersection', async () => {
-    const { app, container } = await mountView()
-
-    const engineeringTab = Array.from(container.querySelectorAll('.category-tab')).find((button) =>
-      button.textContent?.includes('工学')
-    )
-    expect(engineeringTab).toBeTruthy()
-    engineeringTab.click()
-
-    const input = container.querySelector('input[type="search"]')
-    expect(input).toBeTruthy()
-    input.value = '教育'
-    input.dispatchEvent(new Event('input'))
-    await nextTick()
-    await flushWelcomeTransition()
-
-    expect(container.textContent).toContain('暂无匹配科目')
-    expect(container.textContent).toContain('题库正在快马加鞭建设中，试试其他分类或搜索词。')
     expect(container.querySelectorAll('.exam-card')).toHaveLength(0)
+    expect(container.textContent).toContain('当前分类暂无考试')
     app.unmount()
   })
 
-  it('opens the login dialog from the welcome header', async () => {
+  it('searches across categories and only locates the exam before the user enters it', async () => {
+    vi.useFakeTimers()
+    routeState.query = {
+      redirect: '/wrong-book/review?section=logic&questionUid=q-1'
+    }
+
+    const { app, container } = await mountView()
+    const input = container.querySelector('input[type="search"]')
+    expect(input).toBeTruthy()
+
+    input.value = '管理'
+    input.dispatchEvent(new Event('input'))
+    await nextTick()
+
+    const searchResult = container.querySelector('.search-result-item')
+    expect(searchResult?.textContent).toContain('199 管综')
+
+    searchResult.click()
+    await nextTick()
+
+    expect(routerReplaceMock).not.toHaveBeenCalled()
+    expect(container.textContent).toContain('搜索已定位')
+
+    const enterButton = Array.from(container.querySelectorAll('.enter-exam-button')).find((button) =>
+      button.closest('.exam-card')?.textContent?.includes('199 管综')
+    )
+    expect(enterButton).toBeTruthy()
+
+    enterButton.click()
+    await vi.advanceTimersByTimeAsync(121)
+
+    expect(routerReplaceMock).toHaveBeenCalledWith({
+      path: '/wrong-book',
+      query: {
+        exam: '199',
+        section: 'logic'
+      }
+    })
+    app.unmount()
+  })
+
+  it('shows favorites and recent groups from navigation preferences without changing the current exam', async () => {
+    authStateRef.state.isLoggedIn = true
+    authStateRef.state.userAccount = 'tester'
+    authStateRef.state.userName = 'Tester'
+    window.localStorage.setItem(
+      'exam.navigation-preferences.v1:tester',
+      JSON.stringify({
+        favoriteExamCodes: ['408'],
+        recentExamCodes: ['396', '333']
+      })
+    )
+
+    const { app, container } = await mountView()
+
+    expect(container.textContent).toContain('我的科目')
+    expect(container.textContent).toContain('最近学习')
+    expect(container.textContent).toContain('408 计科')
+    expect(container.textContent).toContain('396 经综')
+    expect(container.textContent).toContain('333 教综')
+    expect(routerReplaceMock).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('opens the login dialog from the header', async () => {
     const { app, container } = await mountView()
 
     const loginButton = container.querySelector('.auth-button-secondary')
@@ -191,59 +176,6 @@ describe('ExamSelectionView', () => {
 
     loginButton.click()
     expect(authMocks.openLoginDialog).toHaveBeenCalledTimes(1)
-    app.unmount()
-  })
-
-  it('opens the register dialog from the welcome header primary cta', async () => {
-    const { app, container } = await mountView()
-
-    const registerButton = container.querySelector('.auth-button-primary')
-    expect(registerButton).toBeTruthy()
-    expect(registerButton.textContent).toContain('免费注册')
-
-    registerButton.click()
-    expect(authMocks.openRegisterDialog).toHaveBeenCalledTimes(1)
-    app.unmount()
-  })
-
-  it('selects an exam and redirects to the default mock-exam workspace', async () => {
-    vi.useFakeTimers()
-    const { app, container } = await mountView()
-
-    const targetCard = Array.from(container.querySelectorAll('.exam-card')).find((card) =>
-      card.textContent?.includes('199 管综')
-    )
-    expect(targetCard).toBeTruthy()
-
-    targetCard.click()
-    await vi.advanceTimersByTimeAsync(121)
-
-    expect(routerReplaceMock).toHaveBeenCalledWith({
-      path: '/mock-exam',
-      query: { exam: '199' }
-    })
-    app.unmount()
-  })
-
-  it('preserves the redirect target when entering from a guarded route', async () => {
-    vi.useFakeTimers()
-    routeState.query = {
-      redirect: '/wrong-book'
-    }
-
-    const { app, container } = await mountView()
-    const targetCard = Array.from(container.querySelectorAll('.exam-card')).find((card) =>
-      card.textContent?.includes('396 经综')
-    )
-    expect(targetCard).toBeTruthy()
-
-    targetCard.click()
-    await vi.advanceTimersByTimeAsync(121)
-
-    expect(routerReplaceMock).toHaveBeenCalledWith({
-      path: '/wrong-book',
-      query: { exam: '396' }
-    })
     app.unmount()
   })
 })

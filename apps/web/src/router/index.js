@@ -4,6 +4,7 @@ import {
   isExamSelectionRoute,
   normalizeExamCode
 } from './examRouteContext'
+import { resolveExamSwitchSelectionTarget } from './examSwitchRouteContext'
 
 const LearningShellLayout = () => import('../layouts/LearningShellLayout.vue')
 const ExamSelectionView = () => import('../views/ExamSelectionView.vue')
@@ -35,7 +36,9 @@ const routes = [
         component: WrongBookWorkspaceView,
         meta: {
           requiresAuth: true,
-          requiresExam: true
+          requiresExam: true,
+          workspaceMode: 'wrongBook',
+          examContext: 'weak'
         }
       },
       {
@@ -44,7 +47,9 @@ const routes = [
         component: WrongBookReviewView,
         meta: {
           requiresAuth: true,
-          requiresExam: true
+          requiresExam: true,
+          workspaceMode: 'wrongBook',
+          examContext: 'strong'
         }
       },
       {
@@ -53,7 +58,9 @@ const routes = [
         component: MockExamView,
         meta: {
           requiresAuth: true,
-          requiresExam: true
+          requiresExam: true,
+          workspaceMode: 'mockExam',
+          examContext: 'weak'
         }
       },
       {
@@ -62,7 +69,9 @@ const routes = [
         component: ExamSessionView,
         meta: {
           requiresAuth: true,
-          requiresExam: true
+          requiresExam: true,
+          workspaceMode: 'mockExam',
+          examContext: 'strong'
         },
         props: (route) => ({
           sessionId: Number(route.params.sessionId || 0)
@@ -74,7 +83,9 @@ const routes = [
         component: ExamResultView,
         meta: {
           requiresAuth: true,
-          requiresExam: true
+          requiresExam: true,
+          workspaceMode: 'mockExam',
+          examContext: 'strong'
         },
         props: (route) => ({
           sessionId: Number(route.params.sessionId || 0)
@@ -86,7 +97,9 @@ const routes = [
         component: ExamReviewView,
         meta: {
           requiresAuth: true,
-          requiresExam: true
+          requiresExam: true,
+          workspaceMode: 'mockExam',
+          examContext: 'strong'
         },
         props: (route) => ({
           sessionId: Number(route.params.sessionId || 0),
@@ -110,5 +123,5 @@ router.beforeEach((to) => {
   if (isExamSelectionRoute(to)) return true
   if (!to.matched.some((record) => record.meta?.requiresExam)) return true
   if (normalizeExamCode(to.query?.exam)) return true
-  return buildExamSelectionLocation(to)
+  return buildExamSelectionLocation(resolveExamSwitchSelectionTarget(to))
 })

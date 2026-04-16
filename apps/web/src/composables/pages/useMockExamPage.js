@@ -65,7 +65,7 @@ export function useMockExamPage() {
   })
 
   function replaceLandingYearQuery(year) {
-    return router.replace(buildMockExamLandingLocation(year, selectedExamCode.value, route.query))
+    return router.replace(buildMockExamLandingLocation(year, selectedExamCode.value))
   }
 
   watch(

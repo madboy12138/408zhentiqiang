@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { resolveExamSwitchSelectionTarget } from '../../../src/router/examSwitchRouteContext'
+import {
+  isStrongExamContextRoute,
+  resolveExamSwitchNavigationLocation,
+  resolveExamSwitchSelectionTarget,
+  shouldShowExamSwitchEntry
+} from '../../../src/router/examSwitchRouteContext'
 
 describe('resolveExamSwitchSelectionTarget', () => {
   it('sends wrong-book pages back to the wrong-book workspace entry', () => {
@@ -13,7 +18,13 @@ describe('resolveExamSwitchSelectionTarget', () => {
           }
         }
       )
-    ).toBe('/wrong-book')
+    ).toEqual({
+      path: '/wrong-book',
+      query: {
+        exam: '408',
+        section: 'ds'
+      }
+    })
   })
 
   it('sends wrong-book review pages to the wrong-book workspace entry', () => {
@@ -28,7 +39,13 @@ describe('resolveExamSwitchSelectionTarget', () => {
           }
         }
       )
-    ).toBe('/wrong-book')
+    ).toEqual({
+      path: '/wrong-book',
+      query: {
+        exam: '408',
+        section: 'ds'
+      }
+    })
   })
 
   it('returns mock-exam landing for exam session routes and preserves year', () => {
@@ -45,6 +62,7 @@ describe('resolveExamSwitchSelectionTarget', () => {
     ).toEqual({
       path: '/mock-exam',
       query: {
+        exam: '408',
         year: '2024'
       }
     })
@@ -59,5 +77,53 @@ describe('resolveExamSwitchSelectionTarget', () => {
         }
       )
     ).toBe('/mock-exam')
+  })
+
+  it('sanitizes redirect targets with the new exam code instead of preserving strong-context paths', () => {
+    expect(
+      resolveExamSwitchNavigationLocation('/mock-exam/result/12?exam=408&year=2024&scope=all', '396')
+    ).toEqual({
+      path: '/mock-exam',
+      query: {
+        exam: '396',
+        year: '2024'
+      }
+    })
+
+    expect(
+      resolveExamSwitchNavigationLocation('/wrong-book/review?exam=408&section=logic&questionUid=q-1', '199')
+    ).toEqual({
+      path: '/wrong-book',
+      query: {
+        exam: '199',
+        section: 'logic'
+      }
+    })
+  })
+
+  it('exposes strong-context visibility rules from a single helper', () => {
+    expect(
+      isStrongExamContextRoute({
+        name: 'mock-exam-review',
+        path: '/mock-exam/review/12',
+        meta: {}
+      })
+    ).toBe(true)
+
+    expect(
+      shouldShowExamSwitchEntry({
+        name: 'wrong-book',
+        path: '/wrong-book',
+        meta: {}
+      })
+    ).toBe(true)
+
+    expect(
+      shouldShowExamSwitchEntry({
+        name: 'wrong-book-review',
+        path: '/wrong-book/review',
+        meta: {}
+      })
+    ).toBe(false)
   })
 })

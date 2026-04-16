@@ -6,9 +6,22 @@ function normalizeToken(value) {
 
 export const WORKSPACE_CARD_ICON_KEYS = Object.freeze(['cpu-core', 'finance-graph', 'book-sprout', 'target-growth'])
 export const WORKSPACE_CARD_ACCENT_TONES = Object.freeze(['blue', 'indigo', 'teal', 'orange'])
+export const WORKSPACE_CARD_CATEGORY_KEYS = Object.freeze(['major', 'public'])
+export const WORKSPACE_CARD_CATEGORY_LABELS = Object.freeze({
+  major: '专业课',
+  public: '公共课'
+})
+export const WORKSPACE_CARD_CATEGORIES = Object.freeze(
+  WORKSPACE_CARD_CATEGORY_KEYS.map((key, order) => ({
+    key,
+    label: WORKSPACE_CARD_CATEGORY_LABELS[key],
+    order
+  }))
+)
 
 const supportedIconKeys = new Set(WORKSPACE_CARD_ICON_KEYS)
 const supportedAccentTones = new Set(WORKSPACE_CARD_ACCENT_TONES)
+const supportedCategoryKeys = new Set(WORKSPACE_CARD_CATEGORY_KEYS)
 
 function normalizeWorkspaceCard(input = {}) {
   const examCode = normalizeToken(input.examCode)
@@ -34,6 +47,12 @@ function normalizeWorkspaceCard(input = {}) {
   if (!supportedAccentTones.has(accentTone)) {
     throw new Error(`Exam ${examCode} must define a supported workspace card accent tone`)
   }
+  if (!supportedCategoryKeys.has(categoryKey)) {
+    throw new Error(`Exam ${examCode} must define a supported workspace card category`)
+  }
+  if (WORKSPACE_CARD_CATEGORY_LABELS[categoryKey] !== categoryLabel) {
+    throw new Error(`Exam ${examCode} must use the canonical workspace card category label`)
+  }
 
   return {
     examCode,
@@ -58,6 +77,10 @@ if (!workspaceCards.length) {
 
 export function listExamWorkspaceCards() {
   return workspaceCards
+}
+
+export function listExamWorkspaceCategories() {
+  return WORKSPACE_CARD_CATEGORIES
 }
 
 export function getExamWorkspaceCard(examCode) {

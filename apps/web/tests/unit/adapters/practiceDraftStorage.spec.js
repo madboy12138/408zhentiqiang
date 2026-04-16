@@ -29,19 +29,13 @@ describe('practiceDraftStorage', () => {
     })
   })
 
-  it('stores empty examCode drafts in the default bucket', () => {
+  it('ignores empty examCode drafts instead of creating a default bucket', () => {
     writePracticeDrafts('', {
       'q-1': 'anonymous draft'
     })
 
-    expect(readPracticeDrafts()).toEqual({
-      'q-1': 'anonymous draft'
-    })
-    expect(readPracticeDraftBuckets()).toEqual({
-      __default__: {
-        'q-1': 'anonymous draft'
-      }
-    })
+    expect(readPracticeDrafts()).toEqual({})
+    expect(readPracticeDraftBuckets()).toEqual({})
   })
 
   it('removes empty buckets and clears the storage key when the last bucket is emptied', () => {

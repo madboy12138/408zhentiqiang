@@ -76,7 +76,7 @@ export function writeMockExamLandingHeroSnapshot(account, examCode, year, snapsh
   })
 
   if (!normalized) {
-    clearMockExamLandingHeroSnapshot(account, year)
+    clearMockExamLandingHeroSnapshot(account, examCode, year)
     return
   }
 

@@ -37,11 +37,12 @@ function createQuestionBankStore() {
   })
 
   function resolveExamCode(examCode = '') {
-    const normalizedExamCode = String(examCode || activeExamCode.value || '').trim()
-    if (normalizedExamCode) {
-      activeExamCode.value = normalizedExamCode
-    }
-    return normalizedExamCode
+    return String(examCode || '').trim()
+  }
+
+  function setActiveExamCode(examCode = '') {
+    activeExamCode.value = String(examCode || '').trim()
+    return activeExamCode.value
   }
 
   function buildExamScopedKey(examCode, value) {
@@ -113,24 +114,21 @@ function createQuestionBankStore() {
   }
 
   async function initYears(selectedYearRef = null, examCode = '') {
+    void selectedYearRef
     const normalizedExamCode = resolveExamCode(examCode)
     if (!normalizedExamCode) {
-      yearsByExam[''] = []
+      setActiveExamCode('')
       return []
     }
+    setActiveExamCode(normalizedExamCode)
 
     loading.value = true
     errorText.value = ''
 
     try {
-      // 年份目录是题库工作区的入口数据；如果当前选中年份已失效，这里顺手纠正。
+      // 年份目录是题库工作区的入口数据；未传 examCode 时直接清空上下文，不做隐式回填。
       const remoteYears = await fetchQuestionYears(normalizedExamCode)
       yearsByExam[normalizedExamCode] = remoteYears
-
-      if (selectedYearRef && remoteYears.length > 0 && !remoteYears.includes(selectedYearRef.value)) {
-        selectedYearRef.value = remoteYears[0]
-      }
-
       return remoteYears
     } catch (error) {
       if (!Array.isArray(yearsByExam[normalizedExamCode])) {
@@ -147,7 +145,11 @@ function createQuestionBankStore() {
     const { force = false, examCode = '' } = options
     const normalizedExamCode = resolveExamCode(examCode)
     const normalizedYear = Number(year)
-    if (!normalizedExamCode || !Number.isFinite(normalizedYear) || normalizedYear <= 0) return []
+    if (!normalizedExamCode || !Number.isFinite(normalizedYear) || normalizedYear <= 0) {
+      if (!normalizedExamCode) setActiveExamCode('')
+      return []
+    }
+    setActiveExamCode(normalizedExamCode)
     const cacheKey = buildExamScopedKey(normalizedExamCode, normalizedYear)
 
     if (requestStateByYear[cacheKey] === 'loading') {
@@ -198,7 +200,11 @@ function createQuestionBankStore() {
     const { force = false, examCode = '' } = options
     const normalizedExamCode = resolveExamCode(examCode)
     const normalizedSubject = String(subject || '').trim()
-    if (!normalizedExamCode || !normalizedSubject) return []
+    if (!normalizedExamCode || !normalizedSubject) {
+      if (!normalizedExamCode) setActiveExamCode('')
+      return []
+    }
+    setActiveExamCode(normalizedExamCode)
     const cacheKey = buildExamScopedKey(normalizedExamCode, normalizedSubject)
 
     if (requestStateBySubject[cacheKey] === 'loading') {
@@ -234,6 +240,11 @@ function createQuestionBankStore() {
         .map((item) => String(item || '').trim())
         .filter(Boolean)
     )]
+    if (!normalizedExamCode) {
+      setActiveExamCode('')
+      return []
+    }
+    setActiveExamCode(normalizedExamCode)
     const missingUids = force ? requestedUids : requestedUids.filter((uid) => !questionsByUid[uid])
     if (!missingUids.length) {
       return requestedUids.map((uid) => questionsByUid[uid]).filter(Boolean)
@@ -259,6 +270,11 @@ function createQuestionBankStore() {
 
   function refreshAffectedYears(yearsInput = [], options = {}) {
     const normalizedExamCode = resolveExamCode(options?.examCode)
+    if (!normalizedExamCode) {
+      setActiveExamCode('')
+      return Promise.resolve([])
+    }
+    setActiveExamCode(normalizedExamCode)
     const affectedYears = normalizeAffectedYears(yearsInput)
     if (!affectedYears.length) return Promise.resolve([])
     // 批量刷新用于题库管理端或同步场景，只关心尽力刷新，不要求任一年失败就整体 reject。

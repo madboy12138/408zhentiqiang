@@ -54,16 +54,17 @@ describe('usePracticeStore', () => {
       type: 'subjective'
     })
 
-    store.setSubjectiveDraftFor(targetQuestion, '  先列步骤，再作答  ')
-    expect(store.subjectiveDraftFor(targetQuestion)).toBe('  先列步骤，再作答  ')
+    store.setSubjectiveDraftFor(targetQuestion, '  先列步骤，再作答  ', '408')
+    expect(store.subjectiveDraftFor(targetQuestion, '408')).toBe('  先列步骤，再作答  ')
     expect(localStorage.getItem('question.subjective-drafts.v2')).toContain('practice-q-2')
 
     const accepted = store.submitForQuestion(targetQuestion, vi.fn(), {
+      examCode: '408',
       isLoggedIn: false
     })
 
     expect(accepted).toBe(true)
-    expect(store.subjectiveDraftFor(targetQuestion)).toBe('')
+    expect(store.subjectiveDraftFor(targetQuestion, '408')).toBe('')
     expect(store.subjectiveAnswerFor(targetQuestion)).toBe('先列步骤，再作答')
     expect(localStorage.getItem('question.subjective-drafts.v2')).toBeNull()
   })
@@ -83,12 +84,27 @@ describe('usePracticeStore', () => {
       })
     ).toBe(false)
 
-    store.setSubjectiveDraftFor(subjectiveQuestion, '   ')
+    store.setSubjectiveDraftFor(subjectiveQuestion, '   ', '408')
     expect(
       store.submitForQuestion(subjectiveQuestion, vi.fn(), {
+        examCode: '408',
         isLoggedIn: false
       })
     ).toBe(false)
+  })
+
+  it('does not create unscoped drafts when examCode is missing', async () => {
+    const store = await loadPracticeStore()
+    const targetQuestion = question({
+      id: 4,
+      questionUid: 'practice-q-4',
+      type: 'subjective'
+    })
+
+    store.setSubjectiveDraftFor(targetQuestion, 'draft without exam')
+
+    expect(store.subjectiveDraftFor(targetQuestion)).toBe('')
+    expect(localStorage.getItem('question.subjective-drafts.v2')).toBeNull()
   })
 
   it('lets server-side submission payload overwrite local optimistic state', async () => {

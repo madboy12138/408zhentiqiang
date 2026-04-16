@@ -2,20 +2,23 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
-import { requireExamWorkspaceCard } from '@408zhentiqiang/frontend-shared/exams/workspace'
+import {
+  listExamWorkspaceCategories,
+  requireExamWorkspaceCard
+} from '@408zhentiqiang/frontend-shared/exams/workspace'
 import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
 import { useAuth } from '../composables/useAuth'
+import { useExamNavigationPreferences } from '../composables/useExamNavigationPreferences'
 import { buildWorkspaceAccentStyle } from '../utils/examWorkspaceVisuals'
-import {
-  buildRedirectLocationWithExam,
-  resolveExamSelectionRedirectTarget
-} from '../router/examRouteContext'
+import { resolveExamSelectionRedirectTarget } from '../router/examRouteContext'
+import { resolveExamSwitchNavigationLocation } from '../router/examSwitchRouteContext'
 
 const route = useRoute()
 const router = useRouter()
 const {
   isLoggedIn,
   userName,
+  userAccount,
   userAvatar,
   openLoginDialog,
   openRegisterDialog,
@@ -23,16 +26,19 @@ const {
   logout
 } = useAuth()
 
-const MAX_VISIBLE_SECTIONS = 3
+const CATEGORY_TABS = Object.freeze(listExamWorkspaceCategories())
 const activeExamCode = ref('')
-const activeCategory = ref('all')
+const activeCategory = ref('major')
+const locatedExamCode = ref('')
 const searchTerm = ref('')
+const redirectTarget = computed(() => resolveExamSelectionRedirectTarget(route.query))
+const navigationScopeKey = computed(() => String(userAccount.value || 'guest').trim() || 'guest')
+const { favoriteExamCodes, recentExamCodes, toggleFavorite } = useExamNavigationPreferences(navigationScopeKey)
 
-function createSearchText(exam) {
-  const workspaceCard = requireExamWorkspaceCard(exam.code)
+function createSearchText(examDefinition, workspaceCard) {
   return [
-    exam.code,
-    exam.name,
+    examDefinition.code,
+    examDefinition.name,
     workspaceCard.title,
     workspaceCard.subtitle,
     ...(workspaceCard.searchAliases || [])
@@ -42,73 +48,81 @@ function createSearchText(exam) {
 }
 
 const exams = computed(() =>
-  listExamDefinitions().map((exam) => {
-    const workspaceCard = requireExamWorkspaceCard(exam.code)
-    const visibleSections = exam.sections.slice(0, MAX_VISIBLE_SECTIONS)
-    const hiddenSectionCount = Math.max(exam.sections.length - visibleSections.length, 0)
-
+  listExamDefinitions().map((examDefinition) => {
+    const workspaceCard = requireExamWorkspaceCard(examDefinition.code)
     return {
-      ...exam,
+      ...examDefinition,
       cardTitle: workspaceCard.title,
       cardSubtitle: workspaceCard.subtitle,
       iconKey: workspaceCard.iconKey,
       accentTone: workspaceCard.accentTone,
       categoryKey: workspaceCard.categoryKey,
       categoryLabel: workspaceCard.categoryLabel,
-      searchText: createSearchText(exam),
-      visibleSections,
-      hiddenSectionCount,
+      searchText: createSearchText(examDefinition, workspaceCard),
       accentStyle: buildWorkspaceAccentStyle(workspaceCard)
     }
   })
 )
 
-const categoryTabs = computed(() => {
-  const seen = new Set()
-  const items = [
-    {
-      key: 'all',
-      label: '全部'
-    }
-  ]
-
-  exams.value.forEach((exam) => {
-    if (seen.has(exam.categoryKey)) return
-    seen.add(exam.categoryKey)
-    items.push({
-      key: exam.categoryKey,
-      label: exam.categoryLabel
-    })
-  })
-
-  return items
-})
-
+const examMap = computed(() => new Map(exams.value.map((exam) => [exam.code, exam])))
+const favoriteExamSet = computed(() => new Set(favoriteExamCodes.value))
+const recentExamSet = computed(() => new Set(recentExamCodes.value))
 const normalizedSearchTerm = computed(() => searchTerm.value.trim().toLowerCase())
-const filteredExams = computed(() =>
-  exams.value.filter((exam) => {
-    const matchesCategory = activeCategory.value === 'all' || exam.categoryKey === activeCategory.value
-    const matchesSearch = !normalizedSearchTerm.value || exam.searchText.includes(normalizedSearchTerm.value)
-    return matchesCategory && matchesSearch
-  })
+const searchResults = computed(() => {
+  if (!normalizedSearchTerm.value) return []
+  return exams.value.filter((exam) => exam.searchText.includes(normalizedSearchTerm.value))
+})
+const activeCategoryExams = computed(() => exams.value.filter((exam) => exam.categoryKey === activeCategory.value))
+const favoriteExams = computed(() =>
+  favoriteExamCodes.value.map((examCode) => examMap.value.get(examCode)).filter(Boolean)
 )
-const redirectTarget = computed(() => resolveExamSelectionRedirectTarget(route.query))
+const recentExams = computed(() =>
+  recentExamCodes.value
+    .filter((examCode) => !favoriteExamSet.value.has(examCode))
+    .map((examCode) => examMap.value.get(examCode))
+    .filter(Boolean)
+)
 
 let navigationTimer = 0
 
 function clearNavigationTimer() {
-  if (navigationTimer) {
-    window.clearTimeout(navigationTimer)
-    navigationTimer = 0
+  if (!navigationTimer) return
+  window.clearTimeout(navigationTimer)
+  navigationTimer = 0
+}
+
+function clearSearch() {
+  searchTerm.value = ''
+  locatedExamCode.value = ''
+}
+
+function handleCategoryChange(categoryKey) {
+  activeCategory.value = categoryKey
+  const locatedExam = examMap.value.get(locatedExamCode.value)
+  if (!locatedExam || locatedExam.categoryKey !== categoryKey) {
+    locatedExamCode.value = ''
   }
 }
 
-function handleSelectExam(examCode) {
+function handleLocateExam(exam) {
+  activeCategory.value = exam.categoryKey
+  locatedExamCode.value = exam.code
+}
+
+function handleToggleFavorite(examCode) {
+  toggleFavorite(examCode)
+}
+
+function handleEnterExam(examCode) {
   if (activeExamCode.value) return
   activeExamCode.value = examCode
   clearNavigationTimer()
-  navigationTimer = window.setTimeout(() => {
-    router.replace(buildRedirectLocationWithExam(redirectTarget.value, examCode))
+  navigationTimer = window.setTimeout(async () => {
+    try {
+      await router.replace(resolveExamSwitchNavigationLocation(redirectTarget.value, examCode))
+    } finally {
+      activeExamCode.value = ''
+    }
   }, 120)
 }
 
@@ -124,12 +138,8 @@ function handleProfileClick() {
   openAvatarDialog()
 }
 
-function handleCategoryChange(categoryKey) {
-  activeCategory.value = categoryKey
-}
-
-function clearSearch() {
-  searchTerm.value = ''
+function isExamLocated(examCode) {
+  return locatedExamCode.value === examCode
 }
 
 onBeforeUnmount(() => {
@@ -173,32 +183,58 @@ onBeforeUnmount(() => {
     <main class="welcome-main">
       <section class="welcome-hero">
         <div class="welcome-copy">
-          <p class="welcome-eyebrow">统一科目入口</p>
-          <h1>选择你的专属备考阵地</h1>
-          <p>每门考试独立分域，进来就能直接进入对应题库、模考与复盘工作区。</p>
+          <p class="welcome-eyebrow">统一考试入口</p>
+          <h1>先选分类，再进入考试</h1>
+          <p>业务上下文始终只有 exam。专业课、公共课、我的科目、最近学习都只服务导航效率。</p>
+        </div>
+
+        <div class="quick-groups">
+          <section v-if="favoriteExams.length" class="quick-group">
+            <header class="quick-group-header">
+              <strong>我的科目</strong>
+              <span>仅来自主动收藏</span>
+            </header>
+            <div class="quick-chip-list">
+              <button
+                v-for="exam in favoriteExams"
+                :key="`favorite-${exam.code}`"
+                type="button"
+                class="quick-chip"
+                @click="handleLocateExam(exam)"
+              >
+                <span>{{ exam.cardTitle }}</span>
+                <small>{{ exam.categoryLabel }}</small>
+              </button>
+            </div>
+          </section>
+
+          <section v-if="recentExams.length" class="quick-group">
+            <header class="quick-group-header">
+              <strong>最近学习</strong>
+              <span>仅来自真实学习或进入 landing</span>
+            </header>
+            <div class="quick-chip-list">
+              <button
+                v-for="exam in recentExams"
+                :key="`recent-${exam.code}`"
+                type="button"
+                class="quick-chip"
+                @click="handleLocateExam(exam)"
+              >
+                <span>{{ exam.cardTitle }}</span>
+                <small>{{ exam.categoryLabel }}</small>
+              </button>
+            </div>
+          </section>
         </div>
 
         <div class="welcome-controls">
-          <nav class="welcome-category-tabs" aria-label="考试分类">
-            <button
-              v-for="tab in categoryTabs"
-              :key="tab.key"
-              type="button"
-              class="category-tab"
-              :class="{ 'is-active': activeCategory === tab.key }"
-              :aria-pressed="activeCategory === tab.key"
-              @click="handleCategoryChange(tab.key)"
-            >
-              {{ tab.label }}
-            </button>
-          </nav>
-
           <label class="welcome-search">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <circle cx="9" cy="9" r="5.5" />
               <path d="M13.2 13.2 17 17" />
             </svg>
-            <input v-model="searchTerm" type="search" placeholder="搜索科目代码或名称" />
+            <input v-model="searchTerm" type="search" placeholder="跨分类搜索科目代码、名称或别名" />
             <button v-if="searchTerm" type="button" class="search-clear" aria-label="清空搜索" @click="clearSearch">
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M6 6 14 14M14 6 6 14" />
@@ -208,104 +244,147 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <TransitionGroup
-        v-if="filteredExams.length"
-        tag="div"
-        class="welcome-grid-cards"
-        name="list"
-        appear
-      >
-        <button
-          v-for="exam in filteredExams"
-          :key="exam.code"
-          type="button"
-          class="exam-card"
-          :class="{
-            'is-active': activeExamCode === exam.code,
-            'is-dimmed': activeExamCode && activeExamCode !== exam.code
-          }"
-          :style="exam.accentStyle"
-          @click="handleSelectExam(exam.code)"
-        >
-          <div class="exam-card-main">
-            <div class="exam-card-copy">
-              <span class="exam-category-label">{{ exam.categoryLabel }}</span>
-              <h2>{{ exam.cardTitle }}</h2>
-              <p class="exam-card-subtitle">{{ exam.cardSubtitle }}</p>
-              <span class="exam-card-cta">进入 {{ exam.cardTitle }} 工作区</span>
+      <section v-if="searchResults.length" class="search-panel" aria-live="polite">
+        <header class="section-header">
+          <div>
+            <p class="section-eyebrow">跨分类搜索结果</p>
+            <h2>先定位，再进入考试</h2>
+          </div>
+          <span class="section-tip">点击结果只切换到对应分类，不会直接进入 exam</span>
+        </header>
 
-              <div class="exam-section-pills">
-                <span v-for="section in exam.visibleSections" :key="section.code" class="section-pill">
-                  {{ section.label }}
-                </span>
-                <span v-if="exam.hiddenSectionCount" class="section-pill section-pill-more">
-                  +{{ exam.hiddenSectionCount }}
-                </span>
+        <div class="search-result-list">
+          <button
+            v-for="exam in searchResults"
+            :key="`search-${exam.code}`"
+            type="button"
+            class="search-result-item"
+            :class="{ 'is-located': isExamLocated(exam.code) }"
+            @click="handleLocateExam(exam)"
+          >
+            <div class="search-result-copy">
+              <span class="search-result-category">{{ exam.categoryLabel }}</span>
+              <strong>{{ exam.cardTitle }}</strong>
+              <p>{{ exam.cardSubtitle }}</p>
+            </div>
+            <span class="search-result-action">{{ isExamLocated(exam.code) ? '已定位' : '定位到该科目' }}</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="category-panel">
+        <header class="section-header">
+          <div>
+            <p class="section-eyebrow">第一层分类</p>
+            <h2>选择考试分类</h2>
+          </div>
+        </header>
+
+        <nav class="welcome-category-tabs" aria-label="考试分类">
+          <button
+            v-for="tab in CATEGORY_TABS"
+            :key="tab.key"
+            type="button"
+            class="category-tab"
+            :class="{ 'is-active': activeCategory === tab.key }"
+            :aria-pressed="activeCategory === tab.key"
+            @click="handleCategoryChange(tab.key)"
+          >
+            {{ tab.label }}
+          </button>
+        </nav>
+      </section>
+
+      <section class="exam-panel">
+        <header class="section-header">
+          <div>
+            <p class="section-eyebrow">第二层考试</p>
+            <h2>{{ CATEGORY_TABS.find((item) => item.key === activeCategory)?.label || '考试' }}</h2>
+          </div>
+          <span class="section-tip">点击“进入考试”后才会真正写入 exam</span>
+        </header>
+
+        <div v-if="activeCategoryExams.length" class="welcome-grid-cards">
+          <article
+            v-for="exam in activeCategoryExams"
+            :key="exam.code"
+            class="exam-card"
+            :class="{
+              'is-active': activeExamCode === exam.code,
+              'is-located': isExamLocated(exam.code)
+            }"
+            :style="exam.accentStyle"
+          >
+            <div class="exam-card-main">
+              <div class="exam-card-copy">
+                <span class="exam-category-label">{{ exam.categoryLabel }}</span>
+                <h3>{{ exam.cardTitle }}</h3>
+                <p class="exam-card-subtitle">{{ exam.cardSubtitle }}</p>
+                <span v-if="isExamLocated(exam.code)" class="exam-located-badge">搜索已定位</span>
+              </div>
+
+              <div class="exam-card-art" :class="`tone-${exam.accentTone}`" aria-hidden="true">
+                <ExamWorkspaceIllustration
+                  :icon-key="exam.iconKey"
+                  :id-prefix="`workspace-card-${exam.code}`"
+                  class="card-illustration"
+                />
               </div>
             </div>
 
-            <div class="exam-card-art" :class="`tone-${exam.accentTone}`" aria-hidden="true">
-              <ExamWorkspaceIllustration
-                :icon-key="exam.iconKey"
-                :id-prefix="`workspace-card-${exam.code}`"
-                class="card-illustration"
-              />
+            <div class="exam-card-meta">
+              <span class="meta-chip">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M4 6.5h12M6.5 4v5M13.5 4v5M5.5 9.5h9v5h-9z" />
+                </svg>
+                {{ exam.totalScore }} 分
+              </span>
+              <span class="meta-chip">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <circle cx="10" cy="10" r="6.8" />
+                  <path d="M10 6.5v4l2.7 1.7" />
+                </svg>
+                {{ exam.standardDurationMinutes }} 分钟
+              </span>
             </div>
-          </div>
 
-          <div class="exam-card-meta">
-            <span class="meta-chip">
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M4 6.5h12M6.5 4v5M13.5 4v5M5.5 9.5h9v5h-9z" />
-              </svg>
-              {{ exam.totalScore }} 分
-            </span>
-            <span class="meta-chip">
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <circle cx="10" cy="10" r="6.8" />
-                <path d="M10 6.5v4l2.7 1.7" />
-              </svg>
-              {{ exam.standardDurationMinutes }} 分钟
-            </span>
-          </div>
-        </button>
-      </TransitionGroup>
+            <div class="exam-card-actions">
+              <button
+                type="button"
+                class="favorite-toggle"
+                :aria-pressed="favoriteExamSet.has(exam.code)"
+                @click="handleToggleFavorite(exam.code)"
+              >
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M10 2.5 12.3 7l5 .7-3.6 3.5.8 4.9L10 13.9 5.5 16.1l.8-4.9L2.7 7.7l5-.7z" />
+                </svg>
+                {{ favoriteExamSet.has(exam.code) ? '已收藏' : '收藏到我的科目' }}
+              </button>
+              <button type="button" class="enter-exam-button" @click="handleEnterExam(exam.code)">
+                进入考试
+              </button>
+            </div>
+          </article>
+        </div>
 
-      <Transition v-else name="welcome-empty-fade" appear>
-        <section class="welcome-empty" aria-live="polite">
+        <section v-else class="welcome-empty" aria-live="polite">
           <div class="welcome-empty-art" aria-hidden="true">
             <svg viewBox="0 0 120 120">
-              <defs>
-                <linearGradient id="emptyTone" x1="20%" x2="80%" y1="12%" y2="90%">
-                  <stop offset="0%" stop-color="#cbd5e1" />
-                  <stop offset="100%" stop-color="#94a3b8" />
-                </linearGradient>
-              </defs>
               <circle cx="60" cy="60" r="38" fill="rgba(226, 232, 240, 0.26)" />
               <circle cx="60" cy="60" r="27" fill="rgba(255, 255, 255, 0.34)" />
               <path
-                d="M70 43a20 20 0 1 1-14.1 5.9"
+                d="M38 60h44M60 38v44"
                 fill="none"
-                stroke="url(#emptyTone)"
+                stroke="rgba(148, 163, 184, 0.94)"
                 stroke-linecap="round"
                 stroke-width="5"
               />
-              <path d="M75 77 92 94" stroke="url(#emptyTone)" stroke-linecap="round" stroke-width="5" />
-              <path
-                d="M58 49c0-5.1 4.1-9.2 9.2-9.2 4.7 0 8.6 3.5 9.1 8-.1 5.2-4.8 7.1-7.5 9.4-1.9 1.6-2.8 3.2-2.8 5.8"
-                fill="none"
-                stroke="url(#emptyTone)"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="4.2"
-              />
-              <circle cx="67.2" cy="70.5" r="2.9" fill="rgba(148, 163, 184, 0.94)" />
             </svg>
           </div>
-          <strong>暂无匹配科目</strong>
-          <p>题库正在快马加鞭建设中，试试其他分类或搜索词。</p>
+          <strong>当前分类暂无考试</strong>
+          <p>双层结构已经保留，后续考试会直接出现在这里。</p>
         </section>
-      </Transition>
+      </section>
     </main>
   </section>
 </template>
@@ -438,10 +517,6 @@ onBeforeUnmount(() => {
   color: #ffffff;
 }
 
-.auth-button-secondary {
-  background: rgba(255, 255, 255, 0.88);
-}
-
 .auth-profile {
   display: inline-flex;
   align-items: center;
@@ -462,14 +537,17 @@ onBeforeUnmount(() => {
   width: min(1320px, 100%);
   margin: 0 auto;
   display: grid;
-  gap: 1.6rem;
+  gap: 1.4rem;
   padding: clamp(2rem, 7vh, 4rem) 0 0.8rem;
 }
 
-.welcome-hero {
+.welcome-hero,
+.search-panel,
+.category-panel,
+.exam-panel,
+.quick-group {
   display: grid;
-  gap: 1.25rem;
-  justify-items: center;
+  gap: 1rem;
 }
 
 .welcome-copy {
@@ -478,16 +556,18 @@ onBeforeUnmount(() => {
   max-width: 46rem;
   justify-items: center;
   text-align: center;
-  animation: fade-lift 180ms ease-out both;
 }
 
 .welcome-copy h1,
 .welcome-copy p,
-.welcome-copy .welcome-eyebrow {
+.welcome-copy .welcome-eyebrow,
+.section-header h2,
+.section-header p {
   margin: 0;
 }
 
-.welcome-eyebrow {
+.welcome-eyebrow,
+.section-eyebrow {
   color: #475569;
   font-size: 0.82rem;
   font-weight: 700;
@@ -499,7 +579,6 @@ onBeforeUnmount(() => {
   font-size: clamp(2.3rem, 3.75vw, 4rem);
   font-weight: 900;
   line-height: 1.02;
-  text-wrap: balance;
 }
 
 .welcome-copy p {
@@ -508,52 +587,77 @@ onBeforeUnmount(() => {
   line-height: 1.72;
 }
 
-.welcome-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-  width: 100%;
+.welcome-controls,
+.quick-groups {
+  display: grid;
+  gap: 0.9rem;
 }
 
-.welcome-category-tabs {
+.quick-groups {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.quick-group,
+.search-panel,
+.category-panel,
+.exam-panel {
+  padding: 1rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(16px);
+}
+
+.quick-group-header,
+.section-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.quick-group-header strong,
+.section-header h2 {
+  color: #0f172a;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.quick-group-header span,
+.section-tip {
+  color: #64748b;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.quick-chip-list {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
-  justify-content: center;
 }
 
-.category-tab,
-.search-clear {
+.quick-chip {
+  display: grid;
+  gap: 0.12rem;
+  min-width: 0;
+  padding: 0.6rem 0.78rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(255, 255, 255, 0.86);
-  color: #334155;
-  font-size: 0.9rem;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quick-chip span {
+  color: #0f172a;
+  font-size: 0.88rem;
   font-weight: 700;
 }
 
-.category-tab {
-  min-height: 2.7rem;
-  padding: 0.58rem 0.9rem;
-  cursor: pointer;
-  transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    color 0.18s ease,
-    transform 0.18s ease;
-}
-
-.category-tab:hover {
-  transform: translateY(-1px);
-  border-color: rgba(37, 99, 235, 0.24);
-}
-
-.category-tab.is-active {
-  border-color: rgba(37, 99, 235, 0.26);
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08);
-  color: #0f172a;
+.quick-chip small {
+  color: #64748b;
+  font-size: 0.76rem;
 }
 
 .welcome-search {
@@ -561,7 +665,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.7rem;
   min-height: 2.85rem;
-  width: min(100%, 24rem);
+  width: min(100%, 28rem);
   padding: 0.25rem 0.3rem 0.25rem 0.8rem;
   border-radius: 8px;
   border: 1px solid rgba(148, 163, 184, 0.22);
@@ -569,14 +673,20 @@ onBeforeUnmount(() => {
   box-shadow: 0 16px 30px rgba(15, 23, 42, 0.04);
 }
 
+.welcome-search svg,
+.meta-chip svg,
+.favorite-toggle svg,
+.search-clear svg {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .welcome-search svg {
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
   stroke: #64748b;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   stroke-width: 1.8;
 }
 
@@ -591,15 +701,6 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
-.welcome-search input::-webkit-search-decoration,
-.welcome-search input::-webkit-search-cancel-button,
-.welcome-search input::-webkit-search-results-button,
-.welcome-search input::-webkit-search-results-decoration {
-  -webkit-appearance: none;
-  appearance: none;
-  display: none;
-}
-
 .welcome-search input::placeholder {
   color: #94a3b8;
 }
@@ -612,253 +713,268 @@ onBeforeUnmount(() => {
   height: 2rem;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 8px;
   background: transparent;
   color: #94a3b8;
   cursor: pointer;
-  transition:
-    color 0.18s ease,
-    background-color 0.18s ease;
 }
 
 .search-clear svg {
   width: 0.9rem;
   height: 0.9rem;
   stroke: currentColor;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   stroke-width: 2;
 }
 
-.welcome-grid-cards {
-  position: relative;
+.search-result-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 360px));
-  justify-content: start;
-  gap: 1.1rem;
+  gap: 0.7rem;
+}
+
+.search-result-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   width: 100%;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-result-item.is-located {
+  border-color: rgba(37, 99, 235, 0.36);
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08);
+}
+
+.search-result-copy {
+  display: grid;
+  gap: 0.18rem;
+}
+
+.search-result-copy strong {
+  color: #0f172a;
+  font-size: 0.98rem;
+}
+
+.search-result-copy p,
+.search-result-category {
+  margin: 0;
+}
+
+.search-result-category {
+  color: #2563eb;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.search-result-copy p {
+  color: #64748b;
+  font-size: 0.84rem;
+}
+
+.search-result-action {
+  color: #1d4ed8;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.welcome-category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.category-tab {
+  min-height: 2.7rem;
+  padding: 0.58rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.86);
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.category-tab.is-active {
+  border-color: rgba(37, 99, 235, 0.26);
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08);
+  color: #0f172a;
+}
+
+.welcome-grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
 }
 
 .exam-card {
-  position: relative;
   display: grid;
   gap: 1rem;
-  width: min(100%, 360px);
-  max-width: 360px;
   min-height: 236px;
-  padding: 1.25rem 1.25rem 1.08rem;
+  padding: 1.25rem;
   border-radius: 8px;
   border: 1px solid var(--card-border);
   background: var(--card-gradient);
   box-shadow:
     0 22px 48px rgba(15, 23, 42, 0.07),
     inset 0 1px 0 rgba(255, 255, 255, 0.74);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease,
-    border-color 0.18s ease,
-    opacity 0.18s ease;
-  overflow: hidden;
 }
 
-.exam-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, transparent 52%),
-    linear-gradient(180deg, transparent 0%, rgba(255, 255, 255, 0.12) 100%);
-  pointer-events: none;
-}
-
-.exam-card:focus-visible {
-  outline: none;
+.exam-card.is-active,
+.exam-card.is-located {
   border-color: var(--card-accent);
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%),
-    0 24px 56px rgba(15, 23, 42, 0.1);
-}
-
-.exam-card.is-active {
-  transform: scale(0.99);
-  border-color: var(--card-accent);
-}
-
-.exam-card.is-dimmed {
-  opacity: 0.56;
 }
 
 .exam-card-main,
-.exam-card-meta {
+.exam-card-meta,
+.exam-card-actions {
   position: relative;
   z-index: 1;
 }
 
 .exam-card-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 144px;
-  gap: 1.1rem;
+  grid-template-columns: minmax(0, 1fr) 124px;
+  gap: 1rem;
   align-items: start;
 }
 
 .exam-card-copy {
-  min-width: 0;
   display: grid;
-  align-content: start;
+  gap: 0.34rem;
 }
 
 .exam-category-label {
   color: var(--card-accent-strong);
   font-size: 0.8rem;
   font-weight: 800;
-  line-height: 1.2;
 }
 
-.exam-card-copy h2,
-.exam-card-subtitle {
+.exam-card-copy h3 {
   margin: 0;
-}
-
-.exam-card-copy h2 {
-  margin-top: 0.28rem;
   color: var(--card-accent-contrast);
-  font-size: 1.54rem;
+  font-size: 1.4rem;
   font-weight: 900;
   line-height: 1.08;
-  overflow-wrap: anywhere;
 }
 
 .exam-card-subtitle {
-  margin-top: 0.42rem;
+  margin: 0;
   color: #526277;
   font-size: 0.94rem;
   line-height: 1.6;
 }
 
-.exam-card-cta {
+.exam-located-badge {
   display: inline-flex;
-  align-items: center;
   width: fit-content;
-  margin-top: 0.72rem;
-  padding: 0.42rem 0.72rem;
+  padding: 0.34rem 0.56rem;
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--card-accent) 18%, #dbe3ef 82%);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.78);
   color: var(--card-accent-strong);
-  font-size: 0.8rem;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.exam-section-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.46rem;
-  margin-top: 0.95rem;
-}
-
-.section-pill,
-.meta-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.34rem;
-  min-height: 1.72rem;
-  border-radius: 8px;
   font-size: 0.76rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.section-pill {
-  padding: 0.2rem 0.54rem;
-  border: 1px solid color-mix(in srgb, var(--card-accent) 16%, #dbe3ef 84%);
-  background: rgba(255, 255, 255, 0.72);
-  color: #334155;
-}
-
-.section-pill-more {
-  color: var(--card-accent-strong);
-  background: var(--card-accent-muted);
+  font-weight: 800;
 }
 
 .exam-card-art {
-  position: relative;
   display: grid;
   place-items: center;
-  min-height: 138px;
-  align-self: stretch;
-}
-
-.exam-card-art::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 118px;
-  height: 92px;
-  transform: translate(-50%, -50%);
-  border-radius: 999px;
-  background:
-    radial-gradient(
-      circle at 50% 50%,
-      color-mix(in srgb, var(--card-accent) 18%, #ffffff 82%) 0%,
-      color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 38%,
-      rgba(255, 255, 255, 0) 74%
-    ),
-    radial-gradient(
-      circle at 58% 44%,
-      rgba(255, 255, 255, 0.7) 0%,
-      rgba(255, 255, 255, 0.16) 34%,
-      rgba(255, 255, 255, 0) 68%
-    );
-  filter: blur(1px);
+  min-height: 108px;
 }
 
 .card-illustration {
-  position: relative;
-  z-index: 1;
-  width: min(100%, 132px);
+  width: min(100%, 112px);
   height: auto;
-  filter: drop-shadow(0 12px 20px rgba(15, 23, 42, 0.08));
 }
 
-.exam-card-meta {
+.exam-card-meta,
+.exam-card-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+}
+
+.exam-card-meta {
   padding-top: 0.9rem;
   border-top: 1px solid rgba(226, 232, 240, 0.82);
 }
 
 .meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  min-height: 1.72rem;
   padding: 0.24rem 0.62rem;
+  border-radius: 8px;
   color: #475569;
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 0.76rem;
+  font-weight: 700;
 }
 
 .meta-chip svg {
   width: 0.95rem;
   height: 0.95rem;
   stroke: var(--card-accent);
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   stroke-width: 1.8;
+}
+
+.exam-card-actions {
+  justify-content: space-between;
+}
+
+.favorite-toggle,
+.enter-exam-button {
+  min-height: 2.4rem;
+  border-radius: 8px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.favorite-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.52rem 0.74rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(255, 255, 255, 0.78);
+  color: #334155;
+}
+
+.favorite-toggle[aria-pressed='true'] {
+  border-color: rgba(37, 99, 235, 0.28);
+  color: #1d4ed8;
+}
+
+.favorite-toggle svg {
+  width: 0.92rem;
+  height: 0.92rem;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.enter-exam-button {
+  padding: 0.52rem 0.92rem;
+  border: 1px solid rgba(37, 99, 235, 0.3);
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
 }
 
 .welcome-empty {
   display: grid;
   justify-items: center;
   gap: 0.95rem;
-  width: min(100%, 34rem);
-  margin: 3.75rem auto 0;
-  padding: 0;
-  color: #0f172a;
+  margin: 1rem 0 0;
   text-align: center;
 }
 
@@ -870,151 +986,32 @@ onBeforeUnmount(() => {
 .welcome-empty-art {
   display: grid;
   place-items: center;
-  width: 6.75rem;
-  height: 6.75rem;
-  border-radius: 999px;
-  background: radial-gradient(circle, rgba(226, 232, 240, 0.44) 0%, rgba(255, 255, 255, 0) 74%);
+  width: 6rem;
+  height: 6rem;
+  border-radius: 8px;
+  background: rgba(248, 250, 252, 0.86);
 }
 
 .welcome-empty-art svg {
-  width: 5rem;
-  height: 5rem;
+  width: 4.5rem;
+  height: 4.5rem;
 }
 
 .welcome-empty strong {
-  font-size: 1.18rem;
+  color: #0f172a;
+  font-size: 1.12rem;
   font-weight: 800;
 }
 
 .welcome-empty p {
   color: #64748b;
   line-height: 1.72;
-  max-width: 24rem;
-}
-
-.list-enter-active,
-.list-leave-active {
-  transition:
-    opacity var(--motion-duration-slow) var(--motion-ease-emphasized),
-    transform var(--motion-duration-slow) var(--motion-ease-emphasized);
-}
-
-.list-leave-active {
-  position: absolute;
-  pointer-events: none;
-}
-
-.list-move {
-  transition: transform var(--motion-duration-slow) var(--motion-ease-emphasized);
-}
-
-.list-enter-from {
-  opacity: 0;
-  transform: translateY(calc(var(--motion-distance-page) * 0.66));
-}
-
-.list-leave-to {
-  opacity: 0;
-  transform: translateY(calc(var(--motion-distance-page) * -0.66));
-}
-
-.welcome-empty-fade-enter-active,
-.welcome-empty-fade-leave-active {
-  transition:
-    opacity var(--motion-duration-slow) var(--motion-ease-emphasized),
-    transform var(--motion-duration-slow) var(--motion-ease-emphasized);
-}
-
-.welcome-empty-fade-enter-from,
-.welcome-empty-fade-leave-to {
-  opacity: 0;
-  transform: translateY(calc(var(--motion-distance-page) * 0.66));
-}
-
-@keyframes fade-lift {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .exam-card:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--card-accent) 40%, #ffffff 60%);
-    box-shadow:
-      0 28px 62px rgba(15, 23, 42, 0.11),
-      0 0 0 1px var(--card-glow);
-  }
-
-  .search-clear:hover {
-    color: #64748b;
-    background: rgba(241, 245, 249, 0.92);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .list-enter-active,
-  .list-leave-active,
-  .list-move,
-  .welcome-empty-fade-enter-active,
-  .welcome-empty-fade-leave-active,
-  .exam-card,
-  .auth-button,
-  .auth-profile,
-  .category-tab {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
-
-  .list-enter-from,
-  .list-leave-to,
-  .welcome-empty-fade-enter-from,
-  .welcome-empty-fade-leave-to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (max-width: 640px) {
-  .welcome-empty {
-    margin-top: 2.5rem;
-  }
-
-  .welcome-empty-art {
-    width: 5.75rem;
-    height: 5.75rem;
-  }
-
-  .welcome-empty-art svg {
-    width: 4.3rem;
-    height: 4.3rem;
-  }
-}
-
-@media (max-width: 1080px) {
-  .welcome-main {
-    padding-top: 2.25rem;
-  }
-
-  .welcome-controls {
-    align-items: stretch;
-    justify-content: center;
-  }
-
-  .welcome-search {
-    width: 100%;
-    max-width: 24rem;
-  }
 }
 
 @media (max-width: 900px) {
-  .welcome-header {
+  .welcome-header,
+  .section-header,
+  .quick-group-header {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -1024,10 +1021,6 @@ onBeforeUnmount(() => {
     justify-content: flex-end;
     flex-wrap: wrap;
   }
-
-  .exam-card {
-    min-height: 0;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1035,50 +1028,22 @@ onBeforeUnmount(() => {
     padding: 1rem 0.9rem 1.5rem;
   }
 
-  .welcome-brand {
+  .welcome-search,
+  .search-result-item {
     width: 100%;
   }
 
-  .welcome-auth {
-    justify-content: flex-start;
-  }
-
-  .auth-button {
-    min-width: calc(50% - 0.3rem);
-    justify-content: center;
-  }
-
-  .auth-profile {
-    max-width: 100%;
-  }
-
-  .auth-profile span {
-    max-width: 9rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .welcome-copy h1 {
-    font-size: 2.4rem;
+  .search-result-item {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .welcome-grid-cards {
     grid-template-columns: 1fr;
   }
 
-  .exam-card {
-    width: 100%;
-    max-width: none;
-  }
-
   .exam-card-main {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .exam-card-art {
-    order: -1;
-    min-height: 108px;
+    grid-template-columns: 1fr;
   }
 }
 </style>

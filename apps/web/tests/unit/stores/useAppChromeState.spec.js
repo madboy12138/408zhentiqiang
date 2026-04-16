@@ -28,12 +28,14 @@ vi.mock('../../../src/composables/useAuth.js', async () => {
   const { computed, reactive } = await import('vue')
   authStateRef.proxy ||= reactive({
     isLoggedIn: false,
-    avatarDialogOpen: false
+    avatarDialogOpen: false,
+    userAccount: ''
   })
   return {
     useAuth: () => ({
       isLoggedIn: computed(() => authStateRef.proxy.isLoggedIn),
       avatarDialogOpen: computed(() => authStateRef.proxy.avatarDialogOpen),
+      userAccount: computed(() => authStateRef.proxy.userAccount),
       logout: logoutMock
     })
   }
@@ -54,6 +56,8 @@ describe('useAppChromeState', () => {
     routeState.current = { name: 'mock-exam', path: '/mock-exam', fullPath: '/mock-exam', query: {}, meta: {} }
     authStateRef.proxy.isLoggedIn = false
     authStateRef.proxy.avatarDialogOpen = false
+    authStateRef.proxy.userAccount = ''
+    window.localStorage.clear()
     routerPushMock.mockReset()
     routerReplaceMock.mockReset()
     logoutMock.mockReset()
@@ -201,5 +205,33 @@ describe('useAppChromeState', () => {
 
     expect(chrome.currentExamTitle.value).toBe('408 计科')
     expect(chrome.currentExamBrandTitle.value).toBe('408 计科真题墙')
+  })
+
+  it('shows the current exam entry only on weak-context pages and records recent exams there', async () => {
+    authStateRef.proxy.userAccount = 'tester'
+    routeState.current = reactive({
+      name: 'mock-exam',
+      path: '/mock-exam',
+      fullPath: '/mock-exam?exam=396',
+      query: { exam: '396' },
+      meta: { workspaceMode: 'mockExam', examContext: 'weak' }
+    })
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+
+    expect(chrome.showCurrentExamEntry.value).toBe(true)
+    expect(JSON.parse(window.localStorage.getItem('exam.navigation-preferences.v1:tester'))).toEqual({
+      favoriteExamCodes: [],
+      recentExamCodes: ['396']
+    })
+
+    routeState.current.name = 'mock-exam-result'
+    routeState.current.path = '/mock-exam/result/12'
+    routeState.current.fullPath = '/mock-exam/result/12?exam=396'
+    routeState.current.meta = { workspaceMode: 'mockExam', examContext: 'strong' }
+    await nextTick()
+
+    expect(chrome.showCurrentExamEntry.value).toBe(false)
   })
 })

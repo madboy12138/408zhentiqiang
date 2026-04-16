@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../composables/useAuth'
+import { useExamNavigationPreferences } from '../composables/useExamNavigationPreferences'
 import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
 import { useExamStatsStore } from './useExamStatsStore'
 import {
@@ -10,6 +11,7 @@ import {
   normalizeMockExamYear
 } from '../router/mockExamRouteContext'
 import { normalizeExamCode } from '../router/examRouteContext'
+import { shouldShowExamSwitchEntry } from '../router/examSwitchRouteContext'
 import { buildWrongBookLocation, isWrongBookRoute, normalizeWrongBookSubject } from '../router/wrongBookRouteContext'
 
 // 应用壳层状态只关心“当前工作区是什么、登录后该跳去哪里、顶栏需要展示什么”。
@@ -18,6 +20,10 @@ import { buildWrongBookLocation, isWrongBookRoute, normalizeWrongBookSubject } f
 // 根据当前路由推导顶栏应该高亮的工作区标识，
 // 让壳层 UI 不需要关心具体路径细节，只依赖统一的 mode 值。
 function resolveWorkspaceMode(route) {
+  const metaWorkspaceMode = String(route?.meta?.workspaceMode || '').trim()
+  if (metaWorkspaceMode === 'wrongBook' || metaWorkspaceMode === 'mockExam') {
+    return metaWorkspaceMode
+  }
   if (isWrongBookRoute(route)) return 'wrongBook'
   return 'mockExam'
 }
@@ -69,11 +75,14 @@ export function useAppChromeState() {
   const route = useRoute()
   const router = useRouter()
   const auth = useAuth()
+  const navigationPreferenceScopeKey = computed(() => String(auth.userAccount.value || 'guest').trim() || 'guest')
+  const navigationPreferences = useExamNavigationPreferences(navigationPreferenceScopeKey)
   const examStatsStore = useExamStatsStore()
   const lastMockExamTarget = ref('/mock-exam')
   const { currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
 
   const workspaceMode = computed(() => resolveWorkspaceMode(route))
+  const showCurrentExamEntry = computed(() => shouldShowExamSwitchEntry(route))
   const requiresLoginGate = computed(() => Boolean(route.meta?.requiresAuth && !auth.isLoggedIn.value))
 
   async function handleWorkspaceModeChange(mode) {
@@ -116,11 +125,23 @@ export function useAppChromeState() {
     }
   )
 
+  watch(
+    () => [route.name, route.path, route.query?.exam],
+    () => {
+      if (!shouldShowExamSwitchEntry(route)) return
+      const examCode = normalizeExamCode(route.query?.exam)
+      if (!examCode) return
+      navigationPreferences.recordRecent(examCode)
+    },
+    { immediate: true }
+  )
+
   return {
     ...auth,
     currentExamTitle,
     currentExamBrandTitle,
     workspaceMode,
+    showCurrentExamEntry,
     requiresLoginGate,
     handleWorkspaceModeChange,
     logout: handleLogout

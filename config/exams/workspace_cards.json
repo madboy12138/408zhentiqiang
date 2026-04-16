@@ -6,8 +6,8 @@
       "subtitle": "计算机学科专业基础",
       "iconKey": "cpu-core",
       "accentTone": "blue",
-      "categoryKey": "engineering",
-      "categoryLabel": "工学",
+      "categoryKey": "major",
+      "categoryLabel": "专业课",
       "searchAliases": ["408", "计科", "计算机", "计算机基础", "计算机学科专业基础"]
     },
     {
@@ -16,8 +16,8 @@
       "subtitle": "经济类综合能力",
       "iconKey": "finance-graph",
       "accentTone": "indigo",
-      "categoryKey": "economics",
-      "categoryLabel": "经济学",
+      "categoryKey": "major",
+      "categoryLabel": "专业课",
       "searchAliases": ["396", "经综", "经济类综合能力", "经济学联考"]
     },
     {
@@ -26,8 +26,8 @@
       "subtitle": "教育综合",
       "iconKey": "book-sprout",
       "accentTone": "teal",
-      "categoryKey": "education",
-      "categoryLabel": "教育学",
+      "categoryKey": "major",
+      "categoryLabel": "专业课",
       "searchAliases": ["333", "教综", "教育综合", "教育学"]
     },
     {
@@ -36,8 +36,8 @@
       "subtitle": "管理类综合能力",
       "iconKey": "target-growth",
       "accentTone": "orange",
-      "categoryKey": "management",
-      "categoryLabel": "管理学",
+      "categoryKey": "major",
+      "categoryLabel": "专业课",
       "searchAliases": ["199", "管综", "管理类综合能力", "管理学联考"]
     }
   ]

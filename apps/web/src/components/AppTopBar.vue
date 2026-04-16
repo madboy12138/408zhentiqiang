@@ -8,6 +8,10 @@ const props = defineProps({
     type: String,
     default: 'mockExam'
   },
+  showCurrentExamEntry: {
+    type: Boolean,
+    default: true
+  },
   isLoggedIn: {
     type: Boolean,
     default: false
@@ -75,7 +79,15 @@ function switchMode(mode) {
     <div class="top-actions">
       <button v-if="!isLoggedIn" type="button" class="login-link" @click="emit('login-click')">登录</button>
       <div v-else class="user-actions">
-        <button type="button" class="subject-link" @click="emit('change-subject-click')">切换科目</button>
+        <button
+          v-if="showCurrentExamEntry"
+          type="button"
+          class="current-exam-link"
+          :title="examTitle ? `当前考试：${examTitle}` : '当前考试'"
+          @click="emit('change-subject-click')"
+        >
+          当前考试
+        </button>
         <button type="button" class="user-pill" :title="userName" @click="emit('change-avatar-click')">
           <img :src="userAvatar" :alt="`${userName || '用户'}头像`" class="user-avatar" />
           <span class="user-name">{{ userName }}</span>
@@ -260,7 +272,7 @@ function switchMode(mode) {
   gap: 0.32rem;
 }
 
-.subject-link {
+.current-exam-link {
   min-height: 1.9rem;
   padding: 0.22rem 0.7rem;
   border: 1px solid var(--learn-line-soft);
@@ -276,7 +288,7 @@ function switchMode(mode) {
   white-space: nowrap;
 }
 
-.subject-link:hover {
+.current-exam-link:hover {
   border-color: rgba(191, 219, 254, 0.88);
   color: var(--learn-primary-strong);
   background: linear-gradient(180deg, rgba(239, 246, 255, 0.84) 0%, rgba(224, 231, 255, 0.74) 100%);
@@ -408,7 +420,7 @@ function switchMode(mode) {
     font-size: 1.12rem;
   }
 
-  .subject-link {
+  .current-exam-link {
     padding-left: 0.55rem;
     padding-right: 0.55rem;
     font-size: 0.76rem;

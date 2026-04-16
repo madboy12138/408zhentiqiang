@@ -3,6 +3,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppTopBar from '../components/AppTopBar.vue'
 import { useAppChromeState } from '../stores/useAppChromeState'
 import { buildExamSelectionLocation } from '../router/examRouteContext'
+import { resolveExamSwitchSelectionTarget } from '../router/examSwitchRouteContext'
 
 const {
   isLoggedIn,
@@ -12,6 +13,7 @@ const {
   userAvatarValue,
   currentExamTitle,
   currentExamBrandTitle,
+  showCurrentExamEntry,
   openLoginDialog,
   openAvatarDialog,
   logout,
@@ -29,7 +31,8 @@ function resolveShellRouteKey(route) {
 }
 
 async function handleChangeSubjectClick() {
-  await router.push(buildExamSelectionLocation(route))
+  if (!showCurrentExamEntry.value) return
+  await router.push(buildExamSelectionLocation(resolveExamSwitchSelectionTarget(route)))
 }
 </script>
 
@@ -39,6 +42,7 @@ async function handleChangeSubjectClick() {
       <div class="topbar-shell">
         <AppTopBar
           :workspace-mode="workspaceMode"
+          :show-current-exam-entry="showCurrentExamEntry"
           :is-logged-in="isLoggedIn"
           :user-name="userName"
           :user-avatar="userAvatar"
