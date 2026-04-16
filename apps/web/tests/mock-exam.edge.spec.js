@@ -88,7 +88,22 @@ test.describe.serial('Edge 模拟考试', () => {
     await expect(getExamChoiceOptionButton(page, question.answer)).toHaveClass(/active/)
 
     await page.getByRole('button', { name: '交卷' }).click()
-    await expect(page.getByRole('dialog', { name: '确认交卷' })).toBeVisible()
+    const submitDialog = page.getByRole('dialog', { name: '确认交卷' })
+    await expect(submitDialog).toBeVisible()
+    await expect(page.locator('.exam-submit-mask')).toBeVisible()
+
+    const submitDialogStyle = await page.locator('.exam-submit-dialog').evaluate((node) => {
+      const style = window.getComputedStyle(node)
+      return {
+        backgroundColor: style.backgroundColor,
+        backgroundImage: style.backgroundImage,
+        borderRadius: style.borderRadius
+      }
+    })
+    expect(submitDialogStyle.backgroundColor).toBe('rgb(255, 255, 255)')
+    expect(submitDialogStyle.backgroundImage).toBe('none')
+    expect(submitDialogStyle.borderRadius).toBe('12px')
+
     await page.getByRole('button', { name: '确认交卷' }).click()
 
     await expect(page.locator('.exam-result-view')).toBeVisible()

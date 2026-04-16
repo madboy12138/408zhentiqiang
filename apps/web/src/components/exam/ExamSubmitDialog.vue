@@ -126,9 +126,8 @@ const dialogCopy = computed(() => {
 .exam-submit-mask {
   position: fixed;
   inset: 0;
-  background: rgba(2, 6, 23, 0.4);
-  backdrop-filter: blur(8px);
-  z-index: 49;
+  background: rgba(15, 23, 42, 0.62);
+  z-index: 59;
 }
 
 .exam-submit-dialog {
@@ -136,21 +135,19 @@ const dialogCopy = computed(() => {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(92vw, 440px);
-  border: 1px solid color-mix(in srgb, var(--card-accent) 14%, #e2e8f0 86%);
-  border-radius: 24px;
-  background:
-    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent) 10%, #ffffff 90%) 0%, transparent 30%),
-    rgba(255, 255, 255, 0.96);
-  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.26);
-  z-index: 50;
+  width: min(92vw, 456px);
+  border: 1px solid #dbe5ef;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 24px 52px rgba(15, 23, 42, 0.18);
+  z-index: 60;
   overflow: hidden;
 }
 
 .submit-dialog-head,
 .submit-dialog-actions {
-  padding-left: 1.2rem;
-  padding-right: 1.2rem;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
 }
 
 .submit-dialog-head {
@@ -158,34 +155,35 @@ const dialogCopy = computed(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-  padding-top: 1rem;
-  padding-bottom: 0.45rem;
+  padding-top: 1.1rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .submit-dialog-head h3 {
   margin: 0;
   color: #0f172a;
-  font-size: 1.24rem;
-  font-weight: 600;
+  font-size: 1.18rem;
+  font-weight: 700;
   line-height: 1.3;
 }
 
 .dialog-close,
 .secondary-btn,
 .primary-btn {
-  border-radius: 999px;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
   cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
 }
 
 .dialog-close {
   width: 2rem;
   height: 2rem;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: #94a3b8;
+  border: 1px solid #dbe5ef;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #64748b;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -202,8 +200,9 @@ const dialogCopy = computed(() => {
 }
 
 .dialog-close:hover:not(:disabled) {
-  background: rgba(148, 163, 184, 0.12);
-  color: #475569;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
 }
 
 .dialog-close:disabled,
@@ -214,36 +213,37 @@ const dialogCopy = computed(() => {
 }
 
 .submit-dialog-body {
-  padding: 0.15rem 1.2rem 0.35rem;
+  padding: 1rem 1.25rem 0.45rem;
 }
 
 .submit-dialog-copy {
   margin: 0;
-  color: rgba(71, 85, 105, 0.82);
-  font-size: 0.86rem;
-  line-height: 1.65;
+  color: #64748b;
+  font-size: 0.88rem;
+  line-height: 1.7;
 }
 
 .submit-dialog-stats {
-  margin: 0.95rem 0 0;
+  margin: 1rem 0 0;
   padding: 0.95rem 1rem;
   display: flex;
   align-items: stretch;
   justify-content: space-between;
   gap: 0.8rem;
-  border-radius: 18px;
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, color-mix(in srgb, var(--card-accent) 5%, #ffffff 95%) 100%);
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
 }
 
 .submit-save-progress {
-  margin-top: 0.82rem;
-  border: 1px solid #dbe3ee;
+  margin-top: 0.9rem;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #f8fafc;
   color: #475569;
-  padding: 0.7rem 0.8rem;
+  padding: 0.78rem 0.84rem;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.42rem;
   font-size: 0.82rem;
 }
 
@@ -289,25 +289,41 @@ const dialogCopy = computed(() => {
   gap: 0.55rem;
   padding-top: 1rem;
   padding-bottom: 1.15rem;
+  border-top: 1px solid #e2e8f0;
 }
 
 .secondary-btn {
-  border: 1px solid color-mix(in srgb, var(--card-accent) 10%, #dbe3ee 90%);
-  background: transparent;
-  color: #334155;
-  padding: 0.56rem 0.98rem;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #344054;
+  padding: 0.6rem 1rem;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 .secondary-btn:hover:not(:disabled) {
   background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+  transform: translateY(-1px);
 }
 
 .primary-btn {
-  border: 1px solid color-mix(in srgb, var(--card-accent) 42%, transparent 58%);
-  background: linear-gradient(180deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--card-accent) 0%, var(--card-illustration-end) 100%);
   color: #ffffff;
-  padding: 0.56rem 0.98rem;
-  box-shadow: 0 10px 18px color-mix(in srgb, var(--card-accent) 18%, rgba(15, 23, 42, 0.04));
+  padding: 0.6rem 1rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 12px 24px color-mix(in srgb, var(--card-accent) 20%, rgba(15, 23, 42, 0.04));
+}
+
+.primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 14px 28px color-mix(in srgb, var(--card-accent) 22%, rgba(15, 23, 42, 0.05));
 }
 
 @media (max-width: 520px) {
