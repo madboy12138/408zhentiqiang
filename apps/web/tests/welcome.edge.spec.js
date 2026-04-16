@@ -38,8 +38,8 @@ test.describe('迎宾页 Edge', () => {
     await page.goto('/')
 
     await page.locator('.welcome-category-tabs').getByRole('button', { name: '我的科目' }).click()
-    await expect(page.locator('.welcome-empty')).toContainText('暂无常用科目')
-    await expect(page.locator('.welcome-empty')).toContainText('收藏后可快速进入。')
+    await expect(page.locator('.welcome-empty')).toContainText('登录后可收藏科目')
+    await expect(page.locator('.welcome-empty')).toContainText('登录后可将常用科目加入“我的科目”。')
 
     await page.locator('.welcome-empty-actions').getByRole('button', { name: '公共课' }).click()
     await expect(page.locator('.exam-card')).toHaveCount(3)

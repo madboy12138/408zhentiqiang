@@ -37,7 +37,9 @@ const searchTerm = ref('')
 const redirectTarget = computed(() => resolveExamSelectionRedirectTarget(route.query))
 const navigationScopeKey = computed(() => String(userAccount.value || 'guest').trim() || 'guest')
 const { favoriteExamCodes, toggleFavorite } = useExamNavigationPreferences(navigationScopeKey)
-const activeDisplayTab = ref(favoriteExamCodes.value.length ? 'favorite' : 'major')
+const isFavoriteEnabled = computed(() => isLoggedIn.value)
+const visibleFavoriteExamCodes = computed(() => (isFavoriteEnabled.value ? favoriteExamCodes.value : []))
+const activeDisplayTab = ref(visibleFavoriteExamCodes.value.length ? 'favorite' : 'major')
 
 function createSearchText(examDefinition, workspaceCard) {
   return [
@@ -69,14 +71,14 @@ const exams = computed(() =>
 )
 
 const examMap = computed(() => new Map(exams.value.map((exam) => [exam.code, exam])))
-const favoriteExamSet = computed(() => new Set(favoriteExamCodes.value))
+const favoriteExamSet = computed(() => new Set(visibleFavoriteExamCodes.value))
 const normalizedSearchTerm = computed(() => searchTerm.value.trim().toLowerCase())
 const searchResults = computed(() => {
   if (!normalizedSearchTerm.value) return []
   return exams.value.filter((exam) => exam.searchText.includes(normalizedSearchTerm.value))
 })
 const favoriteExams = computed(() =>
-  favoriteExamCodes.value.map((examCode) => examMap.value.get(examCode)).filter(Boolean)
+  visibleFavoriteExamCodes.value.map((examCode) => examMap.value.get(examCode)).filter(Boolean)
 )
 const activeDisplayTabMeta = computed(
   () => DISPLAY_TABS.find((item) => item.key === activeDisplayTab.value) || DISPLAY_TABS[0]
@@ -91,6 +93,13 @@ const examPanelTip = computed(() =>
 )
 const emptyState = computed(() => {
   if (activeDisplayTab.value === 'favorite') {
+    if (!isFavoriteEnabled.value) {
+      return {
+        title: '登录后可收藏科目',
+        description: '登录后可将常用科目加入“我的科目”。'
+      }
+    }
+
     return {
       title: '暂无常用科目',
       description: '收藏后可快速进入。'
@@ -131,10 +140,15 @@ function handleLocateExam(exam) {
 }
 
 function handleToggleFavorite(examCode) {
+  if (!isFavoriteEnabled.value) {
+    openLoginDialog()
+    return
+  }
   toggleFavorite(examCode)
 }
 
 function getFavoriteToggleLabel(examCode) {
+  if (!isFavoriteEnabled.value) return '登录后收藏'
   if (!favoriteExamSet.value.has(examCode)) return '收藏到我的科目'
   return activeDisplayTab.value === 'favorite' ? '取消收藏' : '已收藏'
 }

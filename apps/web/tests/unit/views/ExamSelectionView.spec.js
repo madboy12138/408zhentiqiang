@@ -97,6 +97,29 @@ describe('ExamSelectionView', () => {
     app.unmount()
   })
 
+  it('ignores guest favorites and keeps the favorite tab empty before login', async () => {
+    window.localStorage.setItem(
+      'exam.navigation-preferences.v1:guest',
+      JSON.stringify({
+        favoriteExamCodes: ['408'],
+        recentExamCodes: ['396']
+      })
+    )
+
+    const { app, container } = await mountView()
+    const favoriteTab = findTab(container, '我的科目')
+
+    expect(container.querySelector('.category-tab.is-active')?.textContent).toContain('专业课')
+
+    favoriteTab.click()
+    await nextTick()
+
+    expect(container.textContent).toContain('登录后可收藏科目')
+    expect(container.textContent).toContain('登录后可将常用科目加入“我的科目”。')
+    expect(container.querySelectorAll('.exam-card')).toHaveLength(0)
+    app.unmount()
+  })
+
   it('shows the favorite empty state and lets the user switch to business tabs', async () => {
     const { app, container } = await mountView()
     const favoriteTab = findTab(container, '我的科目')
@@ -112,8 +135,8 @@ describe('ExamSelectionView', () => {
     favoriteTab.click()
     await nextTick()
 
-    expect(container.textContent).toContain('暂无常用科目')
-    expect(container.textContent).toContain('收藏后可快速进入。')
+    expect(container.textContent).toContain('登录后可收藏科目')
+    expect(container.textContent).toContain('登录后可将常用科目加入“我的科目”。')
     expect(majorAction()).toBeTruthy()
     expect(publicAction()).toBeTruthy()
 
@@ -233,6 +256,20 @@ describe('ExamSelectionView', () => {
 
     loginButton.click()
     expect(authMocks.openLoginDialog).toHaveBeenCalledTimes(1)
+    app.unmount()
+  })
+
+  it('requires login before favoriting an exam', async () => {
+    const { app, container } = await mountView()
+    const favoriteButton = container.querySelector('.favorite-toggle')
+
+    expect(favoriteButton?.textContent).toContain('登录后收藏')
+
+    favoriteButton.click()
+    await nextTick()
+
+    expect(authMocks.openLoginDialog).toHaveBeenCalledTimes(1)
+    expect(window.localStorage.getItem('exam.navigation-preferences.v1:guest')).toBeNull()
     app.unmount()
   })
 })
