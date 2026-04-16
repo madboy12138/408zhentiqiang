@@ -1,15 +1,12 @@
 <script setup>
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import AvatarDialog from './AvatarDialog.vue'
 import ForgotPasswordDialog from './ForgotPasswordDialog.vue'
 import LoginDialog from './LoginDialog.vue'
 import { useAuth } from '../composables/useAuth'
 import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
-import { buildExamSelectionLocation } from '../router/examRouteContext'
-import { resolveExamSwitchSelectionTarget } from '../router/examSwitchRouteContext'
 
 const route = useRoute()
-const router = useRouter()
 const {
   loginDialogOpen,
   authDialogMode,
@@ -67,11 +64,6 @@ async function handleAvatarUpload(file) {
 async function handleDeleteAccount(password) {
   await deleteAccount(password)
 }
-
-async function handleExamChangeEntry() {
-  closeAvatarDialog()
-  await router.replace(buildExamSelectionLocation(resolveExamSwitchSelectionTarget(route)))
-}
 </script>
 
 <template>
@@ -113,7 +105,6 @@ async function handleExamChangeEntry() {
     @close="closeAvatarDialog"
     @submit="handleAvatarSubmit"
     @upload-avatar="handleAvatarUpload"
-    @change-exam="handleExamChangeEntry"
     @delete-account="handleDeleteAccount"
   />
 </template>

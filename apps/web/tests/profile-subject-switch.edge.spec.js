@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { buildExamPath, createCredentials, deleteAccountByApi, getAccessToken, openLoginDialogFromProtectedGate, registerAccount } from './helpers/userSession'
 
-test.describe.serial('个人资料科目切换 Edge 测试', () => {
-  test('个人资料内可以切换到其他科目工作区', async ({ page, request }) => {
+test.describe.serial('学习流科目切换 Edge 测试', () => {
+  test('顶栏保留切科入口，个人资料内不再暴露切科按钮', async ({ page, request }) => {
     const credentials = createCredentials('profile_exam_user', '科目切换员')
     let token = ''
 
@@ -14,13 +14,17 @@ test.describe.serial('个人资料科目切换 Edge 测试', () => {
       token = await getAccessToken(page)
       expect(token).not.toBe('')
 
+      const topbarSwitchButton = page.locator('.topbar').getByRole('button', { name: '切换科目', exact: true })
+      await expect(topbarSwitchButton).toBeVisible()
+
       await page.locator('.user-pill').click()
       const avatarDialog = page.getByRole('dialog', { name: '个人资料' })
       await expect(avatarDialog).toBeVisible()
-      await expect(avatarDialog.getByText('切换科目')).toBeVisible()
+      await expect(avatarDialog.getByRole('button', { name: '切换科目', exact: true })).toHaveCount(0)
+      await avatarDialog.getByRole('button', { name: '关闭' }).click()
 
-      await avatarDialog.getByRole('button', { name: '切换科目' }).click()
-      await expect(page).toHaveURL(/\/exam-select\?redirect=\/mock-exam\?year=\d+/)
+      await topbarSwitchButton.click()
+      await expect(page).toHaveURL(/\/exam-select\?redirect=\/mock-exam\?exam=408(?:%26|&)year=\d+/)
       await page.getByRole('button', { name: /396 经综/ }).click()
       await expect(page).toHaveURL(/\/mock-exam\?(?:exam=396(?:&year=\d+)?|year=\d+&exam=396)$/)
       await expect(page.getByLabel('396 经综真题墙')).toBeVisible()

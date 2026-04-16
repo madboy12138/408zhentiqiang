@@ -48,7 +48,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['close', 'submit', 'upload-avatar', 'change-exam', 'delete-account'])
+const emit = defineEmits(['close', 'submit', 'upload-avatar', 'delete-account'])
 
 const nextName = ref('')
 const nextAvatar = ref('')
@@ -258,9 +258,6 @@ function toggleDeleteSection() {
               </div>
             </div>
 
-            <button type="button" class="ghost-btn ghost-btn-sm exam-switch-link" @click="emit('change-exam')">
-              切换科目
-            </button>
           </div>
         </section>
 
@@ -574,10 +571,6 @@ function toggleDeleteSection() {
   color: #111827;
   font-size: 1rem;
   font-weight: 800;
-}
-
-.exam-switch-link {
-  flex-shrink: 0;
 }
 
 .danger-panel {

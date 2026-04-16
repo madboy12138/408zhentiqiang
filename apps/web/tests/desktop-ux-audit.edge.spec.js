@@ -22,10 +22,6 @@ const SOURCE_LINES = {
     filePath: 'apps/web/src/components/AppTopBar.vue',
     line: 48
   },
-  avatarDialogSwitch: {
-    filePath: 'apps/web/src/components/AvatarDialog.vue',
-    line: 261
-  },
   wrongBookRemove: {
     filePath: 'apps/web/src/components/wrong-book/WrongBookCollectionPanel.vue',
     line: 135
@@ -251,41 +247,14 @@ test.describe.serial('桌面端用户体验巡检', () => {
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       const topbarExamSwitchButton = page.locator('.topbar').getByRole('button', { name: '切换科目', exact: true })
-      const topbarExamSwitchCount = await topbarExamSwitchButton.count()
-      let dialogExamSwitchCount = 0
       let switchActionPath = '通过顶栏在模考/错题间切换 -> 点击顶栏“切换科目” -> 选择 396。'
 
-      if (topbarExamSwitchCount > 0) {
-        await audit.capture(page, 'S15', '顶栏切科入口', {
-          name: 'topbar-exam-switch',
-          description: '切换科目入口是否直接出现在全局顶栏。'
-        })
-        await topbarExamSwitchButton.click()
-      } else {
-        await page.locator('.user-pill').click()
-        const avatarDialog = page.getByRole('dialog', { name: '个人资料' })
-        await expect(avatarDialog).toBeVisible()
-        await audit.capture(page, 'S15', '个人资料弹窗', {
-          name: 'profile-dialog',
-          description: '切换科目入口在个人资料中的位置与可发现性。'
-        })
-
-        dialogExamSwitchCount = await avatarDialog.getByRole('button', { name: '切换科目' }).count()
-        if (dialogExamSwitchCount > 0) {
-          addProblemOnce('exam-switch-depth', {
-            description: '切换科目入口埋在个人资料弹窗内，跨考试切换路径偏深。',
-            scope: '408 与 396 等考试间的切换',
-            severity: '中',
-            route: '全局顶栏 / 个人资料弹窗',
-            screenshot: 'S15',
-            cause: '顶栏只暴露工作区切换，没有直接暴露考试切换；用户需要先点头像，再理解个人资料里的“切换科目”才会找到入口。',
-            filePath: `${SOURCE_LINES.appTopBar.filePath} / ${SOURCE_LINES.avatarDialogSwitch.filePath}`,
-            line: `${SOURCE_LINES.appTopBar.line} / ${SOURCE_LINES.avatarDialogSwitch.line}`
-          })
-          await avatarDialog.getByRole('button', { name: '切换科目', exact: true }).click()
-          switchActionPath = '通过顶栏在模考/错题间切换 -> 打开个人资料 -> 点击“切换科目” -> 选择 396。'
-        }
-      }
+      await expect(topbarExamSwitchButton).toBeVisible()
+      await audit.capture(page, 'S15', '顶栏切科入口', {
+        name: 'topbar-exam-switch',
+        description: '切换科目入口是否直接出现在全局顶栏。'
+      })
+      await topbarExamSwitchButton.click()
 
       await expect(page).toHaveURL(/\/exam-select\?redirect=/)
       await page.getByRole('button', { name: /396 经综/ }).click()
@@ -364,9 +333,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
         userGoal: '在工作区之间切换，并从 408 切到 396。',
         actionPath: switchActionPath,
         pageFeedback: '切换到 396 后回到 mock-exam 工作区，登录状态保留。',
-        experience: hasProblem('exam-switch-depth')
-          ? '结果正确，但切科入口藏在个人资料弹窗内，路径比工作区切换更深。'
-          : '切科入口已经前置到顶栏，跨考试切换路径和工作区切换保持同一层级。'
+        experience: '切科入口位于顶栏，跨考试切换路径和工作区切换保持同一层级。'
       })
 
       if (hasProblem('result-review-entry-depth')) {
@@ -385,17 +352,9 @@ test.describe.serial('桌面端用户体验巡检', () => {
           relatedProblems: '选科卡片整体可点击，但缺少显式进入动作文案'
         })
       }
-      if (hasProblem('exam-switch-depth')) {
-        audit.addSuggestion({
-          priority: 3,
-          suggestion: '把切换科目入口前置到顶栏或当前考试标签附近，不再只放在个人资料弹窗中。',
-          reason: '多考试场景下，切科是工作流动作，不是个人资料动作。',
-          relatedProblems: '切换科目入口埋在个人资料弹窗内，跨考试切换路径偏深'
-        })
-      }
       if (hasProblem('wrong-book-remove-affordance')) {
         audit.addSuggestion({
-          priority: 4,
+          priority: 3,
           suggestion: '为错题列表的移出动作补充文字或更明确的图标语义。',
           reason: '静态桌面页面只显示星号时，动作含义需要额外猜测。',
           relatedProblems: '错题列表中的移出动作只用星号图形表达'
