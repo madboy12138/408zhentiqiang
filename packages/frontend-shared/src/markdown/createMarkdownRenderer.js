@@ -8,7 +8,7 @@ export function createMarkdownRenderer({ resolveApiBaseUrl } = {}) {
   const md = new MarkdownIt({
     html: false,
     linkify: true,
-    breaks: true
+    breaks: false
   })
 
   md.use(texmath, {

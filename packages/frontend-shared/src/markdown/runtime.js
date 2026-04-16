@@ -9,13 +9,23 @@ function escapeHtml(value = '') {
     .replaceAll("'", '&#39;')
 }
 
+function renderFallbackMarkdown(content = '') {
+  const normalized = String(content || '').replaceAll('\r\n', '\n').trim()
+  if (!normalized) return ''
+
+  return normalized
+    .split(/\n{2,}/)
+    .map((block) => `<p>${escapeHtml(block)}</p>`)
+    .join('')
+}
+
 export function createMarkdownRuntime({ loadKatexStyle, loadRenderer } = {}) {
   let markdownRendererPromise = null
   let katexStylePromise = null
 
   const renderMarkdownRef = ref((content = '') => {
     const source = typeof content === 'string' ? content : ''
-    return escapeHtml(source).replaceAll('\n', '<br />')
+    return renderFallbackMarkdown(source)
   })
 
   function renderMarkdown(content = '') {
