@@ -686,6 +686,8 @@ def run_subjective_grading_for_session(session_id: int) -> None:
                 answer_id = 0
                 try:
                     answer = _ensure_subjective_answer_row(db, session_id=active_session_id, question_uid=question_uid)
+                    if str(answer.subjective_grading_status or "").strip() == "graded":
+                        continue
                     answer_id = int(answer.id)
                     _grade_single_subjective_answer(db, answer=answer, question=question, item_score=item_score)
                     db.commit()

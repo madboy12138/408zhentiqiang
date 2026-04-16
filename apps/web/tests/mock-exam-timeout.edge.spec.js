@@ -8,6 +8,7 @@ import {
   deleteAccountByApi,
   fetchAuthedJson,
   getAccessToken,
+  getExamChoiceOptionButton,
   getChoiceFixture,
   registerAccount
 } from './helpers/userSession'
@@ -58,13 +59,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${year}.*$`))
 
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
-      const optionIndex = Array.isArray(question.options)
-        ? Math.max(
-            question.options.findIndex((item) => String(item?.key || '').toUpperCase() === String(question.answer || '').toUpperCase()),
-            0
-          )
-        : 0
-      await page.locator('.exam-option-btn').nth(optionIndex).click()
+      await getExamChoiceOptionButton(page, question.answer).click()
       await page.clock.fastForward('00:01')
       await expect(page.locator('.save-status')).toContainText('已自动保存')
 

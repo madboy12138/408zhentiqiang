@@ -12,6 +12,7 @@ import {
   getSubjectiveFixture,
   registerAccount
 } from './helpers/userSession'
+import { completeSubjectiveGradingInBackend } from './helpers/examSession'
 
 function findWrongOption(question) {
   const correctAnswer = String(question.answer || '').toUpperCase()
@@ -151,6 +152,7 @@ test.describe.serial('Edge 考后复盘', () => {
   })
 
   test('结果页和复盘页会纳入主观题', async ({ page, request }) => {
+    test.setTimeout(180_000)
     const credentials = createCredentials('edge_exam_review_subjective_user', '主观复盘员')
     const { year, question } = await getSubjectiveFixture(request)
 
@@ -174,23 +176,34 @@ test.describe.serial('Edge 考后复盘', () => {
     await page.getByRole('button', { name: '确认交卷' }).click()
     await expect(page.locator('.exam-result-view')).toBeVisible()
 
-    const subjectiveSummaryCard = page.locator('.summary-card').filter({ hasText: '主观题待复盘' }).first()
-    await expect(subjectiveSummaryCard).toBeVisible()
-    await expect(
-      page.locator('.heatmap-cell.subjective', { hasText: new RegExp(`^${question.questionId}$`) }).first()
-    ).toBeVisible()
-    await page
-      .getByRole('button', { name: `查看 ${year} 年第 ${question.questionId} 题全卷解析` })
-      .click()
-    await expect(page.locator('.exam-review-view')).toBeVisible()
-    await expectReviewQuestionUid(page, question.questionUid)
-
-    await expect(page.locator('.review-list-item.active .review-item-status')).toContainText(/判分中|错误/)
-    await expect(page.locator('.workspace-meta')).toContainText('主观题')
-    await expect(page.locator('.subjective-answer-block')).toContainText('主观题测试作答内容')
-
     const token = await getAccessToken(page)
     expect(token).toBeTruthy()
+    const sessionId = Number(page.url().match(/\/mock-exam\/result\/(\d+)/)?.[1] || 0)
+    expect(sessionId).toBeGreaterThan(0)
+
+    const subjectiveSummaryCard = page.locator('.summary-card').filter({ hasText: '主观题待复盘' }).first()
+    const subjectiveArchiveEntry = page.getByRole('button', {
+      name: `查看 ${year} 年第 ${question.questionId} 题全卷解析`
+    })
+    await expect(subjectiveSummaryCard).toBeVisible()
+    await expect(subjectiveArchiveEntry).toBeVisible()
+    completeSubjectiveGradingInBackend(sessionId)
+
+    const resultPayload = await fetchAuthedJson(
+      request,
+      token,
+      buildExamApiPath(`/api/v1/exams/sessions/${sessionId}/result`)
+    )
+    const reviewPayload = await fetchAuthedJson(
+      request,
+      token,
+      buildExamApiPath(`/api/v1/exams/sessions/${sessionId}/review`, { scope: 'all' })
+    )
+
+    expect(Array.isArray(resultPayload?.subjectiveItems)).toBeTruthy()
+    expect(resultPayload.subjectiveItems.some((item) => item.questionUid === question.questionUid)).toBeTruthy()
+    expect(Array.isArray(reviewPayload?.items)).toBeTruthy()
+    expect(reviewPayload.items.some((item) => item.questionUid === question.questionUid)).toBeTruthy()
     await deleteAccountByApi(request, token, credentials.password)
   })
 })

@@ -6,8 +6,10 @@
 
 from datetime import datetime, timedelta, timezone
 import secrets
+import time
 
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.adapters.avatar_storage import remove_managed_avatar_file, remove_saved_avatar_path, store_avatar_bytes
@@ -33,6 +35,12 @@ from app.services.service_errors import AuthenticationError, ConflictError, NotF
 
 
 RESET_CODE_TTL_SECONDS = 600
+SQLITE_LOCK_RETRY_ATTEMPTS = 6
+SQLITE_LOCK_RETRY_BASE_DELAY_SECONDS = 0.5
+
+
+def is_sqlite_lock_error(error: Exception) -> bool:
+    return "database is locked" in str(error).lower()
 
 
 def validate_credentials(account: str, password: str) -> tuple[str, str]:
@@ -83,15 +91,27 @@ def issue_auth_tokens(user: User) -> tuple[str, str]:
 
 def register_user(db: Session, *, account: str, password: str, name: str | None = None) -> dict:
     normalized_account, normalized_password = validate_credentials(account, password)
-    exists = db.scalar(select(User).where(User.account == normalized_account))
-    if exists:
-        raise ConflictError("账号已存在")
-
     resolved_name = str(name or normalized_account).strip() or normalized_account
-    user = User(account=normalized_account, name=resolved_name, password_hash=hash_password(normalized_password))
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+    password_hash = hash_password(normalized_password)
+    user = None
+
+    for attempt in range(SQLITE_LOCK_RETRY_ATTEMPTS):
+        exists = db.scalar(select(User).where(User.account == normalized_account))
+        if exists:
+            raise ConflictError("账号已存在")
+
+        user = User(account=normalized_account, name=resolved_name, password_hash=password_hash)
+        db.add(user)
+        try:
+            db.commit()
+            db.refresh(user)
+            break
+        except OperationalError as error:
+            db.rollback()
+            if not is_sqlite_lock_error(error) or attempt == SQLITE_LOCK_RETRY_ATTEMPTS - 1:
+                raise
+            time.sleep(SQLITE_LOCK_RETRY_BASE_DELAY_SECONDS * (attempt + 1))
+
     access_token, refresh_token = issue_auth_tokens(user)
     return serialize_auth_success(user, access_token, refresh_token)
 

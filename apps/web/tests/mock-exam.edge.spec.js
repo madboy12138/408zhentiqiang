@@ -6,6 +6,9 @@ import {
   deleteAccountByApi,
   fetchAuthedJson,
   getAccessToken,
+  getExamBottomActionBar,
+  getExamBottomActionButtons,
+  getExamChoiceOptionButton,
   getChoiceFixture,
   getNonDefaultChoiceFixture,
   openLoginDialogFromProtectedGate,
@@ -54,14 +57,7 @@ test.describe.serial('Edge 模拟考试', () => {
     await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${year}.*$`))
 
     await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
-    const optionIndex = Array.isArray(question.options)
-      ? Math.max(
-          question.options.findIndex((item) => String(item?.key || '').toUpperCase() === String(question.answer || '').toUpperCase()),
-          0
-        )
-      : 0
-    const targetOption = page.locator('.exam-option-btn').nth(optionIndex)
-    await targetOption.click()
+    await getExamChoiceOptionButton(page, question.answer).click()
     await expect(page.locator('.save-status')).toContainText('已自动保存')
     const answeredCard = page.getByRole('button', { name: new RegExp(`第 ${question.questionId} 题.*已作答`) })
     await expect(answeredCard).toBeVisible()
@@ -89,7 +85,7 @@ test.describe.serial('Edge 模拟考试', () => {
     await page.locator('.hero-banner').getByRole('button', { name: '继续当前模考', exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/mock-exam/session/${sessionId}\\?.*year=${year}.*$`))
-    await expect(page.locator('.exam-option-btn.active')).toContainText(String(question.answer || '').toUpperCase())
+    await expect(getExamChoiceOptionButton(page, question.answer)).toHaveClass(/active/)
 
     await page.getByRole('button', { name: '交卷' }).click()
     await expect(page.getByRole('dialog', { name: '确认交卷' })).toBeVisible()
@@ -213,8 +209,8 @@ test.describe.serial('Edge 模拟考试', () => {
       const sessionLayout = page.locator('.exam-shell-layout')
       const sessionSidebar = page.locator('.exam-sidebar')
       const sessionQuestionPanel = page.locator('.exam-question-panel')
-      const sessionBottomBar = page.locator('.exam-bottom-bar')
-      const sessionActionButtons = page.locator('.exam-bottom-bar .learn-btn')
+      const sessionBottomBar = getExamBottomActionBar(page)
+      const sessionActionButtons = getExamBottomActionButtons(page)
 
       await expect(sessionLayout).toBeVisible()
       await expect(sessionSidebar).toBeVisible()
@@ -233,7 +229,7 @@ test.describe.serial('Edge 模拟考试', () => {
       expect(desktopBottomBarBox.y).toBeGreaterThan(desktopQuestionBox.y + (desktopQuestionBox.height * 0.6))
 
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
-      await page.locator('.exam-option-btn').first().click()
+      await getExamChoiceOptionButton(page, question.options?.[0]?.key || question.answer).click()
       await expect(page.locator('.save-status')).toContainText('已自动保存')
 
       await page.setViewportSize({ width: 390, height: 844 })
@@ -257,7 +253,7 @@ test.describe.serial('Edge 模拟考试', () => {
       expect(mobileSidebarBox).toBeTruthy()
       expect(mobileQuestionBox).toBeTruthy()
       expect(mobileBottomBarBox).toBeTruthy()
-      expect(mobileQuestionBox.y).toBeGreaterThan(mobileSidebarBox.y + mobileSidebarBox.height - 16)
+      expect(mobileSidebarBox.y).toBeGreaterThan(mobileQuestionBox.y + mobileQuestionBox.height - 16)
       expect(mobileBottomBarBox.y).toBeGreaterThan(mobileQuestionBox.y + (mobileQuestionBox.height * 0.55))
       expect(mobileButtonMetrics.length).toBe(3)
       expect(mobileButtonMetrics.every((item) => item.width > 44)).toBeTruthy()

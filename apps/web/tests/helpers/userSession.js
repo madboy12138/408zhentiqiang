@@ -10,6 +10,10 @@ function normalizeQuestionType(item) {
   return String(item?.questionType || '').trim()
 }
 
+function escapeRegExp(value) {
+  return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 function appendQueryToPath(pathOrUrl, query = {}) {
   const isAbsolute = /^[a-z]+:\/\//i.test(String(pathOrUrl || ''))
   const url = isAbsolute ? new URL(pathOrUrl) : new URL(pathOrUrl, 'http://codex.local')
@@ -240,4 +244,20 @@ export async function writeAuthSessionToPage(page, authPayload, startPath = '/mo
       refreshToken: session.refreshToken || ''
     }))
   }, authPayload)
+}
+
+export function getExamChoiceOptionButton(page, optionKey) {
+  const normalizedKey = String(optionKey || '').trim().toUpperCase()
+  return page
+    .locator('.exam-question-panel .options-grid')
+    .getByRole('button', { name: new RegExp(`^${escapeRegExp(normalizedKey)}`) })
+    .first()
+}
+
+export function getExamBottomActionBar(page) {
+  return page.locator('.exam-question-panel .bottom-action-bar')
+}
+
+export function getExamBottomActionButtons(page) {
+  return page.locator('.exam-question-panel .bottom-action-bar button')
 }

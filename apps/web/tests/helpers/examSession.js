@@ -68,6 +68,30 @@ function buildBackendMutationEnv() {
   return nextEnv
 }
 
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+function runBackendMutationScript(script, options = {}) {
+  const { timeout = 120_000, retries = 0, retryDelayMs = 750 } = options
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return execFileSync(apiPython, ['-c', script], {
+        cwd: apiDir,
+        env: buildBackendMutationEnv(),
+        stdio: 'pipe',
+        timeout
+      })
+    } catch (error) {
+      const stderr = String(error?.stderr || error?.message || '')
+      if (!/database is locked/i.test(stderr) || attempt === retries) {
+        throw error
+      }
+      sleep(retryDelayMs * (attempt + 1))
+    }
+  }
+}
+
 export function expireExamSessionInBackend(sessionId, secondsAgo = 120) {
   const safeSessionId = Number(sessionId || 0)
   const safeSecondsAgo = Math.max(1, Math.floor(Number(secondsAgo || 120)))
@@ -94,11 +118,7 @@ finally:
     db.close()
 `
 
-  execFileSync(apiPython, ['-c', script], {
-    cwd: apiDir,
-    env: buildBackendMutationEnv(),
-    stdio: 'pipe'
-  })
+  runBackendMutationScript(script)
 }
 
 export function markExamSessionReviewedInBackend(sessionId) {
@@ -149,11 +169,7 @@ finally:
     db.close()
 `
 
-  execFileSync(apiPython, ['-c', script], {
-    cwd: apiDir,
-    env: buildBackendMutationEnv(),
-    stdio: 'pipe'
-  })
+  runBackendMutationScript(script, { retries: 6 })
 }
 
 export function completeSubjectiveGradingInBackend(sessionId) {
@@ -202,10 +218,5 @@ finally:
     db.close()
 `
 
-  execFileSync(apiPython, ['-c', script], {
-    cwd: apiDir,
-    env: buildBackendMutationEnv(),
-    stdio: 'pipe',
-    timeout: 120_000
-  })
+  runBackendMutationScript(script, { timeout: 120_000, retries: 8, retryDelayMs: 1000 })
 }

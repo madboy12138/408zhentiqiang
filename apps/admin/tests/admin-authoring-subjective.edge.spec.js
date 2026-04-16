@@ -25,7 +25,7 @@ function appendQueryToPath(pathOrUrl, query = {}) {
   return isAbsolute ? url.toString() : `${url.pathname}${url.search}${url.hash}`
 }
 
-function buildLearningExamPath(path = '/practice', examCode = E2E_EXAM_CODE, extraQuery = {}) {
+function buildLearningExamPath(path = '/mock-exam', examCode = E2E_EXAM_CODE, extraQuery = {}) {
   return `${LEARNING_BASE_URL}${appendQueryToPath(path, { exam: examCode, ...extraQuery })}`
 }
 
@@ -156,7 +156,7 @@ async function deleteAccountByApi(request, token, password) {
   return response.ok()
 }
 
-async function writeLearningAuthSession(page, authPayload, startPath = '/practice') {
+async function writeLearningAuthSession(page, authPayload, startPath = '/mock-exam') {
   await page.goto(buildLearningExamPath(startPath))
   await page.evaluate((session) => {
     sessionStorage.setItem('auth.session.v1', JSON.stringify({
@@ -166,6 +166,7 @@ async function writeLearningAuthSession(page, authPayload, startPath = '/practic
     }))
   }, authPayload)
   await page.reload()
+  await expect(page.locator('.user-pill .user-name')).toContainText(String(authPayload?.user?.name || ''))
 }
 
 function buildQuestionPayload({ stamp, questionId, uploadedMarkdown = '', rubricDraft = {}, publishedRubric = {}, subQuestions = [] }) {
@@ -304,7 +305,6 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
 
       userAuthPayload = await registerAccountByApi(request, credentials)
       await writeLearningAuthSession(page, userAuthPayload)
-      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       await page.locator('.year-nav-item', { hasText: '2099' }).first().click()

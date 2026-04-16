@@ -7,7 +7,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import time
 
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.exam_fields import answer_type_uses_option_selection
@@ -27,6 +29,12 @@ from app.services.service_errors import ConflictError, ValidationError
 
 
 ALLOWED_REVIEW_SCOPES = {"reviewable", "all", "wrong_only"}
+SQLITE_LOCK_RETRY_ATTEMPTS = 6
+SQLITE_LOCK_RETRY_BASE_DELAY_SECONDS = 0.5
+
+
+def is_sqlite_lock_error(error: Exception) -> bool:
+    return "database is locked" in str(error).lower()
 
 
 def normalize_review_scope(scope: str | None) -> str:
@@ -279,11 +287,27 @@ def get_exam_review_payload_for_user(db: Session, *, user: User, session_id: int
 
     items, summary = get_reviewable_exam_items(db, session, scope=scope)
     if session.reviewed_at is None:
-        session.reviewed_at = now_utc()
-        db.add(session)
-        db.commit()
-        db.refresh(session)
-        publish_exam_session_event(db, session.id, event="session_reviewed")
+        for attempt in range(SQLITE_LOCK_RETRY_ATTEMPTS):
+            current_session = db.get(ExamSession, session.id)
+            if not current_session:
+                break
+            if current_session.reviewed_at is not None:
+                session = current_session
+                break
+
+            current_session.reviewed_at = now_utc()
+            db.add(current_session)
+            try:
+                db.commit()
+                db.refresh(current_session)
+                session = current_session
+                publish_exam_session_event(db, session.id, event="session_reviewed")
+                break
+            except OperationalError as error:
+                db.rollback()
+                if not is_sqlite_lock_error(error) or attempt == SQLITE_LOCK_RETRY_ATTEMPTS - 1:
+                    raise
+                time.sleep(SQLITE_LOCK_RETRY_BASE_DELAY_SECONDS * (attempt + 1))
     return {
         "session": serialize_exam_session(session),
         "summary": summary,

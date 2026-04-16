@@ -7,6 +7,7 @@ import {
   deleteAccountByApi,
   fetchAuthedJson,
   getAccessToken,
+  getExamChoiceOptionButton,
   getChoiceFixture,
   registerAccount
 } from './helpers/userSession'
@@ -46,12 +47,15 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
-      await page.locator('.exam-option-btn').first().click()
+      const firstOptionKey = String(question.options?.[0]?.key || question.answer || '').toUpperCase()
+      const retryOptionKey = String(
+        question.options?.find((item) => String(item?.key || '').toUpperCase() !== firstOptionKey)?.key || firstOptionKey
+      ).toUpperCase()
+
+      await getExamChoiceOptionButton(page, firstOptionKey).click()
       await expect(page.locator('.save-status')).toContainText('保存作答失败，请稍后重试')
 
-      const retryOption = page.locator('.exam-option-btn').nth(1)
-      const retryOptionKey = await retryOption.textContent().then((text) => String(text || '').trim().charAt(0).toUpperCase())
-      await retryOption.click()
+      await getExamChoiceOptionButton(page, retryOptionKey).click()
       await expect(page.locator('.save-status')).toContainText('已自动保存')
 
       await page.getByRole('button', { name: '交卷' }).click()

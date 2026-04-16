@@ -155,7 +155,7 @@ test.describe.serial('Edge 396 模拟真题链路', () => {
       }
 
       await expect(finalScoreHeading).toBeVisible()
-      await expect(page.getByText('本场模拟结果已完整生成，可继续查看各题表现与复盘内容。')).toBeVisible()
+      await expect(page.getByText('客观题与主观题成绩都已汇总完成，你可以继续查看各题表现与复盘内容。')).toBeVisible()
       await expect(
         page.locator('.subjective-archive-card', { hasText: `第 ${essayQuestion.questionId} 题` }).first()
       ).not.toContainText(/等待批改|批改中|结果暂未生成/)

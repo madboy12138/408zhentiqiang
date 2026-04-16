@@ -21,7 +21,7 @@ def resolve_database_url(raw_url: str) -> str:
 
 database_url = resolve_database_url(settings.database_url)
 is_sqlite = database_url.startswith("sqlite")
-connect_args = {"check_same_thread": False} if is_sqlite else {}
+connect_args = {"check_same_thread": False, "timeout": 30.0} if is_sqlite else {}
 engine_kwargs = {"pool_pre_ping": not is_sqlite}
 if connect_args:
     engine_kwargs["connect_args"] = connect_args
@@ -36,6 +36,9 @@ if is_sqlite:
     def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA busy_timeout=30000")
         cursor.close()
 
 
