@@ -7,6 +7,7 @@ from app.models import ExamSession, User
 from app.services.exam_serializers import now_utc, serialize_exam_answer, serialize_exam_item, serialize_exam_session
 from app.services.exam_stats import build_exam_stats_payload, build_session_metric_map
 from app.services.learning_stats_service import build_overview_stats
+from app.services.subjective_grading_service import queue_subjective_grading_for_session
 from .lifecycle import expire_user_in_progress_sessions
 from .shared import load_session_bundle, resolve_session_or_404
 
@@ -53,10 +54,24 @@ def _list_exam_history_sessions(db: Session, *, user: User, exam_code: str, expi
 
 def _serialize_exam_history_sessions(db: Session, sessions: list[ExamSession]) -> list[dict]:
     metric_map = build_session_metric_map(db, sessions)
+    for session in sessions:
+        metrics = metric_map.get(session.id, {})
+        if session.status not in {"submitted", "expired"}:
+            continue
+        subjective_total = int(metrics.get("subjectiveTotalCount") or 0)
+        subjective_pending = int(metrics.get("subjectivePendingCount") or 0)
+        subjective_processing = int(metrics.get("subjectiveProcessingCount") or 0)
+        subjective_failed = int(metrics.get("subjectiveFailedCount") or 0)
+        subjective_graded = int(metrics.get("subjectiveGradedCount") or 0)
+        unresolved_subjective_count = subjective_total - subjective_failed - subjective_graded
+        if subjective_pending > 0 or subjective_processing > 0 or unresolved_subjective_count > 0:
+            queue_subjective_grading_for_session(int(session.id))
     return [
         serialize_exam_session(
             session,
             used_minutes=None if session.status == "in_progress" else metric_map.get(session.id, {}).get("usedMinutes"),
+            answered_count=metric_map.get(session.id, {}).get("answeredCount"),
+            total_count=metric_map.get(session.id, {}).get("totalCount"),
             subjective_answered_count=metric_map.get(session.id, {}).get("subjectiveAnsweredCount"),
             subjective_total_count=metric_map.get(session.id, {}).get("subjectiveTotalCount"),
             subjective_awarded_score=metric_map.get(session.id, {}).get("subjectiveAwardedScore"),

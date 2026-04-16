@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import MockExamResumeConflictDialog from '../components/MockExamResumeConflictDialog.vue'
 import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
 import { useCurrentExamWorkspaceVisual } from '../composables/useCurrentExamWorkspaceVisual'
 import { useMockExamPage } from '../composables/pages/useMockExamPage'
@@ -35,11 +36,15 @@ const {
   heroBannerActionMode,
   heroBannerStateLabel,
   heroBannerVisible,
+  resumeConflictDialogOpen,
+  resumeConflictSession,
   dashboardTrendFeedback,
   dashboardStats,
   launchChecklist,
   updateSelectedYear,
   handleHeroBannerAction,
+  closeResumeConflictDialog,
+  confirmResumeConflict,
   openHistoryResult,
   openHistoryReview
 } = useMockExamPage()
@@ -353,32 +358,46 @@ const heroFooterStats = computed(() => {
                       </div>
 
                       <div class="task-actions">
-                        <button type="button" class="btn secondary small" @click="openHistoryResult(item)">
-                          {{ item.resultActionLabel }}
-                        </button>
-                        <button type="button" class="btn ghost small" @click="openHistoryReview(item)">
-                          {{ item.reviewActionLabel }}
-                        </button>
+                        <template v-if="item.showActions">
+                          <button type="button" class="btn secondary small" @click="openHistoryResult(item)">
+                            {{ item.resultActionLabel }}
+                          </button>
+                          <button type="button" class="btn ghost small" @click="openHistoryReview(item)">
+                            {{ item.reviewActionLabel }}
+                          </button>
+                        </template>
                       </div>
                     </div>
 
                     <div class="task-metrics timeline-metrics">
-                      <div v-if="item.finalScoreReady" class="record-metric metric-total">
-                        <span>总分</span>
-                        <strong>{{ formatScore(item.finalTotalScore, item.finalTotalPossible) }}</strong>
-                      </div>
-                      <div class="record-metric metric-objective">
-                        <span>即时判分题</span>
-                        <strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong>
-                      </div>
-                      <div class="record-metric metric-subjective">
-                        <span>主观题</span>
-                        <strong>{{ formatScore(item.subjectiveAwardedScore, item.subjectiveTotalScore) }}</strong>
-                      </div>
-                      <div class="record-metric metric-duration">
-                        <span>耗时</span>
-                        <strong>{{ formatMinutesCompact(item.usedMinutes) }}</strong>
-                      </div>
+                      <template v-if="item.isAbandoned">
+                        <div class="record-metric metric-progress">
+                          <span>已答</span>
+                          <strong>{{ item.answeredCount }}/{{ item.totalCount }}</strong>
+                        </div>
+                        <div class="record-metric metric-duration">
+                          <span>用时</span>
+                          <strong>{{ formatMinutesCompact(item.usedMinutes) }}</strong>
+                        </div>
+                      </template>
+                      <template v-else>
+                        <div v-if="item.finalScoreReady" class="record-metric metric-total">
+                          <span>总分</span>
+                          <strong>{{ formatScore(item.finalTotalScore, item.finalTotalPossible) }}</strong>
+                        </div>
+                        <div class="record-metric metric-objective">
+                          <span>即时判分题</span>
+                          <strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong>
+                        </div>
+                        <div class="record-metric metric-subjective">
+                          <span>主观题</span>
+                          <strong>{{ formatScore(item.subjectiveAwardedScore, item.subjectiveTotalScore) }}</strong>
+                        </div>
+                        <div class="record-metric metric-duration">
+                          <span>耗时</span>
+                          <strong>{{ formatMinutesCompact(item.usedMinutes) }}</strong>
+                        </div>
+                      </template>
                     </div>
                   </article>
                 </template>
@@ -394,6 +413,13 @@ const heroFooterStats = computed(() => {
         </div>
       </section>
     </template>
+
+    <MockExamResumeConflictDialog
+      :is-open="resumeConflictDialogOpen"
+      :session="resumeConflictSession"
+      @close="closeResumeConflictDialog"
+      @confirm="confirmResumeConflict"
+    />
   </section>
 </template>
 
@@ -1094,6 +1120,11 @@ const heroFooterStats = computed(() => {
 .status-tag.orange {
   background: rgba(251, 146, 60, 0.1);
   color: #c2410c;
+}
+
+.status-tag.abandoned {
+  background: rgba(148, 163, 184, 0.14);
+  color: #475569;
 }
 
 .status-tag.emerald {

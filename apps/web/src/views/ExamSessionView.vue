@@ -32,6 +32,7 @@ const {
   errorText,
   saveErrorText,
   submitting,
+  abandoning,
   session,
   items,
   answersByUid,
@@ -55,12 +56,19 @@ const {
   uploadSubjectiveAnswerImage,
   toggleMark,
   submit,
+  abandon,
   retryFailedSubmitSaves,
   markTimedOutSubmissionTriggered
 } = useMockExamSessionStore(sessionIdRef, selectedExamCode)
 
 async function handleSubmit() {
   await submit()
+}
+
+async function handleAbandon() {
+  const result = await abandon()
+  if (result?.status !== 'abandoned') return
+  router.replace(buildMockExamLandingLocation(resolveContextYear(), selectedExamCode.value))
 }
 
 function resolveContextYear() {
@@ -80,6 +88,10 @@ watch(
     // 考试结束后直接替换到结果页，避免浏览器后退回到已结束的 session
     // 又被立刻推回结果页，形成“看似无法返回”的死 history entry。
     if (!status || status === 'in_progress' || !session.value?.id) return
+    if (status === 'abandoned') {
+      router.replace(buildMockExamLandingLocation(resolveContextYear(), selectedExamCode.value))
+      return
+    }
     router.replace(buildMockExamResultLocation(session.value.id, resolveContextYear(), selectedExamCode.value))
   }
 )
@@ -126,6 +138,7 @@ watch(
       :save-error-text="saveErrorText"
       :current-subjective-image-state="currentSubjectiveImageState"
       :submitting="submitting"
+      :abandoning="abandoning"
       :auto-submitting="autoSubmitting"
       :submit-save-progress="submitSaveProgress"
       :accent-style="currentExamAccentStyle"
@@ -140,6 +153,7 @@ watch(
       @prev="goPrev"
       @next="goNext"
       @submit="handleSubmit"
+      @abandon="handleAbandon"
       @retry-failed-saves="retryFailedSubmitSaves"
     />
   </section>

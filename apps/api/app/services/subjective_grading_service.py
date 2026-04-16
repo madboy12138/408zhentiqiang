@@ -653,6 +653,15 @@ def _grade_single_subjective_answer(
         db.add(latest_answer)
 
 
+def _mark_unexpected_subjective_failure(answer: ExamSessionAnswer, error: Exception) -> None:
+    answer.subjective_grading_status = "failed"
+    answer.subjective_grading_summary = "主观题自动判分失败，请稍后重试。"
+    answer.subjective_grading_result = {}
+    answer.subjective_graded_at = now_utc()
+    answer.subjective_grading_error = clip_text(str(error), max_length=800)
+    answer.score_awarded = 0
+
+
 def run_subjective_grading_for_session(session_id: int) -> None:
     try:
         with SessionLocal() as db:
@@ -698,6 +707,17 @@ def run_subjective_grading_for_session(session_id: int) -> None:
                     if answer_id and not _load_subjective_answer_by_id(db, answer_id=answer_id):
                         continue
                     raise
+                except Exception as exc:  # noqa: BLE001
+                    db.rollback()
+                    if not _exam_session_exists(db, session_id=active_session_id):
+                        return
+                    latest_answer = _load_subjective_answer_by_id(db, answer_id=answer_id) if answer_id else None
+                    if latest_answer:
+                        _mark_unexpected_subjective_failure(latest_answer, exc)
+                        db.add(latest_answer)
+                        db.commit()
+                    else:
+                        raise
 
                 publish_exam_session_event(db, active_session_id, event="session_updated")
 

@@ -1,6 +1,12 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { isQuestionAnswered } from '../question-types/registry'
-import { fetchExamSessionDetail, saveExamAnswer, submitExamSession, uploadExamSubjectiveAnswerImage } from '../repositories/examRepository'
+import {
+  abandonExamSession,
+  fetchExamSessionDetail,
+  saveExamAnswer,
+  submitExamSession,
+  uploadExamSubjectiveAnswerImage
+} from '../repositories/examRepository'
 
 // 维护整卷进行中会话的完整状态。这里把本地乐观更新、按题自动保存、
 // 以及服务端时间偏移集中在一起，路由层恢复会话时就不用重复推导规则。
@@ -41,6 +47,7 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
   const errorText = ref('')
   const saveErrorText = ref('')
   const submitting = ref(false)
+  const abandoning = ref(false)
   const session = ref(null)
   const items = ref([])
   const answersByUid = ref({})
@@ -147,6 +154,14 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
     syncedRevisionByUid.value = nextSyncedRevisions
   }
 
+  function requireExamCode() {
+    const examCode = String(examCodeRef?.value || '').trim()
+    if (!examCode) {
+      throw new Error('考试标识缺失，请返回模考首页后重试')
+    }
+    return examCode
+  }
+
   async function loadSession(sessionId) {
     if (!sessionId) {
       session.value = null
@@ -169,10 +184,7 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
     try {
       // 重新加载时一次性恢复整场考试快照，并尽量停留在用户刚才所在的题目，
       // 这样断线重连或重试后不会打断当前作答位置。
-      const examCode = String(examCodeRef?.value || '')
-      const payload = examCode
-        ? await fetchExamSessionDetail(sessionId, examCode)
-        : await fetchExamSessionDetail(sessionId)
+      const payload = await fetchExamSessionDetail(sessionId, requireExamCode())
       session.value = payload.session
       items.value = payload.items
       replaceAnswers(payload.answers)
@@ -269,10 +281,9 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
     saveErrorText.value = ''
 
     try {
-      const examCode = String(examCodeRef?.value || '')
       const response = await saveExamAnswer(session.value.id, questionUid, {
         ...answerSnapshot,
-        ...(examCode ? { examCode } : {})
+        examCode: requireExamCode()
       })
       const latestRevision = answerRevisionByUid.value[questionUid] || 0
       if (latestRevision !== localRevision) {
@@ -361,10 +372,12 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
     })
 
     try {
-      const examCode = String(examCodeRef?.value || '')
-      const response = examCode
-        ? await uploadExamSubjectiveAnswerImage(session.value.id, questionUid, examCode, file)
-        : await uploadExamSubjectiveAnswerImage(session.value.id, questionUid, file)
+      const response = await uploadExamSubjectiveAnswerImage(
+        session.value.id,
+        questionUid,
+        requireExamCode(),
+        file
+      )
       const syncedRevision = updateLocalAnswer(questionUid, response.answer?.questionUid
         ? response.answer
         : {
@@ -524,10 +537,7 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
       if (!flushResult.ok) {
         return null
       }
-      const examCode = String(examCodeRef?.value || '')
-      const response = examCode
-        ? await submitExamSession(session.value.id, examCode)
-        : await submitExamSession(session.value.id)
+      const response = await submitExamSession(session.value.id, requireExamCode())
       session.value = {
         ...session.value,
         status: response?.status || 'submitted'
@@ -539,6 +549,32 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
       return null
     } finally {
       submitting.value = false
+      setSubmitProgress({ active: false })
+    }
+  }
+
+  async function abandon() {
+    if (!session.value?.id || session.value.status !== 'in_progress' || abandoning.value) return null
+
+    abandoning.value = true
+    saveErrorText.value = ''
+    try {
+      const flushResult = await flushPendingSaves({ allowPartial: false })
+      if (!flushResult.ok) {
+        return null
+      }
+      const response = await abandonExamSession(session.value.id, requireExamCode())
+      session.value = {
+        ...session.value,
+        status: response?.status || 'abandoned'
+      }
+      setClockActive(false)
+      return response
+    } catch (error) {
+      saveErrorText.value = error?.message || '放弃考试失败，请稍后重试'
+      return null
+    } finally {
+      abandoning.value = false
       setSubmitProgress({ active: false })
     }
   }
@@ -572,6 +608,7 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
     errorText,
     saveErrorText,
     submitting,
+    abandoning,
     session,
     items,
     answersByUid,
@@ -600,6 +637,7 @@ export function useMockExamSessionStore(sessionIdRef, examCodeRef) {
     flushPendingSaves,
     retryFailedSubmitSaves,
     submit,
+    abandon,
     markTimedOutSubmissionTriggered,
     clearTimedOutSubmissionTriggered
   }

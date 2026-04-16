@@ -300,4 +300,110 @@ describe('useMockExamLandingSelectors', () => {
 
     expect(selectors.selectedYearFocusFacts.value[2].detail).toBe('留出一点时间')
   })
+
+  it('surfaces unfinished result sessions as view-result tasks instead of startable years', () => {
+    const selectors = useMockExamLandingSelectors({
+      years: ref([2026]),
+      selectedYear: ref(2026),
+      currentSession: ref(null),
+      historyHydratedOnce: ref(true),
+      historyItems: ref([
+        {
+          id: 106,
+          year: 2026,
+          status: 'submitted',
+          submittedAt: '2026-04-15T03:00:00Z',
+          finalScoreReady: false,
+          hasReviewed: true,
+          subjectivePendingCount: 0,
+          subjectiveProcessingCount: 0,
+          subjectiveFailedCount: 1,
+          subjectiveGradedCount: 0,
+          subjectiveTotalCount: 1
+        }
+      ]),
+      statsPayload: ref({
+        overall: { averageObjectiveScore: 24 },
+        years: [
+          {
+            year: 2026,
+            attemptCount: 1,
+            averageObjectiveScore: 20,
+            averageObjectiveAccuracy: 50,
+            bestObjectiveScore: 20,
+            bestObjectiveTotalScore: 40,
+            latestObjectiveScore: 20,
+            latestObjectiveTotalScore: 40,
+            latestStatus: 'submitted',
+            latestSubmittedAt: '2026-04-15T03:00:00Z',
+            averageDurationMinutes: 120,
+            trendDelta: 0
+          }
+        ],
+        trend: []
+      })
+    })
+
+    expect(selectors.selectedYearCard.value.status).toEqual({
+      label: '批改中',
+      tone: 'processing'
+    })
+    expect(selectors.heroBannerActionMode.value).toBe('view_result')
+    expect(selectors.heroBannerActionLabel.value).toBe('查看结果')
+    expect(selectors.selectedYearHistoryRows.value).toEqual([])
+  })
+
+  it('keeps abandoned sessions in history without turning them into stats or review actions', () => {
+    const selectors = useMockExamLandingSelectors({
+      years: ref([2026]),
+      selectedYear: ref(2026),
+      currentSession: ref(null),
+      historyHydratedOnce: ref(true),
+      historyItems: ref([
+        {
+          id: 501,
+          year: 2026,
+          status: 'abandoned',
+          submittedAt: '2026-04-15T03:00:00Z',
+          startedAt: '2026-04-15T02:10:00Z',
+          usedMinutes: 37,
+          answeredCount: 12,
+          totalCount: 40,
+          hasReviewed: false
+        }
+      ]),
+      statsPayload: ref({
+        overall: { averageObjectiveScore: 24 },
+        years: [
+          {
+            year: 2026,
+            attemptCount: 0,
+            averageObjectiveScore: 0,
+            averageObjectiveAccuracy: 0,
+            bestObjectiveScore: 0,
+            bestObjectiveTotalScore: 0,
+            latestObjectiveScore: 0,
+            latestObjectiveTotalScore: 0,
+            latestStatus: '',
+            latestSubmittedAt: '',
+            averageDurationMinutes: 0,
+            trendDelta: 0
+          }
+        ],
+        trend: []
+      })
+    })
+
+    expect(selectors.selectedYearCard.value.status).toBeNull()
+    expect(selectors.selectedYearCard.value.navLabel).toBe('未开始')
+    expect(selectors.selectedYearHistoryRows.value).toHaveLength(1)
+    expect(selectors.selectedYearHistoryRows.value[0]).toMatchObject({
+      id: 501,
+      isAbandoned: true,
+      showActions: false,
+      durationText: '已用时：37 分钟'
+    })
+    expect(selectors.selectedYearHistoryRows.value[0].displayDescription).toContain('放弃时间：')
+    expect(selectors.selectedYearHistoryRows.value[0].tags).toEqual([{ label: '已放弃', tone: 'abandoned' }])
+  })
 })

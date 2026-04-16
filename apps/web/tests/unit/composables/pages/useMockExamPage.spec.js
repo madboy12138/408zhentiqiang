@@ -119,7 +119,7 @@ describe('useMockExamPage', () => {
       statsErrorText: ref(''),
       landingErrorText: ref(''),
       loadLandingData: vi.fn().mockResolvedValue(null),
-      startExam: vi.fn().mockResolvedValue(99),
+      startExam: vi.fn().mockResolvedValue({ sessionId: 99, destination: 'session' }),
       resetLandingState: vi.fn()
     }
     presentationState.current = {
@@ -190,6 +190,79 @@ describe('useMockExamPage', () => {
       path: '/mock-exam/review/8',
       query: { scope: 'reviewable', from: 'landing', year: '2025' }
     })
+
+    mounted.unmount()
+  })
+
+  it('routes to result when startExam is blocked by unfinished grading', async () => {
+    landingStoreState.current.startExam.mockResolvedValueOnce({
+      sessionId: 106,
+      destination: 'result'
+    })
+
+    const { useMockExamPage } = await import('../../../../src/composables/pages/useMockExamPage.js')
+    const mounted = await mountComposable(() => useMockExamPage())
+
+    await mounted.exposed.handleHeroBannerAction()
+
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/mock-exam/result/106',
+      query: { year: '2024' }
+    })
+
+    mounted.unmount()
+  })
+
+  it('routes to review when startExam is blocked by pending review', async () => {
+    landingStoreState.current.startExam.mockResolvedValueOnce({
+      sessionId: 303,
+      destination: 'review'
+    })
+
+    const { useMockExamPage } = await import('../../../../src/composables/pages/useMockExamPage.js')
+    const mounted = await mountComposable(() => useMockExamPage())
+
+    await mounted.exposed.handleHeroBannerAction()
+
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/mock-exam/review/303',
+      query: { scope: 'reviewable', from: 'landing', year: '2024' }
+    })
+
+    mounted.unmount()
+  })
+
+  it('opens a resume-conflict dialog instead of navigating immediately', async () => {
+    landingStoreState.current.startExam.mockResolvedValueOnce({
+      sessionId: 88,
+      destination: 'resume_conflict',
+      conflictSession: {
+        id: 88,
+        year: 2025,
+        usedMinutes: 37
+      }
+    })
+
+    const { useMockExamPage } = await import('../../../../src/composables/pages/useMockExamPage.js')
+    const mounted = await mountComposable(() => useMockExamPage())
+
+    await mounted.exposed.handleHeroBannerAction()
+
+    expect(routerPushMock).not.toHaveBeenCalled()
+    expect(mounted.exposed.resumeConflictDialogOpen.value).toBe(true)
+    expect(mounted.exposed.resumeConflictSession.value).toMatchObject({
+      id: 88,
+      year: 2025,
+      usedMinutes: 37
+    })
+
+    mounted.exposed.confirmResumeConflict()
+
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/mock-exam/session/88',
+      query: { year: '2025' }
+    })
+    expect(mounted.exposed.resumeConflictDialogOpen.value).toBe(false)
 
     mounted.unmount()
   })

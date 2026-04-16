@@ -58,6 +58,7 @@ function createSessionStore(sessionRef) {
     errorText: ref(''),
     saveErrorText: ref(''),
     submitting: ref(false),
+    abandoning: ref(false),
     session: sessionRef,
     items: ref([]),
     answersByUid: ref({}),
@@ -70,6 +71,7 @@ function createSessionStore(sessionRef) {
     currentSaveMessage: ref('已自动保存'),
     currentSubjectiveImageState: ref({}),
     timedOutSubmissionTriggered: ref(false),
+    submitSaveProgress: ref({}),
     loadSession: vi.fn(),
     selectQuestion: vi.fn(),
     goPrev: vi.fn(),
@@ -80,6 +82,8 @@ function createSessionStore(sessionRef) {
     uploadSubjectiveAnswerImage: vi.fn(),
     toggleMark: vi.fn(),
     submit: vi.fn(),
+    abandon: vi.fn(),
+    retryFailedSubmitSaves: vi.fn(),
     markTimedOutSubmissionTriggered: vi.fn()
   }
 }
@@ -160,6 +164,31 @@ describe('ExamSessionView', () => {
     await mounted.flush()
 
     expect(routerBackMock).not.toHaveBeenCalled()
+    expect(routerReplaceMock).toHaveBeenCalledWith({
+      path: '/mock-exam',
+      query: { year: '2024' }
+    })
+
+    mounted.app.unmount()
+  })
+
+  it('replaces the session route with landing when the session is abandoned', async () => {
+    const sessionRef = ref({
+      id: 12,
+      year: 2024,
+      status: 'in_progress'
+    })
+    sessionStoreState.current = createSessionStore(sessionRef)
+
+    const { default: ExamSessionView } = await import('../../../src/views/ExamSessionView.vue')
+    const mounted = await mountView(ExamSessionView, { sessionId: 12 })
+
+    sessionRef.value = {
+      ...sessionRef.value,
+      status: 'abandoned'
+    }
+    await mounted.flush()
+
     expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/mock-exam',
       query: { year: '2024' }

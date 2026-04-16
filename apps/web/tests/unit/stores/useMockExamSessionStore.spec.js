@@ -1,6 +1,7 @@
 import { nextTick, ref } from 'vue'
 
 const examRepositoryMock = vi.hoisted(() => ({
+  abandonExamSession: vi.fn(),
   fetchExamSessionDetail: vi.fn(),
   saveExamAnswer: vi.fn(),
   submitExamSession: vi.fn(),
@@ -22,7 +23,7 @@ function deferred() {
 async function loadStore() {
   vi.resetModules()
   const module = await import('../../../src/stores/useMockExamSessionStore.js')
-  return module.useMockExamSessionStore(ref(1))
+  return module.useMockExamSessionStore(ref(1), ref('408'))
 }
 
 async function flushTimers() {
@@ -37,6 +38,7 @@ describe('useMockExamSessionStore', () => {
     examRepositoryMock.fetchExamSessionDetail.mockReset()
     examRepositoryMock.saveExamAnswer.mockReset()
     examRepositoryMock.submitExamSession.mockReset()
+    examRepositoryMock.abandonExamSession.mockReset()
     examRepositoryMock.uploadExamSubjectiveAnswerImage.mockReset()
     examRepositoryMock.fetchExamSessionDetail.mockResolvedValue({
       session: {
@@ -179,6 +181,51 @@ describe('useMockExamSessionStore', () => {
     const result = await store.submit({ allowPartialSaves: true })
 
     expect(result).toEqual({ status: 'submitted' })
-    expect(examRepositoryMock.submitExamSession).toHaveBeenCalledWith(1)
+    expect(examRepositoryMock.submitExamSession).toHaveBeenCalledWith(1, '408')
+  })
+
+  it('blocks abandon when pending saves fail', async () => {
+    const store = await loadStore()
+    await nextTick()
+    await Promise.resolve()
+
+    examRepositoryMock.saveExamAnswer.mockRejectedValueOnce(new Error('保存作答失败，请稍后重试'))
+    examRepositoryMock.abandonExamSession.mockResolvedValue({
+      status: 'abandoned'
+    })
+
+    store.selectChoice('q1', 'A')
+    const result = await store.abandon()
+
+    expect(result).toBeNull()
+    expect(examRepositoryMock.abandonExamSession).not.toHaveBeenCalled()
+    expect(store.submitSaveProgress.value.failedUids).toEqual(['q1'])
+    expect(store.saveErrorText.value).toContain('未同步')
+  })
+
+  it('abandons the session after flushing pending saves', async () => {
+    const store = await loadStore()
+    await nextTick()
+    await Promise.resolve()
+
+    examRepositoryMock.saveExamAnswer.mockResolvedValueOnce({
+      savedAt: '2026-03-26T10:00:03Z',
+      answer: {
+        questionUid: 'q1',
+        selectedOption: 'A',
+        subjectiveAnswer: '',
+        isMarked: false
+      }
+    })
+    examRepositoryMock.abandonExamSession.mockResolvedValue({
+      status: 'abandoned'
+    })
+
+    store.selectChoice('q1', 'A')
+    const result = await store.abandon()
+
+    expect(result).toEqual({ status: 'abandoned' })
+    expect(examRepositoryMock.abandonExamSession).toHaveBeenCalledWith(1, '408')
+    expect(store.session.value.status).toBe('abandoned')
   })
 })

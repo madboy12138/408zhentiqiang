@@ -7,7 +7,12 @@ function resolveHistoryTime(item) {
 export function isSubjectiveUpdatingSession(session) {
   if (!session) return false
   const { resultState } = resolveExamSessionStates(session)
-  return resultState === 'grading_pending' || resultState === 'grading_processing'
+  return (
+    resultState === 'grading_pending' ||
+    resultState === 'grading_processing' ||
+    resultState === 'grading_failed' ||
+    resultState === 'awaiting_final_score'
+  )
 }
 
 export function isReviewRecommendedSession(session) {

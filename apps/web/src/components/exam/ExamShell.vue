@@ -8,6 +8,7 @@ import {
   questionUsesOptionSelection
 } from '../../question-types/registry'
 import ExamAnswerCard from './ExamAnswerCard.vue'
+import ExamAbandonDialog from './ExamAbandonDialog.vue'
 import ExamBlankPanel from './ExamBlankPanel.vue'
 import ExamChoicePanel from './ExamChoicePanel.vue'
 import ExamSubjectivePanel from './ExamSubjectivePanel.vue'
@@ -69,6 +70,10 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  abandoning: {
+    type: Boolean,
+    default: false
+  },
   autoSubmitting: {
     type: Boolean,
     default: false
@@ -98,10 +103,12 @@ const emit = defineEmits([
   'prev',
   'next',
   'submit',
+  'abandon',
   'retry-failed-saves'
 ])
 
 const submitDialogOpen = ref(false)
+const abandonDialogOpen = ref(false)
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
 const examQuestionComponentMap = {
   ExamBlankPanel,
@@ -166,14 +173,6 @@ const currentQuestionPanelListeners = computed(() => {
     'upload-subjective-answer-image': (...args) => emit('upload-subjective-answer-image', ...args)
   }
 })
-const durationHeadline = computed(() => {
-  const assigned = Number(props.session?.durationMinutes ?? 0)
-  const standard = Number(props.session?.standardDurationMinutes ?? 0)
-  if (!assigned || !standard) return ''
-  return `本场作答时长 ${assigned} 分钟，标准时长 ${standard} 分钟。`
-})
-const durationReasonSummary = computed(() => String(props.session?.durationSnapshot?.reasonSummary || ''))
-
 function openSubmitDialog(timedOut = false) {
   submitDialogOpen.value = true
   if (!timedOut) return
@@ -186,6 +185,19 @@ function closeSubmitDialog() {
 
 function confirmSubmit() {
   emit('submit')
+}
+
+function openAbandonDialog() {
+  abandonDialogOpen.value = true
+}
+
+function closeAbandonDialog() {
+  if (props.abandoning) return
+  abandonDialogOpen.value = false
+}
+
+function confirmAbandon() {
+  emit('abandon')
 }
 
 onMounted(() => {
@@ -243,10 +255,6 @@ watch(
                 />
               </div>
             </div>
-            <p class="exam-head-description">
-              {{ durationHeadline || '即时判分题会先出分，主观题答案会保留供你复盘。' }}
-              <template v-if="durationReasonSummary">{{ durationReasonSummary }}</template>
-            </p>
           </div>
           <div class="exam-card-header-side">
             <div class="exam-status-box">
@@ -258,7 +266,10 @@ watch(
                 <span>剩余时间</span>
                 <ExamTimer :remaining-seconds="remainingSeconds" />
               </div>
-              <button type="button" class="submit-head-btn" @click="openSubmitDialog()">交卷</button>
+              <div class="exam-head-actions">
+                <button type="button" class="abandon-head-btn" @click="openAbandonDialog()">放弃考试</button>
+                <button type="button" class="submit-head-btn" @click="openSubmitDialog()">交卷</button>
+              </div>
             </div>
             <p v-if="saveErrorText || saveMessage" class="save-status" :class="{ error: saveErrorText }">
               {{ saveErrorText || saveMessage }}
@@ -315,6 +326,18 @@ watch(
       :accent-style="accentStyle"
       @close="closeSubmitDialog"
       @confirm="confirmSubmit"
+      @retry-failed-saves="emit('retry-failed-saves')"
+    />
+
+    <ExamAbandonDialog
+      :is-open="abandonDialogOpen"
+      :answered-count="answeredCount"
+      :total-count="questions.length"
+      :abandoning="abandoning"
+      :save-progress="submitSaveProgress"
+      :accent-style="accentStyle"
+      @close="closeAbandonDialog"
+      @confirm="confirmAbandon"
       @retry-failed-saves="emit('retry-failed-saves')"
     />
   </section>
@@ -392,16 +415,14 @@ watch(
 .exam-card-header {
   padding: 16px 24px;
   border-bottom: 1px solid #eaecef;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 16px;
-  flex-wrap: wrap;
 }
 
 .exam-card-header-main {
   min-width: 0;
-  flex: 1 1 520px;
 }
 
 .exam-card-header-row {
@@ -446,13 +467,6 @@ watch(
   line-height: 1.6;
 }
 
-.exam-head-description {
-  margin: 10px 0 0;
-  color: #667085;
-  font-size: 14px;
-  line-height: 1.7;
-}
-
 .exam-head-visual {
   width: 56px;
   height: 56px;
@@ -470,6 +484,7 @@ watch(
 .exam-card-header-side {
   display: grid;
   justify-items: end;
+  align-self: start;
   gap: 10px;
 }
 
@@ -518,16 +533,32 @@ watch(
   letter-spacing: 0.04em;
 }
 
+.exam-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.abandon-head-btn,
 .submit-head-btn {
   height: 32px;
-  padding: 0 16px;
-  border: none;
+  padding: 0 14px;
   border-radius: 4px;
-  background: #4f80ff;
-  color: #ffffff;
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.abandon-head-btn {
+  border: 1px solid #fecaca;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.submit-head-btn {
+  border: none;
+  background: #4f80ff;
+  color: #ffffff;
 }
 
 .save-status {
@@ -765,17 +796,6 @@ watch(
   .exam-card-header {
     align-items: flex-start;
   }
-
-  .exam-card-header-side {
-    width: 100%;
-    justify-items: start;
-  }
-
-  .exam-status-box {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
 }
 
 @media (max-width: 720px) {
@@ -790,6 +810,7 @@ watch(
   .exam-card-header,
   .question-panel-head,
   .bottom-action-bar {
+    display: flex;
     flex-direction: column;
     align-items: flex-start;
   }
@@ -800,6 +821,17 @@ watch(
   .bottom-action-center {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .exam-card-header-side {
+    width: 100%;
+    justify-items: start;
+  }
+
+  .exam-status-box {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
   }
 
   .save-status {
@@ -828,6 +860,7 @@ watch(
 
   .nav-btn,
   .mark-btn,
+  .abandon-head-btn,
   .submit-head-btn {
     width: 100%;
     justify-content: center;

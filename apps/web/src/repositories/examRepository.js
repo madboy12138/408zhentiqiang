@@ -24,8 +24,10 @@ export async function createExamSession({ examCode = '', mode = 'year_full', yea
     }
   } catch (error) {
     const conflictSessionId = Number(error?.detail?.sessionId || error?.payload?.detail?.sessionId || 0)
+    const conflictReason = String(error?.detail?.reason || error?.payload?.detail?.reason || '').trim()
     if (error?.status === 409 && conflictSessionId > 0) {
       error.sessionId = conflictSessionId
+      error.conflictReason = conflictReason
     }
     throw error
   }
@@ -124,6 +126,17 @@ export async function submitExamSession(sessionId, examCode) {
       examCode: String(examCode || '').trim()
     },
     defaultErrorMessage: '交卷失败，请稍后重试'
+  })
+}
+
+export async function abandonExamSession(sessionId, examCode) {
+  return await requestJson(`/api/v1/exams/sessions/${sessionId}/abandon`, {
+    method: 'POST',
+    auth: true,
+    query: {
+      examCode: String(examCode || '').trim()
+    },
+    defaultErrorMessage: '放弃考试失败，请稍后重试'
   })
 }
 

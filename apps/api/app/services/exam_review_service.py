@@ -291,6 +291,8 @@ def get_exam_result_payload_for_user(db: Session, *, user: User, session_id: int
     session = resolve_session_or_404(db, session_id, user)
     if session.status == "in_progress":
         raise ConflictError("考试尚未交卷")
+    if session.status == "abandoned":
+        raise ConflictError("考试已放弃，不能查看结果")
     if session_needs_subjective_grading(db, session):
         queue_subjective_grading_for_session(session.id)
     return build_exam_result_payload(db, session)
@@ -300,6 +302,8 @@ def get_exam_review_payload_for_user(db: Session, *, user: User, session_id: int
     session = resolve_session_or_404(db, session_id, user)
     if session.status == "in_progress":
         raise ConflictError("考试尚未交卷，暂不能复盘")
+    if session.status == "abandoned":
+        raise ConflictError("考试已放弃，暂不能复盘")
     if session_needs_subjective_grading(db, session):
         queue_subjective_grading_for_session(session.id)
 

@@ -14,7 +14,7 @@ from app.models import ExamSessionAnswer, User
 from app.services.exam_serializers import now_utc, serialize_exam_answer
 from app.services.service_errors import ConflictError, ValidationError
 from app.services.subjective_grading_service import queue_subjective_grading_for_session
-from .lifecycle import finalize_session
+from .lifecycle import abandon_session, finalize_session
 from .shared import normalize_choice_option_keys, resolve_session_item_or_404, resolve_session_or_404
 
 SUBJECTIVE_ANSWER_MODES = {"text", "image"}
@@ -218,6 +218,17 @@ def retry_exam_subjective_answer_ocr(db: Session, *, user: User, session_id: int
     }
 
 
+def abandon_exam_session_payload(db: Session, *, user: User, session_id: int) -> dict:
+    session = resolve_session_or_404(db, session_id, user)
+    if session.status == "abandoned":
+        return {"message": "abandoned", "sessionId": session.id, "status": session.status}
+    if session.status != "in_progress":
+        raise ConflictError("考试已结束，不能放弃")
+
+    session = abandon_session(db, session)
+    return {"message": "abandoned", "sessionId": session.id, "status": session.status}
+
+
 def submit_exam_session_payload(db: Session, *, user: User, session_id: int) -> dict:
     session = resolve_session_or_404(db, session_id, user)
     if session.status == "submitted":
@@ -226,6 +237,8 @@ def submit_exam_session_payload(db: Session, *, user: User, session_id: int) -> 
     if session.status == "expired":
         queue_subjective_grading_for_session(session.id)
         return {"message": "expired", "sessionId": session.id, "status": session.status}
+    if session.status == "abandoned":
+        raise ConflictError("考试已放弃，不能交卷")
 
     session = finalize_session(db, session, status="submitted")
     queue_subjective_grading_for_session(session.id)

@@ -84,6 +84,9 @@ export function useMockExamLandingSelectors({
   }
 
   function buildHistoryTags(item) {
+    if (String(item?.status || '') === 'abandoned') {
+      return [{ label: '已放弃', tone: 'abandoned' }]
+    }
     const tags = []
     const roundNo = Number(item?.roundNo || item?.durationSnapshot?.roundNo || 0)
     const standardDurationMinutes = Number(item?.standardDurationMinutes || 0)
@@ -342,17 +345,24 @@ export function useMockExamLandingSelectors({
   const selectedYearHistoryRows = computed(() => {
     return currentYearRows()
       .filter((item) => item.status !== 'in_progress')
-      .filter((item) => !isSubjectiveUpdatingSession(item))
-      .filter((item) => Boolean(item.hasReviewed))
+      .filter((item) => String(item?.status || '') === 'abandoned' || !isSubjectiveUpdatingSession(item))
+      .filter((item) => String(item?.status || '') === 'abandoned' || Boolean(item.hasReviewed))
       .map((item) => ({
         ...item,
-        displayDescription: `交卷时间：${formatDateTime(item.submittedAt || item.startedAt)}`,
+        isAbandoned: String(item?.status || '') === 'abandoned',
+        displayDescription:
+          String(item?.status || '') === 'abandoned'
+            ? `放弃时间：${formatDateTime(item.submittedAt || item.startedAt)}`
+            : `交卷时间：${formatDateTime(item.submittedAt || item.startedAt)}`,
         durationText:
-          item.durationMinutes && item.standardDurationMinutes
-            ? `用时：${item.durationMinutes} 分钟 / 标准 ${item.standardDurationMinutes} 分钟`
-            : '',
+          String(item?.status || '') === 'abandoned'
+            ? (item.usedMinutes ? `已用时：${item.usedMinutes} 分钟` : '')
+            : item.durationMinutes && item.standardDurationMinutes
+              ? `用时：${item.durationMinutes} 分钟 / 标准 ${item.standardDurationMinutes} 分钟`
+              : '',
         durationReasonSummary: String(item.durationSnapshot?.reasonSummary || ''),
         tags: buildHistoryTags(item),
+        showActions: String(item?.status || '') !== 'abandoned',
         resultActionLabel: '查看结果',
         reviewActionLabel: '去复盘'
       }))

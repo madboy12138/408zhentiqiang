@@ -11,6 +11,7 @@ from app.core.security import create_exam_stream_token, decode_exam_stream_token
 from app.db.session import get_db
 from app.services.exam_review_service import get_exam_result_payload_for_user, get_exam_review_payload_for_user
 from app.services.exams import (
+    abandon_exam_session_payload,
     create_exam_session,
     expire_user_in_progress_sessions,
     get_current_exam_session_payload,
@@ -170,6 +171,23 @@ def retry_exam_subjective_answer_ocr_endpoint(
             user=user,
             session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
             question_uid=questionUid,
+        )
+    except ServiceError as error:
+        raise to_http_exception(error) from error
+
+
+@router.post("/sessions/{sessionId}/abandon")
+def abandon_exam_session(
+    sessionId: int,
+    examCode: str = Query(..., min_length=1),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        return abandon_exam_session_payload(
+            db,
+            user=user,
+            session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error

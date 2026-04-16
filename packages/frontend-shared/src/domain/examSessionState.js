@@ -12,6 +12,9 @@ export function resolveExamResultState(session = {}) {
   if (status === 'in_progress') {
     return 'in_progress'
   }
+  if (status === 'abandoned') {
+    return 'abandoned'
+  }
   if (Boolean(session?.finalScoreReady)) {
     return 'finalized'
   }
@@ -29,7 +32,7 @@ export function resolveExamResultState(session = {}) {
 
 export function resolveExamReviewState(session = {}) {
   const status = normalizeToken(session?.status)
-  if (status === 'in_progress') {
+  if (status === 'in_progress' || status === 'abandoned') {
     return 'unavailable'
   }
   if (resolveExamResultState(session) !== 'finalized') {

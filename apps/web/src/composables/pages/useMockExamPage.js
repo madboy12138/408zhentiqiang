@@ -31,6 +31,8 @@ export function useMockExamPage() {
   const isLoggedIn = auth.isLoggedIn
   const userAccount = auth.userAccount
   const cachedHeroSnapshot = ref(null)
+  const resumeConflictDialogOpen = ref(false)
+  const resumeConflictSession = ref(null)
   const landingStream = useExamEventStream({
     onEvent(eventName, payload) {
       if (eventName === 'ping') return
@@ -151,6 +153,47 @@ export function useMockExamPage() {
     )
   }
 
+  function goToStartDestination(startResult, year = selectedYear.value) {
+    const sessionId = Number(startResult?.sessionId || 0)
+    if (!sessionId) return
+
+    if (startResult?.destination === 'result') {
+      goToResult(sessionId, year)
+      return
+    }
+    if (startResult?.destination === 'review') {
+      goToReview(sessionId, 'reviewable', 'landing', year)
+      return
+    }
+    goToSession(sessionId, year)
+  }
+
+  function closeResumeConflictDialog() {
+    resumeConflictDialogOpen.value = false
+    resumeConflictSession.value = null
+  }
+
+  function handleStartResult(startResult, year = selectedYear.value) {
+    if (startResult?.destination === 'resume_conflict') {
+      resumeConflictSession.value = startResult?.conflictSession || {
+        id: Number(startResult?.sessionId || 0),
+        year: Number(year || 0),
+        usedMinutes: 0
+      }
+      resumeConflictDialogOpen.value = Boolean(resumeConflictSession.value?.id)
+      return
+    }
+    goToStartDestination(startResult, year)
+  }
+
+  function confirmResumeConflict() {
+    const sessionId = Number(resumeConflictSession.value?.id || 0)
+    const year = Number(resumeConflictSession.value?.year || selectedYear.value || 0)
+    closeResumeConflictDialog()
+    if (!sessionId) return
+    goToSession(sessionId, year)
+  }
+
   async function handlePrimaryAction() {
     if (
       landingStore.currentSession.value?.id &&
@@ -159,8 +202,8 @@ export function useMockExamPage() {
       goToSession(landingStore.currentSession.value.id, landingStore.currentSession.value.year)
       return
     }
-    const sessionId = await landingStore.startExam(selectedYear.value, selectedExamCode.value)
-    goToSession(sessionId, selectedYear.value)
+    const startResult = await landingStore.startExam(selectedYear.value, selectedExamCode.value)
+    handleStartResult(startResult, selectedYear.value)
   }
 
   async function handleRecommendation() {
@@ -171,8 +214,8 @@ export function useMockExamPage() {
       )
       return
     }
-    const sessionId = await landingStore.startExam(presentation.recommendation.value.year, selectedExamCode.value)
-    goToSession(sessionId, presentation.recommendation.value.year)
+    const startResult = await landingStore.startExam(presentation.recommendation.value.year, selectedExamCode.value)
+    handleStartResult(startResult, presentation.recommendation.value.year)
   }
 
   async function handleHeroBannerAction() {
@@ -202,12 +245,12 @@ export function useMockExamPage() {
   }
 
   function openHistoryResult(item) {
-    if (!item?.id) return
+    if (!item?.id || item?.status === 'abandoned') return
     goToResult(item.id, item.year || selectedYear.value)
   }
 
   function openHistoryReview(item) {
-    if (!item?.id || item.status === 'in_progress') return
+    if (!item?.id || item.status === 'in_progress' || item.status === 'abandoned') return
     goToReview(item.id, 'reviewable', 'landing', item.year || selectedYear.value)
   }
 
@@ -345,6 +388,8 @@ export function useMockExamPage() {
     goToSession,
     heroBannerStateLabel,
     heroBannerVisible,
+    resumeConflictDialogOpen,
+    resumeConflictSession,
     historyHydratedOnce: landingStore.historyHydratedOnce,
     isLoggedIn,
     openLoginDialog: auth.openLoginDialog,
@@ -353,6 +398,8 @@ export function useMockExamPage() {
     handlePrimaryAction,
     handleRecommendation,
     handleHeroBannerAction,
+    closeResumeConflictDialog,
+    confirmResumeConflict,
     openHistoryResult,
     openHistoryReview,
     globalOverviewPanel

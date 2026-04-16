@@ -102,6 +102,8 @@ def build_session_metric_map(db: Session, sessions: list[ExamSession]) -> dict[i
         speed_ratio = calculate_speed_ratio(used_minutes, int(session.duration_minutes or 0))
 
         metrics[session_id] = {
+            "answeredCount": answered_count,
+            "totalCount": total_count,
             "usedMinutes": used_minutes,
             "objectiveAccuracy": calculate_percentage(session.objective_score, session.objective_total_score, digits=1),
             "completionRate": completion_rate,

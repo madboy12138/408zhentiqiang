@@ -20,6 +20,8 @@ def resolve_exam_result_state(
     normalized_status = str(status or "").strip()
     if normalized_status == "in_progress":
         return "in_progress"
+    if normalized_status == "abandoned":
+        return "abandoned"
     if bool(final_score_ready):
         return "finalized"
     if _normalize_count(subjective_failed_count) > 0:
@@ -33,7 +35,7 @@ def resolve_exam_result_state(
 
 def resolve_exam_review_state(*, status: str, result_state: str, has_reviewed: bool) -> str:
     normalized_status = str(status or "").strip()
-    if normalized_status == "in_progress":
+    if normalized_status in {"in_progress", "abandoned"}:
         return "unavailable"
     if str(result_state or "").strip() != "finalized":
         return "waiting_result"

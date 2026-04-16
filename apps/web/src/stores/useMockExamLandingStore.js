@@ -80,17 +80,46 @@ export function useMockExamLandingStore() {
       })
       currentSession.value = payload.session
       await loadLandingData({ examCode: normalizedExamCode })
-      return Number(payload.session?.id || 0)
+      return {
+        sessionId: Number(payload.session?.id || 0),
+        destination: 'session'
+      }
     } catch (error) {
       // 后端保证同一时间只有一场进行中的模考。遇到冲突时应直接恢复那场考试，
       // 而不是把用户卡在一个无法继续的错误态里。
       if (error?.status === 409 && Number(error?.sessionId || 0) > 0) {
         await loadLandingData({ examCode: normalizedExamCode })
-        return Number(error.sessionId)
+        if (error?.conflictReason === 'resume_session') {
+          const conflictSession =
+            currentSession.value?.id === Number(error.sessionId)
+              ? currentSession.value
+              : {
+                  id: Number(error.sessionId),
+                  year: normalizedYear,
+                  usedMinutes: 0
+                }
+          return {
+            sessionId: Number(error.sessionId),
+            destination: 'resume_conflict',
+            conflictSession
+          }
+        }
+        return {
+          sessionId: Number(error.sessionId),
+          destination:
+            error?.conflictReason === 'view_result'
+              ? 'result'
+              : error?.conflictReason === 'review_required'
+                ? 'review'
+                : 'session'
+        }
       }
 
       actionErrorText.value = error?.message || '开始模拟考试失败，请稍后重试'
-      return 0
+      return {
+        sessionId: 0,
+        destination: 'none'
+      }
     } finally {
       creating.value = false
     }

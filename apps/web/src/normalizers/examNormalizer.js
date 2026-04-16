@@ -59,6 +59,8 @@ export function normalizeExamSession(session) {
     objectiveScore: Number(session?.objectiveScore ?? 0),
     objectiveTotalScore: Number(session?.objectiveTotalScore ?? 0),
     usedMinutes: Number(session?.usedMinutes ?? 0),
+    answeredCount: Number(session?.answeredCount ?? 0),
+    totalCount: Number(session?.totalCount ?? 0),
     subjectiveAnsweredCount: Number(session?.subjectiveAnsweredCount ?? 0),
     subjectiveTotalCount: Number(session?.subjectiveTotalCount ?? 0),
     subjectiveAwardedScore: Number(session?.subjectiveAwardedScore ?? 0),

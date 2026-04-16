@@ -530,10 +530,11 @@ class ExamsApiTestCase(unittest.TestCase):
 
         duplicate_response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions",
-            json={"mode": "year_full", "year": 2025},
+            json={"mode": "year_full", "year": 2024},
             headers=headers,
         )
         self.assertEqual(duplicate_response.status_code, 409)
+        self.assertEqual(duplicate_response.json()["detail"]["reason"], "resume_session")
 
         landing_response = self.client.get(f"{settings.api_v1_prefix}/exams/landing", headers=headers)
         self.assertEqual(landing_response.status_code, 200)
@@ -542,6 +543,71 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(len(landing_payload["historyItems"]), 1)
         self.assertIn("examStats", landing_payload)
         self.assertIn("overviewStats", landing_payload)
+
+    def test_abandon_exam_session_keeps_history_but_excludes_stats(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        save_choice_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_choice_1",
+            json={"selectedOption": "A", "subjectiveAnswer": "", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(save_choice_response.status_code, 200)
+
+        abandon_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/abandon?examCode=408",
+            headers=headers,
+        )
+        self.assertEqual(abandon_response.status_code, 200)
+        self.assertEqual(abandon_response.json()["status"], "abandoned")
+
+        current_response = self.client.get(f"{settings.api_v1_prefix}/exams/sessions/current", headers=headers)
+        self.assertEqual(current_response.status_code, 200)
+        self.assertIsNone(current_response.json()["session"])
+
+        history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
+        self.assertEqual(history_response.status_code, 200)
+        history_item = history_response.json()["items"][0]
+        self.assertEqual(history_item["status"], "abandoned")
+        self.assertEqual(history_item["resultState"], "abandoned")
+        self.assertEqual(history_item["reviewState"], "unavailable")
+        self.assertEqual(history_item["answeredCount"], 1)
+        self.assertEqual(history_item["totalCount"], 3)
+
+        result_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/result?examCode=408",
+            headers=headers,
+        )
+        self.assertEqual(result_response.status_code, 409)
+
+        review_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=reviewable&examCode=408",
+            headers=headers,
+        )
+        self.assertEqual(review_response.status_code, 409)
+
+        stats_response = self.client.get(f"{settings.api_v1_prefix}/exams/stats/yearly", headers=headers)
+        self.assertEqual(stats_response.status_code, 200)
+        stats_payload = stats_response.json()
+        self.assertEqual(stats_payload["overall"]["endedSessionCount"], 0)
+        self.assertEqual(stats_payload["years"][0]["year"], 2025)
+        self.assertEqual(stats_payload["years"][0]["attemptCount"], 0)
+
+        restart_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(restart_response.status_code, 200)
+        self.assertEqual(restart_response.json()["session"]["roundNo"], 1)
 
     def test_create_exam_session_rejects_removed_duration_minutes_field(self) -> None:
         headers = self._register_and_get_auth_headers()
@@ -675,6 +741,36 @@ class ExamsApiTestCase(unittest.TestCase):
         refreshed_history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
         self.assertEqual(refreshed_history_response.status_code, 200)
         self.assertTrue(refreshed_history_response.json()["items"][0]["hasReviewed"])
+
+    def test_history_and_landing_requeue_unfinished_subjective_grading(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit",
+                headers=headers,
+            )
+        self.assertEqual(submit_response.status_code, 200)
+
+        with patch("app.services.exams.queries.queue_subjective_grading_for_session", return_value=True) as queue_mock:
+            history_response = self.client.get(f"{settings.api_v1_prefix}/exams/history", headers=headers)
+        self.assertEqual(history_response.status_code, 200)
+        queue_mock.assert_called_once_with(session_id)
+        self.assertEqual(history_response.json()["items"][0]["subjectivePendingCount"], 1)
+
+        with patch("app.services.exams.queries.queue_subjective_grading_for_session", return_value=True) as queue_mock:
+            landing_response = self.client.get(f"{settings.api_v1_prefix}/exams/landing", headers=headers)
+        self.assertEqual(landing_response.status_code, 200)
+        queue_mock.assert_called_once_with(session_id)
+        self.assertEqual(landing_response.json()["historyItems"][0]["subjectivePendingCount"], 1)
 
     def test_latest_answer_overwrites_previous_save_before_submit(self) -> None:
         headers = self._register_and_get_auth_headers()
@@ -1050,6 +1146,61 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(retry_response.json()["answer"]["subjectiveOcrStatus"], "pending")
         self.assertEqual(retry_response.json()["answer"]["subjectiveAnswerAttachment"]["url"], attachment_url)
 
+    def test_unexpected_subjective_grading_error_marks_answer_failed_instead_of_staying_pending(self) -> None:
+        headers = self._register_and_get_auth_headers()
+        with self.SessionLocal() as db:
+            question = db.scalar(select(Question).where(Question.question_uid == "q_exam_subjective_41"))
+            self.assertIsNotNone(question)
+            question.grading_rubric = {
+                "status": "published",
+                "totalScore": 15,
+                "subQuestions": [
+                    {
+                        "label": "(1)",
+                        "prompt": "说明关键步骤",
+                        "questionType": "reasoning",
+                        "maxScore": 15,
+                        "scoringPoints": [{"title": "关键步骤", "maxScore": 15}],
+                    }
+                ],
+            }
+            question.score = 15
+            db.add(question)
+            db.commit()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+        self.assertEqual(submit_response.status_code, 200)
+
+        with (
+            patch(
+                "app.services.subjective_grading_service.build_empty_subjective_grading_contract",
+                side_effect=RuntimeError("metadata lock"),
+            ),
+            patch("app.services.subjective_grading_service.publish_exam_session_event", return_value=None),
+        ):
+            run_subjective_grading_for_session(session_id)
+
+        with self.SessionLocal() as db:
+            answer = db.scalar(
+                select(ExamSessionAnswer).where(
+                    ExamSessionAnswer.session_id == session_id,
+                    ExamSessionAnswer.question_uid == "q_exam_subjective_41",
+                )
+            )
+            self.assertIsNotNone(answer)
+            self.assertEqual(answer.subjective_grading_status, "failed")
+            self.assertEqual(answer.subjective_grading_summary, "主观题自动判分失败，请稍后重试。")
+            self.assertIn("metadata lock", answer.subjective_grading_error)
+
     def test_expired_session_is_closed_before_current_and_history_are_returned(self) -> None:
         headers = self._register_and_get_auth_headers()
 
@@ -1107,6 +1258,7 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         self.assertEqual(blocked_response.status_code, 409)
         self.assertIn("主观题仍在批改中", blocked_response.json()["detail"]["message"])
+        self.assertEqual(blocked_response.json()["detail"]["reason"], "view_result")
 
     def test_same_year_new_session_is_blocked_until_review_finishes(self) -> None:
         headers = self._register_and_get_auth_headers()
@@ -1136,6 +1288,7 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         self.assertEqual(blocked_response.status_code, 409)
         self.assertIn("请先完成复盘后再开始下一轮", blocked_response.json()["detail"]["message"])
+        self.assertEqual(blocked_response.json()["detail"]["reason"], "review_required")
 
     def test_396_essay_subjective_grading_flow_updates_final_score(self) -> None:
         headers = self._register_and_get_auth_headers()

@@ -109,6 +109,16 @@ def finalize_session(db: Session, session: ExamSession, status: str = "submitted
     return session
 
 
+def abandon_session(db: Session, session: ExamSession) -> ExamSession:
+    session.status = "abandoned"
+    session.submitted_at = now_utc()
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+    publish_exam_session_event(db, session.id, event="session_updated")
+    return session
+
+
 def expire_session_if_needed(db: Session, session: ExamSession) -> None:
     if session.status != "in_progress":
         return
@@ -156,7 +166,7 @@ def create_exam_session(
         .order_by(ExamSession.started_at.desc(), ExamSession.id.desc())
     )
     if existing and existing.status == "in_progress":
-        raise ConflictError({"message": "已有未完成考试", "sessionId": existing.id})
+        raise ConflictError({"message": "已有未完成考试", "sessionId": existing.id, "reason": "resume_session"})
 
     latest_same_year_session = db.scalar(
         select(ExamSession)
@@ -176,6 +186,7 @@ def create_exam_session(
                 {
                     "message": "该年份上一轮主观题仍在批改中，请等待结果更新后再开始下一轮。",
                     "sessionId": latest_same_year_session.id,
+                    "reason": "view_result",
                 }
             )
         if latest_same_year_session.reviewed_at is None:
@@ -183,6 +194,7 @@ def create_exam_session(
                 {
                     "message": "该年份上一轮结果已生成，请先完成复盘后再开始下一轮。",
                     "sessionId": latest_same_year_session.id,
+                    "reason": "review_required",
                 }
             )
 

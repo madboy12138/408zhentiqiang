@@ -221,6 +221,86 @@ test.describe.serial('Edge 模拟考试', () => {
     }
   })
 
+  test('开始另一年时会先提示继续未完成考试，放弃后可重新开始其他年份', async ({ page, request }) => {
+    const credentials = createCredentials('edge_exam_abandon_user', '放弃员')
+    const firstFixture = await getChoiceFixture(request)
+    const secondFixture = await getNonDefaultChoiceFixture(request)
+    const firstYear = Number(firstFixture.year)
+    const secondYear = Number(secondFixture.year)
+    let token = ''
+
+    try {
+      await page.goto(buildExamPath('/mock-exam'))
+      await page.getByRole('button', { name: '登录', exact: true }).click()
+      await registerAccount(page, credentials)
+
+      token = await getAccessToken(page)
+      expect(token).toBeTruthy()
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+
+      await page.locator('.year-nav-item', { hasText: String(firstYear) }).first().click()
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${firstYear} 年模考`, exact: true }).click()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${firstYear}.*$`))
+
+      await page.getByRole('button', { name: `第 ${firstFixture.question.questionId} 题` }).click()
+      await getExamChoiceOptionButton(page, firstFixture.question.answer).click()
+      await expect(page.locator('.save-status')).toContainText('已自动保存')
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+
+      await page.locator('.year-nav-item', { hasText: String(secondYear) }).first().click()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${secondYear}.*$`))
+
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${secondYear} 年模考`, exact: true }).click()
+      const resumeDialog = page.getByRole('dialog', { name: '继续未完成考试' })
+      await expect(resumeDialog).toBeVisible()
+      await expect(resumeDialog).toContainText(`${firstYear} 年`)
+      await resumeDialog.getByRole('button', { name: '取消', exact: true }).click()
+      await expect(resumeDialog).toBeHidden()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${secondYear}.*$`))
+
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${secondYear} 年模考`, exact: true }).click()
+      await expect(resumeDialog).toBeVisible()
+      await resumeDialog.getByRole('button', { name: '继续当前考试', exact: true }).click()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${firstYear}.*$`))
+
+      await page.getByRole('button', { name: '放弃考试', exact: true }).click()
+      const abandonDialog = page.getByRole('dialog', { name: '确认放弃考试？' })
+      await expect(abandonDialog).toBeVisible()
+      await expect(abandonDialog).toContainText('不计入统计')
+      await abandonDialog.getByRole('button', { name: '确认放弃', exact: true }).click()
+
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${firstYear}.*$`))
+
+      const abandonedItem = page.locator('.timeline-item', { hasText: '已放弃' }).first()
+      await expect(abandonedItem).toBeVisible()
+      await expect(abandonedItem).toContainText('已答')
+      await expect(abandonedItem.getByRole('button', { name: '查看结果', exact: true })).toHaveCount(0)
+      await expect(abandonedItem.getByRole('button', { name: '去复盘', exact: true })).toHaveCount(0)
+
+      const statsPayload = await fetchAuthedJson(request, token, buildExamApiPath('/api/v1/exams/stats/yearly'))
+      const firstYearStats = Array.isArray(statsPayload?.years)
+        ? statsPayload.years.find((item) => Number(item?.year || 0) === firstYear)
+        : null
+      expect(Number(firstYearStats?.attemptCount || 0)).toBe(0)
+
+      await page.locator('.year-nav-item', { hasText: String(secondYear) }).first().click()
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${secondYear} 年模考`, exact: true }).click()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${secondYear}.*$`))
+    } finally {
+      if (token) {
+        await deleteAccountByApi(request, token, credentials.password).catch(() => {})
+      }
+    }
+  })
+
   test('新版模考页在桌面与窄屏下保持清晰层级', async ({ page, request }) => {
     const credentials = createCredentials('edge_exam_layout_user', '布局员')
     const { year, question } = await getChoiceFixture(request)
@@ -244,23 +324,37 @@ test.describe.serial('Edge 模拟考试', () => {
       const sessionLayout = page.locator('.exam-shell-layout')
       const sessionSidebar = page.locator('.exam-sidebar')
       const sessionQuestionPanel = page.locator('.exam-question-panel')
+      const sessionHeader = page.locator('.exam-card-header')
+      const sessionHeaderSide = page.locator('.exam-card-header-side')
       const sessionBottomBar = getExamBottomActionBar(page)
       const sessionActionButtons = getExamBottomActionButtons(page)
 
       await expect(sessionLayout).toBeVisible()
       await expect(sessionSidebar).toBeVisible()
       await expect(sessionQuestionPanel).toBeVisible()
+      await expect(sessionHeader).toBeVisible()
+      await expect(sessionHeaderSide).toBeVisible()
       await expect(sessionBottomBar).toBeVisible()
       await expect(sessionActionButtons).toHaveCount(3)
+      await expect(sessionHeader).not.toContainText('本场作答时长')
+      await expect(sessionHeader).not.toContainText('标准时长')
+      await expect(sessionHeader).not.toContainText('上一轮表现偏弱')
+      await expect(sessionHeader).not.toContainText('小幅放宽时间')
 
       const desktopSidebarBox = await sessionSidebar.boundingBox()
       const desktopQuestionBox = await sessionQuestionPanel.boundingBox()
+      const desktopHeaderBox = await sessionHeader.boundingBox()
+      const desktopHeaderSideBox = await sessionHeaderSide.boundingBox()
       const desktopBottomBarBox = await sessionBottomBar.boundingBox()
 
       expect(desktopSidebarBox).toBeTruthy()
       expect(desktopQuestionBox).toBeTruthy()
+      expect(desktopHeaderBox).toBeTruthy()
+      expect(desktopHeaderSideBox).toBeTruthy()
       expect(desktopBottomBarBox).toBeTruthy()
       expect(desktopSidebarBox.x + desktopSidebarBox.width).toBeLessThan(desktopQuestionBox.x + 8)
+      expect(desktopHeaderSideBox.x + desktopHeaderSideBox.width).toBeGreaterThan(desktopHeaderBox.x + desktopHeaderBox.width - 40)
+      expect(desktopHeaderSideBox.y).toBeLessThan(desktopHeaderBox.y + 32)
       expect(desktopBottomBarBox.y).toBeGreaterThan(desktopQuestionBox.y + (desktopQuestionBox.height * 0.6))
 
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()
@@ -273,7 +367,10 @@ test.describe.serial('Edge 模拟考试', () => {
       await expect(sessionLayout).toBeVisible()
       await expect(sessionSidebar).toBeVisible()
       await expect(sessionQuestionPanel).toBeVisible()
+      await expect(sessionHeaderSide).toBeVisible()
       await expect(sessionBottomBar).toBeVisible()
+      await expect(sessionHeaderSide.getByRole('button', { name: '放弃考试', exact: true })).toBeVisible()
+      await expect(sessionHeaderSide.getByRole('button', { name: '交卷', exact: true })).toBeVisible()
 
       const mobileSidebarBox = await sessionSidebar.boundingBox()
       const mobileQuestionBox = await sessionQuestionPanel.boundingBox()
