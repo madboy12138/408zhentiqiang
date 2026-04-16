@@ -5,7 +5,7 @@ test.describe.serial('Edge 冒烟测试', () => {
   test('游客会进入模考首页，受限能力通过登录门禁拦截', async ({ page }) => {
     await page.goto(buildExamPath('/mock-exam'))
     await expect(page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true })).toHaveClass(/active/)
-    await expect(page.getByRole('heading', { name: '登录后继续前往当前页面' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '登录后继续' })).toBeVisible()
 
     await page.locator('.segmented-nav').getByRole('button', { name: '错题复盘', exact: true }).click()
     await expect(page).toHaveURL(/\/wrong-book(?:\?.*)?$/)

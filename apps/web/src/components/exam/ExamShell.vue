@@ -151,7 +151,7 @@ const durationHeadline = computed(() => {
   const assigned = Number(props.session?.durationMinutes ?? 0)
   const standard = Number(props.session?.standardDurationMinutes ?? 0)
   if (!assigned || !standard) return ''
-  return `本场训练时长 ${assigned} 分钟，标准时长 ${standard} 分钟。`
+  return `本场作答时长 ${assigned} 分钟，标准时长 ${standard} 分钟。`
 })
 const durationReasonSummary = computed(() => String(props.session?.durationSnapshot?.reasonSummary || ''))
 
@@ -225,7 +225,7 @@ watch(
               </div>
             </div>
             <p class="exam-head-description">
-              {{ durationHeadline || '客观题自动判分，主观题会保留作答内容供你考后复盘。' }}
+              {{ durationHeadline || '客观题会先出分，主观题答案会保留供你复盘。' }}
               <template v-if="durationReasonSummary">{{ durationReasonSummary }}</template>
             </p>
           </div>

@@ -27,13 +27,17 @@ const {
 } = useAuth()
 
 const CATEGORY_TABS = Object.freeze(listExamWorkspaceCategories())
+const DISPLAY_TABS = Object.freeze([
+  { key: 'favorite', label: '我的科目' },
+  ...CATEGORY_TABS
+])
 const activeExamCode = ref('')
-const activeCategory = ref('major')
 const locatedExamCode = ref('')
 const searchTerm = ref('')
 const redirectTarget = computed(() => resolveExamSelectionRedirectTarget(route.query))
 const navigationScopeKey = computed(() => String(userAccount.value || 'guest').trim() || 'guest')
-const { favoriteExamCodes, recentExamCodes, toggleFavorite } = useExamNavigationPreferences(navigationScopeKey)
+const { favoriteExamCodes, toggleFavorite } = useExamNavigationPreferences(navigationScopeKey)
+const activeDisplayTab = ref(favoriteExamCodes.value.length ? 'favorite' : 'major')
 
 function createSearchText(examDefinition, workspaceCard) {
   return [
@@ -66,22 +70,38 @@ const exams = computed(() =>
 
 const examMap = computed(() => new Map(exams.value.map((exam) => [exam.code, exam])))
 const favoriteExamSet = computed(() => new Set(favoriteExamCodes.value))
-const recentExamSet = computed(() => new Set(recentExamCodes.value))
 const normalizedSearchTerm = computed(() => searchTerm.value.trim().toLowerCase())
 const searchResults = computed(() => {
   if (!normalizedSearchTerm.value) return []
   return exams.value.filter((exam) => exam.searchText.includes(normalizedSearchTerm.value))
 })
-const activeCategoryExams = computed(() => exams.value.filter((exam) => exam.categoryKey === activeCategory.value))
 const favoriteExams = computed(() =>
   favoriteExamCodes.value.map((examCode) => examMap.value.get(examCode)).filter(Boolean)
 )
-const recentExams = computed(() =>
-  recentExamCodes.value
-    .filter((examCode) => !favoriteExamSet.value.has(examCode))
-    .map((examCode) => examMap.value.get(examCode))
-    .filter(Boolean)
+const activeDisplayTabMeta = computed(
+  () => DISPLAY_TABS.find((item) => item.key === activeDisplayTab.value) || DISPLAY_TABS[0]
 )
+const activeDisplayExams = computed(() => {
+  if (activeDisplayTab.value === 'favorite') return favoriteExams.value
+  return exams.value.filter((exam) => exam.categoryKey === activeDisplayTab.value)
+})
+const examPanelEyebrow = computed(() => (activeDisplayTab.value === 'favorite' ? '常用科目' : '考试列表'))
+const examPanelTip = computed(() =>
+  activeDisplayTab.value === 'favorite' ? '收藏常用科目，下次更快进入' : '选择科目后开始作答'
+)
+const emptyState = computed(() => {
+  if (activeDisplayTab.value === 'favorite') {
+    return {
+      title: '暂无常用科目',
+      description: '收藏后可快速进入。'
+    }
+  }
+
+  return {
+    title: '当前分类暂无考试',
+    description: '可以先查看其他分类。'
+  }
+})
 
 let navigationTimer = 0
 
@@ -96,21 +116,27 @@ function clearSearch() {
   locatedExamCode.value = ''
 }
 
-function handleCategoryChange(categoryKey) {
-  activeCategory.value = categoryKey
+function handleDisplayTabChange(tabKey) {
+  activeDisplayTab.value = tabKey
+  if (tabKey === 'favorite') return
   const locatedExam = examMap.value.get(locatedExamCode.value)
-  if (!locatedExam || locatedExam.categoryKey !== categoryKey) {
+  if (!locatedExam || locatedExam.categoryKey !== tabKey) {
     locatedExamCode.value = ''
   }
 }
 
 function handleLocateExam(exam) {
-  activeCategory.value = exam.categoryKey
+  activeDisplayTab.value = exam.categoryKey
   locatedExamCode.value = exam.code
 }
 
 function handleToggleFavorite(examCode) {
   toggleFavorite(examCode)
+}
+
+function getFavoriteToggleLabel(examCode) {
+  if (!favoriteExamSet.value.has(examCode)) return '收藏到我的科目'
+  return activeDisplayTab.value === 'favorite' ? '取消收藏' : '已收藏'
 }
 
 function handleEnterExam(examCode) {
@@ -159,7 +185,7 @@ onBeforeUnmount(() => {
         <span class="brand-mark">&lt;/&gt;</span>
         <div class="brand-copy">
           <strong>考研真题墙</strong>
-          <span>Exam Workspace</span>
+          <span>从这里选择科目</span>
         </div>
       </div>
 
@@ -183,49 +209,9 @@ onBeforeUnmount(() => {
     <main class="welcome-main">
       <section class="welcome-hero">
         <div class="welcome-copy">
-          <p class="welcome-eyebrow">统一考试入口</p>
-          <h1>先选分类，再进入考试</h1>
-          <p>业务上下文始终只有 exam。专业课、公共课、我的科目、最近学习都只服务导航效率。</p>
-        </div>
-
-        <div class="quick-groups">
-          <section v-if="favoriteExams.length" class="quick-group">
-            <header class="quick-group-header">
-              <strong>我的科目</strong>
-              <span>仅来自主动收藏</span>
-            </header>
-            <div class="quick-chip-list">
-              <button
-                v-for="exam in favoriteExams"
-                :key="`favorite-${exam.code}`"
-                type="button"
-                class="quick-chip"
-                @click="handleLocateExam(exam)"
-              >
-                <span>{{ exam.cardTitle }}</span>
-                <small>{{ exam.categoryLabel }}</small>
-              </button>
-            </div>
-          </section>
-
-          <section v-if="recentExams.length" class="quick-group">
-            <header class="quick-group-header">
-              <strong>最近学习</strong>
-              <span>仅来自真实学习或进入 landing</span>
-            </header>
-            <div class="quick-chip-list">
-              <button
-                v-for="exam in recentExams"
-                :key="`recent-${exam.code}`"
-                type="button"
-                class="quick-chip"
-                @click="handleLocateExam(exam)"
-              >
-                <span>{{ exam.cardTitle }}</span>
-                <small>{{ exam.categoryLabel }}</small>
-              </button>
-            </div>
-          </section>
+          <p class="welcome-eyebrow">选择科目</p>
+          <h1>选择考试科目</h1>
+          <p>可按分类查找，也可收藏常用科目。</p>
         </div>
 
         <div class="welcome-controls">
@@ -234,23 +220,42 @@ onBeforeUnmount(() => {
               <circle cx="9" cy="9" r="5.5" />
               <path d="M13.2 13.2 17 17" />
             </svg>
-            <input v-model="searchTerm" type="search" placeholder="跨分类搜索科目代码、名称或别名" />
+            <input v-model="searchTerm" type="search" placeholder="搜索科目代码、名称或别名" />
             <button v-if="searchTerm" type="button" class="search-clear" aria-label="清空搜索" @click="clearSearch">
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M6 6 14 14M14 6 6 14" />
               </svg>
             </button>
           </label>
+
+          <section class="category-panel" aria-label="考试分类">
+            <div class="category-panel-header">
+              <span class="category-panel-label">分类</span>
+              <nav class="welcome-category-tabs" aria-label="分类">
+                <button
+                  v-for="tab in DISPLAY_TABS"
+                  :key="tab.key"
+                  type="button"
+                  class="category-tab"
+                  :class="{ 'is-active': activeDisplayTab === tab.key }"
+                  :aria-pressed="activeDisplayTab === tab.key"
+                  @click="handleDisplayTabChange(tab.key)"
+                >
+                  {{ tab.label }}
+                </button>
+              </nav>
+            </div>
+          </section>
         </div>
       </section>
 
       <section v-if="searchResults.length" class="search-panel" aria-live="polite">
         <header class="section-header">
           <div>
-            <p class="section-eyebrow">跨分类搜索结果</p>
-            <h2>先定位，再进入考试</h2>
+            <p class="section-eyebrow">搜索结果</p>
+            <h2>找到科目</h2>
           </div>
-          <span class="section-tip">点击结果只切换到对应分类，不会直接进入 exam</span>
+          <span class="section-tip">定位到对应分类</span>
         </header>
 
         <div class="search-result-list">
@@ -263,50 +268,26 @@ onBeforeUnmount(() => {
             @click="handleLocateExam(exam)"
           >
             <div class="search-result-copy">
-              <span class="search-result-category">{{ exam.categoryLabel }}</span>
               <strong>{{ exam.cardTitle }}</strong>
               <p>{{ exam.cardSubtitle }}</p>
             </div>
-            <span class="search-result-action">{{ isExamLocated(exam.code) ? '已定位' : '定位到该科目' }}</span>
+            <span class="search-result-action">{{ isExamLocated(exam.code) ? '已定位' : '定位' }}</span>
           </button>
         </div>
       </section>
 
-      <section class="category-panel">
-        <header class="section-header">
-          <div>
-            <p class="section-eyebrow">第一层分类</p>
-            <h2>选择考试分类</h2>
-          </div>
-        </header>
-
-        <nav class="welcome-category-tabs" aria-label="考试分类">
-          <button
-            v-for="tab in CATEGORY_TABS"
-            :key="tab.key"
-            type="button"
-            class="category-tab"
-            :class="{ 'is-active': activeCategory === tab.key }"
-            :aria-pressed="activeCategory === tab.key"
-            @click="handleCategoryChange(tab.key)"
-          >
-            {{ tab.label }}
-          </button>
-        </nav>
-      </section>
-
       <section class="exam-panel">
-        <header class="section-header">
+        <header class="section-header section-header-light">
           <div>
-            <p class="section-eyebrow">第二层考试</p>
-            <h2>{{ CATEGORY_TABS.find((item) => item.key === activeCategory)?.label || '考试' }}</h2>
+            <p class="section-eyebrow">{{ examPanelEyebrow }}</p>
+            <h2>{{ activeDisplayTabMeta.label }}</h2>
           </div>
-          <span class="section-tip">点击“进入考试”后才会真正写入 exam</span>
+          <span class="section-tip">{{ examPanelTip }}</span>
         </header>
 
-        <div v-if="activeCategoryExams.length" class="welcome-grid-cards">
+        <div v-if="activeDisplayExams.length" class="welcome-grid-cards">
           <article
-            v-for="exam in activeCategoryExams"
+            v-for="exam in activeDisplayExams"
             :key="exam.code"
             class="exam-card"
             :class="{
@@ -320,7 +301,7 @@ onBeforeUnmount(() => {
                 <span class="exam-category-label">{{ exam.categoryLabel }}</span>
                 <h3>{{ exam.cardTitle }}</h3>
                 <p class="exam-card-subtitle">{{ exam.cardSubtitle }}</p>
-                <span v-if="isExamLocated(exam.code)" class="exam-located-badge">搜索已定位</span>
+                <span v-if="isExamLocated(exam.code)" class="exam-located-badge">已定位</span>
               </div>
 
               <div class="exam-card-art" :class="`tone-${exam.accentTone}`" aria-hidden="true">
@@ -330,22 +311,6 @@ onBeforeUnmount(() => {
                   class="card-illustration"
                 />
               </div>
-            </div>
-
-            <div class="exam-card-meta">
-              <span class="meta-chip">
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M4 6.5h12M6.5 4v5M13.5 4v5M5.5 9.5h9v5h-9z" />
-                </svg>
-                {{ exam.totalScore }} 分
-              </span>
-              <span class="meta-chip">
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <circle cx="10" cy="10" r="6.8" />
-                  <path d="M10 6.5v4l2.7 1.7" />
-                </svg>
-                {{ exam.standardDurationMinutes }} 分钟
-              </span>
             </div>
 
             <div class="exam-card-actions">
@@ -358,10 +323,10 @@ onBeforeUnmount(() => {
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M10 2.5 12.3 7l5 .7-3.6 3.5.8 4.9L10 13.9 5.5 16.1l.8-4.9L2.7 7.7l5-.7z" />
                 </svg>
-                {{ favoriteExamSet.has(exam.code) ? '已收藏' : '收藏到我的科目' }}
+                {{ getFavoriteToggleLabel(exam.code) }}
               </button>
               <button type="button" class="enter-exam-button" @click="handleEnterExam(exam.code)">
-                进入考试
+                进入
               </button>
             </div>
           </article>
@@ -381,8 +346,14 @@ onBeforeUnmount(() => {
               />
             </svg>
           </div>
-          <strong>当前分类暂无考试</strong>
-          <p>双层结构已经保留，后续考试会直接出现在这里。</p>
+          <strong>{{ emptyState.title }}</strong>
+          <p>{{ emptyState.description }}</p>
+          <div v-if="activeDisplayTab === 'favorite'" class="welcome-empty-actions">
+            <button type="button" class="empty-action-button" @click="handleDisplayTabChange('major')">专业课</button>
+            <button type="button" class="empty-action-button is-secondary" @click="handleDisplayTabChange('public')">
+              公共课
+            </button>
+          </div>
         </section>
       </section>
     </main>
@@ -537,15 +508,14 @@ onBeforeUnmount(() => {
   width: min(1320px, 100%);
   margin: 0 auto;
   display: grid;
-  gap: 1.4rem;
+  gap: 2rem;
   padding: clamp(2rem, 7vh, 4rem) 0 0.8rem;
 }
 
 .welcome-hero,
 .search-panel,
 .category-panel,
-.exam-panel,
-.quick-group {
+.exam-panel {
   display: grid;
   gap: 1rem;
 }
@@ -556,6 +526,7 @@ onBeforeUnmount(() => {
   max-width: 46rem;
   justify-items: center;
   text-align: center;
+  margin: 0 auto;
 }
 
 .welcome-copy h1,
@@ -568,10 +539,10 @@ onBeforeUnmount(() => {
 
 .welcome-eyebrow,
 .section-eyebrow {
-  color: #475569;
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  color: #86909c;
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: none;
 }
 
 .welcome-copy h1 {
@@ -587,20 +558,13 @@ onBeforeUnmount(() => {
   line-height: 1.72;
 }
 
-.welcome-controls,
-.quick-groups {
+.welcome-controls {
   display: grid;
-  gap: 0.9rem;
+  justify-items: center;
+  gap: 24px;
 }
 
-.quick-groups {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-}
-
-.quick-group,
-.search-panel,
-.category-panel,
-.exam-panel {
+.search-panel {
   padding: 1rem;
   border: 1px solid rgba(148, 163, 184, 0.18);
   border-radius: 8px;
@@ -609,72 +573,62 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(16px);
 }
 
-.quick-group-header,
+.category-panel,
+.exam-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.exam-panel {
+  gap: 1.25rem;
+  margin-top: 40px;
+}
+
 .section-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
 
-.quick-group-header strong,
 .section-header h2 {
-  color: #0f172a;
-  font-size: 1.1rem;
-  font-weight: 800;
+  color: #1d2129;
+  font-size: 16px;
+  font-weight: 600;
 }
 
-.quick-group-header span,
 .section-tip {
-  color: #64748b;
-  font-size: 0.82rem;
+  color: #86909c;
+  font-size: 12px;
   line-height: 1.5;
 }
 
-.quick-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
+.section-header-light {
+  align-items: center;
 }
 
-.quick-chip {
-  display: grid;
-  gap: 0.12rem;
-  min-width: 0;
-  padding: 0.6rem 0.78rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 8px;
-  background: #ffffff;
-  text-align: left;
-  cursor: pointer;
-}
-
-.quick-chip span {
-  color: #0f172a;
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.quick-chip small {
-  color: #64748b;
-  font-size: 0.76rem;
+.section-header-light h2 {
+  font-size: 1.35rem;
 }
 
 .welcome-search {
   display: inline-flex;
   align-items: center;
   gap: 0.7rem;
-  min-height: 2.85rem;
-  width: min(100%, 28rem);
+  min-height: 40px;
+  width: min(100%, 320px);
   padding: 0.25rem 0.3rem 0.25rem 0.8rem;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 16px 30px rgba(15, 23, 42, 0.04);
+  border: 1px solid #e5e6eb;
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.035);
 }
 
 .welcome-search svg,
-.meta-chip svg,
 .favorite-toggle svg,
 .search-clear svg {
   fill: none;
@@ -702,7 +656,7 @@ onBeforeUnmount(() => {
 }
 
 .welcome-search input::placeholder {
-  color: #94a3b8;
+  color: #c9cdd4;
 }
 
 .search-clear {
@@ -760,15 +714,8 @@ onBeforeUnmount(() => {
   font-size: 0.98rem;
 }
 
-.search-result-copy p,
-.search-result-category {
+.search-result-copy p {
   margin: 0;
-}
-
-.search-result-category {
-  color: #2563eb;
-  font-size: 0.78rem;
-  font-weight: 700;
 }
 
 .search-result-copy p {
@@ -783,28 +730,56 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.category-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.category-panel-label {
+  color: #86909c;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
 .welcome-category-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.55rem;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 8px;
+  background: rgba(242, 243, 245, 0.9);
 }
 
 .category-tab {
-  min-height: 2.7rem;
-  padding: 0.58rem 0.9rem;
+  min-height: 36px;
+  padding: 0 16px;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(255, 255, 255, 0.86);
-  color: #334155;
-  font-size: 0.9rem;
-  font-weight: 700;
+  border: 0;
+  background: transparent;
+  color: #4e5969;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.category-tab:hover {
+  background: #e5e6eb;
 }
 
 .category-tab.is-active {
-  border-color: rgba(37, 99, 235, 0.26);
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.08);
-  color: #0f172a;
+  background: #ffffff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.05);
+  color: #1d2129;
 }
 
 .welcome-grid-cards {
@@ -817,12 +792,12 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 1rem;
   min-height: 236px;
-  padding: 1.25rem;
-  border-radius: 8px;
+  padding: 1.375rem;
+  border-radius: 12px;
   border: 1px solid var(--card-border);
   background: var(--card-gradient);
   box-shadow:
-    0 22px 48px rgba(15, 23, 42, 0.07),
+    0 18px 40px rgba(15, 23, 42, 0.06),
     inset 0 1px 0 rgba(255, 255, 255, 0.74);
 }
 
@@ -832,7 +807,6 @@ onBeforeUnmount(() => {
 }
 
 .exam-card-main,
-.exam-card-meta,
 .exam-card-actions {
   position: relative;
   z-index: 1;
@@ -894,80 +868,70 @@ onBeforeUnmount(() => {
   height: auto;
 }
 
-.exam-card-meta,
 .exam-card-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
   align-items: center;
-}
-
-.exam-card-meta {
-  padding-top: 0.9rem;
-  border-top: 1px solid rgba(226, 232, 240, 0.82);
-}
-
-.meta-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.34rem;
-  min-height: 1.72rem;
-  padding: 0.24rem 0.62rem;
-  border-radius: 8px;
-  color: #475569;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  font-size: 0.76rem;
-  font-weight: 700;
-}
-
-.meta-chip svg {
-  width: 0.95rem;
-  height: 0.95rem;
-  stroke: var(--card-accent);
-  stroke-width: 1.8;
 }
 
 .exam-card-actions {
   justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 16px;
+  padding-top: 16px;
+  padding-bottom: 16px;
+  border-top: 1px dashed #e5e6eb;
 }
 
 .favorite-toggle,
 .enter-exam-button {
-  min-height: 2.4rem;
-  border-radius: 8px;
-  font-size: 0.84rem;
-  font-weight: 700;
   cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .favorite-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.52rem 0.74rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(255, 255, 255, 0.78);
-  color: #334155;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #4e5969;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .favorite-toggle[aria-pressed='true'] {
-  border-color: rgba(37, 99, 235, 0.28);
-  color: #1d4ed8;
+  color: #165dff;
+}
+
+.favorite-toggle:hover {
+  color: #165dff;
 }
 
 .favorite-toggle svg {
-  width: 0.92rem;
-  height: 0.92rem;
+  width: 13px;
+  height: 13px;
   stroke: currentColor;
   stroke-width: 1.8;
 }
 
 .enter-exam-button {
-  padding: 0.52rem 0.92rem;
-  border: 1px solid rgba(37, 99, 235, 0.3);
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-  color: #ffffff;
+  min-height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 6px;
+  background: #e8f3ff;
+  color: #165dff;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.enter-exam-button:hover {
+  background: #d6e8ff;
 }
 
 .welcome-empty {
@@ -1008,10 +972,47 @@ onBeforeUnmount(() => {
   line-height: 1.72;
 }
 
+.welcome-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.empty-action-button {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  background: #165dff;
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.empty-action-button:hover {
+  background: #0e4dd8;
+  box-shadow: 0 10px 20px rgba(22, 93, 255, 0.16);
+}
+
+.empty-action-button.is-secondary {
+  background: #e8f3ff;
+  color: #165dff;
+}
+
+.empty-action-button.is-secondary:hover {
+  background: #d6e8ff;
+  box-shadow: none;
+}
+
 @media (max-width: 900px) {
   .welcome-header,
-  .section-header,
-  .quick-group-header {
+  .section-header {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -1020,6 +1021,10 @@ onBeforeUnmount(() => {
     width: 100%;
     justify-content: flex-end;
     flex-wrap: wrap;
+  }
+
+  .section-header-light {
+    align-items: flex-start;
   }
 }
 
@@ -1038,12 +1043,33 @@ onBeforeUnmount(() => {
     flex-direction: column;
   }
 
+  .category-panel-header,
+  .exam-card-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .welcome-grid-cards {
     grid-template-columns: 1fr;
   }
 
   .exam-card-main {
     grid-template-columns: 1fr;
+  }
+
+  .enter-exam-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .welcome-empty-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .empty-action-button {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>

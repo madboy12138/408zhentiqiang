@@ -91,7 +91,7 @@ test.describe.serial('Edge 模拟考试', () => {
     const submitDialog = page.getByRole('dialog', { name: '确认交卷？' })
     await expect(submitDialog).toBeVisible()
     await expect(page.locator('.exam-submit-mask')).toBeVisible()
-    await expect(submitDialog).toContainText('交卷后立即评分，主观题答案保留用于复盘。')
+    await expect(submitDialog).toContainText('交卷后进入评分流程，主观题答案保留用于复盘。')
     await expect(submitDialog).toContainText('未作答')
     await expect(submitDialog).toContainText('返回检查')
 

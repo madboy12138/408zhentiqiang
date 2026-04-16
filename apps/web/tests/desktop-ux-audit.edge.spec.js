@@ -106,7 +106,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
 
       await examCard408.click()
       await expect(page).toHaveURL(/\/mock-exam\?exam=408/)
-      await expect(page.getByRole('heading', { name: '登录后继续前往当前页面' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: '登录后继续' })).toBeVisible()
       await audit.capture(page, 'S03', '登录门禁', {
         fullPage: true,
         name: 'protected-login-gate',
@@ -171,7 +171,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
       await page.getByRole('button', { name: '交卷', exact: true }).click()
       const submitDialog = page.getByRole('dialog', { name: '确认交卷？' })
       await expect(submitDialog).toBeVisible()
-      await expect(submitDialog).toContainText('交卷后立即评分，主观题答案保留用于复盘。')
+      await expect(submitDialog).toContainText('交卷后进入评分流程，主观题答案保留用于复盘。')
       await audit.capture(page, 'S10', '交卷确认弹窗', {
         name: 'exam-submit-confirm',
         description: '交卷前的确认提示、风险说明与主次动作。'

@@ -86,7 +86,7 @@ function switchMode(mode) {
           :title="examTitle ? `当前考试：${examTitle}` : '当前考试'"
           @click="emit('change-subject-click')"
         >
-          当前考试
+          切换科目
         </button>
         <button type="button" class="user-pill" :title="userName" @click="emit('change-avatar-click')">
           <img :src="userAvatar" :alt="`${userName || '用户'}头像`" class="user-avatar" />

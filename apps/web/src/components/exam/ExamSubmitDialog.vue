@@ -53,7 +53,7 @@ const dialogCopy = computed(() => {
   if (unsyncedCount.value > 0) return `还有 ${unsyncedCount.value} 题未保存，请先重试。`
   return props.timedOut
     ? '考试已到时，请先完成保存再交卷。'
-    : '交卷后立即评分，主观题答案保留用于复盘。'
+    : '交卷后进入评分流程，主观题答案保留用于复盘。'
 })
 </script>
 

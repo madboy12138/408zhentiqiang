@@ -16,7 +16,7 @@ test.describe.serial('移动端 Chromium 冒烟', () => {
     await page.goto(buildExamPath('/mock-exam'))
     await expect(page.locator('.segmented-nav')).toBeVisible()
     await expect(page.locator('.app-header')).toBeVisible()
-    await expect(page.getByRole('heading', { name: '登录后继续前往当前页面' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '登录后继续' })).toBeVisible()
   })
 
   test('移动端受限能力会通过主导航进入登录门禁并可打开登录', async ({ page }) => {

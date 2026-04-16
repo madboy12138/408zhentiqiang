@@ -79,7 +79,7 @@ const subjectGridColumnCount = computed(() => {
             </div>
             <div class="processing-chip-row">
               <span class="processing-chip">
-                <small>客观题初审得分</small>
+                <small>客观题得分</small>
                 <strong>{{ `${result.session.objectiveScore}/${result.session.objectiveTotalScore}` }}</strong>
               </span>
               <span class="processing-chip">

@@ -41,7 +41,7 @@ test.describe.serial('路由化学习端 Edge 测试', () => {
     await page.goto(buildExamPath('/mock-exam'))
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?exam=${E2E_EXAM_CODE}$`))
     await expect(page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true })).toHaveClass(/active/)
-    await expect(page.getByRole('heading', { name: '登录后继续前往当前页面' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '登录后继续' })).toBeVisible()
   })
 
   test('模考子流程支持地址直达和前进后退', async ({ page, request }) => {

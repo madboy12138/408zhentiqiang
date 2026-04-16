@@ -181,7 +181,7 @@ export async function closeDrawer(page) {
 
 export async function expectProtectedLoginGate(page) {
   await expect(page.getByText('需要登录', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '登录后继续前往当前页面' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '登录后继续' })).toBeVisible()
   const gateButton = page.getByRole('button', { name: '登录后继续' })
   await expect(gateButton).toBeVisible()
   return gateButton

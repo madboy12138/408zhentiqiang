@@ -51,6 +51,10 @@ async function mountView() {
   return { app, container }
 }
 
+function findTab(container, label) {
+  return Array.from(container.querySelectorAll('.category-tab')).find((button) => button.textContent?.includes(label))
+}
+
 describe('ExamSelectionView', () => {
   beforeEach(async () => {
     await import('../../../src/composables/useAuth')
@@ -73,34 +77,61 @@ describe('ExamSelectionView', () => {
     vi.useRealTimers()
   })
 
-  it('renders the fixed major/public first layer and major exam cards by default', async () => {
+  it('defaults to the major tab when the user has no favorites', async () => {
     const { app, container } = await mountView()
+    const activeTab = container.querySelector('.category-tab.is-active')
 
-    expect(container.textContent).toContain('先选分类，再进入考试')
-    expect(container.textContent).toContain('业务上下文始终只有 exam')
+    expect(container.textContent).toContain('选择考试科目')
+    expect(container.textContent).toContain('可按分类查找，也可收藏常用科目。')
+    expect(container.textContent).toContain('我的科目')
     expect(container.textContent).toContain('专业课')
     expect(container.textContent).toContain('公共课')
+    expect(activeTab?.textContent).toContain('专业课')
     expect(container.querySelectorAll('.exam-card')).toHaveLength(4)
     expect(container.textContent).toContain('408 计科')
     expect(container.textContent).toContain('396 经综')
     expect(container.textContent).toContain('333 教综')
     expect(container.textContent).toContain('199 管综')
+    expect(container.textContent).not.toContain('150 分')
+    expect(container.textContent).not.toContain('180 分钟')
     app.unmount()
   })
 
-  it('keeps the public tab framework even when no public exam exists yet', async () => {
+  it('shows the favorite empty state and lets the user switch to business tabs', async () => {
     const { app, container } = await mountView()
-
-    const publicTab = Array.from(container.querySelectorAll('.category-tab')).find((button) =>
+    const favoriteTab = findTab(container, '我的科目')
+    const majorAction = () => Array.from(container.querySelectorAll('.empty-action-button')).find((button) =>
+      button.textContent?.includes('专业课')
+    )
+    const publicAction = () => Array.from(container.querySelectorAll('.empty-action-button')).find((button) =>
       button.textContent?.includes('公共课')
     )
-    expect(publicTab).toBeTruthy()
 
-    publicTab.click()
+    expect(favoriteTab).toBeTruthy()
+
+    favoriteTab.click()
     await nextTick()
 
+    expect(container.textContent).toContain('暂无常用科目')
+    expect(container.textContent).toContain('收藏后可快速进入。')
+    expect(majorAction()).toBeTruthy()
+    expect(publicAction()).toBeTruthy()
+
+    publicAction()?.click()
+    await nextTick()
+
+    expect(container.querySelector('.category-tab.is-active')?.textContent).toContain('公共课')
     expect(container.querySelectorAll('.exam-card')).toHaveLength(0)
     expect(container.textContent).toContain('当前分类暂无考试')
+
+    favoriteTab.click()
+    await nextTick()
+
+    majorAction()?.click()
+    await nextTick()
+
+    expect(container.querySelector('.category-tab.is-active')?.textContent).toContain('专业课')
+    expect(container.querySelectorAll('.exam-card')).toHaveLength(4)
     app.unmount()
   })
 
@@ -125,7 +156,7 @@ describe('ExamSelectionView', () => {
     await nextTick()
 
     expect(routerReplaceMock).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('搜索已定位')
+    expect(container.textContent).toContain('已定位')
 
     const enterButton = Array.from(container.querySelectorAll('.enter-exam-button')).find((button) =>
       button.closest('.exam-card')?.textContent?.includes('199 管综')
@@ -145,7 +176,7 @@ describe('ExamSelectionView', () => {
     app.unmount()
   })
 
-  it('shows favorites and recent groups from navigation preferences without changing the current exam', async () => {
+  it('defaults to the favorite tab when navigation preferences already exist', async () => {
     authStateRef.state.isLoggedIn = true
     authStateRef.state.userAccount = 'tester'
     authStateRef.state.userName = 'Tester'
@@ -159,12 +190,36 @@ describe('ExamSelectionView', () => {
 
     const { app, container } = await mountView()
 
-    expect(container.textContent).toContain('我的科目')
-    expect(container.textContent).toContain('最近学习')
+    expect(container.querySelector('.category-tab.is-active')?.textContent).toContain('我的科目')
     expect(container.textContent).toContain('408 计科')
-    expect(container.textContent).toContain('396 经综')
-    expect(container.textContent).toContain('333 教综')
+    expect(container.querySelectorAll('.exam-card')).toHaveLength(1)
     expect(routerReplaceMock).not.toHaveBeenCalled()
+    app.unmount()
+  })
+
+  it('lets the user cancel a favorite from the favorite tab', async () => {
+    authStateRef.state.isLoggedIn = true
+    authStateRef.state.userAccount = 'tester'
+    authStateRef.state.userName = 'Tester'
+    window.localStorage.setItem(
+      'exam.navigation-preferences.v1:tester',
+      JSON.stringify({
+        favoriteExamCodes: ['408'],
+        recentExamCodes: []
+      })
+    )
+
+    const { app, container } = await mountView()
+    const favoriteButton = container.querySelector('.favorite-toggle')
+
+    expect(favoriteButton?.textContent).toContain('取消收藏')
+
+    favoriteButton.click()
+    await nextTick()
+
+    expect(container.querySelectorAll('.exam-card')).toHaveLength(0)
+    expect(container.textContent).toContain('暂无常用科目')
+    expect(window.localStorage.getItem('exam.navigation-preferences.v1:tester')).toBeNull()
     app.unmount()
   })
 
