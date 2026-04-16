@@ -179,6 +179,20 @@ class SourceContractTestCase(unittest.TestCase):
             [1, 2, 3, 4, 5, 6, 7, 8, 31, 32],
         )
 
+    def test_301_2026_sample_pack_exists(self) -> None:
+        exam_root = REPO_ROOT / "content" / "questions" / "301" / "2026"
+        self.assertTrue(exam_root.exists())
+        self.assertEqual(
+            sorted(int(file_path.stem) for file_path in exam_root.glob("*.md")),
+            [1, 2, 3, 4, 5, 6, 21, 22, 23],
+        )
+
+    def test_302_and_303_have_smoke_question_sources(self) -> None:
+        for exam_code in ("302", "303"):
+            exam_root = REPO_ROOT / "content" / "questions" / exam_code / "2026"
+            self.assertTrue(exam_root.exists())
+            self.assertEqual(sorted(int(file_path.stem) for file_path in exam_root.glob("*.md")), [1])
+
 
 if __name__ == "__main__":
     unittest.main()

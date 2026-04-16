@@ -69,6 +69,25 @@ export const SYLLABUS = {
   'MATH-2-1': { name: '古典概率基础', subject: '数学基础' },
   'MATH-3-1': { name: '数据平均数', subject: '数学基础' },
 
+  // ========================== 高等数学 (AM) ==========================
+  'AM-1-1': { name: '函数极限与连续', subject: '高等数学' },
+  'AM-2-1': { name: '一元函数微分学', subject: '高等数学' },
+  'AM-3-1': { name: '一元函数积分学', subject: '高等数学' },
+  'AM-4-1': { name: '多元函数微积分', subject: '高等数学' },
+  'AM-5-1': { name: '常微分方程', subject: '高等数学' },
+
+  // ========================== 线性代数 (LA) ==========================
+  'LA-1-1': { name: '行列式与矩阵运算', subject: '线性代数' },
+  'LA-2-1': { name: '向量组线性相关与秩', subject: '线性代数' },
+  'LA-3-1': { name: '线性方程组', subject: '线性代数' },
+  'LA-4-1': { name: '特征值、特征向量与二次型', subject: '线性代数' },
+
+  // ========================== 概率论与数理统计 (PR) ==========================
+  'PR-1-1': { name: '随机事件与概率', subject: '概率论与数理统计' },
+  'PR-2-1': { name: '随机变量及其分布', subject: '概率论与数理统计' },
+  'PR-3-1': { name: '数字特征', subject: '概率论与数理统计' },
+  'PR-4-1': { name: '大数定律与统计量', subject: '概率论与数理统计' },
+
   // ========================== 逻辑推理 (LOGIC) ==========================
   'LOGIC-1-1': { name: '必要条件与逆否推理', subject: '逻辑推理' },
   'LOGIC-1-2': { name: '选言推理', subject: '逻辑推理' },
@@ -156,6 +175,34 @@ const SUBJECT_META = {
       { number: '1', name: '初等函数与数列', shortName: '函数与数列', focus: '函数代入计算与等差数列基础公式' },
       { number: '2', name: '概率基础', shortName: '概率基础', focus: '古典概率与简单随机事件计算' },
       { number: '3', name: '数据分析', shortName: '数据分析', focus: '平均数等基础统计指标' }
+    ]
+  },
+  高等数学: {
+    key: 'advanced_math',
+    chapters: [
+      { number: '1', name: '函数、极限与连续', shortName: '极限与连续', focus: '极限计算、连续性与间断点判断' },
+      { number: '2', name: '一元函数微分学', shortName: '微分学', focus: '导数、微分、中值定理与应用' },
+      { number: '3', name: '一元函数积分学', shortName: '积分学', focus: '不定积分、定积分与积分应用' },
+      { number: '4', name: '多元函数微积分', shortName: '多元微积分', focus: '偏导数、全微分、重积分与曲线曲面积分' },
+      { number: '5', name: '常微分方程', shortName: '微分方程', focus: '一阶与二阶常微分方程求解' }
+    ]
+  },
+  线性代数: {
+    key: 'linear_algebra',
+    chapters: [
+      { number: '1', name: '行列式与矩阵', shortName: '行列式矩阵', focus: '行列式性质、矩阵运算与逆矩阵' },
+      { number: '2', name: '向量组与矩阵的秩', shortName: '向量与秩', focus: '线性相关、极大无关组与矩阵秩' },
+      { number: '3', name: '线性方程组', shortName: '方程组', focus: '齐次与非齐次线性方程组的解结构' },
+      { number: '4', name: '特征值、特征向量与二次型', shortName: '特征值与二次型', focus: '相似对角化、正定判断与标准形' }
+    ]
+  },
+  概率论与数理统计: {
+    key: 'probability',
+    chapters: [
+      { number: '1', name: '随机事件与概率', shortName: '随机事件', focus: '条件概率、独立性与全概率公式' },
+      { number: '2', name: '随机变量及其分布', shortName: '随机变量', focus: '离散型、连续型与常见分布' },
+      { number: '3', name: '数字特征', shortName: '数字特征', focus: '期望、方差、协方差与相关系数' },
+      { number: '4', name: '大数定律与数理统计', shortName: '统计', focus: '统计量、抽样分布与参数估计' }
     ]
   },
   逻辑推理: {

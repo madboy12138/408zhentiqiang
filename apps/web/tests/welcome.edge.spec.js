@@ -42,7 +42,8 @@ test.describe('迎宾页 Edge', () => {
     await expect(page.locator('.welcome-empty')).toContainText('收藏后可快速进入。')
 
     await page.locator('.welcome-empty-actions').getByRole('button', { name: '公共课' }).click()
-    await expect(page.locator('.welcome-empty')).toContainText('当前分类暂无考试')
+    await expect(page.locator('.exam-card')).toHaveCount(3)
+    await expect(page.locator('.exam-card').filter({ hasText: '301 数一' })).toHaveCount(1)
 
     await page.locator('.welcome-category-tabs').getByRole('button', { name: '我的科目' }).click()
     await page.locator('.welcome-empty-actions').getByRole('button', { name: '专业课' }).click()

@@ -119,6 +119,89 @@
       "durationPolicy": {
         "standardRoundFactor": 1
       }
+    },
+    {
+      "code": "301",
+      "name": "数学一",
+      "standardDurationMinutes": 180,
+      "totalScore": 150,
+      "sections": [
+        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "advanced_math" },
+        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "linear_algebra" },
+        { "code": "probability", "label": "概率论与数理统计", "order": 3, "knowledgeTaxonomyKey": "probability" }
+      ],
+      "questionTypes": [
+        {
+          "code": "choice",
+          "label": "选择题",
+          "allowedAnswerTypes": ["single_choice"],
+          "allowedSections": ["advanced_math", "linear_algebra", "probability"]
+        },
+        {
+          "code": "comprehensive",
+          "label": "解答题",
+          "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["advanced_math", "linear_algebra", "probability"]
+        }
+      ],
+      "durationPolicy": {
+        "standardRoundFactor": 1
+      }
+    },
+    {
+      "code": "302",
+      "name": "数学二",
+      "standardDurationMinutes": 180,
+      "totalScore": 150,
+      "sections": [
+        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "advanced_math" },
+        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "linear_algebra" }
+      ],
+      "questionTypes": [
+        {
+          "code": "choice",
+          "label": "选择题",
+          "allowedAnswerTypes": ["single_choice"],
+          "allowedSections": ["advanced_math", "linear_algebra"]
+        },
+        {
+          "code": "comprehensive",
+          "label": "解答题",
+          "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["advanced_math", "linear_algebra"]
+        }
+      ],
+      "durationPolicy": {
+        "standardRoundFactor": 1
+      }
+    },
+    {
+      "code": "303",
+      "name": "数学三",
+      "standardDurationMinutes": 180,
+      "totalScore": 150,
+      "sections": [
+        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "advanced_math" },
+        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "linear_algebra" },
+        { "code": "probability", "label": "概率论与数理统计", "order": 3, "knowledgeTaxonomyKey": "probability" }
+      ],
+      "questionTypes": [
+        {
+          "code": "choice",
+          "label": "选择题",
+          "allowedAnswerTypes": ["single_choice"],
+          "allowedSections": ["advanced_math", "linear_algebra", "probability"]
+        },
+        {
+          "code": "comprehensive",
+          "label": "解答题",
+          "allowedAnswerTypes": ["structured_text"],
+          "allowedSections": ["advanced_math", "linear_algebra", "probability"]
+        }
+      ],
+      "durationPolicy": {
+        "standardRoundFactor": 1
+      }
     }
   ]
 }

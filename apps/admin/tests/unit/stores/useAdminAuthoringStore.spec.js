@@ -393,4 +393,60 @@ describe('useAdminAuthoringPage', () => {
       ])
     )
   })
+
+  it('supports 301 section options and taxonomy suggestions for advanced math, linear algebra and probability', async () => {
+    routerState.currentRoute.value = { query: { exam: '301' } }
+    getAuthoringMetadataMock.mockResolvedValue({ items: [] })
+
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
+
+    expect(store.form.examCode).toBe('301')
+    expect(store.sectionOptions.value.map((item) => item.value)).toEqual([
+      'advanced_math',
+      'linear_algebra',
+      'probability'
+    ])
+
+    store.form.section = 'advanced_math'
+    store.pointSearchQuery.value = '极限'
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'AM-1-1',
+          name: '函数极限与连续'
+        })
+      ])
+    )
+
+    store.form.section = 'linear_algebra'
+    store.pointSearchQuery.value = '特征值'
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'LA-4-1',
+          name: '特征值、特征向量与二次型'
+        })
+      ])
+    )
+
+    store.form.section = 'probability'
+    store.togglePoint('PR-3-1')
+    store.pointSearchQuery.value = '数字特征'
+    expect(store.selectedPointEntries.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'PR-3-1',
+          name: '数字特征'
+        })
+      ])
+    )
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'PR-3-1'
+        })
+      ])
+    )
+  })
 })

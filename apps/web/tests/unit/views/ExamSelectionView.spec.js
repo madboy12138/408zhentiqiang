@@ -121,8 +121,10 @@ describe('ExamSelectionView', () => {
     await nextTick()
 
     expect(container.querySelector('.category-tab.is-active')?.textContent).toContain('公共课')
-    expect(container.querySelectorAll('.exam-card')).toHaveLength(0)
-    expect(container.textContent).toContain('当前分类暂无考试')
+    expect(container.querySelectorAll('.exam-card')).toHaveLength(3)
+    expect(container.textContent).toContain('301 数一')
+    expect(container.textContent).toContain('302 数二')
+    expect(container.textContent).toContain('303 数三')
 
     favoriteTab.click()
     await nextTick()

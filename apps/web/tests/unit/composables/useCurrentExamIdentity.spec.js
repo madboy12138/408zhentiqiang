@@ -6,7 +6,10 @@ describe('useCurrentExamIdentity', () => {
     ['408', '408 计科'],
     ['396', '396 经综'],
     ['333', '333 教综'],
-    ['199', '199 管综']
+    ['199', '199 管综'],
+    ['301', '301 数一'],
+    ['302', '302 数二'],
+    ['303', '303 数三']
   ])('resolves title and brand for exam %s', (examCode, expectedTitle) => {
     const route = reactive({
       query: {

@@ -36,6 +36,24 @@ describe('subjectConfig', () => {
     expect(getLearningSectionLabel('199', 'logic')).toBe('逻辑推理')
   })
 
+  it('returns 301 section icons and labels', () => {
+    expect(getLearningSectionConfig('301')).toEqual([
+      { key: 'advanced_math', name: '高等数学', icon: '∫', tone: 'advanced_math' },
+      { key: 'linear_algebra', name: '线性代数', icon: '⊞', tone: 'linear_algebra' },
+      { key: 'probability', name: '概率论与数理统计', icon: 'P', tone: 'probability' }
+    ])
+    expect(getDefaultLearningSection('301')).toBe('advanced_math')
+    expect(getLearningSectionLabel('301', 'probability')).toBe('概率论与数理统计')
+  })
+
+  it('returns 302 section icons without probability', () => {
+    expect(getLearningSectionConfig('302')).toEqual([
+      { key: 'advanced_math', name: '高等数学', icon: '∫', tone: 'advanced_math' },
+      { key: 'linear_algebra', name: '线性代数', icon: '⊞', tone: 'linear_algebra' }
+    ])
+    expect(getDefaultLearningSection('302')).toBe('advanced_math')
+  })
+
   it('does not fall back to 408 when examCode is missing or invalid', () => {
     expect(getLearningSectionConfig('')).toEqual([])
     expect(getLearningSectionConfig('999')).toEqual([])

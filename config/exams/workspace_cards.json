@@ -39,6 +39,36 @@
       "categoryKey": "major",
       "categoryLabel": "专业课",
       "searchAliases": ["199", "管综", "管理类综合能力", "管理学联考"]
+    },
+    {
+      "examCode": "301",
+      "title": "301 数一",
+      "subtitle": "数学一",
+      "iconKey": "finance-graph",
+      "accentTone": "blue",
+      "categoryKey": "public",
+      "categoryLabel": "公共课",
+      "searchAliases": ["301", "数一", "数学一", "考研数学一"]
+    },
+    {
+      "examCode": "302",
+      "title": "302 数二",
+      "subtitle": "数学二",
+      "iconKey": "finance-graph",
+      "accentTone": "indigo",
+      "categoryKey": "public",
+      "categoryLabel": "公共课",
+      "searchAliases": ["302", "数二", "数学二", "考研数学二"]
+    },
+    {
+      "examCode": "303",
+      "title": "303 数三",
+      "subtitle": "数学三",
+      "iconKey": "finance-graph",
+      "accentTone": "teal",
+      "categoryKey": "public",
+      "categoryLabel": "公共课",
+      "searchAliases": ["303", "数三", "数学三", "考研数学三"]
     }
   ]
 }

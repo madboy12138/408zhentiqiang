@@ -12,8 +12,12 @@ describe('exam definitions', () => {
     const workspaceCards = listExamWorkspaceCards()
 
     expect(exams.length).toBeGreaterThan(0)
-    expect(exams.map((exam) => exam.code)).toEqual(expect.arrayContaining(['408', '396', '333', '199']))
-    expect(workspaceCards.map((item) => item.examCode)).toEqual(expect.arrayContaining(['408', '396', '333', '199']))
+    expect(exams.map((exam) => exam.code)).toEqual(
+      expect.arrayContaining(['408', '396', '333', '199', '301', '302', '303'])
+    )
+    expect(workspaceCards.map((item) => item.examCode)).toEqual(
+      expect.arrayContaining(['408', '396', '333', '199', '301', '302', '303'])
+    )
 
     exams.forEach((exam) => {
       expect(exam.workspaceCard).toBeUndefined()
@@ -114,6 +118,43 @@ describe('exam definitions', () => {
         code: 'essay',
         allowedAnswerTypes: ['structured_text'],
         allowedSections: ['writing']
+      })
+    ])
+  })
+
+  it('defines the 301 public exam contract', () => {
+    const exam = listExamDefinitions().find((item) => item.code === '301')
+    const workspaceCard = getExamWorkspaceCard('301')
+
+    expect(exam).toMatchObject({
+      name: '数学一',
+      standardDurationMinutes: 180,
+      totalScore: 150
+    })
+    expect(workspaceCard).toMatchObject({
+      title: '301 数一',
+      subtitle: '数学一',
+      iconKey: 'finance-graph',
+      accentTone: 'blue',
+      categoryKey: 'public',
+      categoryLabel: '公共课',
+      searchAliases: expect.arrayContaining(['301', '数一'])
+    })
+    expect(exam.sections.map((section) => section.code)).toEqual([
+      'advanced_math',
+      'linear_algebra',
+      'probability'
+    ])
+    expect(exam.questionTypes).toEqual([
+      expect.objectContaining({
+        code: 'choice',
+        allowedAnswerTypes: ['single_choice'],
+        allowedSections: ['advanced_math', 'linear_algebra', 'probability']
+      }),
+      expect.objectContaining({
+        code: 'comprehensive',
+        allowedAnswerTypes: ['structured_text'],
+        allowedSections: ['advanced_math', 'linear_algebra', 'probability']
       })
     ])
   })

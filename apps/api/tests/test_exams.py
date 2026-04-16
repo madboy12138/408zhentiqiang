@@ -311,6 +311,97 @@ class ExamsApiTestCase(unittest.TestCase):
                         },
                         score=30,
                     ),
+                    build_question(
+                        question_uid="q_exam_301_choice_1",
+                        exam_code="301",
+                        year=2026,
+                        question_id=1,
+                        type="choice",
+                        subject="advanced_math",
+                        title="301 选择题 1",
+                        stem="设 lim(x->0) sinx/x =（ ）",
+                        analysis="基本极限等于 1。",
+                        point_ids=["AM-1-1"],
+                        options=[
+                            {"key": "A", "text": "0"},
+                            {"key": "B", "text": "1"},
+                            {"key": "C", "text": "2"},
+                            {"key": "D", "text": "不存在"},
+                        ],
+                        answer="B",
+                        sub_questions=[],
+                        score=5,
+                    ),
+                    build_question(
+                        question_uid="q_exam_301_choice_2",
+                        exam_code="301",
+                        year=2026,
+                        question_id=2,
+                        type="choice",
+                        subject="linear_algebra",
+                        title="301 选择题 2",
+                        stem="齐次线性方程组未知量个数大于秩时，方程组（ ）。",
+                        analysis="自由变量个数大于 0，因此有无穷多解。",
+                        point_ids=["LA-3-1"],
+                        options=[
+                            {"key": "A", "text": "只有零解"},
+                            {"key": "B", "text": "无穷多解"},
+                            {"key": "C", "text": "无解"},
+                            {"key": "D", "text": "恰有两个解"},
+                        ],
+                        answer="B",
+                        sub_questions=[],
+                        score=5,
+                    ),
+                    build_question(
+                        question_uid="q_exam_301_subjective_21",
+                        exam_code="301",
+                        year=2026,
+                        question_id=21,
+                        type="subjective",
+                        subject="advanced_math",
+                        title="301 解答题 21",
+                        stem="求函数 f(x)=x^3-3x 的单调区间，并判断极值。",
+                        analysis="先求导，再按导数符号判断单调区间和极值。",
+                        point_ids=["AM-2-1"],
+                        options=[],
+                        answer="先求导函数，再根据导数符号判断单调区间，并结合驻点给出极值结论。",
+                        sub_questions=[{"id": 1, "stem": "求函数单调区间与极值", "answer": "写出导数、区间和极值结论。"}],
+                        grading_rubric={
+                            "templateKey": "subjective_rubric",
+                            "templateVersion": "v1",
+                            "status": "published",
+                            "totalScore": 15,
+                            "subQuestions": [
+                                {
+                                    "label": "(1)",
+                                    "prompt": "正确求导并据此分析函数的单调区间与极值。",
+                                    "questionType": "reasoning",
+                                    "maxScore": 15,
+                                    "sourceQuestionLabels": ["(1)"],
+                                    "sourceQuestionIndexes": [1],
+                                    "scoringPoints": [
+                                        {
+                                            "title": "求导正确",
+                                            "maxScore": 5,
+                                            "description": "正确写出导函数并求出驻点。",
+                                        },
+                                        {
+                                            "title": "单调区间",
+                                            "maxScore": 5,
+                                            "description": "根据导数符号正确判断增减区间。",
+                                        },
+                                        {
+                                            "title": "极值结论",
+                                            "maxScore": 5,
+                                            "description": "明确给出极大值、极小值及对应点。",
+                                        },
+                                    ],
+                                }
+                            ],
+                        },
+                        score=15,
+                    ),
                 ]
             )
             db.commit()
@@ -1257,6 +1348,74 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual([item["questionUid"] for item in review_payload["items"]], ["q_exam_333_choice_1", "q_exam_333_subjective_31"])
         self.assertEqual(review_payload["items"][0]["sectionLabel"], "教育学原理")
         self.assertEqual(review_payload["items"][1]["sectionLabel"], "教育学原理")
+        self.assertEqual(review_payload["items"][1]["questionType"], "comprehensive")
+
+    def test_301_public_exam_flow_uses_math_sections_and_scores(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"examCode": "301", "mode": "year_full", "year": 2026},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_payload = create_response.json()
+        session_id = session_payload["session"]["id"]
+        self.assertEqual(session_payload["session"]["examCode"], "301")
+        self.assertEqual(session_payload["session"]["durationMinutes"], 180)
+        self.assertEqual(len(session_payload["items"]), 3)
+        self.assertEqual(session_payload["items"][0]["sectionLabel"], "高等数学")
+        self.assertEqual(session_payload["items"][1]["sectionLabel"], "线性代数")
+        self.assertEqual(session_payload["items"][2]["questionType"], "comprehensive")
+
+        save_choice_response = self.client.put(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_301_choice_1",
+            params={"examCode": "301"},
+            json={"selectedOption": "B", "subjectiveAnswer": "", "isMarked": False},
+            headers=headers,
+        )
+        self.assertEqual(save_choice_response.status_code, 200)
+
+        with patch("app.services.exams.answers.queue_subjective_grading_for_session", return_value=True):
+            submit_response = self.client.post(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit",
+                params={"examCode": "301"},
+                headers=headers,
+            )
+        self.assertEqual(submit_response.status_code, 200)
+
+        with patch("app.services.subjective_grading_service.publish_exam_session_event", return_value=None):
+            run_subjective_grading_for_session(session_id)
+
+        result_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/result",
+            params={"examCode": "301"},
+            headers=headers,
+        )
+        self.assertEqual(result_response.status_code, 200)
+        result_payload = result_response.json()
+        self.assertTrue(result_payload["session"]["finalScoreReady"])
+        self.assertEqual(result_payload["session"]["objectiveTotalScore"], 10)
+        self.assertEqual(result_payload["session"]["subjectiveTotalScore"], 15)
+        self.assertEqual(result_payload["session"]["finalTotalPossible"], 25)
+        self.assertEqual(result_payload["objectiveItems"][0]["sectionLabel"], "高等数学")
+        self.assertEqual(result_payload["subjectiveItems"][0]["sectionLabel"], "高等数学")
+        self.assertEqual(result_payload["subjectiveItems"][0]["rubricTemplateKey"], "subjective_rubric")
+        self.assertEqual(result_payload["subjectiveItems"][0]["gradingStatus"], "graded")
+
+        review_response = self.client.get(
+            f"{settings.api_v1_prefix}/exams/sessions/{session_id}/review?scope=reviewable",
+            params={"examCode": "301"},
+            headers=headers,
+        )
+        self.assertEqual(review_response.status_code, 200)
+        review_payload = review_response.json()
+        self.assertEqual(
+            [item["questionUid"] for item in review_payload["items"]],
+            ["q_exam_301_choice_2", "q_exam_301_subjective_21"],
+        )
+        self.assertEqual(review_payload["items"][0]["sectionLabel"], "线性代数")
+        self.assertEqual(review_payload["items"][1]["sectionLabel"], "高等数学")
         self.assertEqual(review_payload["items"][1]["questionType"], "comprehensive")
 
     def test_subjective_grading_worker_ignores_deleted_account_mid_grading(self) -> None:
