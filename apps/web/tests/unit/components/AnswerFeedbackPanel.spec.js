@@ -22,7 +22,7 @@ describe('AnswerFeedbackPanel', () => {
       correctAnswer: 'D'
     })
 
-    expect(container.querySelector('.feedback-title')?.textContent).toContain('回答正确')
+    expect(container.querySelector('.feedback-title')?.textContent).toContain('答案正确')
     expect(container.textContent).toContain('你的答案：')
     expect(container.textContent).toContain('参考答案：')
     expect(container.querySelector('.correct-toast')).toBeNull()

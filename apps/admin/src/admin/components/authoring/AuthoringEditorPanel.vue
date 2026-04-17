@@ -126,9 +126,9 @@ const toggleFocusSection = editor.toggleFocusSection
   <section class="editor-shell" :class="{ 'focus-mode': isFocusMode }">
     <section class="editor-header">
       <div>
-        <p class="kicker">Editor</p>
+        <p class="kicker">编辑区</p>
         <h2>编辑内容</h2>
-        <p class="muted small">先录入，再手动生成预览；整个过程尽量保持输入流不中断。</p>
+        <p class="muted small">整理题目内容与评分信息。</p>
       </div>
     </section>
 
@@ -141,7 +141,7 @@ const toggleFocusSection = editor.toggleFocusSection
             <div>
               <h3>基本信息</h3>
               <p class="section-copy">
-                {{ props.identityLocked ? '当前草稿来自已存在题目，考试、年份和题号保持锁定。' : '新建题目时可先选择考试，再填写题号和内容。' }}
+                {{ props.identityLocked ? '当前为已有题目' : '先选择考试' }}
               </p>
             </div>
             <span v-if="props.identityLocked" class="section-badge">编号已锁定</span>
@@ -212,7 +212,7 @@ const toggleFocusSection = editor.toggleFocusSection
           <div class="section-head">
             <div>
               <h3>题干输入</h3>
-              <p class="section-copy">先把题目主体写完整，再继续补选项、解析和知识点。</p>
+              <p class="section-copy">先补全题目主体，再继续填写选项、解析和知识点。</p>
             </div>
             <button type="button" class="ghost-btn focus-toggle-btn" @click="toggleFocusSection('stem')">
               {{ isSectionFocused('stem') ? '退出题干专注' : '专注编辑题干' }}
@@ -228,8 +228,7 @@ const toggleFocusSection = editor.toggleFocusSection
           />
 
           <p class="muted small field-helper">
-            素材会保存到对应题目的资源目录：
-            <code>assets/question-assets/{{ props.form.examCode }}/{{ props.form.year }}/{{ props.form.questionId }}/</code>。
+            插入的图片会关联到当前题目。
           </p>
 
           <div class="field-block">
@@ -289,8 +288,8 @@ const toggleFocusSection = editor.toggleFocusSection
                   props.isChoice
                     ? '答案直接绑定在选项卡上。'
                     : props.isBlank
-                      ? '标准答案、等价答案与公式预览集中维护。'
-                      : '默认由 AI 根据完整题干自动识别小问。'
+                      ? '在这里维护标准答案、等价答案和判分说明。'
+                      : '可在这里补充小问和评分依据。'
                 }}
               </p>
             </div>
@@ -366,14 +365,14 @@ const toggleFocusSection = editor.toggleFocusSection
 
           <template v-else>
             <details class="manual-subquestions">
-              <summary>高级编辑：手动微调题目小问</summary>
+              <summary>手动补充题目小问</summary>
               <label class="full">
                 <span>主观题小问（可选，每行一条）</span>
                 <textarea
                   v-model="subQuestionText"
                   :class="{ 'textarea-empty': isBlankField(subQuestionText) }"
                   :rows="isBlankField(subQuestionText) ? 3 : 5"
-                  placeholder="通常无需预先填写。AI 生成评分依据时会根据完整题干自动拆出全部小问；这里只用于生成后人工微调。"
+                  placeholder="如需手动补充或调整小问，可在这里逐行填写。"
                 ></textarea>
               </label>
             </details>
@@ -393,7 +392,7 @@ const toggleFocusSection = editor.toggleFocusSection
           <div class="section-head">
             <div>
               <h3>解析</h3>
-              <p class="section-copy">解析作为单独一步补充，方便和题干、选项分开思考与校对。</p>
+              <p class="section-copy">在这里补充解析，方便与题干、选项分开校对。</p>
             </div>
             <button type="button" class="ghost-btn focus-toggle-btn" @click="toggleFocusSection('analysis')">
               {{ isSectionFocused('analysis') ? '退出解析专注' : '专注编辑解析' }}
@@ -452,7 +451,7 @@ const toggleFocusSection = editor.toggleFocusSection
           <div class="section-head">
             <div>
               <h3>知识点</h3>
-              <p class="section-copy">最后补上知识点标签，优先用搜索多选；只有特殊场景再手动输入编号。</p>
+              <p class="section-copy">优先通过搜索选择知识点；必要时可手动输入编号。</p>
             </div>
           </div>
 
@@ -503,7 +502,7 @@ const toggleFocusSection = editor.toggleFocusSection
               <summary>高级方式：手动输入知识点编号</summary>
               <label class="full">
                 <span>知识点编号</span>
-                <textarea v-model="props.form.pointIdsText" :class="{ 'textarea-empty': isBlankField(props.form.pointIdsText) }" rows="2" placeholder="例如：DS-1-1, DS-5-5"></textarea>
+                <textarea v-model="props.form.pointIdsText" :class="{ 'textarea-empty': isBlankField(props.form.pointIdsText) }" rows="2" placeholder="例如：408-DS-1-1, 408-DS-5-5"></textarea>
               </label>
             </details>
           </div>

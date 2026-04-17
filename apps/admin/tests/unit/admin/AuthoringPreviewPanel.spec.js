@@ -13,7 +13,7 @@ function createPreviewQuestion(overrides = {}) {
     answerType: 'single_choice',
     questionType: 'choice',
     score: 2,
-    pointIds: ['DS-1-1'],
+    pointIds: ['408-DS-1-1'],
     stem: '请判断时间复杂度。',
     analysis: '先找主导操作。',
     options: [
@@ -142,7 +142,7 @@ describe('AuthoringPreviewPanel', () => {
     })
 
     expect(view.container.textContent).toContain('导出内容已复制到剪贴板')
-    expect(view.container.textContent).toContain('内容已更新，右侧预览尚未刷新，请重新生成预览。')
+    expect(view.container.textContent).toContain('内容已更新，请刷新预览。')
     expect(view.container.querySelector('.tab-btn.active')?.textContent).toContain('预览')
     expect(view.container.querySelector('.preview-block h3')?.textContent).toContain('复杂度判断')
     expect(view.container.querySelector('.preview-paper-frame')).toBeTruthy()
@@ -195,8 +195,8 @@ describe('AuthoringPreviewPanel', () => {
 
     expect(view.container.textContent).toContain('4 个评分维度')
     expect(view.container.textContent).toContain('审题立意 · 5 分 · 观点明确')
-    expect(view.container.textContent).toContain('styleNotes 1 条')
-    expect(view.container.textContent).toContain('outline 3 项')
+    expect(view.container.textContent).toContain('写作提示 1 条')
+    expect(view.container.textContent).toContain('预期结构 3 项')
 
     view.unmount()
   })

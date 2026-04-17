@@ -28,9 +28,9 @@ onMounted(async () => {
           <article class="panel utility-card search-panel" aria-label="题目检索面板">
             <div class="utility-head">
               <div>
-                <p class="kicker">Question Search</p>
+                <p class="kicker">题目检索</p>
                 <h2>检索既有题目</h2>
-                <p class="muted small">统一按题目唯一标识回填草稿；年份和题号只保留为展示与筛选坐标。</p>
+                <p class="muted small">按条件查找题目。</p>
               </div>
               <button type="button" class="ghost-btn" @click="page.resetEditorState">新建题目</button>
             </div>
@@ -81,7 +81,6 @@ onMounted(async () => {
                     <span class="type-pill">{{ page.draftModel.questionTypeLabel(item.examCode, item.questionType) }}</span>
                   </div>
                   <p class="result-title">{{ item.title }}</p>
-                  <p class="result-uid">{{ item.questionUid }}</p>
                   <div class="meta-row">
                     <span>{{ page.draftModel.sectionLabel(item.examCode, item.section) }}</span>
                     <span>{{ page.draftModel.answerTypeLabel(item.answerType) }}</span>
@@ -97,11 +96,11 @@ onMounted(async () => {
                   </div>
                 </button>
                 <p v-if="!page.searchModel.items.length" class="muted small empty-results">
-                  {{ page.searchModel.hasSelectedExam ? '还没有检索结果，输入筛选条件后点击“查询题目”。' : '请选择考试后再进行检索。' }}
+                  {{ page.searchModel.hasSelectedExam ? '暂无结果' : '请选择考试' }}
                 </p>
               </div>
 
-              <p v-if="page.draftModel.identityLocked" class="inline-note">当前草稿来自已存在题目；如需录入新题，请点击“新建题目”。</p>
+              <p v-if="page.draftModel.identityLocked" class="inline-note">当前为已有题目</p>
             </div>
           </article>
         </aside>

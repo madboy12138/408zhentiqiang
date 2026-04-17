@@ -33,7 +33,7 @@ describe('AdminNotFoundView', () => {
     const view = mountAdminNotFoundView()
 
     expect(view.container.textContent).toContain('管理端地址不存在')
-    expect(view.container.textContent).toContain('已经从当前后台契约中移除')
+    expect(view.container.textContent).toContain('请返回录题工作台继续操作')
     expect(view.container.querySelector('a')?.getAttribute('href')).toBe('/authoring')
 
     view.unmount()

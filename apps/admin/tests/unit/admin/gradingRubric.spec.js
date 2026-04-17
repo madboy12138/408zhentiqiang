@@ -36,7 +36,7 @@ describe('gradingRubric essay helpers', () => {
     const rubric = normalizeGradingRubricDraft({}, { questionType: 'essay' })
 
     expect(hasRubricContent(rubric, { questionType: 'essay' })).toBe(false)
-    expect(collectGradingRubricWarnings(rubric, { questionType: 'essay' })).toEqual(['当前还没有评分依据草稿。'])
+    expect(collectGradingRubricWarnings(rubric, { questionType: 'essay' })).toEqual(['暂无评分依据草稿。'])
   })
 
   it('normalizes blank rubric draft into fixed formula schema', () => {
@@ -67,6 +67,6 @@ describe('gradingRubric essay helpers', () => {
     const rubric = normalizeGradingRubricDraft({}, { questionType: 'blank' })
 
     expect(hasRubricContent(rubric, { questionType: 'blank' })).toBe(false)
-    expect(collectGradingRubricWarnings(rubric, { questionType: 'blank' })).toEqual(['当前还没有评分依据草稿。'])
+    expect(collectGradingRubricWarnings(rubric, { questionType: 'blank' })).toEqual(['暂无评分依据草稿。'])
   })
 })

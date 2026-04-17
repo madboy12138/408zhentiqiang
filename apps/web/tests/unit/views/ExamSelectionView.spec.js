@@ -82,7 +82,7 @@ describe('ExamSelectionView', () => {
     const activeTab = container.querySelector('.category-tab.is-active')
 
     expect(container.textContent).toContain('选择考试科目')
-    expect(container.textContent).toContain('可按分类查找，也可收藏常用科目。')
+    expect(container.textContent).toContain('选择科目开始练习')
     expect(container.textContent).toContain('我的科目')
     expect(container.textContent).toContain('专业课')
     expect(container.textContent).toContain('公共课')
@@ -178,7 +178,7 @@ describe('ExamSelectionView', () => {
     await nextTick()
 
     expect(routerReplaceMock).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('已定位')
+    expect(container.textContent).toContain('当前分类')
 
     const enterButton = Array.from(container.querySelectorAll('.enter-exam-button')).find((button) =>
       button.closest('.exam-card')?.textContent?.includes('199 管综')

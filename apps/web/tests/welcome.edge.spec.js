@@ -60,7 +60,7 @@ test.describe('迎宾页 Edge', () => {
 
     await searchResult.click()
     await expect(page).toHaveURL(/\/$/)
-    await expect(page.locator('.exam-card').filter({ hasText: '199 管综' })).toContainText('已定位')
+    await expect(page.locator('.exam-card').filter({ hasText: '199 管综' })).toContainText('当前分类')
   })
 
   test('选择考试后进入带 exam query 的工作区', async ({ page }) => {

@@ -89,7 +89,7 @@ const activeDisplayExams = computed(() => {
 })
 const examPanelEyebrow = computed(() => (activeDisplayTab.value === 'favorite' ? '常用科目' : '考试列表'))
 const examPanelTip = computed(() =>
-  activeDisplayTab.value === 'favorite' ? '收藏常用科目，下次更快进入' : '选择科目后开始作答'
+  activeDisplayTab.value === 'favorite' ? '保留常用科目' : '选择科目开始练习'
 )
 const emptyState = computed(() => {
   if (activeDisplayTab.value === 'favorite') {
@@ -105,8 +105,8 @@ const emptyState = computed(() => {
   }
 
   return {
-    title: '当前分类暂无考试',
-    description: '可以先查看其他分类。'
+    title: '暂无考试',
+    description: '试试其他分类'
   }
 })
 
@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
         <span class="brand-mark">&lt;/&gt;</span>
         <div class="brand-copy">
           <strong>考研真题墙</strong>
-          <span>从这里选择科目</span>
+          <span>选择科目</span>
         </div>
       </div>
 
@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
         <div class="welcome-copy">
           <p class="welcome-eyebrow">选择科目</p>
           <h1>选择考试科目</h1>
-          <p>可按分类查找，也可收藏常用科目。</p>
+          <p>选择科目开始练习</p>
         </div>
 
         <div class="welcome-controls">
@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
             <p class="section-eyebrow">搜索结果</p>
             <h2>找到科目</h2>
           </div>
-          <span class="section-tip">定位到对应分类</span>
+          <span class="section-tip">切换到对应分类</span>
         </header>
 
         <div class="search-result-list">
@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
               <strong>{{ exam.cardTitle }}</strong>
               <p>{{ exam.cardSubtitle }}</p>
             </div>
-            <span class="search-result-action">{{ isExamLocated(exam.code) ? '已定位' : '定位' }}</span>
+            <span class="search-result-action">{{ isExamLocated(exam.code) ? '当前分类' : '查看分类' }}</span>
           </button>
         </div>
       </section>
@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
                 <span class="exam-category-label">{{ exam.categoryLabel }}</span>
                 <h3>{{ exam.cardTitle }}</h3>
                 <p class="exam-card-subtitle">{{ exam.cardSubtitle }}</p>
-                <span v-if="isExamLocated(exam.code)" class="exam-located-badge">已定位</span>
+                <span v-if="isExamLocated(exam.code)" class="exam-located-badge">当前分类</span>
               </div>
 
               <div class="exam-card-art" :class="`tone-${exam.accentTone}`" aria-hidden="true">

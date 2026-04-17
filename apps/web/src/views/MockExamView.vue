@@ -97,7 +97,7 @@ const heroFooterStats = computed(() => {
     <section v-if="!isLoggedIn" class="login-hero">
       <div class="login-hero-copy">
         <span class="eyebrow">真题模考</span>
-        <h2>登录后继续模考</h2>
+        <h2>登录后继续</h2>
         <p>继续上次进度。</p>
       </div>
 
@@ -122,7 +122,7 @@ const heroFooterStats = computed(() => {
       <section class="campaign-shell">
         <div class="campaign-main">
           <header class="workspace-title">
-            <h1>历年模考</h1>
+            <h1>模考</h1>
             <p class="workspace-subtitle">{{ currentExamTitle }} · {{ currentExamSubtitle }}</p>
           </header>
 
@@ -162,13 +162,13 @@ const heroFooterStats = computed(() => {
                 </div>
               </div>
 
-              <div v-else class="state sidebar-empty">正在加载年份...</div>
+              <div v-else class="state sidebar-empty">年份加载中...</div>
             </div>
           </section>
 
-          <section class="global-overview-panel" aria-label="年度概览">
+          <section class="global-overview-panel" aria-label="概览">
             <div class="section-copy overview-copy-head">
-              <h3>年度概览</h3>
+              <h3>概览</h3>
             </div>
 
             <div class="global-overview-grid">
@@ -236,7 +236,7 @@ const heroFooterStats = computed(() => {
                   <div class="hero-primary-stat">
                     <span>{{ dashboardStats[0]?.label || '本年均分' }}</span>
                     <strong>{{ dashboardStats[0]?.value || '--' }}</strong>
-                    <p>{{ dashboardStats[0]?.detail || '待生成' }}</p>
+                    <p>{{ dashboardStats[0]?.detail || '暂无' }}</p>
                   </div>
 
                   <div v-if="heroTagList.length" class="hero-tags">
@@ -251,7 +251,7 @@ const heroFooterStats = computed(() => {
                     :class="{ 'is-updating': heroBannerActionMode === 'view_result', 'is-review-ready': heroBannerActionMode === 'review' }"
                   >
                     <div class="hero-banner-copy">
-                      <span class="hero-banner-state">{{ heroBannerStateLabel || '智能建议' }}</span>
+                      <span class="hero-banner-state">{{ heroBannerStateLabel || '建议' }}</span>
                       <p>{{ heroBannerText }}</p>
                     </div>
 
@@ -266,7 +266,7 @@ const heroFooterStats = computed(() => {
                         :disabled="creating || !selectedYearCard"
                         @click="handleHeroBannerAction"
                       >
-                        <span>{{ creating ? '正在创建考试...' : heroBannerActionLabel }}</span>
+                        <span>{{ creating ? '创建中...' : heroBannerActionLabel }}</span>
                         <svg viewBox="0 0 20 20" aria-hidden="true">
                           <path d="M4.75 10h10.5" />
                           <path d="m10.75 5 4.5 5-4.5 5" />
@@ -322,23 +322,23 @@ const heroFooterStats = computed(() => {
 
               <p v-if="actionErrorText" class="error-text">{{ actionErrorText }}</p>
             </section>
-            <div v-if="statsLoading && !analyticsReady" class="state dashboard-state">正在汇总模考数据...</div>
+            <div v-if="statsLoading && !analyticsReady" class="state dashboard-state">数据加载中...</div>
             <div v-else-if="statsErrorText && !analyticsReady" class="state error dashboard-state">
-              <strong>数据看板暂时不可用</strong>
+              <strong>数据暂不可用</strong>
               <p>{{ statsErrorText }}</p>
             </div>
           </section>
 
           <section ref="recordsPanelRef" class="records-panel task-panel">
             <div class="section-copy">
-              <h3>模考记录</h3>
+              <h3>记录</h3>
             </div>
 
             <div class="tab-panel">
               <div class="task-list">
                 <article v-if="historyErrorText && historyHydratedOnce" class="task-item task-alert">
                   <div class="task-main">
-                    <strong>年份记录暂时不可用</strong>
+                    <strong>记录暂不可用</strong>
                     <p>{{ historyErrorText }}</p>
                   </div>
                 </article>
@@ -386,7 +386,7 @@ const heroFooterStats = computed(() => {
                           <strong>{{ formatScore(item.finalTotalScore, item.finalTotalPossible) }}</strong>
                         </div>
                         <div class="record-metric metric-objective">
-                          <span>即时判分题</span>
+                          <span>客观题</span>
                           <strong>{{ formatScore(item.objectiveScore, item.objectiveTotalScore) }}</strong>
                         </div>
                         <div class="record-metric metric-subjective">
@@ -404,7 +404,7 @@ const heroFooterStats = computed(() => {
 
                 <article v-else-if="historyHydratedOnce" class="task-item empty-task">
                   <div class="task-main">
-                    <strong>{{ selectedYear }} 年还没有记录</strong>
+                    <strong>{{ selectedYear }} 年暂无记录</strong>
                   </div>
                 </article>
               </div>

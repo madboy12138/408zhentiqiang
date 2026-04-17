@@ -78,7 +78,7 @@ watch(
   <section class="panel preview-card">
     <div class="preview-head">
       <div>
-        <p class="kicker">Preview</p>
+        <p class="kicker">预览</p>
         <h2>预览与导出</h2>
       </div>
     </div>
@@ -114,7 +114,7 @@ watch(
     </div>
 
     <p v-if="props.previewModel.copySuccess" class="feedback info">{{ props.previewModel.copySuccess }}</p>
-    <p v-if="props.previewModel.previewDirty" class="feedback warn">内容已更新，右侧预览尚未刷新，请重新生成预览。</p>
+    <p v-if="props.previewModel.previewDirty" class="feedback warn">内容已更新，请刷新预览。</p>
 
     <div class="preview-stage">
       <template v-if="props.previewModel.previewQuestion">
@@ -235,8 +235,8 @@ watch(
                   </li>
                 </ul>
                 <p v-if="isEssayQuestion(props.previewModel.previewQuestion)" class="muted small">
-                  styleNotes {{ essayStyleNoteCount(props.previewModel.previewQuestion.gradingRubric) }} 条 ·
-                  outline {{ essayOutlineCount(props.previewModel.previewQuestion.gradingRubric) }} 项
+                  写作提示 {{ essayStyleNoteCount(props.previewModel.previewQuestion.gradingRubric) }} 条 ·
+                  预期结构 {{ essayOutlineCount(props.previewModel.previewQuestion.gradingRubric) }} 项
                 </p>
               </section>
               <section
@@ -256,8 +256,8 @@ watch(
                   </li>
                 </ul>
                 <p v-if="isEssayQuestion(props.previewModel.previewQuestion)" class="muted small">
-                  styleNotes {{ essayStyleNoteCount(props.previewModel.previewQuestion.gradingRubricDraft) }} 条 ·
-                  outline {{ essayOutlineCount(props.previewModel.previewQuestion.gradingRubricDraft) }} 项
+                  写作提示 {{ essayStyleNoteCount(props.previewModel.previewQuestion.gradingRubricDraft) }} 条 ·
+                  预期结构 {{ essayOutlineCount(props.previewModel.previewQuestion.gradingRubricDraft) }} 项
                 </p>
               </section>
               <section class="preview-section">
@@ -271,15 +271,14 @@ watch(
         <div v-else class="preview-scroll" role="tabpanel">
           <div class="panel preview-block export-block">
             <div class="preview-block-head">
-              <h3>导出内容</h3>
-              <span class="muted small">默认折叠为二级视图，减少录入期的视觉噪音</span>
+              <h3>导出结果</h3>
             </div>
             <pre>{{ props.previewModel.markdownOutput }}</pre>
           </div>
         </div>
       </template>
 
-      <div v-else class="empty">填写左侧内容后，点击上方“生成预览”查看最终效果。</div>
+      <div v-else class="empty">暂无预览</div>
     </div>
   </section>
 </template>

@@ -66,7 +66,7 @@ const visibleSubQuestions = computed(() => getVisibleSubQuestions(props.subQuest
     </template>
     <template v-else>
       <p v-if="section.value" class="subjective-answer-text">{{ section.value }}</p>
-      <p v-else class="subjective-empty-tip">{{ section.emptyText || '暂时还没有内容。' }}</p>
+      <p v-else class="subjective-empty-tip">{{ section.emptyText || '暂无内容。' }}</p>
     </template>
   </article>
 </template>

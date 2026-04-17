@@ -401,7 +401,7 @@ export function collectGradingRubricWarnings(rawValue, options = {}) {
   const warnings = []
 
   if (!hasMeaningfulRubricContent(rubric)) {
-    warnings.push(rubric.status === 'draft' ? '当前还没有评分依据草稿。' : '当前还没有正式评分依据。')
+    warnings.push(rubric.status === 'draft' ? '暂无评分依据草稿。' : '暂无正式评分依据。')
     return warnings
   }
 

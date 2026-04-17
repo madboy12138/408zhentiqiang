@@ -86,12 +86,12 @@ export function useExamResultPage(sessionIdRef) {
       return {
         mode: 'graded',
         eyebrow: `${session.year} 年真题模考`,
-        kicker: '成绩已出',
+        kicker: '已出分',
         title: '总分',
         status: '已出分',
         score: `${breakdown.finalTotalScore}`,
         total: `${breakdown.finalTotalPossible}`,
-        description: '查看各题结果与复盘。'
+        description: '查看结果与复盘。'
       }
     }
 
@@ -99,10 +99,10 @@ export function useExamResultPage(sessionIdRef) {
       return {
         mode: 'failed',
         eyebrow: `${session.year} 年真题模考`,
-        kicker: '部分主观题未出分',
-        title: '结果未完整',
+        kicker: '主观题未出齐',
+        title: '结果未齐',
         status: `已完成 ${subjectiveStatusSummary.value.graded} 题`,
-        description: '先看已出结果。'
+        description: '先看已出分。'
       }
     }
 
@@ -115,8 +115,8 @@ export function useExamResultPage(sessionIdRef) {
     if (!session || !breakdown) return []
 
     return [
-      { key: 'duration', label: '考试用时', value: `${Number(session.usedMinutes || 0)} 分钟` },
-      { key: 'objective', label: '即时判分题', value: `${breakdown.objectiveAwardedScore}/${breakdown.objectiveTotalScore}` }
+      { key: 'duration', label: '用时', value: `${Number(session.usedMinutes || 0)} 分钟` },
+      { key: 'objective', label: '客观题', value: `${breakdown.objectiveAwardedScore}/${breakdown.objectiveTotalScore}` }
     ]
   })
 
@@ -136,7 +136,7 @@ export function useExamResultPage(sessionIdRef) {
     return {
       mode: 'score',
       objectivePercent,
-      objectiveLabel: `即时判分题 ${breakdown.objectiveAwardedScore} 分`,
+      objectiveLabel: `客观题 ${breakdown.objectiveAwardedScore} 分`,
       subjectiveLabel: `主观题 ${breakdown.subjectiveAwardedScore} 分`
     }
   })
@@ -156,24 +156,24 @@ export function useExamResultPage(sessionIdRef) {
   }
 
   const subjectiveOverviewText = computed(() => {
-    if (!scoreBreakdown.value) return '主观题结果待生成。'
+    if (!scoreBreakdown.value) return '主观题待出分。'
     const { graded, pending, processing, failed } = subjectiveStatusSummary.value
     if (pageHeroMode.value === 'graded') return '主观题已出分。'
     if (failed > 0) return `已出 ${graded} 题，${failed} 题未完成。`
-    if (processing > 0 || pending > 0) return `已出 ${graded} 题，继续更新中。`
-    return '主观题结果待生成。'
+    if (processing > 0 || pending > 0) return `已出 ${graded} 题，继续出分。`
+    return '主观题待出分。'
   })
 
   function buildDiagnosisTag(item, ratio) {
     const summary = String(item?.gradingSummary || '').trim()
     if (item?.gradingStatus === 'processing') return { text: '批改中', tone: 'info' }
-    if (item?.gradingStatus === 'pending') return { text: '等待批改', tone: 'neutral' }
-    if (item?.gradingStatus === 'failed') return { text: '暂未出分', tone: 'danger' }
+    if (item?.gradingStatus === 'pending') return { text: '待批改', tone: 'neutral' }
+    if (item?.gradingStatus === 'failed') return { text: '未出分', tone: 'danger' }
 
     const extracted = pickShortSummaryPhrase(summary)
-    if (ratio >= 0.8) return { text: extracted || '表现稳定', tone: 'success' }
-    if (ratio >= 0.5) return { text: extracted || '还有提升', tone: 'warning' }
-    return { text: extracted || '优先回看', tone: 'danger' }
+    if (ratio >= 0.8) return { text: extracted || '稳定', tone: 'success' }
+    if (ratio >= 0.5) return { text: extracted || '可提升', tone: 'warning' }
+    return { text: extracted || '先回看', tone: 'danger' }
   }
 
   function buildArchiveSummary(item, ratio) {
@@ -182,12 +182,12 @@ export function useExamResultPage(sessionIdRef) {
     const extracted = pickShortSummaryPhrase(summary)
 
     if (item?.gradingStatus === 'processing') return '批改中'
-    if (item?.gradingStatus === 'pending') return '等待批改'
-    if (item?.gradingStatus === 'failed') return error || '暂未出分'
+    if (item?.gradingStatus === 'pending') return '待批改'
+    if (item?.gradingStatus === 'failed') return error || '未出分'
     if (extracted) return extracted
-    if (ratio >= 0.8) return '表现稳定'
-    if (ratio >= 0.5) return '还有遗漏'
-    return '优先回看'
+    if (ratio >= 0.8) return '稳定'
+    if (ratio >= 0.5) return '可提升'
+    return '先回看'
   }
 
   const subjectCards = computed(() =>
@@ -237,8 +237,8 @@ export function useExamResultPage(sessionIdRef) {
         if (gradingStatus === 'pending') {
           tone = 'subjective-pending'
           variant = 'pending'
-          statusText = '等待批改'
-          hint = '等待批改'
+          statusText = '待批改'
+          hint = '待批改'
         } else if (gradingStatus === 'processing') {
           tone = 'subjective-processing'
           variant = 'processing'
@@ -247,8 +247,8 @@ export function useExamResultPage(sessionIdRef) {
         } else if (gradingStatus === 'failed') {
           tone = 'subjective-failed'
           variant = 'failed'
-          statusText = '暂未出分'
-          hint = item?.gradingSummary || '暂未出分'
+          statusText = '未出分'
+          hint = item?.gradingSummary || '未出分'
         } else if (gradingStatus === 'graded') {
           tone = ratio >= 0.8 ? 'subjective-high' : ratio >= 0.5 ? 'subjective-mid' : 'subjective-low'
           variant = 'graded'
@@ -266,7 +266,7 @@ export function useExamResultPage(sessionIdRef) {
           diagnosisTag: diagnosis.text,
           diagnosisTone: diagnosis.tone,
           archiveSummary: buildArchiveSummary(item, ratio),
-          summary: item?.gradingSummary || item?.gradingError || '主观题结果',
+          summary: item?.gradingSummary || item?.gradingError || '主观题',
           canRetryOcr: item?.subjectiveAnswerMode === 'image' && item?.subjectiveOcrStatus === 'failed',
           hint
         }

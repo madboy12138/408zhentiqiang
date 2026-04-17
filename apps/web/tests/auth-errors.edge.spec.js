@@ -113,8 +113,6 @@ test.describe.serial('认证错误态 Edge 测试', () => {
     await forgotDialog.getByPlaceholder('请输入账号').fill('reset_user')
     await forgotDialog.getByRole('button', { name: '获取验证码' }).click()
     await expect(forgotDialog.getByText('验证码已生成')).toBeVisible()
-    await expect(forgotDialog.getByText('开发环境验证码：123456')).toBeVisible()
-
     await forgotDialog.getByPlaceholder('请输入 6 位验证码').fill('123456')
     await forgotDialog.getByPlaceholder('请输入新密码').fill('Pw654321!')
     await forgotDialog.getByPlaceholder('请再次输入新密码').fill('Pw654321!')

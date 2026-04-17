@@ -39,7 +39,7 @@ function resolveAdminRouteKey(currentRoute) {
   <Transition name="admin-shell-swap" mode="out-in">
     <div v-if="booting" key="booting" class="shell loading-shell">
       <section class="login-card">
-        <p class="kicker">Admin Access</p>
+        <p class="kicker">管理入口</p>
         <h1>正在恢复管理台</h1>
         <p class="muted">正在为你恢复上次的登录状态。</p>
       </section>
@@ -48,8 +48,8 @@ function resolveAdminRouteKey(currentRoute) {
     <div v-else key="workspace" class="workspace-shell" :class="{ 'authoring-shell': activeMode === 'authoring' }">
       <header class="workspace-topbar">
         <div>
-          <p class="kicker">Admin Workspace</p>
-          <h1>后台管理台</h1>
+          <p class="kicker">管理工作台</p>
+          <h1>录题工作台</h1>
         </div>
 
         <nav class="workspace-nav">
@@ -57,8 +57,8 @@ function resolveAdminRouteKey(currentRoute) {
         </nav>
 
         <div class="toolbar">
-          <span class="pill">当前角色 {{ adminUser?.role || 'admin' }}</span>
-          <button type="button" class="ghost-btn" @click="adminAuth.logout">退出管理台</button>
+          <span class="pill">当前身份 {{ adminUser?.role === 'admin' ? '管理员' : (adminUser?.role || '管理员') }}</span>
+          <button type="button" class="ghost-btn" @click="adminAuth.logout">退出登录</button>
         </div>
       </header>
 

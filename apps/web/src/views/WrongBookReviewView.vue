@@ -428,7 +428,7 @@ async function handleRemoveCurrentQuestion() {
 
           <article v-if="currentSubmitted && currentShowAnalysis" class="wrong-book-review-block analysis-block">
             <h4>解析</h4>
-            <div class="markdown-content" v-html="renderMarkdown(currentQuestion.analysis || '这道题暂时还没有补充解析。')"></div>
+            <div class="markdown-content" v-html="renderMarkdown(currentQuestion.analysis || '暂无解析。')"></div>
           </article>
         </div>
 

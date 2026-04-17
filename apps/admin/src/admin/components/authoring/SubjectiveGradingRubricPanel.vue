@@ -27,8 +27,8 @@ const draftRubric = computed({
   <details class="rubric-shell">
     <summary class="rubric-summary">
       <div>
-        <strong>评分依据工作流</strong>
-        <p>AI 只负责起草草稿，管理员审核后再将草稿发布为正式评分依据。</p>
+        <strong>评分依据</strong>
+        <p>在这里整理草稿并确认当前正式版内容。</p>
       </div>
       <div class="summary-badges">
         <span class="summary-badge published">{{ rubric.formatStatus(rubric.publishedSummary) }}</span>
@@ -57,43 +57,43 @@ const draftRubric = computed({
             {{ rubric.draftSummary.subQuestionCount }} 个{{ rubric.isEssayMode ? '评分维度' : '评分小项' }} / {{ rubric.draftSummary.totalScore || 0 }} 分
           </small>
           <small v-if="rubric.draftSummary.updatedAt || rubric.draftSummary.updatedBy">
-            {{ rubric.draftSummary.updatedBy || 'ai' }} · {{ rubric.draftSummary.updatedAt || '待确认时间' }}
+            {{ rubric.draftSummary.updatedBy || '系统生成' }} · {{ rubric.draftSummary.updatedAt || '待确认时间' }}
           </small>
         </article>
       </div>
 
       <div class="rubric-toolbar">
         <div>
-          <p class="rubric-kicker">Rubric Draft</p>
-          <h4>评分依据草稿编辑</h4>
+          <p class="rubric-kicker">评分草稿</p>
+          <h4>评分草稿</h4>
         </div>
         <div class="rubric-actions">
           <button type="button" class="ghost-btn" :disabled="rubric.generatingRubric" @click="rubric.generateGradingRubric">
-            {{ rubric.generatingRubric ? 'AI 生成中...' : 'AI 生成评分依据草稿' }}
+            {{ rubric.generatingRubric ? '生成中...' : '生成评分依据草稿' }}
           </button>
           <button type="button" class="ghost-btn strong" :disabled="!draftRubric.subQuestions?.length" @click="rubric.publishGradingRubricDraft">
-            发布草稿为正式评分依据
+            发布评分依据
           </button>
           <button type="button" class="ghost-btn" @click="rubric.syncDraftTotalScore">同步草稿总分</button>
         </div>
       </div>
 
       <div v-if="rubric.gradingRubricReviewWarnings?.length" class="warning-box review">
-        <strong>待人工复核风险提示</strong>
+        <strong>请复核以下内容</strong>
         <ul>
           <li v-for="item in rubric.gradingRubricReviewWarnings" :key="item">{{ item }}</li>
         </ul>
       </div>
 
       <div v-if="rubric.gradingRubricWarnings?.length" class="warning-box">
-        <strong>草稿完整性提示</strong>
+        <strong>待完善项</strong>
         <ul>
           <li v-for="item in rubric.gradingRubricWarnings" :key="item">{{ item }}</li>
         </ul>
       </div>
 
       <div v-if="rubric.draftCompletenessWarnings.length && !rubric.gradingRubricWarnings?.length" class="warning-box">
-        <strong>草稿完整性提示</strong>
+        <strong>待完善项</strong>
         <ul>
           <li v-for="item in rubric.draftCompletenessWarnings" :key="item">{{ item }}</li>
         </ul>
@@ -107,13 +107,13 @@ const draftRubric = computed({
           </li>
         </ul>
         <p v-if="rubric.isEssayMode" class="muted small">
-          styleNotes {{ publishedRubric.extension?.styleNotes?.length || 0 }} 条 ·
-          outline {{ publishedRubric.extension?.outline?.expectedSections?.length || 0 }} 项
+          写作提示 {{ publishedRubric.extension?.styleNotes?.length || 0 }} 条 ·
+          预期结构 {{ publishedRubric.extension?.outline?.expectedSections?.length || 0 }} 项
         </p>
       </details>
 
       <div v-if="!rubric.hasDraftContent" class="empty-box">
-        当前还没有评分依据草稿。可以先点上方按钮，让 AI 先自动起草，再人工审核。
+        暂无评分依据，可先生成建议内容。
       </div>
 
       <div class="rubric-top-grid">
@@ -195,7 +195,7 @@ const draftRubric = computed({
             </label>
             <label>
               <span>依赖规则</span>
-              <input :value="joinRubricAliases(item.requires)" type="text" placeholder="依赖前置评分小项 label"
+              <input :value="joinRubricAliases(item.requires)" type="text" placeholder="填写前置评分小项标号"
                 @input="rubric.setAliasList(item, 'requires', $event.target.value)" />
             </label>
           </div>
@@ -293,11 +293,6 @@ const draftRubric = computed({
         <button type="button" class="ghost-btn" @click="rubric.addRubricSubQuestion('result')">新增结果型评分小项</button>
         <button type="button" class="ghost-btn" @click="rubric.addRubricSubQuestion('reasoning')">新增说理型评分小项</button>
       </div>
-
-      <details v-if="rubric.gradingRubricDebug" class="debug-panel">
-        <summary>AI 生成调试信息</summary>
-        <pre>{{ rubric.formatDebug(rubric.gradingRubricDebug) }}</pre>
-      </details>
     </div>
   </details>
 </template>
@@ -453,7 +448,6 @@ const draftRubric = computed({
 .warning-box,
 .empty-box,
 .empty-inline,
-.debug-panel,
 .published-preview {
   border: 1px solid #e5edf7;
   border-radius: 18px;
@@ -575,8 +569,7 @@ textarea:focus {
   padding: 0
 }
 
-.published-preview summary,
-.debug-panel summary {
+.published-preview summary {
   cursor: pointer;
   font-weight: 700;
   color: #334155
@@ -593,18 +586,6 @@ textarea:focus {
   margin: 10px 0 0;
   color: #64748b;
   font-size: 13px
-}
-
-.debug-panel pre {
-  margin: 10px 0 0;
-  max-height: 280px;
-  overflow: auto;
-  border-radius: 14px;
-  background: #0f172a;
-  color: #e2e8f0;
-  padding: 14px;
-  white-space: pre-wrap;
-  word-break: break-word
 }
 
 @media (max-width:860px) {

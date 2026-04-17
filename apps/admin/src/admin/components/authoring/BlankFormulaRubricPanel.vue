@@ -1,10 +1,6 @@
 <script setup>
 import { computed } from 'vue'
 import FormulaMathField from '../shared/FormulaMathField.vue'
-import {
-  BLANK_FORMULA_INPUT_MODE,
-  BLANK_FORMULA_NORMALIZATION_PROFILE
-} from '../../utils/gradingRubric'
 
 const props = defineProps({
   rubricModel: { type: Object, required: true },
@@ -96,7 +92,7 @@ function renderFormulaBlock(value) {
     <summary class="rubric-summary">
       <div>
         <strong>填空题评分配置</strong>
-        <p>录入标准答案、等价答案与判分说明，交卷时即时判分。</p>
+        <p>设置标准答案和判分说明。</p>
       </div>
       <div class="summary-badges">
         <span class="summary-badge published">{{ rubric.formatStatus(rubric.publishedSummary) }}</span>
@@ -123,7 +119,7 @@ function renderFormulaBlock(value) {
       </div>
 
       <div v-if="rubric.gradingRubricWarnings?.length" class="warning-box">
-        <strong>草稿完整性提示</strong>
+        <strong>待完善项</strong>
         <ul>
           <li v-for="item in rubric.gradingRubricWarnings" :key="item">{{ item }}</li>
         </ul>
@@ -131,8 +127,8 @@ function renderFormulaBlock(value) {
 
       <div class="rubric-toolbar">
         <div>
-          <p class="rubric-kicker">Blank Rubric</p>
-          <h4>公式填空评分草稿</h4>
+          <p class="rubric-kicker">填空评分</p>
+          <h4>评分设置</h4>
         </div>
         <button
           type="button"
@@ -140,7 +136,7 @@ function renderFormulaBlock(value) {
           :disabled="!canPublishDraft"
           @click="rubric.publishGradingRubricDraft"
         >
-          发布草稿为正式评分依据
+          发布评分依据
         </button>
       </div>
 
@@ -152,14 +148,6 @@ function renderFormulaBlock(value) {
         <label>
           <span>草稿状态</span>
           <input :value="draftRubric.status" type="text" readonly />
-        </label>
-        <label>
-          <span>输入方式</span>
-          <input :value="BLANK_FORMULA_INPUT_MODE" type="text" readonly />
-        </label>
-        <label class="full">
-          <span>规范化策略</span>
-          <input :value="BLANK_FORMULA_NORMALIZATION_PROFILE" type="text" readonly />
         </label>
       </div>
 
@@ -195,7 +183,6 @@ function renderFormulaBlock(value) {
           <article class="preview-card">
             <div class="preview-card-head">
               <strong>草稿预览</strong>
-              <span>KaTeX</span>
             </div>
             <section class="preview-section">
               <span>标准答案</span>

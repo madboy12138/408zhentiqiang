@@ -4,11 +4,9 @@ import { useAdminAuthStore } from '../stores/admin/useAdminAuthStore'
 
 const adminAuth = useAdminAuthStore()
 const form = reactive({
-  account: 'admin',
-  password: 'admin123456'
+  account: '',
+  password: ''
 })
-
-const showDevSeedHint = typeof window !== 'undefined' && window.location.hostname === '127.0.0.1'
 
 const errorText = computed(() => adminAuth.loginError.value)
 const loginLoading = adminAuth.loginLoading
@@ -24,9 +22,9 @@ async function submitLogin() {
 <template>
   <div class="shell">
     <section class="login-card">
-      <p class="kicker">Admin Access</p>
+      <p class="kicker">管理入口</p>
       <h1>管理员登录</h1>
-      <p class="muted">使用管理员账号登录后，可进入录题与讲解录入工作台。</p>
+      <p class="muted">登录后可进入录题与讲解管理。</p>
 
       <form class="login-form" @submit.prevent="submitLogin">
         <label>
@@ -40,18 +38,11 @@ async function submitLogin() {
         </label>
 
         <button type="submit" class="primary-btn" :disabled="loginLoading">
-          {{ loginLoading ? '登录中...' : '进入管理台' }}
+          {{ loginLoading ? '登录中...' : '登录' }}
         </button>
       </form>
 
       <p v-if="errorText" class="feedback error">{{ errorText }}</p>
-
-      <div v-if="showDevSeedHint" class="hint-card">
-        <strong>开发环境默认账号</strong>
-        <p>账号：`admin`</p>
-        <p>密码：`admin123456`</p>
-        <p class="muted">可在 `apps/api/.env` 里用 `ADMIN_SEED_*` 覆盖。</p>
-      </div>
     </section>
   </div>
 </template>
@@ -102,8 +93,7 @@ async function submitLogin() {
   gap: 8px;
 }
 
-.login-form span,
-.hint-card strong {
+.login-form span {
   color: #334155;
   font-size: 13px;
   font-weight: 700;
@@ -150,18 +140,5 @@ async function submitLogin() {
   font-size: 13px;
   background: #fef2f2;
   color: #b91c1c;
-}
-
-.hint-card {
-  margin-top: 18px;
-  border: 1px solid #dbeafe;
-  border-radius: 18px;
-  background: #eff6ff;
-  padding: 14px 16px;
-}
-
-.hint-card p {
-  margin: 6px 0 0;
-  color: #1e3a8a;
 }
 </style>

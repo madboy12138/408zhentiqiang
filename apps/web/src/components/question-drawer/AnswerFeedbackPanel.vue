@@ -30,7 +30,7 @@ const props = defineProps({
     :class="isCorrect ? 'feedback-correct' : 'feedback-wrong'"
   >
     <p class="feedback-title" :class="isCorrect ? 'text-correct' : 'text-wrong'">
-      {{ isCorrect ? '✅ 回答正确' : '❌ 回答错误' }}
+      {{ isCorrect ? '答案正确' : '答案错误' }}
     </p>
     <div class="feedback-info-row">
       <p class="feedback-info-item"><span>你的答案：</span><strong>{{ selectedOption || '未选择' }}</strong></p>

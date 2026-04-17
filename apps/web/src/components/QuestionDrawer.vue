@@ -346,7 +346,7 @@ const practicePanelListeners = computed(() => {
             :class="`state-${submissionSyncState}`"
             role="status"
           >
-            <span v-if="submissionSyncState === 'syncing'">答案正在同步到云端...</span>
+            <span v-if="submissionSyncState === 'syncing'">正在保存答案...</span>
             <span v-else-if="submissionSyncState === 'synced'">答案已同步</span>
             <span v-else>{{ submissionSyncError || '答案同步失败，请稍后重试' }}</span>
             <button
@@ -367,7 +367,7 @@ const practicePanelListeners = computed(() => {
           <div v-if="!isLoggedIn" class="guest-lock-card">
             <div class="guest-lock-copy">
               <strong>登录后可开始作答</strong>
-              <p>登录后可查看解析、加入错题本和参与讨论。</p>
+              <p>登录后继续作答</p>
             </div>
             <button class="guest-login-btn" @click="emit('require-login')">立即登录</button>
           </div>
@@ -403,7 +403,7 @@ const practicePanelListeners = computed(() => {
       />
     </div>
 
-    <div class="drawer-body empty" v-else>选择题目后在这里查看内容。</div>
+    <div class="drawer-body empty" v-else>请选择题目。</div>
   </aside>
 </template>
 

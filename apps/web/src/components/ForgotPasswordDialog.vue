@@ -134,7 +134,6 @@ function onSubmit() {
           <input v-model="form.confirmPassword" type="password" placeholder="请再次输入新密码" @keyup.enter="onSubmit" />
         </label>
 
-        <p v-if="devCode" class="dev-code-tip">开发环境验证码：{{ devCode }}</p>
         <p v-if="localError || errorText" class="error-text">{{ localError || errorText }}</p>
         <p v-if="successText" class="success-text">{{ successText }}</p>
 

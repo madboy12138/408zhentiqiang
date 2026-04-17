@@ -4,10 +4,10 @@ import { ADMIN_AUTHORING_PATH } from '../router/adminRoutePaths'
 
 <template>
   <section class="panel not-found-card">
-    <p class="kicker">Admin Route</p>
+    <p class="kicker">页面提示</p>
     <h2>管理端地址不存在</h2>
     <p class="muted">
-      你访问的管理端地址不存在，或已经从当前后台契约中移除。请返回正式入口继续操作。
+      你访问的管理端地址不存在，请返回录题工作台继续操作。
     </p>
     <RouterLink :to="ADMIN_AUTHORING_PATH" class="primary-link">返回录题工作台</RouterLink>
   </section>
