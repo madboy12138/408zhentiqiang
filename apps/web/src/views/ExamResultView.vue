@@ -263,7 +263,6 @@ const subjectGridColumnCount = computed(() => {
                 <div class="subjective-card-top archive-card-top">
                   <div class="archive-question-label">
                     <span class="archive-question-pill">{{ item.questionId }}</span>
-                    <small>第 {{ item.questionId }} 题</small>
                   </div>
                   <span class="archive-subject-badge">{{ item.subjectBadge }}</span>
                 </div>
@@ -272,7 +271,7 @@ const subjectGridColumnCount = computed(() => {
                 </div>
                 <div class="archive-footer">
                   <span class="archive-tag" :class="`tone-${item.diagnosisTone}`">{{ item.diagnosisTag }}</span>
-                  <p class="archive-summary">{{ item.archiveSummary }}</p>
+                  <p v-if="item.archiveSummary !== item.diagnosisTag" class="archive-summary">{{ item.archiveSummary }}</p>
                 </div>
                 <button
                   v-if="item.canRetryOcr"

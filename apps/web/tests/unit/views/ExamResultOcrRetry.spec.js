@@ -164,6 +164,45 @@ describe('ExamResultView OCR retry', () => {
     app.unmount()
   })
 
+  it('keeps only the numeric question pill on subjective cards', async () => {
+    vi.doMock('../../../src/composables/pages/useExamResultPage.js', () => ({
+      useExamResultPage() {
+        return createExamResultPageMock({
+          subjectiveHeatmapCards: [
+            {
+              questionUid: 'subjective-3',
+              questionId: 15,
+              year: 2025,
+              summary: '已出分',
+              subjectBadge: '高等数学',
+              tone: 'subjective-mid',
+              variant: 'graded',
+              statusText: '0/10',
+              diagnosisTag: '未作答',
+              diagnosisTone: 'danger',
+              archiveSummary: '未作答',
+              canRetryOcr: false,
+              subjectiveAnswerMode: 'text',
+              subjectiveOcrStatus: 'completed'
+            }
+          ]
+        })
+      }
+    }))
+
+    const { default: ExamResultView } = await import('../../../src/views/ExamResultView.vue')
+    const { app, container, errorHandler } = await mountView(ExamResultView, {
+      sessionId: 102
+    })
+
+    expect(errorHandler).not.toHaveBeenCalled()
+    expect(container.querySelector('.archive-question-pill')?.textContent?.trim()).toBe('15')
+    expect(container.textContent).not.toContain('第 15 题')
+    expect(container.querySelector('.archive-summary')).toBeNull()
+
+    app.unmount()
+  })
+
   it('renders retryOcrErrorText and hides the retry button when canRetryOcr is false', async () => {
     vi.doMock('../../../src/composables/pages/useExamResultPage.js', () => ({
       useExamResultPage() {
