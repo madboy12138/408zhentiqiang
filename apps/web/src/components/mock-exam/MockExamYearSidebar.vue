@@ -70,13 +70,14 @@ defineEmits(['update-selected-year'])
 }
 
 .year-nav-scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding-bottom: 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: calc(100vh - 180px);
+  padding-right: 8px; /* For scrollbar */
 }
 
 .year-nav-scroll::-webkit-scrollbar {
-  height: 6px;
+  width: 6px;
 }
 .year-nav-scroll::-webkit-scrollbar-thumb {
   background: rgba(148, 163, 184, 0.4);
@@ -84,9 +85,10 @@ defineEmits(['update-selected-year'])
 }
 
 .year-nav {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  min-width: 100%;
+  width: 100%;
 }
 
 .year-nav-item {
@@ -233,6 +235,27 @@ defineEmits(['update-selected-year'])
   border-radius: 16px;
   background: rgba(248, 250, 252, 0.6);
 }
+@media (max-width: 920px) {
+  .year-nav-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-height: none;
+    padding-bottom: 8px;
+    padding-right: 0;
+  }
+  .year-nav-scroll::-webkit-scrollbar {
+    height: 6px;
+    width: auto;
+  }
+  .year-nav {
+    flex-direction: row;
+    min-width: 100%;
+  }
+  .year-nav-item {
+    min-width: 176px;
+  }
+}
+
 @media (max-width: 560px) {
   .year-nav-item {
     min-width: 152px;

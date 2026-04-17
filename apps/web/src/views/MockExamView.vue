@@ -125,55 +125,58 @@ const heroFooterStats = computed(() => {
 
     <template v-else>
       <section class="campaign-shell">
+        <header class="workspace-title">
+          <h1>模考</h1>
+          <p class="workspace-subtitle">{{ currentExamTitle }} · {{ currentExamSubtitle }}</p>
+        </header>
         <div class="campaign-main">
-          <header class="workspace-title">
-            <h1>模考</h1>
-            <p class="workspace-subtitle">{{ currentExamTitle }} · {{ currentExamSubtitle }}</p>
-          </header>
+          <aside class="campaign-sidebar">
+            <MockExamYearSidebar
+              :year-cards="yearCards"
+              :selected-year="selectedYear"
+              @update-selected-year="updateSelectedYear"
+            />
+          </aside>
+          
+          <div class="campaign-content">
+            <MockExamOverviewPanel :global-overview-panel="globalOverviewPanel" />
 
-          <MockExamYearSidebar
-            :year-cards="yearCards"
-            :selected-year="selectedYear"
-            @update-selected-year="updateSelectedYear"
-          />
+            <MockExamDashboardPanel
+              :current-exam-title="currentExamTitle"
+              :current-exam-subtitle="currentExamSubtitle"
+              :current-exam-workspace-card="currentExamWorkspaceCard"
+              :hero-meta="heroMeta"
+              :dashboard-stats="dashboardStats"
+              :hero-tag-list="heroTagList"
+              :hero-banner-visible="heroBannerVisible"
+              :hero-banner-action-mode="heroBannerActionMode"
+              :hero-banner-state-label="heroBannerStateLabel"
+              :hero-banner-text="heroBannerText"
+              :creating="creating"
+              :selected-year-card="selectedYearCard"
+              :hero-banner-action-label="heroBannerActionLabel"
+              :action-error-text="actionErrorText"
+              :stats-loading="statsLoading"
+              :analytics-ready="analyticsReady"
+              :stats-error-text="statsErrorText"
+              :hero-footer-stats="heroFooterStats"
+              :route-query-exam="String(route.query?.exam || '')"
+              @show-history="showHistoryPanel"
+              @hero-action="handleHeroBannerAction"
+            />
 
-          <MockExamOverviewPanel :global-overview-panel="globalOverviewPanel" />
-
-          <MockExamDashboardPanel
-            :current-exam-title="currentExamTitle"
-            :current-exam-subtitle="currentExamSubtitle"
-            :current-exam-workspace-card="currentExamWorkspaceCard"
-            :hero-meta="heroMeta"
-            :dashboard-stats="dashboardStats"
-            :hero-tag-list="heroTagList"
-            :hero-banner-visible="heroBannerVisible"
-            :hero-banner-action-mode="heroBannerActionMode"
-            :hero-banner-state-label="heroBannerStateLabel"
-            :hero-banner-text="heroBannerText"
-            :creating="creating"
-            :selected-year-card="selectedYearCard"
-            :hero-banner-action-label="heroBannerActionLabel"
-            :action-error-text="actionErrorText"
-            :stats-loading="statsLoading"
-            :analytics-ready="analyticsReady"
-            :stats-error-text="statsErrorText"
-            :hero-footer-stats="heroFooterStats"
-            :route-query-exam="String(route.query?.exam || '')"
-            @show-history="showHistoryPanel"
-            @hero-action="handleHeroBannerAction"
-          />
-
-          <MockExamRecordsPanel
-            ref="recordsPanelRef"
-            :history-error-text="historyErrorText"
-            :history-hydrated-once="historyHydratedOnce"
-            :selected-year-history-rows="selectedYearHistoryRows"
-            :selected-year="selectedYear"
-            :format-score="formatScore"
-            :format-minutes-compact="formatMinutesCompact"
-            @open-result="openHistoryResult"
-            @open-review="openHistoryReview"
-          />
+            <MockExamRecordsPanel
+              ref="recordsPanelRef"
+              :history-error-text="historyErrorText"
+              :history-hydrated-once="historyHydratedOnce"
+              :selected-year-history-rows="selectedYearHistoryRows"
+              :selected-year="selectedYear"
+              :format-score="formatScore"
+              :format-minutes-compact="formatMinutesCompact"
+              @open-result="openHistoryResult"
+              @open-review="openHistoryReview"
+            />
+          </div>
         </div>
       </section>
     </template>
@@ -201,10 +204,27 @@ const heroFooterStats = computed(() => {
   min-height: 100vh;
 }
 
-.campaign-shell,
+.campaign-shell {
+  display: grid;
+  gap: 24px;
+}
+
 .campaign-main {
   display: grid;
   gap: 24px;
+  grid-template-columns: 240px 1fr;
+  align-items: start;
+}
+
+.campaign-sidebar {
+  position: sticky;
+  top: 24px;
+}
+
+.campaign-content {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
 }
 
 .workspace-title {
@@ -212,7 +232,7 @@ const heroFooterStats = computed(() => {
   justify-items: center;
   gap: 14px;
   text-align: center;
-  padding: 20px 0 10px;
+  padding: 10px 0 10px;
   animation: fadeInDown 0.6s ease-out;
 }
 
@@ -361,6 +381,14 @@ const heroFooterStats = computed(() => {
   .mock-exam-view {
     gap: 28px;
     padding-top: 40px;
+  }
+
+  .campaign-main {
+    grid-template-columns: 1fr;
+  }
+
+  .campaign-sidebar {
+    position: static;
   }
 
   .login-hero {
