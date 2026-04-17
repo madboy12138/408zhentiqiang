@@ -769,6 +769,24 @@ const subjectGridColumnCount = computed(() => {
   line-height: 1.6;
 }
 
+.legend-chip.correct {
+  background: #dcfce7;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.legend-chip.wrong {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.legend-chip.unanswered {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+
 .detail-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);

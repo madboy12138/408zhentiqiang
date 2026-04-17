@@ -65,9 +65,9 @@ function createExamResultPageMock(overrides = {}) {
     subjectiveOverviewText: ref('已出 1 题，1 题未完成。'),
     durationSummaryText: ref('用时 168 分钟，标准 180 分钟。'),
     subjectCards: ref([]),
-    objectiveResultCells: ref([]),
+    objectiveResultCells: ref(overrides.objectiveResultCells || []),
     shouldShowSecondaryReviewEntry: ref(false),
-    objectiveLegendItems: [],
+    objectiveLegendItems: overrides.objectiveLegendItems || [],
     subjectiveHeatmapCards: ref(
       overrides.subjectiveHeatmapCards || [
         {
@@ -138,6 +138,40 @@ describe('ExamResultView OCR retry', () => {
         canRetryOcr: true
       })
     )
+
+    app.unmount()
+  })
+
+  it('renders objective legend chips with matching outcome classes', async () => {
+    vi.doMock('../../../src/composables/pages/useExamResultPage.js', () => ({
+      useExamResultPage() {
+        return createExamResultPageMock({
+          objectiveLegendItems: [
+            { tone: 'correct', label: '正确' },
+            { tone: 'wrong', label: '错误' },
+            { tone: 'unanswered', label: '未作答' }
+          ],
+          objectiveResultCells: [
+            { questionUid: 'o-1', questionId: 1, year: 2025, description: '答对', tone: 'correct' },
+            { questionUid: 'o-2', questionId: 2, year: 2025, description: '答错', tone: 'wrong' },
+            { questionUid: 'o-3', questionId: 3, year: 2025, description: '未作答', tone: 'unanswered' }
+          ]
+        })
+      }
+    }))
+
+    const { default: ExamResultView } = await import('../../../src/views/ExamResultView.vue')
+    const { app, container, errorHandler } = await mountView(ExamResultView, {
+      sessionId: 102
+    })
+
+    expect(errorHandler).not.toHaveBeenCalled()
+    const legendChips = Array.from(container.querySelectorAll('.heatmap-legend .legend-chip'))
+    expect(legendChips).toHaveLength(3)
+    expect(legendChips.map((chip) => chip.textContent?.trim())).toEqual(['正确', '错误', '未作答'])
+    expect(legendChips[0]?.className).toContain('correct')
+    expect(legendChips[1]?.className).toContain('wrong')
+    expect(legendChips[2]?.className).toContain('unanswered')
 
     app.unmount()
   })
