@@ -1,17 +1,6 @@
 <script setup>
-import { computed } from 'vue'
-import { getVisibleSubQuestions } from '../../utils/subQuestionDisplay'
-
-const props = defineProps({
+defineProps({
   sections: {
-    type: Array,
-    default: () => []
-  },
-  stemText: {
-    type: String,
-    default: ''
-  },
-  subQuestions: {
     type: Array,
     default: () => []
   },
@@ -20,24 +9,9 @@ const props = defineProps({
     required: true
   }
 })
-
-const visibleSubQuestions = computed(() => getVisibleSubQuestions(props.subQuestions, props.stemText))
 </script>
 
 <template>
-  <article v-if="visibleSubQuestions.length" class="review-block requirement-block">
-    <h4>作答要求</h4>
-    <div class="subjective-requirement-list">
-      <section
-        v-for="item in visibleSubQuestions"
-        :key="item.id"
-        class="subjective-requirement-item"
-      >
-        <div class="markdown-content" v-html="renderMarkdown(item.stem)"></div>
-      </section>
-    </div>
-  </article>
-
   <article
     v-for="section in sections"
     :key="section.key"
@@ -85,16 +59,6 @@ const visibleSubQuestions = computed(() => getVisibleSubQuestions(props.subQuest
   margin: 0 0 0.58rem;
   color: #0f172a;
   font-size: 0.96rem;
-}
-
-.subjective-requirement-list {
-  display: grid;
-  gap: 0.65rem;
-}
-
-.subjective-requirement-item + .subjective-requirement-item {
-  padding-top: 0.65rem;
-  border-top: 1px solid #e2e8f0;
 }
 
 .subjective-answer-text,

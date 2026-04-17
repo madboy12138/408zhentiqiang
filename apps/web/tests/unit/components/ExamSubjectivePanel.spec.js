@@ -32,7 +32,7 @@ describe('ExamSubjectivePanel', () => {
     document.body.innerHTML = ''
   })
 
-  it('renders sub-question instructions when the stem only contains material', async () => {
+  it('does not render a requirement block for subjective sub-questions', async () => {
     const { app, container } = await mountComponent({
       question: {
         questionUid: 'question-1',
@@ -41,24 +41,31 @@ describe('ExamSubjectivePanel', () => {
       }
     })
 
-    expect(container.textContent).toContain('作答要求')
-    expect(container.textContent).toContain('分析下述论证中存在的缺陷和漏洞')
+    expect(container.textContent).not.toContain('作答要求')
+    expect(container.textContent).not.toContain('分析下述论证中存在的缺陷和漏洞')
+    expect(container.textContent).toContain('文本作答')
+    expect(container.textContent).toContain('图片作答')
 
     app.unmount()
   })
 
-  it('hides duplicated instructions when the stem already includes the same requirement', async () => {
-    const instruction = '根据下述材料，写一篇600字左右的论说文，题目自拟。'
+  it('keeps upload flow available in image mode without rendering a requirement block', async () => {
     const { app, container } = await mountComponent({
+      answer: {
+        subjectiveAnswerMode: 'image',
+        subjectiveAnswer: '',
+        subjectiveAnswerAttachment: null
+      },
       question: {
         questionUid: 'question-2',
-        stem: `${instruction}\n这里是材料正文。`,
-        subQuestions: [{ id: 1, stem: instruction }]
+        stem: '这里是材料正文。',
+        subQuestions: [{ id: 1, stem: '根据下述材料，写一篇600字左右的论说文，题目自拟。' }]
       }
     })
 
     expect(container.textContent).not.toContain('作答要求')
-    expect(container.textContent?.match(/根据下述材料/g)?.length || 0).toBe(0)
+    expect(container.textContent).not.toContain('根据下述材料，写一篇600字左右的论说文，题目自拟。')
+    expect(container.textContent).toContain('上传图片')
 
     app.unmount()
   })

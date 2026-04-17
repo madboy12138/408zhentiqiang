@@ -8,8 +8,6 @@ async function mountComponent(props = {}) {
 
   const app = createApp(SubjectiveReviewPanel, {
     sections: [],
-    stemText: '',
-    subQuestions: [],
     renderMarkdown: (value) => String(value || ''),
     ...props
   })
@@ -24,25 +22,40 @@ describe('SubjectiveReviewPanel', () => {
     document.body.innerHTML = ''
   })
 
-  it('renders sub-question instructions when the stem only contains material', async () => {
+  it('renders only review sections without a separate requirement block', async () => {
     const { app, container } = await mountComponent({
-      stemText: '自 2007 年以来，青年学者廉思组织的课题组对蚁族进行了持续跟踪调查。',
-      subQuestions: [{ id: 1, stem: '根据下述材料，写一篇不少于 700 字的论说文，题目自拟。' }]
+      sections: [
+        {
+          key: 'subjective-answer',
+          title: '我的作答',
+          kind: 'markdown',
+          value: '这里是作答内容。'
+        }
+      ]
     })
 
-    expect(container.textContent).toContain('作答要求')
-    expect(container.textContent).toContain('根据下述材料，写一篇不少于 700 字的论说文，题目自拟。')
+    expect(container.textContent).toContain('我的作答')
+    expect(container.textContent).toContain('这里是作答内容。')
+    expect(container.textContent).not.toContain('作答要求')
 
     app.unmount()
   })
 
-  it('hides duplicated instructions when the stem already contains the same requirement', async () => {
-    const instruction = '论说文：根据下述材料，写一篇不少于 700 字的论说文，题目自拟。'
+  it('still supports image review content without rendering sub-questions', async () => {
     const { app, container } = await mountComponent({
-      stemText: `${instruction}\n这里是材料。`,
-      subQuestions: [{ id: 1, stem: instruction }]
+      sections: [
+        {
+          key: 'reference-answer',
+          title: '参考答案图片',
+          kind: 'image',
+          value: 'https://example.com/answer.png',
+          filename: 'answer.png'
+        }
+      ]
     })
 
+    expect(container.textContent).toContain('参考答案图片')
+    expect(container.textContent).toContain('answer.png')
     expect(container.textContent).not.toContain('作答要求')
 
     app.unmount()

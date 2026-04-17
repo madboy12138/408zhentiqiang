@@ -1,7 +1,4 @@
 <script setup>
-import { computed } from 'vue'
-import { getVisibleSubQuestions } from '../../utils/subQuestionDisplay'
-
 const props = defineProps({
   question: {
     type: Object,
@@ -27,10 +24,6 @@ const emit = defineEmits([
   'upload-subjective-answer-image'
 ])
 
-const visibleSubQuestions = computed(() =>
-  getVisibleSubQuestions(props.question?.subQuestions || [], props.question?.stem || '')
-)
-
 function handleFileChange(event, questionUid) {
   const file = event?.target?.files?.[0] || null
   if (!file) return
@@ -45,20 +38,6 @@ function setAnswerMode(questionUid, mode) {
 
 <template>
   <section class="exam-subjective-panel">
-    <div v-if="visibleSubQuestions.length" class="exam-subjective-prompts">
-      <p class="exam-subjective-prompts-title">作答要求</p>
-      <ol class="exam-subjective-prompts-list">
-        <li
-          v-for="(item, index) in visibleSubQuestions"
-          :key="item.id"
-          class="exam-subjective-prompts-item"
-        >
-          <span v-if="visibleSubQuestions.length > 1" class="exam-subjective-prompts-index">({{ index + 1 }})</span>
-          <div class="exam-subjective-prompts-text markdown-content" v-html="renderMarkdown(item.stem)"></div>
-        </li>
-      </ol>
-    </div>
-
     <div class="ocr-module-container">
       <div class="ocr-header">
         <div class="ocr-heading">
@@ -164,49 +143,6 @@ function setAnswerMode(questionUid, mode) {
   --ocr-shadow-soft: none;
   display: grid;
   gap: 16px;
-}
-
-.exam-subjective-prompts {
-  display: grid;
-  gap: 8px;
-  padding: 20px;
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-.exam-subjective-prompts-title {
-  margin: 0;
-  color: var(--ocr-text);
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.exam-subjective-prompts-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 8px;
-}
-
-.exam-subjective-prompts-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  color: var(--ocr-text);
-  line-height: 1.75;
-}
-
-.exam-subjective-prompts-index {
-  flex-shrink: 0;
-  color: var(--ocr-text-muted);
-  font-size: 14px;
-  line-height: 1.75;
-}
-
-.exam-subjective-prompts-text :deep(p) {
-  margin: 0;
 }
 
 .ocr-module-container {

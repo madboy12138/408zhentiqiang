@@ -202,8 +202,6 @@ const practicePanelProps = computed(() => {
 
   if (questionUsesTextSubmission(props.question?.type)) {
     return {
-      subQuestions: props.question?.subQuestions || [],
-      stemText: props.question?.stem || '',
       isLoggedIn: props.isLoggedIn,
       draftText: subjectiveDraftText.value,
       draftHint: subjectiveDraftHint.value,
