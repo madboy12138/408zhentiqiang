@@ -48,25 +48,64 @@
 常用命令统一从仓库根执行：
 
 ```bash
+# 安装根工作区依赖
 npm install
+
+# 同时启动后端、学习端、管理端的本地开发环境
 npm run dev
+
+# 停止仓库占用的固定开发端口进程
 npm run dev:stop
+
+# 检查本地开发链路状态与常见问题
 npm run dev:doctor
+
+# 后台启动后端，并把日志写入 artifacts/logs/
 npm run dev:api:logs
+
+# 以临时外网访问模式启动后端，并把学习端公网地址加入 CORS 白名单
 npm run dev:api:public -- -FrontendOrigin https://web-xxxx.ngrok-free.app
+
+# 停止本地后端开发进程
 npm run dev:api:stop
+
+# 启动学习端本地开发服务
 npm run dev:web
+
+# 以指定公网后端地址启动学习端开发服务，便于外网联调
 npm run dev:web:public -- -ApiBaseUrl https://api-xxxx.ngrok-free.app
+
+# 构建学习端 dist 并启动可对外转发的静态服务
 npm run dev:web:public:dist
+
+# 启动管理端本地开发服务
 npm run dev:admin
+
+# 配置本机 ngrok Authtoken
 npm run dev:ngrok:auth -- -Authtoken <你的token>
+
+# 为本地后端 8000 端口启动 ngrok 隧道
 npm run dev:ngrok:api
+
+# 为本地学习端 5173 端口启动 ngrok 隧道
 npm run dev:ngrok:web
+
+# 构建学习端生产包
 npm run build:web
+
+# 构建管理端生产包
 npm run build:admin
+
+# 运行后端测试
 npm run test:api
+
+# 运行学习端测试
 npm run test:web
+
+# 运行管理端测试
 npm run test:admin
+
+# 依次运行后端、学习端、管理端全部测试
 npm test
 ```
 
