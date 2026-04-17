@@ -551,11 +551,31 @@ onBeforeUnmount(() => {
 }
 
 .welcome-copy h1 {
-  color: var(--text-main);
-  font-size: clamp(2.6rem, 4vw, 4.2rem);
+  font-size: clamp(3rem, 5vw, 4.5rem);
   font-weight: 900;
-  line-height: 1.1;
+  line-height: 1.2;
   letter-spacing: -0.02em;
+  background: linear-gradient(
+    to right,
+    var(--text-main) 20%,
+    var(--card-accent) 50%,
+    var(--text-main) 80%
+  );
+  background-size: 200% auto;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: textShine 6s linear infinite;
+  margin: 0;
+  padding-bottom: 0.1em; /* Prevent clipping of descenders */
+  position: relative;
+  filter: drop-shadow(0 8px 16px rgba(59, 130, 246, 0.15));
+}
+
+@keyframes textShine {
+  to {
+    background-position: 200% center;
+  }
 }
 
 .welcome-copy p {
@@ -621,6 +641,12 @@ onBeforeUnmount(() => {
 .welcome-search input::placeholder {
   color: #94a3b8;
   font-weight: 400;
+}
+
+.welcome-search input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
 }
 
 .search-clear {
