@@ -149,9 +149,9 @@ function onSubmit() {
 .dialog-mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   z-index: 42;
 }
 
@@ -162,10 +162,12 @@ function onSubmit() {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  border: 1px solid #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 24px;
-  background: #ffffff;
-  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.82) 100%);
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
   padding: 1.6rem;
 }
 
@@ -175,24 +177,27 @@ function onSubmit() {
   right: 0.85rem;
   width: 2rem;
   height: 2rem;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: #6b7280;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.6);
+  color: #64748b;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
 }
 
 .close-btn:hover {
-  background: #f3f4f6;
-  color: #111827;
+  transform: scale(1.05);
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.9);
 }
 
 .close-btn svg {
-  width: 1rem;
-  height: 1rem;
+  width: 0.95rem;
+  height: 0.95rem;
 }
 
 .dialog-head {
@@ -234,22 +239,29 @@ label span {
 
 input {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 12px;
-  background: #f9fafb;
+  background: rgba(255, 255, 255, 0.5);
   min-height: 2.9rem;
   padding: 0.68rem 0.78rem;
   font-size: 0.9rem;
-  color: #111827;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  color: #0f172a;
+  font-weight: 600;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.02), 0 2px 8px rgba(15, 23, 42, 0.02);
+}
+
+input::placeholder {
+  color: #94a3b8;
+  font-weight: 500;
 }
 
 input:focus,
 input:focus-visible {
   outline: none;
   background: #ffffff;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: rgba(59, 130, 246, 0.4);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--card-accent, #3b82f6) 12%, transparent), 0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 .code-row {
@@ -260,17 +272,21 @@ input:focus-visible {
 
 .code-btn {
   min-height: 2.9rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid rgba(226, 232, 240, 0.8);
   border-radius: 12px;
-  background: #ffffff;
-  color: #374151;
+  background: rgba(255, 255, 255, 0.6);
+  color: #475569;
   padding: 0 0.9rem;
+  font-weight: 700;
   cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .code-btn:hover:not(:disabled) {
-  border-color: #93c5fd;
-  color: #1d4ed8;
+  border-color: color-mix(in srgb, var(--card-accent, #3b82f6) 40%, transparent);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--card-accent-strong, #1d4ed8);
+  box-shadow: 0 6px 12px rgba(15, 23, 42, 0.04);
 }
 
 .error-text {
@@ -295,27 +311,32 @@ input:focus-visible {
 }
 
 .submit-btn {
-  border: none;
+  border: 1px solid transparent;
   width: 100%;
   border-radius: 12px;
-  background: #2563eb;
-  color: #fff;
+  background: linear-gradient(135deg, var(--card-accent, #3b82f6) 0%, var(--card-accent-strong, #1d4ed8) 100%);
+  color: #ffffff;
   min-height: 2.9rem;
   padding: 0.72rem 0.75rem;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s, transform 0.15s;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 24px color-mix(in srgb, var(--card-accent, #3b82f6) 18%, rgba(15, 23, 42, 0.04));
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
 }
 
 .submit-btn:hover:not(:disabled) {
-  background: #1d4ed8;
   transform: translateY(-1px);
+  filter: brightness(1.03);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--card-accent, #3b82f6) 24%, rgba(15, 23, 42, 0.08));
 }
 
 .submit-btn:disabled,
 .code-btn:disabled {
-  opacity: 0.65;
+  opacity: 0.58;
   cursor: not-allowed;
+  box-shadow: none;
 }
 </style>

@@ -203,8 +203,8 @@ def build_reason_summary(
 
     if performance_level == "weak":
         return (
-            f"你已完成 {completed_rounds} 轮训练，但上一轮表现偏弱，"
-            f"本轮在第 {round_no} 轮基础上小幅放宽时间。"
+            f"你已完成 {completed_rounds} 轮训练，上一轮偏弱，"
+            f"本轮小幅放宽时间。"
         )
 
     return (

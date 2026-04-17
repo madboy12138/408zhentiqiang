@@ -288,7 +288,7 @@ describe('useMockExamLandingSelectors', () => {
               standardDurationMinutes: 180,
               recommendedDurationMinutes: 161,
               durationVersion: 'v2',
-              reasonSummary: '你已完成 2 轮训练，但上一轮表现偏弱，本轮在第 3 轮基础上小幅放宽时间。',
+              reasonSummary: '你已完成 2 轮训练，上一轮偏弱，本轮小幅放宽时间。',
               protectionTriggered: true,
               snapshot: { roundNo: 3, performanceLevel: 'weak' }
             }

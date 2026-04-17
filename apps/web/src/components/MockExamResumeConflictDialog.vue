@@ -70,7 +70,9 @@ const usedMinutesText = computed(() => {
 .resume-conflict-mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.62);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   z-index: 59;
 }
 
@@ -80,10 +82,12 @@ const usedMinutesText = computed(() => {
   top: 50%;
   transform: translate(-50%, -50%);
   width: min(92vw, 456px);
-  border: 1px solid #dbe5ef;
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 24px 52px rgba(15, 23, 42, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.82) 100%);
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
   z-index: 60;
   overflow: hidden;
 }
@@ -101,7 +105,7 @@ const usedMinutesText = computed(() => {
   gap: 0.75rem;
   padding-top: 1.1rem;
   padding-bottom: 0.7rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
 }
 
 .resume-conflict-head h3 {
@@ -124,15 +128,23 @@ const usedMinutesText = computed(() => {
 .dialog-close {
   width: 2rem;
   height: 2rem;
-  border: 1px solid #dbe5ef;
+  border: 1px solid rgba(226, 232, 240, 0.8);
   border-radius: 8px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.6);
   color: #64748b;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   flex: 0 0 auto;
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.dialog-close:hover {
+  transform: scale(1.05);
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.9);
 }
 
 .dialog-close svg {
@@ -163,9 +175,10 @@ const usedMinutesText = computed(() => {
   align-items: stretch;
   justify-content: space-between;
   gap: 0.8rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  background: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8), rgba(248, 250, 252, 0.6));
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03), inset 0 2px 4px rgba(255, 255, 255, 0.4);
 }
 
 .stats-item {
@@ -204,14 +217,27 @@ const usedMinutesText = computed(() => {
 }
 
 .secondary-btn {
-  border: 1px solid #dbe5ef;
-  background: #ffffff;
-  color: #334155;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  background: rgba(255, 255, 255, 0.6);
+  color: #475569;
+}
+
+.secondary-btn:hover {
+  border-color: rgba(148, 163, 184, 0.4);
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .primary-btn {
-  border: none;
-  background: #4f80ff;
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, var(--card-accent, #3b82f6) 0%, var(--card-accent-strong, #1d4ed8) 100%);
   color: #ffffff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 24px color-mix(in srgb, var(--card-accent, #3b82f6) 18%, rgba(15, 23, 42, 0.04));
+}
+
+.primary-btn:hover {
+  filter: brightness(1.03);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--card-accent, #3b82f6) 24%, rgba(15, 23, 42, 0.08));
 }
 </style>
