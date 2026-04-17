@@ -23,9 +23,9 @@ test.describe.serial('WrongBook 页面的切科 redirect 链路', () => {
 
       await expect(page.locator('.wrong-book-page')).toBeVisible()
 
-      const switchExamButton = page.getByRole('button', { name: '切换科目', exact: true })
+      const switchExamButton = page.getByRole('button', { name: '换科目', exact: true })
       await expect(switchExamButton).toBeVisible()
-      await expect(switchExamButton).toHaveAttribute('title', /当前考试/)
+      await expect(switchExamButton).toHaveAttribute('title', /当前科目/)
 
       await switchExamButton.click()
       await expect(page).toHaveURL(/\/exam-select\?redirect=/)

@@ -66,15 +66,16 @@ test.describe.serial('桌面端用户体验巡检', () => {
       await page.setViewportSize({ width: 1440, height: 1000 })
 
       await page.goto('/exam-select')
-      await expect(page.getByRole('heading', { name: '选择你的专属备考阵地' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: '选择考试科目' })).toBeVisible()
       await audit.capture(page, 'S01', '选科首页默认态', {
         fullPage: true,
         name: 'exam-select-default',
         description: '首次进入时的整体信息层级、分类入口与科目卡片。'
       })
 
-      const searchInput = page.getByPlaceholder('搜索科目代码或名称')
-      const examCard408 = page.getByRole('button', { name: /408 计科/ }).first()
+      const searchInput = page.getByPlaceholder('搜索科目代码、名称或别名')
+      const searchResult408 = page.locator('.search-result-item').filter({ hasText: '408 计科' }).first()
+      const examCard408 = page.locator('.exam-card').filter({ hasText: '408 计科' }).first()
       const majorTabCandidates = ['专业课', '工学']
       for (const tabName of majorTabCandidates) {
         const tab = page.getByRole('button', { name: tabName, exact: true })
@@ -84,6 +85,8 @@ test.describe.serial('桌面端用户体验巡检', () => {
         }
       }
       await searchInput.fill('408')
+      await expect(searchResult408).toBeVisible()
+      await searchResult408.click()
       await expect(examCard408).toBeVisible()
       await audit.capture(page, 'S02', '分类与搜索后的选科态', {
         fullPage: true,
@@ -104,7 +107,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
         })
       }
 
-      await examCard408.click()
+      await examCard408.locator('.enter-exam-button').click()
       await expect(page).toHaveURL(/\/mock-exam\?exam=408/)
       await expect(page.getByRole('heading', { name: '登录后继续' })).toBeVisible()
       await audit.capture(page, 'S03', '登录门禁', {
@@ -149,7 +152,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
       })
 
       const startExamButton = page.locator('.hero-banner').getByRole('button', {
-        name: `开始 ${year} 年模考`,
+        name: `开始 ${year} 年`,
         exact: true
       })
       await expect(startExamButton).toBeVisible()
@@ -246,13 +249,14 @@ test.describe.serial('桌面端用户体验巡检', () => {
       await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
-      const topbarExamSwitchButton = page.locator('.topbar').getByRole('button', { name: '当前考试', exact: true })
-      let switchActionPath = '通过顶栏在模考/错题间切换 -> 点击顶栏“当前考试” -> 进入 396。'
+      const topbarExamSwitchButton = page.locator('.topbar .current-exam-link')
+      let switchActionPath = '通过顶栏在模考/错题间切换 -> 点击顶栏“换科目” -> 进入 396。'
 
       await expect(topbarExamSwitchButton).toBeVisible()
+      await expect(topbarExamSwitchButton).toHaveAttribute('title', /当前科目/)
       await audit.capture(page, 'S15', '顶栏切科入口', {
         name: 'topbar-exam-switch',
-        description: '切换科目入口是否直接出现在全局顶栏。'
+        description: '换科目入口是否直接出现在全局顶栏。'
       })
       await topbarExamSwitchButton.click()
 
@@ -260,7 +264,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
       await page
         .locator('.exam-card')
         .filter({ hasText: '396 经综' })
-        .getByRole('button', { name: '进入考试', exact: true })
+        .getByRole('button', { name: '进入', exact: true })
         .click()
       await expect(page).toHaveURL(/\/mock-exam\?(?:exam=396(?:&year=\d+)?|year=\d+&exam=396)$/)
       await expect(page.getByLabel('396 经综真题墙')).toBeVisible()
@@ -295,7 +299,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
         name: '模考首页启动',
         status: '跑通',
         userGoal: '选择年份并开始一场整卷训练。',
-        actionPath: `进入模考首页 -> 切换到 ${year} 年 -> 点击“开始 ${year} 年模考”。`,
+        actionPath: `进入模考首页 -> 切换到 ${year} 年 -> 点击“开始 ${year} 年”。`,
         pageFeedback: '年份切换后 URL 写入 year，上方 Hero CTA 同步变成对应年份的开始动作。',
         experience: '年份与开始动作的联动清楚，主 CTA 明确。'
       })

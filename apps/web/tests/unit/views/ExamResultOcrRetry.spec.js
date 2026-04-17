@@ -52,11 +52,11 @@ function createExamResultPageMock(overrides = {}) {
     result: ref(result),
     heroState: ref({
       eyebrow: '2025 年真题模考',
-      kicker: '部分主观题未出分',
+      kicker: '主观题未出齐',
       mode: 'failed',
       status: '已完成 1 题',
-      title: '结果未完整',
-      description: '先看已出结果。'
+      title: '结果未齐',
+      description: '先看已出分。'
     }),
     heroMeta: ref([]),
     pageHeroMode: ref('failed'),
@@ -78,8 +78,8 @@ function createExamResultPageMock(overrides = {}) {
           subjectBadge: '主观题',
           tone: 'subjective-failed',
           variant: 'failed',
-          statusText: '暂未出分',
-          diagnosisTag: '优先回看',
+          statusText: '未出分',
+          diagnosisTag: '先回看',
           diagnosisTone: 'danger',
           archiveSummary: '作文题 OCR 失败',
           canRetryOcr: true,
@@ -123,7 +123,7 @@ describe('ExamResultView OCR retry', () => {
 
     expect(errorHandler).not.toHaveBeenCalled()
     expect(container.textContent).toContain('主观题结果')
-    expect(container.textContent).toContain('暂未出分')
+    expect(container.textContent).toContain('未出分')
     expect(container.textContent).toContain('重新识别')
 
     const retryButton = container.querySelector('.retry-ocr-btn')
@@ -178,8 +178,8 @@ describe('ExamResultView OCR retry', () => {
               subjectBadge: '主观题',
               tone: 'subjective-failed',
               variant: 'failed',
-              statusText: '暂未出分',
-              diagnosisTag: '优先回看',
+              statusText: '未出分',
+              diagnosisTag: '先回看',
               diagnosisTone: 'danger',
               archiveSummary: '非图片作答',
               canRetryOcr: false,

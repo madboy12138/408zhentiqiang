@@ -154,7 +154,7 @@ async function loginAdminUi(page) {
   const loginForm = page.locator('.login-form')
   await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
   await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
-  await loginForm.getByRole('button', { name: '进入管理台' }).click()
+  await loginForm.getByRole('button', { name: /^(登录|进入管理台)$/ }).click()
 
   await expect(page.locator('.workspace-nav')).toBeVisible()
   await expect(page.getByRole('button', { name: '录题工作台' })).toHaveClass(/active/)
@@ -190,7 +190,11 @@ async function loadAuthoringQuestionInUi(page, question) {
   await searchPanel.getByRole('button', { name: '查询题目' }).click()
   await searchResponsePromise
 
-  const questionCard = page.locator('.result-card').filter({ hasText: question.questionUid }).first()
+  const questionCard = page
+    .locator('.result-card')
+    .filter({ hasText: `第 ${question.questionId} 题` })
+    .filter({ hasText: String(question?.title || '') })
+    .first()
   await expect(questionCard).toBeVisible()
 
   const detailResponsePromise = page.waitForResponse(
@@ -201,7 +205,8 @@ async function loadAuthoringQuestionInUi(page, question) {
   await questionCard.click()
   await detailResponsePromise
 
-  await expect(page.locator('.result-card.active')).toContainText(question.questionUid)
+  await expect(page.locator('.result-card.active')).toContainText(`第 ${question.questionId} 题`)
+  await expect(page.locator('.result-card.active')).toContainText(String(question?.title || ''))
   return questionCard
 }
 
@@ -225,7 +230,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
     const loginForm = page.locator('.login-form')
     await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
     await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
-    await loginForm.getByRole('button', { name: '进入管理台' }).click()
+    await loginForm.getByRole('button', { name: /^(登录|进入管理台)$/ }).click()
 
     await expect(page).toHaveURL(/\/admin\/authoring$/)
     await expect(page.getByRole('button', { name: '录题工作台' })).toHaveClass(/active/)
@@ -251,7 +256,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
     const loginForm = page.locator('.login-form')
     await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
     await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
-    await loginForm.getByRole('button', { name: '进入管理台' }).click()
+    await loginForm.getByRole('button', { name: /^(登录|进入管理台)$/ }).click()
 
     await expect(page).toHaveURL(/\/admin\/authoring$/)
 
@@ -297,7 +302,7 @@ test.describe.serial('后台管理 Edge 测试', () => {
     const loginForm = page.locator('.login-form')
     await loginForm.locator('input').nth(0).fill(ADMIN_ACCOUNT)
     await loginForm.locator('input').nth(1).fill(ADMIN_PASSWORD)
-    await loginForm.getByRole('button', { name: '进入管理台' }).click()
+    await loginForm.getByRole('button', { name: /^(登录|进入管理台)$/ }).click()
 
     await expect(page).toHaveURL(/\/admin\/authoring$/)
 
@@ -389,7 +394,8 @@ test.describe.serial('后台管理 Edge 测试', () => {
 
       const toolbarPosition = await page.locator('.editor-shell .toolbar-shell').evaluate((node) => getComputedStyle(node).position)
       expect(toolbarPosition).toBe('static')
-      await expect(page.locator('.result-card.active')).toContainText(originalQuestion.questionUid)
+      await expect(page.locator('.result-card.active')).toContainText(`第 ${originalQuestion.questionId} 题`)
+      await expect(page.locator('.result-card.active')).toContainText(originalTitle)
       await expect(publishButton).toBeEnabled()
 
       await expect(page.locator('.preview-card')).toHaveCount(1)

@@ -109,16 +109,24 @@ describe('exam definitions', () => {
     })
     expect(exam.sections.map((section) => section.code)).toEqual(['math', 'logic', 'writing'])
     expect(exam.questionTypes).toEqual([
-      expect.objectContaining({
+      {
         code: 'choice',
+        label: '选择题',
         allowedAnswerTypes: ['single_choice'],
         allowedSections: ['math', 'logic']
-      }),
-      expect.objectContaining({
+      },
+      {
+        code: 'blank',
+        label: '填空题',
+        allowedAnswerTypes: ['formula_text'],
+        allowedSections: ['math']
+      },
+      {
         code: 'essay',
+        label: '写作题',
         allowedAnswerTypes: ['structured_text'],
         allowedSections: ['writing']
-      })
+      }
     ])
   })
 
@@ -146,16 +154,24 @@ describe('exam definitions', () => {
       'probability'
     ])
     expect(exam.questionTypes).toEqual([
-      expect.objectContaining({
+      {
         code: 'choice',
+        label: '选择题',
         allowedAnswerTypes: ['single_choice'],
         allowedSections: ['advanced_math', 'linear_algebra', 'probability']
-      }),
-      expect.objectContaining({
+      },
+      {
         code: 'comprehensive',
+        label: '解答题',
         allowedAnswerTypes: ['structured_text'],
         allowedSections: ['advanced_math', 'linear_algebra', 'probability']
-      })
+      },
+      {
+        code: 'blank',
+        label: '填空题',
+        allowedAnswerTypes: ['formula_text'],
+        allowedSections: ['advanced_math', 'linear_algebra', 'probability']
+      }
     ])
   })
 })

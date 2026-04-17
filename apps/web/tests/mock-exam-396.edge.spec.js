@@ -125,7 +125,7 @@ test.describe.serial('Edge 396 模拟真题链路', () => {
       await targetYearNavItem.click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${TARGET_YEAR}.*exam=${EXAM_CODE}|/mock-exam\\?.*exam=${EXAM_CODE}.*year=${TARGET_YEAR}`))
 
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${TARGET_YEAR} 年模考`, exact: true }).click()
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${TARGET_YEAR} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: `第 ${choiceQuestion.questionId} 题` }).click()
@@ -152,7 +152,7 @@ test.describe.serial('Edge 396 模拟真题链路', () => {
       await page.reload()
       const finalScoreHeading = page.locator('.hero-score-stack').getByText('总分', { exact: true })
       await expect(finalScoreHeading).toBeVisible()
-      await expect(page.getByText('查看各题结果与复盘。')).toBeVisible()
+      await expect(page.getByText('查看结果与复盘。')).toBeVisible()
       await expect(
         page.locator('.subjective-archive-card', { hasText: `第 ${essayQuestion.questionId} 题` }).first()
       ).not.toContainText(/等待批改|批改中|结果暂未生成/)

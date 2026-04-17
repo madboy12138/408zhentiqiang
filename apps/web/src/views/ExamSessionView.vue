@@ -113,13 +113,13 @@ watch(
 
 <template>
   <section class="exam-session-view" :style="currentExamAccentStyle">
-    <div v-if="loading" class="session-state learn-inline-state">正在载入考试题目和已保存作答...</div>
+    <div v-if="loading" class="session-state learn-inline-state">题目加载中...</div>
     <div v-else-if="errorText" class="session-state learn-inline-state is-error">
       <strong>考试加载失败</strong>
       <p>{{ errorText }}</p>
       <div class="state-actions">
-        <button type="button" class="secondary-btn learn-btn learn-btn-secondary" @click="handleBack">返回首页</button>
-        <button type="button" class="primary-btn learn-btn learn-btn-primary" @click="loadSession(sessionId)">重新加载</button>
+        <button type="button" class="secondary-btn learn-btn learn-btn-secondary" @click="handleBack">返回</button>
+        <button type="button" class="primary-btn learn-btn learn-btn-primary" @click="loadSession(sessionId)">重试</button>
       </div>
     </div>
 

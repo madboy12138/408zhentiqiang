@@ -135,7 +135,7 @@ describe('useMockExamPage', () => {
       selectedYearFocusFacts: ref([]),
       dashboardStats: ref([]),
       launchChecklist: ['check'],
-      primaryActionLabel: ref('开始 2024 年模考')
+      primaryActionLabel: ref('开始 2024 年')
     }
     overviewPanelState.current = ref({ title: 'overview' })
   })

@@ -103,14 +103,14 @@ describe('useMockExamLandingSelectors', () => {
     expect(selectors.selectedYearCard.value.showSelectedScore).toBe(true)
     expect(selectors.selectedYearCard.value.selectedScoreText).toBe('26/40')
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(0)
-    expect(selectors.heroBannerActionLabel.value).toBe('继续模考')
+    expect(selectors.heroBannerActionLabel.value).toBe('继续本场')
     expect(selectors.selectedYearFocusFacts.value[0]).toMatchObject({
-      label: '当前状态',
+      label: '状态',
       value: '进行中',
-      detail: '有未完成考试'
+      detail: '有未完成模考'
     })
     expect(selectors.selectedYearFocusFacts.value[1]).toMatchObject({
-      label: '推荐时长',
+      label: '时长',
       value: '166 分钟'
     })
     expect(selectors.selectedYearFocusFacts.value[2]).toMatchObject({
@@ -259,8 +259,8 @@ describe('useMockExamLandingSelectors', () => {
     expect(card2024.showSelectedScore).toBe(false)
     expect(selectors.selectedYearHistoryRows.value).toHaveLength(1)
     expect(selectors.selectedYearHistoryRows.value[0].id).toBe(100)
-    expect(selectors.selectedYearHistoryRows.value[0].resultActionLabel).toBe('查看结果')
-    expect(selectors.selectedYearHistoryRows.value[0].reviewActionLabel).toBe('去复盘')
+    expect(selectors.selectedYearHistoryRows.value[0].resultActionLabel).toBe('结果')
+    expect(selectors.selectedYearHistoryRows.value[0].reviewActionLabel).toBe('复盘')
   })
 
   it('uses weak-performance copy instead of the old no-pressure wording', () => {
@@ -349,7 +349,7 @@ describe('useMockExamLandingSelectors', () => {
       tone: 'processing'
     })
     expect(selectors.heroBannerActionMode.value).toBe('view_result')
-    expect(selectors.heroBannerActionLabel.value).toBe('查看结果')
+    expect(selectors.heroBannerActionLabel.value).toBe('结果')
     expect(selectors.selectedYearHistoryRows.value).toEqual([])
   })
 
@@ -403,7 +403,7 @@ describe('useMockExamLandingSelectors', () => {
       showActions: false,
       durationText: '已用时：37 分钟'
     })
-    expect(selectors.selectedYearHistoryRows.value[0].displayDescription).toContain('放弃时间：')
+    expect(selectors.selectedYearHistoryRows.value[0].displayDescription).toContain('放弃于 ')
     expect(selectors.selectedYearHistoryRows.value[0].tags).toEqual([{ label: '已放弃', tone: 'abandoned' }])
   })
 })

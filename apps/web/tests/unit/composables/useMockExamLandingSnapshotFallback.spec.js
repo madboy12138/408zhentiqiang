@@ -34,7 +34,7 @@ describe('useMockExamLandingSelectors snapshot fallback', () => {
     expect(selectors.selectedYearSummary.value).toBe('snapshot summary')
     expect(selectors.heroBannerText.value).toBe('snapshot banner')
     expect(selectors.heroBannerActionMode.value).toBe('view_result')
-    expect(selectors.heroBannerActionLabel.value).toBe('查看结果')
+    expect(selectors.heroBannerActionLabel.value).toBe('结果')
   })
 
   it('ignores a cached hero snapshot when the year does not match', () => {
@@ -52,7 +52,7 @@ describe('useMockExamLandingSelectors snapshot fallback', () => {
     expect(selectors.selectedYearSummary.value).toBe('')
     expect(selectors.heroBannerText.value).toBe('')
     expect(selectors.heroBannerActionMode.value).toBe('pending')
-    expect(selectors.heroBannerActionLabel.value).toBe('开始 2025 年模考')
+    expect(selectors.heroBannerActionLabel.value).toBe('开始 2025 年')
   })
 
   it('keeps an active session above the cached hero snapshot', () => {
@@ -72,10 +72,10 @@ describe('useMockExamLandingSelectors snapshot fallback', () => {
       }
     })
 
-    expect(selectors.selectedYearSummary.value).toBe('已作答 48 分钟，先完成本场。')
-    expect(selectors.heroBannerText.value).toBe('2025 年仍在进行中。先完成本场。')
+    expect(selectors.selectedYearSummary.value).toBe('已作答 48 分钟，继续本场。')
+    expect(selectors.heroBannerText.value).toBe('2025 年进行中，先完成本场。')
     expect(selectors.heroBannerActionMode.value).toBe('resume')
-    expect(selectors.heroBannerActionLabel.value).toBe('继续模考')
+    expect(selectors.heroBannerActionLabel.value).toBe('继续本场')
   })
 
   it('stops relying on the cached hero snapshot after history hydration completes', () => {
@@ -90,9 +90,9 @@ describe('useMockExamLandingSelectors snapshot fallback', () => {
       }
     })
 
-    expect(selectors.selectedYearSummary.value).toBe('2025 年还没有记录，先做首场。')
-    expect(selectors.heroBannerText.value).toBe('2025 年还没有记录，先开始。')
+    expect(selectors.selectedYearSummary.value).toBe('2025 年暂无记录，先做首场。')
+    expect(selectors.heroBannerText.value).toBe('2025 年暂无记录，先开始。')
     expect(selectors.heroBannerActionMode.value).toBe('start')
-    expect(selectors.heroBannerActionLabel.value).toBe('开始 2025 年模考')
+    expect(selectors.heroBannerActionLabel.value).toBe('开始 2025 年')
   })
 })

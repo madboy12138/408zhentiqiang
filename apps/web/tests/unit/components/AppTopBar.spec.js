@@ -40,7 +40,8 @@ describe('AppTopBar', () => {
       showCurrentExamEntry: true
     })
 
-    expect(mounted.container.textContent).toContain('当前考试')
+    expect(mounted.container.querySelector('.current-exam-link')).not.toBeNull()
+    expect(mounted.container.querySelector('.current-exam-link')?.getAttribute('title')).toContain('当前科目')
     mounted.app.unmount()
 
     const hidden = await mountComponent(AppTopBar, {
@@ -49,7 +50,7 @@ describe('AppTopBar', () => {
       showCurrentExamEntry: false
     })
 
-    expect(hidden.container.textContent).not.toContain('当前考试')
+    expect(hidden.container.querySelector('.current-exam-link')).toBeNull()
     hidden.app.unmount()
   })
 })

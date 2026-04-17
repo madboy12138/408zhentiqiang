@@ -308,7 +308,7 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       await page.locator('.year-nav-item', { hasText: '2099' }).first().click()
-      await page.locator('.hero-banner').getByRole('button', { name: '开始 2099 年模考', exact: true }).click()
+      await page.locator('.hero-banner').getByRole('button', { name: /^(开始 2099 年|开始 2099 年模考)$/ }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
       await expect(page).toHaveURL(/\/mock-exam\/session\/\d+\?.*year=2099.*$/)
 
@@ -322,11 +322,11 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
         mimeType: 'image/png',
         buffer: PNG_BUFFER
       })
-      await expect(page.locator('.ocr-preview-area')).toContainText('当前留档图片')
-      await expect(page.locator('.ocr-preview-area')).toContainText('图片已保存')
+      await expect(page.locator('.ocr-preview-area')).toContainText('已上传图片')
+      await expect(page.locator('.ocr-preview-area')).toContainText('已保存')
 
       await page.getByRole('button', { name: '交卷' }).click()
-      await page.getByRole('button', { name: '确认交卷' }).click()
+      await page.getByRole('dialog', { name: '确认交卷？' }).getByRole('button', { name: '交卷', exact: true }).click()
       await expect(page.locator('.exam-result-view')).toBeVisible()
 
       const initialResult = await waitForSubjectiveResult(
@@ -339,8 +339,8 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
 
       if (initialResult.ocrStatus === 'failed') {
         await page.reload()
-        await expect(page.getByRole('button', { name: '重新识别原图' })).toBeVisible()
-        await page.getByRole('button', { name: '重新识别原图' }).click()
+        await expect(page.getByRole('button', { name: '重新识别', exact: true })).toBeVisible()
+        await page.getByRole('button', { name: '重新识别', exact: true }).click()
       }
 
       const finalResult = await waitForSubjectiveResult(
@@ -357,7 +357,7 @@ test.describe.serial('后台主观题录题真实后端 Edge 测试', () => {
       await page.reload()
       await expect(page.locator('.subjective-archive-section')).toBeVisible()
       await expect(page.locator('.subjective-archive-card')).toHaveCount(1)
-      await expect(page.getByRole('button', { name: '重新识别原图' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: '重新识别', exact: true })).toHaveCount(0)
     } finally {
       if (userAuthPayload?.accessToken) {
         await deleteAccountByApi(request, userAuthPayload.accessToken, credentials.password).catch(() => {})

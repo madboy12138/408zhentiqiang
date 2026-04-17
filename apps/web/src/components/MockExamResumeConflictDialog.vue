@@ -31,10 +31,10 @@ const usedMinutesText = computed(() => {
         class="resume-conflict-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="继续未完成考试"
+        aria-label="继续未完成模考"
       >
         <header class="resume-conflict-head">
-          <h3>还有一场考试未完成</h3>
+          <h3>还有未完成模考</h3>
           <button type="button" class="dialog-close" aria-label="关闭弹窗" @click="emit('close')">
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M4 4l8 8M12 4 4 12" />
@@ -43,15 +43,15 @@ const usedMinutesText = computed(() => {
         </header>
 
         <div class="resume-conflict-body">
-          <p>当前科目还有一场未完成的模考。开始新考试前，请先处理当前考试。</p>
+          <p>当前科目还有未完成模考，请先继续本场。</p>
 
           <dl class="resume-conflict-stats">
             <div class="stats-item">
-              <dt>当前年份</dt>
+              <dt>年份</dt>
               <dd>{{ session?.year || '--' }} 年</dd>
             </div>
             <div class="stats-item">
-              <dt>已用时间</dt>
+              <dt>已用时</dt>
               <dd>{{ usedMinutesText }}</dd>
             </div>
           </dl>
@@ -59,7 +59,7 @@ const usedMinutesText = computed(() => {
 
         <footer class="resume-conflict-actions">
           <button type="button" class="secondary-btn" @click="emit('close')">取消</button>
-          <button type="button" class="primary-btn" @click="emit('confirm')">继续当前考试</button>
+          <button type="button" class="primary-btn" @click="emit('confirm')">继续本场</button>
         </footer>
       </section>
     </Transition>

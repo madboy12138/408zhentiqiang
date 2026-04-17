@@ -25,7 +25,7 @@ describe('useMockExamGlobalOverview', () => {
       questionYears
     })
 
-    expect(globalOverviewPanel.value.title).toBe('全局刷卷总览 (Global Overview)')
+    expect(globalOverviewPanel.value.title).toBe('总览')
     expect(globalOverviewPanel.value.progress.value).toBe('4 / 8 套')
     expect(globalOverviewPanel.value.progress.percent).toBe(50)
     expect(globalOverviewPanel.value.diagnosis.value).toBe('计算机网络')
@@ -51,8 +51,8 @@ describe('useMockExamGlobalOverview', () => {
 
     expect(globalOverviewPanel.value.progress.value).toBe('0 / 2 套')
     expect(globalOverviewPanel.value.progress.percent).toBe(0)
-    expect(globalOverviewPanel.value.diagnosis.value).toBe('待建立样本')
-    expect(globalOverviewPanel.value.diagnosis.detail).toContain('完成一些作答后生成诊断')
+    expect(globalOverviewPanel.value.diagnosis.value).toBe('暂无')
+    expect(globalOverviewPanel.value.diagnosis.detail).toContain('完成作答后生成')
   })
 
   it('keeps zero progress when no years are available', () => {
@@ -74,7 +74,7 @@ describe('useMockExamGlobalOverview', () => {
     })
 
     expect(globalOverviewPanel.value.progress.value).toBe('1 / 3 套')
-    expect(globalOverviewPanel.value.diagnosis.value).toBe('待建立样本')
+    expect(globalOverviewPanel.value.diagnosis.value).toBe('暂无')
     expect(globalOverviewPanel.value.accumulation.value).toBe('--')
   })
 })

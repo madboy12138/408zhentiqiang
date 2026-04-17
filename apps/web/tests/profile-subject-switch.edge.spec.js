@@ -14,13 +14,14 @@ test.describe.serial('学习流科目切换 Edge 测试', () => {
       token = await getAccessToken(page)
       expect(token).not.toBe('')
 
-      const topbarSwitchButton = page.locator('.topbar').getByRole('button', { name: '当前考试', exact: true })
+      const topbarSwitchButton = page.locator('.topbar .current-exam-link')
       await expect(topbarSwitchButton).toBeVisible()
+      await expect(topbarSwitchButton).toHaveAttribute('title', /当前科目/)
 
       await page.locator('.user-pill').click()
       const avatarDialog = page.getByRole('dialog', { name: '个人资料' })
       await expect(avatarDialog).toBeVisible()
-      await expect(avatarDialog.getByRole('button', { name: '当前考试', exact: true })).toHaveCount(0)
+      await expect(avatarDialog.locator('.current-exam-link')).toHaveCount(0)
       await avatarDialog.getByRole('button', { name: '关闭' }).click()
 
       await topbarSwitchButton.click()
@@ -28,7 +29,7 @@ test.describe.serial('学习流科目切换 Edge 测试', () => {
       await page
         .locator('.exam-card')
         .filter({ hasText: '396 经综' })
-        .getByRole('button', { name: '进入考试', exact: true })
+        .getByRole('button', { name: '进入', exact: true })
         .click()
       await expect(page).toHaveURL(/\/mock-exam\?(?:exam=396(?:&year=\d+)?|year=\d+&exam=396)$/)
       await expect(page.getByLabel('396 经综真题墙')).toBeVisible()

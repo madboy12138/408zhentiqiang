@@ -4,9 +4,10 @@ test.describe('迎宾页移动端 Chromium', () => {
   test('移动端首屏保持单列卡片与可读排版', async ({ page }) => {
     await page.goto('/')
 
-    await expect(page.getByRole('heading', { name: '选择你的专属备考阵地' })).toBeVisible()
-    await expect(page.locator('.welcome-controls')).toContainText('全部')
-    await expect(page.getByPlaceholder('搜索科目代码或名称')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '选择考试科目' })).toBeVisible()
+    await expect(page.locator('.welcome-controls')).toContainText('专业课')
+    await expect(page.locator('.welcome-controls')).toContainText('公共课')
+    await expect(page.getByPlaceholder('搜索科目代码、名称或别名')).toBeVisible()
     await expect(page.locator('.welcome-grid-cards')).toHaveScreenshot('welcome-mobile-cards.png', {
       animations: 'disabled',
       caret: 'hide'

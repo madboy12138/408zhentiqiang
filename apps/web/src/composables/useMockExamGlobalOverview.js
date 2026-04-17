@@ -43,29 +43,29 @@ export function useMockExamGlobalOverview({
     const weakest = weakestSubject.value
 
     return {
-      title: '全局刷卷总览 (Global Overview)',
+      title: '总览',
       isReady: hasExamStats.value || hasOverviewStats.value,
       progress: {
-        label: '历年覆盖进度',
+        label: '覆盖进度',
         value: hasExamStats.value ? `${coveredYears} / ${totalYears} 套` : '-- / -- 套',
-        hint: '已通关历年卷',
+        hint: '已完成年份',
         percent: hasExamStats.value && totalYears > 0 ? Math.min(100, Math.round((coveredYears / totalYears) * 1000) / 10) : 0
       },
       diagnosis: weakest
         ? {
-            label: '全局薄弱诊断',
-            value: weakest.label || weakest.section || '待建立样本',
-            detail: `综合正确率垫底 (${formatPercent(weakest.correctRate)}%)，建议优先补强`
+            label: '薄弱项',
+            value: weakest.label || weakest.section || '暂无',
+            detail: `正确率最低 (${formatPercent(weakest.correctRate)}%)，优先补强`
           }
         : {
-            label: '全局薄弱诊断',
-            value: '待建立样本',
-            detail: '完成一些作答后生成诊断'
+            label: '薄弱项',
+            value: '暂无',
+            detail: '完成作答后生成'
           },
       accumulation: {
-        label: '总练习题量',
+        label: '总题量',
         value: overview ? `${Number(overview.submittedQuestions || 0)} 题` : '--',
-        objectiveText: `即时判分题 ${overview ? Number(overview.objectiveSubmittedQuestions || 0) : '--'}`,
+        objectiveText: `客观题 ${overview ? Number(overview.objectiveSubmittedQuestions || 0) : '--'}`,
         subjectiveText: `主观题 ${overview ? Number(overview.subjectiveSubmittedQuestions || 0) : '--'}`
       }
     }
