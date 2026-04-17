@@ -164,8 +164,11 @@ def ensure_scoring_metadata_seeded(db: Session) -> None:
     db.flush()
 
 
-def get_question_type_definition(db: Session, question_type_code: str) -> QuestionTypeDefinition | None:
-    ensure_scoring_metadata_seeded(db)
+def _get_question_type_definition_without_seed(
+    db: Session,
+    *,
+    question_type_code: str,
+) -> QuestionTypeDefinition | None:
     normalized_question_type_code = _normalize_token(question_type_code)
     if not normalized_question_type_code:
         return None
@@ -177,13 +180,12 @@ def get_question_type_definition(db: Session, question_type_code: str) -> Questi
     )
 
 
-def get_rubric_template(
+def _get_rubric_template_without_seed(
     db: Session,
     *,
     template_key: str,
     version: str,
 ) -> RubricTemplate | None:
-    ensure_scoring_metadata_seeded(db)
     normalized_template_key = _normalize_token(template_key)
     normalized_version = _normalize_token(version)
     if not normalized_template_key or not normalized_version:
@@ -197,14 +199,13 @@ def get_rubric_template(
     )
 
 
-def get_exam_question_type_binding(
+def _get_exam_question_type_binding_without_seed(
     db: Session,
     *,
     exam_code: str,
     section_code: str,
     question_type_code: str,
 ) -> ExamQuestionTypeBinding | None:
-    ensure_scoring_metadata_seeded(db)
     normalized_exam_code = _normalize_token(exam_code)
     normalized_section_code = _normalize_token(section_code)
     normalized_question_type_code = _normalize_token(question_type_code)
@@ -217,6 +218,37 @@ def get_exam_question_type_binding(
             ExamQuestionTypeBinding.question_type_code == normalized_question_type_code,
             ExamQuestionTypeBinding.is_active.is_(True),
         )
+    )
+
+
+def get_question_type_definition(db: Session, question_type_code: str) -> QuestionTypeDefinition | None:
+    ensure_scoring_metadata_seeded(db)
+    return _get_question_type_definition_without_seed(db, question_type_code=question_type_code)
+
+
+def get_rubric_template(
+    db: Session,
+    *,
+    template_key: str,
+    version: str,
+) -> RubricTemplate | None:
+    ensure_scoring_metadata_seeded(db)
+    return _get_rubric_template_without_seed(db, template_key=template_key, version=version)
+
+
+def get_exam_question_type_binding(
+    db: Session,
+    *,
+    exam_code: str,
+    section_code: str,
+    question_type_code: str,
+) -> ExamQuestionTypeBinding | None:
+    ensure_scoring_metadata_seeded(db)
+    return _get_exam_question_type_binding_without_seed(
+        db,
+        exam_code=exam_code,
+        section_code=section_code,
+        question_type_code=question_type_code,
     )
 
 
@@ -291,7 +323,6 @@ def resolve_question_type_semantics(
     answer_type: str,
     question_type_code: str,
 ) -> dict:
-    ensure_scoring_metadata_seeded(db)
     exam_definition = get_exam_definition(exam_code)
     if exam_definition is None:
         raise ValueError(f"未知考试代码：{_normalize_token(exam_code) or '<empty>'}")
@@ -299,35 +330,38 @@ def resolve_question_type_semantics(
     if section_definition is None:
         raise ValueError(f"section 不属于考试 {exam_definition.code}")
 
-    question_type_definition = get_question_type_definition(db, question_type_code)
+    fallback_semantics = derive_question_type_semantics_from_config(
+        exam_code=exam_code,
+        section_code=section_code,
+        answer_type=answer_type,
+        question_type_code=question_type_code,
+    )
+
+    question_type_definition = _get_question_type_definition_without_seed(db, question_type_code=question_type_code)
     if question_type_definition is None:
-        raise ValueError(f"questionType 不存在：{_normalize_token(question_type_code) or '<empty>'}")
+        return fallback_semantics
 
     normalized_answer_type = _normalize_token(answer_type)
     allowed_answer_types = _normalize_answer_types(question_type_definition.allowed_answer_types or [])
     if normalized_answer_type not in allowed_answer_types:
         raise ValueError("answerType 与 questionType 不匹配")
 
-    binding = get_exam_question_type_binding(
+    binding = _get_exam_question_type_binding_without_seed(
         db,
         exam_code=exam_definition.code,
         section_code=section_definition.code,
         question_type_code=question_type_definition.code,
     )
     if binding is None:
-        raise ValueError(f"section 与 questionType 不匹配：{section_definition.code} / {question_type_definition.code}")
+        return fallback_semantics
 
     rubric_template = None
     if binding.rubric_template_key and binding.rubric_template_version:
-        rubric_template = get_rubric_template(
+        rubric_template = _get_rubric_template_without_seed(
             db,
             template_key=binding.rubric_template_key,
             version=binding.rubric_template_version,
         )
-        if rubric_template is None:
-            raise ValueError(
-                f"未找到 rubricTemplate：{binding.rubric_template_key}@{binding.rubric_template_version}"
-            )
 
     return {
         "examCode": exam_definition.code,

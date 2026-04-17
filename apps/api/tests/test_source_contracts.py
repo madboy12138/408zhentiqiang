@@ -3,7 +3,11 @@ from pathlib import Path
 
 import yaml
 
-from app.services.authoring.draft_transform import build_question_row_from_source, validate_and_transform_payload
+from app.services.authoring.draft_transform import (
+    build_question_row_from_source,
+    validate_and_transform_file,
+    validate_and_transform_payload,
+)
 from app.services.authoring.rubric_schema import parse_grading_rubric
 
 
@@ -83,6 +87,58 @@ class SourceContractTestCase(unittest.TestCase):
         payload.update(overrides)
         return payload
 
+    def build_comprehensive_payload(self, **overrides) -> dict:
+        payload = {
+            "examCode": "396",
+            "year": 2025,
+            "questionId": 31,
+            "answerType": "structured_text",
+            "questionType": "comprehensive",
+            "section": "math",
+            "score": 5,
+            "title": "综合题校验测试",
+            "pointIds": ["MATH-1-1"],
+            "answer": "见解析",
+            "stem": "题干",
+            "analysis": "解析",
+            "subQuestions": [{"id": "1", "stem": "第一问"}],
+            "gradingRubric": {},
+            "gradingRubricDraft": {},
+        }
+        payload.update(overrides)
+        return payload
+
+    def build_blank_payload(self, **overrides) -> dict:
+        payload = {
+            "examCode": "301",
+            "year": 2026,
+            "questionId": 12,
+            "answerType": "formula_text",
+            "questionType": "blank",
+            "section": "advanced_math",
+            "score": 4,
+            "title": "blank 公式校验测试",
+            "pointIds": ["AM-1-1"],
+            "options": [],
+            "answer": "",
+            "stem": "已知极限值为 __ 。",
+            "analysis": "关注分式写法。",
+            "subQuestions": [],
+            "gradingRubric": {
+                "templateKey": "blank_formula_rubric",
+                "templateVersion": "v1",
+                "status": "published",
+                "extension": {
+                    "correctAnswer": r"$\frac{1}{2}$",
+                    "acceptedAliases": ["0.5"],
+                    "gradingNotes": "只做规则判分。",
+                },
+            },
+            "gradingRubricDraft": {},
+        }
+        payload.update(overrides)
+        return payload
+
     def test_question_source_requires_camel_case_metadata_keys(self) -> None:
         with self.assertRaisesRegex(ValueError, "pointIds"):
             build_question_row_from_source(
@@ -157,6 +213,25 @@ class SourceContractTestCase(unittest.TestCase):
         self.assertEqual(rubric["extension"]["dimensions"][0]["key"], "task_response")
         self.assertEqual(rubric["extension"]["dimensions"][3]["label"], "语言表达")
 
+    def test_396_2022_argument_analysis_rubric_keeps_full_score(self) -> None:
+        row = validate_and_transform_file(
+            REPO_ROOT / "content" / "questions" / "396" / "2022" / "56.md",
+            2022,
+            "396",
+        )
+        rubric = row["grading_rubric"]
+
+        self.assertEqual(rubric["totalScore"], 20)
+        self.assertEqual(
+            [item["label"] for item in rubric["subQuestions"]],
+            ["审题立意", "结构组织", "论证内容", "语言表达"],
+        )
+        self.assertEqual([item["maxScore"] for item in rubric["subQuestions"]], [6, 4, 6, 4])
+        self.assertEqual(
+            [item["maxScore"] for item in rubric["extension"]["dimensions"]],
+            [6, 4, 6, 4],
+        )
+
     def test_question_payload_rejects_bare_latex_in_choice_option_text(self) -> None:
         with self.assertRaisesRegex(ValueError, r"options\[0\]\.text 检测到未包裹的 LaTeX 公式"):
             validate_and_transform_payload(
@@ -183,8 +258,17 @@ class SourceContractTestCase(unittest.TestCase):
 
         self.assertIn(r"$P(B\mid A)=\frac{1}{2}$", row["stem"])
 
+    def test_question_payload_accepts_latex_commands_starting_with_n(self) -> None:
+        row = validate_and_transform_payload(
+            self.build_choice_payload(
+                stem=r"已知 $a \neq b$，则正确结论是（ ）。",
+            )
+        )
+
+        self.assertIn(r"\neq", row["stem"])
+
     def test_question_payload_rejects_unsupported_formula_delimiters(self) -> None:
-        with self.assertRaisesRegex(ValueError, r"stem 使用了不支持的公式定界符 \\( \\)，请改为 \$\.\.\.\$"):
+        with self.assertRaisesRegex(ValueError, r"stem 使用了不支持的公式定界符 \\\( \\\)，请改为 \$\.\.\.\$"):
             validate_and_transform_payload(
                 self.build_choice_payload(
                     stem=r"已知 \(\frac{1}{2}\) 为概率值，则结论是（ ）。",
@@ -202,11 +286,43 @@ class SourceContractTestCase(unittest.TestCase):
     def test_question_payload_ignores_code_and_images_during_formula_validation(self) -> None:
         row = validate_and_transform_payload(
             self.build_choice_payload(
-                analysis="```tex\n\\frac{1}{14}\n```\n\n`\\frac{1}{7}`\n\n![题图](/question-assets/396/2025/1/demo.png)",
+                analysis="```tex\n\\frac{1}{14}\\n\\frac{1}{7}\n```\n\n`literal\\nvalue`\n\n![题图](/question-assets/396/2025/1/demo.png)",
             )
         )
 
         self.assertIn("```tex", row["analysis"])
+
+    def test_question_payload_rejects_literal_escaped_newlines_in_stem(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"stem 检测到字面量 \\n 残留"):
+            validate_and_transform_payload(
+                self.build_choice_payload(
+                    stem=r"题干\n\n$$\n\int_0^1 x\,dx\n$$",
+                )
+            )
+
+    def test_question_payload_rejects_literal_escaped_newlines_in_analysis(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"analysis 检测到字面量 \\n 残留"):
+            validate_and_transform_payload(
+                self.build_choice_payload(
+                    analysis=r"解析第一行\n解析第二行",
+                )
+            )
+
+    def test_question_payload_rejects_literal_escaped_newlines_in_choice_option_text(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"options\[0\]\.text 检测到字面量 \\n 残留"):
+            validate_and_transform_payload(
+                self.build_choice_payload(
+                    options=[{"key": "A", "text": r"第一行\n第二行"}, {"key": "B", "text": "B"}],
+                )
+            )
+
+    def test_question_payload_rejects_literal_escaped_newlines_in_subquestion_stem(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"subQuestions\[0\]\.stem 检测到字面量 \\n 残留"):
+            validate_and_transform_payload(
+                self.build_comprehensive_payload(
+                    subQuestions=[{"id": "1", "stem": r"第一问\n第二行"}],
+                )
+            )
 
     def test_blank_payload_rejects_bare_latex_in_correct_answer(self) -> None:
         with self.assertRaisesRegex(
@@ -214,22 +330,8 @@ class SourceContractTestCase(unittest.TestCase):
             r"gradingRubric\.extension\.correctAnswer 检测到未包裹的 LaTeX 公式",
         ):
             validate_and_transform_payload(
-                {
-                    "examCode": "301",
-                    "year": 2026,
-                    "questionId": 12,
-                    "answerType": "formula_text",
-                    "questionType": "blank",
-                    "section": "advanced_math",
-                    "score": 4,
-                    "title": "blank 公式校验测试",
-                    "pointIds": ["AM-1-1"],
-                    "options": [],
-                    "answer": "",
-                    "stem": "已知极限值为 __ 。",
-                    "analysis": "关注分式写法。",
-                    "subQuestions": [],
-                    "gradingRubric": {
+                self.build_blank_payload(
+                    gradingRubric={
                         "templateKey": "blank_formula_rubric",
                         "templateVersion": "v1",
                         "status": "published",
@@ -238,9 +340,28 @@ class SourceContractTestCase(unittest.TestCase):
                             "acceptedAliases": ["0.5"],
                             "gradingNotes": "只做规则判分。",
                         },
-                    },
-                    "gradingRubricDraft": {},
-                }
+                    }
+                )
+            )
+
+    def test_blank_payload_rejects_literal_escaped_newlines_in_correct_answer(self) -> None:
+        with self.assertRaisesRegex(
+            ValueError,
+            r"gradingRubric\.extension\.correctAnswer 检测到字面量 \\n 残留",
+        ):
+            validate_and_transform_payload(
+                self.build_blank_payload(
+                    gradingRubric={
+                        "templateKey": "blank_formula_rubric",
+                        "templateVersion": "v1",
+                        "status": "published",
+                        "extension": {
+                            "correctAnswer": r"$x\n=1$",
+                            "acceptedAliases": ["1"],
+                            "gradingNotes": "只做规则判分。",
+                        },
+                    }
+                )
             )
 
     def test_question_payload_ignores_legacy_question_uid_key(self) -> None:

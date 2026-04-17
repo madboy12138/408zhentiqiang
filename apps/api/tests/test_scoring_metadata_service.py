@@ -2,6 +2,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
@@ -88,6 +89,27 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(semantics["resultViewKey"], "essay")
         self.assertEqual(len(metadata_items), 1)
         self.assertEqual(metadata_items[0]["code"], "essay")
+
+    def test_resolve_question_type_semantics_uses_config_fallback_without_runtime_seed(self) -> None:
+        with (
+            self.SessionLocal() as db,
+            patch(
+                "app.services.scoring_metadata_service.ensure_scoring_metadata_seeded",
+                side_effect=AssertionError("runtime resolve should stay read-only"),
+            ),
+        ):
+            semantics = resolve_question_type_semantics(
+                db,
+                exam_code="396",
+                section_code="writing",
+                answer_type="structured_text",
+                question_type_code="essay",
+            )
+
+        self.assertEqual(semantics["scorerKey"], "essay")
+        self.assertEqual(semantics["rubricTemplateKey"], "essay_rubric")
+        self.assertEqual(semantics["rubricVersion"], "v1")
+        self.assertEqual(semantics["resultViewKey"], "essay")
 
     def test_resolve_question_type_semantics_for_199_choice(self) -> None:
         with self.SessionLocal() as db:
@@ -261,7 +283,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
                     "templateVersion": "v1",
                     "status": "published",
                     "extension": {
-                        "correctAnswer": r"\frac{1}{2}",
+                        "correctAnswer": r"$\frac{1}{2}$",
                         "acceptedAliases": ["0.5"],
                         "gradingNotes": "只做规则判分。"
                     },
@@ -278,7 +300,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(row["result_view_key"], "blank")
         self.assertEqual(row["answer"], "")
         self.assertEqual(row["sub_questions"], [])
-        self.assertEqual(row["grading_rubric"]["extension"]["correctAnswer"], r"\frac{1}{2}")
+        self.assertEqual(row["grading_rubric"]["extension"]["correctAnswer"], r"$\frac{1}{2}$")
 
 
 if __name__ == "__main__":

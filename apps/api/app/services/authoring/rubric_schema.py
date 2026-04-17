@@ -169,6 +169,25 @@ def create_empty_rubric_scoring_point() -> dict:
     }
 
 
+def get_essay_dimension_candidate_labels(dimension: dict) -> list[str]:
+    key = str(dimension.get("key") or "").strip()
+    base_label = str(dimension.get("label") or "").strip()
+    alias_map = {
+        "task_response": ["问题识别"],
+        "argumentation": ["分析展开"],
+    }
+    ordered_labels = [base_label, *(alias_map.get(key) or [])]
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for label in ordered_labels:
+        item = str(label or "").strip()
+        if not item or item in seen:
+            continue
+        normalized.append(item)
+        seen.add(item)
+    return normalized
+
+
 def _normalize_essay_dimensions(raw_extension: dict, sub_questions: list[dict]) -> list[dict]:
     raw_dimensions = raw_extension.get("dimensions") if isinstance(raw_extension.get("dimensions"), list) else []
     raw_dimension_map = {
@@ -243,15 +262,24 @@ def normalize_essay_rubric_sub_questions(raw_items) -> list[dict]:
 
     sub_questions: list[dict] = []
     has_existing_items = bool(normalized_source)
+    used_indexes: set[int] = set()
     for index, dimension in enumerate(ESSAY_DIMENSIONS):
-        source_item = next(
+        candidate_labels = set(get_essay_dimension_candidate_labels(dimension))
+        matched_index = next(
             (
-                item
-                for item in normalized_source
-                if str(item.get("label") or "").strip() == dimension["label"]
+                item_index
+                for item_index, item in enumerate(normalized_source)
+                if item_index not in used_indexes and str(item.get("label") or "").strip() in candidate_labels
             ),
-            normalized_source[index] if index < len(normalized_source) else {},
+            None,
         )
+        if matched_index is None:
+            matched_index = next((item_index for item_index in range(len(normalized_source)) if item_index not in used_indexes), None)
+        if matched_index is not None:
+            used_indexes.add(matched_index)
+            source_item = normalized_source[matched_index]
+        else:
+            source_item = {}
         scoring_points = source_item.get("scoringPoints") if isinstance(source_item.get("scoringPoints"), list) else []
         fallback_score = (
             parse_score_value(source_item.get("maxScore"), default=dimension["maxScore"])

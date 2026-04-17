@@ -21,6 +21,7 @@ from .rubric_schema import parse_grading_rubric, parse_score_value, parse_sub_qu
 FORMULA_COMMAND_RE = re.compile(
     r"\\(?:frac|dfrac|tfrac|sqrt|sum|prod|int|oint|lim|sin|cos|tan|cot|sec|csc|ln|log|exp|partial|mathrm|mathbb|mathbf|left|right|begin|end|mid|times|cdot)\b"
 )
+LITERAL_ESCAPED_NEWLINE_RE = re.compile(r"\\n(?![A-Za-z])")
 FORMULA_IGNORED_REGION_PATTERNS = (
     re.compile(r"```[\s\S]*?```"),
     re.compile(r"~~~[\s\S]*?~~~"),
@@ -151,6 +152,11 @@ def _validate_formula_text(field_path: str, raw_text: str, *, source_label: str)
         return
 
     masked = _mask_formula_ignored_regions(text)
+
+    literal_newline_match = LITERAL_ESCAPED_NEWLINE_RE.search(masked)
+    if literal_newline_match:
+        preview = _build_formula_preview(text, literal_newline_match.start())
+        raise ValueError(f"{source_label} {field_path} 检测到字面量 \\n 残留，请改为真实换行：{preview}")
 
     inline_delimiter_match = re.search(r"\\\(", masked)
     if inline_delimiter_match:
