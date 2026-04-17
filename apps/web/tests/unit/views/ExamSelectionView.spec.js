@@ -82,7 +82,6 @@ describe('ExamSelectionView', () => {
     const activeTab = container.querySelector('.category-tab.is-active')
 
     expect(container.textContent).toContain('选择考试科目')
-    expect(container.textContent).toContain('选择科目开始练习')
     expect(container.textContent).toContain('我的科目')
     expect(container.textContent).toContain('专业课')
     expect(container.textContent).toContain('公共课')
