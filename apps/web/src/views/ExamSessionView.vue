@@ -113,7 +113,7 @@ watch(
 
 <template>
   <section class="exam-session-view" :style="currentExamAccentStyle">
-    <div v-if="loading" class="session-state learn-inline-state">题目加载中...</div>
+    <div v-if="loading" class="session-state learn-inline-state">加载中...</div>
     <div v-else-if="errorText" class="session-state learn-inline-state is-error">
       <strong>考试加载失败</strong>
       <p>{{ errorText }}</p>
