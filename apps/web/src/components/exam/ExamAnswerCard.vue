@@ -53,11 +53,6 @@ function answerCardAriaLabel(question) {
 
 <template>
   <section class="exam-answer-card learn-workspace-card">
-    <div class="answer-card-head">
-      <h3>答题卡</h3>
-      <p>点击题号可快速跳转。</p>
-    </div>
-
     <div class="answer-card-legend" aria-label="答题卡图例">
       <span class="legend-item current"><i class="legend-dot"></i>当前题</span>
       <span class="legend-item answered"><i class="legend-dot"></i>已作答</span>
@@ -94,62 +89,52 @@ function answerCardAriaLabel(question) {
 
 <style scoped>
 .exam-answer-card {
-  padding: 24px 20px 20px;
+  padding: 10px 20px 20px;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 16px;
   min-height: 0;
   max-height: none;
   overflow: hidden;
 }
 
-.answer-card-head h3 {
-  margin: 0;
-  color: #1f2937;
-  font-size: 18px;
-  line-height: 1.4;
-}
-
-.answer-card-head p {
-  margin: 6px 0 0;
-  color: #8c8c8c;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
 .answer-card-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px;
+  padding: 8px 12px;
+  background: var(--glass-panel, rgba(255, 255, 255, 0.5));
+  border-radius: 12px;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.6));
 }
 
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 13px;
   font-weight: 700;
-  color: #667085;
+  color: #475569;
 }
 
 .legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
   background: #cbd5e1;
-  flex: 0 0 auto;
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
 }
 
 .legend-item.current .legend-dot {
-  background: var(--learn-primary);
+  background: linear-gradient(135deg, #60a5fa, #3b82f6);
 }
 
 .legend-item.answered .legend-dot {
-  background: var(--learn-success-text);
+  background: linear-gradient(135deg, #34d399, #10b981);
 }
 
 .legend-item.marked .legend-dot {
-  background: var(--learn-warning-text);
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
 }
 
 .answer-card-scroll {
@@ -159,95 +144,83 @@ function answerCardAriaLabel(question) {
   overflow-x: hidden;
   padding-right: 4px;
   display: grid;
-  gap: 16px;
-  scrollbar-width: none;
-}
-
-.answer-card-scroll::-webkit-scrollbar {
-  display: none;
+  gap: 20px;
+  scrollbar-width: thin;
 }
 
 .answer-card-section {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 
 .answer-card-section-head h4 {
   margin: 0;
-  color: #667085;
-  font-size: 12px;
+  color: #64748b;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
 }
 
 .answer-card-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 10px;
 }
 
 .answer-card-item {
   position: relative;
-  min-height: 38px;
-  border: 1px solid #eaecef;
-  border-radius: 8px;
-  background: #ffffff;
+  aspect-ratio: 1;
+  min-height: 44px;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.8));
+  border-radius: 12px;
+  background: var(--glass-panel, rgba(255, 255, 255, 0.6));
   color: #475467;
   display: inline-grid;
   place-items: center;
   cursor: pointer;
-  transition:
-    transform 0.18s ease,
-    border-color 0.18s ease,
-    background 0.18s ease,
-    color 0.18s ease,
-    box-shadow 0.18s ease;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .answer-card-item:hover {
-  border-color: #4f80ff;
-  background: #f5f8ff;
-  color: #4f80ff;
-}
-
-.answer-card-item.current {
-  border-color: #4f80ff;
-  background: #4f80ff;
-  color: #ffffff;
-  box-shadow: none;
+  transform: translateY(-2px);
+  border-color: rgba(59, 130, 246, 0.4);
+  background: rgba(239, 246, 255, 0.8);
+  color: #2563eb;
+  box-shadow: 0 6px 12px rgba(59, 130, 246, 0.1);
 }
 
 .answer-card-item.answered {
-  border-color: #d9efe2;
-  background: #f4fbf7;
-  color: #1d7a46;
+  border-color: rgba(16, 185, 129, 0.2);
+  background: rgba(236, 253, 245, 0.7);
+  color: #059669;
 }
 
-.answer-card-item.current.answered {
-  border-color: #4f80ff;
-  background: #4f80ff;
+.answer-card-item.current {
+  border: none;
+  background: linear-gradient(135deg, #60a5fa, #3b82f6);
   color: #ffffff;
-}
-
-.answer-card-item.marked {
-  position: relative;
+  box-shadow: 0 4px 16px rgba(59, 130, 246, 0.35);
+  font-weight: 800;
+  transform: translateY(-1px);
 }
 
 .answer-card-item.marked::after {
   content: '';
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #f97316;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92);
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  box-shadow: 0 0 0 2px #ffffff, 0 2px 4px rgba(245, 158, 11, 0.4);
 }
 
 .answer-card-no {
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1;
 }
 

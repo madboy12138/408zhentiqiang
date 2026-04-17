@@ -214,28 +214,33 @@ watch(
 
 <template>
   <section class="exam-shell">
+
     <div class="exam-shell-layout">
       <aside class="exam-sidebar">
         <ExamAnswerCard
           :questions="questions"
           :current-question-uid="currentQuestion?.questionUid || ''"
           :answers-by-uid="answersByUid"
-          @select="(questionUid) => emit('select-question', questionUid)"
+          @select="(uid) => emit('select-question', uid)"
         />
 
         <div class="exam-side-summary">
           <div>
             <span>已标记</span>
-            <strong>{{ markedCount }}</strong>
+            <strong style="color:#f59e0b">{{ markedCount }}</strong>
           </div>
           <div>
             <span>待完成</span>
             <strong>{{ Math.max(questions.length - answeredCount, 0) }}</strong>
           </div>
         </div>
-      </aside>
 
-      <section v-if="currentQuestion" class="exam-question-panel">
+        <div class="exam-side-actions">
+          <button type="button" class="abandon-side-btn" @click="openAbandonDialog()">挂起进度 / 放弃</button>
+          <button type="button" class="submit-side-btn" @click="openSubmitDialog()">立即交卷</button>
+        </div>
+      </aside>
+<section v-if="currentQuestion" class="exam-question-panel">
         <header class="exam-card-header">
           <div class="exam-card-header-main">
             <div class="exam-card-header-row">
@@ -253,10 +258,7 @@ watch(
                 <span>剩余时间</span>
                 <ExamTimer :remaining-seconds="remainingSeconds" />
               </div>
-              <div class="exam-head-actions">
-                <button type="button" class="abandon-head-btn" @click="openAbandonDialog()">放弃考试</button>
-                <button type="button" class="submit-head-btn" @click="openSubmitDialog()">交卷</button>
-              </div>
+              
             </div>
             <p v-if="saveErrorText || saveMessage" class="save-status" :class="{ error: saveErrorText }">
               {{ saveErrorText || saveMessage }}
@@ -283,6 +285,7 @@ watch(
         </div>
 
         <footer class="bottom-action-bar">
+          
           <button type="button" class="nav-btn secondary-btn" :disabled="!canGoPrev" @click="emit('prev')">上一题</button>
 
           <div class="bottom-action-center">
@@ -292,7 +295,10 @@ watch(
             <span class="progress-inline">{{ currentProgressText }}</span>
           </div>
 
-          <button type="button" class="nav-btn primary-btn" :disabled="!canGoNext" @click="emit('next')">下一题</button>
+          
+          <button v-show="!canGoNext" type="button" class="nav-btn primary-btn submit-final-btn" @click="openSubmitDialog()">立即交卷</button>
+          <button v-show="canGoNext" type="button" class="nav-btn primary-btn" :disabled="!canGoNext" @click="emit('next')">下一题</button>
+
         </footer>
       </section>
     </div>
@@ -361,10 +367,10 @@ watch(
 }
 
 .exam-side-summary {
-  border: 1px solid #eaecef;
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.6));
+  border-radius: 12px;
+  background: var(--glass-panel, rgba(255, 255, 255, 0.5));
+  backdrop-filter: blur(8px);
   padding: 20px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -441,35 +447,41 @@ watch(
 .exam-status-box {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   padding: 8px 16px;
   border-radius: 8px;
   background: #f0f4ff;
 }
 
 .exam-status-item {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
 }
 
 .exam-status-item span {
   color: #667085;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
 }
 
 .exam-status-item strong {
   color: #1f2937;
   font-size: 14px;
-  line-height: 1.4;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .exam-status-time :deep(.exam-timer) {
+  display: block;
   min-height: auto;
   padding: 0;
   border: none;
   background: transparent;
   box-shadow: none;
+  line-height: 1;
 }
 
 .exam-status-time :deep(.timer-label) {
@@ -477,10 +489,12 @@ watch(
 }
 
 .exam-status-time :deep(.timer-value) {
+  display: block;
   color: #1f2937;
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
+  line-height: 1;
 }
 
 .exam-head-actions {
@@ -802,5 +816,32 @@ watch(
     width: 100%;
     justify-content: center;
   }
+}
+
+.exam-side-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--glass-panel, rgba(255, 255, 255, 0.4));
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.6));
+  border-radius: 12px;
+  padding: 16px;
+  backdrop-filter: blur(8px);
+}
+.abandon-side-btn {
+  width: 100%; padding: 10px; border: 1px solid rgba(254, 202, 202, 0.5); background: rgba(255, 241, 242, 0.5); color: #be123c;
+  border-radius: 8px; font-weight: 600; cursor: pointer; text-align: center;
+  transition: all 0.2s ease;
+}
+.abandon-side-btn:hover { background: rgba(255, 228, 230, 0.8); }
+.submit-side-btn {
+  width: 100%; padding: 10px; border: none; background: linear-gradient(135deg, #60a5fa, #3b82f6); color: white;
+  border-radius: 8px; font-weight: 700; cursor: pointer; text-align: center;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); transition: all 0.2s ease;
+}
+.submit-side-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4); }
+.submit-final-btn {
+  background: linear-gradient(135deg, #60a5fa, #3b82f6) !important; color: #fff !important; font-weight: 800 !important;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35); border: none !important;
 }
 </style>
