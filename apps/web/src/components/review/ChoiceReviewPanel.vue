@@ -52,68 +52,105 @@ defineProps({
 
 <style scoped>
 .review-block {
-  border: 1px solid #dbe3ee;
-  border-radius: 18px;
-  background: #ffffff;
-  padding: 0.84rem 0.92rem;
+  border: 1px solid var(--learn-line-soft);
+  border-radius: var(--learn-radius-lg);
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent, var(--learn-primary)) 8%, transparent 92%), transparent 38%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(248, 250, 252, 0.9) 100%);
+  padding: 1rem 1.08rem;
   height: auto;
   min-height: 0;
+  isolation: isolate;
+  position: relative;
+  z-index: 0;
+  box-shadow: var(--learn-panel-shadow-soft);
+  backdrop-filter: blur(18px);
+  flex: 0 0 auto;
 }
 
 .review-block h4 {
-  margin: 0 0 0.58rem;
-  color: #0f172a;
+  position: relative;
+  margin: 0 0 0.82rem;
+  padding-left: 0.9rem;
+  color: var(--learn-text-strong);
   font-size: 0.96rem;
 }
 
+.review-block h4::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.12rem;
+  width: 4px;
+  height: calc(100% - 0.24rem);
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--card-accent, var(--learn-primary)) 0%, var(--card-accent-strong, var(--learn-primary-strong)) 100%);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--card-accent, var(--learn-primary)) 24%, transparent 76%);
+}
+
 .options-block {
-  padding: 0.74rem 0.82rem;
+  padding: 0.95rem 1rem;
   overflow: visible;
 }
 
 .review-option-list {
-  display: grid;
-  gap: 0.48rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
 }
 
 .review-option-list.compact {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.42rem;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.review-option-list.compact .review-option {
+  flex: 1 1 calc(50% - 0.42rem);
+  width: calc(50% - 0.42rem);
 }
 
 .review-option {
-  border: 1px solid #dbe3ee;
-  border-radius: 16px;
-  background: #ffffff;
-  padding: 0.68rem 0.9rem;
+  border: 1px solid var(--learn-line-soft);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.82);
+  padding: 0.82rem 0.95rem;
   display: flex;
   align-items: flex-start;
   gap: 0.72rem;
   transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: var(--learn-panel-shadow-xs);
 }
 
 .review-option-main {
   min-width: 0;
   flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.62rem;
+  display: flex;
+  gap: 0.75rem;
   align-items: flex-start;
 }
 
 .review-option.option-default:hover {
-  border-color: #93c5fd;
-  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.08);
+  border-color: color-mix(in srgb, var(--card-accent, var(--learn-primary)) 24%, rgba(255, 255, 255, 0.82) 76%);
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--card-accent, var(--learn-primary)) 12%, transparent 88%), transparent 46%),
+    rgba(255, 255, 255, 0.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.76),
+    0 12px 24px color-mix(in srgb, var(--card-accent, var(--learn-primary)) 10%, rgba(15, 23, 42, 0.04));
 }
 
 .review-option.option-correct {
-  border-color: #86efac;
-  background: #f0fdf4;
+  border-color: color-mix(in srgb, var(--status-correct-text, #16a34a) 24%, rgba(255, 255, 255, 0.8) 76%);
+  background:
+    radial-gradient(circle at top right, rgba(134, 239, 172, 0.24), transparent 48%),
+    linear-gradient(180deg, var(--status-correct-bg, #f0fdf4) 0%, rgba(255, 255, 255, 0.94) 100%);
 }
 
 .review-option.option-wrong {
-  border-color: #fca5a5;
-  background: #fef2f2;
+  border-color: color-mix(in srgb, var(--status-wrong-text, #dc2626) 24%, rgba(255, 255, 255, 0.8) 76%);
+  background:
+    radial-gradient(circle at top right, rgba(252, 165, 165, 0.24), transparent 48%),
+    linear-gradient(180deg, var(--status-wrong-bg, #fef2f2) 0%, rgba(255, 255, 255, 0.94) 100%);
 }
 
 .option-state-icon {
@@ -126,43 +163,47 @@ defineProps({
 }
 
 .option-state-icon.state-correct {
-  color: #16a34a;
+  color: var(--status-correct-text, #16a34a);
 }
 
 .option-state-icon.state-wrong {
-  color: #dc2626;
+  color: var(--status-wrong-text, #dc2626);
 }
 
 .option-key {
+  flex: 0 0 auto;
   width: 1.68rem;
   height: 1.68rem;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #334155;
+  background: linear-gradient(180deg, rgba(241, 245, 249, 0.96) 0%, rgba(255, 255, 255, 0.98) 100%);
+  color: var(--learn-text-body);
   display: inline-grid;
   place-items: center;
   font-weight: 800;
   font-size: 0.78rem;
   line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
 
 .review-option.option-correct .option-key {
-  background: #dcfce7;
-  color: #15803d;
+  background: linear-gradient(180deg, rgba(220, 252, 231, 0.98) 0%, rgba(240, 253, 244, 0.96) 100%);
+  color: var(--status-correct-text, #15803d);
 }
 
 .review-option.option-wrong .option-key {
-  background: #fee2e2;
-  color: #b91c1c;
+  background: linear-gradient(180deg, rgba(254, 226, 226, 0.98) 0%, rgba(254, 242, 242, 0.96) 100%);
+  color: var(--status-wrong-text, #b91c1c);
 }
 
 .option-copy {
   min-width: 0;
+  flex: 1 1 0;
+  word-break: break-word;
 }
 
 .markdown-content :deep(p) {
   margin: 0;
-  color: #334155;
+  color: var(--learn-text-body);
   font-size: 0.9rem;
   line-height: 1.58;
 }
@@ -173,7 +214,11 @@ defineProps({
 
 @media (max-width: 1100px) {
   .review-option-list.compact {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+  .review-option-list.compact .review-option {
+    flex: 1 1 auto;
+    width: 100%;
   }
 }
 </style>

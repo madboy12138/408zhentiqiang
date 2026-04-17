@@ -10,6 +10,13 @@ function normalizeQuestionType(item) {
   return String(item?.questionType || '').trim()
 }
 
+function normalizeAcceptedAliases(item) {
+  const aliases = item?.gradingRubric?.extension?.acceptedAliases
+  return Array.isArray(aliases)
+    ? aliases.map((alias) => String(alias || '').trim()).filter(Boolean)
+    : []
+}
+
 function escapeRegExp(value) {
   return String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -94,8 +101,9 @@ export async function fetchAuthedJson(request, token, path, options = {}) {
   })
 }
 
-async function getQuestionFixtureByType(request, type) {
-  const yearsPayload = await fetchJson(request, buildBackendUrl('/api/v1/questions/years', { examCode: E2E_EXAM_CODE }))
+async function getQuestionFixtureByType(request, type, options = {}) {
+  const examCode = String(options.examCode || E2E_EXAM_CODE)
+  const yearsPayload = await fetchJson(request, buildBackendUrl('/api/v1/questions/years', { examCode }))
   const years = Array.isArray(yearsPayload?.years)
     ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0)
     : []
@@ -110,7 +118,7 @@ async function getQuestionFixtureByType(request, type) {
   for (const year of candidateYears) {
     const listPayload = await fetchJson(
       request,
-      buildBackendUrl('/api/v1/questions', { examCode: E2E_EXAM_CODE, year, limit: 1000 })
+      buildBackendUrl('/api/v1/questions', { examCode, year, limit: 1000 })
     )
     const items = Array.isArray(listPayload?.items) ? listPayload.items : []
     const targetQuestion = items.find((item) => {
@@ -122,6 +130,7 @@ async function getQuestionFixtureByType(request, type) {
 
     if (targetQuestion) {
       return {
+        examCode,
         year,
         question: targetQuestion
       }
@@ -137,6 +146,69 @@ async function getQuestionFixtureByType(request, type) {
 
 export async function getChoiceFixture(request) {
   return await getQuestionFixtureByType(request, 'choice')
+}
+
+export async function getBlankFixture(request) {
+  const examCode = '301'
+  const preferredYear = 2019
+  const preferredQuestionId = 9
+
+  const preferredYearPayload = await fetchJson(
+    request,
+    buildBackendUrl('/api/v1/questions', { examCode, year: preferredYear, limit: 1000 })
+  )
+  const preferredItems = Array.isArray(preferredYearPayload?.items) ? preferredYearPayload.items : []
+  const preferredQuestion = preferredItems.find(
+    (item) =>
+      normalizeQuestionType(item) === 'blank' &&
+      Number(item?.questionId || 0) === preferredQuestionId
+  )
+
+  if (preferredQuestion) {
+    return {
+      examCode,
+      year: preferredYear,
+      question: preferredQuestion
+    }
+  }
+
+  const preferredFallbackQuestion = preferredItems.find((item) => {
+    return normalizeQuestionType(item) === 'blank' && normalizeAcceptedAliases(item).length > 0
+  })
+
+  if (preferredFallbackQuestion) {
+    return {
+      examCode,
+      year: preferredYear,
+      question: preferredFallbackQuestion
+    }
+  }
+
+  const yearsPayload = await fetchJson(request, buildBackendUrl('/api/v1/questions/years', { examCode }))
+  const years = Array.isArray(yearsPayload?.years)
+    ? yearsPayload.years.map((item) => Number(item)).filter((item) => item > 0)
+    : []
+
+  for (const year of years) {
+    const listPayload = await fetchJson(
+      request,
+      buildBackendUrl('/api/v1/questions', { examCode, year, limit: 1000 })
+    )
+    const items = Array.isArray(listPayload?.items) ? listPayload.items : []
+    const targetQuestion = items.find((item) => {
+      return normalizeQuestionType(item) === 'blank' && normalizeAcceptedAliases(item).length > 0
+    })
+
+    if (targetQuestion) {
+      return {
+        examCode,
+        year,
+        question: targetQuestion
+      }
+    }
+  }
+
+  throw new Error(`未找到 ${examCode} 下可用的填空题测试数据`)
 }
 
 export async function getNonDefaultChoiceFixture(request) {

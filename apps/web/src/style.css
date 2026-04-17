@@ -56,3 +56,16 @@ a {
   min-height: 100vh;
   min-height: 100dvh;
 }
+
+/* ── KaTeX display math overflow protection ── */
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.25rem 0;
+}
+
+.katex-display > .katex {
+  white-space: nowrap;
+}
