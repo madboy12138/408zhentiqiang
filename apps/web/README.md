@@ -21,9 +21,11 @@
 
 | 模块 | 当前情况 |
 | --- | --- |
-| 选科页 | 已支持 `我的科目 / 专业课 / 公共课` tabs、跨分类搜索、定位、收藏 |
+| 选科页 | 已支持 `我的科目 / 专业课 / 公共课` tabs、跨分类搜索、定位、收藏；最近学习已持久化，当前未单独成组展示 |
 | 考试切换 | 弱上下文页支持从顶栏当前考试入口跳转到选科页，并保留 redirect |
 | 多考试隔离 | 路由、store、评论、错题、模考、统计均按 `exam` 隔离 |
+| 模考链路 | 已支持动态时长 `V2`、SSE 刷新、文本/图片主观题作答、结果页与复盘页路由化 |
+| 题型呈现 | 当前 registry 已覆盖 `choice / blank / comprehensive / essay` 的前端展示与结果态收口 |
 | 学习偏好 | 收藏与最近学习已落到 `exam.navigation-preferences.v1` |
 
 ## 常用命令
@@ -72,6 +74,7 @@ npm run build
 
 - 题目 Markdown 源：`/content/questions`
 - 题图静态资源：`/assets/question-assets`
+- 考试结构配置：`/config/exams/core.json`
 - 考试展示卡片配置：`/config/exams/workspace_cards.json`
 
 学习端运行时统一通过后端接口读取数据，不直接从这些目录加载文件。

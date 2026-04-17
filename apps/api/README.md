@@ -4,8 +4,9 @@
 
 - 学习侧 API
 - 管理侧 API
-- 鉴权与上传
+- 鉴权、SSE 与上传
 - 题图、作答附件、头像等静态资源服务
+- 模考动态时长、主观题 OCR / AI 批改与评分 metadata
 
 补充文档：
 
@@ -151,6 +152,7 @@ pytest apps/api/tests/test_postgresql_smoke.py -q
 - endpoint 不直接 import `app.models`
 - endpoint 不直接执行 `db.commit / db.execute / db.scalar / db.scalars`
 - service 层不直接依赖 `HTTPException`
+- 题源 front matter 继续只接受 camelCase 字段，不回退旧 snake_case 口径
 
 ## 6. 内容与资源目录
 

@@ -22,6 +22,7 @@
 - `test_admin_authoring_api.py`
 - `test_answers_api.py`
 - `test_auth_api.py`
+- `test_exam_199_flow.py`
 - `test_comment_rate_limit_local.py`
 - `test_comments_api.py`
 - `test_exam_review.py`
@@ -30,6 +31,7 @@
 - `test_exams.py`
 - `test_learning_stats_api.py`
 - `test_questions_api.py`
+- `test_scoring_metadata_service.py`
 - `test_seed_dev_admin.py`
 - `test_wrong_book.py`
 
@@ -53,11 +55,14 @@
 - 必须指向专用测试库，不能指向日常开发库
 - 测试会重建 `public` schema，默认会清空测试库中的既有数据
 
-## 3. 不依赖数据库
+## 3. 不依赖数据库或只依赖题源 / 配置
 
 当前这类测试包括：
 
+- `test_blank_formula_scoring.py`
 - `test_comment_moderation.py`
+- `test_grading_ai_context.py`
+- `test_source_contracts.py`
 
 ## 4. 新测试怎么选
 
