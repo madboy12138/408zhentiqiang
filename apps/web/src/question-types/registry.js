@@ -77,6 +77,10 @@ function normalizeQuestionType(type) {
 }
 
 export function inferQuestionType(input = {}) {
+  const explicitType = normalizeQuestionType(input?.type)
+  if (explicitType !== 'unsupported') {
+    return explicitType
+  }
   return resolveQuestionUiType(input)
 }
 

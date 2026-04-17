@@ -27,12 +27,6 @@ const taxonomyDefinitions = Object.freeze(
   (Array.isArray(questionTaxonomyDocument?.definitions) ? questionTaxonomyDocument.definitions : []).map(normalizeDefinition)
 )
 const taxonomyDefinitionMap = new Map(taxonomyDefinitions.map((definition) => [definition.code, definition]))
-const resultViewUiTypeMap = new Map(
-  Object.entries(questionTaxonomyDocument?.resultViewUiTypes || {}).map(([key, value]) => [normalizeToken(key), normalizeToken(value)])
-)
-const answerTypeUiTypeMap = new Map(
-  Object.entries(questionTaxonomyDocument?.answerTypeUiTypes || {}).map(([key, value]) => [normalizeToken(key), normalizeToken(value)])
-)
 
 if (!taxonomyDefinitions.length) {
   throw new Error('Question taxonomy config must define at least one question type')
@@ -55,32 +49,9 @@ export function requireQuestionTaxonomyDefinition(questionTypeCode) {
 }
 
 export function resolveQuestionUiType(input = {}) {
-  const explicitUiType = normalizeToken(input?.uiType || input?.type)
-  if (uiTypes.has(explicitUiType)) {
-    return explicitUiType
-  }
-
-  const resultViewKey = normalizeToken(input?.resultViewKey)
-  if (resultViewUiTypeMap.has(resultViewKey)) {
-    return resultViewUiTypeMap.get(resultViewKey)
-  }
-
   const questionTypeCode = normalizeToken(input?.questionTypeCode || input?.questionType)
   if (taxonomyDefinitionMap.has(questionTypeCode)) {
     return taxonomyDefinitionMap.get(questionTypeCode).uiType
-  }
-
-  const answerType = normalizeToken(input?.answerType)
-  if (answerTypeUiTypeMap.has(answerType)) {
-    return answerTypeUiTypeMap.get(answerType)
-  }
-
-  const hasSubjectivePayload = Boolean(
-    String(input?.subjectiveAnswer || '').trim() ||
-    String(input?.subjectiveAnswerAttachment?.url || '').trim()
-  )
-  if (hasSubjectivePayload) {
-    return 'subjective'
   }
 
   return 'unsupported'

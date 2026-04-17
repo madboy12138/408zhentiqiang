@@ -65,12 +65,14 @@ def score_question_item(question: Question) -> int:
     return max(0, int(question.score or 0))
 
 
-def resolve_session_or_404(db: Session, session_id: int, user: User, exam_code: str | None = None) -> ExamSession:
+def resolve_session_or_404(db: Session, session_id: int, user: User, exam_code: str) -> ExamSession:
     from .lifecycle import expire_session_if_needed
 
-    query = select(ExamSession).where(ExamSession.id == session_id, ExamSession.user_id == user.id)
-    if exam_code is not None:
-        query = query.where(ExamSession.exam_code == exam_code)
+    query = select(ExamSession).where(
+        ExamSession.id == session_id,
+        ExamSession.user_id == user.id,
+        ExamSession.exam_code == exam_code,
+    )
     session = db.scalar(query)
     if not session:
         raise NotFoundError("考试不存在")

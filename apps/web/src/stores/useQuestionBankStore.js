@@ -8,7 +8,7 @@ import {
 import { compareQuestionById } from '../normalizers/questionNormalizer'
 
 // 题库 store 负责年份目录和按年份缓存的题目列表。
-// 它把并发请求去重、失败重试和强制刷新都收口到一起，避免视图层重复写这些控制逻辑。
+// 它把并发请求去重和强制刷新都收口到一起，避免视图层重复写这些控制逻辑。
 
 let questionBankStore
 
@@ -29,8 +29,6 @@ function createQuestionBankStore() {
   const requestErrorByYear = reactive({})
   const requestStateBySubject = reactive({})
   const requestErrorBySubject = reactive({})
-  const retryTimerByYear = reactive({})
-  const pendingForceReloadByYear = reactive({})
   const years = computed(() => {
     const examCode = String(activeExamCode.value || '').trim()
     return Array.isArray(yearsByExam[examCode]) ? yearsByExam[examCode] : []
@@ -47,24 +45,6 @@ function createQuestionBankStore() {
 
   function buildExamScopedKey(examCode, value) {
     return `${String(examCode || '').trim()}::${String(value || '').trim()}`
-  }
-
-  function clearRetry(examCode, year) {
-    const key = buildExamScopedKey(examCode, year)
-    if (!retryTimerByYear[key]) return
-    clearTimeout(retryTimerByYear[key])
-    retryTimerByYear[key] = null
-  }
-
-  function scheduleRetry(examCode, year) {
-    const key = buildExamScopedKey(examCode, year)
-    if (retryTimerByYear[key]) return
-
-    // 失败后延迟重试，既避免瞬时错误把界面锁死，也避免立刻无限重试打爆接口。
-    retryTimerByYear[key] = setTimeout(() => {
-      retryTimerByYear[key] = null
-      ensureYear(year, { force: true, examCode })
-    }, 3000)
   }
 
   function mergeQuestionList(examCode, list = [], options = {}) {
@@ -153,21 +133,11 @@ function createQuestionBankStore() {
     const cacheKey = buildExamScopedKey(normalizedExamCode, normalizedYear)
 
     if (requestStateByYear[cacheKey] === 'loading') {
-      // 正在加载时不重复起请求；若调用方要求强刷，先记一个补发标记，
-      // 等当前请求结束后再发起下一轮。
-      if (force) {
-        pendingForceReloadByYear[cacheKey] = true
-      }
       return questionsByYear[cacheKey] || []
     }
 
     if (!force && requestStateByYear[cacheKey] === 'success') {
       return questionsByYear[cacheKey] || []
-    }
-
-    if (force) {
-      clearRetry(normalizedExamCode, normalizedYear)
-      pendingForceReloadByYear[cacheKey] = false
     }
 
     requestStateByYear[cacheKey] = 'loading'
@@ -177,7 +147,6 @@ function createQuestionBankStore() {
       const remoteList = await fetchQuestionsByYear(normalizedExamCode, normalizedYear)
       mergeQuestionList(normalizedExamCode, remoteList, { replaceYears: [normalizedYear] })
       requestStateByYear[cacheKey] = 'success'
-      clearRetry(normalizedExamCode, normalizedYear)
       return remoteList
     } catch (error) {
       if (!Array.isArray(questionsByYear[cacheKey])) {
@@ -185,14 +154,7 @@ function createQuestionBankStore() {
       }
       requestStateByYear[cacheKey] = 'failed'
       requestErrorByYear[cacheKey] = error?.message || '获取题库失败，请稍后重试'
-      // 失败后保留空数组占位，避免下游读取时在 undefined 和 [] 之间来回判空。
-      scheduleRetry(normalizedExamCode, normalizedYear)
       throw error
-    } finally {
-      if (pendingForceReloadByYear[cacheKey]) {
-        pendingForceReloadByYear[cacheKey] = false
-        ensureYear(normalizedYear, { force: true, examCode: normalizedExamCode })
-      }
     }
   }
 

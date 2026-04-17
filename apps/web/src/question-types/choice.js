@@ -41,7 +41,7 @@ export const choiceQuestionType = {
   },
   buildResultCell(item = {}) {
     const selectedOption = String(item?.selectedOption || '').trim().toUpperCase()
-    const correctAnswer = String(item?.correctAnswer || item?.answer || '').trim().toUpperCase()
+    const correctAnswer = String(item?.correctAnswer || '').trim().toUpperCase()
     if (!selectedOption) {
       return {
         tone: 'unanswered',
@@ -67,7 +67,7 @@ export const choiceQuestionType = {
   },
   buildReviewModel(item = {}) {
     const selectedOption = String(item?.selectedOption || '').trim() || '未作答'
-    const correctAnswer = String(item?.correctAnswer || item?.answer || '').trim()
+    const correctAnswer = String(item?.correctAnswer || '').trim()
     const outcome = resolveExamReviewOutcome({
       ...item,
       type: 'choice'

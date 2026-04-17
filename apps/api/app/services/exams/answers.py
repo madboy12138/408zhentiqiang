@@ -48,6 +48,7 @@ def save_exam_answer(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     session_id: int,
     question_uid: str,
     selected_option: str,
@@ -55,7 +56,7 @@ def save_exam_answer(
     subjective_answer_mode: str = "text",
     is_marked: bool = False,
 ) -> dict:
-    session = resolve_session_or_404(db, session_id, user)
+    session = resolve_session_or_404(db, session_id, user, exam_code)
     if session.status != "in_progress":
         raise ConflictError("考试已结束，不能继续作答")
 
@@ -120,6 +121,7 @@ def upload_exam_subjective_answer_image(
     db: Session,
     *,
     user: User,
+    exam_code: str,
     session_id: int,
     question_uid: str,
     request_base_url: str,
@@ -127,7 +129,7 @@ def upload_exam_subjective_answer_image(
     content_type: str | None,
     content: bytes,
 ) -> dict:
-    session = resolve_session_or_404(db, session_id, user)
+    session = resolve_session_or_404(db, session_id, user, exam_code)
     if session.status != "in_progress":
         raise ConflictError("考试已结束，不能继续上传主观题作答图")
 
@@ -183,8 +185,15 @@ def upload_exam_subjective_answer_image(
     }
 
 
-def retry_exam_subjective_answer_ocr(db: Session, *, user: User, session_id: int, question_uid: str) -> dict:
-    session = resolve_session_or_404(db, session_id, user)
+def retry_exam_subjective_answer_ocr(
+    db: Session,
+    *,
+    user: User,
+    exam_code: str,
+    session_id: int,
+    question_uid: str,
+) -> dict:
+    session = resolve_session_or_404(db, session_id, user, exam_code)
     if session.status not in {"submitted", "expired"}:
         raise ConflictError("只有交卷后的图片作答支持重新识别")
 
@@ -218,8 +227,8 @@ def retry_exam_subjective_answer_ocr(db: Session, *, user: User, session_id: int
     }
 
 
-def abandon_exam_session_payload(db: Session, *, user: User, session_id: int) -> dict:
-    session = resolve_session_or_404(db, session_id, user)
+def abandon_exam_session_payload(db: Session, *, user: User, exam_code: str, session_id: int) -> dict:
+    session = resolve_session_or_404(db, session_id, user, exam_code)
     if session.status == "abandoned":
         return {"message": "abandoned", "sessionId": session.id, "status": session.status}
     if session.status != "in_progress":
@@ -229,8 +238,8 @@ def abandon_exam_session_payload(db: Session, *, user: User, session_id: int) ->
     return {"message": "abandoned", "sessionId": session.id, "status": session.status}
 
 
-def submit_exam_session_payload(db: Session, *, user: User, session_id: int) -> dict:
-    session = resolve_session_or_404(db, session_id, user)
+def submit_exam_session_payload(db: Session, *, user: User, exam_code: str, session_id: int) -> dict:
+    session = resolve_session_or_404(db, session_id, user, exam_code)
     if session.status == "submitted":
         queue_subjective_grading_for_session(session.id)
         return {"message": "submitted", "sessionId": session.id, "status": session.status}

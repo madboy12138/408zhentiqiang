@@ -120,7 +120,8 @@ def save_exam_answer_endpoint(
         return save_exam_answer(
             db,
             user=user,
-            session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
+            exam_code=examCode,
+            session_id=sessionId,
             question_uid=questionUid,
             selected_option=payload.selectedOption,
             subjective_answer=payload.subjectiveAnswer,
@@ -146,7 +147,8 @@ async def upload_exam_subjective_answer_image_endpoint(
         return upload_exam_subjective_answer_image(
             db,
             user=user,
-            session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
+            exam_code=examCode,
+            session_id=sessionId,
             question_uid=questionUid,
             request_base_url=str(request.base_url),
             filename=file.filename,
@@ -169,7 +171,8 @@ def retry_exam_subjective_answer_ocr_endpoint(
         return retry_exam_subjective_answer_ocr(
             db,
             user=user,
-            session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
+            exam_code=examCode,
+            session_id=sessionId,
             question_uid=questionUid,
         )
     except ServiceError as error:
@@ -187,7 +190,8 @@ def abandon_exam_session(
         return abandon_exam_session_payload(
             db,
             user=user,
-            session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
+            exam_code=examCode,
+            session_id=sessionId,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error
@@ -204,7 +208,8 @@ def submit_exam_session(
         return submit_exam_session_payload(
             db,
             user=user,
-            session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
+            exam_code=examCode,
+            session_id=sessionId,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error
@@ -221,7 +226,8 @@ def get_exam_session_result(
         return get_exam_result_payload_for_user(
             db,
             user=user,
-            session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
+            exam_code=examCode,
+            session_id=sessionId,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error
@@ -239,7 +245,8 @@ def get_exam_session_review(
         return get_exam_review_payload_for_user(
             db,
             user=user,
-            session_id=resolve_session_or_404(db, sessionId, user, examCode).id,
+            exam_code=examCode,
+            session_id=sessionId,
             scope=scope,
         )
     except ServiceError as error:
@@ -259,11 +266,9 @@ def create_exam_stream_token_endpoint(
     session_id = None
     year = None
     if channel == "session_result":
-        session = resolve_session_or_404(db, payload.sessionId or 0, user)
+        session = resolve_session_or_404(db, payload.sessionId or 0, user, payload.examCode)
         if session.status == "in_progress":
             raise HTTPException(status_code=409, detail="考试尚未交卷")
-        if session.exam_code != payload.examCode:
-            raise HTTPException(status_code=422, detail="examCode 与考试会话不匹配")
         session_id = int(session.id)
         year = int(session.year)
     else:

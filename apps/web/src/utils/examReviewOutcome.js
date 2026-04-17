@@ -1,6 +1,10 @@
 import { resolveQuestionUiType } from '@408zhentiqiang/frontend-shared/domain/question-taxonomy'
 
 function normalizeQuestionType(item = {}) {
+  const explicitType = String(item?.type || '').trim().toLowerCase()
+  if (explicitType) {
+    return explicitType
+  }
   return resolveQuestionUiType(item)
 }
 
@@ -19,7 +23,7 @@ function normalizeScore(value) {
 
 function resolveChoiceOutcome(item = {}) {
   const selectedOption = normalizeOption(item?.selectedOption)
-  const correctAnswer = normalizeOption(item?.correctAnswer || item?.answer)
+  const correctAnswer = normalizeOption(item?.correctAnswer)
   const isCorrect = Boolean(selectedOption && correctAnswer && selectedOption === correctAnswer)
 
   return {

@@ -26,15 +26,8 @@ export function normalizeQuestion(item) {
   const questionTypeCode = normalizeToken(item?.questionTypeCode ?? questionType)
   const section = normalizeToken(item?.section)
   const sectionLabel = normalizeToken(item?.sectionLabel) || (examCode && section ? getLearningSectionLabel(examCode, section) : '')
-  const uiType = resolveQuestionUiType({
-    type: item?.type,
-    answerType,
-    questionType,
-    questionTypeCode,
-    resultViewKey: item?.resultViewKey,
-    subjectiveAnswer: item?.subjectiveAnswer,
-    subjectiveAnswerAttachment: item?.subjectiveAnswerAttachment
-  })
+  const explicitType = normalizeToken(item?.type).toLowerCase()
+  const uiType = explicitType || resolveQuestionUiType({ questionType, questionTypeCode })
   const gradingRubric = item?.gradingRubric ?? {}
   const rubricCorrectAnswer = normalizeToken(gradingRubric?.extension?.correctAnswer)
   const resolvedCorrectAnswer =

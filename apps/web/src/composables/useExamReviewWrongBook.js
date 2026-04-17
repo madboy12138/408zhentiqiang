@@ -22,7 +22,7 @@ export function useExamReviewWrongBook({ wrongBookStore, examCode = '', onUpdate
 
   function isObjectiveWrongReviewItem(item) {
     const selectedOption = String(item?.selectedOption || '').trim().toUpperCase()
-    const correctAnswer = String(item?.correctAnswer || item?.answer || '').trim().toUpperCase()
+    const correctAnswer = String(item?.correctAnswer || '').trim().toUpperCase()
     return Boolean(
       isChoiceQuestionType(item?.type) && selectedOption && correctAnswer && selectedOption !== correctAnswer
     )
