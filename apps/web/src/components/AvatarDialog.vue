@@ -301,8 +301,8 @@ function toggleDeleteSection() {
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   z-index: 55;
 }
 
@@ -317,10 +317,12 @@ function toggleDeleteSection() {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.82) 100%);
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.16);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
 }
 
 .dialog-header {
@@ -334,10 +336,10 @@ function toggleDeleteSection() {
 
 .dialog-header h3 {
   margin: 0;
-  color: #111827;
+  color: #0f172a;
   font-size: 1.4rem;
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .close-btn {
@@ -346,18 +348,19 @@ function toggleDeleteSection() {
   justify-content: center;
   width: 2rem;
   height: 2rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid rgba(226, 232, 240, 0.8);
   border-radius: 8px;
-  background: #ffffff;
-  color: #6b7280;
+  background: rgba(255, 255, 255, 0.6);
+  color: #64748b;
   cursor: pointer;
-  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
 }
 
 .close-btn:hover {
-  border-color: #cbd5e1;
-  color: #111827;
-  background: #f9fafb;
+  transform: scale(1.05);
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.9);
 }
 
 .close-btn svg {
@@ -391,6 +394,7 @@ function toggleDeleteSection() {
   background: #e2e8f0;
   flex-shrink: 0;
   object-fit: cover;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
 }
 
 .profile-top-copy {
@@ -429,30 +433,35 @@ function toggleDeleteSection() {
   width: 100%;
   min-width: 0;
   height: 44px;
-  border: 1px solid #dbe3ee;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.5);
+  color: #0f172a;
   font: inherit;
   padding: 0 14px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  font-weight: 600;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.02);
 }
 
 .profile-name-input::placeholder,
 .danger-input::placeholder {
   color: #94a3b8;
+  font-weight: 400;
 }
 
 .profile-name-input:focus,
 .danger-input:focus {
   outline: none;
-  border-color: rgba(37, 99, 235, 0.42);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  background: #ffffff;
+  border-color: var(--card-accent, #3b82f6);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent, #3b82f6) 12%, transparent);
 }
 
 .profile-name-input:disabled,
 .danger-input:disabled {
-  background: #f8fafc;
+  background: rgba(248, 250, 252, 0.6);
+  color: #94a3b8;
 }
 
 .hidden-file-input {
@@ -476,15 +485,17 @@ function toggleDeleteSection() {
 }
 
 .ghost-btn {
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  background: rgba(255, 255, 255, 0.6);
   color: #475569;
 }
 
 .ghost-btn:hover:not(:disabled) {
-  border-color: rgba(191, 219, 254, 0.92);
-  background: #f8fbff;
-  color: var(--learn-primary-strong);
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--card-accent, #3b82f6) 40%, transparent 60%);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--card-accent-strong, #1d4ed8);
+  box-shadow: 0 6px 12px rgba(15, 23, 42, 0.04);
 }
 
 .ghost-btn-sm {
@@ -495,13 +506,17 @@ function toggleDeleteSection() {
 
 .primary-btn {
   border: 1px solid transparent;
-  background: linear-gradient(135deg, var(--learn-primary) 0%, var(--learn-primary-strong) 100%);
+  background: linear-gradient(135deg, var(--card-accent, #3b82f6) 0%, var(--card-accent-strong, #1d4ed8) 100%);
   color: #ffffff;
-  box-shadow: 0 12px 24px rgba(37, 99, 235, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 24px color-mix(in srgb, var(--card-accent, #3b82f6) 18%, rgba(15, 23, 42, 0.04));
 }
 
 .primary-btn:hover:not(:disabled) {
-  box-shadow: 0 14px 30px rgba(37, 99, 235, 0.2);
+  transform: translateY(-1px);
+  filter: brightness(1.03);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--card-accent, #3b82f6) 24%, rgba(15, 23, 42, 0.08));
 }
 
 .danger-btn {
@@ -534,7 +549,7 @@ function toggleDeleteSection() {
 
 .section-divider {
   margin: 20px 0;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid rgba(255, 255, 255, 0.6);
 }
 
 .subject-summary {
@@ -576,7 +591,7 @@ function toggleDeleteSection() {
 .danger-panel {
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid #f3f4f6;
+  border-top: 1px solid rgba(255, 255, 255, 0.6);
 }
 
 .danger-copy {
@@ -588,11 +603,13 @@ function toggleDeleteSection() {
 
 .danger-input {
   border-color: rgba(248, 113, 113, 0.28);
-  background: #fff7f7;
+  background: rgba(254, 242, 242, 0.6);
+  color: #991b1b;
 }
 
 .danger-input:focus {
-  border-color: rgba(239, 68, 68, 0.42);
+  background: #ffffff;
+  border-color: rgba(239, 68, 68, 0.6);
   box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
 }
 
@@ -603,8 +620,8 @@ function toggleDeleteSection() {
   justify-content: space-between;
   gap: 12px;
   padding: 16px 24px 24px;
-  border-top: 1px solid #f3f4f6;
-  background: #ffffff;
+  border-top: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .danger-link {
