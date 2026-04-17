@@ -55,13 +55,17 @@ const subjectGridColumnCount = computed(() => {
 
     <template v-else-if="result?.session">
       <header class="result-head">
-        <div class="result-head-row">
-          <LearningBackButton class="page-back-btn" label="返回" @click="goBackToMockExam" />
-          <span v-if="currentExamWorkspaceCard?.title" class="result-workspace-pill">{{ currentExamWorkspaceCard.title }}</span>
+        <nav class="result-head-nav">
+          <LearningBackButton class="page-back-btn" label="返回模考中心" @click="goBackToMockExam" />
+        </nav>
+        <div class="result-head-content">
+          <div class="result-head-tags">
+            <span v-if="currentExamWorkspaceCard?.title" class="result-workspace-pill">{{ currentExamWorkspaceCard.title }}</span>
+            <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
+          </div>
           <h2>模考结果</h2>
-          <span v-if="result?.session?.year" class="result-session-chip">{{ `${result.session.year} 年真题模考` }}</span>
+          <p v-if="durationSummaryText" class="result-duration-summary">{{ durationSummaryText }}</p>
         </div>
-        <p v-if="durationSummaryText" class="result-duration-summary">{{ durationSummaryText }}</p>
       </header>
 
       <section class="result-top-stage">
@@ -380,9 +384,9 @@ const subjectGridColumnCount = computed(() => {
 
 .result-head {
   display: grid;
-  gap: 1rem;
+  gap: 2rem;
   max-width: 58rem;
-  margin-bottom: 0.5rem;
+  margin-bottom: 2rem;
   animation: fadeInDown 0.6s ease-out;
 }
 
@@ -391,31 +395,37 @@ const subjectGridColumnCount = computed(() => {
   100% { opacity: 1; transform: translateY(0); }
 }
 
-.result-head-row {
+.result-head-nav {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+}
+
+.result-head-content {
+  display: grid;
   gap: 1rem;
 }
 
-.result-head-row h2 {
+.result-head-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.result-head h2 {
   margin: 0;
-  font-size: clamp(2.4rem, 4vw, 3.2rem);
+  font-size: clamp(2.8rem, 5vw, 4.2rem);
+  line-height: 1.1;
   font-weight: 800;
   color: var(--text-main);
   letter-spacing: -0.02em;
 }
 
-.result-head p {
+.result-head p,
+.result-duration-summary {
   margin: 0;
   max-width: 50rem;
   color: var(--text-muted);
-  font-size: 0.95rem;
+  font-size: 1rem;
   line-height: 1.6;
-}
-
-.result-duration-summary {
-  color: var(--text-muted);
   font-weight: 600;
 }
 
