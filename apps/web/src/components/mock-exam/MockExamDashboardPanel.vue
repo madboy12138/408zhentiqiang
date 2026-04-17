@@ -37,37 +37,11 @@ defineEmits(['show-history', 'hero-action'])
               <h2>{{ heroMeta?.title }}</h2>
               <p>{{ heroMeta?.summary }}</p>
             </div>
-          </div>
 
-          <div class="hero-primary-stat">
-            <span>{{ dashboardStats?.[0]?.label || '本年均分' }}</span>
-            <strong>{{ dashboardStats?.[0]?.value || '--' }}</strong>
-            <p>{{ dashboardStats?.[0]?.detail || '暂无' }}</p>
-          </div>
-
-          <div v-if="heroTagList?.length" class="hero-tags">
-            <span v-for="item in heroTagList" :key="item.label" class="status-tag" :class="item.tone">
-              {{ item.label }}
-            </span>
-          </div>
-
-          <div
-            v-if="heroBannerVisible"
-            class="hero-banner learn-glass-panel"
-            :class="{ 'is-updating': heroBannerActionMode === 'view_result', 'is-review-ready': heroBannerActionMode === 'review' }"
-          >
-            <div class="hero-banner-copy">
-              <span class="hero-banner-state">{{ heroBannerStateLabel || '建议' }}</span>
-              <p>{{ heroBannerText }}</p>
-            </div>
-
-            <div class="hero-side-actions">
-              <button type="button" class="learn-btn learn-btn-secondary" @click="$emit('show-history')">
-                {{ heroMeta?.secondaryActionLabel }}
-              </button>
+            <div v-if="heroBannerVisible" class="hero-actions">
               <button
                 type="button"
-                class="learn-btn learn-btn-primary hero-primary-cta"
+                class="learn-btn learn-btn-primary hero-primary-cta btn-large"
                 :class="{ 'is-review-cta': heroBannerActionMode === 'review' }"
                 :disabled="creating || !selectedYearCard"
                 @click="$emit('hero-action')"
@@ -78,6 +52,28 @@ defineEmits(['show-history', 'hero-action'])
                   <path d="m10.75 5 4.5 5-4.5 5" />
                 </svg>
               </button>
+              <button 
+                v-if="heroMeta?.secondaryActionLabel"
+                type="button" 
+                class="learn-btn learn-btn-secondary btn-large" 
+                @click="$emit('show-history')"
+              >
+                {{ heroMeta.secondaryActionLabel }}
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-stats-row">
+            <div class="hero-primary-stat">
+              <span>{{ dashboardStats?.[0]?.label || '本年均分' }}</span>
+              <strong>{{ dashboardStats?.[0]?.value || '--' }}</strong>
+              <p>{{ dashboardStats?.[0]?.detail || '暂无' }}</p>
+            </div>
+
+            <div v-if="heroTagList?.length" class="hero-tags">
+              <span v-for="item in heroTagList" :key="item.label" class="status-tag" :class="item.tone">
+                {{ item.label }}
+              </span>
             </div>
           </div>
         </div>
@@ -165,7 +161,11 @@ defineEmits(['show-history', 'hero-action'])
   min-width: 0;
 }
 
-.hero-card-head,
+.hero-card-head {
+  display: grid;
+  gap: 20px;
+}
+
 .hero-copy {
   display: grid;
   gap: 12px;
@@ -193,6 +193,13 @@ defineEmits(['show-history', 'hero-action'])
   margin: 0;
   color: var(--text-muted, #64748b);
   line-height: 1.6;
+}
+
+.hero-stats-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  margin-top: 12px;
 }
 
 .hero-primary-stat {
@@ -226,6 +233,7 @@ defineEmits(['show-history', 'hero-action'])
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  padding-bottom: 6px;
 }
 
 .status-tag {
@@ -245,41 +253,50 @@ defineEmits(['show-history', 'hero-action'])
 .status-tag.orange { background: rgba(251, 146, 60, 0.1); color: #c2410c; }
 .status-tag.emerald { background: rgba(52, 211, 153, 0.1); color: #047857; }
 
-.hero-banner {
-  display: grid;
-  gap: 20px;
-  padding: 24px;
-  border-radius: 16px;
-  background: var(--glass-panel, rgba(255, 255, 255, 0.7));
-  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.8));
-}
-
-.hero-banner-copy {
-  display: grid;
-  gap: 10px;
-}
-
-.hero-banner-state {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  min-height: 26px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: rgba(241, 245, 249, 0.8);
-  color: var(--card-accent-strong, #3b82f6);
-  font-size: 0.75rem;
-  font-weight: 800;
-}
-.hero-banner-copy p {
-  margin: 0;
-  color: var(--text-muted, #64748b);
-}
-
-.hero-side-actions {
+.hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.hero-actions .learn-btn {
+  min-height: 52px;
+  padding: 0 32px;
+  border-radius: 14px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hero-primary-cta {
+  background: linear-gradient(135deg, var(--card-accent, #3b82f6) 0%, var(--card-accent-strong, #1d4ed8) 100%);
+  color: #fff;
+  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.3);
+}
+
+.hero-primary-cta:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(59, 130, 246, 0.4);
+}
+
+.hero-primary-cta.is-review-cta {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.3);
+}
+
+.hero-primary-cta.is-review-cta:not(:disabled):hover {
+  box-shadow: 0 12px 28px rgba(249, 115, 22, 0.4);
+}
+
+.learn-btn-secondary.btn-large {
+  background: rgba(248, 250, 252, 0.8);
+  color: var(--text-main, #0f172a);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+}
+.learn-btn-secondary.btn-large:hover {
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
 }
 
 .hero-visual {
@@ -406,8 +423,8 @@ defineEmits(['show-history', 'hero-action'])
   gap: 10px;
 }
 .hero-primary-cta svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   stroke: currentColor;
   stroke-width: 2.5;
   fill: none;
@@ -428,11 +445,18 @@ defineEmits(['show-history', 'hero-action'])
     min-height: 200px;
     order: -1;
   }
-  .hero-side-actions {
+  .hero-actions {
     width: 100%;
   }
-  .hero-side-actions > * {
-    width: 100%;
+  .hero-actions > * {
+    flex: 1;
+    min-width: 140px;
+    justify-content: center;
+  }
+  .hero-stats-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
   }
 }
 @media (max-width: 720px) {
