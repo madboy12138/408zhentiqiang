@@ -181,53 +181,43 @@ function switchMode(mode) {
 .segmented-nav {
   display: flex;
   align-items: center;
-  gap: 1.2rem;
+  gap: 0.4rem;
   min-width: 0;
   flex: 0 1 auto;
+  padding: 0.35rem;
+  background: var(--learn-panel-bg-solid, rgba(255, 255, 255, 0.8));
+  border: 1px solid var(--learn-line-soft, #e2e8f0);
+  border-radius: 999px;
+  box-shadow: var(--learn-panel-shadow-soft, 0 4px 6px -1px rgba(0, 0, 0, 0.05));
+  backdrop-filter: blur(18px);
 }
 
 .nav-tab {
   position: relative;
-  min-height: 44px;
-  padding: 0.7rem 0 0.76rem;
+  min-height: 36px;
+  padding: 0.5rem 1.4rem;
   border: none;
   background: transparent;
   color: var(--learn-text-body);
   font-size: 0.95rem;
   line-height: 1.1;
-  transition: color 0.2s ease, opacity 0.2s ease;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   font-weight: 700;
-}
-
-.nav-tab::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 0.18rem;
-  width: 1.75rem;
-  height: 4px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #2563eb 0%, #1d4ed8 100%);
-  transform: translateX(-50%) scaleX(0.4);
-  transform-origin: center;
-  opacity: 0;
-  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
-.nav-tab:hover {
+.nav-tab:hover:not(.active) {
   color: var(--learn-text-strong);
+  background: rgba(226, 232, 240, 0.4);
 }
 
 .nav-tab.active {
-  color: #1d4ed8;
-  font-size: 1rem;
+  color: #ffffff;
   font-weight: 800;
-}
-
-.nav-tab.active::after {
-  opacity: 1;
-  transform: translateX(-50%) scaleX(1);
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+  transform: scale(1.02);
 }
 
 .login-link {
@@ -398,14 +388,13 @@ function switchMode(mode) {
   .segmented-nav {
     grid-area: nav;
     width: 100%;
-    justify-content: space-between;
-    gap: 0.6rem;
+    justify-content: center;
+    gap: 0.4rem;
   }
 
   .nav-tab {
     flex: 1;
     text-align: center;
-    min-height: 44px;
   }
 
   .login-link {
@@ -437,16 +426,13 @@ function switchMode(mode) {
 
   .segmented-nav {
     gap: 0.25rem;
+    padding: 0.25rem;
   }
 
   .nav-tab {
-    font-size: 0.92rem;
-    padding-top: 0.62rem;
-    padding-bottom: 0.72rem;
-  }
-
-  .nav-tab.active {
-    font-size: 0.98rem;
+    font-size: 0.88rem;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
   }
 
   .user-name {
