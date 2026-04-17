@@ -6,10 +6,10 @@
       "standardDurationMinutes": 180,
       "totalScore": 150,
       "sections": [
-        { "code": "ds", "label": "数据结构", "order": 1, "knowledgeTaxonomyKey": "ds" },
-        { "code": "co", "label": "计算机组成原理", "order": 2, "knowledgeTaxonomyKey": "co" },
-        { "code": "os", "label": "操作系统", "order": 3, "knowledgeTaxonomyKey": "os" },
-        { "code": "cn", "label": "计算机网络", "order": 4, "knowledgeTaxonomyKey": "cn" }
+        { "code": "ds", "label": "数据结构", "order": 1, "knowledgeTaxonomyKey": "408_ds" },
+        { "code": "co", "label": "计算机组成原理", "order": 2, "knowledgeTaxonomyKey": "408_co" },
+        { "code": "os", "label": "操作系统", "order": 3, "knowledgeTaxonomyKey": "408_os" },
+        { "code": "cn", "label": "计算机网络", "order": 4, "knowledgeTaxonomyKey": "408_cn" }
       ],
       "questionTypes": [
         {
@@ -35,9 +35,9 @@
       "standardDurationMinutes": 180,
       "totalScore": 150,
       "sections": [
-        { "code": "math", "label": "数学基础", "order": 1, "knowledgeTaxonomyKey": "math" },
-        { "code": "logic", "label": "逻辑推理", "order": 2, "knowledgeTaxonomyKey": "logic" },
-        { "code": "writing", "label": "写作", "order": 3, "knowledgeTaxonomyKey": "writing" }
+        { "code": "math", "label": "数学基础", "order": 1, "knowledgeTaxonomyKey": "396_math" },
+        { "code": "logic", "label": "逻辑推理", "order": 2, "knowledgeTaxonomyKey": "396_logic" },
+        { "code": "writing", "label": "写作", "order": 3, "knowledgeTaxonomyKey": "396_writing" }
       ],
       "questionTypes": [
         {
@@ -75,10 +75,10 @@
       "standardDurationMinutes": 180,
       "totalScore": 150,
       "sections": [
-        { "code": "principles", "label": "教育学原理", "order": 1, "knowledgeTaxonomyKey": "principles" },
-        { "code": "cn_history", "label": "中国教育史", "order": 2, "knowledgeTaxonomyKey": "cn_history" },
-        { "code": "foreign_history", "label": "外国教育史", "order": 3, "knowledgeTaxonomyKey": "foreign_history" },
-        { "code": "psychology", "label": "教育心理学", "order": 4, "knowledgeTaxonomyKey": "psychology" }
+        { "code": "principles", "label": "教育学原理", "order": 1, "knowledgeTaxonomyKey": "333_principles" },
+        { "code": "cn_history", "label": "中国教育史", "order": 2, "knowledgeTaxonomyKey": "333_cn_history" },
+        { "code": "foreign_history", "label": "外国教育史", "order": 3, "knowledgeTaxonomyKey": "333_foreign_history" },
+        { "code": "psychology", "label": "教育心理学", "order": 4, "knowledgeTaxonomyKey": "333_psychology" }
       ],
       "questionTypes": [
         {
@@ -104,9 +104,9 @@
       "standardDurationMinutes": 180,
       "totalScore": 200,
       "sections": [
-        { "code": "math", "label": "数学基础", "order": 1, "knowledgeTaxonomyKey": "math" },
-        { "code": "logic", "label": "逻辑推理", "order": 2, "knowledgeTaxonomyKey": "logic" },
-        { "code": "writing", "label": "写作", "order": 3, "knowledgeTaxonomyKey": "writing" }
+        { "code": "math", "label": "数学基础", "order": 1, "knowledgeTaxonomyKey": "199_math" },
+        { "code": "logic", "label": "逻辑推理", "order": 2, "knowledgeTaxonomyKey": "199_logic" },
+        { "code": "writing", "label": "写作", "order": 3, "knowledgeTaxonomyKey": "199_writing" }
       ],
       "questionTypes": [
         {
@@ -138,9 +138,9 @@
       "standardDurationMinutes": 180,
       "totalScore": 150,
       "sections": [
-        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "advanced_math" },
-        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "linear_algebra" },
-        { "code": "probability", "label": "概率论与数理统计", "order": 3, "knowledgeTaxonomyKey": "probability" }
+        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "301_advanced_math" },
+        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "301_linear_algebra" },
+        { "code": "probability", "label": "概率论与数理统计", "order": 3, "knowledgeTaxonomyKey": "301_probability" }
       ],
       "questionTypes": [
         {
@@ -172,8 +172,8 @@
       "standardDurationMinutes": 180,
       "totalScore": 150,
       "sections": [
-        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "advanced_math" },
-        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "linear_algebra" }
+        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "302_advanced_math" },
+        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "302_linear_algebra" }
       ],
       "questionTypes": [
         {
@@ -205,9 +205,9 @@
       "standardDurationMinutes": 180,
       "totalScore": 150,
       "sections": [
-        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "advanced_math" },
-        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "linear_algebra" },
-        { "code": "probability", "label": "概率论与数理统计", "order": 3, "knowledgeTaxonomyKey": "probability" }
+        { "code": "advanced_math", "label": "高等数学", "order": 1, "knowledgeTaxonomyKey": "303_advanced_math" },
+        { "code": "linear_algebra", "label": "线性代数", "order": 2, "knowledgeTaxonomyKey": "303_linear_algebra" },
+        { "code": "probability", "label": "概率论与数理统计", "order": 3, "knowledgeTaxonomyKey": "303_probability" }
       ],
       "questionTypes": [
         {

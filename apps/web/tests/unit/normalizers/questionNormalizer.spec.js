@@ -87,7 +87,7 @@ describe('questionNormalizer', () => {
       answerType: 'structured_text',
       questionType: 'comprehensive',
       section: 'principles',
-      pointIds: ['EP-4-1']
+      pointIds: ['333-EP-4-1']
     })
 
     expect(normalized).toMatchObject({
@@ -96,7 +96,7 @@ describe('questionNormalizer', () => {
       section: 'principles',
       sectionLabel: '教育学原理',
       subjectLabel: '教育学原理',
-      pointIds: ['EP-4-1']
+      pointIds: ['333-EP-4-1']
     })
   })
 })

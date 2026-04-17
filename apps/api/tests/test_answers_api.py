@@ -70,7 +70,7 @@ class AnswersApiTestCase(unittest.TestCase):
                         title="选择题 1",
                         stem="第一题题干",
                         analysis="第一题解析",
-                        point_ids=["DS-1-1"],
+                        point_ids=["408-DS-1-1"],
                         options=[
                             {"key": "A", "text": "选项 A"},
                             {"key": "B", "text": "选项 B"},
@@ -89,7 +89,7 @@ class AnswersApiTestCase(unittest.TestCase):
                         title="主观题 41",
                         stem="主观题题干",
                         analysis="主观题解析",
-                        point_ids=["OS-1-1"],
+                        point_ids=["408-OS-1-1"],
                         options=[],
                         answer="",
                         sub_questions=[{"id": 1, "stem": "请回答", "answer": ""}],

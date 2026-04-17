@@ -192,7 +192,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
                 "section": "writing",
                 "score": 20,
                 "title": "396 写作题",
-                "pointIds": ["WR-1-1"],
+                "pointIds": ["396-WR-1-1"],
                 "answer": "参考范文",
                 "subQuestions": [{"id": 1, "stem": "完成写作"}],
                 "gradingRubric": {
@@ -213,6 +213,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(row["result_view_key"], "essay")
         self.assertEqual(row["grading_rubric"]["templateKey"], "essay_rubric")
         self.assertEqual(row["grading_rubric"]["templateVersion"], "v1")
+        self.assertEqual(row["point_ids"], ["396-WR-1-1"])
 
     def test_build_question_row_from_source_supports_333_comprehensive(self) -> None:
         row = build_question_row_from_source(
@@ -225,7 +226,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
                 "section": "principles",
                 "score": 30,
                 "title": "333 教育综合综合题",
-                "pointIds": ["EP-4-1"],
+                "pointIds": ["333-EP-4-1"],
                 "answer": "参考答案",
                 "subQuestions": [{"id": 1, "stem": "论述启发性教学原则"}],
                 "gradingRubric": {
@@ -275,7 +276,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
                 "section": "advanced_math",
                 "score": 4,
                 "title": "301 填空题",
-                "pointIds": ["MATH-1-1"],
+                "pointIds": ["301-AM-1-1"],
                 "answer": "",
                 "subQuestions": [],
                 "gradingRubric": {
@@ -301,6 +302,7 @@ class ScoringMetadataServiceTestCase(unittest.TestCase):
         self.assertEqual(row["answer"], "")
         self.assertEqual(row["sub_questions"], [])
         self.assertEqual(row["grading_rubric"]["extension"]["correctAnswer"], r"$\frac{1}{2}$")
+        self.assertEqual(row["point_ids"], ["301-AM-1-1"])
 
 
 if __name__ == "__main__":

@@ -189,7 +189,7 @@ function buildQuestionPayload({ stamp, questionId, uploadedMarkdown = '', rubric
     section: 'ds',
     score: 15,
     title: `E2E 主观题评分依据链路 ${stamp}`,
-    pointIds: ['DS-1-1'],
+    pointIds: ['408-DS-1-1'],
     options: [],
     answer: '可使用顺序表或链表，并说明空结构、越界和终止条件。',
     stem: stemLines.join('\n'),

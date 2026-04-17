@@ -78,7 +78,7 @@ class WrongBookApiTestCase(unittest.TestCase):
                         title="选择题 1",
                         stem="第一题题干",
                         analysis="第一题解析",
-                        point_ids=["DS-1-1"],
+                        point_ids=["408-DS-1-1"],
                         options=[
                             {"key": "A", "text": "选项 A"},
                             {"key": "B", "text": "选项 B"},
@@ -97,7 +97,7 @@ class WrongBookApiTestCase(unittest.TestCase):
                         title="选择题 2",
                         stem="第二题题干",
                         analysis="第二题解析",
-                        point_ids=["CO-1-1"],
+                        point_ids=["408-CO-1-1"],
                         options=[
                             {"key": "A", "text": "选项 A"},
                             {"key": "B", "text": "选项 B"},

@@ -70,7 +70,7 @@ class QuestionsApiTestCase(unittest.TestCase):
                         title="链表选择题",
                         stem="关于链表的描述，哪一项正确？",
                         analysis="链表支持高效插入。",
-                        point_ids=["DS-1-1"],
+                        point_ids=["408-DS-1-1"],
                         options=[
                             {"key": "A", "text": "支持高效随机访问"},
                             {"key": "B", "text": "支持高效插入"},
@@ -89,7 +89,7 @@ class QuestionsApiTestCase(unittest.TestCase):
                         title="调度主观题",
                         stem="说明时间片轮转调度的基本思想。",
                         analysis="需要围绕时间片、轮换与响应性展开。",
-                        point_ids=["OS-2-1"],
+                        point_ids=["408-OS-2-1"],
                         options=[],
                         answer="围绕时间片分配与轮换执行展开说明。",
                         sub_questions=[],

@@ -235,7 +235,7 @@ describe('AuthoringEditorPanel empty state', () => {
     expect(view.container.querySelector('[placeholder="请输入解析内容"]')?.getAttribute('rows')).toBe('4')
     expect(view.container.querySelector('[placeholder="请输入选项 A"]')?.classList.contains('textarea-empty')).toBe(true)
     expect(view.container.querySelector('[placeholder="请输入选项 A"]')?.getAttribute('rows')).toBe('2')
-    expect(view.container.querySelector('[placeholder="例如：DS-1-1, DS-5-5"]')?.classList.contains('textarea-empty')).toBe(true)
+    expect(view.container.querySelector('[placeholder="例如：408-DS-1-1, 408-DS-5-5"]')?.classList.contains('textarea-empty')).toBe(true)
 
     view.unmount()
   })
@@ -257,7 +257,7 @@ describe('AuthoringEditorPanel empty state', () => {
     })
 
     const helper = view.container.querySelector(
-      '[placeholder="通常无需预先填写。AI 生成评分依据时会根据完整题干自动拆出全部小问；这里只用于生成后人工微调。"]'
+      '[placeholder="如需手动补充或调整小问，可在这里逐行填写。"]'
     )
 
     expect(helper?.classList.contains('textarea-empty')).toBe(true)
@@ -270,7 +270,7 @@ describe('AuthoringEditorPanel empty state', () => {
     const view = mountEditorPanel({
       props: {
         form: createForm({
-          pointIdsText: 'DS-1-1'
+          pointIdsText: '408-DS-1-1'
         })
       }
     })
@@ -281,7 +281,7 @@ describe('AuthoringEditorPanel empty state', () => {
     expect(view.container.querySelector('[placeholder="请输入解析内容"]')?.getAttribute('rows')).toBe('8')
     expect(view.container.querySelector('[placeholder="请输入选项 A"]')?.classList.contains('textarea-empty')).toBe(false)
     expect(view.container.querySelector('[placeholder="请输入选项 A"]')?.getAttribute('rows')).toBe('4')
-    expect(view.container.querySelector('[placeholder="例如：DS-1-1, DS-5-5"]')?.classList.contains('textarea-empty')).toBe(false)
+    expect(view.container.querySelector('[placeholder="例如：408-DS-1-1, 408-DS-5-5"]')?.classList.contains('textarea-empty')).toBe(false)
 
     view.unmount()
   })

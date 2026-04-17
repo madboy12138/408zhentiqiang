@@ -162,17 +162,18 @@ export function useAdminQuestionDraftForm({
   const pointSuggestions = computed(() => {
     const taxonomyKey = getSectionTaxonomyKey(form.examCode, form.section)
     const syllabusSubject = getSyllabusSubjectNameByKey(taxonomyKey)
-    return syllabusSubject ? getOrderedPointEntriesBySubject(syllabusSubject) : []
+    return syllabusSubject ? getOrderedPointEntriesBySubject(syllabusSubject, { taxonomyKey }) : []
   })
   const selectedPointEntries = computed(() =>
     pointIds.value.map((pointId) => {
+      const taxonomyKey = getSectionTaxonomyKey(form.examCode, form.section)
       const matchedPoint = pointSuggestions.value.find((item) => item.id === pointId)
       if (matchedPoint) return matchedPoint
 
       return {
         id: pointId,
-        name: getSyllabusPointName(pointId),
-        displayLabel: getSyllabusPointName(pointId)
+        name: getSyllabusPointName(pointId, { taxonomyKey }),
+        displayLabel: getSyllabusPointName(pointId, { taxonomyKey })
       }
     })
   )

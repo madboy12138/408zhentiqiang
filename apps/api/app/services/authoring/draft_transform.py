@@ -8,6 +8,7 @@ from app.core.exam_fields import (
     answer_type_uses_option_selection,
     normalize_answer_type,
 )
+from app.core.syllabus_config import require_canonical_syllabus_point_ids
 from app.db.session import SessionLocal
 from app.services.scoring_metadata_service import (
     derive_question_type_semantics_from_config,
@@ -28,25 +29,6 @@ FORMULA_IGNORED_REGION_PATTERNS = (
     re.compile(r"`[^`\n]*`"),
     re.compile(r"!\[[^\]]*]\([^)\n]*\)"),
 )
-
-
-def parse_point_ids(raw_value) -> list[str]:
-    if isinstance(raw_value, str):
-        tokens = re.split(r"[\s,，;；]+", raw_value)
-    elif isinstance(raw_value, list):
-        tokens = raw_value
-    else:
-        tokens = []
-
-    normalized: list[str] = []
-    seen: set[str] = set()
-    for token in tokens:
-        point_id = str(token or "").strip()
-        if not point_id or point_id in seen:
-            continue
-        normalized.append(point_id)
-        seen.add(point_id)
-    return normalized
 
 
 def parse_options(raw_options) -> list[dict]:
@@ -265,7 +247,6 @@ def build_question_row_from_source(
     question_type = str(data.get("questionType") or "").strip()
     section = str(data.get("section") or "").strip()
     title = str(data.get("title") or "").strip()
-    point_ids = parse_point_ids(data.get("pointIds") or [])
     stem_text = str(stem or "").strip()
     analysis_text = str(analysis or data.get("analysis") or "").strip()
 
@@ -283,10 +264,16 @@ def build_question_row_from_source(
         raise ValueError(f"{source_label} section 不能为空")
     if not title:
         raise ValueError(f"{source_label} title 不能为空")
-    if not point_ids:
-        raise ValueError(f"{source_label} pointIds 不能为空")
     if not stem_text:
         raise ValueError(f"{source_label} 必须包含题干")
+
+    point_ids = require_canonical_syllabus_point_ids(
+        exam_code=exam_code,
+        section_code=section,
+        point_ids=data.get("pointIds") or [],
+    )
+    if not point_ids:
+        raise ValueError(f"{source_label} pointIds 不能为空")
 
     options: list[dict] = []
     answer = ""

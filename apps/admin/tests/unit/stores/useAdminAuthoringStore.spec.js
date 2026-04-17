@@ -132,7 +132,7 @@ describe('useAdminAuthoringPage', () => {
         section: 'ds',
         score: 2,
         title: '复杂度判断',
-        pointIds: ['DS-1-1'],
+        pointIds: ['408-DS-1-1'],
         options: [
           { key: 'A', text: 'O(1)' },
           { key: 'B', text: 'O(n)' }
@@ -254,14 +254,14 @@ describe('useAdminAuthoringPage', () => {
     const { useAdminAuthoringPage } = await loadStoreModule()
     const store = createLegacyStore(useAdminAuthoringPage())
 
-    store.togglePoint('DS-1-1')
+    store.togglePoint('408-DS-1-1')
     store.pointSearchQuery.value = '复杂度'
 
-    expect(store.form.pointIdsText).toBe('DS-1-1')
+    expect(store.form.pointIdsText).toBe('408-DS-1-1')
     expect(store.selectedPointEntries.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'DS-1-1',
+          id: '408-DS-1-1',
           name: '算法复杂度分析'
         })
       ])
@@ -269,7 +269,7 @@ describe('useAdminAuthoringPage', () => {
     expect(store.filteredPointSuggestions.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'DS-1-1'
+          id: '408-DS-1-1'
         })
       ])
     )
@@ -322,13 +322,13 @@ describe('useAdminAuthoringPage', () => {
     ])
 
     store.form.section = 'principles'
-    store.togglePoint('EP-4-1')
+    store.togglePoint('333-EP-4-1')
     store.pointSearchQuery.value = '教学'
 
     expect(store.selectedPointEntries.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'EP-4-1',
+          id: '333-EP-4-1',
           name: '教学过程与教学原则'
         })
       ])
@@ -336,7 +336,7 @@ describe('useAdminAuthoringPage', () => {
     expect(store.filteredPointSuggestions.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'EP-4-1'
+          id: '333-EP-4-1'
         })
       ])
     )
@@ -357,7 +357,7 @@ describe('useAdminAuthoringPage', () => {
     expect(store.filteredPointSuggestions.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'MATH-1-1',
+          id: '396-MATH-1-1',
           name: '函数值与代入计算'
         })
       ])
@@ -368,19 +368,19 @@ describe('useAdminAuthoringPage', () => {
     expect(store.filteredPointSuggestions.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'LOGIC-2-2',
+          id: '396-LOGIC-2-2',
           name: '论证错误识别'
         })
       ])
     )
 
     store.form.section = 'writing'
-    store.togglePoint('WR-1-1')
+    store.togglePoint('396-WR-1-1')
     store.pointSearchQuery.value = '论说文'
     expect(store.selectedPointEntries.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'WR-1-1',
+          id: '396-WR-1-1',
           name: '论说文审题与结构'
         })
       ])
@@ -388,7 +388,36 @@ describe('useAdminAuthoringPage', () => {
     expect(store.filteredPointSuggestions.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'WR-1-1'
+          id: '396-WR-1-1'
+        })
+      ])
+    )
+  })
+
+  it('keeps 396 and 199 taxonomy suggestions isolated by exam code', async () => {
+    routerState.currentRoute.value = { query: { exam: '396' } }
+    getAuthoringMetadataMock.mockResolvedValue({ items: [] })
+
+    const { useAdminAuthoringPage } = await loadStoreModule()
+    const store = createLegacyStore(useAdminAuthoringPage())
+
+    store.form.section = 'math'
+    store.pointSearchQuery.value = '函数'
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: '396-MATH-1-1'
+        })
+      ])
+    )
+
+    store.setDraftExamCode('199')
+    store.form.section = 'math'
+    store.pointSearchQuery.value = '函数'
+    expect(store.filteredPointSuggestions.value).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: '199-MATH-1-1'
         })
       ])
     )
@@ -413,7 +442,7 @@ describe('useAdminAuthoringPage', () => {
     expect(store.filteredPointSuggestions.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'AM-1-1',
+          id: '301-AM-1-1',
           name: '函数极限与连续'
         })
       ])
@@ -424,19 +453,19 @@ describe('useAdminAuthoringPage', () => {
     expect(store.filteredPointSuggestions.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'LA-4-1',
+          id: '301-LA-4-1',
           name: '特征值、特征向量与二次型'
         })
       ])
     )
 
     store.form.section = 'probability'
-    store.togglePoint('PR-3-1')
+    store.togglePoint('301-PR-3-1')
     store.pointSearchQuery.value = '数字特征'
     expect(store.selectedPointEntries.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'PR-3-1',
+          id: '301-PR-3-1',
           name: '数字特征'
         })
       ])
@@ -444,9 +473,36 @@ describe('useAdminAuthoringPage', () => {
     expect(store.filteredPointSuggestions.value).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          id: 'PR-3-1'
+          id: '301-PR-3-1'
         })
       ])
     )
+  })
+
+  it('keeps 301 302 and 303 taxonomy suggestions isolated by exam code', async () => {
+    const cases = [
+      { examCode: '301', expectedId: '301-AM-1-1' },
+      { examCode: '302', expectedId: '302-AM-1-1' },
+      { examCode: '303', expectedId: '303-AM-1-1' }
+    ]
+
+    for (const { examCode, expectedId } of cases) {
+      routerState.currentRoute.value = { query: { exam: examCode } }
+      getAuthoringMetadataMock.mockResolvedValue({ items: [] })
+
+      const { useAdminAuthoringPage } = await loadStoreModule()
+      const store = createLegacyStore(useAdminAuthoringPage())
+
+      store.form.section = 'advanced_math'
+      store.pointSearchQuery.value = '极限'
+
+      expect(store.filteredPointSuggestions.value).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: expectedId
+          })
+        ])
+      )
+    }
   })
 })

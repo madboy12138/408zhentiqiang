@@ -1,0 +1,4679 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-04-17",
+  "sourceCatalog": {
+    "333_outline_2023": {
+      "name": "2024年全国硕士研究生招生考试《教育综合考试大纲》正式公布",
+      "publisher": "教育部教育考试院",
+      "year": 2023,
+      "url": "https://yz.chsi.com.cn/kyzx/jybzc/202308/20230823/2293107421.html"
+    },
+    "408_outline_2025": {
+      "name": "408计算机学科专业基础考试大纲",
+      "publisher": "芜湖学院计算科学学院",
+      "year": 2025,
+      "url": "https://www.uwh.edu.cn/jkxy/detail/882/11591.html"
+    },
+    "exam_units_2015": {
+      "name": "命题及考试大纲编制单位一览表",
+      "publisher": "中国研究生招生信息网",
+      "year": 2015,
+      "url": "https://yz.chsi.com.cn/kyzx/kp/201509/20150914/1504174415.html"
+    },
+    "joint_math_396_199_2015": {
+      "name": "396和199考研数学的区别",
+      "publisher": "中国研究生招生信息网",
+      "year": 2015,
+      "url": "https://yz.chsi.com.cn/kyzx/math/201508/20150818/1503292170.html"
+    },
+    "math_volume_diff_2014": {
+      "name": "考研数学常识：卷种及考试内容",
+      "publisher": "中国研究生招生信息网",
+      "year": 2014,
+      "url": "https://yz.chsi.com.cn/kyzx/math/201404/20140416/893916235.html"
+    }
+  },
+  "taxonomies": [
+    {
+      "key": "408_ds",
+      "examCode": "408",
+      "examName": "计算机学科专业基础",
+      "sectionCode": "ds",
+      "sectionLabel": "数据结构",
+      "subjectCode": "DS",
+      "displayName": "数据结构",
+      "legacyTaxonomyKeys": [
+        "ds"
+      ],
+      "searchAliases": [
+        "408_ds",
+        "数据结构",
+        "408 数据结构",
+        "计算机学科专业基础 数据结构",
+        "408-ds",
+        "ds"
+      ],
+      "sourceRefs": [
+        "408_outline_2025",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "绪论与算法复杂度",
+          "shortName": "绪论",
+          "focus": "基本概念、抽象数据类型与复杂度分析",
+          "points": [
+            {
+              "id": "408-DS-1-1",
+              "name": "算法复杂度分析",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "DS-1-1"
+              ],
+              "searchAliases": [
+                "算法复杂度分析",
+                "DS-1-1",
+                "408-DS-1-1",
+                "数据结构 算法复杂度分析",
+                "数据结构 1.1",
+                "408 数据结构 算法复杂度分析",
+                "408 计算机学科专业基础 算法复杂度分析",
+                "ds 算法复杂度分析"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "线性表",
+          "shortName": "线性表",
+          "focus": "顺序表、链表与典型线性结构操作",
+          "points": [
+            {
+              "id": "408-DS-2-1",
+              "name": "线性表的顺序存储结构",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "DS-2-1"
+              ],
+              "searchAliases": [
+                "线性表的顺序存储结构",
+                "DS-2-1",
+                "408-DS-2-1",
+                "数据结构 线性表的顺序存储结构",
+                "数据结构 2.1",
+                "408 数据结构 线性表的顺序存储结构",
+                "408 计算机学科专业基础 线性表的顺序存储结构",
+                "ds 线性表的顺序存储结构"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-2-2",
+              "name": "线性表的链式存储结构",
+              "chapterNumber": "2",
+              "pointNumber": "2",
+              "legacyIds": [
+                "DS-2-2"
+              ],
+              "searchAliases": [
+                "线性表的链式存储结构",
+                "DS-2-2",
+                "408-DS-2-2",
+                "数据结构 线性表的链式存储结构",
+                "数据结构 2.2",
+                "408 数据结构 线性表的链式存储结构",
+                "408 计算机学科专业基础 线性表的链式存储结构",
+                "ds 线性表的链式存储结构"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "栈、队列与数组",
+          "shortName": "栈队列数组",
+          "focus": "栈、队列及数组压缩存储等高频题型",
+          "points": [
+            {
+              "id": "408-DS-3-1",
+              "name": "栈与队列的定义、性质与基本操作",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "DS-3-1"
+              ],
+              "searchAliases": [
+                "栈与队列的定义、性质与基本操作",
+                "DS-3-1",
+                "408-DS-3-1",
+                "数据结构 栈与队列的定义、性质与基本操作",
+                "数据结构 3.1",
+                "408 数据结构 栈与队列的定义、性质与基本操作",
+                "408 计算机学科专业基础 栈与队列的定义、性质与基本操作",
+                "ds 栈与队列的定义、性质与基本操作"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-3-2",
+              "name": "栈的应用：括号匹配与表达式求值",
+              "chapterNumber": "3",
+              "pointNumber": "2",
+              "legacyIds": [
+                "DS-3-2"
+              ],
+              "searchAliases": [
+                "栈的应用：括号匹配与表达式求值",
+                "DS-3-2",
+                "408-DS-3-2",
+                "数据结构 栈的应用：括号匹配与表达式求值",
+                "数据结构 3.2",
+                "408 数据结构 栈的应用：括号匹配与表达式求值",
+                "408 计算机学科专业基础 栈的应用：括号匹配与表达式求值",
+                "ds 栈的应用：括号匹配与表达式求值"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-3-3",
+              "name": "数组与特殊矩阵的压缩存储",
+              "chapterNumber": "3",
+              "pointNumber": "3",
+              "legacyIds": [
+                "DS-3-3"
+              ],
+              "searchAliases": [
+                "数组与特殊矩阵的压缩存储",
+                "DS-3-3",
+                "408-DS-3-3",
+                "数据结构 数组与特殊矩阵的压缩存储",
+                "数据结构 3.3",
+                "408 数据结构 数组与特殊矩阵的压缩存储",
+                "408 计算机学科专业基础 数组与特殊矩阵的压缩存储",
+                "ds 数组与特殊矩阵的压缩存储"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "树与二叉树",
+          "shortName": "树与二叉树",
+          "focus": "二叉树遍历、树森林转换与哈夫曼树",
+          "points": [
+            {
+              "id": "408-DS-4-1",
+              "name": "树与二叉树的定义、性质与存储",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "DS-4-1"
+              ],
+              "searchAliases": [
+                "树与二叉树的定义、性质与存储",
+                "DS-4-1",
+                "408-DS-4-1",
+                "数据结构 树与二叉树的定义、性质与存储",
+                "数据结构 4.1",
+                "408 数据结构 树与二叉树的定义、性质与存储",
+                "408 计算机学科专业基础 树与二叉树的定义、性质与存储",
+                "ds 树与二叉树的定义、性质与存储"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-4-2",
+              "name": "二叉树遍历与遍历序列应用",
+              "chapterNumber": "4",
+              "pointNumber": "2",
+              "legacyIds": [
+                "DS-4-2"
+              ],
+              "searchAliases": [
+                "二叉树遍历与遍历序列应用",
+                "DS-4-2",
+                "408-DS-4-2",
+                "数据结构 二叉树遍历与遍历序列应用",
+                "数据结构 4.2",
+                "408 数据结构 二叉树遍历与遍历序列应用",
+                "408 计算机学科专业基础 二叉树遍历与遍历序列应用",
+                "ds 二叉树遍历与遍历序列应用"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-4-3",
+              "name": "树、森林与二叉树的转换及遍历",
+              "chapterNumber": "4",
+              "pointNumber": "3",
+              "legacyIds": [
+                "DS-4-3"
+              ],
+              "searchAliases": [
+                "树、森林与二叉树的转换及遍历",
+                "DS-4-3",
+                "408-DS-4-3",
+                "数据结构 树、森林与二叉树的转换及遍历",
+                "数据结构 4.3",
+                "408 数据结构 树、森林与二叉树的转换及遍历",
+                "408 计算机学科专业基础 树、森林与二叉树的转换及遍历",
+                "ds 树、森林与二叉树的转换及遍历"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-4-4",
+              "name": "线索二叉树、哈夫曼树与并查集",
+              "chapterNumber": "4",
+              "pointNumber": "4",
+              "legacyIds": [
+                "DS-4-4"
+              ],
+              "searchAliases": [
+                "线索二叉树、哈夫曼树与并查集",
+                "DS-4-4",
+                "408-DS-4-4",
+                "数据结构 线索二叉树、哈夫曼树与并查集",
+                "数据结构 4.4",
+                "408 数据结构 线索二叉树、哈夫曼树与并查集",
+                "408 计算机学科专业基础 线索二叉树、哈夫曼树与并查集",
+                "ds 线索二叉树、哈夫曼树与并查集"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "5",
+          "name": "图",
+          "shortName": "图",
+          "focus": "遍历、最小生成树、最短路径与关键路径",
+          "points": [
+            {
+              "id": "408-DS-5-1",
+              "name": "图的基本概念与存储结构",
+              "chapterNumber": "5",
+              "pointNumber": "1",
+              "legacyIds": [
+                "DS-5-1"
+              ],
+              "searchAliases": [
+                "图的基本概念与存储结构",
+                "DS-5-1",
+                "408-DS-5-1",
+                "数据结构 图的基本概念与存储结构",
+                "数据结构 5.1",
+                "408 数据结构 图的基本概念与存储结构",
+                "408 计算机学科专业基础 图的基本概念与存储结构",
+                "ds 图的基本概念与存储结构"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-5-2",
+              "name": "图的遍历：DFS / BFS",
+              "chapterNumber": "5",
+              "pointNumber": "2",
+              "legacyIds": [
+                "DS-5-2"
+              ],
+              "searchAliases": [
+                "图的遍历：DFS / BFS",
+                "DS-5-2",
+                "408-DS-5-2",
+                "数据结构 图的遍历：DFS / BFS",
+                "数据结构 5.2",
+                "408 数据结构 图的遍历：DFS / BFS",
+                "408 计算机学科专业基础 图的遍历：DFS / BFS",
+                "ds 图的遍历：DFS / BFS"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-5-3",
+              "name": "最小生成树：Prim / Kruskal",
+              "chapterNumber": "5",
+              "pointNumber": "3",
+              "legacyIds": [
+                "DS-5-3"
+              ],
+              "searchAliases": [
+                "最小生成树：Prim / Kruskal",
+                "DS-5-3",
+                "408-DS-5-3",
+                "数据结构 最小生成树：Prim / Kruskal",
+                "数据结构 5.3",
+                "408 数据结构 最小生成树：Prim / Kruskal",
+                "408 计算机学科专业基础 最小生成树：Prim / Kruskal",
+                "ds 最小生成树：Prim / Kruskal"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-5-4",
+              "name": "最短路径：Dijkstra / Floyd",
+              "chapterNumber": "5",
+              "pointNumber": "4",
+              "legacyIds": [
+                "DS-5-4"
+              ],
+              "searchAliases": [
+                "最短路径：Dijkstra / Floyd",
+                "DS-5-4",
+                "408-DS-5-4",
+                "数据结构 最短路径：Dijkstra / Floyd",
+                "数据结构 5.4",
+                "408 数据结构 最短路径：Dijkstra / Floyd",
+                "408 计算机学科专业基础 最短路径：Dijkstra / Floyd",
+                "ds 最短路径：Dijkstra / Floyd"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-5-5",
+              "name": "图的应用：拓扑排序与关键路径",
+              "chapterNumber": "5",
+              "pointNumber": "5",
+              "legacyIds": [
+                "DS-5-5"
+              ],
+              "searchAliases": [
+                "图的应用：拓扑排序与关键路径",
+                "DS-5-5",
+                "408-DS-5-5",
+                "数据结构 图的应用：拓扑排序与关键路径",
+                "数据结构 5.5",
+                "408 数据结构 图的应用：拓扑排序与关键路径",
+                "408 计算机学科专业基础 图的应用：拓扑排序与关键路径",
+                "ds 图的应用：拓扑排序与关键路径"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "6",
+          "name": "查找",
+          "shortName": "查找",
+          "focus": "顺序查找、折半查找、树表与哈希",
+          "points": [
+            {
+              "id": "408-DS-6-1",
+              "name": "顺序查找与折半查找",
+              "chapterNumber": "6",
+              "pointNumber": "1",
+              "legacyIds": [
+                "DS-6-1"
+              ],
+              "searchAliases": [
+                "顺序查找与折半查找",
+                "DS-6-1",
+                "408-DS-6-1",
+                "数据结构 顺序查找与折半查找",
+                "数据结构 6.1",
+                "408 数据结构 顺序查找与折半查找",
+                "408 计算机学科专业基础 顺序查找与折半查找",
+                "ds 顺序查找与折半查找"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-6-2",
+              "name": "树型查找：BST / AVL / B 树",
+              "chapterNumber": "6",
+              "pointNumber": "2",
+              "legacyIds": [
+                "DS-6-2"
+              ],
+              "searchAliases": [
+                "树型查找：BST / AVL / B 树",
+                "DS-6-2",
+                "408-DS-6-2",
+                "数据结构 树型查找：BST / AVL / B 树",
+                "数据结构 6.2",
+                "408 数据结构 树型查找：BST / AVL / B 树",
+                "408 计算机学科专业基础 树型查找：BST / AVL / B 树",
+                "ds 树型查找：BST / AVL / B 树"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-6-3",
+              "name": "散列表与哈希冲突处理",
+              "chapterNumber": "6",
+              "pointNumber": "3",
+              "legacyIds": [
+                "DS-6-3"
+              ],
+              "searchAliases": [
+                "散列表与哈希冲突处理",
+                "DS-6-3",
+                "408-DS-6-3",
+                "数据结构 散列表与哈希冲突处理",
+                "数据结构 6.3",
+                "408 数据结构 散列表与哈希冲突处理",
+                "408 计算机学科专业基础 散列表与哈希冲突处理",
+                "ds 散列表与哈希冲突处理"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "7",
+          "name": "排序",
+          "shortName": "排序",
+          "focus": "插入、交换、选择、归并与基数排序",
+          "points": [
+            {
+              "id": "408-DS-7-1",
+              "name": "插入排序与交换排序",
+              "chapterNumber": "7",
+              "pointNumber": "1",
+              "legacyIds": [
+                "DS-7-1"
+              ],
+              "searchAliases": [
+                "插入排序与交换排序",
+                "DS-7-1",
+                "408-DS-7-1",
+                "数据结构 插入排序与交换排序",
+                "数据结构 7.1",
+                "408 数据结构 插入排序与交换排序",
+                "408 计算机学科专业基础 插入排序与交换排序",
+                "ds 插入排序与交换排序"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-DS-7-2",
+              "name": "选择排序、归并排序与基数排序",
+              "chapterNumber": "7",
+              "pointNumber": "2",
+              "legacyIds": [
+                "DS-7-2"
+              ],
+              "searchAliases": [
+                "选择排序、归并排序与基数排序",
+                "DS-7-2",
+                "408-DS-7-2",
+                "数据结构 选择排序、归并排序与基数排序",
+                "数据结构 7.2",
+                "408 数据结构 选择排序、归并排序与基数排序",
+                "408 计算机学科专业基础 选择排序、归并排序与基数排序",
+                "ds 选择排序、归并排序与基数排序"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "408_co",
+      "examCode": "408",
+      "examName": "计算机学科专业基础",
+      "sectionCode": "co",
+      "sectionLabel": "计算机组成原理",
+      "subjectCode": "CO",
+      "displayName": "计算机组成原理",
+      "legacyTaxonomyKeys": [
+        "co"
+      ],
+      "searchAliases": [
+        "408_co",
+        "计算机组成原理",
+        "组成原理",
+        "408 计算机组成原理",
+        "计算机学科专业基础 计算机组成原理",
+        "408-co",
+        "co"
+      ],
+      "sourceRefs": [
+        "408_outline_2025",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "计算机系统概述",
+          "shortName": "系统概述",
+          "focus": "层次结构、性能指标与基本组成",
+          "points": [
+            {
+              "id": "408-CO-1-1",
+              "name": "计算机系统层次结构与性能指标",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CO-1-1"
+              ],
+              "searchAliases": [
+                "计算机系统层次结构与性能指标",
+                "CO-1-1",
+                "408-CO-1-1",
+                "计算机组成原理 计算机系统层次结构与性能指标",
+                "组成原理 计算机系统层次结构与性能指标",
+                "计算机组成原理 1.1",
+                "组成原理 1.1",
+                "408 计算机组成原理 计算机系统层次结构与性能指标",
+                "408 计算机学科专业基础 计算机系统层次结构与性能指标",
+                "co 计算机系统层次结构与性能指标"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "数据表示与机器运算",
+          "shortName": "数据表示与运算",
+          "focus": "数制、编码、定点与浮点运算",
+          "points": [
+            {
+              "id": "408-CO-2-1",
+              "name": "数制与编码表示",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CO-2-1"
+              ],
+              "searchAliases": [
+                "数制与编码表示",
+                "CO-2-1",
+                "408-CO-2-1",
+                "计算机组成原理 数制与编码表示",
+                "组成原理 数制与编码表示",
+                "计算机组成原理 2.1",
+                "组成原理 2.1",
+                "408 计算机组成原理 数制与编码表示",
+                "408 计算机学科专业基础 数制与编码表示",
+                "co 数制与编码表示"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CO-2-2",
+              "name": "定点数、浮点数与机器运算",
+              "chapterNumber": "2",
+              "pointNumber": "2",
+              "legacyIds": [
+                "CO-2-2"
+              ],
+              "searchAliases": [
+                "定点数、浮点数与机器运算",
+                "CO-2-2",
+                "408-CO-2-2",
+                "计算机组成原理 定点数、浮点数与机器运算",
+                "组成原理 定点数、浮点数与机器运算",
+                "计算机组成原理 2.2",
+                "组成原理 2.2",
+                "408 计算机组成原理 定点数、浮点数与机器运算",
+                "408 计算机学科专业基础 定点数、浮点数与机器运算",
+                "co 定点数、浮点数与机器运算"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "存储系统",
+          "shortName": "存储系统",
+          "focus": "主存、Cache、虚拟存储与层次结构",
+          "points": [
+            {
+              "id": "408-CO-3-1",
+              "name": "存储器分类、层次与性能指标",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CO-3-1"
+              ],
+              "searchAliases": [
+                "存储器分类、层次与性能指标",
+                "CO-3-1",
+                "408-CO-3-1",
+                "计算机组成原理 存储器分类、层次与性能指标",
+                "组成原理 存储器分类、层次与性能指标",
+                "计算机组成原理 3.1",
+                "组成原理 3.1",
+                "408 计算机组成原理 存储器分类、层次与性能指标",
+                "408 计算机学科专业基础 存储器分类、层次与性能指标",
+                "co 存储器分类、层次与性能指标"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CO-3-2",
+              "name": "主存组织、扩展与地址译码",
+              "chapterNumber": "3",
+              "pointNumber": "2",
+              "legacyIds": [
+                "CO-3-2"
+              ],
+              "searchAliases": [
+                "主存组织、扩展与地址译码",
+                "CO-3-2",
+                "408-CO-3-2",
+                "计算机组成原理 主存组织、扩展与地址译码",
+                "组成原理 主存组织、扩展与地址译码",
+                "计算机组成原理 3.2",
+                "组成原理 3.2",
+                "408 计算机组成原理 主存组织、扩展与地址译码",
+                "408 计算机学科专业基础 主存组织、扩展与地址译码",
+                "co 主存组织、扩展与地址译码"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CO-3-3",
+              "name": "Cache 原理与地址映射",
+              "chapterNumber": "3",
+              "pointNumber": "3",
+              "legacyIds": [
+                "CO-3-3"
+              ],
+              "searchAliases": [
+                "Cache 原理与地址映射",
+                "CO-3-3",
+                "408-CO-3-3",
+                "计算机组成原理 Cache 原理与地址映射",
+                "组成原理 Cache 原理与地址映射",
+                "计算机组成原理 3.3",
+                "组成原理 3.3",
+                "408 计算机组成原理 Cache 原理与地址映射",
+                "408 计算机学科专业基础 Cache 原理与地址映射",
+                "co Cache 原理与地址映射"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CO-3-4",
+              "name": "虚拟存储器",
+              "chapterNumber": "3",
+              "pointNumber": "4",
+              "legacyIds": [
+                "CO-3-4"
+              ],
+              "searchAliases": [
+                "虚拟存储器",
+                "CO-3-4",
+                "408-CO-3-4",
+                "计算机组成原理 虚拟存储器",
+                "组成原理 虚拟存储器",
+                "计算机组成原理 3.4",
+                "组成原理 3.4",
+                "408 计算机组成原理 虚拟存储器",
+                "408 计算机学科专业基础 虚拟存储器",
+                "co 虚拟存储器"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "指令系统",
+          "shortName": "指令系统",
+          "focus": "指令格式、寻址方式与 CISC / RISC",
+          "points": [
+            {
+              "id": "408-CO-4-1",
+              "name": "指令格式与寻址方式",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CO-4-1"
+              ],
+              "searchAliases": [
+                "指令格式与寻址方式",
+                "CO-4-1",
+                "408-CO-4-1",
+                "计算机组成原理 指令格式与寻址方式",
+                "组成原理 指令格式与寻址方式",
+                "计算机组成原理 4.1",
+                "组成原理 4.1",
+                "408 计算机组成原理 指令格式与寻址方式",
+                "408 计算机学科专业基础 指令格式与寻址方式",
+                "co 指令格式与寻址方式"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "5",
+          "name": "中央处理器",
+          "shortName": "中央处理器",
+          "focus": "控制器、流水线与 CPU 工作过程",
+          "points": [
+            {
+              "id": "408-CO-5-1",
+              "name": "CPU 控制器：硬布线与微程序",
+              "chapterNumber": "5",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CO-5-1"
+              ],
+              "searchAliases": [
+                "CPU 控制器：硬布线与微程序",
+                "CO-5-1",
+                "408-CO-5-1",
+                "计算机组成原理 CPU 控制器：硬布线与微程序",
+                "组成原理 CPU 控制器：硬布线与微程序",
+                "计算机组成原理 5.1",
+                "组成原理 5.1",
+                "408 计算机组成原理 CPU 控制器：硬布线与微程序",
+                "408 计算机学科专业基础 CPU 控制器：硬布线与微程序",
+                "co CPU 控制器：硬布线与微程序"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CO-5-2",
+              "name": "指令流水线与性能分析",
+              "chapterNumber": "5",
+              "pointNumber": "2",
+              "legacyIds": [
+                "CO-5-2"
+              ],
+              "searchAliases": [
+                "指令流水线与性能分析",
+                "CO-5-2",
+                "408-CO-5-2",
+                "计算机组成原理 指令流水线与性能分析",
+                "组成原理 指令流水线与性能分析",
+                "计算机组成原理 5.2",
+                "组成原理 5.2",
+                "408 计算机组成原理 指令流水线与性能分析",
+                "408 计算机学科专业基础 指令流水线与性能分析",
+                "co 指令流水线与性能分析"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CO-5-3",
+              "name": "多处理器与向量处理基础",
+              "chapterNumber": "5",
+              "pointNumber": "3",
+              "legacyIds": [
+                "CO-5-3"
+              ],
+              "searchAliases": [
+                "多处理器与向量处理基础",
+                "CO-5-3",
+                "408-CO-5-3",
+                "计算机组成原理 多处理器与向量处理基础",
+                "组成原理 多处理器与向量处理基础",
+                "计算机组成原理 5.3",
+                "组成原理 5.3",
+                "408 计算机组成原理 多处理器与向量处理基础",
+                "408 计算机学科专业基础 多处理器与向量处理基础",
+                "co 多处理器与向量处理基础"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "6",
+          "name": "总线",
+          "shortName": "总线",
+          "focus": "总线结构、仲裁与数据传输方式",
+          "points": [
+            {
+              "id": "408-CO-6-1",
+              "name": "总线标准与仲裁",
+              "chapterNumber": "6",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CO-6-1"
+              ],
+              "searchAliases": [
+                "总线标准与仲裁",
+                "CO-6-1",
+                "408-CO-6-1",
+                "计算机组成原理 总线标准与仲裁",
+                "组成原理 总线标准与仲裁",
+                "计算机组成原理 6.1",
+                "组成原理 6.1",
+                "408 计算机组成原理 总线标准与仲裁",
+                "408 计算机学科专业基础 总线标准与仲裁",
+                "co 总线标准与仲裁"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "7",
+          "name": "输入 / 输出系统",
+          "shortName": "I/O 系统",
+          "focus": "中断、DMA 与 I/O 组织方式",
+          "points": [
+            {
+              "id": "408-CO-7-1",
+              "name": "I/O 接口、中断与中断系统",
+              "chapterNumber": "7",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CO-7-1"
+              ],
+              "searchAliases": [
+                "I/O 接口、中断与中断系统",
+                "CO-7-1",
+                "408-CO-7-1",
+                "计算机组成原理 I/O 接口、中断与中断系统",
+                "组成原理 I/O 接口、中断与中断系统",
+                "计算机组成原理 7.1",
+                "组成原理 7.1",
+                "408 计算机组成原理 I/O 接口、中断与中断系统",
+                "408 计算机学科专业基础 I/O 接口、中断与中断系统",
+                "co I/O 接口、中断与中断系统"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CO-7-2",
+              "name": "DMA 与通道方式",
+              "chapterNumber": "7",
+              "pointNumber": "2",
+              "legacyIds": [
+                "CO-7-2"
+              ],
+              "searchAliases": [
+                "DMA 与通道方式",
+                "CO-7-2",
+                "408-CO-7-2",
+                "计算机组成原理 DMA 与通道方式",
+                "组成原理 DMA 与通道方式",
+                "计算机组成原理 7.2",
+                "组成原理 7.2",
+                "408 计算机组成原理 DMA 与通道方式",
+                "408 计算机学科专业基础 DMA 与通道方式",
+                "co DMA 与通道方式"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "408_os",
+      "examCode": "408",
+      "examName": "计算机学科专业基础",
+      "sectionCode": "os",
+      "sectionLabel": "操作系统",
+      "subjectCode": "OS",
+      "displayName": "操作系统",
+      "legacyTaxonomyKeys": [
+        "os"
+      ],
+      "searchAliases": [
+        "408_os",
+        "操作系统",
+        "408 操作系统",
+        "计算机学科专业基础 操作系统",
+        "408-os",
+        "os"
+      ],
+      "sourceRefs": [
+        "408_outline_2025",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "操作系统概述",
+          "shortName": "系统概述",
+          "focus": "特征、功能、系统调用与系统引导",
+          "points": [
+            {
+              "id": "408-OS-1-1",
+              "name": "操作系统特征、引导与系统调用",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "OS-1-1"
+              ],
+              "searchAliases": [
+                "操作系统特征、引导与系统调用",
+                "OS-1-1",
+                "408-OS-1-1",
+                "操作系统 操作系统特征、引导与系统调用",
+                "操作系统 1.1",
+                "408 操作系统 操作系统特征、引导与系统调用",
+                "408 计算机学科专业基础 操作系统特征、引导与系统调用",
+                "os 操作系统特征、引导与系统调用"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "进程、线程与处理机调度",
+          "shortName": "进程与调度",
+          "focus": "进程线程、同步互斥、调度与死锁",
+          "points": [
+            {
+              "id": "408-OS-2-1",
+              "name": "进程状态切换与 PCB",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "OS-2-1"
+              ],
+              "searchAliases": [
+                "进程状态切换与 PCB",
+                "OS-2-1",
+                "408-OS-2-1",
+                "操作系统 进程状态切换与 PCB",
+                "操作系统 2.1",
+                "408 操作系统 进程状态切换与 PCB",
+                "408 计算机学科专业基础 进程状态切换与 PCB",
+                "os 进程状态切换与 PCB"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-OS-2-2",
+              "name": "线程模型",
+              "chapterNumber": "2",
+              "pointNumber": "2",
+              "legacyIds": [
+                "OS-2-2"
+              ],
+              "searchAliases": [
+                "线程模型",
+                "OS-2-2",
+                "408-OS-2-2",
+                "操作系统 线程模型",
+                "操作系统 2.2",
+                "408 操作系统 线程模型",
+                "408 计算机学科专业基础 线程模型",
+                "os 线程模型"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-OS-2-3",
+              "name": "处理机调度算法",
+              "chapterNumber": "2",
+              "pointNumber": "3",
+              "legacyIds": [
+                "OS-2-3"
+              ],
+              "searchAliases": [
+                "处理机调度算法",
+                "OS-2-3",
+                "408-OS-2-3",
+                "操作系统 处理机调度算法",
+                "操作系统 2.3",
+                "408 操作系统 处理机调度算法",
+                "408 计算机学科专业基础 处理机调度算法",
+                "os 处理机调度算法"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-OS-2-4",
+              "name": "进程同步与互斥：信号量 / PV",
+              "chapterNumber": "2",
+              "pointNumber": "4",
+              "legacyIds": [
+                "OS-2-4"
+              ],
+              "searchAliases": [
+                "进程同步与互斥：信号量 / PV",
+                "OS-2-4",
+                "408-OS-2-4",
+                "操作系统 进程同步与互斥：信号量 / PV",
+                "操作系统 2.4",
+                "408 操作系统 进程同步与互斥：信号量 / PV",
+                "408 计算机学科专业基础 进程同步与互斥：信号量 / PV",
+                "os 进程同步与互斥：信号量 / PV"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-OS-2-5",
+              "name": "死锁判定、避免与解除",
+              "chapterNumber": "2",
+              "pointNumber": "5",
+              "legacyIds": [
+                "OS-2-5"
+              ],
+              "searchAliases": [
+                "死锁判定、避免与解除",
+                "OS-2-5",
+                "408-OS-2-5",
+                "操作系统 死锁判定、避免与解除",
+                "操作系统 2.5",
+                "408 操作系统 死锁判定、避免与解除",
+                "408 计算机学科专业基础 死锁判定、避免与解除",
+                "os 死锁判定、避免与解除"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "内存管理",
+          "shortName": "内存管理",
+          "focus": "连续分配、分页、段页式与页面置换",
+          "points": [
+            {
+              "id": "408-OS-3-1",
+              "name": "内存分配与非连续存储管理",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "OS-3-1"
+              ],
+              "searchAliases": [
+                "内存分配与非连续存储管理",
+                "OS-3-1",
+                "408-OS-3-1",
+                "操作系统 内存分配与非连续存储管理",
+                "操作系统 3.1",
+                "408 操作系统 内存分配与非连续存储管理",
+                "408 计算机学科专业基础 内存分配与非连续存储管理",
+                "os 内存分配与非连续存储管理"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-OS-3-2",
+              "name": "请求分页与页面置换算法",
+              "chapterNumber": "3",
+              "pointNumber": "2",
+              "legacyIds": [
+                "OS-3-2"
+              ],
+              "searchAliases": [
+                "请求分页与页面置换算法",
+                "OS-3-2",
+                "408-OS-3-2",
+                "操作系统 请求分页与页面置换算法",
+                "操作系统 3.2",
+                "408 操作系统 请求分页与页面置换算法",
+                "408 计算机学科专业基础 请求分页与页面置换算法",
+                "os 请求分页与页面置换算法"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "文件管理",
+          "shortName": "文件管理",
+          "focus": "文件结构、目录、共享保护与磁盘调度",
+          "points": [
+            {
+              "id": "408-OS-4-1",
+              "name": "文件系统结构与目录管理",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "OS-4-1"
+              ],
+              "searchAliases": [
+                "文件系统结构与目录管理",
+                "OS-4-1",
+                "408-OS-4-1",
+                "操作系统 文件系统结构与目录管理",
+                "操作系统 4.1",
+                "408 操作系统 文件系统结构与目录管理",
+                "408 计算机学科专业基础 文件系统结构与目录管理",
+                "os 文件系统结构与目录管理"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-OS-4-2",
+              "name": "文件实现、磁盘结构与调度",
+              "chapterNumber": "4",
+              "pointNumber": "2",
+              "legacyIds": [
+                "OS-4-2"
+              ],
+              "searchAliases": [
+                "文件实现、磁盘结构与调度",
+                "OS-4-2",
+                "408-OS-4-2",
+                "操作系统 文件实现、磁盘结构与调度",
+                "操作系统 4.2",
+                "408 操作系统 文件实现、磁盘结构与调度",
+                "408 计算机学科专业基础 文件实现、磁盘结构与调度",
+                "os 文件实现、磁盘结构与调度"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "5",
+          "name": "设备管理与输入 / 输出",
+          "shortName": "设备管理",
+          "focus": "I/O 控制、缓冲、设备分配与 SPOOLing",
+          "points": [
+            {
+              "id": "408-OS-5-1",
+              "name": "I/O 核心子系统与 SPOOLing",
+              "chapterNumber": "5",
+              "pointNumber": "1",
+              "legacyIds": [
+                "OS-5-1"
+              ],
+              "searchAliases": [
+                "I/O 核心子系统与 SPOOLing",
+                "OS-5-1",
+                "408-OS-5-1",
+                "操作系统 I/O 核心子系统与 SPOOLing",
+                "操作系统 5.1",
+                "408 操作系统 I/O 核心子系统与 SPOOLing",
+                "408 计算机学科专业基础 I/O 核心子系统与 SPOOLing",
+                "os I/O 核心子系统与 SPOOLing"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "408_cn",
+      "examCode": "408",
+      "examName": "计算机学科专业基础",
+      "sectionCode": "cn",
+      "sectionLabel": "计算机网络",
+      "subjectCode": "CN",
+      "displayName": "计算机网络",
+      "legacyTaxonomyKeys": [
+        "cn"
+      ],
+      "searchAliases": [
+        "408_cn",
+        "计算机网络",
+        "408 计算机网络",
+        "计算机学科专业基础 计算机网络",
+        "408-cn",
+        "cn"
+      ],
+      "sourceRefs": [
+        "408_outline_2025",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "网络体系结构与性能指标",
+          "shortName": "体系结构",
+          "focus": "OSI、TCP/IP、分层思想与性能指标",
+          "points": [
+            {
+              "id": "408-CN-1-1",
+              "name": "OSI / TCP-IP 体系结构与性能指标",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CN-1-1"
+              ],
+              "searchAliases": [
+                "OSI / TCP-IP 体系结构与性能指标",
+                "CN-1-1",
+                "408-CN-1-1",
+                "计算机网络 OSI / TCP-IP 体系结构与性能指标",
+                "计算机网络 1.1",
+                "408 计算机网络 OSI / TCP-IP 体系结构与性能指标",
+                "408 计算机学科专业基础 OSI / TCP-IP 体系结构与性能指标",
+                "cn OSI / TCP-IP 体系结构与性能指标"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "物理层",
+          "shortName": "物理层",
+          "focus": "传输介质、编码与典型物理设备",
+          "points": [
+            {
+              "id": "408-CN-2-1",
+              "name": "物理层传输介质与典型设备",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CN-2-1"
+              ],
+              "searchAliases": [
+                "物理层传输介质与典型设备",
+                "CN-2-1",
+                "408-CN-2-1",
+                "计算机网络 物理层传输介质与典型设备",
+                "计算机网络 2.1",
+                "408 计算机网络 物理层传输介质与典型设备",
+                "408 计算机学科专业基础 物理层传输介质与典型设备",
+                "cn 物理层传输介质与典型设备"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "数据链路层",
+          "shortName": "数据链路层",
+          "focus": "成帧、可靠传输、介质访问控制与交换",
+          "points": [
+            {
+              "id": "408-CN-3-1",
+              "name": "流量控制、差错控制与可靠传输",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CN-3-1"
+              ],
+              "searchAliases": [
+                "流量控制、差错控制与可靠传输",
+                "CN-3-1",
+                "408-CN-3-1",
+                "计算机网络 流量控制、差错控制与可靠传输",
+                "计算机网络 3.1",
+                "408 计算机网络 流量控制、差错控制与可靠传输",
+                "408 计算机学科专业基础 流量控制、差错控制与可靠传输",
+                "cn 流量控制、差错控制与可靠传输"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CN-3-2",
+              "name": "介质访问控制：CSMA/CD / CSMA/CA",
+              "chapterNumber": "3",
+              "pointNumber": "2",
+              "legacyIds": [
+                "CN-3-2"
+              ],
+              "searchAliases": [
+                "介质访问控制：CSMA/CD / CSMA/CA",
+                "CN-3-2",
+                "408-CN-3-2",
+                "计算机网络 介质访问控制：CSMA/CD / CSMA/CA",
+                "计算机网络 3.2",
+                "408 计算机网络 介质访问控制：CSMA/CD / CSMA/CA",
+                "408 计算机学科专业基础 介质访问控制：CSMA/CD / CSMA/CA",
+                "cn 介质访问控制：CSMA/CD / CSMA/CA"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CN-3-3",
+              "name": "以太网交换机与 VLAN",
+              "chapterNumber": "3",
+              "pointNumber": "3",
+              "legacyIds": [
+                "CN-3-3"
+              ],
+              "searchAliases": [
+                "以太网交换机与 VLAN",
+                "CN-3-3",
+                "408-CN-3-3",
+                "计算机网络 以太网交换机与 VLAN",
+                "计算机网络 3.3",
+                "408 计算机网络 以太网交换机与 VLAN",
+                "408 计算机学科专业基础 以太网交换机与 VLAN",
+                "cn 以太网交换机与 VLAN"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "网络层",
+          "shortName": "网络层",
+          "focus": "IP、路由、ARP / ICMP / DHCP 等协议",
+          "points": [
+            {
+              "id": "408-CN-4-1",
+              "name": "IP 地址、子网划分与 CIDR",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CN-4-1"
+              ],
+              "searchAliases": [
+                "IP 地址、子网划分与 CIDR",
+                "CN-4-1",
+                "408-CN-4-1",
+                "计算机网络 IP 地址、子网划分与 CIDR",
+                "计算机网络 4.1",
+                "408 计算机网络 IP 地址、子网划分与 CIDR",
+                "408 计算机学科专业基础 IP 地址、子网划分与 CIDR",
+                "cn IP 地址、子网划分与 CIDR"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CN-4-2",
+              "name": "路由算法与路由协议",
+              "chapterNumber": "4",
+              "pointNumber": "2",
+              "legacyIds": [
+                "CN-4-2"
+              ],
+              "searchAliases": [
+                "路由算法与路由协议",
+                "CN-4-2",
+                "408-CN-4-2",
+                "计算机网络 路由算法与路由协议",
+                "计算机网络 4.2",
+                "408 计算机网络 路由算法与路由协议",
+                "408 计算机学科专业基础 路由算法与路由协议",
+                "cn 路由算法与路由协议"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CN-4-3",
+              "name": "ARP、DHCP 与 ICMP",
+              "chapterNumber": "4",
+              "pointNumber": "3",
+              "legacyIds": [
+                "CN-4-3"
+              ],
+              "searchAliases": [
+                "ARP、DHCP 与 ICMP",
+                "CN-4-3",
+                "408-CN-4-3",
+                "计算机网络 ARP、DHCP 与 ICMP",
+                "计算机网络 4.3",
+                "408 计算机网络 ARP、DHCP 与 ICMP",
+                "408 计算机学科专业基础 ARP、DHCP 与 ICMP",
+                "cn ARP、DHCP 与 ICMP"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "5",
+          "name": "传输层",
+          "shortName": "传输层",
+          "focus": "UDP、TCP、流量控制与拥塞控制",
+          "points": [
+            {
+              "id": "408-CN-5-1",
+              "name": "UDP、TCP 报文段与首部",
+              "chapterNumber": "5",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CN-5-1"
+              ],
+              "searchAliases": [
+                "UDP、TCP 报文段与首部",
+                "CN-5-1",
+                "408-CN-5-1",
+                "计算机网络 UDP、TCP 报文段与首部",
+                "计算机网络 5.1",
+                "408 计算机网络 UDP、TCP 报文段与首部",
+                "408 计算机学科专业基础 UDP、TCP 报文段与首部",
+                "cn UDP、TCP 报文段与首部"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "408-CN-5-2",
+              "name": "TCP 流量控制与拥塞控制",
+              "chapterNumber": "5",
+              "pointNumber": "2",
+              "legacyIds": [
+                "CN-5-2"
+              ],
+              "searchAliases": [
+                "TCP 流量控制与拥塞控制",
+                "CN-5-2",
+                "408-CN-5-2",
+                "计算机网络 TCP 流量控制与拥塞控制",
+                "计算机网络 5.2",
+                "408 计算机网络 TCP 流量控制与拥塞控制",
+                "408 计算机学科专业基础 TCP 流量控制与拥塞控制",
+                "cn TCP 流量控制与拥塞控制"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "6",
+          "name": "应用层",
+          "shortName": "应用层",
+          "focus": "DNS、FTP、HTTP 与电子邮件",
+          "points": [
+            {
+              "id": "408-CN-6-1",
+              "name": "应用层协议：DNS / FTP / HTTP / E-mail",
+              "chapterNumber": "6",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CN-6-1"
+              ],
+              "searchAliases": [
+                "应用层协议：DNS / FTP / HTTP / E-mail",
+                "CN-6-1",
+                "408-CN-6-1",
+                "计算机网络 应用层协议：DNS / FTP / HTTP / E-mail",
+                "计算机网络 6.1",
+                "408 计算机网络 应用层协议：DNS / FTP / HTTP / E-mail",
+                "408 计算机学科专业基础 应用层协议：DNS / FTP / HTTP / E-mail",
+                "cn 应用层协议：DNS / FTP / HTTP / E-mail"
+              ],
+              "sourceRefs": [
+                "408_outline_2025",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "396_math",
+      "examCode": "396",
+      "examName": "经济类综合能力",
+      "sectionCode": "math",
+      "sectionLabel": "数学基础",
+      "subjectCode": "MATH",
+      "displayName": "数学基础",
+      "legacyTaxonomyKeys": [
+        "math"
+      ],
+      "searchAliases": [
+        "396_math",
+        "数学基础",
+        "396 数学基础",
+        "经济类综合能力 数学基础",
+        "396-math",
+        "math"
+      ],
+      "sourceRefs": [
+        "joint_math_396_199_2015",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "初等函数与数列",
+          "shortName": "函数与数列",
+          "focus": "函数代入计算与等差数列基础公式",
+          "points": [
+            {
+              "id": "396-MATH-1-1",
+              "name": "函数值与代入计算",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "MATH-1-1"
+              ],
+              "searchAliases": [
+                "函数值与代入计算",
+                "MATH-1-1",
+                "396-MATH-1-1",
+                "数学基础 函数值与代入计算",
+                "数学基础 1.1",
+                "396 数学基础 函数值与代入计算",
+                "396 经济类综合能力 函数值与代入计算",
+                "math 函数值与代入计算"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-MATH-1-2",
+              "name": "等差数列基本公式",
+              "chapterNumber": "1",
+              "pointNumber": "2",
+              "legacyIds": [
+                "MATH-1-2"
+              ],
+              "searchAliases": [
+                "等差数列基本公式",
+                "MATH-1-2",
+                "396-MATH-1-2",
+                "数学基础 等差数列基本公式",
+                "数学基础 1.2",
+                "396 数学基础 等差数列基本公式",
+                "396 经济类综合能力 等差数列基本公式",
+                "math 等差数列基本公式"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-MATH-1-3",
+              "name": "极限、连续与导数综合",
+              "chapterNumber": "1",
+              "pointNumber": "3",
+              "legacyIds": [
+                "MATH-1-3"
+              ],
+              "searchAliases": [
+                "极限、连续与导数综合",
+                "MATH-1-3",
+                "396-MATH-1-3",
+                "数学基础 极限、连续与导数综合",
+                "数学基础 1.3",
+                "396 数学基础 极限、连续与导数综合",
+                "396 经济类综合能力 极限、连续与导数综合",
+                "math 极限、连续与导数综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-MATH-1-4",
+              "name": "积分与几何应用",
+              "chapterNumber": "1",
+              "pointNumber": "4",
+              "legacyIds": [
+                "MATH-1-4"
+              ],
+              "searchAliases": [
+                "积分与几何应用",
+                "MATH-1-4",
+                "396-MATH-1-4",
+                "数学基础 积分与几何应用",
+                "数学基础 1.4",
+                "396 数学基础 积分与几何应用",
+                "396 经济类综合能力 积分与几何应用",
+                "math 积分与几何应用"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-MATH-1-5",
+              "name": "多元函数与微分综合",
+              "chapterNumber": "1",
+              "pointNumber": "5",
+              "legacyIds": [
+                "MATH-1-5"
+              ],
+              "searchAliases": [
+                "多元函数与微分综合",
+                "MATH-1-5",
+                "396-MATH-1-5",
+                "数学基础 多元函数与微分综合",
+                "数学基础 1.5",
+                "396 数学基础 多元函数与微分综合",
+                "396 经济类综合能力 多元函数与微分综合",
+                "math 多元函数与微分综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-MATH-1-6",
+              "name": "函数图像与性质分析",
+              "chapterNumber": "1",
+              "pointNumber": "6",
+              "legacyIds": [
+                "MATH-1-6"
+              ],
+              "searchAliases": [
+                "函数图像与性质分析",
+                "MATH-1-6",
+                "396-MATH-1-6",
+                "数学基础 函数图像与性质分析",
+                "数学基础 1.6",
+                "396 数学基础 函数图像与性质分析",
+                "396 经济类综合能力 函数图像与性质分析",
+                "math 函数图像与性质分析"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "概率基础",
+          "shortName": "概率基础",
+          "focus": "古典概率与简单随机事件计算",
+          "points": [
+            {
+              "id": "396-MATH-2-1",
+              "name": "古典概率基础",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "MATH-2-1"
+              ],
+              "searchAliases": [
+                "古典概率基础",
+                "MATH-2-1",
+                "396-MATH-2-1",
+                "数学基础 古典概率基础",
+                "数学基础 2.1",
+                "396 数学基础 古典概率基础",
+                "396 经济类综合能力 古典概率基础",
+                "math 古典概率基础"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-MATH-2-2",
+              "name": "矩阵、向量与线性代数综合",
+              "chapterNumber": "2",
+              "pointNumber": "2",
+              "legacyIds": [
+                "MATH-2-2"
+              ],
+              "searchAliases": [
+                "矩阵、向量与线性代数综合",
+                "MATH-2-2",
+                "396-MATH-2-2",
+                "数学基础 矩阵、向量与线性代数综合",
+                "数学基础 2.2",
+                "396 数学基础 矩阵、向量与线性代数综合",
+                "396 经济类综合能力 矩阵、向量与线性代数综合",
+                "math 矩阵、向量与线性代数综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-MATH-2-3",
+              "name": "概率统计与随机变量综合",
+              "chapterNumber": "2",
+              "pointNumber": "3",
+              "legacyIds": [
+                "MATH-2-3"
+              ],
+              "searchAliases": [
+                "概率统计与随机变量综合",
+                "MATH-2-3",
+                "396-MATH-2-3",
+                "数学基础 概率统计与随机变量综合",
+                "数学基础 2.3",
+                "396 数学基础 概率统计与随机变量综合",
+                "396 经济类综合能力 概率统计与随机变量综合",
+                "math 概率统计与随机变量综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "数据分析",
+          "shortName": "数据分析",
+          "focus": "平均数等基础统计指标",
+          "points": [
+            {
+              "id": "396-MATH-3-1",
+              "name": "数据平均数",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "MATH-3-1"
+              ],
+              "searchAliases": [
+                "数据平均数",
+                "MATH-3-1",
+                "396-MATH-3-1",
+                "数学基础 数据平均数",
+                "数学基础 3.1",
+                "396 数学基础 数据平均数",
+                "396 经济类综合能力 数据平均数",
+                "math 数据平均数"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "396_logic",
+      "examCode": "396",
+      "examName": "经济类综合能力",
+      "sectionCode": "logic",
+      "sectionLabel": "逻辑推理",
+      "subjectCode": "LOGIC",
+      "displayName": "逻辑推理",
+      "legacyTaxonomyKeys": [
+        "logic"
+      ],
+      "searchAliases": [
+        "396_logic",
+        "逻辑推理",
+        "396 逻辑推理",
+        "经济类综合能力 逻辑推理",
+        "396-logic",
+        "logic"
+      ],
+      "sourceRefs": [
+        "joint_math_396_199_2015",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "形式推理",
+          "shortName": "形式推理",
+          "focus": "必要条件、逆否命题与选言推理",
+          "points": [
+            {
+              "id": "396-LOGIC-1-1",
+              "name": "必要条件与逆否推理",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LOGIC-1-1"
+              ],
+              "searchAliases": [
+                "必要条件与逆否推理",
+                "LOGIC-1-1",
+                "396-LOGIC-1-1",
+                "逻辑推理 必要条件与逆否推理",
+                "逻辑推理 1.1",
+                "396 逻辑推理 必要条件与逆否推理",
+                "396 经济类综合能力 必要条件与逆否推理",
+                "logic 必要条件与逆否推理"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-LOGIC-1-2",
+              "name": "选言推理",
+              "chapterNumber": "1",
+              "pointNumber": "2",
+              "legacyIds": [
+                "LOGIC-1-2"
+              ],
+              "searchAliases": [
+                "选言推理",
+                "LOGIC-1-2",
+                "396-LOGIC-1-2",
+                "逻辑推理 选言推理",
+                "逻辑推理 1.2",
+                "396 逻辑推理 选言推理",
+                "396 经济类综合能力 选言推理",
+                "logic 选言推理"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "论证分析",
+          "shortName": "论证分析",
+          "focus": "加强论证与常见论证错误识别",
+          "points": [
+            {
+              "id": "396-LOGIC-2-1",
+              "name": "加强论证",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LOGIC-2-1"
+              ],
+              "searchAliases": [
+                "加强论证",
+                "LOGIC-2-1",
+                "396-LOGIC-2-1",
+                "逻辑推理 加强论证",
+                "逻辑推理 2.1",
+                "396 逻辑推理 加强论证",
+                "396 经济类综合能力 加强论证",
+                "logic 加强论证"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-LOGIC-2-2",
+              "name": "论证错误识别",
+              "chapterNumber": "2",
+              "pointNumber": "2",
+              "legacyIds": [
+                "LOGIC-2-2"
+              ],
+              "searchAliases": [
+                "论证错误识别",
+                "LOGIC-2-2",
+                "396-LOGIC-2-2",
+                "逻辑推理 论证错误识别",
+                "逻辑推理 2.2",
+                "396 逻辑推理 论证错误识别",
+                "396 经济类综合能力 论证错误识别",
+                "logic 论证错误识别"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-LOGIC-2-3",
+              "name": "论证分析综合",
+              "chapterNumber": "2",
+              "pointNumber": "3",
+              "legacyIds": [
+                "LOGIC-2-3"
+              ],
+              "searchAliases": [
+                "论证分析综合",
+                "LOGIC-2-3",
+                "396-LOGIC-2-3",
+                "逻辑推理 论证分析综合",
+                "逻辑推理 2.3",
+                "396 逻辑推理 论证分析综合",
+                "396 经济类综合能力 论证分析综合",
+                "logic 论证分析综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "第3章",
+          "shortName": "第3章",
+          "focus": "",
+          "points": [
+            {
+              "id": "396-LOGIC-3-1",
+              "name": "分析推理与条件排列",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LOGIC-3-1"
+              ],
+              "searchAliases": [
+                "分析推理与条件排列",
+                "LOGIC-3-1",
+                "396-LOGIC-3-1",
+                "逻辑推理 分析推理与条件排列",
+                "逻辑推理 3.1",
+                "396 逻辑推理 分析推理与条件排列",
+                "396 经济类综合能力 分析推理与条件排列",
+                "logic 分析推理与条件排列"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "396_writing",
+      "examCode": "396",
+      "examName": "经济类综合能力",
+      "sectionCode": "writing",
+      "sectionLabel": "写作",
+      "subjectCode": "WR",
+      "displayName": "写作",
+      "legacyTaxonomyKeys": [
+        "writing"
+      ],
+      "searchAliases": [
+        "396_writing",
+        "写作",
+        "396 写作",
+        "经济类综合能力 写作",
+        "396-writing",
+        "writing"
+      ],
+      "sourceRefs": [
+        "joint_math_396_199_2015",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "论说文写作",
+          "shortName": "论说文",
+          "focus": "审题立意、结构组织与基本论证表达",
+          "points": [
+            {
+              "id": "396-WR-1-1",
+              "name": "论说文审题与结构",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "WR-1-1"
+              ],
+              "searchAliases": [
+                "论说文审题与结构",
+                "WR-1-1",
+                "396-WR-1-1",
+                "写作 论说文审题与结构",
+                "写作 1.1",
+                "396 写作 论说文审题与结构",
+                "396 经济类综合能力 论说文审题与结构",
+                "writing 论说文审题与结构"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "396-WR-1-2",
+              "name": "论证有效性分析",
+              "chapterNumber": "1",
+              "pointNumber": "2",
+              "legacyIds": [
+                "WR-1-2"
+              ],
+              "searchAliases": [
+                "论证有效性分析",
+                "WR-1-2",
+                "396-WR-1-2",
+                "写作 论证有效性分析",
+                "写作 1.2",
+                "396 写作 论证有效性分析",
+                "396 经济类综合能力 论证有效性分析",
+                "writing 论证有效性分析"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "333_principles",
+      "examCode": "333",
+      "examName": "教育综合",
+      "sectionCode": "principles",
+      "sectionLabel": "教育学原理",
+      "subjectCode": "EP",
+      "displayName": "教育学原理",
+      "legacyTaxonomyKeys": [
+        "principles"
+      ],
+      "searchAliases": [
+        "333_principles",
+        "教育学原理",
+        "333 教育学原理",
+        "教育综合 教育学原理",
+        "333-principles",
+        "principles"
+      ],
+      "sourceRefs": [
+        "333_outline_2023",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "教育与教育学",
+          "shortName": "教育学基础",
+          "focus": "教育概念、教育学对象与发展脉络",
+          "points": [
+            {
+              "id": "333-EP-1-1",
+              "name": "教育与教育学的基本问题",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "EP-1-1"
+              ],
+              "searchAliases": [
+                "教育与教育学的基本问题",
+                "EP-1-1",
+                "333-EP-1-1",
+                "教育学原理 教育与教育学的基本问题",
+                "教育学原理 1.1",
+                "333 教育学原理 教育与教育学的基本问题",
+                "333 教育综合 教育与教育学的基本问题",
+                "principles 教育与教育学的基本问题"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "教育目的",
+          "shortName": "教育目的",
+          "focus": "教育目的、培养目标与人的全面发展",
+          "points": [
+            {
+              "id": "333-EP-2-1",
+              "name": "教育目的与培养目标",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "EP-2-1"
+              ],
+              "searchAliases": [
+                "教育目的与培养目标",
+                "EP-2-1",
+                "333-EP-2-1",
+                "教育学原理 教育目的与培养目标",
+                "教育学原理 2.1",
+                "333 教育学原理 教育目的与培养目标",
+                "333 教育综合 教育目的与培养目标",
+                "principles 教育目的与培养目标"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "课程",
+          "shortName": "课程",
+          "focus": "课程理论、课程实施与课程改革",
+          "points": [
+            {
+              "id": "333-EP-3-1",
+              "name": "课程与课程改革",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "EP-3-1"
+              ],
+              "searchAliases": [
+                "课程与课程改革",
+                "EP-3-1",
+                "333-EP-3-1",
+                "教育学原理 课程与课程改革",
+                "教育学原理 3.1",
+                "333 教育学原理 课程与课程改革",
+                "333 教育综合 课程与课程改革",
+                "principles 课程与课程改革"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "教学",
+          "shortName": "教学",
+          "focus": "教学过程、原则、方法与组织形式",
+          "points": [
+            {
+              "id": "333-EP-4-1",
+              "name": "教学过程与教学原则",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "EP-4-1"
+              ],
+              "searchAliases": [
+                "教学过程与教学原则",
+                "EP-4-1",
+                "333-EP-4-1",
+                "教育学原理 教学过程与教学原则",
+                "教育学原理 4.1",
+                "333 教育学原理 教学过程与教学原则",
+                "333 教育综合 教学过程与教学原则",
+                "principles 教学过程与教学原则"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "5",
+          "name": "德育",
+          "shortName": "德育",
+          "focus": "德育过程、原则与途径",
+          "points": [
+            {
+              "id": "333-EP-5-1",
+              "name": "德育过程与德育原则",
+              "chapterNumber": "5",
+              "pointNumber": "1",
+              "legacyIds": [
+                "EP-5-1"
+              ],
+              "searchAliases": [
+                "德育过程与德育原则",
+                "EP-5-1",
+                "333-EP-5-1",
+                "教育学原理 德育过程与德育原则",
+                "教育学原理 5.1",
+                "333 教育学原理 德育过程与德育原则",
+                "333 教育综合 德育过程与德育原则",
+                "principles 德育过程与德育原则"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "333_cn_history",
+      "examCode": "333",
+      "examName": "教育综合",
+      "sectionCode": "cn_history",
+      "sectionLabel": "中国教育史",
+      "subjectCode": "CEH",
+      "displayName": "中国教育史",
+      "legacyTaxonomyKeys": [
+        "cn_history"
+      ],
+      "searchAliases": [
+        "333_cn_history",
+        "中国教育史",
+        "333 中国教育史",
+        "教育综合 中国教育史",
+        "333-cn_history",
+        "cn_history"
+      ],
+      "sourceRefs": [
+        "333_outline_2023",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "古代教育的形成",
+          "shortName": "古代教育",
+          "focus": "先秦至汉唐时期教育制度与思想",
+          "points": [
+            {
+              "id": "333-CEH-1-1",
+              "name": "先秦时期的教育形态",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CEH-1-1"
+              ],
+              "searchAliases": [
+                "先秦时期的教育形态",
+                "CEH-1-1",
+                "333-CEH-1-1",
+                "中国教育史 先秦时期的教育形态",
+                "中国教育史 1.1",
+                "333 中国教育史 先秦时期的教育形态",
+                "333 教育综合 先秦时期的教育形态",
+                "cn_history 先秦时期的教育形态"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "科举与学校教育",
+          "shortName": "科举与学校",
+          "focus": "隋唐宋元明清学校教育与科举制度",
+          "points": [
+            {
+              "id": "333-CEH-2-1",
+              "name": "科举制度与学校教育",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CEH-2-1"
+              ],
+              "searchAliases": [
+                "科举制度与学校教育",
+                "CEH-2-1",
+                "333-CEH-2-1",
+                "中国教育史 科举制度与学校教育",
+                "中国教育史 2.1",
+                "333 中国教育史 科举制度与学校教育",
+                "333 教育综合 科举制度与学校教育",
+                "cn_history 科举制度与学校教育"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "近代教育转型",
+          "shortName": "近代转型",
+          "focus": "近代学制改革与新式教育兴起",
+          "points": [
+            {
+              "id": "333-CEH-3-1",
+              "name": "近代学制改革与新式教育",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CEH-3-1"
+              ],
+              "searchAliases": [
+                "近代学制改革与新式教育",
+                "CEH-3-1",
+                "333-CEH-3-1",
+                "中国教育史 近代学制改革与新式教育",
+                "中国教育史 3.1",
+                "333 中国教育史 近代学制改革与新式教育",
+                "333 教育综合 近代学制改革与新式教育",
+                "cn_history 近代学制改革与新式教育"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "教育家的实践与思想",
+          "shortName": "教育家",
+          "focus": "蔡元培等近现代教育家的教育主张",
+          "points": [
+            {
+              "id": "333-CEH-4-1",
+              "name": "蔡元培的大学教育思想",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "CEH-4-1"
+              ],
+              "searchAliases": [
+                "蔡元培的大学教育思想",
+                "CEH-4-1",
+                "333-CEH-4-1",
+                "中国教育史 蔡元培的大学教育思想",
+                "中国教育史 4.1",
+                "333 中国教育史 蔡元培的大学教育思想",
+                "333 教育综合 蔡元培的大学教育思想",
+                "cn_history 蔡元培的大学教育思想"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "333_foreign_history",
+      "examCode": "333",
+      "examName": "教育综合",
+      "sectionCode": "foreign_history",
+      "sectionLabel": "外国教育史",
+      "subjectCode": "FEH",
+      "displayName": "外国教育史",
+      "legacyTaxonomyKeys": [
+        "foreign_history"
+      ],
+      "searchAliases": [
+        "333_foreign_history",
+        "外国教育史",
+        "333 外国教育史",
+        "教育综合 外国教育史",
+        "333-foreign_history",
+        "foreign_history"
+      ],
+      "sourceRefs": [
+        "333_outline_2023",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "古代西方教育",
+          "shortName": "古代西方",
+          "focus": "古希腊、古罗马教育传统与思想",
+          "points": [
+            {
+              "id": "333-FEH-1-1",
+              "name": "古希腊教育思想",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "FEH-1-1"
+              ],
+              "searchAliases": [
+                "古希腊教育思想",
+                "FEH-1-1",
+                "333-FEH-1-1",
+                "外国教育史 古希腊教育思想",
+                "外国教育史 1.1",
+                "333 外国教育史 古希腊教育思想",
+                "333 教育综合 古希腊教育思想",
+                "foreign_history 古希腊教育思想"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "近代教育学形成",
+          "shortName": "近代教育学",
+          "focus": "夸美纽斯等近代教育思想家",
+          "points": [
+            {
+              "id": "333-FEH-2-1",
+              "name": "夸美纽斯与近代教育学",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "FEH-2-1"
+              ],
+              "searchAliases": [
+                "夸美纽斯与近代教育学",
+                "FEH-2-1",
+                "333-FEH-2-1",
+                "外国教育史 夸美纽斯与近代教育学",
+                "外国教育史 2.1",
+                "333 外国教育史 夸美纽斯与近代教育学",
+                "333 教育综合 夸美纽斯与近代教育学",
+                "foreign_history 夸美纽斯与近代教育学"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "现代教育思想",
+          "shortName": "现代教育思想",
+          "focus": "杜威等现代教育理论与流派",
+          "points": [
+            {
+              "id": "333-FEH-3-1",
+              "name": "杜威的实用主义教育理论",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "FEH-3-1"
+              ],
+              "searchAliases": [
+                "杜威的实用主义教育理论",
+                "FEH-3-1",
+                "333-FEH-3-1",
+                "外国教育史 杜威的实用主义教育理论",
+                "外国教育史 3.1",
+                "333 外国教育史 杜威的实用主义教育理论",
+                "333 教育综合 杜威的实用主义教育理论",
+                "foreign_history 杜威的实用主义教育理论"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "现代教育制度",
+          "shortName": "现代制度",
+          "focus": "现代学校制度与教育发展趋势",
+          "points": [
+            {
+              "id": "333-FEH-4-1",
+              "name": "现代教育制度演进",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "FEH-4-1"
+              ],
+              "searchAliases": [
+                "现代教育制度演进",
+                "FEH-4-1",
+                "333-FEH-4-1",
+                "外国教育史 现代教育制度演进",
+                "外国教育史 4.1",
+                "333 外国教育史 现代教育制度演进",
+                "333 教育综合 现代教育制度演进",
+                "foreign_history 现代教育制度演进"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "333_psychology",
+      "examCode": "333",
+      "examName": "教育综合",
+      "sectionCode": "psychology",
+      "sectionLabel": "教育心理学",
+      "subjectCode": "PSY",
+      "displayName": "教育心理学",
+      "legacyTaxonomyKeys": [
+        "psychology"
+      ],
+      "searchAliases": [
+        "333_psychology",
+        "教育心理学",
+        "333 教育心理学",
+        "教育综合 教育心理学",
+        "333-psychology",
+        "psychology"
+      ],
+      "sourceRefs": [
+        "333_outline_2023",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "学习理论",
+          "shortName": "学习理论",
+          "focus": "行为主义、认知主义与建构主义",
+          "points": [
+            {
+              "id": "333-PSY-1-1",
+              "name": "学习理论的主要流派",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PSY-1-1"
+              ],
+              "searchAliases": [
+                "学习理论的主要流派",
+                "PSY-1-1",
+                "333-PSY-1-1",
+                "教育心理学 学习理论的主要流派",
+                "教育心理学 1.1",
+                "333 教育心理学 学习理论的主要流派",
+                "333 教育综合 学习理论的主要流派",
+                "psychology 学习理论的主要流派"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "学习动机",
+          "shortName": "学习动机",
+          "focus": "动机理论、归因与学习坚持",
+          "points": [
+            {
+              "id": "333-PSY-2-1",
+              "name": "学习动机与成败归因",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PSY-2-1"
+              ],
+              "searchAliases": [
+                "学习动机与成败归因",
+                "PSY-2-1",
+                "333-PSY-2-1",
+                "教育心理学 学习动机与成败归因",
+                "教育心理学 2.1",
+                "333 教育心理学 学习动机与成败归因",
+                "333 教育综合 学习动机与成败归因",
+                "psychology 学习动机与成败归因"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "迁移与问题解决",
+          "shortName": "迁移与问题解决",
+          "focus": "知识迁移、策略与问题解决过程",
+          "points": [
+            {
+              "id": "333-PSY-3-1",
+              "name": "知识迁移与问题解决",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PSY-3-1"
+              ],
+              "searchAliases": [
+                "知识迁移与问题解决",
+                "PSY-3-1",
+                "333-PSY-3-1",
+                "教育心理学 知识迁移与问题解决",
+                "教育心理学 3.1",
+                "333 教育心理学 知识迁移与问题解决",
+                "333 教育综合 知识迁移与问题解决",
+                "psychology 知识迁移与问题解决"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "品德与社会性发展",
+          "shortName": "品德发展",
+          "focus": "品德形成、社会性与人格发展",
+          "points": [
+            {
+              "id": "333-PSY-4-1",
+              "name": "品德形成与社会性发展",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PSY-4-1"
+              ],
+              "searchAliases": [
+                "品德形成与社会性发展",
+                "PSY-4-1",
+                "333-PSY-4-1",
+                "教育心理学 品德形成与社会性发展",
+                "教育心理学 4.1",
+                "333 教育心理学 品德形成与社会性发展",
+                "333 教育综合 品德形成与社会性发展",
+                "psychology 品德形成与社会性发展"
+              ],
+              "sourceRefs": [
+                "333_outline_2023",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "199_math",
+      "examCode": "199",
+      "examName": "管理类综合能力",
+      "sectionCode": "math",
+      "sectionLabel": "数学基础",
+      "subjectCode": "MATH",
+      "displayName": "数学基础",
+      "legacyTaxonomyKeys": [
+        "math"
+      ],
+      "searchAliases": [
+        "199_math",
+        "数学基础",
+        "199 数学基础",
+        "管理类综合能力 数学基础",
+        "199-math",
+        "math"
+      ],
+      "sourceRefs": [
+        "joint_math_396_199_2015",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "初等函数与数列",
+          "shortName": "函数与数列",
+          "focus": "函数代入计算与等差数列基础公式",
+          "points": [
+            {
+              "id": "199-MATH-1-1",
+              "name": "函数值与代入计算",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "MATH-1-1"
+              ],
+              "searchAliases": [
+                "函数值与代入计算",
+                "MATH-1-1",
+                "199-MATH-1-1",
+                "数学基础 函数值与代入计算",
+                "数学基础 1.1",
+                "199 数学基础 函数值与代入计算",
+                "199 管理类综合能力 函数值与代入计算",
+                "math 函数值与代入计算"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-MATH-1-2",
+              "name": "等差数列基本公式",
+              "chapterNumber": "1",
+              "pointNumber": "2",
+              "legacyIds": [
+                "MATH-1-2"
+              ],
+              "searchAliases": [
+                "等差数列基本公式",
+                "MATH-1-2",
+                "199-MATH-1-2",
+                "数学基础 等差数列基本公式",
+                "数学基础 1.2",
+                "199 数学基础 等差数列基本公式",
+                "199 管理类综合能力 等差数列基本公式",
+                "math 等差数列基本公式"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-MATH-1-3",
+              "name": "极限、连续与导数综合",
+              "chapterNumber": "1",
+              "pointNumber": "3",
+              "legacyIds": [
+                "MATH-1-3"
+              ],
+              "searchAliases": [
+                "极限、连续与导数综合",
+                "MATH-1-3",
+                "199-MATH-1-3",
+                "数学基础 极限、连续与导数综合",
+                "数学基础 1.3",
+                "199 数学基础 极限、连续与导数综合",
+                "199 管理类综合能力 极限、连续与导数综合",
+                "math 极限、连续与导数综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-MATH-1-4",
+              "name": "积分与几何应用",
+              "chapterNumber": "1",
+              "pointNumber": "4",
+              "legacyIds": [
+                "MATH-1-4"
+              ],
+              "searchAliases": [
+                "积分与几何应用",
+                "MATH-1-4",
+                "199-MATH-1-4",
+                "数学基础 积分与几何应用",
+                "数学基础 1.4",
+                "199 数学基础 积分与几何应用",
+                "199 管理类综合能力 积分与几何应用",
+                "math 积分与几何应用"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-MATH-1-5",
+              "name": "多元函数与微分综合",
+              "chapterNumber": "1",
+              "pointNumber": "5",
+              "legacyIds": [
+                "MATH-1-5"
+              ],
+              "searchAliases": [
+                "多元函数与微分综合",
+                "MATH-1-5",
+                "199-MATH-1-5",
+                "数学基础 多元函数与微分综合",
+                "数学基础 1.5",
+                "199 数学基础 多元函数与微分综合",
+                "199 管理类综合能力 多元函数与微分综合",
+                "math 多元函数与微分综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-MATH-1-6",
+              "name": "函数图像与性质分析",
+              "chapterNumber": "1",
+              "pointNumber": "6",
+              "legacyIds": [
+                "MATH-1-6"
+              ],
+              "searchAliases": [
+                "函数图像与性质分析",
+                "MATH-1-6",
+                "199-MATH-1-6",
+                "数学基础 函数图像与性质分析",
+                "数学基础 1.6",
+                "199 数学基础 函数图像与性质分析",
+                "199 管理类综合能力 函数图像与性质分析",
+                "math 函数图像与性质分析"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "概率基础",
+          "shortName": "概率基础",
+          "focus": "古典概率与简单随机事件计算",
+          "points": [
+            {
+              "id": "199-MATH-2-1",
+              "name": "古典概率基础",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "MATH-2-1"
+              ],
+              "searchAliases": [
+                "古典概率基础",
+                "MATH-2-1",
+                "199-MATH-2-1",
+                "数学基础 古典概率基础",
+                "数学基础 2.1",
+                "199 数学基础 古典概率基础",
+                "199 管理类综合能力 古典概率基础",
+                "math 古典概率基础"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-MATH-2-2",
+              "name": "矩阵、向量与线性代数综合",
+              "chapterNumber": "2",
+              "pointNumber": "2",
+              "legacyIds": [
+                "MATH-2-2"
+              ],
+              "searchAliases": [
+                "矩阵、向量与线性代数综合",
+                "MATH-2-2",
+                "199-MATH-2-2",
+                "数学基础 矩阵、向量与线性代数综合",
+                "数学基础 2.2",
+                "199 数学基础 矩阵、向量与线性代数综合",
+                "199 管理类综合能力 矩阵、向量与线性代数综合",
+                "math 矩阵、向量与线性代数综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-MATH-2-3",
+              "name": "概率统计与随机变量综合",
+              "chapterNumber": "2",
+              "pointNumber": "3",
+              "legacyIds": [
+                "MATH-2-3"
+              ],
+              "searchAliases": [
+                "概率统计与随机变量综合",
+                "MATH-2-3",
+                "199-MATH-2-3",
+                "数学基础 概率统计与随机变量综合",
+                "数学基础 2.3",
+                "199 数学基础 概率统计与随机变量综合",
+                "199 管理类综合能力 概率统计与随机变量综合",
+                "math 概率统计与随机变量综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "数据分析",
+          "shortName": "数据分析",
+          "focus": "平均数等基础统计指标",
+          "points": [
+            {
+              "id": "199-MATH-3-1",
+              "name": "数据平均数",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "MATH-3-1"
+              ],
+              "searchAliases": [
+                "数据平均数",
+                "MATH-3-1",
+                "199-MATH-3-1",
+                "数学基础 数据平均数",
+                "数学基础 3.1",
+                "199 数学基础 数据平均数",
+                "199 管理类综合能力 数据平均数",
+                "math 数据平均数"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "199_logic",
+      "examCode": "199",
+      "examName": "管理类综合能力",
+      "sectionCode": "logic",
+      "sectionLabel": "逻辑推理",
+      "subjectCode": "LOGIC",
+      "displayName": "逻辑推理",
+      "legacyTaxonomyKeys": [
+        "logic"
+      ],
+      "searchAliases": [
+        "199_logic",
+        "逻辑推理",
+        "199 逻辑推理",
+        "管理类综合能力 逻辑推理",
+        "199-logic",
+        "logic"
+      ],
+      "sourceRefs": [
+        "joint_math_396_199_2015",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "形式推理",
+          "shortName": "形式推理",
+          "focus": "必要条件、逆否命题与选言推理",
+          "points": [
+            {
+              "id": "199-LOGIC-1-1",
+              "name": "必要条件与逆否推理",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LOGIC-1-1"
+              ],
+              "searchAliases": [
+                "必要条件与逆否推理",
+                "LOGIC-1-1",
+                "199-LOGIC-1-1",
+                "逻辑推理 必要条件与逆否推理",
+                "逻辑推理 1.1",
+                "199 逻辑推理 必要条件与逆否推理",
+                "199 管理类综合能力 必要条件与逆否推理",
+                "logic 必要条件与逆否推理"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-LOGIC-1-2",
+              "name": "选言推理",
+              "chapterNumber": "1",
+              "pointNumber": "2",
+              "legacyIds": [
+                "LOGIC-1-2"
+              ],
+              "searchAliases": [
+                "选言推理",
+                "LOGIC-1-2",
+                "199-LOGIC-1-2",
+                "逻辑推理 选言推理",
+                "逻辑推理 1.2",
+                "199 逻辑推理 选言推理",
+                "199 管理类综合能力 选言推理",
+                "logic 选言推理"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "论证分析",
+          "shortName": "论证分析",
+          "focus": "加强论证与常见论证错误识别",
+          "points": [
+            {
+              "id": "199-LOGIC-2-1",
+              "name": "加强论证",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LOGIC-2-1"
+              ],
+              "searchAliases": [
+                "加强论证",
+                "LOGIC-2-1",
+                "199-LOGIC-2-1",
+                "逻辑推理 加强论证",
+                "逻辑推理 2.1",
+                "199 逻辑推理 加强论证",
+                "199 管理类综合能力 加强论证",
+                "logic 加强论证"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-LOGIC-2-2",
+              "name": "论证错误识别",
+              "chapterNumber": "2",
+              "pointNumber": "2",
+              "legacyIds": [
+                "LOGIC-2-2"
+              ],
+              "searchAliases": [
+                "论证错误识别",
+                "LOGIC-2-2",
+                "199-LOGIC-2-2",
+                "逻辑推理 论证错误识别",
+                "逻辑推理 2.2",
+                "199 逻辑推理 论证错误识别",
+                "199 管理类综合能力 论证错误识别",
+                "logic 论证错误识别"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-LOGIC-2-3",
+              "name": "论证分析综合",
+              "chapterNumber": "2",
+              "pointNumber": "3",
+              "legacyIds": [
+                "LOGIC-2-3"
+              ],
+              "searchAliases": [
+                "论证分析综合",
+                "LOGIC-2-3",
+                "199-LOGIC-2-3",
+                "逻辑推理 论证分析综合",
+                "逻辑推理 2.3",
+                "199 逻辑推理 论证分析综合",
+                "199 管理类综合能力 论证分析综合",
+                "logic 论证分析综合"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "第3章",
+          "shortName": "第3章",
+          "focus": "",
+          "points": [
+            {
+              "id": "199-LOGIC-3-1",
+              "name": "分析推理与条件排列",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LOGIC-3-1"
+              ],
+              "searchAliases": [
+                "分析推理与条件排列",
+                "LOGIC-3-1",
+                "199-LOGIC-3-1",
+                "逻辑推理 分析推理与条件排列",
+                "逻辑推理 3.1",
+                "199 逻辑推理 分析推理与条件排列",
+                "199 管理类综合能力 分析推理与条件排列",
+                "logic 分析推理与条件排列"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "199_writing",
+      "examCode": "199",
+      "examName": "管理类综合能力",
+      "sectionCode": "writing",
+      "sectionLabel": "写作",
+      "subjectCode": "WR",
+      "displayName": "写作",
+      "legacyTaxonomyKeys": [
+        "writing"
+      ],
+      "searchAliases": [
+        "199_writing",
+        "写作",
+        "199 写作",
+        "管理类综合能力 写作",
+        "199-writing",
+        "writing"
+      ],
+      "sourceRefs": [
+        "joint_math_396_199_2015",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "论说文写作",
+          "shortName": "论说文",
+          "focus": "审题立意、结构组织与基本论证表达",
+          "points": [
+            {
+              "id": "199-WR-1-1",
+              "name": "论说文审题与结构",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "WR-1-1"
+              ],
+              "searchAliases": [
+                "论说文审题与结构",
+                "WR-1-1",
+                "199-WR-1-1",
+                "写作 论说文审题与结构",
+                "写作 1.1",
+                "199 写作 论说文审题与结构",
+                "199 管理类综合能力 论说文审题与结构",
+                "writing 论说文审题与结构"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            },
+            {
+              "id": "199-WR-1-2",
+              "name": "论证有效性分析",
+              "chapterNumber": "1",
+              "pointNumber": "2",
+              "legacyIds": [
+                "WR-1-2"
+              ],
+              "searchAliases": [
+                "论证有效性分析",
+                "WR-1-2",
+                "199-WR-1-2",
+                "写作 论证有效性分析",
+                "写作 1.2",
+                "199 写作 论证有效性分析",
+                "199 管理类综合能力 论证有效性分析",
+                "writing 论证有效性分析"
+              ],
+              "sourceRefs": [
+                "joint_math_396_199_2015",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "301_advanced_math",
+      "examCode": "301",
+      "examName": "数学一",
+      "sectionCode": "advanced_math",
+      "sectionLabel": "高等数学",
+      "subjectCode": "AM",
+      "displayName": "高等数学",
+      "legacyTaxonomyKeys": [
+        "advanced_math"
+      ],
+      "searchAliases": [
+        "301_advanced_math",
+        "高等数学",
+        "301 高等数学",
+        "数学一 高等数学",
+        "301-advanced_math",
+        "advanced_math"
+      ],
+      "sourceRefs": [
+        "math_volume_diff_2014",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "函数、极限与连续",
+          "shortName": "极限与连续",
+          "focus": "极限计算、连续性与间断点判断",
+          "points": [
+            {
+              "id": "301-AM-1-1",
+              "name": "函数极限与连续",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-1-1"
+              ],
+              "searchAliases": [
+                "函数极限与连续",
+                "AM-1-1",
+                "301-AM-1-1",
+                "高等数学 函数极限与连续",
+                "高等数学 1.1",
+                "301 高等数学 函数极限与连续",
+                "301 数学一 函数极限与连续",
+                "advanced_math 函数极限与连续"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "一元函数微分学",
+          "shortName": "微分学",
+          "focus": "导数、微分、中值定理与应用",
+          "points": [
+            {
+              "id": "301-AM-2-1",
+              "name": "一元函数微分学",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-2-1"
+              ],
+              "searchAliases": [
+                "一元函数微分学",
+                "AM-2-1",
+                "301-AM-2-1",
+                "高等数学 一元函数微分学",
+                "高等数学 2.1",
+                "301 高等数学 一元函数微分学",
+                "301 数学一 一元函数微分学",
+                "advanced_math 一元函数微分学"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "一元函数积分学",
+          "shortName": "积分学",
+          "focus": "不定积分、定积分与积分应用",
+          "points": [
+            {
+              "id": "301-AM-3-1",
+              "name": "一元函数积分学",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-3-1"
+              ],
+              "searchAliases": [
+                "一元函数积分学",
+                "AM-3-1",
+                "301-AM-3-1",
+                "高等数学 一元函数积分学",
+                "高等数学 3.1",
+                "301 高等数学 一元函数积分学",
+                "301 数学一 一元函数积分学",
+                "advanced_math 一元函数积分学"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "多元函数微积分",
+          "shortName": "多元微积分",
+          "focus": "偏导数、全微分、重积分与曲线曲面积分",
+          "points": [
+            {
+              "id": "301-AM-4-1",
+              "name": "多元函数微积分",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-4-1"
+              ],
+              "searchAliases": [
+                "多元函数微积分",
+                "AM-4-1",
+                "301-AM-4-1",
+                "高等数学 多元函数微积分",
+                "高等数学 4.1",
+                "301 高等数学 多元函数微积分",
+                "301 数学一 多元函数微积分",
+                "advanced_math 多元函数微积分"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "5",
+          "name": "常微分方程",
+          "shortName": "微分方程",
+          "focus": "一阶与二阶常微分方程求解",
+          "points": [
+            {
+              "id": "301-AM-5-1",
+              "name": "常微分方程",
+              "chapterNumber": "5",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-5-1"
+              ],
+              "searchAliases": [
+                "常微分方程",
+                "AM-5-1",
+                "301-AM-5-1",
+                "高等数学 常微分方程",
+                "高等数学 5.1",
+                "301 高等数学 常微分方程",
+                "301 数学一 常微分方程",
+                "advanced_math 常微分方程"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "301_linear_algebra",
+      "examCode": "301",
+      "examName": "数学一",
+      "sectionCode": "linear_algebra",
+      "sectionLabel": "线性代数",
+      "subjectCode": "LA",
+      "displayName": "线性代数",
+      "legacyTaxonomyKeys": [
+        "linear_algebra"
+      ],
+      "searchAliases": [
+        "301_linear_algebra",
+        "线性代数",
+        "301 线性代数",
+        "数学一 线性代数",
+        "301-linear_algebra",
+        "linear_algebra"
+      ],
+      "sourceRefs": [
+        "math_volume_diff_2014",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "行列式与矩阵",
+          "shortName": "行列式矩阵",
+          "focus": "行列式性质、矩阵运算与逆矩阵",
+          "points": [
+            {
+              "id": "301-LA-1-1",
+              "name": "行列式与矩阵运算",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-1-1"
+              ],
+              "searchAliases": [
+                "行列式与矩阵运算",
+                "LA-1-1",
+                "301-LA-1-1",
+                "线性代数 行列式与矩阵运算",
+                "线性代数 1.1",
+                "301 线性代数 行列式与矩阵运算",
+                "301 数学一 行列式与矩阵运算",
+                "linear_algebra 行列式与矩阵运算"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "向量组与矩阵的秩",
+          "shortName": "向量与秩",
+          "focus": "线性相关、极大无关组与矩阵秩",
+          "points": [
+            {
+              "id": "301-LA-2-1",
+              "name": "向量组线性相关与秩",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-2-1"
+              ],
+              "searchAliases": [
+                "向量组线性相关与秩",
+                "LA-2-1",
+                "301-LA-2-1",
+                "线性代数 向量组线性相关与秩",
+                "线性代数 2.1",
+                "301 线性代数 向量组线性相关与秩",
+                "301 数学一 向量组线性相关与秩",
+                "linear_algebra 向量组线性相关与秩"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "线性方程组",
+          "shortName": "方程组",
+          "focus": "齐次与非齐次线性方程组的解结构",
+          "points": [
+            {
+              "id": "301-LA-3-1",
+              "name": "线性方程组",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-3-1"
+              ],
+              "searchAliases": [
+                "线性方程组",
+                "LA-3-1",
+                "301-LA-3-1",
+                "线性代数 线性方程组",
+                "线性代数 3.1",
+                "301 线性代数 线性方程组",
+                "301 数学一 线性方程组",
+                "linear_algebra 线性方程组"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "特征值、特征向量与二次型",
+          "shortName": "特征值与二次型",
+          "focus": "相似对角化、正定判断与标准形",
+          "points": [
+            {
+              "id": "301-LA-4-1",
+              "name": "特征值、特征向量与二次型",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-4-1"
+              ],
+              "searchAliases": [
+                "特征值、特征向量与二次型",
+                "LA-4-1",
+                "301-LA-4-1",
+                "线性代数 特征值、特征向量与二次型",
+                "线性代数 4.1",
+                "301 线性代数 特征值、特征向量与二次型",
+                "301 数学一 特征值、特征向量与二次型",
+                "linear_algebra 特征值、特征向量与二次型"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "301_probability",
+      "examCode": "301",
+      "examName": "数学一",
+      "sectionCode": "probability",
+      "sectionLabel": "概率论与数理统计",
+      "subjectCode": "PR",
+      "displayName": "概率论与数理统计",
+      "legacyTaxonomyKeys": [
+        "probability"
+      ],
+      "searchAliases": [
+        "301_probability",
+        "概率论与数理统计",
+        "301 概率论与数理统计",
+        "数学一 概率论与数理统计",
+        "301-probability",
+        "probability"
+      ],
+      "sourceRefs": [
+        "math_volume_diff_2014",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "随机事件与概率",
+          "shortName": "随机事件",
+          "focus": "条件概率、独立性与全概率公式",
+          "points": [
+            {
+              "id": "301-PR-1-1",
+              "name": "随机事件与概率",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PR-1-1"
+              ],
+              "searchAliases": [
+                "随机事件与概率",
+                "PR-1-1",
+                "301-PR-1-1",
+                "概率论与数理统计 随机事件与概率",
+                "概率论与数理统计 1.1",
+                "301 概率论与数理统计 随机事件与概率",
+                "301 数学一 随机事件与概率",
+                "probability 随机事件与概率"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "随机变量及其分布",
+          "shortName": "随机变量",
+          "focus": "离散型、连续型与常见分布",
+          "points": [
+            {
+              "id": "301-PR-2-1",
+              "name": "随机变量及其分布",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PR-2-1"
+              ],
+              "searchAliases": [
+                "随机变量及其分布",
+                "PR-2-1",
+                "301-PR-2-1",
+                "概率论与数理统计 随机变量及其分布",
+                "概率论与数理统计 2.1",
+                "301 概率论与数理统计 随机变量及其分布",
+                "301 数学一 随机变量及其分布",
+                "probability 随机变量及其分布"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "数字特征",
+          "shortName": "数字特征",
+          "focus": "期望、方差、协方差与相关系数",
+          "points": [
+            {
+              "id": "301-PR-3-1",
+              "name": "数字特征",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PR-3-1"
+              ],
+              "searchAliases": [
+                "数字特征",
+                "PR-3-1",
+                "301-PR-3-1",
+                "概率论与数理统计 数字特征",
+                "概率论与数理统计 3.1",
+                "301 概率论与数理统计 数字特征",
+                "301 数学一 数字特征",
+                "probability 数字特征"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "大数定律与数理统计",
+          "shortName": "统计",
+          "focus": "统计量、抽样分布与参数估计",
+          "points": [
+            {
+              "id": "301-PR-4-1",
+              "name": "大数定律与统计量",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PR-4-1"
+              ],
+              "searchAliases": [
+                "大数定律与统计量",
+                "PR-4-1",
+                "301-PR-4-1",
+                "概率论与数理统计 大数定律与统计量",
+                "概率论与数理统计 4.1",
+                "301 概率论与数理统计 大数定律与统计量",
+                "301 数学一 大数定律与统计量",
+                "probability 大数定律与统计量"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "302_advanced_math",
+      "examCode": "302",
+      "examName": "数学二",
+      "sectionCode": "advanced_math",
+      "sectionLabel": "高等数学",
+      "subjectCode": "AM",
+      "displayName": "高等数学",
+      "legacyTaxonomyKeys": [
+        "advanced_math"
+      ],
+      "searchAliases": [
+        "302_advanced_math",
+        "高等数学",
+        "302 高等数学",
+        "数学二 高等数学",
+        "302-advanced_math",
+        "advanced_math"
+      ],
+      "sourceRefs": [
+        "math_volume_diff_2014",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "函数、极限与连续",
+          "shortName": "极限与连续",
+          "focus": "极限计算、连续性与间断点判断",
+          "points": [
+            {
+              "id": "302-AM-1-1",
+              "name": "函数极限与连续",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-1-1"
+              ],
+              "searchAliases": [
+                "函数极限与连续",
+                "AM-1-1",
+                "302-AM-1-1",
+                "高等数学 函数极限与连续",
+                "高等数学 1.1",
+                "302 高等数学 函数极限与连续",
+                "302 数学二 函数极限与连续",
+                "advanced_math 函数极限与连续"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "一元函数微分学",
+          "shortName": "微分学",
+          "focus": "导数、微分、中值定理与应用",
+          "points": [
+            {
+              "id": "302-AM-2-1",
+              "name": "一元函数微分学",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-2-1"
+              ],
+              "searchAliases": [
+                "一元函数微分学",
+                "AM-2-1",
+                "302-AM-2-1",
+                "高等数学 一元函数微分学",
+                "高等数学 2.1",
+                "302 高等数学 一元函数微分学",
+                "302 数学二 一元函数微分学",
+                "advanced_math 一元函数微分学"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "一元函数积分学",
+          "shortName": "积分学",
+          "focus": "不定积分、定积分与积分应用",
+          "points": [
+            {
+              "id": "302-AM-3-1",
+              "name": "一元函数积分学",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-3-1"
+              ],
+              "searchAliases": [
+                "一元函数积分学",
+                "AM-3-1",
+                "302-AM-3-1",
+                "高等数学 一元函数积分学",
+                "高等数学 3.1",
+                "302 高等数学 一元函数积分学",
+                "302 数学二 一元函数积分学",
+                "advanced_math 一元函数积分学"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "多元函数微积分",
+          "shortName": "多元微积分",
+          "focus": "偏导数、全微分、重积分与曲线曲面积分",
+          "points": [
+            {
+              "id": "302-AM-4-1",
+              "name": "多元函数微积分",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-4-1"
+              ],
+              "searchAliases": [
+                "多元函数微积分",
+                "AM-4-1",
+                "302-AM-4-1",
+                "高等数学 多元函数微积分",
+                "高等数学 4.1",
+                "302 高等数学 多元函数微积分",
+                "302 数学二 多元函数微积分",
+                "advanced_math 多元函数微积分"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "5",
+          "name": "常微分方程",
+          "shortName": "微分方程",
+          "focus": "一阶与二阶常微分方程求解",
+          "points": [
+            {
+              "id": "302-AM-5-1",
+              "name": "常微分方程",
+              "chapterNumber": "5",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-5-1"
+              ],
+              "searchAliases": [
+                "常微分方程",
+                "AM-5-1",
+                "302-AM-5-1",
+                "高等数学 常微分方程",
+                "高等数学 5.1",
+                "302 高等数学 常微分方程",
+                "302 数学二 常微分方程",
+                "advanced_math 常微分方程"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "302_linear_algebra",
+      "examCode": "302",
+      "examName": "数学二",
+      "sectionCode": "linear_algebra",
+      "sectionLabel": "线性代数",
+      "subjectCode": "LA",
+      "displayName": "线性代数",
+      "legacyTaxonomyKeys": [
+        "linear_algebra"
+      ],
+      "searchAliases": [
+        "302_linear_algebra",
+        "线性代数",
+        "302 线性代数",
+        "数学二 线性代数",
+        "302-linear_algebra",
+        "linear_algebra"
+      ],
+      "sourceRefs": [
+        "math_volume_diff_2014",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "行列式与矩阵",
+          "shortName": "行列式矩阵",
+          "focus": "行列式性质、矩阵运算与逆矩阵",
+          "points": [
+            {
+              "id": "302-LA-1-1",
+              "name": "行列式与矩阵运算",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-1-1"
+              ],
+              "searchAliases": [
+                "行列式与矩阵运算",
+                "LA-1-1",
+                "302-LA-1-1",
+                "线性代数 行列式与矩阵运算",
+                "线性代数 1.1",
+                "302 线性代数 行列式与矩阵运算",
+                "302 数学二 行列式与矩阵运算",
+                "linear_algebra 行列式与矩阵运算"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "向量组与矩阵的秩",
+          "shortName": "向量与秩",
+          "focus": "线性相关、极大无关组与矩阵秩",
+          "points": [
+            {
+              "id": "302-LA-2-1",
+              "name": "向量组线性相关与秩",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-2-1"
+              ],
+              "searchAliases": [
+                "向量组线性相关与秩",
+                "LA-2-1",
+                "302-LA-2-1",
+                "线性代数 向量组线性相关与秩",
+                "线性代数 2.1",
+                "302 线性代数 向量组线性相关与秩",
+                "302 数学二 向量组线性相关与秩",
+                "linear_algebra 向量组线性相关与秩"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "线性方程组",
+          "shortName": "方程组",
+          "focus": "齐次与非齐次线性方程组的解结构",
+          "points": [
+            {
+              "id": "302-LA-3-1",
+              "name": "线性方程组",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-3-1"
+              ],
+              "searchAliases": [
+                "线性方程组",
+                "LA-3-1",
+                "302-LA-3-1",
+                "线性代数 线性方程组",
+                "线性代数 3.1",
+                "302 线性代数 线性方程组",
+                "302 数学二 线性方程组",
+                "linear_algebra 线性方程组"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "特征值、特征向量与二次型",
+          "shortName": "特征值与二次型",
+          "focus": "相似对角化、正定判断与标准形",
+          "points": [
+            {
+              "id": "302-LA-4-1",
+              "name": "特征值、特征向量与二次型",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-4-1"
+              ],
+              "searchAliases": [
+                "特征值、特征向量与二次型",
+                "LA-4-1",
+                "302-LA-4-1",
+                "线性代数 特征值、特征向量与二次型",
+                "线性代数 4.1",
+                "302 线性代数 特征值、特征向量与二次型",
+                "302 数学二 特征值、特征向量与二次型",
+                "linear_algebra 特征值、特征向量与二次型"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "303_advanced_math",
+      "examCode": "303",
+      "examName": "数学三",
+      "sectionCode": "advanced_math",
+      "sectionLabel": "高等数学",
+      "subjectCode": "AM",
+      "displayName": "高等数学",
+      "legacyTaxonomyKeys": [
+        "advanced_math"
+      ],
+      "searchAliases": [
+        "303_advanced_math",
+        "高等数学",
+        "303 高等数学",
+        "数学三 高等数学",
+        "303-advanced_math",
+        "advanced_math"
+      ],
+      "sourceRefs": [
+        "math_volume_diff_2014",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "函数、极限与连续",
+          "shortName": "极限与连续",
+          "focus": "极限计算、连续性与间断点判断",
+          "points": [
+            {
+              "id": "303-AM-1-1",
+              "name": "函数极限与连续",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-1-1"
+              ],
+              "searchAliases": [
+                "函数极限与连续",
+                "AM-1-1",
+                "303-AM-1-1",
+                "高等数学 函数极限与连续",
+                "高等数学 1.1",
+                "303 高等数学 函数极限与连续",
+                "303 数学三 函数极限与连续",
+                "advanced_math 函数极限与连续"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "一元函数微分学",
+          "shortName": "微分学",
+          "focus": "导数、微分、中值定理与应用",
+          "points": [
+            {
+              "id": "303-AM-2-1",
+              "name": "一元函数微分学",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-2-1"
+              ],
+              "searchAliases": [
+                "一元函数微分学",
+                "AM-2-1",
+                "303-AM-2-1",
+                "高等数学 一元函数微分学",
+                "高等数学 2.1",
+                "303 高等数学 一元函数微分学",
+                "303 数学三 一元函数微分学",
+                "advanced_math 一元函数微分学"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "一元函数积分学",
+          "shortName": "积分学",
+          "focus": "不定积分、定积分与积分应用",
+          "points": [
+            {
+              "id": "303-AM-3-1",
+              "name": "一元函数积分学",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-3-1"
+              ],
+              "searchAliases": [
+                "一元函数积分学",
+                "AM-3-1",
+                "303-AM-3-1",
+                "高等数学 一元函数积分学",
+                "高等数学 3.1",
+                "303 高等数学 一元函数积分学",
+                "303 数学三 一元函数积分学",
+                "advanced_math 一元函数积分学"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "多元函数微积分",
+          "shortName": "多元微积分",
+          "focus": "偏导数、全微分、重积分与曲线曲面积分",
+          "points": [
+            {
+              "id": "303-AM-4-1",
+              "name": "多元函数微积分",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-4-1"
+              ],
+              "searchAliases": [
+                "多元函数微积分",
+                "AM-4-1",
+                "303-AM-4-1",
+                "高等数学 多元函数微积分",
+                "高等数学 4.1",
+                "303 高等数学 多元函数微积分",
+                "303 数学三 多元函数微积分",
+                "advanced_math 多元函数微积分"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "5",
+          "name": "常微分方程",
+          "shortName": "微分方程",
+          "focus": "一阶与二阶常微分方程求解",
+          "points": [
+            {
+              "id": "303-AM-5-1",
+              "name": "常微分方程",
+              "chapterNumber": "5",
+              "pointNumber": "1",
+              "legacyIds": [
+                "AM-5-1"
+              ],
+              "searchAliases": [
+                "常微分方程",
+                "AM-5-1",
+                "303-AM-5-1",
+                "高等数学 常微分方程",
+                "高等数学 5.1",
+                "303 高等数学 常微分方程",
+                "303 数学三 常微分方程",
+                "advanced_math 常微分方程"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "303_linear_algebra",
+      "examCode": "303",
+      "examName": "数学三",
+      "sectionCode": "linear_algebra",
+      "sectionLabel": "线性代数",
+      "subjectCode": "LA",
+      "displayName": "线性代数",
+      "legacyTaxonomyKeys": [
+        "linear_algebra"
+      ],
+      "searchAliases": [
+        "303_linear_algebra",
+        "线性代数",
+        "303 线性代数",
+        "数学三 线性代数",
+        "303-linear_algebra",
+        "linear_algebra"
+      ],
+      "sourceRefs": [
+        "math_volume_diff_2014",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "行列式与矩阵",
+          "shortName": "行列式矩阵",
+          "focus": "行列式性质、矩阵运算与逆矩阵",
+          "points": [
+            {
+              "id": "303-LA-1-1",
+              "name": "行列式与矩阵运算",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-1-1"
+              ],
+              "searchAliases": [
+                "行列式与矩阵运算",
+                "LA-1-1",
+                "303-LA-1-1",
+                "线性代数 行列式与矩阵运算",
+                "线性代数 1.1",
+                "303 线性代数 行列式与矩阵运算",
+                "303 数学三 行列式与矩阵运算",
+                "linear_algebra 行列式与矩阵运算"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "向量组与矩阵的秩",
+          "shortName": "向量与秩",
+          "focus": "线性相关、极大无关组与矩阵秩",
+          "points": [
+            {
+              "id": "303-LA-2-1",
+              "name": "向量组线性相关与秩",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-2-1"
+              ],
+              "searchAliases": [
+                "向量组线性相关与秩",
+                "LA-2-1",
+                "303-LA-2-1",
+                "线性代数 向量组线性相关与秩",
+                "线性代数 2.1",
+                "303 线性代数 向量组线性相关与秩",
+                "303 数学三 向量组线性相关与秩",
+                "linear_algebra 向量组线性相关与秩"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "线性方程组",
+          "shortName": "方程组",
+          "focus": "齐次与非齐次线性方程组的解结构",
+          "points": [
+            {
+              "id": "303-LA-3-1",
+              "name": "线性方程组",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-3-1"
+              ],
+              "searchAliases": [
+                "线性方程组",
+                "LA-3-1",
+                "303-LA-3-1",
+                "线性代数 线性方程组",
+                "线性代数 3.1",
+                "303 线性代数 线性方程组",
+                "303 数学三 线性方程组",
+                "linear_algebra 线性方程组"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "特征值、特征向量与二次型",
+          "shortName": "特征值与二次型",
+          "focus": "相似对角化、正定判断与标准形",
+          "points": [
+            {
+              "id": "303-LA-4-1",
+              "name": "特征值、特征向量与二次型",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "LA-4-1"
+              ],
+              "searchAliases": [
+                "特征值、特征向量与二次型",
+                "LA-4-1",
+                "303-LA-4-1",
+                "线性代数 特征值、特征向量与二次型",
+                "线性代数 4.1",
+                "303 线性代数 特征值、特征向量与二次型",
+                "303 数学三 特征值、特征向量与二次型",
+                "linear_algebra 特征值、特征向量与二次型"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "303_probability",
+      "examCode": "303",
+      "examName": "数学三",
+      "sectionCode": "probability",
+      "sectionLabel": "概率论与数理统计",
+      "subjectCode": "PR",
+      "displayName": "概率论与数理统计",
+      "legacyTaxonomyKeys": [
+        "probability"
+      ],
+      "searchAliases": [
+        "303_probability",
+        "概率论与数理统计",
+        "303 概率论与数理统计",
+        "数学三 概率论与数理统计",
+        "303-probability",
+        "probability"
+      ],
+      "sourceRefs": [
+        "math_volume_diff_2014",
+        "exam_units_2015"
+      ],
+      "chapters": [
+        {
+          "number": "1",
+          "name": "随机事件与概率",
+          "shortName": "随机事件",
+          "focus": "条件概率、独立性与全概率公式",
+          "points": [
+            {
+              "id": "303-PR-1-1",
+              "name": "随机事件与概率",
+              "chapterNumber": "1",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PR-1-1"
+              ],
+              "searchAliases": [
+                "随机事件与概率",
+                "PR-1-1",
+                "303-PR-1-1",
+                "概率论与数理统计 随机事件与概率",
+                "概率论与数理统计 1.1",
+                "303 概率论与数理统计 随机事件与概率",
+                "303 数学三 随机事件与概率",
+                "probability 随机事件与概率"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2",
+          "name": "随机变量及其分布",
+          "shortName": "随机变量",
+          "focus": "离散型、连续型与常见分布",
+          "points": [
+            {
+              "id": "303-PR-2-1",
+              "name": "随机变量及其分布",
+              "chapterNumber": "2",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PR-2-1"
+              ],
+              "searchAliases": [
+                "随机变量及其分布",
+                "PR-2-1",
+                "303-PR-2-1",
+                "概率论与数理统计 随机变量及其分布",
+                "概率论与数理统计 2.1",
+                "303 概率论与数理统计 随机变量及其分布",
+                "303 数学三 随机变量及其分布",
+                "probability 随机变量及其分布"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "3",
+          "name": "数字特征",
+          "shortName": "数字特征",
+          "focus": "期望、方差、协方差与相关系数",
+          "points": [
+            {
+              "id": "303-PR-3-1",
+              "name": "数字特征",
+              "chapterNumber": "3",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PR-3-1"
+              ],
+              "searchAliases": [
+                "数字特征",
+                "PR-3-1",
+                "303-PR-3-1",
+                "概率论与数理统计 数字特征",
+                "概率论与数理统计 3.1",
+                "303 概率论与数理统计 数字特征",
+                "303 数学三 数字特征",
+                "probability 数字特征"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        },
+        {
+          "number": "4",
+          "name": "大数定律与数理统计",
+          "shortName": "统计",
+          "focus": "统计量、抽样分布与参数估计",
+          "points": [
+            {
+              "id": "303-PR-4-1",
+              "name": "大数定律与统计量",
+              "chapterNumber": "4",
+              "pointNumber": "1",
+              "legacyIds": [
+                "PR-4-1"
+              ],
+              "searchAliases": [
+                "大数定律与统计量",
+                "PR-4-1",
+                "303-PR-4-1",
+                "概率论与数理统计 大数定律与统计量",
+                "概率论与数理统计 4.1",
+                "303 概率论与数理统计 大数定律与统计量",
+                "303 数学三 大数定律与统计量",
+                "probability 大数定律与统计量"
+              ],
+              "sourceRefs": [
+                "math_volume_diff_2014",
+                "exam_units_2015"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

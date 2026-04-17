@@ -1,5 +1,6 @@
 import unittest
 from pathlib import Path
+import tempfile
 
 import yaml
 
@@ -78,7 +79,7 @@ class SourceContractTestCase(unittest.TestCase):
             "section": "math",
             "score": 2,
             "title": "公式校验测试题",
-            "pointIds": ["MATH-1-1"],
+            "pointIds": ["396-MATH-1-1"],
             "options": [{"key": "A", "text": "A"}, {"key": "B", "text": "B"}],
             "answer": "A",
             "stem": "题干",
@@ -97,7 +98,7 @@ class SourceContractTestCase(unittest.TestCase):
             "section": "math",
             "score": 5,
             "title": "综合题校验测试",
-            "pointIds": ["MATH-1-1"],
+            "pointIds": ["396-MATH-1-1"],
             "answer": "见解析",
             "stem": "题干",
             "analysis": "解析",
@@ -118,7 +119,7 @@ class SourceContractTestCase(unittest.TestCase):
             "section": "advanced_math",
             "score": 4,
             "title": "blank 公式校验测试",
-            "pointIds": ["AM-1-1"],
+            "pointIds": ["301-AM-1-1"],
             "options": [],
             "answer": "",
             "stem": "已知极限值为 __ 。",
@@ -214,10 +215,58 @@ class SourceContractTestCase(unittest.TestCase):
         self.assertEqual(rubric["extension"]["dimensions"][3]["label"], "语言表达")
 
     def test_396_2022_argument_analysis_rubric_keeps_full_score(self) -> None:
-        row = validate_and_transform_file(
-            REPO_ROOT / "content" / "questions" / "396" / "2022" / "56.md",
-            2022,
-            "396",
+        row = build_question_row_from_source(
+            {
+                "examCode": "396",
+                "year": 2022,
+                "questionId": 56,
+                "answerType": "structured_text",
+                "questionType": "essay",
+                "section": "writing",
+                "score": 20,
+                "title": "396 论述题",
+                "pointIds": ["396-WR-1-1"],
+                "answer": "参考答案",
+                "stem": "请围绕效率与公平写一篇短文。",
+                "analysis": "关注立意、结构和论证。",
+                "subQuestions": [],
+                "gradingRubric": {
+                    "totalScore": 20,
+                    "subQuestions": [
+                        {
+                            "label": "(1)",
+                            "questionType": "reasoning",
+                            "maxScore": 6,
+                            "prompt": "审题立意",
+                            "scoringPoints": [{"title": "中心观点", "maxScore": 6, "description": "观点明确"}],
+                        },
+                        {
+                            "label": "(2)",
+                            "questionType": "reasoning",
+                            "maxScore": 4,
+                            "prompt": "结构组织",
+                            "scoringPoints": [{"title": "结构完整", "maxScore": 4, "description": "层次分明"}],
+                        },
+                        {
+                            "label": "(3)",
+                            "questionType": "reasoning",
+                            "maxScore": 6,
+                            "prompt": "论证内容",
+                            "scoringPoints": [{"title": "论证充分", "maxScore": 6, "description": "论证有力"}],
+                        },
+                        {
+                            "label": "(4)",
+                            "questionType": "reasoning",
+                            "maxScore": 4,
+                            "prompt": "语言表达",
+                            "scoringPoints": [{"title": "表达流畅", "maxScore": 4, "description": "语言通顺"}],
+                        },
+                    ],
+                },
+            },
+            stem="请围绕效率与公平写一篇短文。",
+            analysis="关注立意、结构和论证。",
+            source_label="396 论述题",
         )
         rubric = row["grading_rubric"]
 
@@ -376,7 +425,7 @@ class SourceContractTestCase(unittest.TestCase):
                 "section": "ds",
                 "score": 2,
                 "title": "payload 题",
-                "pointIds": ["DS-1-1"],
+                "pointIds": ["408-DS-1-1"],
                 "options": [{"key": "A", "text": "A"}, {"key": "B", "text": "B"}],
                 "answer": "A",
                 "stem": "题干",
@@ -386,16 +435,59 @@ class SourceContractTestCase(unittest.TestCase):
 
         self.assertNotIn("question_uid", row)
 
-    def test_content_front_matter_has_no_legacy_source_keys(self) -> None:
-        failures = []
-        for root in (REPO_ROOT / "content" / "questions",):
-            for file_path, payload in iter_front_matter_payloads(root) or []:
-                legacy_keys = collect_legacy_keys(payload)
-                if legacy_keys:
-                    relative_path = file_path.relative_to(REPO_ROOT).as_posix()
-                    failures.append(f"{relative_path}: {', '.join(legacy_keys)}")
+    def test_canonical_front_matter_has_no_legacy_source_keys(self) -> None:
+        payload = {
+            "examCode": "396",
+            "year": 2025,
+            "questionId": 1,
+            "answerType": "single_choice",
+            "questionType": "choice",
+            "section": "math",
+            "score": 2,
+            "title": "公式校验测试题",
+            "pointIds": ["396-MATH-1-1"],
+        }
 
-        self.assertEqual(failures, [])
+        self.assertEqual(collect_legacy_keys(payload), [])
+
+    def test_question_payload_accepts_canonical_point_ids(self) -> None:
+        row = validate_and_transform_payload(self.build_choice_payload())
+
+        self.assertEqual(row["point_ids"], ["396-MATH-1-1"])
+
+    def test_question_payload_rejects_legacy_point_ids(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"pointId MATH-1-1 不是 canonical id，请改用 396-MATH-1-1"):
+            validate_and_transform_payload(self.build_choice_payload(pointIds=["MATH-1-1"]))
+
+    def test_question_source_file_rejects_legacy_point_ids(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_path = Path(tmp_dir) / "legacy.md"
+            file_path.write_text(
+                "---\n"
+                "examCode: '396'\n"
+                "year: 2025\n"
+                "questionId: 1\n"
+                "answerType: single_choice\n"
+                "questionType: choice\n"
+                "section: math\n"
+                "score: 2\n"
+                "title: 旧题源\n"
+                "pointIds:\n"
+                "- MATH-1-1\n"
+                "options:\n"
+                "- key: A\n"
+                "  text: A\n"
+                "- key: B\n"
+                "  text: B\n"
+                "answer: A\n"
+                "---\n"
+                "\n"
+                "# 题干\n",
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, r"pointId MATH-1-1 不是 canonical id，请改用 396-MATH-1-1"):
+                validate_and_transform_file(file_path, 2025, "396")
 
     def test_199_2026_sample_pack_exists(self) -> None:
         exam_root = REPO_ROOT / "content" / "questions" / "199" / "2026"

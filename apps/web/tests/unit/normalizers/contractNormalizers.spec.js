@@ -12,7 +12,7 @@ describe('normalizeQuestion', () => {
       year: 2025,
       examCode: '408',
       section: 'ds',
-      pointIds: ['DS-1-1'],
+      pointIds: ['408-DS-1-1'],
       options: [{ key: 'B', text: '当前选项', label: '旧选项', content: '旧内容' }],
       correctAnswer: 'B',
       referenceAnswer: '参考答案',
@@ -26,7 +26,7 @@ describe('normalizeQuestion', () => {
     expect(result.section).toBe('ds')
     expect(result.sectionLabel).toBe('数据结构')
     expect(result.subjectLabel).toBe('数据结构')
-    expect(result.pointIds).toEqual(['DS-1-1'])
+    expect(result.pointIds).toEqual(['408-DS-1-1'])
     expect(result.options).toEqual([{ key: 'B', text: '当前选项' }])
     expect(result.correctAnswer).toBe('B')
     expect(result.referenceAnswer).toBe('参考答案')

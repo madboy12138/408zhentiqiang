@@ -70,7 +70,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                         title="数据结构选择题",
                         stem="顺序表的特点是什么？",
                         analysis="考查逻辑结构与存储结构。",
-                        point_ids=["DS-1-1"],
+                        point_ids=["408-DS-1-1"],
                         options=[
                             {"key": "A", "text": "随机访问高效"},
                             {"key": "B", "text": "插入删除高效"},
@@ -87,7 +87,7 @@ class LearningStatsApiTestCase(unittest.TestCase):
                         title="操作系统主观题",
                         stem="说明死锁产生的必要条件。",
                         analysis="从互斥、占有并等待等角度作答。",
-                        point_ids=["OS-1-1"],
+                        point_ids=["408-OS-1-1"],
                         options=[],
                         answer="从四个必要条件展开说明。",
                         sub_questions=[],

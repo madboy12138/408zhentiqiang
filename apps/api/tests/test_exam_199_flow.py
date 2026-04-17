@@ -70,7 +70,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·函数值计算",
                         stem="已知函数 f(x)=2x+4，则 f(5)=（ ）。",
                         analysis="代入 x=5 可得 14。",
-                        point_ids=["MATH-1-1"],
+                        point_ids=["199-MATH-1-1"],
                         options=[
                             {"key": "A", "text": "12"},
                             {"key": "B", "text": "14"},
@@ -91,7 +91,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·等差数列求和",
                         stem="等差数列 2,4,6,8 的和为（ ）。",
                         analysis="直接相加得 20。",
-                        point_ids=["MATH-1-2"],
+                        point_ids=["199-MATH-1-2"],
                         options=[
                             {"key": "A", "text": "18"},
                             {"key": "B", "text": "20"},
@@ -112,7 +112,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·基础概率",
                         stem="一枚均匀硬币连续抛掷两次，恰有一次正面朝上的概率为（ ）。",
                         analysis="样本空间共有 4 种等可能结果，其中 2 种满足条件。",
-                        point_ids=["MATH-2-1"],
+                        point_ids=["199-MATH-2-1"],
                         options=[
                             {"key": "A", "text": "1/3"},
                             {"key": "B", "text": "1/2"},
@@ -133,7 +133,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·平均数判断",
                         stem="某小组四人的成绩分别为 6、7、8、7，则其平均分为（ ）。",
                         analysis="平均分为 7。",
-                        point_ids=["MATH-3-1"],
+                        point_ids=["199-MATH-3-1"],
                         options=[
                             {"key": "A", "text": "6"},
                             {"key": "B", "text": "7"},
@@ -154,7 +154,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·必要条件推理",
                         stem="项目通过评审的必要条件是提交完整材料。由此可以推出（ ）。",
                         analysis="通过评审可以推出已经提交完整材料。",
-                        point_ids=["LOGIC-1-1"],
+                        point_ids=["199-LOGIC-1-1"],
                         options=[
                             {"key": "A", "text": "只要项目通过评审，就一定已经提交完整材料。"},
                             {"key": "B", "text": "如果项目未通过评审，那么一定没有提交完整材料。"},
@@ -175,7 +175,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·选言推理",
                         stem="小李或小王会到场；如果小王到场，则会议室会提前开启。现知会议室并未提前开启。由此可知（ ）。",
                         analysis="由逆否可得小王未到场，再由选言推出小李到场。",
-                        point_ids=["LOGIC-1-2"],
+                        point_ids=["199-LOGIC-1-2"],
                         options=[
                             {"key": "A", "text": "小李已经到场。"},
                             {"key": "B", "text": "小王已经到场。"},
@@ -196,7 +196,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·加强论证",
                         stem="某经理认为：引入自动报表系统可以显著提升团队效率。以下哪项最能加强该观点？",
                         analysis="直接说明汇总数据时间缩短最能加强。",
-                        point_ids=["LOGIC-2-1"],
+                        point_ids=["199-LOGIC-2-1"],
                         options=[
                             {"key": "A", "text": "新系统上线后，员工培训时间有所增加。"},
                             {"key": "B", "text": "过去一年中，公司同时优化了绩效考核制度。"},
@@ -217,7 +217,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·论证错误识别",
                         stem="某人说：自从公司搬到新办公楼后，营业额持续增长，可见新办公楼是营业额增长的原因。该论证最可能犯了什么错误？",
                         analysis="把相关关系误当成因果关系。",
-                        point_ids=["LOGIC-2-2"],
+                        point_ids=["199-LOGIC-2-2"],
                         options=[
                             {"key": "A", "text": "把相关关系误当成因果关系。"},
                             {"key": "B", "text": "将整体性质简单套用于部分。"},
@@ -238,7 +238,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·论证有效性分析",
                         stem="请分析下述论证中存在的主要漏洞，并说明理由。",
                         analysis="重点识别样本偏差、因果推断和过度概括等问题。",
-                        point_ids=["WR-1-1"],
+                        point_ids=["199-WR-1-1"],
                         options=[],
                         answer="可从概括原论证、识别漏洞、说明其削弱作用三个层面展开。",
                         sub_questions=[{"id": 1, "stem": "完成一篇论证有效性分析短文。"}],
@@ -324,7 +324,7 @@ class Exam199FlowTestCase(unittest.TestCase):
                         title="199 联调卷·团队协作与个人担当",
                         stem="请围绕“团队协作与个人担当”写一篇论说文。",
                         analysis="重点看立意是否清楚、论证是否完整。",
-                        point_ids=["WR-1-1"],
+                        point_ids=["199-WR-1-1"],
                         options=[],
                         answer="可围绕协作与担当相互支撑的关系展开。",
                         sub_questions=[{"id": 1, "stem": "完成一篇论说文。"}],

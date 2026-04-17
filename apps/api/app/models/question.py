@@ -32,7 +32,7 @@ class Question(Base):
 
     point_ids: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     options: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
-    answer: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    answer: Mapped[str] = mapped_column(Text, nullable=False, default="")
     sub_questions: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     grading_rubric: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     grading_rubric_draft: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)

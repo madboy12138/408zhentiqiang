@@ -91,15 +91,21 @@ def get_question_source_snapshot(question: Question) -> tuple[dict, str, dict]:
     file_path = get_question_source_path(question.exam_code, question.year, question.question_id)
     markdown_row = None
     markdown_text = None
+    markdown_exists = file_path.exists()
 
-    if file_path.exists():
-        markdown_row = validate_and_transform_file(file_path, question.year, question.exam_code)
+    if markdown_exists:
         markdown_text = file_path.read_text(encoding="utf-8")
+        try:
+            markdown_row = validate_and_transform_file(file_path, question.year, question.exam_code)
+        except ValueError:
+            markdown_row = None
 
     if markdown_row and database_row:
         sync_status = "synced" if rows_match_for_sync(database_row, markdown_row) else "mismatch"
     elif markdown_row:
         sync_status = "markdown-only"
+    elif markdown_exists:
+        sync_status = "markdown-invalid"
     else:
         sync_status = "database-only"
 
@@ -109,7 +115,7 @@ def get_question_source_snapshot(question: Question) -> tuple[dict, str, dict]:
 
     markdown = markdown_text or build_question_markdown(row)
     source_summary = build_question_source_summary(
-        has_markdown=bool(markdown_row),
+        has_markdown=markdown_exists,
         has_database=True,
         loaded_from="markdown" if markdown_row else "database",
         sync_status=sync_status,
