@@ -125,11 +125,6 @@ const heroFooterStats = computed(() => {
 
     <template v-else>
       <section class="campaign-shell">
-        <header class="workspace-title">
-          <h1>模考</h1>
-          <p class="workspace-subtitle">{{ currentExamTitle }} · {{ currentExamSubtitle }}</p>
-        </header>
-
         <MockExamOverviewPanel :global-overview-panel="globalOverviewPanel" />
 
         <div class="campaign-main">
@@ -226,37 +221,6 @@ const heroFooterStats = computed(() => {
   display: grid;
   gap: 24px;
   min-width: 0;
-}
-
-.workspace-title {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-  text-align: center;
-  padding: 10px 0 10px;
-  animation: fadeInDown 0.6s ease-out;
-}
-
-@keyframes fadeInDown {
-  0% { opacity: 0; transform: translateY(-20px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-.workspace-title h1 {
-  margin: 0;
-  color: var(--text-main, #0f172a);
-  font-size: clamp(2.8rem, 6vw, 4.4rem);
-  line-height: 1;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.workspace-subtitle {
-  max-width: 40rem;
-  margin: 0;
-  color: var(--text-muted, #64748b);
-  font-size: 1.1rem;
-  line-height: 1.7;
 }
 
 .login-hero {
@@ -407,17 +371,12 @@ const heroFooterStats = computed(() => {
     padding-inline: 20px;
   }
 
-  .workspace-title h1 {
-    font-size: 2.8rem;
-  }
-
   .login-hero {
     padding: 24px;
   }
 }
 
 @media (max-width: 560px) {
-  .workspace-title h1,
   .login-hero-copy h2 {
     font-size: 2.2rem;
   }
