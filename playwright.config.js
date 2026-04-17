@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 import { buildBackendPythonCommand, resolveApiDir } from './scripts/backend-python.mjs'
+import { resolveDesktopBrowserUse } from './scripts/playwright-browser.mjs'
 import {
   createPlaywrightE2ERuntime,
   ensureLocalNoProxy,
@@ -25,6 +26,7 @@ const adminBaseUrl = await resolvePlaywrightFrontendBaseUrl({
 process.env.ADMIN_E2E_LEARNING_BASE_URL = webBaseUrl
 const webPort = new URL(webBaseUrl).port
 const adminPort = new URL(adminBaseUrl).port
+const desktopBrowserUse = resolveDesktopBrowserUse({ label: 'root-playwright' })
 
 const sharedUse = {
   headless: true,
@@ -50,8 +52,7 @@ export default defineConfig({
       use: {
         ...sharedUse,
         baseURL: webBaseUrl,
-        browserName: 'chromium',
-        channel: 'msedge',
+        ...desktopBrowserUse,
         viewport: {
           width: 1440,
           height: 1000
@@ -75,8 +76,7 @@ export default defineConfig({
       use: {
         ...sharedUse,
         baseURL: adminBaseUrl,
-        browserName: 'chromium',
-        channel: 'msedge',
+        ...desktopBrowserUse,
         viewport: {
           width: 1440,
           height: 1000

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
+import { resolveDesktopBrowserUse } from '../../scripts/playwright-browser.mjs'
 import { buildBackendPythonCommand, resolveApiDir } from '../../scripts/backend-python.mjs'
 import {
   createPlaywrightE2ERuntime,
@@ -34,6 +35,7 @@ const aiMockEnv = {
   RUBRIC_GENERATION_BASE_URL: aiMockBaseUrl,
   RUBRIC_GENERATION_MODEL: 'e2e-ai-mock'
 }
+const desktopBrowserUse = resolveDesktopBrowserUse({ label: 'web-playwright' })
 
 export default defineConfig({
   testDir: './tests',
@@ -57,8 +59,7 @@ export default defineConfig({
       name: 'desktop-edge',
       testMatch: /.*\.edge\.spec\.js$/,
       use: {
-        browserName: 'chromium',
-        channel: 'msedge',
+        ...desktopBrowserUse,
         viewport: {
           width: 1440,
           height: 1000

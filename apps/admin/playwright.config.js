@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from '@playwright/test'
+import { resolveDesktopBrowserUse } from '../../scripts/playwright-browser.mjs'
 import { buildBackendPythonCommand, resolveApiDir } from '../../scripts/backend-python.mjs'
 import {
   createPlaywrightE2ERuntime,
@@ -41,6 +42,7 @@ const aiMockEnv = {
   RUBRIC_GENERATION_BASE_URL: aiMockBaseUrl,
   RUBRIC_GENERATION_MODEL: 'e2e-ai-mock'
 }
+const desktopBrowserUse = resolveDesktopBrowserUse({ label: 'admin-playwright' })
 
 export default defineConfig({
   testDir: './tests',
@@ -55,8 +57,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: adminBaseUrl,
-    browserName: 'chromium',
-    channel: 'msedge',
+    ...desktopBrowserUse,
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
