@@ -108,8 +108,8 @@ function switchMode(mode) {
 .topbar {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  min-height: 3.5rem;
+  gap: 1.5rem;
+  min-height: 4.2rem;
   padding: 0;
 }
 

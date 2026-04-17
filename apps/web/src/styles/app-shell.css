@@ -4,8 +4,9 @@
 }
 
 .app-header {
-  position: relative;
-  z-index: 30;
+  position: sticky;
+  top: 0;
+  z-index: 50;
   width: 100%;
   border-bottom: 1px solid rgba(226, 232, 240, 0.9);
   background:
