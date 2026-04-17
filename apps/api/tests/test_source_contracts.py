@@ -99,7 +99,7 @@ class SourceContractTestCase(unittest.TestCase):
             "score": 5,
             "title": "综合题校验测试",
             "pointIds": ["396-MATH-1-1"],
-            "answer": "见解析",
+            "answer": "先化简，再代入计算。",
             "stem": "题干",
             "analysis": "解析",
             "subQuestions": [{"id": "1", "stem": "第一问"}],
@@ -373,6 +373,69 @@ class SourceContractTestCase(unittest.TestCase):
                 )
             )
 
+    def test_single_subjective_answer_must_use_root_answer(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"单题主观题答案必须写入 answer"):
+            validate_and_transform_payload(
+                self.build_comprehensive_payload(
+                    answer="",
+                    subQuestions=[{"id": "1", "stem": "第一问", "answer": "写在了小问里"}],
+                )
+            )
+
+    def test_single_subjective_answer_rejects_placeholder_root_answer(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"answer 不能使用“见解析”或“见参考立意”这类占位文本"):
+            validate_and_transform_payload(
+                self.build_comprehensive_payload(
+                    answer="见解析",
+                    subQuestions=[{"id": "1", "stem": "第一问"}],
+                )
+            )
+
+    def test_single_subjective_answer_requires_root_answer(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"单题主观题必须填写 answer"):
+            validate_and_transform_payload(
+                self.build_comprehensive_payload(
+                    answer="",
+                    subQuestions=[{"id": "1", "stem": "第一问"}],
+                )
+            )
+
+    def test_multi_subjective_answer_must_use_subquestion_answers(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"多小问主观题答案必须写入 subQuestions.answer"):
+            validate_and_transform_payload(
+                self.build_comprehensive_payload(
+                    answer="整题答案",
+                    subQuestions=[
+                        {"id": "1", "stem": "第一问", "answer": "答案一"},
+                        {"id": "2", "stem": "第二问", "answer": "答案二"},
+                    ],
+                )
+            )
+
+    def test_multi_subjective_answer_requires_every_subquestion_answer(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"subQuestions\[1\]\.answer 不能为空"):
+            validate_and_transform_payload(
+                self.build_comprehensive_payload(
+                    answer="",
+                    subQuestions=[
+                        {"id": "1", "stem": "第一问", "answer": "答案一"},
+                        {"id": "2", "stem": "第二问"},
+                    ],
+                )
+            )
+
+    def test_multi_subjective_answer_rejects_placeholder_subquestion_answer(self) -> None:
+        with self.assertRaisesRegex(ValueError, r"subQuestions\[0\]\.answer 不能使用“见解析”或“见参考立意”这类占位文本"):
+            validate_and_transform_payload(
+                self.build_comprehensive_payload(
+                    answer="",
+                    subQuestions=[
+                        {"id": "1", "stem": "第一问", "answer": "见参考立意"},
+                        {"id": "2", "stem": "第二问", "answer": "答案二"},
+                    ],
+                )
+            )
+
     def test_blank_payload_rejects_bare_latex_in_correct_answer(self) -> None:
         with self.assertRaisesRegex(
             ValueError,
@@ -510,6 +573,14 @@ class SourceContractTestCase(unittest.TestCase):
             exam_root = REPO_ROOT / "content" / "questions" / exam_code / "2026"
             self.assertTrue(exam_root.exists())
             self.assertEqual(sorted(int(file_path.stem) for file_path in exam_root.glob("*.md")), [1])
+
+    def test_all_question_sources_pass_contract_validation(self) -> None:
+        question_root = REPO_ROOT / "content" / "questions"
+        checked = 0
+        for file_path in question_root.glob("*/*/*.md"):
+            validate_and_transform_file(file_path, int(file_path.parent.name), file_path.parent.parent.name)
+            checked += 1
+        self.assertGreater(checked, 0)
 
 
 if __name__ == "__main__":

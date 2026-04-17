@@ -29,6 +29,8 @@ FORMULA_IGNORED_REGION_PATTERNS = (
     re.compile(r"`[^`\n]*`"),
     re.compile(r"!\[[^\]]*]\([^)\n]*\)"),
 )
+PLACEHOLDER_ANSWER_SUFFIXES = ("见解析", "见参考立意")
+PLACEHOLDER_ANSWER_EXACT = {"参考立意"}
 
 
 def parse_options(raw_options) -> list[dict]:
@@ -184,6 +186,60 @@ def _validate_formula_fields(
         extension = grading_rubric.get("extension") if isinstance(grading_rubric, dict) else {}
         correct_answer = extension.get("correctAnswer") if isinstance(extension, dict) else ""
         _validate_formula_text("gradingRubric.extension.correctAnswer", str(correct_answer or ""), source_label=source_label)
+
+
+def _normalize_answer_marker(text: str) -> str:
+    normalized = str(text or "").strip()
+    normalized = re.sub(r"\s+", "", normalized)
+    normalized = re.sub(r"[。．.，,；;：:、!！?？]+$", "", normalized)
+    return normalized
+
+
+def _is_placeholder_answer_text(text: str) -> bool:
+    normalized = _normalize_answer_marker(text)
+    if not normalized:
+        return False
+    if normalized in PLACEHOLDER_ANSWER_EXACT:
+        return True
+    return any(normalized.endswith(suffix) for suffix in PLACEHOLDER_ANSWER_SUFFIXES)
+
+
+def _build_sub_question_path(index: int) -> str:
+    return f"subQuestions[{index}]"
+
+
+def _validate_subjective_answer_fields(*, source_label: str, answer: str, sub_questions: list[dict]) -> None:
+    if _is_placeholder_answer_text(answer):
+        raise ValueError(f"{source_label} answer 不能使用“见解析”或“见参考立意”这类占位文本")
+
+    answered_indexes: list[int] = []
+    missing_indexes: list[int] = []
+    for index, item in enumerate(sub_questions):
+        sub_answer = str(item.get("answer") or "").strip()
+        if _is_placeholder_answer_text(sub_answer):
+            raise ValueError(
+                f"{source_label} {_build_sub_question_path(index)}.answer 不能使用“见解析”或“见参考立意”这类占位文本"
+            )
+        if sub_answer:
+            answered_indexes.append(index)
+        else:
+            missing_indexes.append(index)
+
+    if len(sub_questions) >= 2:
+        if answer:
+            raise ValueError(f"{source_label} 多小问主观题答案必须写入 subQuestions.answer，根级 answer 必须为空")
+        if not answered_indexes:
+            raise ValueError(f"{source_label} 多小问主观题必须为每个小问填写 subQuestions.answer")
+        if missing_indexes:
+            first_missing = missing_indexes[0]
+            raise ValueError(f"{source_label} {_build_sub_question_path(first_missing)}.answer 不能为空")
+        return
+
+    if answered_indexes:
+        first_answered = answered_indexes[0]
+        raise ValueError(f"{source_label} 单题主观题答案必须写入 answer，{_build_sub_question_path(first_answered)}.answer 必须为空")
+    if not answer:
+        raise ValueError(f"{source_label} 单题主观题必须填写 answer")
 
 
 def _resolve_score(data: dict, *, answer_type: str, sub_questions: list[dict], grading_rubric: dict, source_label: str) -> int:
@@ -358,6 +414,12 @@ def build_question_row_from_source(
         grading_rubric=grading_rubric,
         answer_type=answer_type,
     )
+    if not answer_type_uses_option_selection(answer_type) and not answer_type_uses_formula_submission(answer_type):
+        _validate_subjective_answer_fields(
+            source_label=source_label,
+            answer=answer,
+            sub_questions=sub_questions,
+        )
 
     return {
         "exam_code": exam_code,
