@@ -234,42 +234,58 @@ function toggleDeleteSection() {
 
           <label class="field-group">
             <span class="field-label">用户名</span>
-            <input
-              v-model="nextName"
-              type="text"
-              maxlength="32"
-              aria-label="用户名"
-              placeholder="请输入用户名"
-              :disabled="loading"
-              class="profile-name-input"
-            />
+            <div class="input-wrapper has-icon">
+              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <input
+                v-model="nextName"
+                type="text"
+                maxlength="32"
+                aria-label="用户名"
+                placeholder="请输入用户名"
+                :disabled="loading"
+                class="profile-name-input"
+              />
+            </div>
           </label>
         </section>
 
         <div class="section-divider" aria-hidden="true"></div>
 
         <section class="subject-section">
-          <div class="subject-summary">
+          <div class="subject-card">
+            <div class="subject-icon-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              </svg>
+            </div>
             <div class="subject-copy">
-              <span class="subject-caption">当前备考科目：</span>
+              <span class="subject-caption">当前备考科目</span>
               <div class="subject-value">
-                <strong v-if="currentExamMeta.code">{{ currentExamMeta.code }}</strong>
-                <span>{{ currentExamMeta.label }}</span>
+                <strong v-if="currentExamMeta.code" class="subject-code">{{ currentExamMeta.code }}</strong>
+                <span class="subject-label">{{ currentExamMeta.label }}</span>
               </div>
             </div>
-
           </div>
         </section>
 
         <div v-if="deleteSectionExpanded" class="danger-panel">
           <p class="danger-copy">请输入密码确认。注销后账号数据将被清除，且无法恢复。</p>
-          <input
-            v-model="deletePassword"
-            type="password"
-            class="danger-input"
-            placeholder="请输入登录密码"
-            :disabled="deleteLoading"
-          />
+          <div class="input-wrapper has-icon">
+            <svg class="input-icon danger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <input
+              v-model="deletePassword"
+              type="password"
+              class="danger-input"
+              placeholder="请输入登录密码"
+              :disabled="deleteLoading"
+            />
+          </div>
           <p v-if="deleteErrorText" class="feedback error">{{ deleteErrorText }}</p>
           <button
             type="button"
@@ -428,34 +444,60 @@ function toggleDeleteSection() {
   font-weight: 700;
 }
 
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 14px;
+  width: 1.1rem;
+  height: 1.1rem;
+  color: #94a3b8;
+  pointer-events: none;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.input-wrapper:focus-within .input-icon:not(.danger-icon) {
+  color: var(--card-accent, #3b82f6);
+  transform: scale(1.05);
+}
+
+.input-wrapper:focus-within .danger-icon {
+  color: #ef4444;
+  transform: scale(1.05);
+}
+
 .profile-name-input,
 .danger-input {
   width: 100%;
   min-width: 0;
-  height: 44px;
+  height: 48px;
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.6);
   color: #0f172a;
   font: inherit;
-  padding: 0 14px;
+  padding: 0 14px 0 42px;
   font-weight: 600;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.02);
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.02), 0 2px 8px rgba(15, 23, 42, 0.02);
 }
 
 .profile-name-input::placeholder,
 .danger-input::placeholder {
   color: #94a3b8;
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .profile-name-input:focus,
 .danger-input:focus {
   outline: none;
   background: #ffffff;
-  border-color: var(--card-accent, #3b82f6);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent, #3b82f6) 12%, transparent);
+  border-color: rgba(59, 130, 246, 0.4);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--card-accent, #3b82f6) 12%, transparent), 0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 .profile-name-input:disabled,
@@ -552,40 +594,75 @@ function toggleDeleteSection() {
   border-top: 1px solid rgba(255, 255, 255, 0.6);
 }
 
-.subject-summary {
+.subject-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8), rgba(248, 250, 252, 0.6));
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.03), inset 0 2px 4px rgba(255, 255, 255, 0.4);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.subject-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06), inset 0 2px 4px rgba(255, 255, 255, 0.6);
+}
+
+.subject-icon-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--card-accent, #3b82f6) 0%, var(--card-accent-strong, #1d4ed8) 100%);
+  color: white;
+  box-shadow: 0 8px 16px color-mix(in srgb, var(--card-accent, #3b82f6) 24%, transparent);
+  flex-shrink: 0;
+}
+
+.subject-icon-box svg {
+  width: 22px;
+  height: 22px;
 }
 
 .subject-copy {
-  min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
 .subject-caption {
   color: #64748b;
-  font-size: 0.88rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .subject-value {
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
-  color: #0f172a;
-  font-size: 0.96rem;
-  font-weight: 600;
 }
 
-.subject-value strong {
-  color: #111827;
-  font-size: 1rem;
+.subject-code {
+  color: var(--card-accent-strong, #1d4ed8);
+  font-size: 1.25rem;
   font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.subject-label {
+  color: #0f172a;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .danger-panel {
@@ -610,7 +687,7 @@ function toggleDeleteSection() {
 .danger-input:focus {
   background: #ffffff;
   border-color: rgba(239, 68, 68, 0.6);
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.12), 0 4px 12px rgba(15, 23, 42, 0.04);
 }
 
 .dialog-footer {
@@ -665,7 +742,6 @@ function toggleDeleteSection() {
   }
 
   .profile-top-row,
-  .subject-summary,
   .dialog-footer {
     flex-direction: column;
     align-items: stretch;
