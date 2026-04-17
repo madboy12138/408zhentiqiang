@@ -15,7 +15,6 @@ import ExamSubjectivePanel from './ExamSubjectivePanel.vue'
 import ExamSubmitDialog from './ExamSubmitDialog.vue'
 import ExamTimer from './ExamTimer.vue'
 import LearningBackButton from '../LearningBackButton.vue'
-import ExamWorkspaceIllustration from '../workspace/ExamWorkspaceIllustration.vue'
 
 const props = defineProps({
   session: {
@@ -243,19 +242,6 @@ watch(
               <LearningBackButton class="page-back-btn" label="返回模考首页" @click="emit('back')" />
               <span v-if="workspaceCard?.title" class="exam-workspace-pill">{{ workspaceCard.title }}</span>
             </div>
-            <div class="exam-card-title-wrap">
-              <div>
-                <h2>{{ session.year }} 年真题模考</h2>
-                <p v-if="workspaceCard?.subtitle" class="exam-head-subtitle">{{ workspaceCard.subtitle }}</p>
-              </div>
-              <div v-if="workspaceCard?.iconKey" class="exam-head-visual" aria-hidden="true">
-                <ExamWorkspaceIllustration
-                  :icon-key="workspaceCard.iconKey"
-                  :id-prefix="`exam-shell-${session.year}-${workspaceCard.title || 'workspace'}`"
-                  class="exam-head-illustration"
-                />
-              </div>
-            </div>
           </div>
           <div class="exam-card-header-side">
             <div class="exam-status-box">
@@ -283,7 +269,6 @@ watch(
             <header class="question-panel-head">
               <div class="question-head-copy">
                 <span class="question-order">{{ currentQuestionNumberText }}</span>
-                <h3>{{ currentQuestion.title || '题目作答区' }}</h3>
               </div>
               <div class="question-meta">
                 <span class="meta-chip">{{ currentQuestion.subjectLabel || currentQuestion.subject }}</span>
@@ -446,42 +431,6 @@ watch(
   font-weight: 700;
 }
 
-.exam-card-title-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 10px;
-}
-
-.exam-card-title-wrap h2 {
-  margin: 0;
-  color: #1f2937;
-  font-size: 30px;
-  line-height: 1.2;
-}
-
-.exam-head-subtitle {
-  margin: 4px 0 0;
-  color: #8c8c8c;
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.exam-head-visual {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-}
-
-.exam-head-illustration {
-  width: 100%;
-  max-width: 48px;
-  filter: none;
-}
-
 .exam-card-header-side {
   display: grid;
   justify-items: end;
@@ -603,20 +552,12 @@ watch(
   height: 24px;
   line-height: 22px;
   padding: 0 8px;
-  margin-bottom: 16px;
   border: 1px solid #eaecef;
   border-radius: 4px;
   color: #4f80ff;
   font-size: 12px;
   font-weight: 700;
   background: #ffffff;
-}
-
-.question-panel-head h3 {
-  margin: 0;
-  color: #1f2937;
-  font-size: 24px;
-  line-height: 1.4;
 }
 
 .question-meta {
@@ -816,7 +757,6 @@ watch(
     align-items: flex-start;
   }
 
-  .exam-card-title-wrap,
   .question-meta,
   .exam-status-box,
   .bottom-action-center {
@@ -849,10 +789,6 @@ watch(
   .exam-question-scroll {
     padding-top: 16px;
     padding-bottom: 16px;
-  }
-
-  .exam-card-title-wrap h2 {
-    font-size: 24px;
   }
 
   .bottom-action-bar {

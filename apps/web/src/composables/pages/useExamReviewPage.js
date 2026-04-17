@@ -102,6 +102,8 @@ export function useExamReviewPage(props, emit) {
     }
     return {
       sections: selectedItemReviewSections.value,
+      stemText: selectedItem.value.stem || '',
+      subQuestions: selectedItem.value.subQuestions || [],
       renderMarkdown
     }
   })
