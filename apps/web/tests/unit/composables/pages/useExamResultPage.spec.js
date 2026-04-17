@@ -109,7 +109,7 @@ describe('useExamResultPage', () => {
       query: { scope: 'all', from: 'result', questionUid: 'q-12', year: '2024' }
     })
 
-    window.history.replaceState({ back: '/mock-exam' }, '', '/mock-exam/result/12?year=2024')
+    window.history.replaceState({ back: '/mock-exam?year=2024' }, '', '/mock-exam/result/12?year=2024')
     mounted.exposed.goBackToMockExam()
     expect(routerBackMock).toHaveBeenCalledTimes(1)
     expect(routerReplaceMock).not.toHaveBeenCalled()

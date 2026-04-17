@@ -5,6 +5,10 @@ export function normalizeMockExamYear(value) {
   return Number.isFinite(numeric) && numeric > 0 ? numeric : 0
 }
 
+function normalizeQuestionUid(value) {
+  return String(Array.isArray(value) ? value[0] : value || '').trim()
+}
+
 export function resolveMockExamContextYear({ sessionYear = 0, routeYear = 0 } = {}) {
   const normalizedSessionYear = normalizeMockExamYear(sessionYear)
   if (normalizedSessionYear > 0) return normalizedSessionYear
@@ -49,10 +53,11 @@ export function buildMockExamLandingLocation(year, examCode = '') {
   }
 }
 
-export function buildMockExamSessionLocation(sessionId, year, examCode = '') {
+export function buildMockExamSessionLocation(sessionId, year, examCode = '', questionUid = '') {
+  const normalizedQuestionUid = normalizeQuestionUid(questionUid)
   return {
     path: `/mock-exam/session/${Number(sessionId || 0)}`,
-    query: buildMockExamYearQuery(year, examCode)
+    query: buildMockExamYearQuery(year, examCode, normalizedQuestionUid ? { questionUid: normalizedQuestionUid } : {})
   }
 }
 

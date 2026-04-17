@@ -7,12 +7,12 @@ import { useExamStatsStore } from './useExamStatsStore'
 import {
   buildMockExamLandingLocation,
   isMockExamRoute,
-  isSameRouteTarget,
   normalizeMockExamYear
 } from '../router/mockExamRouteContext'
 import { normalizeExamCode } from '../router/examRouteContext'
-import { shouldShowExamSwitchEntry } from '../router/examSwitchRouteContext'
+import { isStrongExamContextRoute, shouldShowExamSwitchEntry } from '../router/examSwitchRouteContext'
 import { buildWrongBookLocation, isWrongBookRoute, normalizeWrongBookSubject } from '../router/wrongBookRouteContext'
+import { areRouteTargetsEqual } from '../router/routeTarget'
 
 // 应用壳层状态只关心“当前工作区是什么、登录后该跳去哪里、顶栏需要展示什么”。
 // 题目选择和具体业务流转都留在各自 route feature 内处理。
@@ -30,9 +30,18 @@ function resolveWorkspaceMode(route) {
 
 // 把顶栏选择的工作区标识转换成实际要跳转的路由目标（string 或 { path, query }），
 // 作为“UI 选项 -> 路由地址”的单一映射入口。
-function resolveWorkspaceTarget(mode, route, lastMockExamTarget = null) {
+function resolveWorkspaceTarget(mode, route, { lastMockExamTarget = null, lastWrongBookTarget = null } = {}) {
   const examCode = normalizeExamCode(route?.query?.exam)
   if (mode === 'wrongBook') {
+    const lastWrongBookTargetExam =
+      typeof lastWrongBookTarget === 'object' ? normalizeExamCode(lastWrongBookTarget?.query?.exam) : ''
+    if (
+      typeof lastWrongBookTarget === 'object' &&
+      (!examCode || !lastWrongBookTargetExam || lastWrongBookTargetExam === examCode)
+    ) {
+      return lastWrongBookTarget
+    }
+
     if (!examCode) return '/wrong-book'
     return buildWrongBookLocation({
       examCode,
@@ -46,7 +55,7 @@ function resolveWorkspaceTarget(mode, route, lastMockExamTarget = null) {
   const lastMockExamTargetExam =
     typeof lastMockExamTarget === 'object' ? normalizeExamCode(lastMockExamTarget?.query?.exam) : ''
   if (
-    lastMockExamTarget &&
+    typeof lastMockExamTarget === 'object' &&
     (!examCode || !lastMockExamTargetExam || lastMockExamTargetExam === examCode)
   ) {
     return lastMockExamTarget
@@ -67,7 +76,9 @@ function resolveWorkspaceTarget(mode, route, lastMockExamTarget = null) {
   return examCode ? buildMockExamLandingLocation(0, examCode) : '/mock-exam'
 }
 
-const isSameWorkspaceTarget = isSameRouteTarget
+function isSameWorkspaceTarget(route, target) {
+  return areRouteTargetsEqual(route, target)
+}
 
 // 应用壳层的组合式状态入口：
 // 统一编排顶栏工作区切换、登录后回跳，以及登出后的壳层状态回收。
@@ -79,6 +90,7 @@ export function useAppChromeState() {
   const navigationPreferences = useExamNavigationPreferences(navigationPreferenceScopeKey)
   const examStatsStore = useExamStatsStore()
   const lastMockExamTarget = ref('/mock-exam')
+  const lastWrongBookTarget = ref('/wrong-book')
   const { currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
 
   const workspaceMode = computed(() => resolveWorkspaceMode(route))
@@ -87,8 +99,15 @@ export function useAppChromeState() {
 
   async function handleWorkspaceModeChange(mode) {
     // 顶栏切工作区只做 route 级跳转，不直接碰各业务 store 内部状态。
-    const target = resolveWorkspaceTarget(mode, route, lastMockExamTarget.value)
+    const target = resolveWorkspaceTarget(mode, route, {
+      lastMockExamTarget: lastMockExamTarget.value,
+      lastWrongBookTarget: lastWrongBookTarget.value
+    })
     if (isSameWorkspaceTarget(route, target)) return
+    if (isStrongExamContextRoute(route)) {
+      await router.replace(target)
+      return
+    }
     await router.push(target)
   }
 
@@ -110,6 +129,26 @@ export function useAppChromeState() {
         return
       }
       lastMockExamTarget.value = '/mock-exam'
+    },
+    { immediate: true }
+  )
+
+  watch(
+    () => [route.path, route.query?.exam, route.query?.section],
+    () => {
+      if (!String(route.path || '').startsWith('/wrong-book')) return
+      const examCode = normalizeExamCode(route.query?.exam)
+      if (examCode) {
+        lastWrongBookTarget.value = buildWrongBookLocation({
+          examCode,
+          section: normalizeWrongBookSubject(route.query?.section, examCode)
+        })
+        return
+      }
+      if (lastWrongBookTarget.value && lastWrongBookTarget.value !== '/wrong-book') {
+        return
+      }
+      lastWrongBookTarget.value = '/wrong-book'
     },
     { immediate: true }
   )

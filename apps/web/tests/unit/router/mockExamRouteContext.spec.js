@@ -55,6 +55,15 @@ describe('mockExamRouteContext', () => {
       query: { year: '2024' }
     })
 
+    expect(buildMockExamSessionLocation(12, 2024, '408', 'q-session-2')).toEqual({
+      path: '/mock-exam/session/12',
+      query: {
+        questionUid: 'q-session-2',
+        exam: '408',
+        year: '2024'
+      }
+    })
+
     expect(buildMockExamResultLocation(12, 2024)).toEqual({
       path: '/mock-exam/result/12',
       query: { year: '2024' }

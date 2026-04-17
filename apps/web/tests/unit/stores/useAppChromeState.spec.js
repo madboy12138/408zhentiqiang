@@ -111,10 +111,11 @@ describe('useAppChromeState', () => {
     const chrome = useAppChromeState()
 
     await chrome.handleWorkspaceModeChange('mockExam')
-    expect(routerPushMock).toHaveBeenCalledWith({
+    expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/mock-exam',
       query: { year: '2024' }
     })
+    expect(routerPushMock).not.toHaveBeenCalled()
   })
 
   it('does not inherit year from non mock-exam workspaces', async () => {
@@ -182,6 +183,72 @@ describe('useAppChromeState', () => {
         year: '2024'
       }
     })
+  })
+
+  it('restores the latest wrong-book filter when returning from another workspace', async () => {
+    authStateRef.proxy.isLoggedIn = true
+    routeState.current = reactive({
+      name: 'wrong-book',
+      path: '/wrong-book',
+      fullPath: '/wrong-book?exam=408&section=os',
+      query: {
+        exam: '408',
+        section: 'os'
+      },
+      meta: { workspaceMode: 'wrongBook', examContext: 'weak' }
+    })
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+    await nextTick()
+
+    routeState.current.name = 'mock-exam'
+    routeState.current.path = '/mock-exam'
+    routeState.current.fullPath = '/mock-exam?exam=408&year=2024'
+    routeState.current.query = {
+      exam: '408',
+      year: '2024'
+    }
+    routeState.current.meta = { workspaceMode: 'mockExam', examContext: 'weak' }
+    await nextTick()
+
+    await chrome.handleWorkspaceModeChange('wrongBook')
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/wrong-book',
+      query: {
+        exam: '408',
+        section: 'os'
+      }
+    })
+    expect(routerReplaceMock).not.toHaveBeenCalled()
+  })
+
+  it('uses replace when leaving a strong-context subpage through workspace navigation', async () => {
+    authStateRef.proxy.isLoggedIn = true
+    routeState.current = reactive({
+      name: 'mock-exam-review',
+      path: '/mock-exam/review/12',
+      fullPath: '/mock-exam/review/12?exam=408&year=2024&from=result',
+      query: {
+        exam: '408',
+        year: '2024',
+        from: 'result'
+      },
+      meta: { workspaceMode: 'mockExam', examContext: 'strong' }
+    })
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+    await nextTick()
+
+    await chrome.handleWorkspaceModeChange('wrongBook')
+    expect(routerReplaceMock).toHaveBeenCalledWith({
+      path: '/wrong-book',
+      query: {
+        exam: '408'
+      }
+    })
+    expect(routerPushMock).not.toHaveBeenCalled()
   })
 
   it('exposes the current exam identity from shared exam config', async () => {

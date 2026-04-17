@@ -19,6 +19,7 @@ import {
 } from '../../utils/examReviewPresentation'
 import {
   buildMockExamLandingLocation,
+  buildMockExamReviewLocation,
   buildMockExamResultLocation,
   resolveMockExamContextYear
 } from '../../router/mockExamRouteContext'
@@ -35,7 +36,6 @@ export function useExamReviewPage(props, emit) {
   const reviewComponentMap = { ChoiceReviewPanel, SubjectiveReviewPanel }
   const retryingSubjectiveOcr = ref(false)
   const retrySubjectiveOcrErrorText = ref('')
-  let appliedRouteQuestionUid = ''
 
   const {
     actionErrorText,
@@ -119,29 +119,54 @@ export function useExamReviewPage(props, emit) {
     return resolveOptionStateIcon(selectedItem.value, optionKey)
   }
 
-  function resolveRouteQuestionUid() {
-    const value = route.query.questionUid
+  function normalizeRouteToken(value) {
     return String(Array.isArray(value) ? value[0] : value || '').trim()
   }
 
-  function applyRouteQuestionTarget(items = reviewItems.value, { markMissing = false } = {}) {
+  function resolveRouteQuestionUid() {
+    return normalizeRouteToken(route.query.questionUid)
+  }
+
+  function buildCurrentReviewLocation(questionUid = '') {
+    return buildMockExamReviewLocation(props.sessionId, {
+      scope: props.scope,
+      from: normalizeRouteToken(route.query.from) || 'landing',
+      year: contextYear.value,
+      examCode: selectedExamCode.value,
+      questionUid
+    })
+  }
+
+  function syncRouteQuestionUid(questionUid) {
+    const normalizedQuestionUid = String(questionUid || '').trim()
+    if (!normalizedQuestionUid) return
+    if (resolveRouteQuestionUid() === normalizedQuestionUid) return
+    router.replace(buildCurrentReviewLocation(normalizedQuestionUid))
+  }
+
+  function applyRouteQuestionTarget(items = reviewItems.value) {
     const routeQuestionUid = resolveRouteQuestionUid()
     if (!routeQuestionUid) {
-      appliedRouteQuestionUid = ''
+      const fallbackQuestionUid = String(selectedItem.value?.questionUid || (items[0]?.questionUid || '')).trim()
+      if (fallbackQuestionUid) {
+        syncRouteQuestionUid(fallbackQuestionUid)
+      }
       return
     }
-    if (routeQuestionUid === appliedRouteQuestionUid) return
 
     const hasTarget = (Array.isArray(items) ? items : []).some((item) => item.questionUid === routeQuestionUid)
     if (hasTarget) {
-      appliedRouteQuestionUid = routeQuestionUid
-      reviewStore.selectItem(routeQuestionUid)
+      if (selectedItem.value?.questionUid !== routeQuestionUid) {
+        reviewStore.selectItem(routeQuestionUid)
+      }
       clearActionError()
       return
     }
 
-    if (markMissing) {
-      appliedRouteQuestionUid = routeQuestionUid
+    const fallbackQuestionUid = String(items[0]?.questionUid || '').trim()
+    if (fallbackQuestionUid) {
+      reviewStore.selectItem(fallbackQuestionUid)
+      syncRouteQuestionUid(fallbackQuestionUid)
     }
   }
 
@@ -154,7 +179,7 @@ export function useExamReviewPage(props, emit) {
         scope: props.scope,
         onLoad: syncWrongBookState
       })
-      applyRouteQuestionTarget(reviewPayload?.items, { markMissing: true })
+      applyRouteQuestionTarget(reviewPayload?.items || [])
     } catch {
       // Error state is already exposed through the review store.
     }
@@ -176,6 +201,7 @@ export function useExamReviewPage(props, emit) {
 
   function handleSelectItem(questionUid) {
     reviewStore.selectItem(questionUid)
+    syncRouteQuestionUid(questionUid)
     retrySubjectiveOcrErrorText.value = ''
     clearActionError()
   }
@@ -220,7 +246,6 @@ export function useExamReviewPage(props, emit) {
   watch(
     () => [props.sessionId, props.scope, selectedExamCode.value],
     () => {
-      appliedRouteQuestionUid = ''
       loadReviewWorkspace()
     },
     { immediate: true }

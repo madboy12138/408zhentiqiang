@@ -75,7 +75,7 @@ async function mountView(ViewComponent, props = {}) {
 describe('WrongBookReviewView', () => {
   beforeEach(() => {
     routeState.current = reactive({
-      query: { section: 'os' }
+      query: { exam: '408', section: 'os' }
     })
     routerBackMock.mockReset()
     routerReplaceMock.mockReset()
@@ -88,7 +88,11 @@ describe('WrongBookReviewView', () => {
   })
 
   it('uses browser back when returning from review to the wrong-book list', async () => {
-    window.history.replaceState({ back: '/wrong-book?section=os' }, '', '/wrong-book/review?section=os')
+    window.history.replaceState(
+      { back: '/wrong-book?exam=408&section=os' },
+      '',
+      '/wrong-book/review?exam=408&section=os'
+    )
 
     const { default: WrongBookReviewView } = await import('../../../src/views/WrongBookReviewView.vue')
     const mounted = await mountView(WrongBookReviewView)
@@ -112,7 +116,10 @@ describe('WrongBookReviewView', () => {
     expect(routerBackMock).not.toHaveBeenCalled()
     expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/wrong-book',
-      query: {}
+      query: {
+        exam: '408',
+        section: 'os'
+      }
     })
 
     mounted.app.unmount()

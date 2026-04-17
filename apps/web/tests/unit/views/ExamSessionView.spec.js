@@ -196,4 +196,62 @@ describe('ExamSessionView', () => {
 
     mounted.app.unmount()
   })
+
+  it('writes the current question into the route query for refresh recovery', async () => {
+    const sessionRef = ref({
+      id: 12,
+      year: 2024,
+      status: 'in_progress'
+    })
+    const store = createSessionStore(sessionRef)
+    store.items = ref([
+      { questionUid: 'q-1' },
+      { questionUid: 'q-2' }
+    ])
+    store.currentQuestion = ref({ questionUid: 'q-2' })
+    sessionStoreState.current = store
+
+    const { default: ExamSessionView } = await import('../../../src/views/ExamSessionView.vue')
+    const mounted = await mountView(ExamSessionView, { sessionId: 12 })
+
+    await mounted.flush()
+    expect(routerReplaceMock).toHaveBeenCalledWith({
+      path: '/mock-exam/session/12',
+      query: {
+        questionUid: 'q-2',
+        year: '2024'
+      }
+    })
+
+    mounted.app.unmount()
+  })
+
+  it('restores the selected question from the route query after reload', async () => {
+    const sessionRef = ref({
+      id: 12,
+      year: 2024,
+      status: 'in_progress'
+    })
+    const store = createSessionStore(sessionRef)
+    store.items = ref([
+      { questionUid: 'q-1' },
+      { questionUid: 'q-2' }
+    ])
+    store.currentQuestion = ref({ questionUid: 'q-1' })
+    sessionStoreState.current = store
+    routeState.current = reactive({
+      query: {
+        year: '2024',
+        questionUid: 'q-2'
+      }
+    })
+
+    const { default: ExamSessionView } = await import('../../../src/views/ExamSessionView.vue')
+    const mounted = await mountView(ExamSessionView, { sessionId: 12 })
+
+    await mounted.flush()
+    expect(store.selectQuestion).toHaveBeenCalledWith('q-2')
+
+    mounted.app.unmount()
+  })
 })

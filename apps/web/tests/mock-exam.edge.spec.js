@@ -183,6 +183,52 @@ test.describe.serial('Edge 模拟考试', () => {
     }
   })
 
+  test('切换题目后刷新页面，仍保持当前作答题目', async ({ page, request }) => {
+    const credentials = createCredentials('edge_exam_refresh_user', '刷新恢复员')
+    const { year } = await getChoiceFixture(request)
+    let token = ''
+
+    try {
+      await page.goto(buildExamPath('/mock-exam'))
+      await page.getByRole('button', { name: '登录', exact: true }).click()
+      await registerAccount(page, credentials)
+
+      token = await getAccessToken(page)
+      expect(token).toBeTruthy()
+
+      await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
+      await expect(page.locator('.mock-exam-view')).toBeVisible()
+
+      const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
+      await targetYearNavItem.click()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
+
+      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+      await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${year}.*$`))
+
+      const firstQuestionOrder = await page.locator('.question-order').textContent()
+      await page.getByRole('button', { name: '下一题' }).click()
+      await expect(page.locator('.question-order')).not.toHaveText(firstQuestionOrder || '')
+
+      const currentQuestionOrder = await page.locator('.question-order').textContent()
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('questionUid') || '')
+        .not.toBe('')
+
+      await page.reload()
+      await expect(page.locator('.exam-shell')).toBeVisible()
+      await expect(page.locator('.question-order')).toHaveText(currentQuestionOrder || '')
+      await expect
+        .poll(() => new URL(page.url()).searchParams.get('questionUid') || '')
+        .not.toBe('')
+    } finally {
+      if (token) {
+        await deleteAccountByApi(request, token, credentials.password).catch(() => {})
+      }
+    }
+  })
+
   test('选择非默认年份后，从 result 返回 landing 仍停留在该年份', async ({ page, request }) => {
     const credentials = createCredentials('edge_exam_non_default_result_user', '跨结果员')
     const { year } = await getNonDefaultChoiceFixture(request)

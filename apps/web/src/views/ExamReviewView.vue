@@ -115,7 +115,7 @@ const selectedItemHeaderChips = computed(() => {
       <template #toolbar>
         <div class="review-toolbar-main">
           <div class="review-toolbar-row">
-            <LearningBackButton class="page-back-btn" label="返回" @click="handleBack" />
+            <LearningBackButton class="page-back-btn" :label="backLabel" @click="handleBack" />
             <span v-if="currentExamWorkspaceCard?.title" class="review-workspace-pill">{{ currentExamWorkspaceCard.title }}</span>
             <h2>考试复盘</h2>
           </div>

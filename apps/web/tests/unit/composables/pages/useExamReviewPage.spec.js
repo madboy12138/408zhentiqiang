@@ -211,7 +211,7 @@ describe('useExamReviewPage', () => {
     mounted.unmount()
   })
 
-  it('falls back without selecting when the route question is absent', async () => {
+  it('falls back to the first review item and repairs the route when the route question is absent', async () => {
     routeState.current = reactive({
       query: { from: 'result', year: '2024', questionUid: 'missing-question' }
     })
@@ -223,12 +223,21 @@ describe('useExamReviewPage', () => {
     const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'all' }, vi.fn()))
 
     await flushAsyncWork()
-    expect(reviewStoreState.current.selectItem).not.toHaveBeenCalled()
+    expect(reviewStoreState.current.selectItem).toHaveBeenCalledWith('other-question')
+    expect(routerReplaceMock).toHaveBeenCalledWith({
+      path: '/mock-exam/review/12',
+      query: {
+        scope: 'all',
+        from: 'result',
+        questionUid: 'other-question',
+        year: '2024'
+      }
+    })
 
     mounted.unmount()
   })
 
-  it('does not reapply the route question after the user manually selects another item', async () => {
+  it('syncs the route question after the user manually selects another item', async () => {
     routeState.current = reactive({
       query: { from: 'result', year: '2024', questionUid: 'target-question' }
     })
@@ -246,12 +255,45 @@ describe('useExamReviewPage', () => {
     expect(reviewStoreState.current.selectItem).toHaveBeenCalledWith('target-question')
 
     reviewStoreState.current.selectItem.mockClear()
+    routerReplaceMock.mockClear()
     mounted.exposed.handleSelectItem('manual-question')
     expect(reviewStoreState.current.selectItem).toHaveBeenCalledWith('manual-question')
+    expect(routerReplaceMock).toHaveBeenCalledWith({
+      path: '/mock-exam/review/12',
+      query: {
+        scope: 'all',
+        from: 'result',
+        questionUid: 'manual-question',
+        year: '2024'
+      }
+    })
 
-    reviewStoreState.current.selectItem.mockClear()
-    await mounted.exposed.loadReviewWorkspace()
-    expect(reviewStoreState.current.selectItem).not.toHaveBeenCalled()
+    mounted.unmount()
+  })
+
+  it('writes the currently selected review item into the route when the page is opened without questionUid', async () => {
+    routeState.current = reactive({
+      query: { from: 'landing', year: '2024' }
+    })
+    reviewStoreState.current.reviewItems = ref([{ questionUid: 'first-question' }])
+    reviewStoreState.current.selectedItem = ref({ questionUid: 'first-question' })
+    reviewStoreState.current.load = vi.fn().mockResolvedValue({
+      items: [{ questionUid: 'first-question' }]
+    })
+
+    const { useExamReviewPage } = await import('../../../../src/composables/pages/useExamReviewPage.js')
+    const mounted = await mountComposable(() => useExamReviewPage({ sessionId: 12, scope: 'reviewable' }, vi.fn()))
+
+    await flushAsyncWork()
+    expect(routerReplaceMock).toHaveBeenCalledWith({
+      path: '/mock-exam/review/12',
+      query: {
+        scope: 'reviewable',
+        from: 'landing',
+        questionUid: 'first-question',
+        year: '2024'
+      }
+    })
 
     mounted.unmount()
   })

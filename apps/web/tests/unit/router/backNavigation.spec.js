@@ -31,4 +31,24 @@ describe('backNavigation', () => {
     expect(router.back).not.toHaveBeenCalled()
     expect(router.replace).toHaveBeenCalledWith('/mock-exam')
   })
+
+  it('falls back to router.replace when the browser back entry does not match the semantic parent', () => {
+    const router = {
+      back: vi.fn(),
+      replace: vi.fn()
+    }
+
+    window.history.replaceState({ back: '/mock-exam/review/12?year=2024' }, '', '/mock-exam/result/12?year=2024')
+
+    navigateBackOrReplace(router, {
+      path: '/mock-exam',
+      query: { year: '2024' }
+    })
+
+    expect(router.back).not.toHaveBeenCalled()
+    expect(router.replace).toHaveBeenCalledWith({
+      path: '/mock-exam',
+      query: { year: '2024' }
+    })
+  })
 })

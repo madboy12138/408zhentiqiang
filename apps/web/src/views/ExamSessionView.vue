@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import ExamShell from '../components/exam/ExamShell.vue'
 import { useCurrentExamWorkspaceVisual } from '../composables/useCurrentExamWorkspaceVisual'
 import { normalizeExamCode } from '../router/examRouteContext'
 import {
   buildMockExamLandingLocation,
+  buildMockExamSessionLocation,
   buildMockExamResultLocation,
   resolveMockExamContextYear
 } from '../router/mockExamRouteContext'
@@ -26,6 +27,10 @@ const { currentExamWorkspaceCard, currentExamAccentStyle } = useCurrentExamWorks
 const sessionIdRef = computed(() => props.sessionId)
 const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
 const autoSubmitting = ref(false)
+const routeQuestionUid = computed(() => {
+  const value = route.query?.questionUid
+  return String(Array.isArray(value) ? value[0] : value || '').trim()
+})
 
 const {
   loading,
@@ -81,6 +86,35 @@ function resolveContextYear() {
 function handleBack() {
   navigateBackOrReplace(router, buildMockExamLandingLocation(resolveContextYear(), selectedExamCode.value))
 }
+
+function syncCurrentQuestionToRoute(questionUid) {
+  const normalizedQuestionUid = String(questionUid || '').trim()
+  if (!props.sessionId || !normalizedQuestionUid) return
+  if (routeQuestionUid.value === normalizedQuestionUid) return
+  router.replace(
+    buildMockExamSessionLocation(props.sessionId, resolveContextYear(), selectedExamCode.value, normalizedQuestionUid)
+  )
+}
+
+watch(
+  () => [routeQuestionUid.value, items.value.map((item) => item.questionUid).join('::')],
+  ([questionUid]) => {
+    if (!questionUid) return
+    if (currentQuestion.value?.questionUid === questionUid) return
+    if (!items.value.some((item) => item.questionUid === questionUid)) return
+    selectQuestion(questionUid)
+  },
+  { immediate: true }
+)
+
+watch(
+  () => currentQuestion.value?.questionUid,
+  (questionUid) => {
+    if (!questionUid) return
+    syncCurrentQuestionToRoute(questionUid)
+  },
+  { immediate: true }
+)
 
 watch(
   () => session.value?.status,

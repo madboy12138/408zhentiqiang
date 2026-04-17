@@ -1,5 +1,12 @@
+import { areRouteTargetsEqual } from './routeTarget'
+
+function hasMatchingHistoryBack(target) {
+  if (typeof window === 'undefined') return false
+  return areRouteTargetsEqual(window.history.state?.back, target)
+}
+
 export function navigateBackOrReplace(router, fallbackTarget) {
-  if (typeof window !== 'undefined' && window.history.state?.back) {
+  if (hasMatchingHistoryBack(fallbackTarget)) {
     router.back()
     return
   }
