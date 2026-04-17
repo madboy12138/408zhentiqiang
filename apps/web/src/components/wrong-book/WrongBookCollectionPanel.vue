@@ -60,127 +60,161 @@ function knowledgeLine(question) {
 </script>
 
 <template>
-  <section class="wrong-book-page">
-    <header class="wrong-book-summary learn-glass-panel learn-hero-panel">
-      <div class="wrong-book-summary-copy">
+  <section class="wrong-book-page campaign-shell">
+    <header class="global-overview-panel learn-glass-panel" aria-label="错题概览">
+      <div class="overview-copy-head">
         <span class="learn-eyebrow">错题复盘</span>
         <h2>按学科开始复盘错题</h2>
       </div>
-      <div class="wrong-book-summary-stats">
+      <div class="overview-summary-stats">
         <strong>{{ totalWrongCount }}</strong>
         <span>待复盘错题</span>
       </div>
     </header>
 
-    <section class="wrong-book-tabs" aria-label="错题学科切换">
-      <button
-        v-for="tab in tabs"
-        :key="tab.key"
-        type="button"
-        class="wrong-book-tab"
-        :class="{ active: activeSubject === tab.key }"
-        @click="emit('change-subject', tab.key)"
-      >
-        <span>{{ tab.label }}</span>
-        <span class="wrong-book-tab-count">{{ tab.count }}</span>
-      </button>
-    </section>
-
-    <section class="wrong-book-list-panel learn-glass-panel">
-      <div class="wrong-book-list-toolbar">
-        <div>
-          <h3>{{ activeSubjectLabel }}</h3>
-          <p>{{ hasQuestions ? `${questions.length} 题待复盘` : '当前分类暂无错题' }}</p>
-        </div>
-        <button
-          v-if="shouldShowCollectionAction"
-          type="button"
-          class="wrong-book-primary-action learn-btn learn-btn-primary"
-          @click="emit('start-review')"
-        >
-          {{ primaryActionLabel }}
-        </button>
-      </div>
-
-      <div v-if="hasQuestions" class="wrong-book-list">
-        <article
-          v-for="question in questions"
-          :key="question.questionUid"
-          class="wrong-book-item"
-        >
-          <div class="wrong-book-item-main">
-            <span class="wrong-book-item-order">{{ question.year }} · 第 {{ question.id }} 题</span>
-            <strong class="wrong-book-item-title">
-              {{ question.title }}
-            </strong>
-            <p class="wrong-book-item-knowledge">{{ knowledgeLine(question) }}</p>
+    <div class="campaign-main">
+      <aside class="campaign-sidebar">
+        <section class="sidebar-nav-shell learn-glass-panel" aria-label="错题学科切换">
+          <div class="sidebar-nav-scroll learn-soft-scroll">
+            <div class="sidebar-nav">
+              <button
+                v-for="tab in tabs"
+                :key="tab.key"
+                type="button"
+                class="sidebar-nav-item"
+                :class="{ active: activeSubject === tab.key }"
+                @click="emit('change-subject', tab.key)"
+              >
+                <div class="sidebar-nav-main">
+                  <div class="sidebar-nav-heading">
+                    <span class="sidebar-nav-label">{{ tab.label }}</span>
+                    <span class="sidebar-nav-count">{{ tab.count }} 题</span>
+                  </div>
+                </div>
+              </button>
+            </div>
           </div>
+        </section>
+      </aside>
 
-          <div class="wrong-book-item-meta">
-            <span class="wrong-book-error-chip" :class="`level-${wrongLevel(question.wrongCount)}`">
-              错误 {{ question.wrongCount }} 次
-            </span>
-            <span class="wrong-book-status-chip" :class="`tone-${getWrongBookStatusMeta(question.status).tone}`">
-              {{ getWrongBookStatusMeta(question.status).label }}
-            </span>
-            <span class="wrong-book-time">作答时间 {{ question.wrongLastTriggeredText }}</span>
-          </div>
-
-          <div class="wrong-book-item-actions">
-            <button type="button" class="learn-btn learn-btn-secondary" @click="emit('open-question', question)">
-              复盘本题
-            </button>
+      <div class="campaign-content">
+        <section class="wrong-book-list-panel learn-glass-panel">
+          <div class="wrong-book-list-toolbar">
+            <div>
+              <h3>{{ activeSubjectLabel }}</h3>
+              <p>{{ hasQuestions ? `${questions.length} 题待复盘` : '当前分类暂无错题' }}</p>
+            </div>
             <button
+              v-if="shouldShowCollectionAction"
               type="button"
-              class="wrong-book-remove-btn"
-              title="移出错题本"
-              aria-label="移出错题本"
-              @click="emit('remove-question', question)"
+              class="primary-btn"
+              @click="emit('start-review')"
             >
-              <span class="wrong-book-remove-btn-icon" aria-hidden="true">×</span>
-              <span class="wrong-book-remove-btn-text">移出错题本</span>
+              {{ primaryActionLabel }}
             </button>
           </div>
-        </article>
-      </div>
 
-      <div v-else class="wrong-book-empty">
-        <div class="wrong-book-empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path d="M5 12.5 9.2 17 19 7.5" />
-          </svg>
-        </div>
-        <strong>这一类暂无错题</strong>
+          <div v-if="hasQuestions" class="wrong-book-list">
+            <article
+              v-for="question in questions"
+              :key="question.questionUid"
+              class="wrong-book-item"
+            >
+              <div class="wrong-book-item-main">
+                <span class="wrong-book-item-order">{{ question.year }} · 第 {{ question.id }} 题</span>
+                <strong class="wrong-book-item-title">
+                  {{ question.title }}
+                </strong>
+                <p class="wrong-book-item-knowledge">{{ knowledgeLine(question) }}</p>
+              </div>
+
+              <div class="wrong-book-item-meta">
+                <span class="wrong-book-error-chip" :class="`level-${wrongLevel(question.wrongCount)}`">
+                  错误 {{ question.wrongCount }} 次
+                </span>
+                <span class="wrong-book-status-chip" :class="`tone-${getWrongBookStatusMeta(question.status).tone}`">
+                  {{ getWrongBookStatusMeta(question.status).label }}
+                </span>
+                <span class="wrong-book-time">作答时间 {{ question.wrongLastTriggeredText }}</span>
+              </div>
+
+              <div class="wrong-book-item-actions">
+                <button type="button" class="secondary-btn" @click="emit('open-question', question)">
+                  复盘本题
+                </button>
+                <button
+                  type="button"
+                  class="wrong-book-remove-btn"
+                  title="移出错题本"
+                  aria-label="移出错题本"
+                  @click="emit('remove-question', question)"
+                >
+                  <span class="wrong-book-remove-btn-icon" aria-hidden="true">×</span>
+                  <span class="wrong-book-remove-btn-text">移出错题本</span>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <div v-else class="wrong-book-empty">
+            <div class="wrong-book-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M5 12.5 9.2 17 19 7.5" />
+              </svg>
+            </div>
+            <strong>这一类暂无错题</strong>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.wrong-book-page {
+.campaign-shell {
   display: grid;
-  gap: 1rem;
+  gap: 24px;
 }
 
-.wrong-book-summary {
+.campaign-main {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: 240px 1fr;
+  align-items: start;
+}
+
+.campaign-sidebar {
+  position: sticky;
+  top: 24px;
+}
+
+.campaign-content {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+/* Global Overview Panel */
+.global-overview-panel {
   display: flex;
   align-items: stretch;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.1rem 1.16rem;
-  background:
-    radial-gradient(circle at top left, rgba(96, 165, 250, 0.16), transparent 28%),
-    radial-gradient(circle at 90% 12%, rgba(191, 219, 254, 0.2), transparent 24%),
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 250, 252, 0.92) 100%);
+  padding: 24px 32px;
+  border-radius: 20px;
+  background: var(--glass-panel, rgba(255, 255, 255, 0.5));
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.6));
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 }
 
-.wrong-book-summary-copy {
+.overview-copy-head {
   display: grid;
   gap: 0.26rem;
   max-width: 42rem;
 }
 
-.wrong-book-summary-copy h2 {
+.overview-copy-head h2 {
   margin: 0;
   color: var(--learn-text-strong);
   font-size: clamp(1.3rem, 2vw, 1.76rem);
@@ -188,14 +222,7 @@ function knowledgeLine(question) {
   letter-spacing: -0.04em;
 }
 
-.wrong-book-summary-copy p {
-  margin: 0;
-  color: var(--learn-text-body);
-  line-height: 1.65;
-  font-size: 0.92rem;
-}
-
-.wrong-book-summary-stats {
+.overview-summary-stats {
   flex-shrink: 0;
   min-width: 10.5rem;
   padding: 0.2rem 0 0.2rem 1.25rem;
@@ -205,70 +232,124 @@ function knowledgeLine(question) {
   justify-items: end;
 }
 
-.wrong-book-summary-stats strong {
-  color: var(--learn-primary-strong);
+.overview-summary-stats strong {
+  color: var(--card-accent-strong, #1d4ed8);
   font-size: clamp(1.8rem, 3vw, 2.3rem);
   line-height: 1;
 }
 
-.wrong-book-summary-stats span {
+.overview-summary-stats span {
   margin-top: 0.3rem;
   color: var(--learn-text-muted);
   font-size: 0.82rem;
   font-weight: 700;
 }
 
-.wrong-book-tabs {
+/* Sidebar Nav */
+.sidebar-nav-shell {
+  padding: 12px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--glass-panel, rgba(255, 255, 255, 0.5));
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.6));
+}
+
+.sidebar-nav-scroll {
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: calc(100vh - 180px);
+  padding-right: 8px; /* For scrollbar */
+}
+
+.sidebar-nav-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar-nav-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 4px;
+}
+
+.sidebar-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
 }
 
-.wrong-book-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  border: 1px solid var(--learn-line-soft);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.84);
-  color: var(--learn-text-body);
-  padding: 0.56rem 0.92rem;
-  font-size: 0.86rem;
-  font-weight: 800;
+.sidebar-nav-item {
+  min-width: 176px;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 16px 20px;
+  text-align: left;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
   cursor: pointer;
-  transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
-  box-shadow: var(--learn-panel-shadow-soft);
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
-.wrong-book-tab:hover {
-  transform: translateY(-1px);
-  background: rgba(239, 246, 255, 0.94);
-  color: var(--learn-text-strong);
+.sidebar-nav-item:hover {
+  transform: translateY(-2px);
+  background: rgba(248, 250, 252, 0.6);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
 }
 
-.wrong-book-tab.active {
-  border-color: transparent;
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 56%, #1d4ed8 100%);
-  color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 24px rgba(37, 99, 235, 0.22);
+.sidebar-nav-item.active {
+  border-color: rgba(59, 130, 246, 0.3);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(239, 246, 255, 0.7));
+  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.15);
 }
 
-.wrong-book-tab-count {
+.sidebar-nav-main {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sidebar-nav-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sidebar-nav-label {
+  color: var(--text-main, #0f172a);
+  font-size: 1.05rem;
+  line-height: 1;
+  font-weight: 800;
+}
+
+.sidebar-nav-count {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  padding: 0.18rem 0.36rem;
+  gap: 6px;
+  min-height: 24px;
+  padding: 0 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.04);
+  color: var(--text-muted, #64748b);
   font-size: 0.75rem;
+  font-weight: 700;
   line-height: 1;
+  white-space: nowrap;
 }
 
+.sidebar-nav-item.active .sidebar-nav-count {
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--card-accent-strong, #3b82f6);
+}
+
+/* List Panel */
 .wrong-book-list-panel {
-  padding: 1rem 1.08rem;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--glass-panel, rgba(255, 255, 255, 0.5));
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.6));
 }
 
 .wrong-book-list-toolbar {
@@ -292,11 +373,50 @@ function knowledgeLine(question) {
   line-height: 1.55;
 }
 
-.wrong-book-primary-action:disabled {
-  opacity: 0.48;
+/* Buttons */
+.primary-btn {
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+  background: linear-gradient(135deg, var(--card-accent, #3b82f6) 0%, var(--card-accent-strong, #1d4ed8) 100%);
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0.6rem 1.1rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 10px 24px color-mix(in srgb, var(--card-accent, #3b82f6) 18%, rgba(15, 23, 42, 0.04));
+  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.primary-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.03);
+}
+
+.primary-btn:disabled {
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
+.secondary-btn {
+  border: 1px solid var(--learn-line-muted);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--learn-text-strong);
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.6rem 1.1rem;
+  box-shadow: var(--learn-panel-shadow-xs);
+  transition: background-color 0.18s ease;
+}
+
+.secondary-btn:hover {
+  background: rgba(255, 255, 255, 0.98);
+}
+
+/* List Items */
 .wrong-book-list {
   display: grid;
   gap: 0;
@@ -307,12 +427,17 @@ function knowledgeLine(question) {
   grid-template-columns: minmax(0, 1.3fr) auto auto;
   gap: 0.72rem;
   align-items: center;
-  padding: 0.74rem 0.84rem;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.72);
+  padding: 1.25rem 1.15rem;
+  background: transparent;
+  border-radius: 16px;
+  margin-bottom: 0.5rem;
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.wrong-book-item:last-child {
-  border-bottom: 0;
+.wrong-book-item:hover {
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+  transform: translateY(-2px);
 }
 
 .wrong-book-item-main {
@@ -447,15 +572,15 @@ function knowledgeLine(question) {
 }
 
 .wrong-book-empty {
-  min-height: 15rem;
+  min-height: 18rem;
   display: grid;
   place-items: center;
   gap: 0.5rem;
   text-align: center;
   border-radius: 20px;
-  border: 1px dashed rgba(148, 163, 184, 0.3);
-  background: rgba(248, 250, 252, 0.82);
-  padding: 2rem 1rem;
+  border: 1px dashed rgba(148, 163, 184, 0.28);
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.6) 0%, rgba(255, 255, 255, 0.8) 100%);
+  padding: 2.5rem 1rem;
 }
 
 .wrong-book-empty-icon {
@@ -493,17 +618,41 @@ function knowledgeLine(question) {
 }
 
 @media (max-width: 960px) {
-  .wrong-book-summary,
+  .campaign-main {
+    grid-template-columns: 1fr;
+  }
+  .campaign-sidebar {
+    position: static;
+  }
+
+  .sidebar-nav-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-height: none;
+    padding-bottom: 8px;
+    padding-right: 0;
+  }
+  .sidebar-nav-scroll::-webkit-scrollbar {
+    height: 6px;
+    width: auto;
+  }
+  .sidebar-nav {
+    flex-direction: row;
+    min-width: 100%;
+  }
+
+  .global-overview-panel,
   .wrong-book-list-toolbar,
   .wrong-book-item {
     grid-template-columns: 1fr;
   }
-
-  .wrong-book-summary {
+  
+  .global-overview-panel {
+    flex-direction: column;
     align-items: flex-start;
   }
 
-  .wrong-book-summary-stats {
+  .overview-summary-stats {
     width: 100%;
     justify-items: start;
     padding: 0.8rem 0 0;
@@ -512,10 +661,11 @@ function knowledgeLine(question) {
   }
 
   .wrong-book-list-toolbar {
-    justify-content: stretch;
+    flex-direction: column;
+    align-items: stretch;
   }
-
-  .wrong-book-primary-action {
+  
+  .wrong-book-list-toolbar .primary-btn {
     width: 100%;
     justify-content: center;
   }
