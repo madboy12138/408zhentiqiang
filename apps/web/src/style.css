@@ -1,19 +1,40 @@
 :root {
-  font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-family: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   line-height: 1.5;
   font-weight: 400;
-  color: #111827;
-  background: #f3f4f6;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  
+  /* Scheme A: Bright Glassmorphism + Accent Gradients */
+  --bg-primary: #f8fafc;
+  --bg-secondary: #f1f5f9;
+  --glass-panel: rgba(255, 255, 255, 0.76);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  
+  --card-accent: #3b82f6; /* Modern Blue */
+  --card-accent-strong: #1d4ed8;
+  --card-accent-contrast: #0f172a;
+  --card-illustration-end: #60a5fa;
+  --card-border: rgba(148, 163, 184, 0.12);
+  --card-gradient: linear-gradient(135deg, rgba(255,255,255,0.96) 0%, rgba(248,250,252,0.86) 100%);
+  
   --status-correct-bg: #f0fdf4;
   --status-correct-text: #16a34a;
   --status-answered-bg: #fff7ed;
   --status-answered-text: #ea580c;
   --status-wrong-bg: #fef2f2;
   --status-wrong-text: #dc2626;
+
+  --transition-base: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --shadow-glass: 0 10px 32px rgba(15, 23, 42, 0.05);
+
+  color: var(--text-main);
+  background: var(--bg-primary);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 * {
@@ -23,7 +44,7 @@
 body {
   margin: 0;
   min-width: 320px;
-  background: #f3f4f6;
+  background: var(--bg-primary);
 }
 
 a {
