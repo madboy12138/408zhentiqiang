@@ -129,6 +129,9 @@ const heroFooterStats = computed(() => {
           <h1>模考</h1>
           <p class="workspace-subtitle">{{ currentExamTitle }} · {{ currentExamSubtitle }}</p>
         </header>
+
+        <MockExamOverviewPanel :global-overview-panel="globalOverviewPanel" />
+
         <div class="campaign-main">
           <aside class="campaign-sidebar">
             <MockExamYearSidebar
@@ -139,8 +142,6 @@ const heroFooterStats = computed(() => {
           </aside>
           
           <div class="campaign-content">
-            <MockExamOverviewPanel :global-overview-panel="globalOverviewPanel" />
-
             <MockExamDashboardPanel
               :current-exam-title="currentExamTitle"
               :current-exam-subtitle="currentExamSubtitle"
