@@ -343,7 +343,7 @@ def extract_json(text: str) -> dict[str, Any]:
 
 def ocr_system_prompt() -> str:
     return (
-        "你是一名严谨的 408 考研手写答案转写助手。"
+        "你是一名严谨的考研主观题手写答案转写助手。"
         "你的任务只是把图片中的手写作答忠实转写成文本，不做判分，不做总结，不做补答。"
         "只能根据图片中可见内容转写，禁止根据题意、常识或参考答案自行补全。"
         "如果局部字迹不清晰，请使用统一占位符[无法辨认]。"
@@ -358,7 +358,7 @@ def ocr_user_prompt(title: str, stem: str) -> str:
         "confidence_note": "整体可读，个别符号不清晰",
     }
     return (
-        "请转写这张 408 主观题手写作答图片。\n"
+        "请转写这张考研主观题手写作答图片。\n"
         f"题目标题（仅供辨认上下文，不可据此补写答案）：{json.dumps(title, ensure_ascii=False)}\n"
         f"题干上下文（仅供辨认上下文，不可据此补写答案）：{json.dumps(stem, ensure_ascii=False)}\n"
         "转写要求："
@@ -416,7 +416,7 @@ def call_ocr_model(image_bytes: bytes, mime_type: str, title: str, stem: str) ->
 
 def system_prompt() -> str:
     return (
-        "你是一名严谨的 408 考研主观题阅卷专家。题目包含多个小问。"
+        "你是一名严谨的考研主观题阅卷专家。题目包含多个小问。"
         "请严格根据题目配置和学生作答阅卷，并遵守以下硬规则。"
         "<Rules>"
         "1. 必须先按题号(如(1)(2)(3))或语义精准切分学生作答；每个小问只与对应配置匹配，严格禁止跨小问得分。"
@@ -433,7 +433,7 @@ def system_prompt() -> str:
 
 def generation_system_prompt() -> str:
     return (
-        "你是一名严谨的 408 考研主观题命题与阅卷专家。"
+        "你是一名严谨的考研主观题命题与阅卷专家。"
         "你的任务不是直接判分，而是先根据题干和参考答案，生成一份可人工复核的评分规则草稿。"
         "你必须优先按题号拆分小问。若题干中已经存在(1)(2)(3)等显式编号，必须一一对应生成，不得合并，不得漏掉。"
         "只有在题干完全没有显式编号时，才允许按语义拆分。"
@@ -441,7 +441,7 @@ def generation_system_prompt() -> str:
         "对要求解释原因、说明过程、分析退化、证明结论、比较方法优劣、给出理由或阐述条件的小问，优先生成 reasoning 类型。"
         "对混合型小问，如果题干同时要求“先给结果，再说明理由”，应优先拆成两个相邻小问草稿，避免把结果分和理由分混在一个 result 小问里。"
         "reasoning 类型的采分点必须写成可观察、可命中的阅卷点，而不是空泛复述答案。"
-        "采分点要尽量围绕关键结论、必要条件、核心步骤、复杂度、边界条件、退化原因、功能说明等 408 常见给分依据。"
+        "采分点要尽量围绕关键结论、必要条件、核心步骤、复杂度、边界条件、退化原因、功能说明等常见给分依据。"
         "输出必须且只能是一个合法 JSON 对象。"
     )
 
@@ -550,7 +550,7 @@ def user_prompt(title: str, stem: str, ref: str, subqs: list[dict[str, Any]], st
 
 def review_system_prompt() -> str:
     return (
-        "你是一名 408 主观题判分结果复核员。"
+        "你是一名考研主观题判分结果复核员。"
         "你的任务不是重新判题，而是检查一份已有判分 JSON 是否自洽，并在必要时做最小修正。"
         "只允许修正结构矛盾、分数矛盾、matched 与 reason/summary 冲突、total_score 求和错误。"
         "禁止根据你自己的重新解题去改变原始判分结论。"
@@ -735,10 +735,10 @@ def render_ocr_debug(st: Any, debug: dict[str, Any]) -> None:
 def main() -> None:
     import streamlit as st
 
-    st.set_page_config(page_title="408 主观题判分 Demo", page_icon="🧠", layout="wide")
+    st.set_page_config(page_title="考研主观题判分 Demo", page_icon="🧠", layout="wide")
     ensure_state(st)
     st.session_state.setdefault("last_generation_debug", None)
-    st.title("408 主观题大模型判分 Demo")
+    st.title("考研主观题大模型判分 Demo")
     st.caption("先自动生成评分规则草稿，再人工微调并正式判分。")
 
     with st.sidebar:

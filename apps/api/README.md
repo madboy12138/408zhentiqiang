@@ -42,7 +42,7 @@ python scripts/import_questions.py --replace
 补充说明：
 
 - 如果本地数据库还停留在多考试改造前，请直接重建为空库后再执行上面的命令。
-- 当前迁移链路不再支持把旧单科开发库原位升级并自动回填为 `408`。
+- 当前迁移链路不再支持把旧单科开发库原位升级并自动回填固定默认 `examCode`。
 
 ## 3. 环境变量
 
@@ -180,7 +180,7 @@ python scripts/import_questions.py --replace
 python scripts/import_questions.py --source ../../content/questions --replace
 ```
 
-抓取并生成某一年题库：
+抓取并生成某一年题库（以下命令是当前保留的 `408` 专项采集示例，不代表项目只支持单一考试）：
 
 ```bash
 python scripts/scrape_csgraduates_408.py --year 2009 --overwrite
