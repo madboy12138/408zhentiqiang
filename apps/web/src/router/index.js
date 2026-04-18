@@ -5,9 +5,12 @@ import {
   normalizeExamCode
 } from './examRouteContext'
 import { resolveExamSwitchSelectionTarget } from './examSwitchRouteContext'
+import { buildMockExamLandingLocation } from './mockExamRouteContext'
+import { isPracticeRoute, isSpecialPracticeExamEnabled } from './practiceRouteContext'
 
 const LearningShellLayout = () => import('../layouts/LearningShellLayout.vue')
 const ExamSelectionView = () => import('../views/ExamSelectionView.vue')
+const PracticeWorkspaceView = () => import('../views/PracticeWorkspaceView.vue')
 const WrongBookWorkspaceView = () => import('../views/WrongBookWorkspaceView.vue')
 const WrongBookReviewView = () => import('../views/WrongBookReviewView.vue')
 const MockExamView = () => import('../views/MockExamView.vue')
@@ -30,6 +33,16 @@ const routes = [
     path: '/',
     component: LearningShellLayout,
     children: [
+      {
+        path: 'practice',
+        name: 'practice',
+        component: PracticeWorkspaceView,
+        meta: {
+          requiresExam: true,
+          workspaceMode: 'mockExam',
+          examContext: 'weak'
+        }
+      },
       {
         path: 'wrong-book',
         name: 'wrong-book',
@@ -122,6 +135,12 @@ export const router = createRouter({
 router.beforeEach((to) => {
   if (isExamSelectionRoute(to)) return true
   if (!to.matched.some((record) => record.meta?.requiresExam)) return true
-  if (normalizeExamCode(to.query?.exam)) return true
-  return buildExamSelectionLocation(resolveExamSwitchSelectionTarget(to))
+  const examCode = normalizeExamCode(to.query?.exam)
+  if (!examCode) {
+    return buildExamSelectionLocation(resolveExamSwitchSelectionTarget(to))
+  }
+  if (isPracticeRoute(to) && !isSpecialPracticeExamEnabled(examCode)) {
+    return buildMockExamLandingLocation(0, examCode)
+  }
+  return true
 })

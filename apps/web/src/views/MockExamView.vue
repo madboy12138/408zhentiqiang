@@ -1,10 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import MockExamResumeConflictDialog from '../components/MockExamResumeConflictDialog.vue'
 import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
 import { useCurrentExamWorkspaceVisual } from '../composables/useCurrentExamWorkspaceVisual'
 import { useMockExamPage } from '../composables/pages/useMockExamPage'
+import { normalizeExamCode } from '../router/examRouteContext'
+import { buildPracticeLocation, isSpecialPracticeExamEnabled } from '../router/practiceRouteContext'
 
 import MockExamOverviewPanel from '../components/mock-exam/MockExamOverviewPanel.vue'
 import MockExamYearSidebar from '../components/mock-exam/MockExamYearSidebar.vue'
@@ -12,10 +14,13 @@ import MockExamDashboardPanel from '../components/mock-exam/MockExamDashboardPan
 import MockExamRecordsPanel from '../components/mock-exam/MockExamRecordsPanel.vue'
 
 const route = useRoute()
+const router = useRouter()
 const recordsPanelRef = ref(null)
 const { currentExamWorkspaceCard, currentExamAccentStyle } = useCurrentExamWorkspaceVisual(route)
 const currentExamTitle = computed(() => currentExamWorkspaceCard.value?.title || '真题模考')
 const currentExamSubtitle = computed(() => currentExamWorkspaceCard.value?.subtitle || '按年份开始模考')
+const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
+const showSpecialPracticeEntry = computed(() => isSpecialPracticeExamEnabled(selectedExamCode.value))
 
 const {
   statsLoading,
@@ -95,6 +100,15 @@ const heroFooterStats = computed(() => {
 
   return metrics
 })
+
+async function openSpecialPractice() {
+  if (!showSpecialPracticeEntry.value) return
+  await router.push(
+    buildPracticeLocation({
+      examCode: selectedExamCode.value
+    })
+  )
+}
 </script>
 
 <template>
@@ -126,6 +140,17 @@ const heroFooterStats = computed(() => {
     <template v-else>
       <section class="campaign-shell">
         <MockExamOverviewPanel :global-overview-panel="globalOverviewPanel" />
+
+        <section v-if="showSpecialPracticeEntry" class="special-practice-entry learn-glass-panel">
+          <div class="special-practice-copy">
+            <span class="special-practice-eyebrow">专项训练</span>
+            <h3>按知识点讲解与练题矩阵继续学</h3>
+            <p>在 408 科目空间内继续按章节、考点和关键词刷题，题目抽屉、作答状态与错题复盘会保持联动。</p>
+          </div>
+          <button type="button" class="learn-btn learn-btn-primary special-practice-action" @click="openSpecialPractice">
+            进入专项训练
+          </button>
+        </section>
 
         <div class="campaign-main">
           <aside class="campaign-sidebar">
@@ -203,6 +228,54 @@ const heroFooterStats = computed(() => {
 .campaign-shell {
   display: grid;
   gap: 24px;
+}
+
+.special-practice-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 28px;
+  border-radius: 18px;
+}
+
+.special-practice-copy {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.special-practice-eyebrow {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--card-accent-strong, #2563eb);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.special-practice-copy h3 {
+  margin: 0;
+  color: var(--text-main, #0f172a);
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.special-practice-copy p {
+  margin: 0;
+  color: var(--text-muted, #64748b);
+  line-height: 1.7;
+}
+
+.special-practice-action {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 10px;
 }
 
 .campaign-main {
@@ -348,6 +421,11 @@ const heroFooterStats = computed(() => {
     padding-top: 40px;
   }
 
+  .special-practice-entry {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .campaign-main {
     grid-template-columns: 1fr;
   }
@@ -373,6 +451,15 @@ const heroFooterStats = computed(() => {
 
   .login-hero {
     padding: 24px;
+  }
+
+  .special-practice-entry {
+    padding: 20px;
+  }
+
+  .special-practice-action {
+    width: 100%;
+    justify-content: center;
   }
 }
 

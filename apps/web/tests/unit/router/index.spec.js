@@ -32,6 +32,30 @@ describe('router welcome routing', () => {
     })
   })
 
+  it('redirects guarded practice route without exam to /exam-select and preserves redirect', async () => {
+    const { router } = await import('../../../src/router/index.js')
+
+    await router.push('/practice')
+    await router.isReady()
+
+    expect(router.currentRoute.value.path).toBe('/exam-select')
+    expect(router.currentRoute.value.query).toEqual({
+      redirect: '/practice'
+    })
+  })
+
+  it('redirects unsupported practice exams back to mock-exam landing', async () => {
+    const { router } = await import('../../../src/router/index.js')
+
+    await router.push('/practice?exam=396')
+    await router.isReady()
+
+    expect(router.currentRoute.value.path).toBe('/mock-exam')
+    expect(router.currentRoute.value.query).toEqual({
+      exam: '396'
+    })
+  })
+
   it('sanitizes strong-context routes to landing before entering exam-select', async () => {
     const { router } = await import('../../../src/router/index.js')
 

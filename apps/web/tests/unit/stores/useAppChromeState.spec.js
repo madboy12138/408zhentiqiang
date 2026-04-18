@@ -301,4 +301,34 @@ describe('useAppChromeState', () => {
 
     expect(chrome.showCurrentExamEntry.value).toBe(false)
   })
+
+  it('treats practice as a mock-exam enhancement route and returns to landing on topbar switch', async () => {
+    authStateRef.proxy.userAccount = 'tester'
+    routeState.current = reactive({
+      name: 'practice',
+      path: '/practice',
+      fullPath: '/practice?exam=408&section=cn&mode=practice',
+      query: {
+        exam: '408',
+        section: 'cn',
+        mode: 'practice'
+      },
+      meta: { workspaceMode: 'mockExam', examContext: 'weak' }
+    })
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+
+    expect(chrome.workspaceMode.value).toBe('mockExam')
+    expect(chrome.showCurrentExamEntry.value).toBe(true)
+
+    await chrome.handleWorkspaceModeChange('mockExam')
+
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/mock-exam',
+      query: {
+        exam: '408'
+      }
+    })
+  })
 })

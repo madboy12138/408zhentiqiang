@@ -68,6 +68,30 @@ describe('resolveExamSwitchSelectionTarget', () => {
     })
   })
 
+  it('keeps practice pages on the practice entry when exam context stays inside 408', () => {
+    expect(
+      resolveExamSwitchSelectionTarget({
+        name: 'practice',
+        query: {
+          exam: '408',
+          section: 'cn',
+          chapter: 'cn-chapter-3',
+          point: 'CN-3-2',
+          mode: 'practice'
+        }
+      })
+    ).toEqual({
+      path: '/practice',
+      query: {
+        exam: '408',
+        section: 'cn',
+        chapter: 'cn-chapter-3',
+        point: 'CN-3-2',
+        mode: 'practice'
+      }
+    })
+  })
+
   it('defaults to mock-exam landing when the current route is outside workspace pages', () => {
     expect(
       resolveExamSwitchSelectionTarget(
@@ -97,6 +121,28 @@ describe('resolveExamSwitchSelectionTarget', () => {
       query: {
         exam: '199',
         section: 'logic'
+      }
+    })
+
+    expect(
+      resolveExamSwitchNavigationLocation('/practice?exam=408&section=cn&chapter=cn-chapter-3&point=CN-3-2&mode=practice', '408')
+    ).toEqual({
+      path: '/practice',
+      query: {
+        exam: '408',
+        section: 'cn',
+        chapter: 'cn-chapter-3',
+        point: 'CN-3-2',
+        mode: 'practice'
+      }
+    })
+
+    expect(
+      resolveExamSwitchNavigationLocation('/practice?exam=408&section=cn&mode=practice', '396')
+    ).toEqual({
+      path: '/mock-exam',
+      query: {
+        exam: '396'
       }
     })
   })

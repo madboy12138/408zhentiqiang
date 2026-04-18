@@ -1,5 +1,11 @@
 import { buildMockExamLandingLocation, isMockExamRoute, normalizeMockExamYear } from './mockExamRouteContext'
 import { normalizeExamCode, serializeRouteTarget } from './examRouteContext'
+import {
+  buildPracticeLocation,
+  isPracticeRoute,
+  isSpecialPracticeExamEnabled,
+  readPracticeRouteSelection
+} from './practiceRouteContext'
 import { buildWrongBookLocation, isWrongBookRoute, normalizeWrongBookSubject } from './wrongBookRouteContext'
 
 const STRONG_EXAM_ROUTE_NAMES = new Set([
@@ -81,6 +87,10 @@ function resolveMockExamSelectionTarget(route) {
   return buildMockExamLandingLocation(normalizeMockExamYear(route?.query?.year), normalizeExamCode(route?.query?.exam))
 }
 
+function resolvePracticeSelectionTarget(route) {
+  return buildPracticeLocation(readPracticeRouteSelection(route?.query))
+}
+
 export function isStrongExamContextRoute(route) {
   return resolveExamContextStrength(parseTargetRoute(route)) === 'strong'
 }
@@ -96,6 +106,10 @@ export function shouldShowExamSwitchEntry(route) {
 export function resolveExamSwitchSelectionTarget(route) {
   const normalizedRoute = parseTargetRoute(route)
 
+  if (isPracticeRoute(normalizedRoute) || normalizedRoute.path.startsWith('/practice')) {
+    return resolvePracticeSelectionTarget(normalizedRoute)
+  }
+
   if (isWrongBookRoute(normalizedRoute) || normalizedRoute.path.startsWith('/wrong-book')) {
     return resolveWrongBookSelectionTarget(normalizedRoute)
   }
@@ -110,6 +124,17 @@ export function resolveExamSwitchSelectionTarget(route) {
 export function resolveExamSwitchNavigationLocation(routeOrTarget, examCode) {
   const normalizedExamCode = normalizeExamCode(examCode)
   const normalizedRoute = parseTargetRoute(routeOrTarget)
+
+  if (isPracticeRoute(normalizedRoute) || normalizedRoute.path.startsWith('/practice')) {
+    if (!isSpecialPracticeExamEnabled(normalizedExamCode)) {
+      return buildMockExamLandingLocation(0, normalizedExamCode)
+    }
+
+    return buildPracticeLocation({
+      ...readPracticeRouteSelection(normalizedRoute?.query),
+      examCode: normalizedExamCode
+    })
+  }
 
   if (isWrongBookRoute(normalizedRoute) || normalizedRoute.path.startsWith('/wrong-book')) {
     return buildWrongBookLocation({

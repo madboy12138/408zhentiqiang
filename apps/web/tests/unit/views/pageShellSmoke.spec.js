@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { computed, createApp, h, markRaw, nextTick, ref } from 'vue'
+import { createApp, h, markRaw, nextTick, ref } from 'vue'
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({
@@ -7,6 +7,9 @@ vi.mock('vue-router', () => ({
       exam: '408',
       year: '2025'
     }
+  }),
+  useRouter: () => ({
+    push: vi.fn()
   })
 }))
 
@@ -108,7 +111,8 @@ describe('route page smoke', () => {
 
     expect(errorHandler).not.toHaveBeenCalled()
     expect(container.textContent).toContain('模考结果')
-    expect(container.querySelector('.dual-track-grid')?.querySelectorAll('.track-card')).toHaveLength(2)
+    expect(container.querySelector('.result-hero-body .hero-ring-card')).not.toBeNull()
+    expect(container.querySelector('.result-hero-body .score-ring')).not.toBeNull()
     expect(container.querySelector('.subject-grid')).not.toBeNull()
     expect(container.querySelector('.heatmap-shell')).not.toBeNull()
     expect(container.querySelector('.subjective-band')).not.toBeNull()
@@ -346,14 +350,14 @@ describe('route page smoke', () => {
     const overviewCards = container.querySelectorAll('.global-overview-grid .overview-block')
     const heroFooterStats = container.querySelectorAll('.dashboard-panel .hero-footer-stat')
     const yearCards = container.querySelectorAll('.year-nav .year-nav-item')
-    const workspaceTitle = container.querySelector('.workspace-title h1')
+    const workspaceTitle = container.querySelector('.hero-kicker')
     expect(overviewPanel).not.toBeNull()
     expect(campaignShell).not.toBeNull()
     expect(moduleHead).toBeNull()
     expect(overviewCards).toHaveLength(3)
     expect(heroFooterStats).toHaveLength(4)
     expect(yearCards).toHaveLength(1)
-    expect(workspaceTitle?.textContent).toBe('模考')
+    expect(workspaceTitle?.textContent).toBe('408 计科')
     expect(campaignShell.querySelector('.global-overview-panel')).not.toBeNull()
     expect(campaignShell.querySelector('.hero-panel .hero-footer-stats')).not.toBeNull()
     expect(container.querySelector('.year-task-badges')).toBeNull()
