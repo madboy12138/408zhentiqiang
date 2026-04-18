@@ -79,8 +79,8 @@ describe('SpecialPracticeView', () => {
     expect(errorHandler).not.toHaveBeenCalled()
     expect(container.textContent).toContain('专项训练')
     expect(container.textContent).toContain('数据结构专项')
-    expect(container.querySelector('.special-layout')).not.toBeNull()
-    expect(container.querySelector('.main-content')).not.toBeNull()
+    expect(container.querySelector('.practice-view')).not.toBeNull()
+    expect(container.querySelector('.practice-main')).not.toBeNull()
 
     app.unmount()
   })

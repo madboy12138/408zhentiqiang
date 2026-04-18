@@ -64,96 +64,95 @@ const {
 </script>
 
 <template>
-  <section class="special-layout">
-    <header class="workspace-head learn-glass-panel learn-hero-panel">
-      <span class="workspace-eyebrow learn-eyebrow">专项训练</span>
-      <div class="workspace-copy">
-        <h2>按学科拆解考点，连续推进刷题节奏</h2>
-        <p>从知识点讲解切到练题矩阵，围绕章节、考点与关键词快速定位你的薄弱点。</p>
+  <div class="practice-view">
+    <header class="practice-header learn-glass-panel">
+      <div class="header-main">
+        <span class="learn-eyebrow">专项训练</span>
+        <h1 class="header-title">按学科拆解考点，连续推进刷题节奏</h1>
+        <p class="header-desc">从知识点讲解切到练题矩阵，围绕章节、考点与关键词快速定位你的薄弱点。</p>
+      </div>
+
+      <div class="subject-tabs">
+        <button
+          v-for="subject in subjectConfig"
+          :key="subject.key"
+          class="subject-tab"
+          :class="[subject.tone, { active: currentSubject === subject.key }]"
+          @click="pickSubject(subject.key)"
+        >
+          <span class="tab-icon">{{ subject.icon }}</span>
+          <span class="tab-label">{{ subject.name }}</span>
+        </button>
       </div>
     </header>
 
-    <div class="subject-switcher">
-      <button
-        v-for="subject in subjectConfig"
-        :key="subject.key"
-        class="subject-chip"
-        :class="[subject.tone, { active: currentSubject === subject.key }]"
-        @click="pickSubject(subject.key)"
-      >
-        <span class="icon">{{ subject.icon }}</span>
-        <span>{{ subject.name }}</span>
-      </button>
-    </div>
+    <div class="practice-layout">
+      <div v-if="isMobileLayout && isSidebarOpen" class="drawer-mask" @click="closeSidebarDrawer"></div>
 
-    <div class="content-layout">
-      <div v-if="isMobileLayout && isSidebarOpen" class="sidebar-mask" @click="closeSidebarDrawer"></div>
-
-      <aside :class="['sidebar', 'learn-soft-scroll', `subject-${currentSubject}`, { mobile: isMobileLayout, open: isSidebarOpen }]">
-        <div v-if="isMobileLayout" class="sidebar-mobile-head">
-          <strong>知识点目录</strong>
-          <button type="button" class="sidebar-close" @click="closeSidebarDrawer">关闭</button>
+      <aside :class="['practice-sidebar', 'learn-glass-panel', 'learn-soft-scroll', `theme-${currentSubject}`, { 'is-mobile': isMobileLayout, 'is-open': isSidebarOpen }]">
+        <div v-if="isMobileLayout" class="drawer-header">
+          <span class="drawer-title">知识点目录</span>
+          <button type="button" class="drawer-close" @click="closeSidebarDrawer">
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18L18 6M6 6l12 12"></path></svg>
+          </button>
         </div>
 
-        <div class="sidebar-content">
-          <div class="search-wrap">
+        <div class="sidebar-body">
+          <div class="search-field">
             <span class="search-icon" aria-hidden="true">
-              <svg viewBox="0 0 16 16">
-                <circle cx="7" cy="7" r="4.5" />
-                <path d="M10.5 10.5L14 14" />
-              </svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
             </span>
             <input v-model="keyword" type="text" placeholder="搜索章节 / 考点 / 编码" />
-            <button v-if="keyword.trim()" type="button" class="clear-btn" aria-label="清空搜索" @click="clearKeyword">×</button>
+            <button v-if="keyword.trim()" type="button" class="clear-btn" aria-label="清空搜索" @click="clearKeyword">
+              <svg viewBox="0 0 16 16" width="12" height="12"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
           </div>
 
-          <button class="all-point" :class="{ active: selectedChapterId === 'all' }" @click="chooseChapter('all')">
-            全部考点
+          <button class="nav-item-all" :class="{ active: selectedChapterId === 'all' }" @click="chooseChapter('all')">
+            <span class="nav-text">全部考点</span>
           </button>
 
-          <div v-if="filteredTree" class="tree-root">
-            <div v-for="chapter in filteredTree.chapters" :key="chapter.id" class="chapter-node">
+          <div v-if="filteredTree" class="tree-container">
+            <div v-for="chapter in filteredTree.chapters" :key="chapter.id" class="tree-chapter">
               <div
-                class="chapter-row"
+                class="chapter-header"
                 :class="{
                   active: selectedChapterId === chapter.id && selectedPointId === 'all',
                   'path-active': selectedChapterId === chapter.id
                 }"
               >
-                <button type="button" class="chapter-main" @click="handleChapterClick(chapter.id)">
-                  <span class="chapter-copy">
-                    <span class="chapter-name" v-html="highlightKeyword(chapter.displayName || chapter.name)"></span>
-                    <small class="chapter-meta">
-                      {{ chapter.questionCount }} 题 · {{ chapter.pointCount }} 个考点<span v-if="chapter.focus"> · {{ chapter.focus }}</span>
-                    </small>
+                <button type="button" class="chapter-content" @click="handleChapterClick(chapter.id)">
+                  <span class="chapter-title" v-html="highlightKeyword(chapter.displayName || chapter.name)"></span>
+                  <span class="chapter-stats">
+                    {{ chapter.questionCount }} 题 · {{ chapter.pointCount }} 个考点<template v-if="chapter.focus"> · {{ chapter.focus }}</template>
                   </span>
                 </button>
-                <button type="button" class="chapter-toggle" @click.stop="toggleChapter(chapter.id)">{{ expandedChapterMap[chapter.id] ? '▾' : '▸' }}</button>
+                <button type="button" class="chapter-arrow" @click.stop="toggleChapter(chapter.id)">
+                  <svg :class="{ 'is-expanded': expandedChapterMap[chapter.id] }" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+                </button>
               </div>
 
-              <Transition name="tree-fade">
-                <ul v-show="expandedChapterMap[chapter.id]" class="point-list">
+              <Transition name="tree-collapse">
+                <ul v-show="expandedChapterMap[chapter.id]" class="tree-points">
                   <li v-for="point in chapter.points" :key="point.id">
                     <button
                       type="button"
-                      class="point-item"
-                      :class="{ active: selectedPointId === point.id, 'empty-node': (pointStats[point.id]?.total || 0) === 0 }"
+                      class="point-node"
+                      :class="{ active: selectedPointId === point.id, 'is-empty': (pointStats[point.id]?.total || 0) === 0 }"
                       @click="choosePoint(chapter.id, point.id)"
                     >
-                      <div class="point-title">
+                      <div class="point-info">
                         <span class="point-name" v-html="highlightKeyword(point.name)"></span>
-                        <small class="point-code">{{ point.pointId }}</small>
+                        <span class="point-code">{{ point.pointId }}</span>
                       </div>
-                      <div class="point-meta">
-                        <small class="point-progress">{{ pointProgressText(point.id) }}</small>
+                      <div class="point-status">
+                        <span class="point-progress-text">{{ pointProgressText(point.id) }}</span>
                       </div>
-                      <div class="mini-bar">
-                        <span :style="{ width: `${pointStats[point.id]?.progress || 0}%` }"></span>
+                      <div class="progress-track">
+                        <div class="progress-fill" :style="{ width: `${pointStats[point.id]?.progress || 0}%` }"></div>
                       </div>
-                      <span class="start-hint" aria-hidden="true">
-                        <svg viewBox="0 0 16 16">
-                          <path d="M6 3l5 5-5 5" />
-                        </svg>
+                      <span class="action-hint" aria-hidden="true">
+                        <svg viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
                       </span>
                     </button>
                   </li>
@@ -164,21 +163,25 @@ const {
         </div>
       </aside>
 
-      <section :class="['main-content', 'learn-glass-panel', `subject-${currentSubject}`]">
-        <header class="matrix-head">
-          <div class="matrix-head-left">
-            <button v-if="isMobileLayout" type="button" class="catalog-btn" @click="openSidebarDrawer">目录</button>
-            <h3>{{ currentPanelTitle }}</h3>
+      <section :class="['practice-main', 'learn-glass-panel', `theme-${currentSubject}`]">
+        <header class="main-header">
+          <div class="header-left">
+            <button v-if="isMobileLayout" type="button" class="menu-trigger" @click="openSidebarDrawer">
+              <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+              <span>目录</span>
+            </button>
+            <h2 class="section-title">{{ currentPanelTitle }}</h2>
           </div>
-          <div class="matrix-head-right">
-            <div class="content-mode-switch">
+          
+          <div class="header-right">
+            <div class="mode-segment">
               <button type="button" :class="{ active: contentMode === 'guide' }" @click="showGuide">知识点讲解</button>
               <button type="button" :class="{ active: contentMode === 'practice' }" @click="showPractice">练题矩阵</button>
             </div>
           </div>
         </header>
 
-        <div class="matrix-scroll learn-soft-scroll">
+        <div class="main-body learn-soft-scroll">
           <Transition :name="panelTransitionName" mode="out-in">
             <KnowledgeGuidePanel
               v-if="contentMode === 'guide'"
@@ -196,966 +199,775 @@ const {
               @open-practice="showPractice"
             />
 
-            <div v-else-if="selectedQuestions.length > 0" :key="`${currentSubject}-${selectedChapterId}-${selectedPointId}`" class="q-grid">
+            <div v-else-if="selectedQuestions.length > 0" :key="`${currentSubject}-${selectedChapterId}-${selectedPointId}`" class="question-matrix">
               <div
                 v-for="typeGroup in groupedSelectedQuestions"
                 :key="typeGroup.key"
-                class="type-group"
+                class="matrix-group"
               >
-                <div class="type-split learn-glass-card">
-                  <div class="type-split-copy">
-                    <span class="type-label">
+                <div class="group-divider">
+                  <div class="divider-info">
+                    <span class="divider-title">
                       {{ typeGroup.rangeLabel ? `${typeGroup.label}（${typeGroup.rangeLabel}）` : typeGroup.label }}
                     </span>
-                    <small>{{ typeGroup.description }}</small>
+                    <span class="divider-desc">{{ typeGroup.description }}</span>
                   </div>
-                  <span class="type-count">{{ typeGroup.questions.length }} 题</span>
+                  <span class="divider-count">{{ typeGroup.questions.length }} 题</span>
                 </div>
-                <button
-                  v-for="question in typeGroup.questions"
-                  :key="question.key"
-                  class="q-cell"
-                  :class="[
-                    getQuestionStatusToneClass(question.status, 'tone'),
-                    { chosen: selectedQuestionUid === question.questionUid && activeQuestionYear === question.year },
-                    Number(question.year) >= 2020 ? 'era-recent' : 'era-old'
-                  ]"
-                  :title="`${question.year}年真题 · 第 ${question.id} 题`"
-                  @click="emit('select', { ...question, mode: 'practice', sourceWorkspace: 'practice' })"
-                >
-                  <small class="q-year">{{ String(question.year).slice(-2) }}</small>
-                  <strong class="q-id">{{ question.id }}</strong>
-                </button>
+                
+                <div class="matrix-grid">
+                  <button
+                    v-for="question in typeGroup.questions"
+                    :key="question.key"
+                    class="question-card"
+                    :class="[
+                      getQuestionStatusToneClass(question.status, 'tone'),
+                      { 'is-selected': selectedQuestionUid === question.questionUid && activeQuestionYear === question.year },
+                      Number(question.year) >= 2020 ? 'is-recent' : 'is-classic'
+                    ]"
+                    :title="`${question.year}年真题 · 第 ${question.id} 题`"
+                    @click="emit('select', { ...question, mode: 'practice', sourceWorkspace: 'practice' })"
+                  >
+                    <span class="q-badge">{{ String(question.year).slice(-2) }}</span>
+                    <span class="q-number">{{ question.id }}</span>
+                  </button>
+                </div>
               </div>
             </div>
-            <div v-else key="empty" class="empty-tip learn-inline-state">{{ emptyText }}</div>
+            
+            <div v-else key="empty" class="empty-state learn-inline-state">
+              <div class="empty-content">
+                <svg viewBox="0 0 24 24" width="48" height="48" stroke="currentColor" stroke-width="1.5" fill="none" class="empty-icon" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <p>{{ emptyText }}</p>
+              </div>
+            </div>
           </Transition>
         </div>
       </section>
     </div>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-.special-layout {
-  display: grid;
-  gap: 1.15rem;
-  padding: 0.3rem 0 0.5rem;
+.practice-view {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 0.5rem 0 1rem;
+  min-height: 100%;
   background: var(--learn-page-bg);
 }
 
-.workspace-head {
-  display: grid;
-  gap: 0.42rem;
-  padding: 1.1rem 1.16rem;
-}
-
-.workspace-eyebrow {
-  letter-spacing: 0.04em;
-}
-
-.workspace-copy {
-  display: grid;
-  gap: 0.32rem;
-}
-
-.workspace-copy h2 {
-  margin: 0;
-  color: var(--learn-text-strong);
-  font-size: clamp(1.42rem, 2.3vw, 1.9rem);
-  line-height: 1.12;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-}
-
-.workspace-copy p {
-  margin: 0;
-  color: var(--learn-text-body);
-  line-height: 1.62;
-  font-size: 0.95rem;
-}
-
-.subject-switcher {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.65rem;
-}
-
-.subject-chip {
-  border: 1px solid var(--learn-line-soft);
-  border-radius: 999px;
-  background: var(--learn-panel-bg-solid);
+.practice-header {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.42rem;
-  padding: 0.62rem 0.72rem;
-  font-size: 0.86rem;
-  color: var(--learn-text-body);
-  cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: var(--learn-panel-shadow-soft);
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem 1.75rem;
+  border-radius: 20px;
 }
 
-.subject-chip .icon {
-  width: 1.3rem;
-  height: 1.3rem;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.header-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
-.subject-chip.ds .icon {
-  background: #e0e7ff;
-}
-
-.subject-chip.co .icon {
-  background: #fce7f3;
-}
-
-.subject-chip.os .icon {
-  background: #dcfce7;
-}
-
-.subject-chip.cn .icon {
-  background: #ffedd5;
-}
-
-.subject-chip.active {
-  border-color: rgba(191, 219, 254, 0.88);
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 14px 24px rgba(37, 99, 235, 0.2);
-}
-
-.subject-chip:hover:not(.active) {
-  background: linear-gradient(180deg, rgba(239, 246, 255, 0.8) 0%, rgba(224, 231, 255, 0.7) 100%);
+.header-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.5vw, 2rem);
+  font-weight: 800;
   color: var(--learn-text-strong);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
 
-.content-layout {
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
+.header-desc {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--learn-text-body);
+  line-height: 1.6;
+  max-width: 48rem;
+}
+
+.subject-tabs {
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
 }
 
-.sidebar,
-.main-content {
-  border: none;
-  min-width: 0;
-}
-
-.main-content {
-  --year-accent: #2563eb;
-  display: flex;
-  flex-direction: column;
-  border-radius: 24px;
-}
-
-.main-content.subject-ds {
-  --year-accent: #2563eb;
-}
-
-.main-content.subject-co {
-  --year-accent: #14b8a6;
-}
-
-.main-content.subject-os {
-  --year-accent: #f97316;
-}
-
-.main-content.subject-cn {
-  --year-accent: #8b5cf6;
-}
-
-.sidebar {
-  padding: 0.88rem;
-  border-radius: 24px;
+.subject-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-radius: 999px;
   border: 1px solid var(--learn-line-soft);
   background: var(--learn-panel-bg-solid);
-  box-shadow: var(--learn-panel-shadow);
-  backdrop-filter: blur(18px);
-  max-height: calc(100vh - 190px);
-  max-height: calc(100dvh - 190px);
-  overflow: auto;
-}
-
-.sidebar-mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.32);
-  z-index: 38;
-}
-
-.sidebar-mobile-head {
-  display: none;
-}
-
-.sidebar-close {
-  border: 1px solid var(--learn-line-muted);
-  border-radius: 999px;
-  background: var(--learn-ghost-soft);
   color: var(--learn-text-body);
-  font-size: 0.8rem;
-  font-weight: 700;
-  min-height: 2rem;
-  padding: 0.26rem 0.7rem;
-  line-height: 1;
+  font-size: 0.875rem;
+  font-weight: 500;
   cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: var(--learn-panel-shadow-soft);
 }
 
-.sidebar-content {
-  min-height: 1px;
-}
-
-.search-wrap input {
-  width: 100%;
-  border: 1px solid rgba(226, 232, 240, 0.86);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.76);
-  padding: 0.45rem 1.7rem 0.45rem 1.6rem;
-  font-size: 0.84rem;
-  color: var(--learn-text-body);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-
-.search-wrap input:focus {
-  outline: none;
-  background: #ffffff;
-  border-color: rgba(191, 219, 254, 0.92);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
-}
-
-.search-wrap {
-  position: relative;
-}
-
-.search-icon {
-  position: absolute;
-  left: 0.52rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #94a3b8;
-  pointer-events: none;
+.subject-tab .tab-icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
 }
 
-.search-icon svg {
-  width: 0.78rem;
-  height: 0.78rem;
+.subject-tab.ds .tab-icon { background: #e0e7ff; color: #3730a3; }
+.subject-tab.co .tab-icon { background: #fce7f3; color: #9d174d; }
+.subject-tab.os .tab-icon { background: #dcfce7; color: #166534; }
+.subject-tab.cn .tab-icon { background: #ffedd5; color: #9a3412; }
+
+.subject-tab:hover {
+  background: var(--learn-hover-bg, #f8fafc);
+  transform: translateY(-1px);
+}
+
+.subject-tab.active {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+.practice-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.practice-sidebar {
+  position: sticky;
+  top: 1rem;
+  height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.sidebar-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-field .search-icon {
+  position: absolute;
+  left: 0.75rem;
+  color: #94a3b8;
+  display: flex;
+}
+
+.search-field .search-icon svg {
+  width: 1rem;
+  height: 1rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.search-field input {
+  width: 100%;
+  padding: 0.625rem 2.25rem;
+  border-radius: 12px;
+  border: 1px solid var(--learn-line-soft);
+  background: var(--learn-input-bg, #ffffff);
+  color: var(--learn-text-strong);
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+}
+
+.search-field input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
 }
 
 .clear-btn {
   position: absolute;
-  right: 0.34rem;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: #e2e8f0;
+  color: #64748b;
   border: none;
-  background: transparent;
-  color: #94a3b8;
-  width: 1.2rem;
-  height: 1.2rem;
-  border-radius: 999px;
-  font-size: 0.88rem;
-  line-height: 1;
   cursor: pointer;
-  transition: all 0.18s ease;
+}
+
+.clear-btn svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  stroke: currentColor;
+  stroke-width: 2;
 }
 
 .clear-btn:hover {
-  color: #2563eb;
-  background: #eff6ff;
+  background: #cbd5e1;
+  color: #334155;
 }
 
-:deep(.match-highlight) {
-  color: #2563eb;
-  font-weight: 600;
-}
-
-.all-point {
-  margin-top: 0.55rem;
+.nav-item-all {
   width: 100%;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background: transparent;
-  padding: 0.62rem 0.86rem;
   text-align: left;
-  font-size: 0.84rem;
-  color: var(--learn-text-body);
-  font-weight: 700;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--learn-text-strong);
+  font-weight: 600;
+  font-size: 0.9375rem;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
-.all-point:hover {
-  background: rgba(248, 250, 252, 0.9);
+.nav-item-all:hover {
+  background: var(--learn-hover-bg, #f1f5f9);
 }
 
-.all-point.active {
-  border-color: rgba(191, 219, 254, 0.9);
-  background: rgba(239, 246, 255, 0.86);
-  color: var(--learn-primary-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
-}
-
-.tree-root {
-  margin-top: 0.55rem;
-  display: grid;
-  gap: 0.52rem;
-}
-
-.chapter-node {
-  display: grid;
-  gap: 0.18rem;
-}
-
-.chapter-row {
-  margin-left: 0;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background: transparent;
-  display: flex;
-  align-items: center;
-  transition: all 0.2s ease;
-}
-
-.chapter-row:hover {
-  background: rgba(248, 250, 252, 0.9);
-}
-
-.chapter-row.active {
-  border-color: rgba(191, 219, 254, 0.84);
-  background: rgba(239, 246, 255, 0.82);
-}
-
-.chapter-row.path-active {
-  background: rgba(248, 250, 252, 0.88);
-}
-
-.chapter-row.active .chapter-name,
-.chapter-row.path-active .chapter-name {
+.nav-item-all.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
   color: #1d4ed8;
 }
 
-.chapter-main,
-.chapter-toggle {
-  border: none;
-  background: transparent;
-  color: #334155;
-  cursor: pointer;
+.tree-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
-.chapter-main {
+.tree-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.chapter-header {
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.chapter-header:hover {
+  background: var(--learn-hover-bg, #f1f5f9);
+}
+
+.chapter-header.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.chapter-header.path-active {
+  background: var(--learn-hover-bg, #f8fafc);
+}
+
+.chapter-content {
   flex: 1;
   text-align: left;
-  padding: 0.62rem 0.82rem;
-  font-size: 0.82rem;
-}
-
-.chapter-copy {
-  display: grid;
-  gap: 0.08rem;
-}
-
-.chapter-name {
-  font-weight: 700;
-}
-
-.chapter-meta {
-  color: #94a3b8;
-  font-size: 0.68rem;
-  line-height: 1.45;
-}
-
-.chapter-toggle {
-  padding: 0.34rem 0.5rem;
-  font-size: 0.78rem;
-}
-
-.point-list {
-  list-style: none;
-  margin: 0.34rem 0 0 1.2rem;
-  padding: 0;
-  display: grid;
-  gap: 0.22rem;
-}
-
-.point-item {
-  width: 100%;
-  border: 1px solid transparent;
-  border-radius: 14px;
+  padding: 0.75rem 0.5rem 0.75rem 1rem;
   background: transparent;
-  padding: 0.62rem 0.86rem 0.78rem 1rem;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.chapter-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--learn-text-strong);
+  line-height: 1.4;
+}
+
+.chapter-header.active .chapter-title,
+.chapter-header.path-active .chapter-title {
+  color: #1d4ed8;
+}
+
+.chapter-stats {
+  font-size: 0.75rem;
+  color: var(--learn-text-muted);
+}
+
+.chapter-arrow {
+  padding: 0.75rem;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chapter-arrow svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  transition: transform 0.2s ease;
+}
+
+.chapter-arrow svg.is-expanded {
+  transform: rotate(90deg);
+}
+
+.tree-points {
+  list-style: none;
+  margin: 0 0 0 1rem;
+  padding: 0 0 0 0.5rem;
+  border-left: 1px solid var(--learn-line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.point-node {
+  width: 100%;
   text-align: left;
+  padding: 0.625rem 0.75rem;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid transparent;
   cursor: pointer;
   position: relative;
   transition: all 0.2s ease;
 }
 
-.point-item.active {
-  border-color: rgba(191, 219, 254, 0.9);
-  background: rgba(239, 246, 255, 0.84);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
+.point-node:hover {
+  background: var(--learn-hover-bg, #f1f5f9);
 }
 
-.point-item.active:hover {
-  background: rgba(239, 246, 255, 0.92);
+.point-node.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
-.point-item:hover {
-  background: rgba(248, 250, 252, 0.88);
+.point-node.is-empty {
+  opacity: 0.6;
 }
 
-.point-item.empty-node {
-  background: transparent;
-}
-
-.point-item.empty-node .point-name,
-.point-item.empty-node .point-code,
-.point-item.empty-node .point-progress {
-  color: #94a3b8;
-}
-
-.point-title {
+.point-info {
   display: flex;
-  justify-content: flex-start;
   align-items: center;
-  gap: 0.38rem;
-  font-size: 0.72rem;
-  color: #334155;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
 }
 
 .point-name {
-  font-weight: 600;
-  min-width: 0;
+  font-weight: 500;
+  font-size: 0.8125rem;
+  color: var(--learn-text-strong);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .point-code {
-  font-size: 0.58rem;
-  color: #a8b3c4;
-  font-weight: 400;
-  letter-spacing: 0.01em;
+  font-size: 0.6875rem;
+  color: var(--learn-text-muted);
+  background: var(--learn-bg-muted, #f1f5f9);
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
 }
 
-.point-meta {
-  margin-top: 0.18rem;
-  display: flex;
-  justify-content: flex-start;
-  font-size: 0.66rem;
-  color: #97a3b6;
+.point-status {
+  font-size: 0.6875rem;
+  color: var(--learn-text-soft);
+  margin-bottom: 0.375rem;
 }
 
-.point-progress {
-  font-size: 0.64rem;
-  color: #9aa7ba;
-}
-
-.mini-bar {
-  position: absolute;
-  left: 1rem;
-  right: 0.7rem;
-  bottom: 0.28rem;
-  height: 2px;
-  background: rgba(226, 232, 240, 0.95);
-  border-radius: 999px;
+.progress-track {
+  height: 4px;
+  background: var(--learn-line-soft);
+  border-radius: 2px;
   overflow: hidden;
 }
 
-.mini-bar span {
-  display: block;
+.progress-fill {
   height: 100%;
-  background: #2563eb;
+  background: #3b82f6;
+  border-radius: 2px;
+  transition: width 0.3s ease;
 }
 
-.sidebar.subject-ds .mini-bar span { background: #2563eb; }
-.sidebar.subject-co .mini-bar span { background: #14b8a6; }
-.sidebar.subject-os .mini-bar span { background: #f97316; }
-.sidebar.subject-cn .mini-bar span { background: #8b5cf6; }
+.practice-sidebar.theme-ds .progress-fill { background: #3b82f6; }
+.practice-sidebar.theme-co .progress-fill { background: #14b8a6; }
+.practice-sidebar.theme-os .progress-fill { background: #f97316; }
+.practice-sidebar.theme-cn .progress-fill { background: #8b5cf6; }
 
-.start-hint {
+.action-hint {
   position: absolute;
-  right: 0.52rem;
+  right: 0.5rem;
   top: 50%;
   transform: translateY(-50%) translateX(-4px);
-  display: inline-flex;
-  align-items: center;
-  color: rgba(37, 99, 235, 0.65);
+  color: #3b82f6;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition: all 0.2s ease;
 }
 
-.start-hint svg {
-  width: 0.72rem;
-  height: 0.72rem;
+.action-hint svg {
+  width: 1rem;
+  height: 1rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.9;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
-.point-item:hover .start-hint {
-  opacity: 0.95;
+.point-node:hover .action-hint {
+  opacity: 1;
   transform: translateY(-50%) translateX(0);
 }
 
-.matrix-head {
+.practice-main {
   display: flex;
+  flex-direction: column;
+  border-radius: 20px;
+  min-height: calc(100vh - 2rem);
+  overflow: hidden;
+}
+
+.main-header {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.78);
-  padding: 1rem 1.2rem 0.86rem;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(248, 250, 252, 0.74) 100%);
-  backdrop-filter: blur(18px);
+  padding: 1.25rem 1.75rem;
+  border-bottom: 1px solid var(--learn-line-soft);
+  background: rgba(255, 255, 255, 0.6);
+  backdrop-filter: blur(12px);
+  gap: 1rem;
 }
 
-.matrix-head-left {
-  display: inline-flex;
+.header-left {
+  display: flex;
   align-items: center;
-  gap: 0.42rem;
-  min-width: 0;
+  gap: 1rem;
 }
 
-.catalog-btn {
-  border: 1px solid var(--learn-line-muted);
-  border-radius: 999px;
-  background: var(--learn-ghost-soft);
-  color: var(--learn-text-body);
-  font-size: 0.8rem;
-  font-weight: 700;
-  min-height: 2rem;
-  padding: 0.28rem 0.72rem;
-  line-height: 1;
+.menu-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--learn-panel-bg-solid);
+  border: 1px solid var(--learn-line-soft);
+  color: var(--learn-text-strong);
+  font-size: 0.875rem;
+  font-weight: 500;
   cursor: pointer;
-  flex-shrink: 0;
-  box-shadow: var(--learn-panel-shadow-soft);
 }
 
-.matrix-head h3 {
+.section-title {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.15;
   color: var(--learn-text-strong);
 }
 
-.matrix-head span {
-  color: var(--learn-text-muted);
-  font-size: 0.8rem;
+.mode-segment {
+  display: flex;
+  background: var(--learn-bg-muted, #f1f5f9);
+  padding: 0.25rem;
+  border-radius: 10px;
 }
 
-.matrix-head-right {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.7rem;
-}
-
-.content-mode-switch {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.2rem;
-  padding: 0.22rem;
-  border: 1px solid var(--learn-line-soft);
-  border-radius: 999px;
-  background: var(--learn-panel-bg-solid);
-  max-width: 100%;
-  box-shadow: var(--learn-panel-shadow-soft);
-}
-
-.content-mode-switch button {
+.mode-segment button {
+  padding: 0.5rem 1rem;
   border: none;
   background: transparent;
-  color: var(--learn-text-muted);
-  border-radius: 999px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  padding: 0.34rem 0.68rem;
+  color: var(--learn-text-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  border-radius: 8px;
   cursor: pointer;
-  transition: all 0.18s ease;
-  white-space: nowrap;
+  transition: all 0.2s ease;
 }
 
-.content-mode-switch button.active {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 54%, #1d4ed8 100%);
-  color: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 12px 22px rgba(37, 99, 235, 0.2);
+.mode-segment button.active {
+  background: #ffffff;
+  color: #1d4ed8;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
-.matrix-scroll {
-  padding: 1rem 1.15rem 1.15rem;
-  max-height: calc(100vh - 260px);
-  max-height: calc(100dvh - 260px);
-  overflow: auto;
+.main-body {
+  flex: 1;
+  padding: 1.5rem 1.75rem;
+  overflow-y: auto;
 }
 
-.sidebar,
-.matrix-scroll {
-  scrollbar-gutter: stable;
-}
-
-.sidebar::-webkit-scrollbar,
-.matrix-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.sidebar::-webkit-scrollbar-track,
-.matrix-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sidebar::-webkit-scrollbar-thumb,
-.matrix-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(203, 213, 225, 0.95);
-}
-
-.sidebar::-webkit-scrollbar-thumb:hover,
-.matrix-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.92);
-}
-
-.q-grid {
-  display: grid;
-  gap: 0.62rem;
-  width: 100%;
-  max-width: 1080px;
+.question-matrix {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  max-width: 1200px;
   margin: 0 auto;
 }
 
-.type-group {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
-  gap: 0.46rem;
-  padding-top: 0.2rem;
-}
-
-.type-split {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  grid-column: 1 / -1;
+.matrix-group {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.group-divider {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.68rem 0.82rem;
-  background: rgba(248, 250, 252, 0.96);
-  backdrop-filter: blur(3px);
-  border-radius: 20px;
+  padding: 0.75rem 1rem;
+  background: var(--learn-bg-muted, #f8fafc);
+  border-radius: 12px;
+  border-left: 4px solid #3b82f6;
 }
 
-.type-split::before {
-  content: '';
-  position: absolute;
-  left: 0.42rem;
-  top: 0.5rem;
-  bottom: 0.5rem;
-  width: 4px;
-  border-radius: 999px;
-  background: #2563eb;
+.divider-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }
 
-.type-split-copy {
-  display: grid;
-  gap: 0.14rem;
-  padding-left: 0.62rem;
+.divider-title {
+  font-weight: 600;
+  font-size: 0.9375rem;
+  color: var(--learn-text-strong);
 }
 
-.type-label {
-  letter-spacing: 0.01em;
-  color: var(--learn-text-body);
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.type-split-copy small {
-  color: var(--learn-text-soft);
-  font-size: 0.7rem;
-  line-height: 1.5;
-}
-
-.type-count {
-  flex-shrink: 0;
+.divider-desc {
+  font-size: 0.8125rem;
   color: var(--learn-text-muted);
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding-top: 0.06rem;
 }
 
-.q-cell {
-  aspect-ratio: 1 / 1;
+.divider-count {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #64748b;
+  background: #e2e8f0;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+}
+
+.matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.question-card {
+  aspect-ratio: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.08rem;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  color: var(--learn-text-body);
+  gap: 0.25rem;
+  border-radius: 12px;
+  border: 1px solid var(--learn-line-soft);
   background: var(--learn-panel-bg-solid);
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: var(--learn-panel-shadow-soft);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.q-year {
-  font-size: 12px;
-  line-height: 1;
-  color: #94a3b8;
-  font-weight: 500;
-}
-
-.q-id {
-  font-size: 1.02rem;
-  line-height: 1;
-  font-weight: 600;
-  color: #334155;
-}
-
-.q-cell.era-old {
-  background: linear-gradient(180deg, rgba(248, 250, 252, 0.92) 0%, rgba(241, 245, 249, 0.84) 100%);
-}
-
-.q-cell.era-recent {
-  background: linear-gradient(180deg, rgba(239, 246, 255, 0.82) 0%, rgba(238, 242, 255, 0.86) 100%);
-}
-
-.q-cell:hover {
+.question-card:hover {
   transform: translateY(-2px);
-  background: #ffffff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 16px 30px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.06);
+  border-color: #cbd5e1;
 }
 
-.q-cell.chosen {
-  background: #ffffff;
-  box-shadow:
-    0 0 0 2px rgba(59, 130, 246, 0.18),
-    0 14px 24px rgba(37, 99, 235, 0.14);
+.question-card.is-selected {
+  border-color: #3b82f6;
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
 }
 
-.q-cell.tone-unanswered,
-.q-cell.tone-answered { background: #eef2f7; }
-.q-cell.tone-correct { background: #dcfce7; color: #166534; }
-.q-cell.tone-wrong { background: #fee2e2; color: #991b1b; }
-
-.empty-tip {
-  padding: 0.95rem 1rem;
-  color: var(--learn-text-body);
-  font-size: 0.85rem;
+.q-badge {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: #64748b;
+  background: #f1f5f9;
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
 }
 
-.tree-fade-enter-active,
-.tree-fade-leave-active,
-.panel-slide-left-enter-active,
-.panel-slide-left-leave-active,
-.panel-slide-right-enter-active,
-.panel-slide-right-leave-active {
-  transition: opacity 0.3s ease, transform 0.3s ease;
+.question-card.is-selected .q-badge {
+  background: #dbeafe;
+  color: #1d4ed8;
 }
 
-.tree-fade-enter-from,
-.tree-fade-leave-to,
-.panel-slide-left-enter-from,
-.panel-slide-left-leave-to,
-.panel-slide-right-enter-from,
-.panel-slide-right-leave-to {
+.q-number {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--learn-text-strong);
+}
+
+.question-card.tone-unanswered,
+.question-card.tone-answered { background: #f8fafc; }
+.question-card.tone-correct { background: #f0fdf4; border-color: #bbf7d0; }
+.question-card.tone-correct .q-number { color: #166534; }
+.question-card.tone-wrong { background: #fef2f2; border-color: #fecaca; }
+.question-card.tone-wrong .q-number { color: #991b1b; }
+
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 2rem;
+  text-align: center;
+}
+
+.empty-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  color: var(--learn-text-muted);
+}
+
+.empty-icon {
+  color: #cbd5e1;
+}
+
+.tree-collapse-enter-active,
+.tree-collapse-leave-active {
+  transition: all 0.3s ease;
+  max-height: 1000px;
+  opacity: 1;
+  overflow: hidden;
+}
+
+.tree-collapse-enter-from,
+.tree-collapse-leave-to {
+  max-height: 0;
   opacity: 0;
 }
 
-.panel-slide-right-enter-from,
-.panel-slide-left-leave-to {
-  transform: translateX(12px);
+:deep(.match-highlight) {
+  color: #2563eb;
+  font-weight: 700;
 }
 
-.panel-slide-left-enter-from,
-.panel-slide-right-leave-to {
-  transform: translateX(-12px);
-}
-
-@media (max-width: 1000px) {
-  .subject-switcher {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .type-group {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 1023px) {
-  .content-layout {
+@media (max-width: 1024px) {
+  .practice-layout {
     grid-template-columns: 1fr;
   }
-
-  .main-content {
-    width: 100%;
+  
+  .practice-sidebar {
+    display: none;
   }
 
-  .sidebar {
-    max-height: none;
-  }
-
-  .sidebar.mobile {
+  .practice-sidebar.is-mobile {
+    display: flex;
     position: fixed;
     top: 0;
     left: 0;
-    bottom: 0;
+    width: 320px;
     height: 100vh;
-    height: 100dvh;
-    width: min(86vw, 340px);
-    padding: 0.62rem;
-    border-radius: 0 24px 24px 0;
-    border-left: none;
-    z-index: 40;
-    transform: translateX(-108%);
-    transition: transform 0.28s ease;
-    box-shadow: 12px 0 28px rgba(15, 23, 42, 0.16);
+    z-index: 50;
+    border-radius: 0;
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
   }
 
-  .sidebar.mobile.open {
+  .practice-sidebar.is-mobile.is-open {
     transform: translateX(0);
   }
 
-  .sidebar-mobile-head {
+  .drawer-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 40;
+    backdrop-filter: blur(2px);
+  }
+
+  .drawer-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.5rem;
-    padding-bottom: 0.4rem;
-    border-bottom: 1px solid #f1f5f9;
+    padding: 1.25rem;
+    border-bottom: 1px solid var(--learn-line-soft);
   }
 
-  .catalog-btn,
-  .sidebar-close {
-    min-height: 2.25rem;
-    padding: 0.38rem 0.82rem;
+  .drawer-title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--learn-text-strong);
   }
 
-  .matrix-scroll {
-    max-height: calc(100vh - 240px);
-    max-height: calc(100dvh - 240px);
+  .drawer-close {
+    background: transparent;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    padding: 0.5rem;
+    border-radius: 8px;
   }
-}
-
-@media (max-width: 560px) {
-  .matrix-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.6rem;
-  }
-
-  .matrix-head-left {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .matrix-head-right {
-    width: 100%;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .content-mode-switch {
-    width: 100%;
-  }
-
-  .content-mode-switch button {
-    flex: 1;
-    text-align: center;
-  }
-
-  .type-group {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .type-split {
-    flex-direction: column;
+  
+  .drawer-close:hover {
+    background: #f1f5f9;
   }
 }
 
-@media (max-width: 420px) {
-  .matrix-head {
-    padding: 0.8rem 0.88rem 0.72rem;
+@media (max-width: 640px) {
+  .practice-header {
+    padding: 1.25rem;
   }
 
-  .matrix-head h3 {
-    font-size: 1.05rem;
+  .main-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.25rem;
   }
 
-  .catalog-btn,
-  .sidebar-close {
-    min-height: 2.4rem;
-    border-radius: 11px;
-    font-size: 0.82rem;
-    padding: 0.42rem 0.88rem;
+  .header-left, .header-right {
+    width: 100%;
   }
 
-  .content-mode-switch {
+  .mode-segment {
+    width: 100%;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.25rem;
-    border-radius: 12px;
+    grid-template-columns: 1fr 1fr;
   }
 
-  .content-mode-switch button {
-    width: 100%;
-    padding: 0.42rem 0.38rem;
-    font-size: 0.74rem;
+  .matrix-grid {
+    grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
   }
-
-  .matrix-scroll {
-    padding: 0.65rem;
+  
+  .q-number {
+    font-size: 1rem;
   }
-
-  .type-group {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.4rem;
-  }
-
-  .type-split {
-    padding: 0.48rem 0.55rem;
-  }
-
-  .type-split-copy {
-    padding-left: 0.56rem;
-  }
-
-  .type-split-copy small {
-    font-size: 0.68rem;
-  }
-
-  .q-year {
-    font-size: 0.56rem;
-  }
-
-  .q-id {
-    font-size: 0.88rem;
-  }
-}
-
-@media (max-width: 360px) {
-  .type-group {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  
+  .group-divider {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
   }
 }
 </style>
