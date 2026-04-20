@@ -136,14 +136,14 @@ defineExpose({ insertSnippet, focus })
   flex-wrap: nowrap;
   align-items: center;
   gap: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  overflow: visible;
 }
 
 .vditor-note-editor :deep(.vditor-toolbar__item) {
   display: inline-flex;
   margin: 0;
   flex: 0 0 auto;
+  overflow: visible;
 }
 
 .vditor-note-editor :deep(.vditor-tooltipped) {
@@ -256,5 +256,12 @@ defineExpose({ insertSnippet, focus })
 .vditor-note-editor :deep(.vditor-ir[placeholder]:empty::before) {
   color: var(--learn-text-soft, #94a3b8);
   font-style: normal;
+}
+
+@media (max-width: 820px) {
+  .vditor-note-editor :deep(.vditor-toolbar) {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+  }
 }
 </style>

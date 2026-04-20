@@ -104,10 +104,7 @@ defineExpose({
   <section class="notes-panel learn-glass-card">
     <header class="notes-header">
       <div class="notes-title">
-        <span class="notes-eyebrow learn-eyebrow">我的笔记</span>
         <h3>{{ pointTitle || (hasPointContext ? pointId : '请选择一个知识点') }}</h3>
-        <p v-if="hasPointContext">像使用笔记软件一样排版，支持图片、表格、代码块与公式；解析区划词可一键加入。</p>
-        <p v-else>左侧选中一个考点后，这里就会自动加载你在该考点的笔记。</p>
       </div>
 
       <div class="notes-actions" v-if="hasPointContext">
@@ -122,8 +119,6 @@ defineExpose({
         </button>
       </div>
     </header>
-
-    <div class="notes-divider" aria-hidden="true"></div>
 
     <section v-if="!hasPointContext" class="notes-empty">
       <span class="notes-empty-badge">等待知识点</span>
@@ -168,18 +163,11 @@ defineExpose({
   grid-template-columns: 1fr auto;
   gap: 1rem 1.4rem;
   align-items: start;
-  padding: 1.15rem 1.25rem 1rem;
-}
-
-.notes-divider {
-  height: 1px;
-  background: var(--learn-line-muted);
-  margin: 0 1.25rem;
+  padding: 1.15rem 1.25rem 0;
 }
 
 .notes-title {
   display: grid;
-  gap: 0.34rem;
   min-width: 0;
 }
 
@@ -188,13 +176,6 @@ defineExpose({
   color: var(--learn-text-strong);
   font-size: 1.2rem;
   letter-spacing: -0.02em;
-}
-
-.notes-title p {
-  margin: 0;
-  color: var(--learn-text-body);
-  font-size: 0.9rem;
-  line-height: 1.72;
 }
 
 .notes-actions {
@@ -255,7 +236,7 @@ defineExpose({
 }
 
 .notes-editor {
-  padding: 0.6rem 0.75rem 0.85rem;
+  padding: 2.75rem 0.75rem 0.85rem;
   min-height: 28rem;
   display: flex;
   position: relative;

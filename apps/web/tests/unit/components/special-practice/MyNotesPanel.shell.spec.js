@@ -78,11 +78,21 @@ describe('MyNotesPanel editor shell', () => {
 
     const shell = container.querySelector('.notes-editor')
     expect(shell).not.toBeNull()
+    expect(container.querySelector('.notes-eyebrow')).toBeNull()
+    expect(container.querySelector('.notes-divider')).toBeNull()
     expect(container.textContent).not.toContain('加载中')
+    expect(container.textContent).not.toContain('像使用笔记软件一样排版')
 
     const source = (await import('../../../../src/components/special-practice/MyNotesPanel.vue?raw')).default
+    const editorSource = (await import('../../../../src/components/special-practice/VditorNoteEditor.vue?raw')).default
+    expect(source).not.toContain('像使用笔记软件一样排版')
     expect(source).toMatch(/\.notes-editor\s*\{[\s\S]*position:\s*relative;/)
     expect(source).toMatch(/\.notes-editor\s*\{[\s\S]*overflow:\s*visible;/)
+    expect(source).toMatch(/\.notes-editor\s*\{[\s\S]*padding:\s*2\.75rem 0\.75rem 0\.85rem;/)
+    expect(source).not.toMatch(/\.notes-editor\s*:deep\(\.vditor-toolbar__item \.vditor-tooltipped__n::after\)/)
+    expect(source).not.toMatch(/\.notes-editor\s*:deep\(\.vditor-toolbar__item \.vditor-tooltipped__n::before\)/)
+    expect(editorSource).toMatch(/\.vditor-note-editor\s*:deep\(\.vditor-toolbar\)\s*\{[\s\S]*overflow:\s*visible;/)
+    expect(editorSource).toMatch(/\.vditor-note-editor\s*:deep\(\.vditor-toolbar__item\)\s*\{[\s\S]*overflow:\s*visible;/)
 
     app.unmount()
   })
