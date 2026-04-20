@@ -32,7 +32,9 @@ class Settings(BaseSettings):
     question_taxonomy_path: str = str(Path(__file__).resolve().parents[4] / "config" / "domain" / "question_taxonomy.json")
     rubric_contract_path: str = str(Path(__file__).resolve().parents[4] / "config" / "domain" / "rubric_contract.json")
     question_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "questions")
+    guide_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "guides")
     question_asset_root: str = str(Path(__file__).resolve().parents[4] / "assets" / "question-assets")
+    guide_asset_root: str = str(Path(__file__).resolve().parents[4] / "assets" / "guide-assets")
     rubric_generation_api_key: str = ""
     rubric_generation_base_url: str = "https://openrouter.ai/api/v1"
     rubric_generation_model: str = "google/gemini-2.5-flash"

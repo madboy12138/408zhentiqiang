@@ -1,5 +1,9 @@
 <script setup>
+import { computed, provide, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import KnowledgeGuidePanel from '../components/special-practice/KnowledgeGuidePanel.vue'
+import MyNotesPanel from '../components/special-practice/MyNotesPanel.vue'
+import { normalizeExamCode } from '../router/examRouteContext'
 import { useSpecialPracticePage } from '../composables/pages/useSpecialPracticePage'
 import { getQuestionStatusToneClass } from '../utils/questionStatus'
 
@@ -55,12 +59,44 @@ const {
   closeSidebarDrawer,
   showGuide,
   showPractice,
+  showNotes,
   pickSubject,
   chooseChapter,
   handleChapterClick,
   choosePoint,
   toggleChapter
 } = useSpecialPracticePage(props, emit)
+
+const route = useRoute()
+const currentExamCode = computed(() => normalizeExamCode(route.query?.exam) || '408')
+
+const notesPanelRef = ref(null)
+
+const activePointId = computed(() => {
+  // pointId 以 "全部" 为空；只有在选了具体考点时才拉笔记。
+  return selectedPoint.value?.pointId || ''
+})
+
+const activePointTitle = computed(() => selectedPoint.value?.name || '')
+
+provide('noteSink', {
+  async appendPlainSnippet(snippet) {
+    showNotes()
+    await nextFrame()
+    await notesPanelRef.value?.appendPlainSnippet?.(snippet)
+  },
+  async appendPolishedSnippet(payload) {
+    showNotes()
+    await nextFrame()
+    await notesPanelRef.value?.appendPolishedSnippet?.(payload)
+  }
+})
+
+function nextFrame() {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+}
 </script>
 
 <template>
@@ -177,6 +213,7 @@ const {
             <div class="mode-segment">
               <button type="button" :class="{ active: contentMode === 'guide' }" @click="showGuide">知识点讲解</button>
               <button type="button" :class="{ active: contentMode === 'practice' }" @click="showPractice">练题矩阵</button>
+              <button type="button" :class="{ active: contentMode === 'notes' }" @click="showNotes">我的笔记</button>
             </div>
           </div>
         </header>
@@ -197,6 +234,15 @@ const {
               :guide-loading="currentGuideState.requestState === 'loading'"
               :guide-error="currentGuideState.errorText"
               @open-practice="showPractice"
+            />
+
+            <MyNotesPanel
+              v-else-if="contentMode === 'notes'"
+              ref="notesPanelRef"
+              :key="`notes-${currentSubject}-${activePointId || 'none'}`"
+              :exam-code="currentExamCode"
+              :point-id="activePointId"
+              :point-title="activePointTitle"
             />
 
             <div v-else-if="selectedQuestions.length > 0" :key="`${currentSubject}-${selectedChapterId}-${selectedPointId}`" class="question-matrix">

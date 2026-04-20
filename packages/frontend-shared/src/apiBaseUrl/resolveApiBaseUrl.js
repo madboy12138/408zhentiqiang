@@ -20,12 +20,12 @@ export function createApiBaseUrlResolver({
     const hasBrowserOrigin = Boolean(windowObject?.location?.origin)
     const browserOrigin = hasBrowserOrigin ? normalizeBaseUrl(windowObject.location.origin) : ''
 
-    if (browserOrigin && (env.PROD || !isLoopbackHost(windowObject.location.hostname))) {
-      return browserOrigin
-    }
-
     if (explicitBaseUrl) {
       return explicitBaseUrl
+    }
+
+    if (browserOrigin && (env.PROD || !isLoopbackHost(windowObject.location.hostname))) {
+      return browserOrigin
     }
 
     return normalizeBaseUrl(fallbackBaseUrl)

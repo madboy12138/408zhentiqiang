@@ -6,7 +6,9 @@ export function useSpecialPracticeResponsive({
   initialContentMode = 'guide',
   mobileBreakpoint = 1024
 } = {}) {
-  const contentMode = ref(initialContentMode === 'practice' ? 'practice' : 'guide')
+  const contentMode = ref(
+    initialContentMode === 'practice' || initialContentMode === 'notes' ? initialContentMode : 'guide'
+  )
   const motionDirection = ref('right')
   const isMobileLayout = ref(false)
   const isSidebarOpen = ref(false)
@@ -31,7 +33,7 @@ export function useSpecialPracticeResponsive({
   }
 
   function setContentMode(mode) {
-    contentMode.value = mode === 'practice' ? 'practice' : 'guide'
+    contentMode.value = mode === 'practice' || mode === 'notes' ? mode : 'guide'
   }
 
   function showGuide() {
@@ -40,6 +42,10 @@ export function useSpecialPracticeResponsive({
 
   function showPractice() {
     setContentMode('practice')
+  }
+
+  function showNotes() {
+    setContentMode('notes')
   }
 
   function setSubjectMotionDirection(subjectKey) {
@@ -83,6 +89,7 @@ export function useSpecialPracticeResponsive({
     setContentMode,
     showGuide,
     showPractice,
+    showNotes,
     setSubjectMotionDirection,
     resetAfterSubjectSwitch,
     focusGuidePanel

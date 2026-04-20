@@ -3,7 +3,8 @@
  * QuestionDrawer
  * 题目详情抽屉，负责题干展示、作答、解析与题间导航。
  */
-import { computed } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
+import { useAnalysisSelectionBubble } from '../composables/notes/useAnalysisSelectionBubble'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { useQuestionDrawerNav } from '../composables/useQuestionDrawerNav'
 import { useQuestionDrawerState } from '../composables/useQuestionDrawerState'
@@ -167,6 +168,58 @@ const {
   toggleExplanation,
   switchTab
 } = useQuestionDrawerState(props, emit, { ensureMarkdownRuntime })
+
+const analysisRef = ref(null)
+const noteSink = inject('noteSink', null)
+const selectionBubbleEnabled = computed(() => Boolean(noteSink) && Boolean(props.question) && isSubmitted.value && showExplanation.value)
+const { bubble: selectionBubble, hide: hideSelectionBubble } = useAnalysisSelectionBubble(analysisRef, { enabled: selectionBubbleEnabled })
+
+watch(
+  () => props.isOpen,
+  (open) => {
+    if (!open) hideSelectionBubble()
+  }
+)
+
+function buildSelectionFooter() {
+  const year = props.question?.year || props.currentYear || ''
+  const qid = props.question?.questionId || props.currentId || ''
+  if (year && qid) return `${year} 年真题 第 ${qid} 题`
+  if (year) return `${year} 年真题`
+  if (qid) return `第 ${qid} 题`
+  return '练题摘录'
+}
+
+function buildSelectionSnippet(text) {
+  const footer = buildSelectionFooter()
+  const quoted = String(text || '')
+    .split(/\r?\n/)
+    .map((line) => `> ${line}`)
+    .join('\n')
+  return `${quoted}\n>\n> —— ${footer}`
+}
+
+function resolvePointTitle() {
+  const pointIds = props.question?.pointIds || []
+  return pointIds[0] || ''
+}
+
+async function handleAddPlain() {
+  if (!noteSink || !selectionBubble.text) return
+  const snippet = buildSelectionSnippet(selectionBubble.text)
+  await noteSink.appendPlainSnippet?.(snippet)
+  hideSelectionBubble()
+}
+
+async function handleAddPolished() {
+  if (!noteSink || !selectionBubble.text) return
+  await noteSink.appendPolishedSnippet?.({
+    rawText: selectionBubble.text,
+    pointTitle: resolvePointTitle(),
+    footer: buildSelectionFooter()
+  })
+  hideSelectionBubble()
+}
 
 const practicePanelComponent = computed(() => {
   // 题型注册表决定当前抽屉实际渲染哪块作答面板，组件本身不写题型分支细节。
@@ -359,7 +412,7 @@ const practicePanelListeners = computed(() => {
 
           <div v-if="isSubmitted && showExplanation" :id="explanationPanelId" class="analysis">
             <h3>解析</h3>
-            <div class="markdown-content" v-html="renderMarkdown(question.analysis)"></div>
+            <div ref="analysisRef" class="markdown-content" v-html="renderMarkdown(question.analysis)"></div>
           </div>
 
           <div v-if="!isLoggedIn" class="guest-lock-card">
@@ -402,6 +455,30 @@ const practicePanelListeners = computed(() => {
     </div>
 
     <div class="drawer-body empty" v-else>请选择题目。</div>
+
+    <div
+      v-if="selectionBubble.visible"
+      class="selection-bubble"
+      data-selection-bubble
+      :style="{ left: `${selectionBubble.x}px`, top: `${selectionBubble.y}px` }"
+      @mousedown.prevent.stop
+    >
+      <button
+        type="button"
+        class="selection-bubble-btn"
+        @click="handleAddPlain"
+      >
+        加入笔记
+      </button>
+      <span class="selection-bubble-sep" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="selection-bubble-btn is-primary"
+        @click="handleAddPolished"
+      >
+        AI 润色后加入
+      </button>
+    </div>
   </aside>
 </template>
 
@@ -737,5 +814,48 @@ const practicePanelListeners = computed(() => {
   .drawer {
     width: 45vw;
   }
+}
+
+.selection-bubble {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  display: inline-flex;
+  align-items: stretch;
+  background: #0f172a;
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 0;
+  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.28);
+  z-index: 60;
+  overflow: hidden;
+}
+
+.selection-bubble-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.4rem 0.85rem;
+  font-size: 0.84rem;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.selection-bubble-btn.is-primary {
+  background: rgba(59, 130, 246, 0.25);
+}
+
+.selection-bubble-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.selection-bubble-btn.is-primary:hover {
+  background: rgba(59, 130, 246, 0.42);
+}
+
+.selection-bubble-sep {
+  width: 1px;
+  background: rgba(255, 255, 255, 0.18);
+  align-self: stretch;
 }
 </style>

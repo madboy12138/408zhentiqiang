@@ -1,13 +1,6 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useMarkdownRuntime } from '../../composables/useMarkdownRuntime'
-import { useAuthSessionState } from '../../composables/auth/useAuthSessionState'
-import { useNoteBlockStore } from '../../stores/useNoteBlockStore'
-import { parseGuideBlocks, hashBlockMarkdown } from '../../notes/parseGuideBlocks'
-import { mergeBlocksView } from '../../notes/mergeBlocksView'
-import GuideBlock from '../guide-notes/GuideBlock.vue'
-import TrashBinPanel from '../guide-notes/TrashBinPanel.vue'
-import HighlightToolbar from '../guide-notes/HighlightToolbar.vue'
 
 const GUIDE_STAT_ICONS = {
   points: [
@@ -71,19 +64,6 @@ const props = defineProps({
 const emit = defineEmits(['open-practice'])
 
 const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
-const { authState, isLoggedIn } = useAuthSessionState()
-const noteBlockStore = useNoteBlockStore()
-
-const noteScope = computed(() => {
-  const userId = String(authState.user?.id || authState.user?.account || '').trim()
-  const examCode = String(props.guide?.examCode || '').trim()
-  const pointId = String(props.guide?.pointId || props.point?.pointId || '').trim()
-  return { userId, examCode, pointId }
-})
-
-const canTakeNotes = computed(
-  () => Boolean(noteScope.value.userId && noteScope.value.examCode && noteScope.value.pointId)
-)
 
 watch(
   () => [props.subjectName, props.chapter?.id, props.point?.id],
@@ -91,208 +71,6 @@ watch(
     ensureMarkdownRuntime()
   },
   { immediate: true }
-)
-
-watch(
-  noteScope,
-  async (scope) => {
-    if (!canTakeNotes.value) return
-    await noteBlockStore.ensureLoaded(scope)
-    await noteBlockStore.ensureTrashLoaded(scope.userId)
-  },
-  { immediate: true, deep: true }
-)
-
-const editingItemId = ref('')
-const highlightState = ref({ active: false, blockId: '', quote: '', rect: null })
-const trashBinOpen = ref(false)
-const noteFeedback = ref('')
-
-const officialBlocks = computed(() => parseGuideBlocks(props.guide?.contentMarkdown || ''))
-
-const noteSnapshot = computed(() => {
-  if (!canTakeNotes.value) {
-    return { userBlocks: [], annotations: [], requestState: 'idle', errorText: '' }
-  }
-  return noteBlockStore.getSnapshotState(noteScope.value)
-})
-
-const mergedView = computed(() => {
-  const { userBlocks } = noteSnapshot.value
-  return mergeBlocksView({
-    officialBlocks: officialBlocks.value,
-    userBlocks: canTakeNotes.value ? userBlocks : []
-  })
-})
-
-const viewItems = computed(() => mergedView.value.items)
-const hiddenCount = computed(() => mergedView.value.hiddenCount)
-const annotations = computed(() => noteSnapshot.value.annotations || [])
-const trashItems = computed(() => noteBlockStore.getTrashForUser(noteScope.value.userId))
-
-function keyForItem(item) {
-  if (item.kind === 'inserted' && item.userBlock) return `insert:${item.userBlock.id}`
-  if (item.userBlock) return `user:${item.userBlock.id}`
-  return `official:${item.blockId}`
-}
-
-async function ensureForkThenEdit(item) {
-  if (!canTakeNotes.value) {
-    noteFeedback.value = '登录后即可开启 Block Fork 编辑，本地加密保存。'
-    return
-  }
-  const existingId = item.userBlock?.id
-  if (existingId) {
-    editingItemId.value = keyForItem(item)
-    return
-  }
-  const record = await noteBlockStore.beginFork({
-    scope: noteScope.value,
-    officialBlock: item.official
-  })
-  editingItemId.value = `user:${record.id}`
-}
-
-async function handleEdit(item) {
-  await ensureForkThenEdit(item)
-}
-
-async function handleInsert(item) {
-  if (!canTakeNotes.value) {
-    noteFeedback.value = '登录后即可在官方块之间插入自定义笔记块。'
-    return
-  }
-  const anchorBlockId = item.kind === 'inserted' ? item.userBlock?.anchorBlockId : item.blockId
-  if (!anchorBlockId) return
-  const record = await noteBlockStore.insertBelow({
-    scope: noteScope.value,
-    anchorBlockId,
-    markdown: '## 我的笔记\n\n在此记录灵感、易错点或补充示例。\n'
-  })
-  editingItemId.value = `insert:${record.id}`
-}
-
-async function handleHide(item) {
-  if (!canTakeNotes.value) {
-    noteFeedback.value = '登录后即可隐藏官方块，仅对当前账号生效。'
-    return
-  }
-  await noteBlockStore.hideOfficial({
-    scope: noteScope.value,
-    officialBlock: item.official
-  })
-}
-
-async function handleRestoreHidden(item) {
-  if (!item.userBlock?.id) return
-  await noteBlockStore.trashUserBlock({
-    scope: noteScope.value,
-    userBlockId: item.userBlock.id
-  })
-}
-
-async function handleRestoreOfficial(item) {
-  if (!item.userBlock?.id) return
-  await noteBlockStore.trashUserBlock({
-    scope: noteScope.value,
-    userBlockId: item.userBlock.id
-  })
-  noteFeedback.value = '已恢复官方版本，原有编辑保留在回收站 30 天内可还原。'
-}
-
-async function handleTrash(item) {
-  if (!item.userBlock?.id) return
-  await noteBlockStore.trashUserBlock({
-    scope: noteScope.value,
-    userBlockId: item.userBlock.id
-  })
-  editingItemId.value = ''
-}
-
-async function handleSave({ item, markdown }) {
-  if (!item.userBlock?.id) return
-  await noteBlockStore.saveOverride({
-    scope: noteScope.value,
-    userBlockId: item.userBlock.id,
-    markdown
-  })
-}
-
-function handleCancelEdit() {
-  editingItemId.value = ''
-}
-
-function handleHighlightRequest(payload) {
-  if (!canTakeNotes.value) {
-    noteFeedback.value = '登录后即可保存划词高亮与旁批。'
-    return
-  }
-  highlightState.value = {
-    active: true,
-    blockId: payload.blockId,
-    quote: payload.quote,
-    rect: payload.rect
-  }
-}
-
-async function applyHighlightColor(color) {
-  const { blockId, quote } = highlightState.value
-  if (!blockId || !quote) return
-  await noteBlockStore.addAnnotation({
-    scope: noteScope.value,
-    blockId,
-    range: { startOffset: 0, endOffset: quote.length, quote },
-    color,
-    comment: ''
-  })
-  highlightState.value = { active: false, blockId: '', quote: '', rect: null }
-  window.getSelection?.()?.removeAllRanges()
-}
-
-async function saveHighlightWithComment({ color, comment }) {
-  const { blockId, quote } = highlightState.value
-  if (!blockId || !quote) return
-  await noteBlockStore.addAnnotation({
-    scope: noteScope.value,
-    blockId,
-    range: { startOffset: 0, endOffset: quote.length, quote },
-    color,
-    comment
-  })
-  highlightState.value = { active: false, blockId: '', quote: '', rect: null }
-  window.getSelection?.()?.removeAllRanges()
-}
-
-function dismissHighlightToolbar() {
-  highlightState.value = { active: false, blockId: '', quote: '', rect: null }
-  window.getSelection?.()?.removeAllRanges()
-}
-
-async function restoreTrashedBlock(id) {
-  await noteBlockStore.restoreTrashedBlock({
-    scope: noteScope.value,
-    userBlockId: id
-  })
-}
-
-async function purgeExpiredTrash() {
-  await noteBlockStore.purgeTrash(noteScope.value.userId)
-}
-
-function openTrashBin() {
-  trashBinOpen.value = true
-}
-
-function closeTrashBin() {
-  trashBinOpen.value = false
-}
-
-watch(
-  [() => props.guide?.examCode, () => props.guide?.pointId],
-  () => {
-    editingItemId.value = ''
-    noteFeedback.value = ''
-  }
 )
 
 const chapterPointCount = computed(() => props.chapter?.points?.length || props.chapter?.pointCount || 0)
@@ -303,6 +81,7 @@ const totalPointCount = computed(() => {
 
 const hasRelatedQuestions = computed(() => props.relatedQuestions.length > 0)
 const hasGuideContent = computed(() => Boolean(String(props.guide?.contentMarkdown || '').trim()))
+const renderedGuideHtml = computed(() => renderMarkdown(props.guide?.contentMarkdown || ''))
 const guideTitle = computed(() => String(props.guide?.title || '').trim())
 const guideSummary = computed(() => String(props.guide?.summary || '').trim())
 const resolvedKindLabelMap = {
@@ -372,7 +151,7 @@ const importanceLevel = computed(() => {
 const importanceHelper = computed(() => {
   if (props.point) {
     if (props.point.pointId === 'UNASSIGNED') return '当前更适合先补清概念归属，再逐步完善题目标签。'
-    return hasGuideContent.value ? '已有已发布讲解，更适合精读和做笔记。' : '先把定义、场景和误区讲透，再回到题目里验证。'
+    return hasGuideContent.value ? '已有已发布讲解，更适合精读和整理理解。' : '先把定义、场景和误区讲透，再回到题目里验证。'
   }
 
   if (props.chapter) {
@@ -575,52 +354,9 @@ function formatStarRating(level) {
       </div>
     </section>
 
-    <article
-      v-if="hasGuideContent"
-      class="guide-content learn-glass-panel prose prose-slate max-w-none markdown-content"
-    >
+    <article v-if="hasGuideContent" class="guide-content learn-glass-panel">
       <div v-if="guideSourceHint" class="guide-source-hint">{{ guideSourceHint }}</div>
-
-      <div class="guide-note-status" role="status">
-        <span v-if="!canTakeNotes" class="guide-note-hint">
-          登录并进入具体知识点后可开启个人 Fork 编辑、划词高亮与回收站。
-        </span>
-        <span v-else class="guide-note-hint">
-          本块支持 hover 右上角工具条：编辑 / 插入下方 / 隐藏，非编辑态下选中文本可加 4 色高亮。
-        </span>
-        <button
-          v-if="canTakeNotes"
-          type="button"
-          class="guide-note-chip"
-          @click="openTrashBin"
-        >
-          回收站 · {{ trashItems.length }}
-        </button>
-      </div>
-
-      <div v-if="hiddenCount > 0" class="guide-hidden-summary">
-        已隐藏 {{ hiddenCount }} 块官方内容（仅本账号视图）
-      </div>
-
-      <div v-if="noteFeedback" class="guide-note-feedback">{{ noteFeedback }}</div>
-
-      <GuideBlock
-        v-for="item in viewItems"
-        :key="keyForItem(item)"
-        :item="item"
-        :annotations="annotations"
-        :is-editing="editingItemId === keyForItem(item)"
-        :can-edit="canTakeNotes && item.kind !== 'hidden-placeholder'"
-        @request-edit="handleEdit"
-        @request-insert="handleInsert"
-        @request-hide="handleHide"
-        @request-restore-hidden="handleRestoreHidden"
-        @request-restore-official="handleRestoreOfficial"
-        @request-trash="handleTrash"
-        @request-highlight="handleHighlightRequest"
-        @save="handleSave"
-        @cancel-edit="handleCancelEdit"
-      />
+      <div class="guide-body prose prose-slate max-w-none markdown-content" v-html="renderedGuideHtml"></div>
     </article>
 
     <section v-else class="guide-empty learn-inline-state" aria-live="polite">
@@ -628,22 +364,6 @@ function formatStarRating(level) {
       <h4>{{ emptyStateTitle }}</h4>
       <p>{{ emptyStateText }}</p>
     </section>
-
-    <HighlightToolbar
-      :active="highlightState.active"
-      :rect="highlightState.rect"
-      @select-color="applyHighlightColor"
-      @save-comment="saveHighlightWithComment"
-      @dismiss="dismissHighlightToolbar"
-    />
-
-    <TrashBinPanel
-      :items="trashItems"
-      :open="trashBinOpen"
-      @close="closeTrashBin"
-      @restore="restoreTrashedBlock"
-      @purge="purgeExpiredTrash"
-    />
 
     <article class="guide-content guide-outline learn-glass-panel prose prose-slate max-w-none markdown-content" v-html="renderMarkdown(outlineMarkdown)"></article>
 
@@ -889,6 +609,11 @@ function formatStarRating(level) {
   line-height: 1.85;
 }
 
+.guide-body {
+  min-width: 0;
+}
+
+.guide-body.prose,
 .guide-content.prose {
   max-width: none;
 }
@@ -901,57 +626,6 @@ function formatStarRating(level) {
   color: #1d4ed8;
   font-size: 0.85rem;
   line-height: 1.65;
-}
-
-.guide-note-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-  margin-bottom: 0.85rem;
-  padding: 0.55rem 0.85rem;
-  border-radius: 12px;
-  background: rgba(226, 232, 240, 0.5);
-}
-
-.guide-note-hint {
-  color: #334155;
-  font-size: 0.82rem;
-  line-height: 1.6;
-}
-
-.guide-note-chip {
-  border: 0;
-  padding: 0.3rem 0.85rem;
-  border-radius: 999px;
-  background: rgba(37, 99, 235, 0.15);
-  color: #1d4ed8;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.guide-note-chip:hover {
-  background: rgba(37, 99, 235, 0.25);
-}
-
-.guide-hidden-summary {
-  margin: 0 0 0.85rem;
-  padding: 0.45rem 0.8rem;
-  border-radius: 10px;
-  background: rgba(250, 204, 21, 0.18);
-  color: #92400e;
-  font-size: 0.82rem;
-}
-
-.guide-note-feedback {
-  margin: 0 0 0.85rem;
-  padding: 0.5rem 0.85rem;
-  border-radius: 10px;
-  background: rgba(217, 119, 6, 0.14);
-  color: #92400e;
-  font-size: 0.82rem;
 }
 
 .guide-outline :deep(h2) {

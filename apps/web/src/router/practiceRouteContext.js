@@ -6,7 +6,7 @@ export const PRACTICE_ALL_CHAPTER = 'all'
 export const PRACTICE_ALL_POINT = 'all'
 export const PRACTICE_DEFAULT_MODE = 'guide'
 
-const allowedModes = new Set([PRACTICE_DEFAULT_MODE, 'practice'])
+const allowedModes = new Set([PRACTICE_DEFAULT_MODE, 'practice', 'notes'])
 
 function normalizePracticeToken(input, fallback = '') {
   const normalized = String(Array.isArray(input) ? input[0] : input || '').trim()

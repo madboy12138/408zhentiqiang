@@ -3,6 +3,8 @@ import { clearPendingAdminAuthRedirect, setPendingAdminAuthRedirect } from './ad
 import {
   ADMIN_AUTHORING_PATH,
   ADMIN_AUTHORING_ROUTE_NAME,
+  ADMIN_GUIDES_PATH,
+  ADMIN_GUIDES_ROUTE_NAME,
   ADMIN_LOGIN_PATH,
   isRecoverableAdminPath
 } from './adminRoutePaths'
@@ -17,6 +19,7 @@ export function resolveAdminEntryPath() {
 
 export function resolveAdminNavMode(route) {
   if (route?.name === ADMIN_AUTHORING_ROUTE_NAME) return 'authoring'
+  if (route?.name === ADMIN_GUIDES_ROUTE_NAME) return 'guides'
   return ''
 }
 

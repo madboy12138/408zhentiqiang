@@ -138,6 +138,12 @@ class ExamAwareClient:
             should_add_query = True
         elif "/wrong-book" in path:
             should_add_query = True
+        elif "/errors" in path:
+            should_add_query = True
+        elif "/notes/polish" in path:
+            should_add_query = False
+        elif path.rstrip("/").endswith("/notes"):
+            should_add_query = True
         elif "/exams/streams/token" in path:
             should_add_json_exam_code = True
         elif "/exams/" in path:
