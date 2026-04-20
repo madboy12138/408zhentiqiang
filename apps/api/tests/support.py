@@ -140,7 +140,7 @@ class ExamAwareClient:
             should_add_query = True
         elif "/errors" in path:
             should_add_query = True
-        elif "/notes/polish" in path:
+        elif "/notes/upload-image" in path:
             should_add_query = False
         elif path.rstrip("/").endswith("/notes"):
             should_add_query = True

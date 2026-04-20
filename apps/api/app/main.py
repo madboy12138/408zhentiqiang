@@ -31,9 +31,11 @@ def create_app() -> FastAPI:
     uploads_route_prefix = resolve_upload_route_prefix(settings.upload_root)
     question_assets_root = Path(settings.question_asset_root).resolve()
     guide_assets_root = Path(settings.guide_asset_root).resolve()
+    user_notes_root = (uploads_root / settings.user_note_upload_dir).resolve()
     uploads_root.mkdir(parents=True, exist_ok=True)
     question_assets_root.mkdir(parents=True, exist_ok=True)
     guide_assets_root.mkdir(parents=True, exist_ok=True)
+    user_notes_root.mkdir(parents=True, exist_ok=True)
 
     origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
     app.add_middleware(
@@ -47,6 +49,7 @@ def create_app() -> FastAPI:
     app.mount(uploads_route_prefix, StaticFiles(directory=uploads_root), name="uploads")
     app.mount("/question-assets", StaticFiles(directory=question_assets_root), name="question-assets")
     app.mount("/guide-assets", StaticFiles(directory=guide_assets_root), name="guide-assets")
+    app.mount(f"/{settings.user_note_upload_dir}", StaticFiles(directory=user_notes_root), name="user-notes")
     app.include_router(api_router, prefix=settings.api_v1_prefix)
     return app
 

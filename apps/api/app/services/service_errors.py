@@ -26,3 +26,7 @@ class ConflictError(ServiceError):
 
 class UpstreamServiceError(ServiceError):
     pass
+
+
+class PayloadTooLargeError(ServiceError):
+    pass

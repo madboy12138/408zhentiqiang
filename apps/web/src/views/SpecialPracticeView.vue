@@ -1,11 +1,12 @@
 <script setup>
-import { computed, provide, ref } from 'vue'
+import { computed, defineAsyncComponent, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import KnowledgeGuidePanel from '../components/special-practice/KnowledgeGuidePanel.vue'
-import MyNotesPanel from '../components/special-practice/MyNotesPanel.vue'
 import { normalizeExamCode } from '../router/examRouteContext'
 import { useSpecialPracticePage } from '../composables/pages/useSpecialPracticePage'
 import { getQuestionStatusToneClass } from '../utils/questionStatus'
+
+const MyNotesPanel = defineAsyncComponent(() => import('../components/special-practice/MyNotesPanel.vue'))
 
 const props = defineProps({
   subjectConfig: {
@@ -84,11 +85,6 @@ provide('noteSink', {
     showNotes()
     await nextFrame()
     await notesPanelRef.value?.appendPlainSnippet?.(snippet)
-  },
-  async appendPolishedSnippet(payload) {
-    showNotes()
-    await nextFrame()
-    await notesPanelRef.value?.appendPolishedSnippet?.(payload)
   }
 })
 

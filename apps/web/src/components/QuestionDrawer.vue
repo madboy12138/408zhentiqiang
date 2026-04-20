@@ -199,25 +199,10 @@ function buildSelectionSnippet(text) {
   return `${quoted}\n>\n> —— ${footer}`
 }
 
-function resolvePointTitle() {
-  const pointIds = props.question?.pointIds || []
-  return pointIds[0] || ''
-}
-
 async function handleAddPlain() {
   if (!noteSink || !selectionBubble.text) return
   const snippet = buildSelectionSnippet(selectionBubble.text)
   await noteSink.appendPlainSnippet?.(snippet)
-  hideSelectionBubble()
-}
-
-async function handleAddPolished() {
-  if (!noteSink || !selectionBubble.text) return
-  await noteSink.appendPolishedSnippet?.({
-    rawText: selectionBubble.text,
-    pointTitle: resolvePointTitle(),
-    footer: buildSelectionFooter()
-  })
   hideSelectionBubble()
 }
 
@@ -469,14 +454,6 @@ const practicePanelListeners = computed(() => {
         @click="handleAddPlain"
       >
         加入笔记
-      </button>
-      <span class="selection-bubble-sep" aria-hidden="true"></span>
-      <button
-        type="button"
-        class="selection-bubble-btn is-primary"
-        @click="handleAddPolished"
-      >
-        AI 润色后加入
       </button>
     </div>
   </aside>
@@ -841,21 +818,7 @@ const practicePanelListeners = computed(() => {
   white-space: nowrap;
 }
 
-.selection-bubble-btn.is-primary {
-  background: rgba(59, 130, 246, 0.25);
-}
-
 .selection-bubble-btn:hover {
   background: rgba(255, 255, 255, 0.1);
-}
-
-.selection-bubble-btn.is-primary:hover {
-  background: rgba(59, 130, 246, 0.42);
-}
-
-.selection-bubble-sep {
-  width: 1px;
-  background: rgba(255, 255, 255, 0.18);
-  align-self: stretch;
 }
 </style>

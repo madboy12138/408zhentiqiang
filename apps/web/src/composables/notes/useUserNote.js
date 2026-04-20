@@ -1,9 +1,5 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import {
-  fetchNote,
-  saveNote,
-  polishSnippet as polishSnippetRequest
-} from '../../repositories/userNoteRepository'
+import { fetchNote, saveNote } from '../../repositories/userNoteRepository'
 
 // 客户端与服务端都按 20KB 限制；保留一点缓冲给末尾换行与粘贴抖动。
 const CONTENT_MAX_BYTES = 20 * 1024
@@ -20,7 +16,8 @@ export function useUserNote({ examCode, pointId }) {
   const content = ref('')
   const savedContent = ref('')
   const lastSavedAt = ref(null)
-  const loadState = ref('idle') // idle | loading | ready | error
+  const hasPointContext = computed(() => Boolean(examCode?.value && pointId?.value))
+  const loadState = ref(hasPointContext.value ? 'loading' : 'idle') // idle | loading | ready | error
   const loadError = ref('')
   const saveState = ref('idle') // idle | saving | saved | error
   const saveError = ref('')
@@ -33,7 +30,6 @@ export function useUserNote({ examCode, pointId }) {
 
   const isReady = computed(() => loadState.value === 'ready')
   const isDirty = computed(() => content.value !== savedContent.value)
-  const hasPointContext = computed(() => Boolean(examCode?.value && pointId?.value))
 
   function clearTimer() {
     if (saveTimer !== null) {
@@ -161,24 +157,12 @@ export function useUserNote({ examCode, pointId }) {
     setContent(`${current}${separator}${block}\n`)
   }
 
-  async function replaceRange({ marker, replacement }) {
-    // 用于 AI 润色：先插入占位 marker，润色完成后把 marker 替换成真实片段。
-    const source = content.value || ''
-    if (!source.includes(marker)) return
-    const next = source.replace(marker, replacement)
-    setContent(next)
-  }
-
   async function retry() {
     if (loadState.value === 'error') {
       await load()
       return
     }
     await flush()
-  }
-
-  async function polish({ rawText, pointTitle }) {
-    return polishSnippetRequest({ rawText, pointTitle })
   }
 
   function installUnloadListener() {
@@ -203,6 +187,8 @@ export function useUserNote({ examCode, pointId }) {
   watch(
     () => [examCode?.value, pointId?.value],
     async (_next, _prev) => {
+      loadState.value = hasPointContext.value ? 'loading' : 'idle'
+      loadError.value = ''
       // 切换知识点前先把当前内容落库，避免跨 pointId 丢数据。
       try {
         await flush()
@@ -235,9 +221,7 @@ export function useUserNote({ examCode, pointId }) {
     hasPointContext,
     setContent,
     appendSnippet,
-    replaceRange,
     flush,
-    retry,
-    polish
+    retry
   }
 }

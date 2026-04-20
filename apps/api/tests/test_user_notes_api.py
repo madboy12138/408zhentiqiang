@@ -2,7 +2,6 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -18,6 +17,11 @@ from tests.support import ExamAwareClient
 
 class UserNotesApiTestCase(unittest.TestCase):
     def setUp(self) -> None:
+        self.temp_upload_dir = tempfile.TemporaryDirectory(prefix="notes-upload-tests-")
+        self.original_upload_root = settings.upload_root
+        self.original_user_note_upload_max_bytes = settings.user_note_upload_max_bytes
+        settings.upload_root = self.temp_upload_dir.name
+
         self.temp_db = tempfile.NamedTemporaryFile(prefix="notes-tests-", suffix=".db", delete=False)
         self.temp_db.close()
         self.engine = create_engine(
@@ -52,6 +56,9 @@ class UserNotesApiTestCase(unittest.TestCase):
         self.engine.dispose()
         if os.path.exists(self.temp_db.name):
             os.unlink(self.temp_db.name)
+        settings.upload_root = self.original_upload_root
+        settings.user_note_upload_max_bytes = self.original_user_note_upload_max_bytes
+        self.temp_upload_dir.cleanup()
 
     def _register_and_get_auth_headers(self, account: str) -> dict[str, str]:
         payload = {"account": account, "password": "exam123456", "name": f"{account}_name"}
@@ -187,65 +194,83 @@ class UserNotesApiTestCase(unittest.TestCase):
         )
         self.assertIn(response.status_code, (401, 403))
 
-    def test_polish_returns_upstream_text_when_api_key_configured(self) -> None:
-        headers = self._register_and_get_auth_headers("notes_user_polish_ok")
-
-        fake_response = MagicMock()
-        fake_response.status_code = 200
-        fake_response.content = b"{}"
-        fake_response.json.return_value = {
-            "choices": [{"message": {"content": "润色后的文本。"}}]
-        }
-
-        fake_client = MagicMock()
-        fake_client.__enter__.return_value = fake_client
-        fake_client.__exit__.return_value = False
-        fake_client.post.return_value = fake_response
-
-        with patch("app.services.note_polish_service.settings") as fake_settings:
-            fake_settings.rubric_generation_api_key = "test-key"
-            fake_settings.rubric_generation_base_url = "https://example.test/api/v1"
-            fake_settings.rubric_generation_model = "google/gemini-2.5-flash"
-            with patch("app.services.note_polish_service.httpx.Client", return_value=fake_client):
-                response = self.client.post(
-                    f"{settings.api_v1_prefix}/notes/polish",
-                    json={"rawText": "原文片段。", "pointTitle": "线性表"},
-                    headers=headers,
-                )
-
-        self.assertEqual(response.status_code, 200)
-        body = response.json()
-        self.assertEqual(body["polishedText"], "润色后的文本。")
-        self.assertFalse(body["fallback"])
-
-        sent_payload = fake_client.post.call_args.kwargs["json"]
-        self.assertEqual(sent_payload["model"], "google/gemini-2.5-flash")
-        messages = sent_payload["messages"]
-        self.assertEqual(messages[0]["role"], "system")
-        self.assertIn("润色", messages[0]["content"])
-        self.assertIn("原文片段", messages[1]["content"])
-        self.assertIn("线性表", messages[1]["content"])
-
-    def test_polish_falls_back_to_raw_text_when_api_key_missing(self) -> None:
-        headers = self._register_and_get_auth_headers("notes_user_polish_nokey")
-        with patch("app.services.note_polish_service.settings") as fake_settings:
-            fake_settings.rubric_generation_api_key = ""
-            response = self.client.post(
-                f"{settings.api_v1_prefix}/notes/polish",
-                json={"rawText": "原文片段。", "pointTitle": None},
-                headers=headers,
-            )
-        self.assertEqual(response.status_code, 200)
-        body = response.json()
-        self.assertEqual(body["polishedText"], "原文片段。")
-        self.assertTrue(body["fallback"])
-
-    def test_polish_requires_auth(self) -> None:
+    def test_upload_image_saves_file_and_returns_markdown(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_upload_ok")
         response = self.client.post(
-            f"{settings.api_v1_prefix}/notes/polish",
-            json={"rawText": "x", "pointTitle": None},
+            f"{settings.api_v1_prefix}/notes/upload-image",
+            files={"file": ("sketch.png", b"\x89PNG\r\n\x1a\nmock-body", "image/png")},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertTrue(body["assetUrl"].startswith(f"/{settings.user_note_upload_dir}/"))
+        self.assertTrue(body["assetUrl"].endswith(".png"))
+        self.assertEqual(body["altText"], "图片")
+        self.assertIn(body["assetUrl"], body["markdown"])
+
+        relative = body["assetUrl"].lstrip("/")
+        saved_path = Path(self.temp_upload_dir.name) / relative
+        self.assertTrue(saved_path.exists())
+
+    def test_upload_image_rejects_non_image_payload(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_upload_bad_mime")
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/notes/upload-image",
+            files={"file": ("note.txt", b"not-an-image", "text/plain")},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_upload_image_rejects_invalid_magic_bytes(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_upload_bad_magic")
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/notes/upload-image",
+            files={"file": ("fake.png", b"not-actually-a-png", "image/png")},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_upload_image_rejects_oversized_payload(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_upload_too_big")
+        settings.user_note_upload_max_bytes = 32
+        oversized = b"\x89PNG\r\n\x1a\n" + (b"x" * 64)
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/notes/upload-image",
+            files={"file": ("big.png", oversized, "image/png")},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 413)
+
+    def test_upload_image_requires_auth(self) -> None:
+        response = self.client.post(
+            f"{settings.api_v1_prefix}/notes/upload-image",
+            files={"file": ("sketch.png", b"\x89PNG\r\n\x1a\nmock-body", "image/png")},
         )
         self.assertIn(response.status_code, (401, 403))
+
+    def test_upload_image_segregates_users_by_directory(self) -> None:
+        headers_a = self._register_and_get_auth_headers("notes_upload_user_a")
+        headers_b = self._register_and_get_auth_headers("notes_upload_user_b")
+
+        response_a = self.client.post(
+            f"{settings.api_v1_prefix}/notes/upload-image",
+            files={"file": ("a.png", b"\x89PNG\r\n\x1a\nA-body", "image/png")},
+            headers=headers_a,
+        )
+        response_b = self.client.post(
+            f"{settings.api_v1_prefix}/notes/upload-image",
+            files={"file": ("b.png", b"\x89PNG\r\n\x1a\nB-body", "image/png")},
+            headers=headers_b,
+        )
+        self.assertEqual(response_a.status_code, 200)
+        self.assertEqual(response_b.status_code, 200)
+        url_a = response_a.json()["assetUrl"]
+        url_b = response_b.json()["assetUrl"]
+        self.assertNotEqual(url_a, url_b)
+        # 两个用户存到不同的子目录下，URL 中可以看到不同的 userId 前缀。
+        parts_a = url_a.strip("/").split("/")
+        parts_b = url_b.strip("/").split("/")
+        self.assertNotEqual(parts_a[1], parts_b[1])
 
 
 if __name__ == "__main__":

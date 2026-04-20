@@ -25,13 +25,12 @@ export async function saveNote({ examCode, pointId, contentMarkdown }) {
   })
 }
 
-export async function polishSnippet({ rawText, pointTitle }) {
-  return requestJson(`${BASE_PATH}/polish`, {
+export async function uploadNoteImage(file) {
+  const form = new FormData()
+  form.append('file', file)
+  return requestJson(`${BASE_PATH}/upload-image`, {
     method: 'POST',
     auth: true,
-    data: {
-      rawText: String(rawText || ''),
-      pointTitle: pointTitle ? String(pointTitle) : null
-    }
+    body: form
   })
 }

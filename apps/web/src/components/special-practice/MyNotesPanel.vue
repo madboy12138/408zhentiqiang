@@ -1,8 +1,8 @@
 <script setup>
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, toRef } from 'vue'
 import { useUserNote } from '../../composables/notes/useUserNote'
-import { useMarkdownRuntime } from '../../composables/useMarkdownRuntime'
-import MyNotesErrorsImporter from './MyNotesErrorsImporter.vue'
+
+const VditorNoteEditor = defineAsyncComponent(() => import('./VditorNoteEditor.vue'))
 
 const props = defineProps({
   examCode: {
@@ -22,16 +22,6 @@ const props = defineProps({
 const examCodeRef = toRef(props, 'examCode')
 const pointIdRef = toRef(props, 'pointId')
 
-const { renderMarkdown, ensureMarkdownRuntime } = useMarkdownRuntime()
-
-watch(
-  () => props.pointId,
-  () => {
-    ensureMarkdownRuntime()
-  },
-  { immediate: true }
-)
-
 const {
   content,
   lastSavedAt,
@@ -41,19 +31,11 @@ const {
   saveError,
   hasPointContext,
   setContent,
-  appendSnippet,
-  replaceRange,
   flush,
-  retry,
-  polish
+  retry
 } = useUserNote({ examCode: examCodeRef, pointId: pointIdRef })
 
-const viewMode = ref('edit')
-const importerOpen = ref(false)
-
-const textareaRef = ref(null)
-
-const renderedHtml = computed(() => renderMarkdown(content.value || ''))
+const editorRef = ref(null)
 
 const saveChipLabel = computed(() => {
   if (loadState.value === 'loading') return '载入中…'
@@ -76,7 +58,7 @@ const saveChipTone = computed(() => {
 
 const placeholder = computed(() => {
   if (!hasPointContext.value) return ''
-  return '在这里记录你对该知识点的理解、错题分析或追加的推导过程。\n\n支持 Markdown 与 $\\LaTeX$ 数学公式。'
+  return '在这里记录你对该知识点的理解、错题分析或追加的推导过程。支持标题、列表、表格、代码块、公式与图片。'
 })
 
 function formatTime(ms) {
@@ -91,8 +73,8 @@ function formatTime(ms) {
   }
 }
 
-function handleInput(event) {
-  setContent(event.target.value)
+function handleEditorUpdate(next) {
+  setContent(next)
 }
 
 function handleRetryChip() {
@@ -103,68 +85,17 @@ function handleManualSave() {
   flush().catch(() => {})
 }
 
-function handleOpenImporter() {
-  if (!hasPointContext.value) return
-  importerOpen.value = true
-}
-
-function handleImporterClose() {
-  importerOpen.value = false
-}
-
-function handleImporterInsert(snippets) {
-  importerOpen.value = false
-  if (!Array.isArray(snippets) || !snippets.length) return
-  snippets.forEach((snippet) => appendSnippet(snippet))
-  if (viewMode.value !== 'edit') {
-    viewMode.value = 'edit'
-  }
-}
-
 async function appendPlainSnippet(snippet) {
   if (!hasPointContext.value) return
-  viewMode.value = 'edit'
-  appendSnippet(snippet)
-}
-
-async function appendPolishedSnippet({ rawText, pointTitle, footer }) {
-  if (!hasPointContext.value) return
-  viewMode.value = 'edit'
-  const placeholderSnippet = `> _润色中…_`
-  appendSnippet(placeholderSnippet)
-  try {
-    const result = await polish({ rawText, pointTitle: pointTitle || props.pointTitle })
-    const text = String(result?.polishedText || rawText).trim()
-    const fallback = Boolean(result?.fallback)
-    const lines = text
-      .split(/\r?\n/)
-      .map((line) => `> ${line}`)
-      .join('\n')
-    const footerLine = fallback
-      ? `> —— ${footer || '来源'} · AI 润色失败，已插入原文`
-      : `> —— ${footer || '来源'} · AI 润色`
-    const replacement = `${lines}\n>\n${footerLine}`
-    replaceRange({ marker: placeholderSnippet, replacement })
-  } catch (error) {
-    const fallbackLines = rawText
-      .split(/\r?\n/)
-      .map((line) => `> ${line}`)
-      .join('\n')
-    const replacement = `${fallbackLines}\n>\n> —— ${footer || '来源'} · AI 润色失败，已插入原文`
-    replaceRange({ marker: placeholderSnippet, replacement })
-  }
+  editorRef.value?.insertSnippet?.(snippet)
 }
 
 function focusEditor() {
-  if (viewMode.value !== 'edit') viewMode.value = 'edit'
-  requestAnimationFrame(() => {
-    textareaRef.value?.focus()
-  })
+  editorRef.value?.focus?.()
 }
 
 defineExpose({
   appendPlainSnippet,
-  appendPolishedSnippet,
   focusEditor
 })
 </script>
@@ -175,32 +106,11 @@ defineExpose({
       <div class="notes-title">
         <span class="notes-eyebrow learn-eyebrow">我的笔记</span>
         <h3>{{ pointTitle || (hasPointContext ? pointId : '请选择一个知识点') }}</h3>
-        <p v-if="hasPointContext">按知识点维护一份属于你自己的笔记，可从练题解析中一键摘录，也可交给 AI 润色。</p>
+        <p v-if="hasPointContext">像使用笔记软件一样排版，支持图片、表格、代码块与公式；解析区划词可一键加入。</p>
         <p v-else>左侧选中一个考点后，这里就会自动加载你在该考点的笔记。</p>
       </div>
 
       <div class="notes-actions" v-if="hasPointContext">
-        <div class="notes-mode-switch" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="viewMode === 'edit'"
-            :class="['notes-mode-btn', { 'is-active': viewMode === 'edit' }]"
-            @click="viewMode = 'edit'"
-          >
-            写作
-          </button>
-          <button
-            type="button"
-            role="tab"
-            :aria-selected="viewMode === 'preview'"
-            :class="['notes-mode-btn', { 'is-active': viewMode === 'preview' }]"
-            @click="viewMode = 'preview'"
-          >
-            预览
-          </button>
-        </div>
-
         <button
           type="button"
           class="notes-chip"
@@ -209,14 +119,6 @@ defineExpose({
           :title="saveError || loadError || ''"
         >
           {{ saveChipLabel }}
-        </button>
-
-        <button
-          type="button"
-          class="notes-import-btn learn-btn learn-btn-subtle"
-          @click="handleOpenImporter"
-        >
-          从错题导入
         </button>
       </div>
     </header>
@@ -237,31 +139,14 @@ defineExpose({
       <button type="button" class="learn-btn learn-btn-subtle" @click="retry">重试</button>
     </section>
 
-    <section v-else-if="viewMode === 'edit'" class="notes-editor">
-      <textarea
-        ref="textareaRef"
-        class="notes-textarea"
-        :value="content"
+    <section v-else class="notes-editor">
+      <VditorNoteEditor
+        ref="editorRef"
+        :content="content"
         :placeholder="placeholder"
-        spellcheck="false"
-        @input="handleInput"
-      ></textarea>
+        @update:content="handleEditorUpdate"
+      />
     </section>
-
-    <article
-      v-else
-      class="notes-preview prose prose-slate max-w-none markdown-content learn-glass-panel"
-      v-html="renderedHtml"
-    ></article>
-
-    <MyNotesErrorsImporter
-      v-if="importerOpen"
-      :exam-code="examCode"
-      :point-id="pointId"
-      :point-title="pointTitle"
-      @close="handleImporterClose"
-      @insert="handleImporterInsert"
-    />
   </section>
 </template>
 
@@ -309,29 +194,6 @@ defineExpose({
   gap: 0.6rem;
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-
-.notes-mode-switch {
-  display: inline-flex;
-  background: #f1f5f9;
-  border-radius: 10px;
-  padding: 3px;
-}
-
-.notes-mode-btn {
-  border: 0;
-  background: transparent;
-  padding: 0.35rem 0.85rem;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  color: var(--learn-text-body);
-  cursor: pointer;
-}
-
-.notes-mode-btn.is-active {
-  background: #ffffff;
-  color: var(--learn-text-strong);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .notes-chip {
@@ -387,28 +249,17 @@ defineExpose({
   border-radius: 20px;
   background: #ffffff;
   border: 1px solid rgba(226, 232, 240, 0.9);
-  padding: 0.75rem 0.9rem;
-  min-height: 24rem;
+  padding: 0.5rem;
+  min-height: 28rem;
   display: flex;
+  overflow: hidden;
 }
 
-.notes-textarea {
+.notes-editor :deep(.vditor) {
   flex: 1;
-  min-height: 22rem;
-  width: 100%;
+  border-radius: 16px;
   border: 0;
-  outline: none;
-  resize: vertical;
-  background: transparent;
-  color: #0f172a;
-  font-family: 'JetBrains Mono', 'Fira Code', Menlo, Consolas, 'Segoe UI Mono', ui-monospace, monospace;
-  font-size: 0.92rem;
-  line-height: 1.78;
-}
-
-.notes-preview {
-  padding: 1.8rem 2rem;
-  min-height: 20rem;
+  min-height: 26rem;
 }
 
 @media (max-width: 820px) {
@@ -421,11 +272,7 @@ defineExpose({
   }
 
   .notes-editor {
-    min-height: 18rem;
-  }
-
-  .notes-preview {
-    padding: 1.4rem 1.15rem;
+    min-height: 22rem;
   }
 }
 </style>

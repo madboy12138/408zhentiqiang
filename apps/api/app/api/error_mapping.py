@@ -5,6 +5,7 @@ from app.services.service_errors import (
     AuthorizationError,
     ConflictError,
     NotFoundError,
+    PayloadTooLargeError,
     ServiceError,
     UpstreamServiceError,
     ValidationError,
@@ -22,6 +23,8 @@ def to_http_exception(error: ServiceError) -> HTTPException:
         return HTTPException(status_code=404, detail=error.detail)
     if isinstance(error, ConflictError):
         return HTTPException(status_code=409, detail=error.detail)
+    if isinstance(error, PayloadTooLargeError):
+        return HTTPException(status_code=413, detail=error.detail)
     if isinstance(error, UpstreamServiceError):
         return HTTPException(status_code=502, detail=error.detail)
     return HTTPException(status_code=500, detail="服务器开小差了，请稍后重试")

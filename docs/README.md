@@ -12,9 +12,8 @@
 | 录题链路 | 管理端与后端已按考试配置、Rubric、题图上传拆分职责 |
 | 题库源文件 | `408` 覆盖 `2009-2026`；`396` 覆盖 `2011-2020`、`2022-2026`；`333` 覆盖 `2024-2026`；`199` 覆盖 `2026`；`301` 覆盖 `2010`、`2026`；`302 / 303` 已有 smoke 题 |
 | 知识点讲解 | 前端讲解壳与内容目录仍在，后端接口与 admin 管理已同步；当前实施以 strategy 主文档为准 |
-| 专项训练三 mode | `guide`（只读讲义）/ `practice`（练题矩阵）/ `notes`（按 pointId 的我的笔记，含解析划词导入与错题聚合导入） |
-| 错题聚合接口 | `GET /api/v1/errors/by-point`（按 pointId 聚合用户错题） |
-| 我的笔记接口 | `GET/PUT /api/v1/notes` + `POST /api/v1/notes/polish`（服务端持久化，20KB 上限，OpenRouter 润色带降级） |
+| 专项训练三 mode | `guide`（只读讲义）/ `practice`（练题矩阵）/ `notes`（按 pointId 的我的笔记，解析划词一键加入，本阶段不接 AI） |
+| 我的笔记接口 | `GET/PUT /api/v1/notes` + `POST /api/v1/notes/upload-image`（服务端持久化，20KB 上限，按 userId × examCode × pointId 隔离） |
 
 ## 开始这里
 
@@ -27,7 +26,7 @@
 
 - [策略文档索引](strategy/README.md)
 - [信息架构调整方案](strategy/信息架构调整方案.md)
-- [训练中心讲解与可编辑笔记改造方案](strategy/训练中心讲解与可编辑笔记改造方案.md)
+- [训练中心讲解与我的笔记方案](strategy/训练中心讲解与可编辑笔记改造方案.md)
 
 ## 应用说明
 
