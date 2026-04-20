@@ -2,7 +2,7 @@
 
 知识点讲解图片静态资源目录。
 
-当前知识点讲解链路已停用，本目录只保留历史资源与旧链接兼容，不再作为新增正式内容的入口。
+当前目录用于知识点讲解正文配图。管理端讲解工作台上传图片后，文件会落在这里，并通过 `/guide-assets/...` 提供只读访问。
 
 正式状态说明见：
 
@@ -10,16 +10,16 @@
 
 推荐结构：
 
-- `guide-assets/<subject>/<kind>/<target>/xxx.png`
+- `guide-assets/<examCode>/<section>/<kind>/<target>/xxx.png`
 
 例如：
 
-- `guide-assets/ds/point/408-DS-1-1/fig1.png`
-- `guide-assets/os/chapter/chapter-2/overview.png`
+- `guide-assets/408/ds/point/408-DS-1-1/fig1.png`
+- `guide-assets/408/os/chapter/chapter-2/overview.png`
 
 在讲解 Markdown 中这样引用：
 
 ```md
-![配图1](/guide-assets/ds/point/408-DS-1-1/fig1.png)
+![配图1](/guide-assets/408/ds/point/408-DS-1-1/fig1.png)
 ```
 
