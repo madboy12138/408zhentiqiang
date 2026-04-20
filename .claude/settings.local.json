@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(xargs grep *)",
+      "Bash(git -C /d/StudyProgram/408zhentiqiang log --name-status --oneline)"
+    ]
+  }
+}
