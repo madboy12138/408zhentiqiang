@@ -302,7 +302,7 @@ describe('useAppChromeState', () => {
     expect(chrome.showCurrentExamEntry.value).toBe(false)
   })
 
-  it('treats practice as a mock-exam enhancement route and returns to landing on topbar switch', async () => {
+  it('treats practice as its own top-level workspace and returns to mock-exam landing on topbar switch', async () => {
     authStateRef.proxy.userAccount = 'tester'
     routeState.current = reactive({
       name: 'practice',
@@ -313,14 +313,15 @@ describe('useAppChromeState', () => {
         section: 'cn',
         mode: 'practice'
       },
-      meta: { workspaceMode: 'mockExam', examContext: 'weak' }
+      meta: { workspaceMode: 'specialPractice', examContext: 'weak' }
     })
 
     const { useAppChromeState } = await loadModule()
     const chrome = useAppChromeState()
 
-    expect(chrome.workspaceMode.value).toBe('mockExam')
+    expect(chrome.workspaceMode.value).toBe('specialPractice')
     expect(chrome.showCurrentExamEntry.value).toBe(true)
+    expect(chrome.showSpecialPracticeTab.value).toBe(true)
 
     await chrome.handleWorkspaceModeChange('mockExam')
 
@@ -330,5 +331,63 @@ describe('useAppChromeState', () => {
         exam: '408'
       }
     })
+  })
+
+  it('restores the latest practice target when returning from another workspace', async () => {
+    authStateRef.proxy.isLoggedIn = true
+    routeState.current = reactive({
+      name: 'practice',
+      path: '/practice',
+      fullPath: '/practice?exam=408&section=cn&mode=practice',
+      query: {
+        exam: '408',
+        section: 'cn',
+        mode: 'practice'
+      },
+      meta: { workspaceMode: 'specialPractice', examContext: 'weak' }
+    })
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+    await nextTick()
+
+    routeState.current.name = 'mock-exam'
+    routeState.current.path = '/mock-exam'
+    routeState.current.fullPath = '/mock-exam?exam=408'
+    routeState.current.query = { exam: '408' }
+    routeState.current.meta = { workspaceMode: 'mockExam', examContext: 'weak' }
+    await nextTick()
+
+    await chrome.handleWorkspaceModeChange('specialPractice')
+    expect(routerPushMock).toHaveBeenCalledWith({
+      path: '/practice',
+      query: {
+        exam: '408',
+        section: 'cn',
+        mode: 'practice'
+      }
+    })
+  })
+
+  it('hides the specialPractice tab for exams without the feature flag', async () => {
+    authStateRef.proxy.isLoggedIn = true
+    routeState.current = reactive({
+      name: 'mock-exam',
+      path: '/mock-exam',
+      fullPath: '/mock-exam?exam=396',
+      query: { exam: '396' },
+      meta: { workspaceMode: 'mockExam', examContext: 'weak' }
+    })
+
+    const { useAppChromeState } = await loadModule()
+    const chrome = useAppChromeState()
+
+    expect(chrome.showSpecialPracticeTab.value).toBe(false)
+
+    routeState.current.fullPath = '/mock-exam?exam=408'
+    routeState.current.query = { exam: '408' }
+    await nextTick()
+
+    expect(chrome.showSpecialPracticeTab.value).toBe(true)
   })
 })

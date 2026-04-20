@@ -39,7 +39,7 @@ const routes = [
         component: PracticeWorkspaceView,
         meta: {
           requiresExam: true,
-          workspaceMode: 'mockExam',
+          workspaceMode: 'specialPractice',
           examContext: 'weak'
         }
       },

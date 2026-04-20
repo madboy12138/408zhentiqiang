@@ -14,6 +14,7 @@ const {
   currentExamTitle,
   currentExamBrandTitle,
   showCurrentExamEntry,
+  showSpecialPracticeTab,
   openLoginDialog,
   openAvatarDialog,
   logout,
@@ -43,6 +44,7 @@ async function handleChangeSubjectClick() {
         <AppTopBar
           :workspace-mode="workspaceMode"
           :show-current-exam-entry="showCurrentExamEntry"
+          :show-special-practice-tab="showSpecialPracticeTab"
           :is-logged-in="isLoggedIn"
           :user-name="userName"
           :user-avatar="userAvatar"

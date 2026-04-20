@@ -5,6 +5,9 @@
       "name": "计算机学科专业基础",
       "standardDurationMinutes": 180,
       "totalScore": 150,
+      "features": {
+        "specialPractice": true
+      },
       "sections": [
         { "code": "ds", "label": "数据结构", "order": 1, "knowledgeTaxonomyKey": "408_ds" },
         { "code": "co", "label": "计算机组成原理", "order": 2, "knowledgeTaxonomyKey": "408_co" },

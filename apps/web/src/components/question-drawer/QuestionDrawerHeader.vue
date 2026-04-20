@@ -51,10 +51,10 @@ const statusLabel = computed(() => getQuestionStatusLabel(props.selectedTag))
 const statusToneClass = computed(() => getQuestionStatusToneClass(props.selectedTag, 'status'))
 const wrongToggleLabel = computed(() => {
   if (props.wrongBookSaving) return '同步中...'
-  return props.isWrongCollected ? '移出错题本' : '加入错题本'
+  return props.isWrongCollected ? '移出错题中心' : '加入错题中心'
 })
 const wrongToggleTitle = computed(() => {
-  if (!props.isLoggedIn) return '登录后可管理错题本'
+  if (!props.isLoggedIn) return '登录后可管理错题中心'
   if (props.wrongBookError) return props.wrongBookError
   return wrongToggleLabel.value
 })

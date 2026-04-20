@@ -129,7 +129,7 @@ describe('route page smoke', () => {
           actionErrorText: ref(''),
           isSavingWrongBook: () => false,
           isInWrongBook: () => false,
-          wrongBookButtonLabel: () => '加入错题本',
+          wrongBookButtonLabel: () => '加入错题中心',
           addSingleToWrongBook() {},
           objectiveWrongBookBatchButtonLabel: ref('一键加入 1 道客观错题'),
           canAddObjectiveWrongBookBatch: ref(true),

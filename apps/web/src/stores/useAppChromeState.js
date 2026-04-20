@@ -11,6 +11,12 @@ import {
 } from '../router/mockExamRouteContext'
 import { normalizeExamCode } from '../router/examRouteContext'
 import { isStrongExamContextRoute, shouldShowExamSwitchEntry } from '../router/examSwitchRouteContext'
+import {
+  buildPracticeLocation,
+  isPracticeRoute,
+  isSpecialPracticeExamEnabled,
+  readPracticeRouteSelection
+} from '../router/practiceRouteContext'
 import { buildWrongBookLocation, isWrongBookRoute, normalizeWrongBookSubject } from '../router/wrongBookRouteContext'
 import { areRouteTargetsEqual } from '../router/routeTarget'
 
@@ -21,17 +27,44 @@ import { areRouteTargetsEqual } from '../router/routeTarget'
 // 让壳层 UI 不需要关心具体路径细节，只依赖统一的 mode 值。
 function resolveWorkspaceMode(route) {
   const metaWorkspaceMode = String(route?.meta?.workspaceMode || '').trim()
-  if (metaWorkspaceMode === 'wrongBook' || metaWorkspaceMode === 'mockExam') {
+  if (
+    metaWorkspaceMode === 'wrongBook' ||
+    metaWorkspaceMode === 'mockExam' ||
+    metaWorkspaceMode === 'specialPractice'
+  ) {
     return metaWorkspaceMode
   }
+  if (isPracticeRoute(route)) return 'specialPractice'
   if (isWrongBookRoute(route)) return 'wrongBook'
   return 'mockExam'
 }
 
 // 把顶栏选择的工作区标识转换成实际要跳转的路由目标（string 或 { path, query }），
 // 作为“UI 选项 -> 路由地址”的单一映射入口。
-function resolveWorkspaceTarget(mode, route, { lastMockExamTarget = null, lastWrongBookTarget = null } = {}) {
+function resolveWorkspaceTarget(
+  mode,
+  route,
+  { lastMockExamTarget = null, lastWrongBookTarget = null, lastPracticeTarget = null } = {}
+) {
   const examCode = normalizeExamCode(route?.query?.exam)
+  if (mode === 'specialPractice') {
+    // 对未启用专项训练的考试，顶栏会隐藏该入口；兜底仍回模考首页避免空跳转。
+    if (examCode && !isSpecialPracticeExamEnabled(examCode)) {
+      return buildMockExamLandingLocation(0, examCode)
+    }
+
+    const lastPracticeTargetExam =
+      typeof lastPracticeTarget === 'object' ? normalizeExamCode(lastPracticeTarget?.query?.exam) : ''
+    if (
+      typeof lastPracticeTarget === 'object' &&
+      (!examCode || !lastPracticeTargetExam || lastPracticeTargetExam === examCode)
+    ) {
+      return lastPracticeTarget
+    }
+
+    if (!examCode) return '/practice'
+    return buildPracticeLocation(readPracticeRouteSelection({ exam: examCode }))
+  }
   if (mode === 'wrongBook') {
     const lastWrongBookTargetExam =
       typeof lastWrongBookTarget === 'object' ? normalizeExamCode(lastWrongBookTarget?.query?.exam) : ''
@@ -91,17 +124,22 @@ export function useAppChromeState() {
   const examStatsStore = useExamStatsStore()
   const lastMockExamTarget = ref('/mock-exam')
   const lastWrongBookTarget = ref('/wrong-book')
+  const lastPracticeTarget = ref('/practice')
   const { currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
 
   const workspaceMode = computed(() => resolveWorkspaceMode(route))
   const showCurrentExamEntry = computed(() => shouldShowExamSwitchEntry(route))
+  const showSpecialPracticeTab = computed(() =>
+    isSpecialPracticeExamEnabled(normalizeExamCode(route?.query?.exam))
+  )
   const requiresLoginGate = computed(() => Boolean(route.meta?.requiresAuth && !auth.isLoggedIn.value))
 
   async function handleWorkspaceModeChange(mode) {
     // 顶栏切工作区只做 route 级跳转，不直接碰各业务 store 内部状态。
     const target = resolveWorkspaceTarget(mode, route, {
       lastMockExamTarget: lastMockExamTarget.value,
-      lastWrongBookTarget: lastWrongBookTarget.value
+      lastWrongBookTarget: lastWrongBookTarget.value,
+      lastPracticeTarget: lastPracticeTarget.value
     })
     if (isSameWorkspaceTarget(route, target)) return
     if (isStrongExamContextRoute(route)) {
@@ -154,6 +192,30 @@ export function useAppChromeState() {
   )
 
   watch(
+    () => [
+      route.path,
+      route.query?.exam,
+      route.query?.section,
+      route.query?.chapter,
+      route.query?.point,
+      route.query?.mode
+    ],
+    () => {
+      if (!isPracticeRoute(route)) return
+      const examCode = normalizeExamCode(route.query?.exam)
+      if (examCode) {
+        lastPracticeTarget.value = buildPracticeLocation(readPracticeRouteSelection(route.query))
+        return
+      }
+      if (lastPracticeTarget.value && lastPracticeTarget.value !== '/practice') {
+        return
+      }
+      lastPracticeTarget.value = '/practice'
+    },
+    { immediate: true }
+  )
+
+  watch(
     () => auth.isLoggedIn.value,
     async (loggedIn) => {
       if (!loggedIn) {
@@ -181,6 +243,7 @@ export function useAppChromeState() {
     currentExamBrandTitle,
     workspaceMode,
     showCurrentExamEntry,
+    showSpecialPracticeTab,
     requiresLoginGate,
     handleWorkspaceModeChange,
     logout: handleLogout

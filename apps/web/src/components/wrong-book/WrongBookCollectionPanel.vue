@@ -63,7 +63,7 @@ function knowledgeLine(question) {
   <section class="wrong-book-page campaign-shell">
     <header class="global-overview-panel learn-glass-panel" aria-label="错题概览">
       <div class="overview-copy-head">
-        <span class="learn-eyebrow">错题复盘</span>
+        <span class="learn-eyebrow">错题中心</span>
         <h2>按学科开始复盘错题</h2>
       </div>
       <div class="overview-summary-stats">
@@ -145,12 +145,12 @@ function knowledgeLine(question) {
                 <button
                   type="button"
                   class="wrong-book-remove-btn"
-                  title="移出错题本"
-                  aria-label="移出错题本"
+                  title="移出错题中心"
+                  aria-label="移出错题中心"
                   @click="emit('remove-question', question)"
                 >
                   <span class="wrong-book-remove-btn-icon" aria-hidden="true">×</span>
-                  <span class="wrong-book-remove-btn-text">移出错题本</span>
+                  <span class="wrong-book-remove-btn-text">移出错题中心</span>
                 </button>
               </div>
             </article>

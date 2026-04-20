@@ -35,7 +35,7 @@ vi.mock('../../../../src/composables/useExamReviewWrongBook.js', () => ({
     isSavingWrongBook: vi.fn(() => false),
     isInWrongBook: vi.fn(() => false),
     wrongBookBatchButtonLabel: wrongBookState.wrongBookBatchButtonLabel,
-    wrongBookButtonLabel: vi.fn(() => '加入错题本'),
+    wrongBookButtonLabel: vi.fn(() => '加入错题中心'),
     syncWrongBookState: vi.fn(),
     addSingleToWrongBook: vi.fn(),
     addObjectiveWrongItemsToWrongBook: vi.fn()

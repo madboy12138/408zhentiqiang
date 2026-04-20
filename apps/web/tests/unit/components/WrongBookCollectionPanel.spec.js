@@ -48,6 +48,8 @@ describe('WrongBookCollectionPanel', () => {
     })
 
     expect(container.textContent).not.toContain('开始复盘全部错题')
+    expect(container.textContent).toContain('错题中心')
+    expect(container.textContent).toContain('移出错题中心')
     expect(container.querySelector('.wrong-book-item-title')?.tagName).toBe('STRONG')
     expect(container.querySelectorAll('button').length).toBeGreaterThan(0)
     expect(Array.from(container.querySelectorAll('button')).some((button) => button.textContent?.includes('复盘本题'))).toBe(true)

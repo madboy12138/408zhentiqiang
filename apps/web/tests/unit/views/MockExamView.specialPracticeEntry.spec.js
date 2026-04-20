@@ -133,11 +133,13 @@ describe('MockExamView special practice entry', () => {
     document.body.innerHTML = ''
   })
 
-  it('shows the 408 entry and routes into practice workspace', async () => {
+  it('shows the 408 entry with exam-agnostic copy and routes into practice workspace', async () => {
     const { app, container } = await mountView()
 
     expect(container.querySelector('.special-practice-entry')).not.toBeNull()
     expect(container.textContent).toContain('专项训练')
+    expect(container.textContent).toContain('在当前科目空间内继续按章节、考点和关键词刷题')
+    expect(container.textContent).not.toContain('在 408 科目空间内继续')
 
     container.querySelector('.special-practice-action')?.dispatchEvent(new MouseEvent('click'))
     await nextTick()

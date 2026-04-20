@@ -97,7 +97,10 @@ describe('WrongBookReviewView', () => {
     const { default: WrongBookReviewView } = await import('../../../src/views/WrongBookReviewView.vue')
     const mounted = await mountView(WrongBookReviewView)
 
-    mounted.container.querySelector('.wrong-book-back-btn')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    expect(mounted.container.textContent).toContain('返回错题中心')
+    expect(mounted.container.textContent).toContain('错题中心 · 错题复盘')
+
+    mounted.container.querySelector('.learning-back-button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await mounted.flush()
 
     expect(routerBackMock).toHaveBeenCalledTimes(1)
@@ -110,7 +113,7 @@ describe('WrongBookReviewView', () => {
     const { default: WrongBookReviewView } = await import('../../../src/views/WrongBookReviewView.vue')
     const mounted = await mountView(WrongBookReviewView)
 
-    mounted.container.querySelector('.wrong-book-back-btn')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    mounted.container.querySelector('.learning-back-button')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await mounted.flush()
 
     expect(routerBackMock).not.toHaveBeenCalled()

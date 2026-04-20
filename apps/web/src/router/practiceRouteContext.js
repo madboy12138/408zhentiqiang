@@ -1,3 +1,4 @@
+import { getExamDefinition } from '@zhentiqiang/frontend-shared/exams'
 import { getDefaultLearningSection, getLearningSectionConfig } from '../constants/subjectConfig'
 import { buildExamScopedQuery, normalizeExamCode } from './examRouteContext'
 
@@ -6,7 +7,6 @@ export const PRACTICE_ALL_POINT = 'all'
 export const PRACTICE_DEFAULT_MODE = 'guide'
 
 const allowedModes = new Set([PRACTICE_DEFAULT_MODE, 'practice'])
-const specialPracticeEnabledExamCodes = new Set(['408'])
 
 function normalizePracticeToken(input, fallback = '') {
   const normalized = String(Array.isArray(input) ? input[0] : input || '').trim()
@@ -26,7 +26,9 @@ function resolveAllowedSections(examCode) {
 }
 
 export function isSpecialPracticeExamEnabled(examCode = '') {
-  return specialPracticeEnabledExamCodes.has(normalizeExamCode(examCode))
+  const normalizedExamCode = normalizeExamCode(examCode)
+  if (!normalizedExamCode) return false
+  return Boolean(getExamDefinition(normalizedExamCode)?.features?.specialPractice)
 }
 
 export function getPracticeDefaultSection(examCode = '') {

@@ -210,7 +210,7 @@ const selectedItemHeaderChips = computed(() => {
               class="primary-btn"
               :class="{ 'is-added': isInWrongBook(selectedItem.questionUid) }"
               :disabled="isSavingWrongBook(selectedItem.questionUid)"
-              :title="isInWrongBook(selectedItem.questionUid) ? '再次点击可移出错题本' : '加入错题本'"
+              :title="isInWrongBook(selectedItem.questionUid) ? '再次点击可移出错题中心' : '加入错题中心'"
               @click="addSingleToWrongBook(selectedItem)"
             >
               {{ wrongBookButtonLabel(selectedItem) }}

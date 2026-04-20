@@ -145,7 +145,7 @@ async function openSpecialPractice() {
           <div class="special-practice-copy">
             <span class="special-practice-eyebrow">专项训练</span>
             <h3>按知识点讲解与练题矩阵继续学</h3>
-            <p>在 408 科目空间内继续按章节、考点和关键词刷题，题目抽屉、作答状态与错题复盘会保持联动。</p>
+            <p>在当前科目空间内继续按章节、考点和关键词刷题，题目抽屉、作答状态与错题中心会保持联动。</p>
           </div>
           <button type="button" class="learn-btn learn-btn-primary special-practice-action" @click="openSpecialPractice">
             进入专项训练

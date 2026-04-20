@@ -281,8 +281,8 @@ async function handleRemoveCurrentQuestion() {
       <template #toolbar>
         <div class="wrong-book-review-toolbar-main">
           <div class="wrong-book-review-toolbar-row">
-            <LearningBackButton class="page-back-btn" label="返回错题列表" @click="goBackToList" />
-            <h2>错题复盘</h2>
+            <LearningBackButton class="page-back-btn" label="返回错题中心" @click="goBackToList" />
+            <h2>错题中心 · 错题复盘</h2>
           </div>
           <p>{{ activeSubjectLabel }} · {{ reviewQuestions.length }} 题 · {{ progressText }}</p>
         </div>
@@ -292,14 +292,14 @@ async function handleRemoveCurrentQuestion() {
           class="wrong-book-remove-current secondary-btn"
           @click="handleRemoveCurrentQuestion"
         >
-          移出错题本
+          移出错题中心
         </button>
       </template>
 
       <template #empty>
         <div class="wrong-book-review-empty-copy">
-          <strong>暂无可复盘错题</strong>
-          <button type="button" class="primary-btn" @click="goBackToList">返回错题列表</button>
+          <strong>错题中心暂无可复盘题目</strong>
+          <button type="button" class="primary-btn" @click="goBackToList">返回错题中心</button>
         </div>
       </template>
 

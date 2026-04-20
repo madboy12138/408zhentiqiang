@@ -93,6 +93,7 @@ describe('useExamReviewWrongBook', () => {
     const onUpdated = vi.fn()
     const wrongBook = useExamReviewWrongBook({ wrongBookStore: store, onUpdated })
 
+    expect(wrongBook.wrongBookButtonLabel({ questionUid: 'wrong-choice-1' })).toBe('加入错题中心')
     expect(wrongBook.wrongBookBatchButtonLabel(reviewItems)).toBe('一键加入 1 道客观错题')
     expect(wrongBook.canBatchAddToWrongBook(reviewItems)).toBe(true)
 
@@ -113,6 +114,7 @@ describe('useExamReviewWrongBook', () => {
       year: 2025,
       questionId: 1
     })
+    expect(wrongBook.wrongBookButtonLabel({ questionUid: 'wrong-choice-1' })).toBe('已加入错题中心')
     expect(wrongBook.wrongBookBatchButtonLabel(reviewItems)).toBe('客观错题已全部加入')
   })
 

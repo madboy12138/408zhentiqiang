@@ -38,11 +38,11 @@ export function useExamReviewWrongBook({ wrongBookStore, examCode = '', onUpdate
 
   function wrongBookButtonLabel(item) {
     const questionUid = item?.questionUid || ''
-    if (!questionUid) return '加入错题本'
+    if (!questionUid) return '加入错题中心'
     if (isSavingWrongBook(questionUid)) {
-      return isInWrongBook(questionUid) ? '正在移出错题本...' : '正在加入错题本...'
+      return isInWrongBook(questionUid) ? '正在移出错题中心...' : '正在加入错题中心...'
     }
-    return isInWrongBook(questionUid) ? '已加入错题本' : '加入错题本'
+    return isInWrongBook(questionUid) ? '已加入错题中心' : '加入错题中心'
   }
 
   function collectObjectiveWrongItems(items = []) {
@@ -98,7 +98,7 @@ export function useExamReviewWrongBook({ wrongBookStore, examCode = '', onUpdate
         }))
 
     if (result?.ok === false) {
-      actionErrorText.value = result?.error?.message || (wasInWrongBook ? '取消加入错题本失败，请稍后重试' : '加入错题本失败，请稍后重试')
+      actionErrorText.value = result?.error?.message || (wasInWrongBook ? '移出错题中心失败，请稍后重试' : '加入错题中心失败，请稍后重试')
       return
     }
 

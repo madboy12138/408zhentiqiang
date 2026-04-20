@@ -12,6 +12,10 @@ const props = defineProps({
     type: Boolean,
     default: true
   },
+  showSpecialPracticeTab: {
+    type: Boolean,
+    default: false
+  },
   isLoggedIn: {
     type: Boolean,
     default: false
@@ -57,6 +61,16 @@ function switchMode(mode) {
 
     <nav class="segmented-nav" aria-label="主导航">
       <button
+        v-if="showSpecialPracticeTab"
+        type="button"
+        class="nav-tab"
+        :class="{ active: workspaceMode === 'specialPractice' }"
+        :aria-current="workspaceMode === 'specialPractice' ? 'page' : undefined"
+        @click="switchMode('specialPractice')"
+      >
+        专项训练
+      </button>
+      <button
         type="button"
         class="nav-tab"
         :class="{ active: workspaceMode === 'mockExam' }"
@@ -72,7 +86,7 @@ function switchMode(mode) {
         :aria-current="workspaceMode === 'wrongBook' ? 'page' : undefined"
         @click="switchMode('wrongBook')"
       >
-        错题复盘
+        错题中心
       </button>
     </nav>
 

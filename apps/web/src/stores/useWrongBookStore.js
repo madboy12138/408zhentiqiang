@@ -88,7 +88,7 @@ function createWrongBookStore() {
         }
       })
     } catch (error) {
-      errorText.value = error?.message || '同步错题本失败，请稍后重试'
+      errorText.value = error?.message || '同步错题中心失败，请稍后重试'
       if (!preserveOnError) {
         reset()
       }
@@ -132,7 +132,7 @@ function createWrongBookStore() {
       } else {
         delete itemsByKey[key]
       }
-      errorText.value = error?.message || '加入错题本失败，请稍后重试'
+      errorText.value = error?.message || '加入错题中心失败，请稍后重试'
       return { ok: false, action: 'added', error }
     } finally {
       clearSaving(key)
@@ -166,7 +166,7 @@ function createWrongBookStore() {
       if (snapshot) {
         itemsByKey[key] = snapshot
       }
-      errorText.value = error?.message || '移出错题本失败，请稍后重试'
+      errorText.value = error?.message || '移出错题中心失败，请稍后重试'
       return { ok: false, action: 'removed', error }
     } finally {
       clearSaving(key)

@@ -47,6 +47,11 @@ function normalizeDefinition(input = {}) {
     throw new Error(`Exam ${code} must define at least one questionType`)
   }
 
+  const rawFeatures = input.features && typeof input.features === 'object' ? input.features : {}
+  const features = Object.freeze({
+    specialPractice: Boolean(rawFeatures.specialPractice)
+  })
+
   return {
     code,
     name,
@@ -54,6 +59,7 @@ function normalizeDefinition(input = {}) {
     totalScore,
     sections,
     questionTypes,
+    features,
     durationPolicy: typeof input.durationPolicy === 'object' && input.durationPolicy ? { ...input.durationPolicy } : {}
   }
 }
