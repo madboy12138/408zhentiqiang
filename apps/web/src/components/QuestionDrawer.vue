@@ -377,13 +377,12 @@ const practicePanelListeners = computed(() => {
           </div>
 
           <div
-            v-if="isSubmitted && ['syncing', 'synced', 'failed'].includes(submissionSyncState)"
+            v-if="isSubmitted && ['syncing', 'failed'].includes(submissionSyncState)"
             class="submission-sync-tip"
             :class="`state-${submissionSyncState}`"
             role="status"
           >
             <span v-if="submissionSyncState === 'syncing'">正在保存答案...</span>
-            <span v-else-if="submissionSyncState === 'synced'">答案已同步</span>
             <span v-else>{{ submissionSyncError || '答案同步失败，请稍后重试' }}</span>
             <button
               v-if="submissionSyncState === 'failed'"
@@ -620,13 +619,6 @@ const practicePanelListeners = computed(() => {
 .submission-sync-tip.state-syncing {
   background: #f1f5f9;
   color: #475569;
-}
-
-.submission-sync-tip.state-synced {
-  background: #f0fdf4;
-  color: #166534;
-  border-color: #bbf7d0;
-  border: 1px solid #bbf7d0;
 }
 
 .submission-sync-tip.state-failed {
