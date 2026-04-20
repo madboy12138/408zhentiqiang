@@ -1,7 +1,7 @@
 import { choiceQuestionType } from './choice'
 import { blankQuestionType } from './blank'
 import { subjectiveQuestionType } from './subjective'
-import { resolveQuestionUiType } from '@408zhentiqiang/frontend-shared/domain/question-taxonomy'
+import { resolveQuestionUiType } from '@zhentiqiang/frontend-shared/domain/question-taxonomy'
 
 // 题型注册表是练习、模考、复盘等场景共享的单一入口，新增题型时优先扩这里。
 const registry = {

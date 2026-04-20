@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { getExamWorkspaceCard } from '@408zhentiqiang/frontend-shared/exams/workspace'
+import { getExamWorkspaceCard } from '@zhentiqiang/frontend-shared/exams/workspace'
 import { normalizeExamCode } from '../router/examRouteContext'
 
 function resolveExamTitle(route) {
@@ -10,7 +10,7 @@ function resolveExamTitle(route) {
 export function useCurrentExamIdentity(route) {
   const currentExamTitle = computed(() => resolveExamTitle(route))
   const currentExamBrandTitle = computed(() =>
-    currentExamTitle.value ? `${currentExamTitle.value}真题墙` : '考研真题墙'
+    currentExamTitle.value ? `${currentExamTitle.value}真题墙` : 'zhentiqiang'
   )
 
   return {

@@ -1,4 +1,4 @@
-import { resolveExamSessionStates } from '@408zhentiqiang/frontend-shared/domain/exam-session-state'
+import { resolveExamSessionStates } from '@zhentiqiang/frontend-shared/domain/exam-session-state'
 
 function resolveHistoryTime(item) {
   return Date.parse(item?.submittedAt || item?.startedAt || '') || 0

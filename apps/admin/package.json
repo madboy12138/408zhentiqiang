@@ -1,5 +1,5 @@
 {
-  "name": "@408zhentiqiang/admin",
+  "name": "@zhentiqiang/admin",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -12,7 +12,7 @@
     "test:all": "npm run test:unit && npm run test:e2e"
   },
   "dependencies": {
-    "@408zhentiqiang/frontend-shared": "file:../../packages/frontend-shared",
+    "@zhentiqiang/frontend-shared": "file:../../packages/frontend-shared",
     "dompurify": "^3.3.1",
     "katex": "^0.16.33",
     "markdown-it": "^14.1.1",

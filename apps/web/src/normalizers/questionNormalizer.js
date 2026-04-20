@@ -1,5 +1,5 @@
 import { getLearningSectionLabel } from '../constants/subjectConfig'
-import { resolveQuestionUiType } from '@408zhentiqiang/frontend-shared/domain/question-taxonomy'
+import { resolveQuestionUiType } from '@zhentiqiang/frontend-shared/domain/question-taxonomy'
 
 function normalizeQuestionOption(option) {
   return {

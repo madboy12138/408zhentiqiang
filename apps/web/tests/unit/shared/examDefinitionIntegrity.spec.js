@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
+import { listExamDefinitions } from '@zhentiqiang/frontend-shared/exams'
 
 function listCodes(items) {
   return items.map((item) => item.code)

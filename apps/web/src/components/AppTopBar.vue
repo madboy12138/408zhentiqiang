@@ -45,11 +45,11 @@ function switchMode(mode) {
 
 <template>
   <header class="topbar">
-    <h1 class="brand-title" :aria-label="examTitle ? `${examTitle}真题墙` : '考研真题墙'">
+    <h1 class="brand-title" :aria-label="examTitle ? `${examTitle}真题墙` : 'zhentiqiang'">
       <span class="brand-decor">&lt;</span>
       <span class="brand-core">
-        <span class="brand-number">{{ examTitle || '考研' }}</span>
-        <span class="brand-text">真题墙</span>
+        <span class="brand-number">{{ examTitle || 'zhentiqiang' }}</span>
+        <span v-if="examTitle" class="brand-text">真题墙</span>
       </span>
       <span class="brand-decor">/&gt;</span>
       <span class="brand-caret" aria-hidden="true"></span>

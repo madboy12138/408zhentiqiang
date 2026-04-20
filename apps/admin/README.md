@@ -1,4 +1,4 @@
-# 考研真题墙后台管理台
+# zhentiqiang 管理台
 
 本应用是独立的管理端 Vite 前端，`base` 固定为 `/admin/`。
 

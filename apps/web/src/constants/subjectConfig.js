@@ -1,4 +1,4 @@
-import { getExamDefinition } from '@408zhentiqiang/frontend-shared/exams'
+import { getExamDefinition } from '@zhentiqiang/frontend-shared/exams'
 
 const sectionPresentationMap = {
   ds: { icon: '🧩', tone: 'ds' },

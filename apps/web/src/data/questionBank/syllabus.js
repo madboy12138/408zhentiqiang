@@ -6,4 +6,4 @@ export {
   getSyllabusPointMeta,
   getSyllabusPointName,
   getSyllabusTreeBySubject
-} from '@408zhentiqiang/frontend-shared/question-bank/syllabus'
+} from '@zhentiqiang/frontend-shared/question-bank/syllabus'

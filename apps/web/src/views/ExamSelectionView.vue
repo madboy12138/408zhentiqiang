@@ -1,11 +1,11 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
+import { listExamDefinitions } from '@zhentiqiang/frontend-shared/exams'
 import {
   listExamWorkspaceCategories,
   requireExamWorkspaceCard
-} from '@408zhentiqiang/frontend-shared/exams/workspace'
+} from '@zhentiqiang/frontend-shared/exams/workspace'
 import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
 import { useAuth } from '../composables/useAuth'
 import { useExamNavigationPreferences } from '../composables/useExamNavigationPreferences'
@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
       <div class="welcome-brand">
         <span class="brand-mark">&lt;/&gt;</span>
         <div class="brand-copy">
-          <strong>考研真题墙</strong>
+          <strong>zhentiqiang</strong>
           <span>选择科目</span>
         </div>
       </div>
@@ -1047,4 +1047,3 @@ onBeforeUnmount(() => {
   }
 }
 </style>
-

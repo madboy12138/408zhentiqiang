@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'auth.session.v1'
 const AUTH_SESSION_EVENT = 'auth-session:changed'
-import { createSessionStorageChannel } from '@408zhentiqiang/frontend-shared/session'
+import { createSessionStorageChannel } from '@zhentiqiang/frontend-shared/session'
 
 function normalizeAuthSession(session) {
   if (!session?.user || !session?.accessToken) return null

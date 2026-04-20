@@ -1,4 +1,4 @@
-import { isValidExamCode } from '@408zhentiqiang/frontend-shared/exams'
+import { isValidExamCode } from '@zhentiqiang/frontend-shared/exams'
 
 export const EXAM_QUERY_KEY = 'exam'
 export const EXAM_SELECTION_ROUTE_NAME = 'exam-select'

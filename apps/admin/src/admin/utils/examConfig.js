@@ -4,7 +4,7 @@ import {
   isValidExamCode,
   listExamDefinitions,
   listExamSections
-} from '@408zhentiqiang/frontend-shared/exams'
+} from '@zhentiqiang/frontend-shared/exams'
 
 const answerTypeLabelMap = {
   single_choice: '单选',

@@ -1,6 +1,6 @@
-# 考研真题墙 Monorepo
+# zhentiqiang Monorepo
 
-本仓库当前是一个围绕多考试题库运行的 monorepo，已包含学习端、管理端、FastAPI 后端、共享考试配置、Markdown 题库源与静态资源目录约定。
+本仓库当前是一个围绕多学科、多考试题库运行的 monorepo，已包含学习端、管理端、FastAPI 后端、共享考试配置、Markdown 题库源与静态资源目录约定。
 
 正式目录如下：
 

@@ -1,4 +1,4 @@
-import { getExamWorkspaceCard } from '@408zhentiqiang/frontend-shared/exams/workspace'
+import { getExamWorkspaceCard } from '@zhentiqiang/frontend-shared/exams/workspace'
 import { normalizeExamCode } from '../router/examRouteContext'
 
 const FALLBACK_ACCENT_TONE = 'blue'

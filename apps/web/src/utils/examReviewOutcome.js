@@ -1,4 +1,4 @@
-import { resolveQuestionUiType } from '@408zhentiqiang/frontend-shared/domain/question-taxonomy'
+import { resolveQuestionUiType } from '@zhentiqiang/frontend-shared/domain/question-taxonomy'
 
 function normalizeQuestionType(item = {}) {
   const explicitType = String(item?.type || '').trim().toLowerCase()

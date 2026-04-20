@@ -1,4 +1,4 @@
-# 考研真题墙学习端
+# zhentiqiang 学习端
 
 本应用是独立的学习端 Vue 3 + Vite 前端，只负责学习侧体验，不承载管理端页面。
 
@@ -55,7 +55,7 @@ npm run build
 
 - `src/router`、`src/layouts`、`src/views` 只保留学习端代码
 - `src/repositories` 只承载学习端 API 访问
-- `src/adapters/authSessionStorage.js` 继续通过 `@408zhentiqiang/frontend-shared/session` 复用轻量 session channel
+- `src/adapters/authSessionStorage.js` 继续通过 `@zhentiqiang/frontend-shared/session` 复用轻量 session channel
 - 不允许引入任何 admin 路由、admin store、admin repository、admin E2E 或单测
 
 当前结构检查脚本：

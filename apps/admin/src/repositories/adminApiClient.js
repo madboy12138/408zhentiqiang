@@ -1,4 +1,4 @@
-import { createApiBaseUrlResolver } from '@408zhentiqiang/frontend-shared/api-base-url'
+import { createApiBaseUrlResolver } from '@zhentiqiang/frontend-shared/api-base-url'
 
 export const resolveAdminApiBaseUrl = createApiBaseUrlResolver({ env: import.meta.env })
 

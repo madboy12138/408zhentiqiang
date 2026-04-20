@@ -1,4 +1,4 @@
-import { scoreBlankFormulaSubmission } from '@408zhentiqiang/frontend-shared/formula'
+import { scoreBlankFormulaSubmission } from '@zhentiqiang/frontend-shared/formula'
 import { resolveSubmissionStatus } from '../utils/questionStatus'
 import { resolveExamReviewOutcome } from '../utils/examReviewOutcome'
 

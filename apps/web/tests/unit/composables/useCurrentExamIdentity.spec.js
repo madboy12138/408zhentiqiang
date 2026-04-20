@@ -33,10 +33,10 @@ describe('useCurrentExamIdentity', () => {
     const { currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
 
     expect(currentExamTitle.value).toBe('')
-    expect(currentExamBrandTitle.value).toBe('考研真题墙')
+    expect(currentExamBrandTitle.value).toBe('zhentiqiang')
 
     route.query = {}
     expect(currentExamTitle.value).toBe('')
-    expect(currentExamBrandTitle.value).toBe('考研真题墙')
+    expect(currentExamBrandTitle.value).toBe('zhentiqiang')
   })
 })

@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'admin.auth.session.v1'
 const ADMIN_AUTH_SESSION_EVENT = 'admin-auth-session:changed'
-import { createSessionStorageChannel } from '@408zhentiqiang/frontend-shared/session'
+import { createSessionStorageChannel } from '@zhentiqiang/frontend-shared/session'
 
 function normalizeAdminAuthSession(session) {
   if (!session?.user || !session?.accessToken) return null

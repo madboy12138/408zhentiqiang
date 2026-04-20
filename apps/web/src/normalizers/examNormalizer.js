@@ -1,6 +1,6 @@
 import { normalizeQuestion } from './questionNormalizer'
 import { getLearningSectionLabel } from '../constants/subjectConfig'
-import { resolveExamSessionStates } from '@408zhentiqiang/frontend-shared/domain/exam-session-state'
+import { resolveExamSessionStates } from '@zhentiqiang/frontend-shared/domain/exam-session-state'
 
 function normalizeSubjectiveAnswerAttachment(attachment) {
   const url = String(attachment?.url ?? '')

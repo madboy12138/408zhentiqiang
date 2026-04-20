@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { listExamDefinitions } from '@408zhentiqiang/frontend-shared/exams'
+import { listExamDefinitions } from '@zhentiqiang/frontend-shared/exams'
 import {
   getExamWorkspaceCard,
   listExamWorkspaceCards,
   listExamWorkspaceCategories
-} from '@408zhentiqiang/frontend-shared/exams/workspace'
+} from '@zhentiqiang/frontend-shared/exams/workspace'
 
 describe('exam definitions', () => {
   it('splits exam core and workspace card metadata', () => {

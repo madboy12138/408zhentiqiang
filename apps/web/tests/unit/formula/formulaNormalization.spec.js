@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   normalizeFormulaLatexV1,
   scoreBlankFormulaSubmission
-} from '@408zhentiqiang/frontend-shared/formula'
+} from '@zhentiqiang/frontend-shared/formula'
 
 describe('formula normalization', () => {
   it('normalizes delimiters, wrappers and trailing zeros', () => {

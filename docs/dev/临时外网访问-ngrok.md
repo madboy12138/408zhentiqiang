@@ -51,7 +51,7 @@ npm run dev:ngrok:auth -- -Authtoken <你的 ngrok token>
 
 ## 推荐流程（生产静态文件）
 
-以下命令都从仓库根目录执行：`d:\StudyProgram\408zhentiqiang`
+以下命令都从仓库根目录执行。
 
 ### 1. 先启动本机后端
 

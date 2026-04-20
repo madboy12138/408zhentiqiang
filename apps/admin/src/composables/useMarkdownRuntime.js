@@ -1,4 +1,4 @@
-import { createMarkdownRuntime } from '@408zhentiqiang/frontend-shared/markdown/runtime'
+import { createMarkdownRuntime } from '@zhentiqiang/frontend-shared/markdown/runtime'
 
 export function useMarkdownRuntime() {
   return createMarkdownRuntime({

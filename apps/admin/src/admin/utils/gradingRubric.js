@@ -7,7 +7,7 @@ import {
   RUBRIC_PARTIAL_POLICIES,
   RUBRIC_STATUS,
   RUBRIC_STRICTNESS
-} from '@408zhentiqiang/frontend-shared/domain/rubric'
+} from '@zhentiqiang/frontend-shared/domain/rubric'
 
 export {
   BLANK_RUBRIC_TEMPLATE_KEY,
