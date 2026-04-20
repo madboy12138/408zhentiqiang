@@ -42,6 +42,7 @@ apps/admin/test-results/
 # Repository artifacts
 artifacts/
 output/
+.claude/settings.json
 
 # Logs
 *.log
