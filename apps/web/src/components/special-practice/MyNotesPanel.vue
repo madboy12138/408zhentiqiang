@@ -101,8 +101,8 @@ defineExpose({
 </script>
 
 <template>
-  <section class="notes-panel">
-    <header class="notes-header learn-glass-card">
+  <section class="notes-panel learn-glass-card">
+    <header class="notes-header">
       <div class="notes-title">
         <span class="notes-eyebrow learn-eyebrow">我的笔记</span>
         <h3>{{ pointTitle || (hasPointContext ? pointId : '请选择一个知识点') }}</h3>
@@ -123,17 +123,19 @@ defineExpose({
       </div>
     </header>
 
-    <section v-if="!hasPointContext" class="notes-empty learn-inline-state">
+    <div class="notes-divider" aria-hidden="true"></div>
+
+    <section v-if="!hasPointContext" class="notes-empty">
       <span class="notes-empty-badge">等待知识点</span>
       <p>还没选中知识点。请先在左侧的知识点树里点一个节点。</p>
     </section>
 
-    <section v-else-if="loadState === 'loading'" class="notes-empty learn-inline-state">
+    <section v-else-if="loadState === 'loading'" class="notes-empty">
       <span class="notes-empty-badge">加载中</span>
       <p>正在拉取你在该知识点的笔记…</p>
     </section>
 
-    <section v-else-if="loadState === 'error'" class="notes-empty learn-inline-state">
+    <section v-else-if="loadState === 'error'" class="notes-empty">
       <span class="notes-empty-badge">加载失败</span>
       <p>{{ loadError || '加载失败，请稍后重试。' }}</p>
       <button type="button" class="learn-btn learn-btn-subtle" @click="retry">重试</button>
@@ -153,11 +155,12 @@ defineExpose({
 <style scoped>
 .notes-panel {
   display: grid;
-  gap: 1.25rem;
+  gap: 0;
   width: 100%;
   max-width: 64rem;
   margin-inline: auto;
-  padding-bottom: 0.35rem;
+  padding: 0;
+  overflow: hidden;
 }
 
 .notes-header {
@@ -165,7 +168,13 @@ defineExpose({
   grid-template-columns: 1fr auto;
   gap: 1rem 1.4rem;
   align-items: start;
-  padding: 1rem 1.1rem;
+  padding: 1.15rem 1.25rem 1rem;
+}
+
+.notes-divider {
+  height: 1px;
+  background: var(--learn-line-muted);
+  margin: 0 1.25rem;
 }
 
 .notes-title {
@@ -213,7 +222,7 @@ defineExpose({
 
 .notes-chip.is-working {
   background: rgba(37, 99, 235, 0.12);
-  color: #1d4ed8;
+  color: var(--learn-primary-strong, #1d4ed8);
 }
 
 .notes-chip.is-danger {
@@ -222,14 +231,14 @@ defineExpose({
 }
 
 .notes-chip.is-muted {
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--learn-line-faint, #f1f5f9);
+  color: var(--learn-text-body, #475569);
 }
 
 .notes-empty {
   display: grid;
   gap: 0.5rem;
-  padding: 1.4rem 1.5rem;
+  padding: 1.4rem 1.5rem 1.6rem;
   justify-items: start;
 }
 
@@ -238,28 +247,46 @@ defineExpose({
   align-items: center;
   border-radius: 999px;
   padding: 0.3rem 0.64rem;
-  background: #e2e8f0;
-  color: #334155;
+  background: var(--learn-line-faint, #f1f5f9);
+  color: var(--learn-text-body, #334155);
   font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
 
 .notes-editor {
-  border-radius: 20px;
-  background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  padding: 0.5rem;
+  padding: 0.6rem 0.75rem 0.85rem;
   min-height: 28rem;
   display: flex;
-  overflow: hidden;
+  position: relative;
+  overflow: visible;
+  isolation: isolate;
 }
 
 .notes-editor :deep(.vditor) {
   flex: 1;
-  border-radius: 16px;
-  border: 0;
+  position: relative;
+  border-radius: var(--learn-radius-md, 16px);
+  border: 1px solid var(--learn-line-muted, rgba(226, 232, 240, 0.9));
   min-height: 26rem;
+  overflow: visible;
+  background: var(--learn-panel-bg-white, #ffffff);
+}
+
+.notes-editor :deep(.vditor-toolbar) {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+.notes-editor :deep(.vditor-toolbar__item) {
+  z-index: 5;
+}
+
+.notes-editor :deep(.vditor-toolbar__item .vditor-tooltipped::before),
+.notes-editor :deep(.vditor-toolbar__item .vditor-tooltipped::after),
+.notes-editor :deep(.vditor-panel) {
+  z-index: 6;
 }
 
 @media (max-width: 820px) {
