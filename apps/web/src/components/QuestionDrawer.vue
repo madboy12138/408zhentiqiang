@@ -464,10 +464,11 @@ const practicePanelListeners = computed(() => {
   inset: 0;
   background: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(2px);
-  z-index: 25;
+  z-index: 55;
 }
 
 .drawer {
+  --drawer-body-padding: 2rem;
   --drawer-bottom-bar-height: 80px;
   --drawer-comments-clearance: 120px;
   position: fixed;
@@ -479,7 +480,7 @@ const practicePanelListeners = computed(() => {
   border-left: 1px solid var(--learn-line-soft);
   transform: translateX(100%);
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 35;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   box-shadow: -8px 0 32px rgba(0, 0, 0, 0.08);
@@ -491,17 +492,17 @@ const practicePanelListeners = computed(() => {
 
 .drawer-body {
   flex: 1;
-  padding: 2rem;
+  padding: var(--drawer-body-padding);
   overflow: auto;
   padding-bottom: calc(var(--drawer-bottom-bar-height) + var(--drawer-comments-clearance));
 }
 
 .drawer-tabbar {
   position: sticky;
-  top: -2rem;
+  top: calc(-1 * var(--drawer-body-padding));
   z-index: 10;
-  margin: -2rem -2rem 1.5rem;
-  padding: 1rem 2rem;
+  margin: calc(-1 * var(--drawer-body-padding)) calc(-1 * var(--drawer-body-padding)) 1.5rem;
+  padding: 1rem var(--drawer-body-padding);
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--learn-line-soft);
