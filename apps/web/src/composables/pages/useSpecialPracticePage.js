@@ -1,10 +1,12 @@
 import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getSyllabusPointMeta } from '../../data/questionBank/syllabus'
 import { normalizeExamCode } from '../../router/examRouteContext'
 import {
   buildPracticeLocation,
   isSamePracticeSelection,
   isSamePracticeTarget,
+  normalizePracticeSubject,
   normalizePracticeRouteSelection,
   readPracticeRouteSelection
 } from '../../router/practiceRouteContext'
@@ -25,6 +27,24 @@ function buildPracticeTreesBySubject(subjectConfig = [], questions = []) {
     })
     return map
   }, {})
+}
+
+function findPointSelectionInTree(tree, pointId) {
+  const normalizedPointId = String(pointId || '').trim()
+  if (!tree || !normalizedPointId) return null
+
+  for (const chapter of tree.chapters || []) {
+    for (const point of chapter.points || []) {
+      if (point.pointId === normalizedPointId) {
+        return {
+          chapterId: chapter.id,
+          pointId: point.id
+        }
+      }
+    }
+  }
+
+  return null
 }
 
 export function useSpecialPracticePage(props, emit) {
@@ -131,6 +151,52 @@ export function useSpecialPracticePage(props, emit) {
     responsiveState.focusGuidePanel({ preserveMode: responsiveState.contentMode.value === 'practice' })
   }
 
+  function resolvePointSelectionByPointId(pointId) {
+    const normalizedPointId = String(pointId || '').trim()
+    if (!normalizedPointId) return null
+
+    const pointMeta = getSyllabusPointMeta(normalizedPointId, {
+      examCode: selectedExamCode.value
+    })
+    const resolvedSubject = normalizePracticeSubject(pointMeta?.sectionCode, selectedExamCode.value)
+    if (resolvedSubject) {
+      const subjectMatch = findPointSelectionInTree(practiceTreesBySubject.value[resolvedSubject], pointMeta?.id || normalizedPointId)
+      if (subjectMatch) {
+        return {
+          subject: resolvedSubject,
+          chapterId: subjectMatch.chapterId,
+          pointId: subjectMatch.pointId
+        }
+      }
+    }
+
+    for (const [subject, tree] of Object.entries(practiceTreesBySubject.value || {})) {
+      const fallbackMatch = findPointSelectionInTree(tree, normalizedPointId)
+      if (fallbackMatch) {
+        return {
+          subject,
+          chapterId: fallbackMatch.chapterId,
+          pointId: fallbackMatch.pointId
+        }
+      }
+    }
+
+    return null
+  }
+
+  function choosePointByPointId(pointId) {
+    const resolved = resolvePointSelectionByPointId(pointId)
+    if (!resolved) return false
+
+    treeState.applySelection({
+      subject: resolved.subject,
+      chapterId: resolved.chapterId,
+      pointId: resolved.pointId
+    })
+    responsiveState.focusGuidePanel({ preserveMode: responsiveState.contentMode.value === 'practice' })
+    return true
+  }
+
   watch(
     canonicalRouteSelection,
     async (selection) => {
@@ -165,6 +231,7 @@ export function useSpecialPracticePage(props, emit) {
     ...treeState,
     chooseChapter,
     choosePoint,
+    choosePointByPointId,
     currentGuideQuery,
     currentGuideState,
     handleChapterClick,

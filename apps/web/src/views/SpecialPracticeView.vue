@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, provide, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import KnowledgeGuidePanel from '../components/special-practice/KnowledgeGuidePanel.vue'
+import NoteSearchHits from '../components/special-practice/NoteSearchHits.vue'
 import { normalizeExamCode } from '../router/examRouteContext'
 import { useSpecialPracticePage } from '../composables/pages/useSpecialPracticePage'
 import { getQuestionStatusToneClass } from '../utils/questionStatus'
@@ -40,6 +41,7 @@ const {
   keyword,
   expandedChapterMap,
   subjectNameMap,
+  currentTree,
   filteredTree,
   selectedChapter,
   selectedPoint,
@@ -65,11 +67,12 @@ const {
   chooseChapter,
   handleChapterClick,
   choosePoint,
+  choosePointByPointId,
   toggleChapter
 } = useSpecialPracticePage(props, emit)
 
 const route = useRoute()
-const currentExamCode = computed(() => normalizeExamCode(route.query?.exam) || '408')
+const currentExamCode = computed(() => normalizeExamCode(route?.query?.exam) || '408')
 
 const notesPanelRef = ref(null)
 
@@ -92,6 +95,28 @@ function nextFrame() {
   return new Promise((resolve) => {
     requestAnimationFrame(() => resolve())
   })
+}
+
+function resolvePointTitleFromTree(pointIdCode) {
+  const tree = currentTree.value
+  if (!tree || !pointIdCode) return ''
+  for (const chapter of tree.chapters || []) {
+    for (const point of chapter.points || []) {
+      if (point.pointId === pointIdCode) return point.name || ''
+    }
+  }
+  return ''
+}
+
+async function handleNoteHitPick({ pointId: hitPointId }) {
+  const matched = choosePointByPointId(hitPointId)
+  if (!matched) {
+    clearKeyword()
+    showNotes()
+    return
+  }
+  clearKeyword()
+  showNotes()
 }
 </script>
 
@@ -143,6 +168,13 @@ function nextFrame() {
           <button class="nav-item-all" :class="{ active: selectedChapterId === 'all' }" @click="chooseChapter('all')">
             <span class="nav-text">全部考点</span>
           </button>
+
+          <NoteSearchHits
+            :exam-code="currentExamCode"
+            :keyword="keyword"
+            :point-title-lookup="resolvePointTitleFromTree"
+            @pick="handleNoteHitPick"
+          />
 
           <div v-if="filteredTree" class="tree-container">
             <div v-for="chapter in filteredTree.chapters" :key="chapter.id" class="tree-chapter">

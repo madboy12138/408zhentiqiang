@@ -14,6 +14,9 @@ vi.mock('../../../src/composables/pages/useSpecialPracticePage.js', () => ({
       keyword: ref(''),
       expandedChapterMap: ref({}),
       subjectNameMap: { ds: '数据结构' },
+      currentTree: ref({
+        chapters: []
+      }),
       filteredTree: {
         chapters: []
       },
@@ -47,6 +50,9 @@ vi.mock('../../../src/composables/pages/useSpecialPracticePage.js', () => ({
       chooseChapter() {},
       handleChapterClick() {},
       choosePoint() {},
+      choosePointByPointId() {
+        return false
+      },
       toggleChapter() {}
     }
   }

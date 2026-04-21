@@ -34,3 +34,17 @@ export async function uploadNoteImage(file) {
     body: form
   })
 }
+
+export async function searchNotes({ examCode, keyword, limit }) {
+  const query = {
+    examCode: String(examCode || '').trim(),
+    keyword: String(keyword || '').trim()
+  }
+  if (Number.isFinite(limit) && limit > 0) {
+    query.limit = Math.floor(limit)
+  }
+  return requestJson(`${BASE_PATH}/search`, {
+    auth: true,
+    query
+  })
+}

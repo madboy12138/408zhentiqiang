@@ -202,6 +202,37 @@ describe('useSpecialPracticePage route sync', () => {
     mounted.unmount()
   })
 
+  it('resolves a note hit pointId across subjects and updates the route selection', async () => {
+    const mounted = await mountSpecialPracticePage({
+      exam: '408',
+      section: 'cn',
+      chapter: cnChapter.id,
+      point: cnPoint.id,
+      mode: 'practice'
+    })
+    routerReplaceMock.mockClear()
+
+    const matched = mounted.exposed.choosePointByPointId(dsPoint.id)
+    await flushRouteSync()
+
+    expect(matched).toBe(true)
+    expect(mounted.exposed.currentSubject.value).toBe('ds')
+    expect(mounted.exposed.selectedChapterId.value).toBe(dsChapter.id)
+    expect(mounted.exposed.selectedPointId.value).toBe(dsPoint.id)
+    expect(mounted.exposed.contentMode.value).toBe('practice')
+    expect(routerReplaceMock).toHaveBeenLastCalledWith({
+      path: '/practice',
+      query: {
+        exam: '408',
+        chapter: dsChapter.id,
+        point: dsPoint.id,
+        mode: 'practice'
+      }
+    })
+
+    mounted.unmount()
+  })
+
   it('does not reopen a manually collapsed selected chapter during delayed route sync', async () => {
     const mounted = await mountSpecialPracticePage({ exam: '408' })
 
