@@ -645,7 +645,7 @@ async function commandStart() {
     key: 'api',
     prefix: '[api]',
     command: resolveBackendPython(apiDir),
-    args: ['-m', 'uvicorn', 'app.main:app', '--host', DEV_HOST, '--port', '8000'],
+    args: ['-m', 'uvicorn', 'app.main:app', '--host', DEV_HOST, '--port', '8000', '--reload'],
     cwd: apiDir,
     env: {
       ...process.env,
