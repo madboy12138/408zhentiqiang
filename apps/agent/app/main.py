@@ -1,16 +1,33 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
 
-from app.api.v1 import health, me, threads
+from app.api.v1 import cards, health, me, threads
 from app.core.config import settings
 from app.db.bootstrap import load_model_modules
+from app.db.session import SessionLocal
+from app.services.card_service import cleanup_expired_idempotency_keys
 
 load_model_modules()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    db: Session = SessionLocal()
+    try:
+        cleanup_expired_idempotency_keys(db)
+    finally:
+        db.close()
+    yield
+
 
 app = FastAPI(
     title="kaoyan-agent",
     version="0.1.0",
     description="kaoyanAgent MVP backend",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -24,3 +41,4 @@ app.add_middleware(
 app.include_router(health.router, prefix="/api/v1", tags=["health"])
 app.include_router(me.router, prefix="/api/v1", tags=["agent"])
 app.include_router(threads.router, prefix="/api/v1", tags=["agent"])
+app.include_router(cards.router, prefix="/api/v1", tags=["agent"])

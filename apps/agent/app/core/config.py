@@ -60,6 +60,8 @@ class Settings(BaseSettings):
         "tauri://localhost",
     ]
     sse_heartbeat_seconds: int = 15
+    idempotency_ttl_seconds: int = 300
+    agent_force_action_error: str = ""
 
 
 settings = Settings()

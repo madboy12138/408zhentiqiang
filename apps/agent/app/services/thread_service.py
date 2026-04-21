@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import HTTPException, status
@@ -10,7 +11,13 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Message, Thread, ThreadEvent
+from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
+from app.models import Message, SelfAssessment, Thread, ThreadEvent
+
+
+WELCOME_TEXT = "欢迎使用 408 备考 Agent。先用 30 秒做个自评，让我了解你的基础。"
+SELF_ASSESSMENT_CARD_TYPE = "self_assessment"
+SELF_ASSESSMENT_CARD_VERSION = "1.0"
 
 
 @dataclass(frozen=True)
@@ -68,38 +75,107 @@ def create_or_get_thread(db: Session, *, user_id: int, kind: str, client: str | 
     return thread
 
 
-def _build_echo_parts(*, message_id: str, text: str) -> list[tuple[str, dict]]:
-    return [
-        ("message.start", {"message_id": message_id, "role": "assistant"}),
-        ("content.delta", {"index": 0, "type": "text", "text": text}),
-        ("message.end", {"message_id": message_id, "stop_reason": "complete"}),
-    ]
+def _serialize_datetime(value: datetime | None) -> str:
+    resolved = value or datetime.now(UTC)
+    if resolved.tzinfo is None:
+        resolved = resolved.replace(tzinfo=UTC)
+    return resolved.isoformat()
 
 
-def ensure_initial_home_echo(db: Session, *, thread: Thread) -> list[StreamEvent]:
-    if thread.kind != "home":
-        return []
+def _build_completed_self_assessment_payload(rows: list[SelfAssessment]) -> dict | None:
+    by_section = {row.section: row for row in rows}
+    if not all(section in by_section for section in SECTIONS):
+        return None
 
-    if int(thread.last_event_seq or 0) > 0:
-        return []
+    first = by_section[SECTIONS[0]]
+    return {
+        "subjects": list(SECTIONS),
+        "entries": {
+            section: {
+                "level": by_section[section].self_level,
+                "notes": by_section[section].notes,
+            }
+            for section in SECTIONS
+        },
+        "submitted_at": _serialize_datetime(first.submitted_at),
+        "self_assessment_id": str(first.id),
+    }
 
+
+def _load_self_assessment_card_payload(db: Session, *, user_id: int) -> tuple[str, dict, list[dict]]:
+    rows = db.scalars(
+        select(SelfAssessment).where(
+            and_(
+                SelfAssessment.user_id == user_id,
+                SelfAssessment.exam_code == SELF_ASSESSMENT_EXAM_CODE,
+            )
+        )
+    ).all()
+    completed_payload = _build_completed_self_assessment_payload(rows)
+    if completed_payload is not None:
+        return "completed", completed_payload, []
+
+    return (
+        "active",
+        {
+            "subjects": list(SECTIONS),
+            "entries": {},
+        },
+        [
+            {
+                "action_id": "submit",
+                "label": "提交自评",
+                "kind": "primary",
+                "handler": "server",
+            }
+        ],
+    )
+
+
+def _build_self_assessment_card(db: Session, *, user_id: int) -> dict:
+    state, payload, actions = _load_self_assessment_card_payload(db, user_id=user_id)
+    return {
+        "type": "card",
+        "card_id": str(uuid4()),
+        "card_type": SELF_ASSESSMENT_CARD_TYPE,
+        "card_version": SELF_ASSESSMENT_CARD_VERSION,
+        "state": state,
+        "payload": payload,
+        "actions": actions,
+        "meta": {
+            "source": "system",
+            "journey": "journey_1_onboarding",
+            "exam_code": SELF_ASSESSMENT_EXAM_CODE,
+        },
+    }
+
+
+def _build_message_events(*, message_id: str, role: str, content: list[dict]) -> list[tuple[str, dict]]:
+    events: list[tuple[str, dict]] = [("message.start", {"message_id": message_id, "role": role})]
+    for index, part in enumerate(content):
+        if part.get("type") == "card":
+            events.append(("content.delta", {"index": index, "type": "card", "card": part}))
+        else:
+            events.append(("content.delta", {"index": index, "type": "text", "text": str(part.get("text") or "")}))
+    events.append(("message.end", {"message_id": message_id, "stop_reason": "complete"}))
+    return events
+
+
+def _emit_assistant_message(db: Session, *, thread: Thread, content: list[dict]) -> list[StreamEvent]:
     message_id = uuid4()
-    text = f"hello, user_id={int(thread.user_id)}"
-    parts = _build_echo_parts(message_id=str(message_id), text=text)
-    next_seq = int(thread.last_event_seq)
-
     message = Message(
         id=message_id,
         thread_id=thread.id,
         user_id=int(thread.user_id),
         role="assistant",
-        content=[{"type": "text", "text": text}],
+        content=content,
         meta={},
     )
     db.add(message)
 
+    next_seq = int(thread.last_event_seq or 0)
     events: list[StreamEvent] = []
-    for event_name, payload in parts:
+    for event_name, payload in _build_message_events(message_id=str(message_id), role="assistant", content=content):
         next_seq += 1
         db.add(
             ThreadEvent(
@@ -114,6 +190,25 @@ def ensure_initial_home_echo(db: Session, *, thread: Thread) -> list[StreamEvent
 
     thread.last_event_seq = next_seq
     db.flush()
+    return events
+
+
+def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamEvent]:
+    if thread.kind != "home":
+        return []
+
+    if int(thread.last_event_seq or 0) > 0:
+        return []
+
+    events: list[StreamEvent] = []
+    events.extend(_emit_assistant_message(db, thread=thread, content=[{"type": "text", "text": WELCOME_TEXT}]))
+    events.extend(
+        _emit_assistant_message(
+            db,
+            thread=thread,
+            content=[_build_self_assessment_card(db, user_id=int(thread.user_id))],
+        )
+    )
     return events
 
 
@@ -160,7 +255,7 @@ def build_thread_stream(
             db.rollback()
             raise _not_found()
         if last_event_id is None:
-            ensure_initial_home_echo(db, thread=thread)
+            ensure_initial_home_messages(db, thread=thread)
         events = collect_stream_events(db, thread=thread, last_event_id=last_event_id)
         db.commit()
         return events

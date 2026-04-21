@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+from uuid import uuid4
+
+from sqlalchemy import func, select
+
+from app.models import IdempotencyKey, LearningActivity, ThreadEvent
+from tests.helpers import create_thread_with_initial_stream, find_first_card, post_card_submit
+
+
+def test_card_action_reuses_cached_idempotency_response_without_duplicate_writes(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    create_thread_with_initial_stream(app_client)
+    card = find_first_card(SessionLocal)
+    idempotency_key = uuid4()
+
+    first = post_card_submit(app_client, card_id=card["card_id"], idempotency_key=idempotency_key)
+    second = post_card_submit(app_client, card_id=card["card_id"], idempotency_key=idempotency_key)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json() == first.json()
+
+    with SessionLocal() as db:
+        activity_count = db.scalar(select(func.count()).select_from(LearningActivity).where(LearningActivity.user_id == 42))
+        update_count = db.scalar(select(func.count()).select_from(ThreadEvent).where(ThreadEvent.event_name == "card.update"))
+        key_count = db.scalar(select(func.count()).select_from(IdempotencyKey))
+    assert activity_count == 1
+    assert update_count == 1
+    assert key_count == 1
+
+
+def test_card_action_rejects_cross_user_idempotency_key_reuse(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    create_thread_with_initial_stream(app_client)
+    first_card = find_first_card(SessionLocal, user_id=42)
+    idempotency_key = uuid4()
+    first = post_card_submit(app_client, card_id=first_card["card_id"], idempotency_key=idempotency_key)
+    assert first.status_code == 200
+
+    create_thread_with_initial_stream(app_client, account="other_user")
+    other_card = find_first_card(SessionLocal, user_id=7)
+    response = post_card_submit(
+        app_client,
+        card_id=other_card["card_id"],
+        account="other_user",
+        idempotency_key=idempotency_key,
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "idempotency_key_user_mismatch"

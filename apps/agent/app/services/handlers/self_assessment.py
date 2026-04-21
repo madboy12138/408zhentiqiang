@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from sqlalchemy import and_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE, SelfAssessmentSubmitPayload
+from app.models import LearningActivity, SelfAssessment
+
+
+@dataclass(frozen=True)
+class SelfAssessmentSubmitResult:
+    response_result: dict
+    completed_payload: dict
+
+
+def _normalize_notes(notes: str | None) -> str | None:
+    if notes is None:
+        return None
+    normalized = notes.strip()
+    return normalized or None
+
+
+def _serialize_submitted_at(value: datetime | None, fallback: datetime) -> str:
+    resolved = value or fallback
+    if resolved.tzinfo is None:
+        resolved = resolved.replace(tzinfo=UTC)
+    return resolved.isoformat()
+
+
+def _serialize_completed_payload(
+    assessments: list[SelfAssessment],
+    *,
+    submitted_at: datetime,
+) -> dict:
+    by_section = {row.section: row for row in assessments}
+    entries = {
+        section: {
+            "level": by_section[section].self_level,
+            "notes": by_section[section].notes,
+        }
+        for section in SECTIONS
+    }
+    first_assessment = by_section[SECTIONS[0]]
+    return {
+        "subjects": list(SECTIONS),
+        "entries": entries,
+        "submitted_at": _serialize_submitted_at(first_assessment.submitted_at, submitted_at),
+        "self_assessment_id": str(first_assessment.id),
+    }
+
+
+def _select_existing_assessment(
+    db: Session,
+    *,
+    user_id: int,
+    section: str,
+) -> SelfAssessment | None:
+    return db.scalar(
+        select(SelfAssessment)
+        .where(
+            and_(
+                SelfAssessment.user_id == user_id,
+                SelfAssessment.exam_code == SELF_ASSESSMENT_EXAM_CODE,
+                SelfAssessment.section == section,
+            )
+        )
+        .with_for_update()
+    )
+
+
+def handle_self_assessment_submit(
+    db: Session,
+    *,
+    user_id: int,
+    payload: SelfAssessmentSubmitPayload,
+) -> SelfAssessmentSubmitResult:
+    submitted_at = datetime.now(UTC)
+    assessments: list[SelfAssessment] = []
+
+    for section in SECTIONS:
+        entry = payload.entries[section]
+        notes = _normalize_notes(entry.notes)
+        assessment = SelfAssessment(
+            user_id=user_id,
+            exam_code=SELF_ASSESSMENT_EXAM_CODE,
+            section=section,
+            self_level=entry.level,
+            notes=notes,
+            submitted_at=submitted_at,
+        )
+
+        try:
+            with db.begin_nested():
+                db.add(assessment)
+                db.flush()
+            assessments.append(assessment)
+        except IntegrityError:
+            existing = _select_existing_assessment(db, user_id=user_id, section=section)
+            if existing is None:
+                raise
+            existing.self_level = entry.level
+            existing.notes = notes
+            existing.submitted_at = submitted_at
+            db.flush()
+            assessments.append(existing)
+
+    first_assessment = assessments[0]
+    activity = LearningActivity(
+        user_id=user_id,
+        type="self_assessment",
+        ref_type="self_assessment",
+        ref_id=str(first_assessment.id),
+        duration_ms=0,
+        alignment="aligned",
+        occurred_at=submitted_at,
+    )
+    db.add(activity)
+    db.flush()
+
+    return SelfAssessmentSubmitResult(
+        response_result={
+            "self_assessment_ids": [str(row.id) for row in assessments],
+            "learning_activity_id": str(activity.id),
+        },
+        completed_payload=_serialize_completed_payload(assessments, submitted_at=submitted_at),
+    )

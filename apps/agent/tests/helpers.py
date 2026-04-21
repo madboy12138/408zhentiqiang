@@ -1,0 +1,94 @@
+from __future__ import annotations
+
+import datetime as dt
+from uuid import uuid4
+
+from jose import jwt
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.models import Message
+
+
+def make_token(account: str) -> str:
+    now = dt.datetime.now(dt.UTC)
+    payload = {
+        "sub": account,
+        "type": "access",
+        "iat": now,
+        "exp": now + dt.timedelta(minutes=5),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.jwt_algorithm)
+
+
+def auth_headers(account: str = "agent_user") -> dict[str, str]:
+    return {"Authorization": f"Bearer {make_token(account)}"}
+
+
+def create_home_thread(app_client, *, account: str = "agent_user") -> dict:
+    response = app_client.post("/api/v1/threads", json={"kind": "home"}, headers=auth_headers(account))
+    assert response.status_code == 200
+    return response.json()
+
+
+def read_thread_stream(
+    app_client,
+    *,
+    thread_id: str,
+    account: str = "agent_user",
+    last_event_id: str | None = None,
+) -> str:
+    headers = auth_headers(account)
+    if last_event_id:
+        headers["Last-Event-ID"] = last_event_id
+
+    with app_client.stream("GET", f"/api/v1/threads/{thread_id}/stream", headers=headers) as response:
+        assert response.status_code == 200
+        return "".join(response.iter_text())
+
+
+def create_thread_with_initial_stream(app_client, *, account: str = "agent_user") -> tuple[dict, str]:
+    thread = create_home_thread(app_client, account=account)
+    stream_text = read_thread_stream(app_client, thread_id=thread["id"], account=account)
+    return thread, stream_text
+
+
+def find_first_card(SessionLocal, *, user_id: int = 42) -> dict:
+    with SessionLocal() as db:
+        messages = db.scalars(select(Message).where(Message.user_id == user_id).order_by(Message.created_at.asc())).all()
+        for message in messages:
+            for part in message.content or []:
+                if isinstance(part, dict) and part.get("type") == "card":
+                    return part
+    raise AssertionError("card not found")
+
+
+def valid_self_assessment_payload() -> dict:
+    return {
+        "entries": {
+            "DS": {"level": "basic", "notes": "链表不熟"},
+            "CO": {"level": "intermediate", "notes": " "},
+            "OS": {"level": "basic"},
+            "CN": {"level": "advanced", "notes": "本科学过"},
+        }
+    }
+
+
+def post_card_submit(
+    app_client,
+    *,
+    card_id: str,
+    account: str = "agent_user",
+    payload: dict | None = None,
+    idempotency_key=None,
+):
+    return app_client.post(
+        "/api/v1/cards/action",
+        json={
+            "card_id": card_id,
+            "action_id": "submit",
+            "payload": payload or valid_self_assessment_payload(),
+            "idempotency_key": str(idempotency_key or uuid4()),
+        },
+        headers=auth_headers(account),
+    )

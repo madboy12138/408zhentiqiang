@@ -47,7 +47,7 @@ def test_create_home_thread_handles_concurrent_requests(app_client) -> None:
     assert result1["id"] == result2["id"]
 
 
-def test_stream_replays_and_creates_echo_once(app_client) -> None:
+def test_stream_replays_and_creates_initial_messages_once(app_client) -> None:
     thread_response = app_client.post("/api/v1/threads", json={"kind": "home"}, headers=_auth_headers())
     thread_id = thread_response.json()["id"]
 
@@ -62,16 +62,19 @@ def test_stream_replays_and_creates_echo_once(app_client) -> None:
         for _ in range(5):
             chunks.append(next(iterator))
             joined = "".join(chunks)
-            if joined.count("event:") >= 3:
+            if joined.count("event:") >= 6:
                 break
         first = "".join(chunks)
 
     assert "event: message.start" in first
     assert "event: content.delta" in first
     assert "event: message.end" in first
-    assert "hello, user_id=42" in first
+    assert "欢迎使用 408 备考 Agent" in first
     assert '"role":"assistant"' in first
     assert '"type":"text"' in first
+    assert '"type":"card"' in first
+    assert '"card_type":"self_assessment"' in first
+    assert '"state":"active"' in first
     assert '"stop_reason":"complete"' in first
 
     with app_client.stream(
@@ -82,15 +85,15 @@ def test_stream_replays_and_creates_echo_once(app_client) -> None:
         assert response.status_code == 200
         iterator = response.iter_text()
         chunks = []
-        for _ in range(3):
+        for _ in range(6):
             chunks.append(next(iterator))
-            if "".join(chunks).count("event:") >= 3:
+            if "".join(chunks).count("event:") >= 6:
                 break
         first = "".join(chunks)
 
     assert "event: message.start" in first
-    assert "hello, user_id=42" in first
-    assert "id: 4" not in first
+    assert "欢迎使用 408 备考 Agent" in first
+    assert "id: 7" not in first
 
 
 def test_stream_404_for_other_user(app_client) -> None:

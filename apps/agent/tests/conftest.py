@@ -9,9 +9,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
-from app.api.v1 import health, me, threads
+from app.api.v1 import cards, health, me, threads
 from app.core.config import settings
 from app.db.base import Base
+from app.db.bootstrap import load_model_modules
 from app.db.session import get_db
 
 
@@ -28,6 +29,7 @@ def sqlite_engine():
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
+    load_model_modules()
     Base.metadata.create_all(bind=engine)
 
     SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
@@ -57,6 +59,7 @@ def app_client(sqlite_engine, monkeypatch):
     app.include_router(health.router, prefix="/api/v1")
     app.include_router(me.router, prefix="/api/v1")
     app.include_router(threads.router, prefix="/api/v1")
+    app.include_router(cards.router, prefix="/api/v1")
 
     def override_get_db():
         db = SessionLocal()
