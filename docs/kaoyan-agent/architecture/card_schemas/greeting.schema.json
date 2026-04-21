@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "kaoyan_agent/cards/greeting.schema.json",
+  "title": "Greeting Card Payload",
+  "description": "Journey #2 日常首次打开的问候卡（容器性卡片，挂 Pinned 引用 + 推荐气泡）",
+  "type": "object",
+  "required": ["streak"],
+  "additionalProperties": false,
+  "properties": {
+    "greeting_text": { "type": "string" },
+    "streak": {
+      "type": "object",
+      "required": ["current_streak_days"],
+      "properties": {
+        "current_streak_days": { "type": "integer", "minimum": 0 },
+        "longest_streak_days": { "type": "integer", "minimum": 0 },
+        "last_active_date": { "type": "string", "format": "date" }
+      }
+    },
+    "emotional_tone": {
+      "type": "string",
+      "enum": ["default", "celebrate", "encourage", "empathize"]
+    },
+    "pinned_cards_ref": {
+      "type": "array",
+      "items": { "type": "string", "format": "uuid" },
+      "maxItems": 3
+    },
+    "suggestion_bubbles": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "kind"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "kind": { "enum": ["inquiry", "action"] },
+          "priority": { "enum": ["P1", "P2", "P3", "P4", "P5"] },
+          "action": {
+            "type": "object",
+            "description": "action kind 为 action 时必填；inquiry 时可选（点击注入输入框）"
+          }
+        }
+      }
+    }
+  }
+}

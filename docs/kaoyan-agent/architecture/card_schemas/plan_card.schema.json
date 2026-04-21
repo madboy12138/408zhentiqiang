@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "kaoyan_agent/cards/plan_card.schema.json",
+  "title": "Plan Card Payload",
+  "description": "Journey #1 初始计划预览 + Journey #8 次日计划（双形态）",
+  "type": "object",
+  "required": ["variant", "tasks"],
+  "additionalProperties": false,
+  "properties": {
+    "variant": { "enum": ["preview", "next_day"] },
+    "for_date": { "type": "string", "format": "date" },
+    "study_plan_id": { "type": "string", "format": "uuid" },
+    "rationale": { "type": "string" },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "title"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "enum": ["lecture", "practice", "review", "diagnostic", "concept"] },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "point_ids": { "type": "array", "items": { "type": "string" } },
+          "estimated_minutes": { "type": "integer", "minimum": 0 },
+          "target_count": { "type": "integer", "minimum": 0 },
+          "lecture_ref": { "type": "string" },
+          "rolled_from_task_id": { "type": "string" },
+          "rolled_count": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "mastery_focus": {
+      "type": "array",
+      "description": "本次计划重点关注的 pointIds（次日计划变体）",
+      "items": { "type": "string" }
+    }
+  }
+}

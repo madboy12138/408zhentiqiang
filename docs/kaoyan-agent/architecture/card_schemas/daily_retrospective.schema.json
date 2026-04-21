@@ -1,0 +1,123 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "kaoyan_agent/cards/daily_retrospective.schema.json",
+  "title": "Daily Retrospective Card Payload",
+  "description": "Journey #8 一日复盘卡（计划完成度 / 证据 / 偏离 / 掌握度 / 错题 / Agent 评价）",
+  "type": "object",
+  "required": ["local_date", "segments"],
+  "additionalProperties": false,
+  "properties": {
+    "retrospective_id": { "type": "string", "format": "uuid" },
+    "local_date": { "type": "string", "format": "date" },
+    "segments": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "header": {
+          "type": "object",
+          "properties": {
+            "total_minutes": { "type": "integer", "minimum": 0 },
+            "activity_count": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "plan_completion": {
+          "type": "object",
+          "properties": {
+            "rate": { "type": "number", "minimum": 0, "maximum": 1 },
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["task_id", "title", "status"],
+                "properties": {
+                  "task_id": { "type": "string" },
+                  "title": { "type": "string" },
+                  "status": { "enum": ["done", "partial", "missed", "skipped"] },
+                  "rolled_to_date": { "type": "string", "format": "date" }
+                }
+              }
+            }
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "description": "按 activity type 分组：lecture / practice / review / concept_explained",
+          "properties": {
+            "lecture": { "type": "object" },
+            "practice": { "type": "object" },
+            "review": { "type": "object" },
+            "concept_explained": { "type": "object" }
+          }
+        },
+        "deviation": {
+          "type": "object",
+          "properties": {
+            "aligned_pct": { "type": "number" },
+            "ad_hoc_nearby_pct": { "type": "number" },
+            "ad_hoc_far_pct": { "type": "number" },
+            "deviation_point_ids": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "mastery": {
+          "type": "object",
+          "properties": {
+            "top_improved": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "point_id": { "type": "string" },
+                  "delta": { "type": "number" }
+                }
+              }
+            },
+            "top_dropped": {
+              "type": "array",
+              "maxItems": 3,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "point_id": { "type": "string" },
+                  "delta": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "wrong_book": {
+          "type": "object",
+          "properties": {
+            "added_count": { "type": "integer", "minimum": 0 },
+            "error_tag_distribution": {
+              "type": "object",
+              "additionalProperties": { "type": "integer" }
+            }
+          }
+        },
+        "streak": {
+          "type": "object",
+          "properties": {
+            "current_streak_days": { "type": "integer" },
+            "longest_streak_days": { "type": "integer" }
+          }
+        },
+        "agent_summary": {
+          "type": "object",
+          "required": ["affirmation", "issue", "suggestion"],
+          "properties": {
+            "affirmation": { "type": "string", "description": "肯定成绩（≤200 字）" },
+            "issue": { "type": "string", "description": "指出问题（≤200 字）" },
+            "suggestion": { "type": "string", "description": "聚焦建议（≤200 字）" }
+          }
+        },
+        "next_day_suggestions": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "user_reflection_text": { "type": "string" }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "kaoyanAgent - 408 王道课程助手",
+  "version": "0.1.0",
+  "description": "捕获 B 站王道视频观看事件，同步到 kaoyanAgent 学习档案。",
+  "action": {
+    "default_popup": "src/popup/index.html",
+    "default_title": "kaoyanAgent"
+  },
+  "background": {
+    "service_worker": "src/background/index.ts",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.bilibili.com/video/*",
+        "https://www.bilibili.com/bangumi/play/*"
+      ],
+      "js": ["src/content/bilibili.ts"],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": ["storage", "tabs"],
+  "host_permissions": [
+    "https://www.bilibili.com/*",
+    "http://localhost:8100/*"
+  ]
+}

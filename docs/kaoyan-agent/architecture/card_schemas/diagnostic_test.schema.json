@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "kaoyan_agent/cards/diagnostic_test.schema.json",
+  "title": "Diagnostic Test Card Payload",
+  "description": "Journey #1 冷启动诊断（basic 8 题 / deep 20+ 题）",
+  "type": "object",
+  "required": ["phase", "questions"],
+  "additionalProperties": false,
+  "properties": {
+    "phase": { "enum": ["basic", "deep"] },
+    "parent_test_id": { "type": "string", "format": "uuid" },
+    "diagnostic_test_id": { "type": "string", "format": "uuid" },
+    "time_limit_s": { "type": "integer", "minimum": 0 },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": ["question_uid", "point_ids"],
+        "properties": {
+          "question_uid": { "type": "string" },
+          "type": { "enum": ["single_choice", "multi_choice", "fill_blank", "essay", "calculation"] },
+          "stem_md": { "type": "string" },
+          "options": { "type": "array", "items": { "type": "string" } },
+          "point_ids": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "answers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "user_answer": {},
+          "submitted_at": { "type": "string", "format": "date-time" },
+          "time_spent_s": { "type": "integer" }
+        }
+      }
+    },
+    "completed_at": { "type": "string", "format": "date-time" }
+  }
+}
