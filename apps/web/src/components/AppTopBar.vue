@@ -1,4 +1,6 @@
 <script setup>
+import ExamCountdownBadge from './countdown/ExamCountdownBadge.vue'
+
 /**
  * AppTopBar
  * 顶部导航栏组件，负责工作区切换与用户登录区交互。
@@ -29,6 +31,10 @@ const props = defineProps({
     default: ''
   },
   examTitle: {
+    type: String,
+    default: ''
+  },
+  examCode: {
     type: String,
     default: ''
   }
@@ -91,6 +97,7 @@ function switchMode(mode) {
     </nav>
 
     <div class="top-actions">
+      <ExamCountdownBadge v-if="examCode" :exam-code="examCode" class="topbar-countdown" />
       <button v-if="!isLoggedIn" type="button" class="login-link" @click="emit('login-click')">登录</button>
       <div v-else class="user-actions">
         <button

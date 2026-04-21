@@ -1,8 +1,9 @@
 <script setup>
+import { computed } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppTopBar from '../components/AppTopBar.vue'
 import { useAppChromeState } from '../stores/useAppChromeState'
-import { buildExamSelectionLocation } from '../router/examRouteContext'
+import { buildExamSelectionLocation, normalizeExamCode } from '../router/examRouteContext'
 import { resolveExamSwitchSelectionTarget } from '../router/examSwitchRouteContext'
 
 const {
@@ -24,6 +25,7 @@ const {
 } = useAppChromeState()
 const route = useRoute()
 const router = useRouter()
+const currentExamCode = computed(() => normalizeExamCode(route.query?.exam))
 
 function resolveShellRouteKey(route) {
   const routeName = String(route?.name || 'shell-page')
@@ -49,6 +51,7 @@ async function handleChangeSubjectClick() {
           :user-name="userName"
           :user-avatar="userAvatar"
           :exam-title="currentExamTitle"
+          :exam-code="currentExamCode"
           @update:workspace-mode="handleWorkspaceModeChange"
           @login-click="openLoginDialog"
           @change-subject-click="handleChangeSubjectClick"

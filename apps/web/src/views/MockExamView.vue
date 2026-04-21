@@ -8,6 +8,7 @@ import { useMockExamPage } from '../composables/pages/useMockExamPage'
 import { normalizeExamCode } from '../router/examRouteContext'
 import { buildPracticeLocation, isSpecialPracticeExamEnabled } from '../router/practiceRouteContext'
 
+import ExamCountdownCard from '../components/countdown/ExamCountdownCard.vue'
 import MockExamOverviewPanel from '../components/mock-exam/MockExamOverviewPanel.vue'
 import MockExamYearSidebar from '../components/mock-exam/MockExamYearSidebar.vue'
 import MockExamDashboardPanel from '../components/mock-exam/MockExamDashboardPanel.vue'
@@ -139,6 +140,13 @@ async function openSpecialPractice() {
 
     <template v-else>
       <section class="campaign-shell">
+        <ExamCountdownCard
+          v-if="selectedExamCode"
+          class="campaign-countdown"
+          :exam-code="selectedExamCode"
+          :exam-title="currentExamTitle"
+        />
+
         <MockExamOverviewPanel :global-overview-panel="globalOverviewPanel" />
 
         <section v-if="showSpecialPracticeEntry" class="special-practice-entry learn-glass-panel">
