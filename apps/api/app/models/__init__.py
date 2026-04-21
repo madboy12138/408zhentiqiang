@@ -1,5 +1,6 @@
 from app.models.question import Question
 from app.models.comment import Comment, CommentLike
+from app.models.exam_schedule import ExamSchedule
 from app.models.exam_session import ExamSession, ExamSessionAnswer, ExamSessionItem
 from app.models.exam_question_type_binding import ExamQuestionTypeBinding
 from app.models.knowledge_guide import KnowledgeGuide
@@ -26,5 +27,6 @@ __all__ = [
     "QuestionTypeDefinition",
     "RubricTemplate",
     "ExamQuestionTypeBinding",
+    "ExamSchedule",
     "UserNote",
 ]

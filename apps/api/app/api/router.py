@@ -7,6 +7,7 @@ from app.api.v1.endpoints import (
     answers,
     auth,
     comments,
+    countdown,
     errors,
     exams,
     guides,
@@ -27,6 +28,7 @@ api_router.include_router(guides.router, prefix="/guides", tags=["guides"])
 api_router.include_router(questions.router, prefix="/questions", tags=["questions"])
 api_router.include_router(answers.router, prefix="/answers", tags=["answers"])
 api_router.include_router(exams.router, prefix="/exams", tags=["exams"])
+api_router.include_router(countdown.router, prefix="/countdown", tags=["countdown"])
 api_router.include_router(comments.router, prefix="/comments", tags=["comments"])
 api_router.include_router(wrong_book.router, prefix="/wrong-book", tags=["wrong-book"])
 api_router.include_router(errors.router, prefix="/errors", tags=["errors"])
