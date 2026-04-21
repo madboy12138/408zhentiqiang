@@ -4,6 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import {
   DEFAULT_API_BASE_URL,
+  DEFAULT_AGENT_BASE_URL,
   createViteDevEnv,
   devRuntimeDir,
   getDevRuntimeFilePath,
@@ -25,6 +26,9 @@ const env = createViteDevEnv(process.env)
 const explicitApiBaseUrl = String(process.env.VITE_API_BASE_URL || '')
   .trim()
   .replace(/\/+$/, '')
+const explicitAgentBaseUrl = String(process.env.VITE_AGENT_BASE_URL || '')
+  .trim()
+  .replace(/\/+$/, '')
 const hasPlaywrightOverride =
   String(process.env.PLAYWRIGHT_BACKEND_BASE_URL || '').trim() ||
   String(process.env.PLAYWRIGHT_BACKEND_PORT || '').trim()
@@ -41,6 +45,7 @@ function writeRuntimeFile() {
         service: serviceConfig.key,
         workspacePath: serviceConfig.workspacePath,
         apiBaseUrl: env.VITE_API_BASE_URL,
+        agentBaseUrl: env.VITE_AGENT_BASE_URL,
         wrapperPid: process.pid,
         childPid: child.pid,
         startedAt: new Date().toISOString()
@@ -64,10 +69,17 @@ const child = spawn(process.execPath, [viteBinPath, ...viteArgs], {
 
 console.log(`[vite-dev] workspace=${workspaceArg}`)
 console.log(`[vite-dev] VITE_API_BASE_URL=${env.VITE_API_BASE_URL}`)
+console.log(`[vite-dev] VITE_AGENT_BASE_URL=${env.VITE_AGENT_BASE_URL}`)
 
 if (explicitApiBaseUrl && explicitApiBaseUrl !== DEFAULT_API_BASE_URL && !hasPlaywrightOverride) {
   console.warn(
     `[vite-dev] ignored non-default VITE_API_BASE_URL=${explicitApiBaseUrl}; normal dev is fixed to ${DEFAULT_API_BASE_URL}`
+  )
+}
+
+if (explicitAgentBaseUrl && explicitAgentBaseUrl !== DEFAULT_AGENT_BASE_URL) {
+  console.warn(
+    `[vite-dev] using VITE_AGENT_BASE_URL=${explicitAgentBaseUrl}; normal dev default is ${DEFAULT_AGENT_BASE_URL}`
   )
 }
 

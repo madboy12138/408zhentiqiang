@@ -6,10 +6,13 @@ import { execFile, spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 
-import { resolveApiDir, resolveBackendPython } from './backend-python.mjs'
+import { resolveAgentDir, resolveAgentPython, resolveApiDir, resolveBackendPython } from './backend-python.mjs'
 import {
   DEFAULT_API_BASE_URL,
+  DEFAULT_AGENT_BASE_URL,
   DEV_ADMIN_PORT,
+  DEV_AGENT_HEALTH_URL,
+  DEV_AGENT_PORT,
   DEV_BACKEND_HEALTH_URL,
   DEV_HOST,
   DEV_SERVICES,
@@ -28,6 +31,7 @@ const DEFAULT_COMMAND = 'start'
 const POWERSHELL = process.platform === 'win32' ? 'powershell.exe' : 'pwsh'
 const TASKKILL = process.platform === 'win32' ? 'taskkill.exe' : ''
 const apiDir = resolveApiDir()
+const agentDir = resolveAgentDir()
 const frontendStartScript = path.join(repoRoot, 'scripts', 'start-vite-dev.mjs')
 const viteBinPath = path.join(repoRoot, 'node_modules', 'vite', 'bin', 'vite.js')
 const fixedPorts = DEV_SERVICES.map((service) => service.port)
@@ -131,25 +135,45 @@ if ($null -eq $process) {
 
 async function findNonDefaultRepoBackends() {
   const escapedApiDir = apiDir.replace(/'/g, "''")
+  const escapedAgentDir = agentDir.replace(/'/g, "''")
   const script = `
-$apiDir = '${escapedApiDir}'
+$backendConfigs = @(
+  @{ dir = '${escapedApiDir}'; port = 8000; key = 'api' },
+  @{ dir = '${escapedAgentDir}'; port = 8100; key = 'agent' }
+)
 $items = @(
   Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
     Where-Object {
       $commandLine = [string]$_.CommandLine
       $executablePath = [string]$_.ExecutablePath
-      $hasRepoPath = (
-        ($commandLine -and $commandLine.IndexOf($apiDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) -or
-        ($executablePath -and $executablePath.IndexOf($apiDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
-      )
+      $processName = [string]$_.Name
       $isRepoBackend = $commandLine -and (
-        $commandLine.IndexOf('app.main:app', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+        (
+          $commandLine.IndexOf('uvicorn', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+          $commandLine.IndexOf('app.main:app', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+        ) -or
         $commandLine.IndexOf('start_admin_e2e_backend.py', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
       )
-      $isNonDefaultPort = $commandLine -and
-        $commandLine.IndexOf('--port 8000', [System.StringComparison]::OrdinalIgnoreCase) -lt 0
+      $isShellProcess = $processName -and (
+        $processName.Equals('powershell.exe', [System.StringComparison]::OrdinalIgnoreCase) -or
+        $processName.Equals('pwsh.exe', [System.StringComparison]::OrdinalIgnoreCase)
+      )
+      $isNonDefaultRepoBackend = $false
+      foreach ($config in $backendConfigs) {
+        $backendDir = [string]$config.dir
+        $defaultPort = [string]$config.port
+        $hasRepoPath = (
+          ($commandLine -and $commandLine.IndexOf($backendDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) -or
+          ($executablePath -and $executablePath.IndexOf($backendDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+        )
+        $isDefaultPort = $commandLine -and
+          $commandLine.IndexOf("--port $defaultPort", [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+        if (-not $isShellProcess -and $hasRepoPath -and $isRepoBackend -and -not $isDefaultPort) {
+          $isNonDefaultRepoBackend = $true
+        }
+      }
 
-      $hasRepoPath -and $isRepoBackend -and $isNonDefaultPort
+      $isNonDefaultRepoBackend
     } |
     Sort-Object ProcessId |
     ForEach-Object {
@@ -172,16 +196,21 @@ if ($items.Count -eq 0) {
   return await runPowerShellJson(script)
 }
 
-function isRepoApiListener(entry, port) {
+function resolveWorkspaceDir(service) {
+  return path.join(repoRoot, service.workspacePath)
+}
+
+function isRepoBackendListener(entry, service) {
   const commandLine = entry.commandLine || ''
   const executablePath = entry.executablePath || ''
-  const hasRepoPath = includesCI(commandLine, apiDir) || includesCI(executablePath, apiDir)
+  const workspaceDir = resolveWorkspaceDir(service)
+  const hasRepoPath = includesCI(commandLine, workspaceDir) || includesCI(executablePath, workspaceDir)
 
   return (
-    hasRepoPath &&
+    (hasRepoPath || service.key === 'agent') &&
     includesCI(commandLine, 'uvicorn') &&
     includesCI(commandLine, 'app.main:app') &&
-    includesCI(commandLine, `--port ${port}`)
+    includesCI(commandLine, `--port ${service.port}`)
   )
 }
 
@@ -195,11 +224,11 @@ function classifyListener(service, listener) {
     return 'free'
   }
 
-  if (service.key === 'api' && isRepoApiListener(listener, service.port)) {
+  if (service.type === 'backend' && isRepoBackendListener(listener, service)) {
     return 'repo'
   }
 
-  if (service.key !== 'api' && isRepoFrontendListener(listener, service.port)) {
+  if (service.type === 'frontend' && isRepoFrontendListener(listener, service.port)) {
     return 'repo'
   }
 
@@ -259,7 +288,7 @@ async function killProcessTree(pid) {
 
 function cleanupRuntimeFiles(serviceStates) {
   for (const state of serviceStates) {
-    if (state.key === 'api') continue
+    if (state.type === 'backend') continue
     if (state.occupancy === 'repo') continue
     fs.rmSync(getDevRuntimeFilePath(state.key), { force: true })
   }
@@ -307,12 +336,12 @@ async function waitForRepoListeners(serviceKeys, timeoutMs = 20_000) {
   throw new Error(`Timed out waiting for ${serviceKeys.join(', ')} listeners to become ready.`)
 }
 
-async function fetchHealth() {
+async function fetchHealth(url = DEV_BACKEND_HEALTH_URL) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 1_500)
 
   try {
-    const response = await fetch(DEV_BACKEND_HEALTH_URL, {
+    const response = await fetch(url, {
       signal: controller.signal
     })
     const payload = await response.text()
@@ -332,7 +361,7 @@ async function fetchHealth() {
   }
 }
 
-async function waitForBackendHealth(backendChild, timeoutMs = 20_000) {
+async function waitForBackendHealth(backendChild, healthUrl = DEV_BACKEND_HEALTH_URL, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs
 
   while (Date.now() < deadline) {
@@ -340,7 +369,7 @@ async function waitForBackendHealth(backendChild, timeoutMs = 20_000) {
       throw new Error(`Backend exited before becoming healthy (exit=${backendChild.exitCode}).`)
     }
 
-    const health = await fetchHealth()
+    const health = await fetchHealth(healthUrl)
     if (health.ok) {
       return health
     }
@@ -482,10 +511,15 @@ async function commandDoctor() {
   ensureWindows()
 
   const serviceStates = await inspectServices()
-  const health = await fetchHealth()
+  const backendHealthStates = await Promise.all(
+    DEV_SERVICES.filter((service) => service.type === 'backend').map(async (service) => ({
+      service,
+      health: await fetchHealth(service.healthUrl)
+    }))
+  )
   const nonDefaultBackends = await findNonDefaultRepoBackends()
   const runtimeStatuses = serviceStates
-    .filter((state) => state.key !== 'api')
+    .filter((state) => state.type === 'frontend')
     .map((state) => ({
       service: state,
       runtime: normalizeRuntimeStatus(state, getRuntimeStatus(state.key, state.listener?.processId))
@@ -496,10 +530,16 @@ async function commandDoctor() {
     printDoctorServiceState(state)
   }
 
-  console.log(`[doctor] 后端健康检查: ${health.ok ? '正常' : '失败'} ${health.status || ''}`.trim())
-  console.log(`[doctor] 固定前端后端地址: ${DEFAULT_API_BASE_URL}`)
+  for (const { service, health } of backendHealthStates) {
+    console.log(`[doctor] ${service.label} 健康检查: ${health.ok ? '正常' : '失败'} ${health.status || ''}`.trim())
+  }
+  console.log(`[doctor] 固定 API 后端地址: ${DEFAULT_API_BASE_URL}`)
+  console.log(`[doctor] 固定 Agent 后端地址: ${DEFAULT_AGENT_BASE_URL}`)
   console.log(
     `[doctor] shell VITE_API_BASE_URL: ${process.env.VITE_API_BASE_URL ? process.env.VITE_API_BASE_URL : '<unset>'}`
+  )
+  console.log(
+    `[doctor] shell VITE_AGENT_BASE_URL: ${process.env.VITE_AGENT_BASE_URL ? process.env.VITE_AGENT_BASE_URL : '<unset>'}`
   )
   console.log(
     `[doctor] shell PLAYWRIGHT_BACKEND_*: ${
@@ -512,6 +552,7 @@ async function commandDoctor() {
   for (const { service, runtime } of runtimeStatuses) {
     if (runtime.state === 'active') {
       console.log(`[doctor] ${service.label} 当前目标后端: ${runtime.runtime.apiBaseUrl}`)
+      console.log(`[doctor] ${service.label} 当前 Agent 后端: ${runtime.runtime.agentBaseUrl || DEFAULT_AGENT_BASE_URL}`)
       continue
     }
 
@@ -548,21 +589,28 @@ async function commandDoctor() {
   )
   const hasFrontendTargetIssue =
     hasPlaywrightBackendEnv(process.env) ||
-    runtimeStatuses.some(({ runtime }) => runtime.state === 'active' && !isDefaultApiBaseUrl(runtime.runtime.apiBaseUrl)) ||
+    runtimeStatuses.some(
+      ({ runtime }) =>
+        runtime.state === 'active' &&
+        (!isDefaultApiBaseUrl(runtime.runtime.apiBaseUrl) ||
+          String(runtime.runtime.agentBaseUrl || DEFAULT_AGENT_BASE_URL).replace(/\/+$/, '') !== DEFAULT_AGENT_BASE_URL)
+    ) ||
     nonDefaultBackends.length > 0
+  const hasBackendHealthIssue = backendHealthStates.some(({ health }) => !health.ok)
+  const hasRunningRepoBackend = serviceStates.some((state) => state.type === 'backend' && state.occupancy === 'repo')
 
   let conclusion = '正常'
   let suggestion = '可以直接运行 npm run dev 启动固定端口开发栈。'
 
   if (hasNonRepoOccupants) {
     conclusion = '非仓库进程占端口'
-    suggestion = '请先停止占用 8000/5173/5174 的外部程序，再重新执行 npm run dev。'
-  } else if (!health.ok && serviceStates.some((state) => state.occupancy === 'repo')) {
+    suggestion = `请先停止占用 ${fixedPorts.join('/')} 的外部程序，再重新执行 npm run dev。`
+  } else if (hasBackendHealthIssue && hasRunningRepoBackend) {
     conclusion = '仓库残余进程已占端口'
     suggestion = '先执行 npm run dev:stop 清理残余进程，再重新执行 npm run dev。'
-  } else if (!health.ok) {
+  } else if (hasBackendHealthIssue) {
     conclusion = '后端未就绪'
-    suggestion = '请先执行 npm run dev 或 npm run dev:api:logs，确认 http://127.0.0.1:8000/api/v1/health 可访问。'
+    suggestion = '请先执行 npm run dev，确认 API 与 Agent 后端健康检查都可访问。'
   } else if (hasFrontendTargetIssue || hasRepoPortMismatch) {
     conclusion = '前端目标后端异常'
     suggestion = '请优先使用 npm run dev；如仍异常，先执行 npm run dev:stop 再重启。'
@@ -581,7 +629,7 @@ async function commandStop() {
 
   try {
     if (repoStates.length === 0) {
-      console.log('[dev-stop] no repo listeners are occupying 8000/5173/5174.')
+      console.log(`[dev-stop] no repo listeners are occupying ${fixedPorts.join('/')}.`)
     } else {
       await stopRepoListeners(repoStates)
       await waitForPortsToBecomeFree(repoStates.map((state) => state.port))
@@ -655,7 +703,7 @@ async function commandStart() {
   managedProcesses.push(backendManaged)
 
   try {
-    await waitForBackendHealth(backendManaged.child)
+    await waitForBackendHealth(backendManaged.child, DEV_BACKEND_HEALTH_URL)
   } catch (error) {
     console.error(`[dev] backend failed to become healthy: ${error instanceof Error ? error.message : String(error)}`)
     shuttingDown = true
@@ -663,8 +711,31 @@ async function commandStart() {
     process.exit(1)
   }
 
+  const agentManaged = spawnManagedProcess({
+    key: 'agent',
+    prefix: '[agent]',
+    command: resolveAgentPython(agentDir),
+    args: ['-m', 'uvicorn', 'app.main:app', '--host', DEV_HOST, '--port', String(DEV_AGENT_PORT), '--reload'],
+    cwd: agentDir,
+    env: {
+      ...process.env,
+      PYTHONUNBUFFERED: '1'
+    }
+  })
+  managedProcesses.push(agentManaged)
+
+  try {
+    await waitForBackendHealth(agentManaged.child, DEV_AGENT_HEALTH_URL)
+  } catch (error) {
+    console.error(`[dev] agent failed to become healthy: ${error instanceof Error ? error.message : String(error)}`)
+    shuttingDown = true
+    await stopManagedProcesses(managedProcesses, { reason: 'agent startup failed' })
+    process.exit(1)
+  }
+
   const frontendEnv = createViteDevEnv(process.env, {
-    forceDefaultApiBase: true
+    forceDefaultApiBase: true,
+    forceDefaultAgentBase: true
   })
 
   const webManaged = spawnManagedProcess({

@@ -7,39 +7,52 @@ const scriptsDir = path.dirname(fileURLToPath(import.meta.url))
 
 export const repoRoot = path.resolve(scriptsDir, '..')
 export const defaultApiDir = path.join(repoRoot, 'apps', 'api')
+export const defaultAgentDir = path.join(repoRoot, 'apps', 'agent')
 
 export function resolveApiDir(apiDir = defaultApiDir) {
   return path.resolve(apiDir)
 }
 
-function getPythonCandidates(apiDir) {
+export function resolveAgentDir(agentDir = defaultAgentDir) {
+  return path.resolve(agentDir)
+}
+
+function getPythonCandidates(workspaceDir) {
   return [
-    path.join(apiDir, '.venv', 'Scripts', 'python.exe'),
-    path.join(apiDir, '.venv', 'bin', 'python'),
+    path.join(workspaceDir, '.venv', 'Scripts', 'python.exe'),
+    path.join(workspaceDir, '.venv', 'bin', 'python'),
   ]
 }
 
-function formatMissingPythonMessage(apiDir, overridePath) {
+function formatMissingPythonMessage(workspaceDir, overridePath, envVarName, serviceLabel, fallbackCommands = []) {
   const lines = []
 
   if (overridePath) {
-    lines.push(`API_PYTHON points to a missing file: ${overridePath}`)
+    lines.push(`${envVarName} points to a missing file: ${overridePath}`)
   } else {
-    lines.push('Backend Python interpreter was not found.')
+    lines.push(`${serviceLabel} was not found.`)
   }
 
   lines.push('Checked paths:')
-  for (const candidate of getPythonCandidates(apiDir)) {
+  for (const candidate of getPythonCandidates(workspaceDir)) {
     lines.push(`- ${candidate}`)
   }
-  lines.push('Set API_PYTHON to override the interpreter path for CI or custom environments.')
+  if (fallbackCommands.length > 0) {
+    lines.push(`Fallback commands: ${fallbackCommands.join(', ')}`)
+  }
+  lines.push(`Set ${envVarName} to override the interpreter path for CI or custom environments.`)
 
   return lines.join('\n')
 }
 
-export function resolveBackendPython(apiDir = defaultApiDir) {
+export function resolveBackendPython(apiDir = defaultApiDir, options = {}) {
+  const {
+    envVarName = 'API_PYTHON',
+    serviceLabel = 'Backend Python interpreter',
+    fallbackCommands = []
+  } = options
   const resolvedApiDir = resolveApiDir(apiDir)
-  const overridePath = process.env.API_PYTHON?.trim()
+  const overridePath = String(process.env[envVarName] || '').trim()
 
   if (overridePath) {
     const resolvedOverride = path.resolve(overridePath)
@@ -47,7 +60,7 @@ export function resolveBackendPython(apiDir = defaultApiDir) {
       return resolvedOverride
     }
 
-    throw new Error(formatMissingPythonMessage(resolvedApiDir, resolvedOverride))
+    throw new Error(formatMissingPythonMessage(resolvedApiDir, resolvedOverride, envVarName, serviceLabel, fallbackCommands))
   }
 
   for (const candidate of getPythonCandidates(resolvedApiDir)) {
@@ -56,7 +69,20 @@ export function resolveBackendPython(apiDir = defaultApiDir) {
     }
   }
 
-  throw new Error(formatMissingPythonMessage(resolvedApiDir))
+  if (fallbackCommands.length > 0) {
+    return fallbackCommands[0]
+  }
+
+  throw new Error(formatMissingPythonMessage(resolvedApiDir, '', envVarName, serviceLabel, fallbackCommands))
+}
+
+export function resolveAgentPython(agentDir = defaultAgentDir) {
+  const fallbackCommands = process.platform === 'win32' ? ['py'] : ['python3', 'python']
+  return resolveBackendPython(agentDir, {
+    envVarName: 'AGENT_PYTHON',
+    serviceLabel: 'Agent Python interpreter',
+    fallbackCommands
+  })
 }
 
 function shellQuote(argument) {
