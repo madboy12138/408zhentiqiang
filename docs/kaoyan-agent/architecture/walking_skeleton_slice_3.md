@@ -1755,6 +1755,8 @@ default_study_phase: str = "first_pass"
 | DB 短轮询 1s 间隔，高并发时 DB CPU 会被打到 | MVP 不做负载测试；记录为 Slice 4 事项（引入 in-memory queue 或 LISTEN/NOTIFY）|
 | adopt 并发两次写入两个 is_active=TRUE plan | 部分唯一索引 `uq_plans_user_active WHERE is_active=TRUE` 天然拦截；第二次 `IntegrityError` → 500；前端按钮应该 disable 避免触发 |
 | regenerate 并发（防抖只有 10s） | 10s 足够覆盖 LLM 生成；前端按钮在 pending 态 disable |
+| `plan_adoption` 的 `ref_type="plan_task"` 但 `ref_id` 存 `StudyPlan.id` | 未来报表口径可能误读；后续 migration 新增 `study_plan` ref_type，并把 adopt 写入语义改为 `ref_type="study_plan"` |
+| `plan_generations.status='pending'` 可能因后台线程异常退出而成为孤儿 | 后续按 `started_at + timeout_window < now()` 清理 orphan pending，再允许用户重新生成 |
 | `user_knowledge_states` 公式 S3-E 未覆盖 8 题外的 points | 接受；Slice 4+ 首次 practice 时补；plan 生成 prompt 只用"已知的 points"，不假设全知识图谱 |
 | diagnostic seed JSON 题目被运营删除 | JOIN `public.questions` 时缺失 → 启动时 `diagnostic_service.load_seed()` 校验，若有缺失直接报错阻止 app 启动；避免 runtime 发现 |
 | `target_exam_date` 硬编码 2026-12-19 会过期 | config.py `default_exam_date` 字段，v1.1 改动。**Slice 3 不做"goal 设置卡"** |

@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import date
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -52,6 +53,13 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"
+    llm_plan_timeout_seconds: int = 30
+    llm_plan_max_retries: int = 2
+    llm_plan_prompt_version: str = "1.0"
+    default_exam_date: date = date(2026, 12, 19)
+    default_daily_minutes_weekday: int = 60
+    default_daily_minutes_weekend: int = 120
+    default_study_phase: str = "first_pass"
 
     cors_origins: list[str] = [
         "http://127.0.0.1:5173",
@@ -60,6 +68,7 @@ class Settings(BaseSettings):
         "tauri://localhost",
     ]
     sse_heartbeat_seconds: int = 15
+    sse_poll_interval_seconds: float = 1.0
     idempotency_ttl_seconds: int = 300
     agent_force_action_error: str = ""
 

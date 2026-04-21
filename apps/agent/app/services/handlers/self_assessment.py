@@ -8,7 +8,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE, SelfAssessmentSubmitPayload
+from app.cards.onboarding_welcome import ONBOARDING_WELCOME_CARD_TYPE, build_onboarding_progress_payload
+from app.core.config import settings
 from app.models import LearningActivity, SelfAssessment
+from app.services.diagnostic_service import build_diagnostic_card
+from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 
 
 @dataclass(frozen=True)
@@ -128,3 +132,33 @@ def handle_self_assessment_submit(
         },
         completed_payload=_serialize_completed_payload(assessments, submitted_at=submitted_at),
     )
+
+
+class SelfAssessmentSubmitHandler(CardActionHandler):
+    card_type = "self_assessment"
+    action_id = "submit"
+    allowed_states = {"active"}
+
+    def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
+        if settings.agent_force_action_error == "self_assessment.submit":
+            raise RuntimeError("forced self_assessment.submit error")
+
+        parsed = SelfAssessmentSubmitPayload.model_validate(payload)
+        result = handle_self_assessment_submit(db, user_id=context.user_id, payload=parsed)
+        diagnostic_card = build_diagnostic_card(db, user_id=context.user_id)
+        return HandlerResult(
+            response_result=result.response_result,
+            card_patch={
+                "state": "completed",
+                "payload": result.completed_payload,
+                "actions": [],
+            },
+            idempotency_action="self_assessment.submit",
+            follow_up_card_type_patches=[
+                (
+                    ONBOARDING_WELCOME_CARD_TYPE,
+                    {"payload": build_onboarding_progress_payload("diagnostic")},
+                )
+            ],
+            follow_up_messages=[[diagnostic_card]],
+        )

@@ -12,7 +12,7 @@ from tests.helpers import create_thread_with_initial_stream, find_first_card, po
 def test_card_action_reuses_cached_idempotency_response_without_duplicate_writes(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     create_thread_with_initial_stream(app_client)
-    card = find_first_card(SessionLocal)
+    card = find_first_card(SessionLocal, card_type="self_assessment")
     idempotency_key = uuid4()
 
     first = post_card_submit(app_client, card_id=card["card_id"], idempotency_key=idempotency_key)
@@ -27,20 +27,20 @@ def test_card_action_reuses_cached_idempotency_response_without_duplicate_writes
         update_count = db.scalar(select(func.count()).select_from(ThreadEvent).where(ThreadEvent.event_name == "card.update"))
         key_count = db.scalar(select(func.count()).select_from(IdempotencyKey))
     assert activity_count == 1
-    assert update_count == 1
+    assert update_count == 2
     assert key_count == 1
 
 
 def test_card_action_rejects_cross_user_idempotency_key_reuse(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     create_thread_with_initial_stream(app_client)
-    first_card = find_first_card(SessionLocal, user_id=42)
+    first_card = find_first_card(SessionLocal, user_id=42, card_type="self_assessment")
     idempotency_key = uuid4()
     first = post_card_submit(app_client, card_id=first_card["card_id"], idempotency_key=idempotency_key)
     assert first.status_code == 200
 
     create_thread_with_initial_stream(app_client, account="other_user")
-    other_card = find_first_card(SessionLocal, user_id=7)
+    other_card = find_first_card(SessionLocal, user_id=7, card_type="self_assessment")
     response = post_card_submit(
         app_client,
         card_id=other_card["card_id"],

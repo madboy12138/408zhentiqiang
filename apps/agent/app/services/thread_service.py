@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
@@ -13,6 +12,10 @@ from sqlalchemy.orm import Session
 
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.models import Message, SelfAssessment, Thread, ThreadEvent
+from app.services.diagnostic_service import build_diagnostic_card
+from app.services.greeting_service import maybe_build_daily_greeting_card
+from app.services.onboarding_service import build_onboarding_welcome_card, derive_onboarding_stage
+from app.services.plan_service import load_latest_plan_card
 
 
 WELCOME_TEXT = "欢迎使用 408 备考 Agent。先用 30 秒做个自评，让我了解你的基础。"
@@ -197,6 +200,15 @@ def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamE
     if thread.kind != "home":
         return []
 
+    user_id = int(thread.user_id)
+    stage = derive_onboarding_stage(db, user_id=user_id)
+
+    if stage.name == "completed":
+        greeting_card = maybe_build_daily_greeting_card(db, user_id=user_id)
+        if greeting_card is None:
+            return []
+        return _emit_assistant_message(db, thread=thread, content=[greeting_card])
+
     if int(thread.last_event_seq or 0) > 0:
         return []
 
@@ -206,7 +218,25 @@ def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamE
         _emit_assistant_message(
             db,
             thread=thread,
-            content=[_build_self_assessment_card(db, user_id=int(thread.user_id))],
+            content=[build_onboarding_welcome_card(stage.name)],
+        )
+    )
+
+    if stage.name == "diagnostic":
+        events.extend(_emit_assistant_message(db, thread=thread, content=[build_diagnostic_card(db, user_id=user_id)]))
+        return events
+
+    if stage.name == "plan":
+        plan_card = load_latest_plan_card(db, user_id=user_id)
+        if plan_card is not None:
+            events.extend(_emit_assistant_message(db, thread=thread, content=[plan_card]))
+        return events
+
+    events.extend(
+        _emit_assistant_message(
+            db,
+            thread=thread,
+            content=[_build_self_assessment_card(db, user_id=user_id)],
         )
     )
     return events
@@ -262,15 +292,3 @@ def build_thread_stream(
     except Exception:
         db.rollback()
         raise
-
-
-def iter_thread_stream(events: list[StreamEvent], *, heartbeat_seconds: int = 15):
-    for event in events:
-        yield format_sse_event(seq=event.seq, event_name=event.event_name, payload=event.payload)
-
-    if heartbeat_seconds <= 0:
-        return
-
-    while True:
-        time.sleep(heartbeat_seconds)
-        yield ": ping\n\n"

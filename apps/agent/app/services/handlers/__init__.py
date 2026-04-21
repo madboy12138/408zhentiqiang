@@ -1,3 +1,22 @@
-from app.services.handlers.self_assessment import handle_self_assessment_submit
+from app.services.handlers.base import CardActionHandler
+from app.services.handlers.diagnostic_test import DiagnosticTestSubmitHandler
+from app.services.handlers.plan_card import PlanCardAdoptHandler, PlanCardRegenerateHandler
+from app.services.handlers.self_assessment import SelfAssessmentSubmitHandler
 
-__all__ = ["handle_self_assessment_submit"]
+_REGISTRY: dict[tuple[str, str], CardActionHandler] = {}
+
+
+def register(handler: CardActionHandler) -> None:
+    _REGISTRY[(handler.card_type, handler.action_id)] = handler
+
+
+def resolve(card_type: str, action_id: str) -> CardActionHandler | None:
+    return _REGISTRY.get((card_type, action_id))
+
+
+register(SelfAssessmentSubmitHandler())
+register(DiagnosticTestSubmitHandler())
+register(PlanCardAdoptHandler())
+register(PlanCardRegenerateHandler())
+
+__all__ = ["CardActionHandler", "register", "resolve"]

@@ -53,12 +53,14 @@ def create_thread_with_initial_stream(app_client, *, account: str = "agent_user"
     return thread, stream_text
 
 
-def find_first_card(SessionLocal, *, user_id: int = 42) -> dict:
+def find_first_card(SessionLocal, *, user_id: int = 42, card_type: str | None = None) -> dict:
     with SessionLocal() as db:
         messages = db.scalars(select(Message).where(Message.user_id == user_id).order_by(Message.created_at.asc())).all()
         for message in messages:
             for part in message.content or []:
                 if isinstance(part, dict) and part.get("type") == "card":
+                    if card_type and part.get("card_type") != card_type:
+                        continue
                     return part
     raise AssertionError("card not found")
 
@@ -88,6 +90,27 @@ def post_card_submit(
             "card_id": card_id,
             "action_id": "submit",
             "payload": payload or valid_self_assessment_payload(),
+            "idempotency_key": str(idempotency_key or uuid4()),
+        },
+        headers=auth_headers(account),
+    )
+
+
+def post_card_action(
+    app_client,
+    *,
+    card_id: str,
+    action_id: str,
+    account: str = "agent_user",
+    payload: dict | None = None,
+    idempotency_key=None,
+):
+    return app_client.post(
+        "/api/v1/cards/action",
+        json={
+            "card_id": card_id,
+            "action_id": action_id,
+            "payload": payload or {},
             "idempotency_key": str(idempotency_key or uuid4()),
         },
         headers=auth_headers(account),

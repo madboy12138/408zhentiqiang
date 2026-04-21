@@ -13,12 +13,12 @@ class LearningActivity(Base):
     __tablename__ = "learning_activities"
     __table_args__ = (
         CheckConstraint(
-            "type IN ('lecture','practice','review','concept_explained','diagnostic','self_assessment')",
+            "type IN ('lecture','practice','review','concept_explained','diagnostic','self_assessment','plan_adoption')",
             name="ck_learning_activities_type",
         ),
         CheckConstraint(
             "ref_type IN ('watch_session','practice_session','question_attempt','review_session',"
-            "'review_attempt','concept_explanation','diagnostic_test','self_assessment')",
+            "'review_attempt','concept_explanation','diagnostic_test','self_assessment','plan_task')",
             name="ck_learning_activities_ref_type",
         ),
         Index("idx_la_user_occurred", "user_id", "occurred_at"),

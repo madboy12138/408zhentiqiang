@@ -1,0 +1,274 @@
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
+
+from fastapi import HTTPException, status
+from sqlalchemy import and_, select
+from sqlalchemy.orm import Session
+
+from app.cards.plan_card import PLAN_CARD_TYPE, PLAN_CARD_VERSION
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models import LearningActivity, PlanGeneration, PlanTask, StudyPlan
+from app.services import background_tasks
+from app.services.llm_plan import PlanGenerationOutcome, generate_plan_preview
+from app.services.thread_events import append_card_update_event, find_owned_card, patch_message_card
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _error(status_code: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
+
+
+def create_pending_plan_card(db: Session, *, user_id: int, diagnostic_test_id: str) -> dict:
+    generation = PlanGeneration(
+        user_id=user_id,
+        diagnostic_test_id=UUID(str(diagnostic_test_id)),
+        status="pending",
+        model=settings.deepseek_model,
+        prompt_version=settings.llm_plan_prompt_version,
+        started_at=_now(),
+    )
+    db.add(generation)
+    db.flush()
+
+    return build_pending_plan_card(generation_id=str(generation.id), diagnostic_test_id=diagnostic_test_id)
+
+
+def build_pending_plan_card(*, generation_id: str, diagnostic_test_id: str) -> dict:
+    return {
+        "type": "card",
+        "card_id": str(uuid4()),
+        "card_type": PLAN_CARD_TYPE,
+        "card_version": PLAN_CARD_VERSION,
+        "state": "pending",
+        "payload": {
+            "diagnostic_test_id": diagnostic_test_id,
+            "generation_id": generation_id,
+            "rationale": "正在生成 14 天计划",
+            "tasks": [],
+        },
+        "actions": [{"action_id": "regenerate", "label": "重新生成", "kind": "secondary", "handler": "server"}],
+        "meta": {"source": "system", "journey": "journey_1_onboarding", "exam_code": "408"},
+    }
+
+
+def build_plan_card_from_plan(plan: StudyPlan, tasks: list[PlanTask], *, state: str | None = None) -> dict:
+    return {
+        "type": "card",
+        "card_id": str(uuid4()),
+        "card_type": PLAN_CARD_TYPE,
+        "card_version": PLAN_CARD_VERSION,
+        "state": state or ("completed" if plan.is_active else "active"),
+        "payload": {
+            "plan_id": str(plan.id),
+            "valid_from": plan.valid_from.isoformat(),
+            "valid_to": plan.valid_to.isoformat(),
+            "rationale": (plan.generation_context_json or {}).get("rationale") or "已生成 14 天学习计划。",
+            "tasks": [_serialize_task(task) for task in tasks],
+        },
+        "actions": [] if plan.is_active else _active_actions(),
+        "meta": {"source": "system", "journey": "journey_1_onboarding", "exam_code": "408"},
+    }
+
+
+def _active_actions(*, plan_available: bool = True) -> list[dict]:
+    actions = [{"action_id": "regenerate", "label": "重新生成", "kind": "secondary", "handler": "server"}]
+    if plan_available:
+        actions.insert(0, {"action_id": "adopt", "label": "采纳计划", "kind": "primary", "handler": "server"})
+    return actions
+
+
+def _serialize_task(task: PlanTask) -> dict:
+    return {
+        "id": str(task.id),
+        "date": task.date.isoformat(),
+        "section": task.section,
+        "task_type": task.task_type,
+        "title": task.title,
+        "estimated_minutes": int(task.estimated_minutes),
+        "point_ids": task.point_ids or [],
+        "narrative": task.narrative,
+        "sort_order": int(task.sort_order or 0),
+    }
+
+
+def _persist_plan_generation_sync(
+    *,
+    user_id: int,
+    card_id: str,
+    generation_id: str,
+    outcome: PlanGenerationOutcome,
+) -> None:
+    with SessionLocal() as db:
+        try:
+            generation = db.scalar(
+                select(PlanGeneration)
+                .where(and_(PlanGeneration.id == UUID(generation_id), PlanGeneration.user_id == user_id))
+                .with_for_update()
+            )
+            if generation is None:
+                return
+
+            now = _now()
+            generation.status = outcome.status
+            generation.request_json = outcome.request_json
+            generation.response_json = outcome.response_json
+            generation.error_code = outcome.error_code
+            generation.error_message = outcome.error_message
+            generation.completed_at = now
+
+            plan_id: str | None = None
+            valid_from = date.fromisoformat(outcome.request_json["valid_from"])
+            valid_to = date.fromisoformat(outcome.request_json["valid_to"])
+            tasks_payload: list[dict] = []
+            if outcome.status == "succeeded":
+                plan = StudyPlan(
+                    user_id=user_id,
+                    valid_from=valid_from,
+                    valid_to=valid_to,
+                    is_active=False,
+                    generation_context_json={
+                        "generation_id": str(generation.id),
+                        "rationale": outcome.rationale,
+                        "request": outcome.request_json,
+                    },
+                )
+                db.add(plan)
+                db.flush()
+                plan_id = str(plan.id)
+                for sort_order, task in enumerate(outcome.tasks, start=1):
+                    row = PlanTask(
+                        plan_id=plan.id,
+                        user_id=user_id,
+                        date=task.date,
+                        section=task.section,
+                        task_type=task.task_type,
+                        task_source="auto",
+                        point_ids=list(task.point_ids or []),
+                        estimated_minutes=task.estimated_minutes,
+                        title=task.title,
+                        narrative=task.narrative,
+                        sort_order=sort_order,
+                    )
+                    db.add(row)
+                    db.flush()
+                    tasks_payload.append(_serialize_task(row))
+
+            patch = {
+                "state": "active",
+                "payload": {
+                    "plan_id": plan_id,
+                    "generation_id": str(generation.id),
+                    "valid_from": valid_from.isoformat(),
+                    "valid_to": valid_to.isoformat(),
+                    "rationale": outcome.rationale,
+                    "tasks": tasks_payload,
+                    "error": {
+                        "code": outcome.error_code,
+                        "message": outcome.error_message,
+                    }
+                    if outcome.status == "failed"
+                    else None,
+                },
+                "actions": _active_actions(plan_available=plan_id is not None),
+            }
+            located = find_owned_card(db, user_id=user_id, card_id=UUID(card_id))
+            patch_message_card(located.message, card_id=UUID(card_id), patch=patch)
+            append_card_update_event(db, message=located.message, card_id=UUID(card_id), patch=patch)
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+
+
+async def generate_plan_for_card(*, user_id: int, card_id: str, generation_id: str, diagnostic_test_id: str) -> None:
+    outcome = await generate_plan_preview(user_id=user_id, diagnostic_test_id=diagnostic_test_id)
+    await asyncio.to_thread(
+        _persist_plan_generation_sync,
+        user_id=user_id,
+        card_id=card_id,
+        generation_id=generation_id,
+        outcome=outcome,
+    )
+
+
+def submit_plan_generation(*, user_id: int, card_id: str, generation_id: str, diagnostic_test_id: str) -> None:
+    background_tasks.submit(
+        lambda: generate_plan_for_card(
+            user_id=user_id,
+            card_id=card_id,
+            generation_id=generation_id,
+            diagnostic_test_id=diagnostic_test_id,
+        )
+    )
+
+
+def adopt_plan(db: Session, *, user_id: int, plan_id: str) -> dict:
+    plan = db.scalar(
+        select(StudyPlan)
+        .where(and_(StudyPlan.id == UUID(plan_id), StudyPlan.user_id == user_id))
+        .with_for_update()
+    )
+    if plan is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "plan_not_found", "计划不存在或不属于当前用户")
+    if plan.is_active:
+        return {"plan_id": str(plan.id), "already_active": True}
+
+    now = _now()
+    old_active = db.scalars(
+        select(StudyPlan).where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True))).with_for_update()
+    ).all()
+    for item in old_active:
+        item.is_active = False
+
+    plan.is_active = True
+    activity = LearningActivity(
+        user_id=user_id,
+        type="plan_adoption",
+        ref_type="plan_task",
+        ref_id=str(plan.id),
+        duration_ms=0,
+        alignment="aligned",
+        occurred_at=now,
+    )
+    db.add(activity)
+    db.flush()
+    return {"plan_id": str(plan.id), "learning_activity_id": str(activity.id), "adopted_at": now.isoformat()}
+
+
+def regenerate_plan(db: Session, *, user_id: int, diagnostic_test_id: str) -> PlanGeneration:
+    recent = db.scalar(
+        select(PlanGeneration)
+        .where(and_(PlanGeneration.user_id == user_id, PlanGeneration.status == "pending"))
+        .order_by(PlanGeneration.created_at.desc())
+    )
+    if recent is not None:
+        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, "llm_unavailable", "计划正在生成中")
+
+    generation = PlanGeneration(
+        user_id=user_id,
+        diagnostic_test_id=UUID(str(diagnostic_test_id)),
+        status="pending",
+        model=settings.deepseek_model,
+        prompt_version=settings.llm_plan_prompt_version,
+        started_at=_now(),
+    )
+    db.add(generation)
+    db.flush()
+    return generation
+
+
+def load_latest_plan_card(db: Session, *, user_id: int) -> dict | None:
+    plan = db.scalar(
+        select(StudyPlan).where(StudyPlan.user_id == user_id).order_by(StudyPlan.generated_at.desc())
+    )
+    if plan is None:
+        return None
+    tasks = db.scalars(select(PlanTask).where(PlanTask.plan_id == plan.id).order_by(PlanTask.sort_order.asc())).all()
+    return build_plan_card_from_plan(plan, tasks)

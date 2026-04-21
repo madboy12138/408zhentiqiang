@@ -13,7 +13,7 @@ from tests.helpers import create_home_thread, create_thread_with_initial_stream,
 def test_initial_home_messages_include_welcome_and_active_self_assessment(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     thread, stream_text = create_thread_with_initial_stream(app_client)
-    card = find_first_card(SessionLocal)
+    card = find_first_card(SessionLocal, card_type="self_assessment")
 
     assert "欢迎使用 408 备考 Agent" in stream_text
     assert '"type":"card"' in stream_text
@@ -23,10 +23,10 @@ def test_initial_home_messages_include_welcome_and_active_self_assessment(app_cl
     assert card["actions"][0]["action_id"] == "submit"
 
     replay_text = read_thread_stream(app_client, thread_id=thread["id"])
-    assert "id: 7" not in replay_text
+    assert "id: 10" not in replay_text
     with SessionLocal() as db:
         stored_thread = db.scalar(select(Thread).where(Thread.id == UUID(thread["id"])))
-    assert stored_thread.last_event_seq == 6
+    assert stored_thread.last_event_seq == 9
 
 
 def test_initial_home_messages_restore_completed_self_assessment_card(app_client, sqlite_engine) -> None:
@@ -52,19 +52,17 @@ def test_initial_home_messages_restore_completed_self_assessment_card(app_client
         db.commit()
 
     create_thread_with_initial_stream(app_client, account="other_user")
-    card = find_first_card(SessionLocal, user_id=7)
+    card = find_first_card(SessionLocal, user_id=7, card_type="diagnostic_test")
 
-    assert card["state"] == "completed"
-    assert card["actions"] == []
-    assert card["payload"]["entries"]["DS"]["level"] == "basic"
-    assert card["payload"]["entries"]["DS"]["notes"] == "链表不熟"
-    assert card["payload"]["self_assessment_id"]
+    assert card["state"] == "active"
+    assert card["payload"]["phase"] == "basic"
+    assert len(card["payload"]["questions"]) == 8
 
 
 def test_initial_home_messages_do_not_repeat_after_backend_restart_like_reconnect(app_client) -> None:
     thread = create_home_thread(app_client)
     first_stream = read_thread_stream(app_client, thread_id=thread["id"])
-    reconnect_stream = read_thread_stream(app_client, thread_id=thread["id"], last_event_id="6")
+    reconnect_stream = read_thread_stream(app_client, thread_id=thread["id"], last_event_id="9")
 
     assert "欢迎使用 408 备考 Agent" in first_stream
     assert reconnect_stream == ""

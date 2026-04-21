@@ -15,9 +15,9 @@ from app.db.session import get_db
 from app.services.thread_service import (
     build_thread_stream,
     create_or_get_thread,
-    iter_thread_stream,
     serialize_thread,
 )
+from app.services.stream_service import iter_thread_stream
 
 router = APIRouter()
 
@@ -74,6 +74,11 @@ def stream_thread(
         last_event_id=parsed_last_event_id,
     )
     return StreamingResponse(
-        iter_thread_stream(events, heartbeat_seconds=int(settings.sse_heartbeat_seconds)),
+        iter_thread_stream(
+            thread_id=thread_id,
+            initial_events=events,
+            heartbeat_seconds=int(settings.sse_heartbeat_seconds),
+            poll_interval_seconds=float(settings.sse_poll_interval_seconds),
+        ),
         media_type="text/event-stream",
     )

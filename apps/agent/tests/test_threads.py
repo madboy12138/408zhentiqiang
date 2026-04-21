@@ -59,10 +59,10 @@ def test_stream_replays_and_creates_initial_messages_once(app_client) -> None:
         assert response.status_code == 200
         iterator = response.iter_text()
         chunks = []
-        for _ in range(5):
+        for _ in range(9):
             chunks.append(next(iterator))
             joined = "".join(chunks)
-            if joined.count("event:") >= 6:
+            if joined.count("event:") >= 9:
                 break
         first = "".join(chunks)
 
@@ -85,15 +85,15 @@ def test_stream_replays_and_creates_initial_messages_once(app_client) -> None:
         assert response.status_code == 200
         iterator = response.iter_text()
         chunks = []
-        for _ in range(6):
+        for _ in range(9):
             chunks.append(next(iterator))
-            if "".join(chunks).count("event:") >= 6:
+            if "".join(chunks).count("event:") >= 9:
                 break
         first = "".join(chunks)
 
     assert "event: message.start" in first
     assert "欢迎使用 408 备考 Agent" in first
-    assert "id: 7" not in first
+    assert "id: 10" not in first
 
 
 def test_stream_404_for_other_user(app_client) -> None:

@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.db.bootstrap import load_model_modules
 from app.db.session import SessionLocal
 from app.services.card_service import cleanup_expired_idempotency_keys
+from app.services.diagnostic_seed import validate_diagnostic_seed
 
 load_model_modules()
 
@@ -18,6 +19,7 @@ async def lifespan(_app: FastAPI):
     db: Session = SessionLocal()
     try:
         cleanup_expired_idempotency_keys(db)
+        validate_diagnostic_seed(db)
     finally:
         db.close()
     yield

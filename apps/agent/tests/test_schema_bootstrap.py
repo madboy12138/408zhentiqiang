@@ -17,6 +17,13 @@ def test_agent_metadata_includes_expected_tables() -> None:
     assert "kaoyan_agent.idempotency_keys" in table_names
     assert "kaoyan_agent.self_assessments" in table_names
     assert "kaoyan_agent.learning_activities" in table_names
+    assert "kaoyan_agent.diagnostic_tests" in table_names
+    assert "kaoyan_agent.diagnostic_answers" in table_names
+    assert "kaoyan_agent.study_plans" in table_names
+    assert "kaoyan_agent.plan_tasks" in table_names
+    assert "kaoyan_agent.user_knowledge_states" in table_names
+    assert "kaoyan_agent.user_activity_streaks" in table_names
+    assert "kaoyan_agent.plan_generations" in table_names
 
 
 def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
@@ -34,3 +41,10 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "idempotency_keys" in names
     assert "self_assessments" in names
     assert "learning_activities" in names
+    assert "diagnostic_tests" in names
+    assert "diagnostic_answers" in names
+    assert "study_plans" in names
+    assert "plan_tasks" in names
+    assert "user_knowledge_states" in names
+    assert "user_activity_streaks" in names
+    assert "plan_generations" in names

@@ -1,0 +1,54 @@
+{
+  "exam_code": "408",
+  "level": "basic",
+  "questions": [
+    {
+      "sequence_number": 1,
+      "section": "DS",
+      "difficulty": "easy",
+      "question_uid": "q_db0fa589c7064116b7e5b751f97c8778"
+    },
+    {
+      "sequence_number": 2,
+      "section": "DS",
+      "difficulty": "medium",
+      "question_uid": "q_36e8a53e470e45dd9d2d438fb8554271"
+    },
+    {
+      "sequence_number": 3,
+      "section": "CO",
+      "difficulty": "easy",
+      "question_uid": "q_fabd5e15eae44e69bf9603bca8adbb2b"
+    },
+    {
+      "sequence_number": 4,
+      "section": "CO",
+      "difficulty": "medium",
+      "question_uid": "q_7dcfd0c42a2241139b327bd5b3336c2c"
+    },
+    {
+      "sequence_number": 5,
+      "section": "OS",
+      "difficulty": "easy",
+      "question_uid": "q_8b959a723e1a414397495730845a9bd0"
+    },
+    {
+      "sequence_number": 6,
+      "section": "OS",
+      "difficulty": "medium",
+      "question_uid": "q_9d6a89f8ba5842b19a078367dbfd6dea"
+    },
+    {
+      "sequence_number": 7,
+      "section": "CN",
+      "difficulty": "easy",
+      "question_uid": "q_c7b4f0dcb6a04123965eacfbc13e3234"
+    },
+    {
+      "sequence_number": 8,
+      "section": "CN",
+      "difficulty": "medium",
+      "question_uid": "q_133427bd4ee641f1a9e912bb457d39e5"
+    }
+  ]
+}

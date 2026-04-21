@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { resolveCardRenderer } from '../cards/registry'
+import CardSkeleton from '../cards/_shared/CardSkeleton.vue'
 
 const props = defineProps({
   part: {
@@ -23,6 +24,7 @@ const renderer = computed(() => resolveCardRenderer(props.part))
     :card="part"
     :submit-action="submitAction"
   />
+  <CardSkeleton v-else-if="part.state === 'pending'" />
   <div v-else class="unsupported-card">
     <p>暂不支持的卡片：{{ part.card_type || 'unknown' }}</p>
   </div>

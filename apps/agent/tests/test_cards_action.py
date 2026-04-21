@@ -18,7 +18,7 @@ from tests.helpers import (
 def test_card_action_submit_writes_assessments_activity_card_patch_and_event(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     create_thread_with_initial_stream(app_client)
-    card = find_first_card(SessionLocal)
+    card = find_first_card(SessionLocal, card_type="self_assessment")
 
     response = post_card_submit(app_client, card_id=card["card_id"])
 
@@ -34,7 +34,9 @@ def test_card_action_submit_writes_assessments_activity_card_patch_and_event(app
         assessments = db.scalars(select(SelfAssessment).where(SelfAssessment.user_id == 42)).all()
         activities = db.scalars(select(LearningActivity).where(LearningActivity.user_id == 42)).all()
         messages = db.scalars(select(Message).where(Message.user_id == 42)).all()
-        card_updates = db.scalars(select(ThreadEvent).where(ThreadEvent.event_name == "card.update")).all()
+        card_updates = db.scalars(
+            select(ThreadEvent).where(ThreadEvent.event_name == "card.update").order_by(ThreadEvent.seq.asc())
+        ).all()
 
     assert len(assessments) == 4
     assert {row.section: row.self_level for row in assessments} == {
@@ -47,7 +49,7 @@ def test_card_action_submit_writes_assessments_activity_card_patch_and_event(app
     assert len(activities) == 1
     assert activities[0].type == "self_assessment"
     assert activities[0].ref_type == "self_assessment"
-    assert len(card_updates) == 1
+    assert len(card_updates) == 2
     assert card_updates[0].payload["patch"]["state"] == "completed"
 
     patched_cards = [
@@ -63,7 +65,7 @@ def test_card_action_submit_writes_assessments_activity_card_patch_and_event(app
 def test_card_action_rejects_missing_card_unknown_action_and_completed_card(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     create_thread_with_initial_stream(app_client)
-    card = find_first_card(SessionLocal)
+    card = find_first_card(SessionLocal, card_type="self_assessment")
 
     missing_response = app_client.post(
         "/api/v1/cards/action",
@@ -102,7 +104,7 @@ def test_card_action_rejects_missing_card_unknown_action_and_completed_card(app_
 def test_card_action_rejects_invalid_schema_with_field_path(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     create_thread_with_initial_stream(app_client)
-    card = find_first_card(SessionLocal)
+    card = find_first_card(SessionLocal, card_type="self_assessment")
     payload = valid_self_assessment_payload()
     payload["entries"]["OS"]["level"] = "foo"
 
@@ -124,7 +126,7 @@ def test_card_action_forced_server_error_rolls_back_business_writes_and_idempote
 ) -> None:
     _, SessionLocal = sqlite_engine
     create_thread_with_initial_stream(app_client)
-    card = find_first_card(SessionLocal)
+    card = find_first_card(SessionLocal, card_type="self_assessment")
     monkeypatch.setattr(settings, "agent_force_action_error", "self_assessment.submit")
 
     response = post_card_submit(app_client, card_id=card["card_id"])

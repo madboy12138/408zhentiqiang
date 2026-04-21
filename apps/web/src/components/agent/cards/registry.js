@@ -1,6 +1,14 @@
+import DiagnosticTestCard from './DiagnosticTestCard.vue'
+import GreetingCard from './GreetingCard.vue'
+import OnboardingWelcomeCard from './OnboardingWelcomeCard.vue'
+import PlanCard from './PlanCard.vue'
 import SelfAssessmentCard from './SelfAssessmentCard.vue'
 
 const CARD_REGISTRY = new Map([
+  ['diagnostic_test:1', DiagnosticTestCard],
+  ['greeting:1', GreetingCard],
+  ['onboarding_welcome:1', OnboardingWelcomeCard],
+  ['plan_card:1', PlanCard],
   ['self_assessment:1', SelfAssessmentCard]
 ])
 
