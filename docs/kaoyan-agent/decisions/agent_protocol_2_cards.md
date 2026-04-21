@@ -49,7 +49,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | 2 | `self_assessment` | #1 | `subjects[]`, `entries{subject: level}` | 保存 |
 | 3 | `diagnostic_test` | #1 | `questions[]`, `answers{}`, `phase` | 提交 |
 | 4 | `plan_card` | #1/#8 | `variant: preview\|next_day`, `tasks[]`, `rationale` | 采纳/调整 |
-| 5 | `greeting` | #2 | `streak`, `pinned_cards_ref[]`, `suggestion_bubbles[]` | — |
+| 5 | `greeting` | #2 | `streak`, `pinned_cards_ref[]`, `bubbles[]` | — |
 | 6 | `watch_receipt` | #3/#4 | `source`, `lecture_ref`, `duration_s`, `progress_ratio`, `point_ids[]` | 记录/看真题/刷题 |
 | 7 | `question_sheet` | #5 | `strategy`, `questions[]`, `answers{}`, `time_limit_s?` | 交卷 |
 | 8 | `answer_review` | #5/#6 | `items[]{qid, correct, explanation, add_to_wrong_book?}` | 加入错题/再练/学概念 |

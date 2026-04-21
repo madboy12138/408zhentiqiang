@@ -4,21 +4,33 @@
 
 **目标：** 新用户从 0 走到"有一份 14 天可执行计划"的端到端链路 — `onboarding_welcome` 进度条卡 → `self_assessment` 卡（Slice 2 已做）→ `diagnostic_test` 8 题卡 → `plan_card preview`（DeepSeek 生成）→ 用户 adopt → `study_plans.is_active=TRUE`；次日再访问 → `greeting` 卡（规则引擎，streak=1 + 3 条 bubbles）。
 
-**前置：** `feature/kaoyan-agent` 含 Slice 1 / Slice 2 合入。本 Slice 在 sub-branch `feature/kaoyan-agent-slice-3` 开发。
+**前置：** `feature/kaoyan-agent` 含 Slice 1 / Slice 2 合入。Slice 3 已在 `feature/kaoyan-agent` 以 commit `fa6bbbc` 提交。
 
 ---
 
-## 0. 前置 — Slice 2 实际实现与 Slice 3 的接口
+## 0. 当前实现状态
 
-Slice 3 必须以 Slice 2 合入后的实际代码为基线，下面几个点是 Slice 3 落地时最容易踩坑的"Slice 2 现状":
+| 项 | 当前事实 |
+|---|---|
+| 提交 | commit `fa6bbbc`：`feat: 完成 Slice 3 onboarding 与计划采纳链路` |
+| 后端验证 | `cd apps/agent && py -m pytest tests -q` → `34 passed` |
+| 迁移 | `0003_slice3_onboarding_llm.py` 已创建 7 张 Slice 3 表；`learning_activities.type` 新增 `plan_adoption`，`ref_type` 新增 `plan_task` |
+| 浏览器手测 | `/agent` 完整链路通过：四科基础自评 → 8 题诊断 → 真实 DeepSeek 生成计划 → adopt → 次日 greeting |
+| LLM 调用形态 | DeepSeek async HTTP；`DEEPSEEK_BASE_URL=https://api.deepseek.com`，client 拼接 `/v1/chat/completions`；使用 `response_format=json_object` + Pydantic 校验 |
+| 计划任务数量 | prompt 当前要求 16 个任务；后端 validator 接受 15-30 个任务 |
+| 超时与重试 | repo 默认 `llm_plan_timeout_seconds=30`、`llm_plan_max_retries=2`，即默认最多 30s×3；本地 `.env` 可调，但不写入文档事实 |
+
+## 0.1 前置 — Slice 2 实际实现与 Slice 3 的接口
+
+Slice 3 必须以 Slice 2 合入后的实际代码为基线，下面几个点是 Slice 3 实现时最容易误读的"Slice 2 现状":
 
 | 项 | Slice 2 现状 | Slice 3 影响 |
 |---|---|---|
 | `execute_card_action` 路由 | [card_service._execute_uncached_card_action](../../../apps/agent/app/services/card_service.py) 硬编码 `if card_type != "self_assessment" or command.action_id != "submit"` | Slice 3 **必须**改成 handler registry（见 §6.1），否则加 3 种卡的 7 个 action 会让这行变成 7 路 if |
 | `ensure_initial_home_messages` | [thread_service.ensure_initial_home_messages](../../../apps/agent/app/services/thread_service.py) 硬编码发 welcome text + self_assessment 卡，只看 `thread.last_event_seq > 0` 跳过 | Slice 3 改造成 stage-based dispatcher（见 §5），但保持"幂等 / 不重推"的外层语义 |
 | `_execute_self_assessment_submit` 在 card_service 中 | 写死 handler 调用路径（`if settings.agent_force_action_error == ...`、`handle_self_assessment_submit(...)`），状态机 active→completed 也写死 | Slice 3 抽出通用 `CardActionHandler` 协议（见 §6.2），让每个 handler 自描述 `allowed_state / required_payload_schema / output_patch`，card_service 只负责公共流程（idempotency、card 定位、patch 落库、emit event） |
-| 卡片 state 生命周期 | Slice 2 只用 `active` ↔ `completed` | Slice 3 启用 `pending`（LLM 流式）→ `active`（LLM 完成、用户可操作）→ `completed`（用户 adopt），见 §4.3 |
-| SSE 推送模型 | "POST 200 后前端立即重连 SSE 带 `Last-Event-ID`"（hack，见 Slice 2 §6.4） | Slice 3 的 plan 生成是异步（LLM 耗时 5~30s），单靠重连无法解决"后端异步完成后主动推送"。**Slice 3 实现 DB short-polling SSE**（见 §11），不引入 in-memory pub-sub；单进程下满足 MVP |
+| 卡片 state 生命周期 | Slice 2 只用 `active` ↔ `completed` | Slice 3 启用 `pending`（LLM 异步生成中）→ `active`（LLM 完成、用户可操作）→ `completed`（用户 adopt），见 §4.3 |
+| SSE 推送模型 | "POST 200 后前端立即重连 SSE 带 `Last-Event-ID`"（hack，见 Slice 2 §6.4） | Slice 3 的 plan 生成是异步，repo 默认最多 30s×3。**Slice 3 实现 DB short-polling SSE**（见 §11），不引入 in-memory pub-sub；单进程下满足 MVP |
 | 卡片部分在 `messages.content` JSONB | Slice 2 的 `_patch_message_card` 已实现浅合并 JSONB 就地更新 | Slice 3 复用；不需要新的持久化机制 |
 | `useAgentHomeStore.applyCardPatch` | Slice 2 已实现 `state / payload / actions / meta` 任意 patch | **前端 store 层 Slice 3 零改动**；只新增 3 个 renderer + 注册到 `cards/registry.js` |
 | `idempotency_keys.action` 字段 | Slice 2 统一写 `"self_assessment.submit"` | Slice 3 的 `diagnostic_test.submit` / `plan_card.adopt` / `plan_card.regenerate` 都写各自的 `"<card_type>.<action_id>"` |
@@ -44,12 +56,12 @@ Slice 3 必须以 Slice 2 合入后的实际代码为基线，下面几个点是
 
 **做：**
 
-- 0003 迁移：7 张表（`diagnostic_tests` / `diagnostic_answers` / `study_plans` / `plan_tasks` / `user_knowledge_states` / `user_activity_streaks` / `plan_generations`）+ `learning_activities` 的 CHECK 补 `daily_open` / `plan_adoption` 两个 type 枚举
+- 0003 迁移：7 张表（`diagnostic_tests` / `diagnostic_answers` / `study_plans` / `plan_tasks` / `user_knowledge_states` / `user_activity_streaks` / `plan_generations`）+ `learning_activities` 的 CHECK 补 `plan_adoption` type 枚举与 `plan_task` ref_type 枚举
 - 后端：
   - card_service 重构为 handler registry（先重构，再添加新 handler）
-  - 4 个新 handler：`onboarding_welcome.acknowledge`（可选，见 S3-C）/ `diagnostic_test.submit` / `plan_card.adopt` / `plan_card.regenerate`
+  - handler registry：`self_assessment.submit` / `diagnostic_test.submit` / `plan_card.adopt` / `plan_card.regenerate`
   - DeepSeek 封装：`services/deepseek.py`（httpx AsyncClient + 重试 + 降级）
-  - LLM 计划生成：`services/llm_plan.py`（function calling + Pydantic 校验 + 日志入 `plan_generations`）
+  - LLM 计划生成：`services/llm_plan.py`（`response_format=json_object` + Pydantic 校验 + 日志入 `plan_generations`）
   - Prompt 文件：`app/prompts/plan_generate.md`（frontmatter `version: 1.0`，由 python frontmatter 解析器读）
   - 诊断题单加载器：`services/diagnostic_seed.py`（读 JSON + JOIN `public.questions` 取题面）
   - Onboarding stage 判定：`services/onboarding_service.py`（§5）
@@ -59,7 +71,7 @@ Slice 3 必须以 Slice 2 合入后的实际代码为基线，下面几个点是
 - 前端：
   - cards registry 新增 3 个 renderer：`OnboardingWelcomeCard.vue` / `DiagnosticTestCard.vue` / `PlanCard.vue` / `GreetingCard.vue`
   - pending 态 skeleton UI 新增（Slice 2 没用到）
-  - 顶部 onboarding 进度条单独抽 `OnboardingProgressRail.vue` 组件
+  - onboarding 进度条由 `OnboardingWelcomeCard.vue` 直接渲染
 - 验收：§15 共 18 条 merge gate；覆盖 4 张卡的完整交互 + 降级路径 + 次日 greeting
 
 **不做（明确推迟）：**
@@ -332,7 +344,7 @@ ALTER TABLE kaoyan_agent.learning_activities ADD CONSTRAINT ck_learning_activiti
                     'self_assessment','plan_adoption'));
 ```
 
-`ref_type` 不需要补 — `diagnostic_test` / `self_assessment` Slice 2 已含，新增的 `plan_adoption` 的 ref_type 复用 `plan_task`（Slice 3 新值）：
+`ref_type` 新增 `plan_task`；当前 `plan_adoption` 复用该值：
 
 ```sql
 ALTER TABLE kaoyan_agent.learning_activities DROP CONSTRAINT ck_learning_activities_ref_type;
@@ -342,7 +354,7 @@ ALTER TABLE kaoyan_agent.learning_activities ADD CONSTRAINT ck_learning_activiti
                         'self_assessment','plan_task'));
 ```
 
-**语义：** `type='plan_adoption'` 且 `ref_type='plan_task'`，`ref_id` 指向 plan 里的首个 plan_task.id。一次 adopt 只写一行 learning_activity（同 Slice 2 `self_assessment` 的简化口径）。
+**当前语义：** `type='plan_adoption'` 且 `ref_type='plan_task'`，但 `ref_id` 目前存 `StudyPlan.id`。这是 Slice 3 已提交实现的已知语义错位，风险与后续修正见 §16。
 
 ---
 
@@ -376,20 +388,19 @@ ALTER TABLE kaoyan_agent.learning_activities ADD CONSTRAINT ck_learning_activiti
 
 ```
 onboarding_welcome
-    active (current_step='welcome') ─┬─ card.update {current_step:'self_assessment', steps[...].status}
-                                     ├─ card.update {current_step:'diagnostic_test', ...}
-                                     ├─ card.update {current_step:'plan_preview', ...}
-                                     └─ card.update {current_step:'done', state:'archived'}
+    active (current_step='self_assessment') ─┬─ card.update {current_step:'diagnostic', steps[...].status}
+                                             ├─ card.update {current_step:'plan', ...}
+                                             └─ card.update {current_step:'completed', state:'archived'}
 
 diagnostic_test
     active ── (submit) ──── card.update {state:'completed', payload.answers, payload.completed_at}
 
 plan_card
-    pending ── (LLM 完成) ─ card.update {state:'active', payload.tasks, payload.rationale, payload.study_plan_id, actions:[adopt, regenerate]}
-    active  ── (regenerate) ── card.update {state:'pending', payload.tasks:[], payload.rationale:'正在重新生成...', actions:[]}
+    pending ── (LLM 完成) ─ card.update {state:'active', payload.tasks, payload.rationale, payload.plan_id, actions:[adopt, regenerate]}
+    active  ── (regenerate) ── card.update {state:'pending', payload.tasks:[], payload.plan_id:null, payload.valid_from:null, payload.valid_to:null, actions:[regenerate]}
             └─ (LLM 完成) ── card.update {state:'active', payload:{...新 tasks}, actions:[adopt, regenerate]}
     active  ── (adopt) ────── card.update {state:'completed', actions:[]}
-    pending ── (LLM 3 次全失败) ── card.update {state:'active', payload.rationale:'LLM 暂不可用', actions:[regenerate]}（降级）
+    pending ── (LLM 3 次全失败) ── card.update {state:'active', payload.error, payload.rationale:'LLM 暂不可用', actions:[regenerate]}（降级）
 
 greeting
     active  （只读；无 action；次日或手动刷新才会重新 emit）
@@ -409,17 +420,16 @@ active 态：
 
 ```json
 {
-  "welcome_text": "欢迎使用 408 备考 Agent。我们将分 3 步了解你的基础并生成计划。",
   "current_step": "self_assessment",
   "steps": [
-    {"id": "self_assessment", "title": "自我评估", "description": "4 科水平快问", "status": "active"},
-    {"id": "diagnostic_test", "title": "8 题诊断", "description": "每科 2 题冷启动", "status": "pending"},
-    {"id": "plan_preview", "title": "初始计划", "description": "AI 生成 14 天节奏", "status": "pending"}
+    {"id": "self_assessment", "label": "基础自评", "status": "active"},
+    {"id": "diagnostic", "label": "8 题诊断", "status": "pending"},
+    {"id": "plan", "label": "14 天计划", "status": "pending"}
   ]
 }
 ```
 
-`steps[i].status` 可选值：`pending` / `active` / `done`（对齐 `onboarding_welcome.schema.json`）。
+`current_step` 可选值：`self_assessment` / `diagnostic` / `plan` / `completed`。`steps[i].status` 可选值：`pending` / `active` / `done`。
 
 archived 态：payload 不变，但前端不渲染。
 
@@ -431,13 +441,20 @@ active 态（首次推送时）：
 {
   "phase": "basic",
   "diagnostic_test_id": "01938e8c-...",
-  "time_limit_s": 1200,
   "questions": [
     {
+      "sequence_number": 1,
       "question_uid": "408-2023-1",
-      "type": "single_choice",
-      "stem_md": "下列关于链表的说法正确的是：",
-      "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
+      "section": "DS",
+      "difficulty": "easy",
+      "title": "线性表",
+      "stem": "下列关于链表的说法正确的是：",
+      "options": [
+        {"key": "A", "text": "..."},
+        {"key": "B", "text": "..."},
+        {"key": "C", "text": "..."},
+        {"key": "D", "text": "..."}
+      ],
       "point_ids": ["ds_linked_list_basic"]
     },
     ...（共 8 题）
@@ -451,18 +468,20 @@ completed 态（提交后 patch）：
 {
   "phase": "basic",
   "diagnostic_test_id": "01938e8c-...",
-  "time_limit_s": 1200,
   "questions": [...（同上，不变）],
   "answers": {
-    "408-2023-1": {"user_answer": {"selected": "C"}, "submitted_at": "2026-04-22T16:30:00+08:00", "time_spent_s": 45},
+    "408-2023-1": {"selected": "C", "correct": true, "correct_answer": "C", "time_spent_ms": 45000},
     ...
   },
-  "completed_at": "2026-04-22T16:40:00+08:00",
-  "score": 62.5
+  "submitted_at": "2026-04-22T16:40:00+08:00",
+  "stats": {
+    "correct_count": 5,
+    "question_count": 8,
+    "by_section": {"DS": {"correct": 1, "total": 2}},
+    "by_point": {"ds_linked_list_basic": {"correct": 1, "total": 1}}
+  }
 }
 ```
-
-**`score` 字段 schema.json 未定义 → Slice 3 的 Pydantic schema 镜像里允许额外字段，PR review 时同步更新 schema.json。**
 
 #### 4.4.3 `plan_card` payload
 
@@ -470,9 +489,14 @@ pending 态（诊断 submit 后立即推的占位）：
 
 ```json
 {
-  "variant": "preview",
+  "diagnostic_test_id": "01938e8c-...",
+  "generation_id": "01938e8d-...",
+  "plan_id": null,
+  "valid_from": null,
+  "valid_to": null,
   "tasks": [],
-  "rationale": "正在根据你的诊断结果生成 14 天计划…"
+  "rationale": "正在根据你的诊断结果生成 14 天计划…",
+  "error": null
 }
 ```
 
@@ -480,21 +504,27 @@ active 态（LLM 完成后 patch）：
 
 ```json
 {
-  "variant": "preview",
-  "study_plan_id": "01938e8c-...",
-  "for_date": "2026-04-22",
+  "plan_id": "01938e8c-...",
+  "generation_id": "01938e8d-...",
+  "diagnostic_test_id": "01938e8a-...",
+  "valid_from": "2026-04-22",
+  "valid_to": "2026-05-05",
   "rationale": "你的 DS 链表知识点较弱，前 3 天重点补链表 + 树；OS 基础较好，第二周安排综合练习。",
   "tasks": [
     {
-      "id": "T1",
-      "type": "lecture",
+      "id": "01938e8e-...",
+      "date": "2026-04-22",
+      "section": "DS",
+      "task_type": "lecture",
       "title": "DS - 链表的插入删除",
-      "description": "王道视频 Ch4 §2.3（无 lecture_ref，Slice 3 只记标题）",
+      "narrative": "先补链表操作，再做基础选择题。",
       "point_ids": ["ds_linked_list_basic", "ds_linked_list_op"],
-      "estimated_minutes": 60
+      "estimated_minutes": 60,
+      "sort_order": 1
     },
-    ...（约 20~30 条）
-  ]
+    ...（当前 prompt 要求 16 条）
+  ],
+  "error": null
 }
 ```
 
@@ -502,32 +532,29 @@ active 态（LLM 完成后 patch）：
 - 至少 10 天有 ≥1 task（不能堆在 3 天）
 - 每天 estimated_minutes 总和 ≤ 120min（weekday）或 180min（weekend）
 - 4 科覆盖均匀（每科至少 3 条 task）
+- prompt 当前要求 16 个任务，后端 validator 接受 15-30 个任务
 
 违反约束 → 视为 LLM schema drift，触发降级（§8.4）。
 
-completed 态：payload 不变（`variant` 仍 `preview`），仅 `state` 从 active → completed。
+completed 态：payload 不变，仅 `state` 从 active → completed。
 
 #### 4.4.4 `greeting` payload
 
 ```json
 {
-  "greeting_text": "距离 408 考试还有 241 天；昨天完成了 0 条任务。今天开始第 1 天的计划，需要从哪一项开始？",
-  "streak": {
-    "current_streak_days": 1,
-    "longest_streak_days": 1,
-    "last_active_date": "2026-04-22"
-  },
-  "emotional_tone": "default",
+  "title": "连续学习 1 天",
+  "message": "欢迎回来，今天从计划里的第一项开始。",
+  "streak_days": 1,
   "pinned_cards_ref": [],
-  "suggestion_bubbles": [
-    {"id": "B1", "label": "从今日计划第一项开始", "kind": "action", "priority": "P1"},
-    {"id": "B2", "label": "查看本周计划", "kind": "inquiry", "priority": "P2"},
-    {"id": "B3", "label": "刷 3 题 DS", "kind": "action", "priority": "P3"}
+  "bubbles": [
+    {"id": "today_plan", "label": "查看今日计划", "kind": "plan"},
+    {"id": "weak_points", "label": "复习薄弱知识点", "kind": "review"},
+    {"id": "quick_practice", "label": "做一组选择题", "kind": "practice"}
   ]
 }
 ```
 
-**P5 决策下固定模板：** `greeting_text` 由 `greeting_service.format(streak, plan, yesterday_completion)` 从字符串模板填充；非 LLM。
+**P5 决策下固定模板：** `title/message` 由 `greeting_service` 从规则模板填充；非 LLM。
 
 ---
 
@@ -557,7 +584,7 @@ def derive_stage(db: Session, user_id: int) -> str:
     if has_plan:
         return "completed"
     if has_diag:
-        return "plan_preview"
+        return "plan"
     if has_sa:
         return "diagnostic"
     return "self_assessment"  # welcome + self_assessment 同时展示，stage 命名以下一步为准
@@ -571,8 +598,6 @@ def derive_stage(db: Session, user_id: int) -> str:
 def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamEvent]:
     if thread.kind != "home":
         return []
-    if int(thread.last_event_seq or 0) > 0:
-        return []  # 已初始化过；后续 stage 流转通过 card.update 推
 
     user_id = int(thread.user_id)
     stage = derive_stage(db, user_id)
@@ -580,22 +605,30 @@ def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamE
     events: list[StreamEvent] = []
 
     if stage == "completed":
-        # 次日进入路径
-        events += greeting_service.emit_greeting_message(db, thread=thread)
-        # 注意：welcome / self_assessment / diagnostic / plan 卡也要补推（历史消息）
-        # — 但 Slice 1 的 messages 表已经有历史，前端从 messages API 拿到；
-        # 这里 ensure_initial 只推"当次首次打开产生的新东西"
-        return events
+        # 次日进入路径必须先于 last_event_seq 短路，避免已有历史消息挡住 greeting。
+        greeting_card = greeting_service.maybe_build_daily_greeting_card(db, user_id=user_id)
+        if greeting_card is None:
+            return []
+        return _emit_assistant_message(db, thread=thread, content=[greeting_card])
+
+    if int(thread.last_event_seq or 0) > 0:
+        return []  # 未完成 onboarding 且已初始化过；后续 stage 流转通过 card.update 推
 
     # 首次登录路径（stage != 'completed'）
-    events += onboarding_service.emit_welcome_progress_card(db, thread=thread, stage=stage)
-    events += self_assessment_service.emit_self_assessment_card(db, thread=thread, user_id=user_id)
+    events += _emit_assistant_message(db, thread=thread, content=[{"type": "text", "text": WELCOME_TEXT}])
+    events += _emit_assistant_message(db, thread=thread, content=[build_onboarding_welcome_card(stage)])
 
-    if stage in {"diagnostic", "plan_preview"}:
-        events += diagnostic_service.emit_diagnostic_card(db, thread=thread, user_id=user_id)
+    if stage == "diagnostic":
+        events += _emit_assistant_message(db, thread=thread, content=[build_diagnostic_card(db, user_id=user_id)])
+        return events
 
-    if stage == "plan_preview":
-        events += plan_service.emit_plan_card(db, thread=thread, user_id=user_id)
+    if stage == "plan":
+        plan_card = load_latest_plan_card(db, user_id=user_id)
+        if plan_card is not None:
+            events += _emit_assistant_message(db, thread=thread, content=[plan_card])
+        return events
+
+    events += _emit_assistant_message(db, thread=thread, content=[_build_self_assessment_card(db, user_id=user_id)])
 
     return events
 ```
@@ -603,6 +636,7 @@ def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamE
 **关键点：**
 - Slice 2 的"首次登录发 welcome+self_assessment，之后靠 last_event_seq 跳过"语义保留；只是 welcome 换成进度条
 - 中途断开重连（任何 stage），`last_event_seq > 0` 依然跳过，靠 `Last-Event-ID` 续传
+- completed stage 的 greeting 路径先于 `last_event_seq > 0` 判断，保证次日打开仍能产生 greeting
 - **stage 从 self_assessment → diagnostic 的流转触发点**：`self_assessment.submit` handler 在事务内额外 emit `onboarding_welcome` 的 card.update + 推一条新 message（带 diagnostic_test 卡）。见 §7.1
 - 同理，`diagnostic_test.submit` 会 emit 两个 patch + 推 plan_card pending 消息（见 §7.4）
 
@@ -611,9 +645,9 @@ def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamE
 | 流转 | 触发点 | 后端动作 |
 |------|--------|---------|
 | welcome → self_assessment active | `ensure_initial_home_messages` 首次初始化 | 直接发两张卡（§5.2） |
-| self_assessment → diagnostic | `self_assessment.submit` 成功事务内 | ① 推 `card.update` 把 welcome 的 `current_step` 切到 `diagnostic_test`，steps[0].status=done、steps[1].status=active ② 新建 assistant message 挂 diagnostic_test 卡 |
-| diagnostic → plan_preview | `diagnostic_test.submit` 成功事务内 | ① welcome.current_step=plan_preview ② 新建 assistant message 挂 plan_card pending 卡 ③ 提交 background task 触发 LLM（见 §8） |
-| plan_preview → completed | `plan_card.adopt` 成功事务内 | ① welcome patch `state=archived` ② plan_card patch `state=completed` ③ 新建 assistant message text="计划已采纳，明天开始按计划学习吧"（optional, 增强感知） |
+| self_assessment → diagnostic | `self_assessment.submit` 成功事务内 | ① 推 `card.update` 把 welcome 的 `current_step` 切到 `diagnostic`，steps[0].status=done、steps[1].status=active ② 新建 assistant message 挂 diagnostic_test 卡 |
+| diagnostic → plan | `diagnostic_test.submit` 成功事务内 | ① welcome.current_step=plan ② 新建 assistant message 挂 plan_card pending 卡 ③ 提交 background task 触发 LLM（见 §8） |
+| plan → completed | `plan_card.adopt` 成功事务内 | ① welcome patch `state=archived` ② plan_card patch `state=completed` ③ 新建 assistant message text="计划已采纳，明天开始按计划学习吧"（optional, 增强感知） |
 
 ---
 
@@ -759,8 +793,8 @@ def execute_card_action(db, *, user_id, command):
 | HTTP | code | 触发 |
 |------|------|------|
 | 404 | `diagnostic_question_not_found` | `diagnostic_test.submit` 时 payload.answers 的 question_uid 不属于该 diagnostic_test_id |
-| 409 | `plan_preview_missing` | `plan_card.adopt` 时该 card 没有关联 `study_plan_id`（理论不会发生，防御性） |
-| 503 | `llm_unavailable` | `plan_card.regenerate` 时最近 10s 内已有一次 regenerate 在 pending（防狂点） |
+| 409 | `card_payload_invalid` | `plan_card.adopt` 时该 card 没有关联 `plan_id`（理论不会发生，防御性） |
+| 503 | `llm_unavailable` | `plan_card.regenerate` 时已有 `plan_generations.status='pending'`（防重复生成） |
 
 ---
 
@@ -772,7 +806,7 @@ Slice 2 已有 `handle_self_assessment_submit`，Slice 3 改造：
 
 1. 保留原逻辑（写 4 条 self_assessments + 1 条 learning_activity）
 2. 在同事务内额外：
-   - emit welcome 卡的 `card.update`：`{current_step: "diagnostic_test", steps[0].status: "done", steps[1].status: "active"}`
+   - emit welcome 卡的 `card.update`：`{current_step: "diagnostic", steps[0].status: "done", steps[1].status: "active"}`
    - 新建 assistant message 挂 `diagnostic_test` active 态卡（调用 `diagnostic_service.build_active_card(db, user_id)`）
 3. `card_patch` 保持 Slice 2 口径（返 completed payload + state）
 
@@ -825,13 +859,14 @@ LIMIT 200;
 # apps/agent/app/cards/diagnostic_test.py
 
 class DiagnosticAnswerEntry(BaseModel):
-    user_answer: dict = Field(..., description="{'selected': 'A'} 或类似")
-    submitted_at: datetime
-    time_spent_s: int = Field(ge=0, le=3600)
+    question_uid: str
+    selected: str
+    time_spent_ms: int = Field(default=0, ge=0)
 
 class DiagnosticTestSubmitPayload(BaseModel):
     diagnostic_test_id: UUID
-    answers: dict[str, DiagnosticAnswerEntry]  # key=question_uid
+    phase: Literal["basic"] = "basic"
+    answers: list[DiagnosticAnswerEntry]
 
     @model_validator(mode="after")
     def validate_complete(self) -> "DiagnosticTestSubmitPayload":
@@ -856,7 +891,8 @@ def execute(self, db, *, user_id, card, message, thread, parsed_payload):
         raise _error(409, "card_state_invalid", "诊断已提交")
 
     # 1. 查 questions 批量取 answer + point_ids
-    question_uids = list(parsed_payload.answers.keys())
+    answers_by_uid = {answer.question_uid: answer for answer in parsed_payload.answers}
+    question_uids = list(answers_by_uid.keys())
     questions = db.scalars(
         select(Question).where(Question.question_uid.in_(question_uids))
     ).all()
@@ -868,9 +904,9 @@ def execute(self, db, *, user_id, card, message, thread, parsed_payload):
     for idx, uid in enumerate(sorted(question_uids), start=1):
         if uid not in question_map:
             raise _error(404, "diagnostic_question_not_found", f"题目 {uid} 不存在")
-        entry = parsed_payload.answers[uid]
+        entry = answers_by_uid[uid]
         q = question_map[uid]
-        selected = str(entry.user_answer.get("selected", "")).strip()
+        selected = str(entry.selected).strip().upper()
         is_correct = selected == str(q.answer).strip()
         if is_correct:
             correct_count += 1
@@ -878,10 +914,10 @@ def execute(self, db, *, user_id, card, message, thread, parsed_payload):
             test_id=test.id,
             question_uid=uid,
             sequence_number=idx,
-            user_answer=entry.user_answer,
+            user_answer={"selected": selected},
             correct=is_correct,
-            time_spent_ms=entry.time_spent_s * 1000,
-            submitted_at=entry.submitted_at,
+            time_spent_ms=entry.time_spent_ms,
+            submitted_at=datetime.now(UTC),
         )
         db.add(row)
         answer_rows.append((row, q))
@@ -904,8 +940,8 @@ def execute(self, db, *, user_id, card, message, thread, parsed_payload):
     db.add(la)
 
     # 6. 推 welcome patch + 挂 plan_card pending message（§5.3）
-    _emit_welcome_patch(db, thread=thread, current_step="plan_preview",
-                       steps_done=["self_assessment", "diagnostic_test"])
+    _emit_welcome_patch(db, thread=thread, current_step="plan",
+                       steps_done=["self_assessment", "diagnostic"])
     plan_card_envelope = plan_service.build_pending_card(user_id=user_id)
     _emit_assistant_message(db, thread=thread, content=[plan_card_envelope])
 
@@ -929,10 +965,16 @@ def execute(self, db, *, user_id, card, message, thread, parsed_payload):
         card_patch={
             "state": "completed",
             "payload": {
-                "answers": {uid: parsed_payload.answers[uid].model_dump(mode="json")
-                           for uid in question_uids},
-                "completed_at": test.completed_at.isoformat(),
-                "score": float(score),
+                "answers": {
+                    uid: {
+                        "selected": answers_by_uid[uid].selected,
+                        "correct": question_map[uid].answer == answers_by_uid[uid].selected,
+                        "correct_answer": question_map[uid].answer,
+                    }
+                    for uid in question_uids
+                },
+                "stats": _build_stats(answer_rows),
+                "submitted_at": test.completed_at.isoformat(),
             },
             "actions": [],
         },
@@ -972,19 +1014,28 @@ def _upsert_mastery(db, *, user_id, answer_rows):
         confidence = confidence_base * Decimal(total) / Decimal(total + 1) + Decimal("0.1")
         confidence = min(Decimal("1.000"), confidence)
 
-        stmt = pg_insert(UserKnowledgeState).values(
-            user_id=user_id, point_id=point_id,
-            mastery_score=mastery, confidence=confidence,
-            last_activity_at=datetime.now(UTC),
-        ).on_conflict_do_update(
-            index_elements=["user_id", "point_id"],
-            set_={
-                "mastery_score": mastery,
-                "confidence": confidence,
-                "last_activity_at": datetime.now(UTC),
-            },
-        )
-        db.execute(stmt)
+        try:
+            with db.begin_nested():
+                db.add(UserKnowledgeState(
+                    user_id=user_id,
+                    point_id=point_id,
+                    mastery_score=mastery,
+                    confidence=confidence,
+                    last_activity_at=datetime.now(UTC),
+                ))
+                db.flush()
+        except IntegrityError:
+            existing = db.scalar(
+                select(UserKnowledgeState).where(
+                    UserKnowledgeState.user_id == user_id,
+                    UserKnowledgeState.point_id == point_id,
+                )
+            )
+            if existing is None:
+                raise
+            existing.mastery_score = mastery
+            existing.confidence = confidence
+            existing.last_activity_at = datetime.now(UTC)
 ```
 
 ### 7.4 plan_card Handler 对
@@ -999,42 +1050,39 @@ def validate_payload(self, payload):
     return PlanCardAdoptPayload.model_validate(payload)  # 空 schema, payload 可为 {}
 
 def execute(self, db, *, user_id, card, ...):
-    study_plan_id_str = str(card.get("payload", {}).get("study_plan_id") or "")
-    if not study_plan_id_str:
-        raise _error(409, "plan_preview_missing", "计划数据缺失")
+    plan_id_str = str(card.get("payload", {}).get("plan_id") or "")
+    if not plan_id_str:
+        raise _error(409, "card_payload_invalid", "计划数据缺失")
 
     plan = db.scalar(
         select(StudyPlan).where(
-            StudyPlan.id == UUID(study_plan_id_str),
+            StudyPlan.id == UUID(plan_id_str),
             StudyPlan.user_id == user_id,
         ).with_for_update()
     )
     if plan is None:
-        raise _error(409, "plan_preview_missing", "计划数据缺失")
+        raise _error(404, "plan_not_found", "计划不存在或不属于当前用户")
 
     # 激活 plan
     plan.is_active = True  # 有部分唯一索引守护，如果并发会触发 IntegrityError
     db.flush()
 
     # 写 learning_activities（§3.9 的 plan_adoption 枚举）
-    first_task = db.scalar(
-        select(PlanTask).where(PlanTask.plan_id == plan.id).order_by(PlanTask.sort_order).limit(1)
-    )
     la = LearningActivity(
         user_id=user_id, type="plan_adoption", ref_type="plan_task",
-        ref_id=str(first_task.id) if first_task else str(plan.id),
+        ref_id=str(plan.id),
         duration_ms=0, alignment="aligned", occurred_at=datetime.now(UTC),
     )
     db.add(la)
 
     # welcome patch → archived
-    _emit_welcome_patch(db, thread=card_thread, current_step="done",
+    _emit_welcome_patch(db, thread=card_thread, current_step="completed",
                        state_override="archived",
-                       steps_done=["self_assessment", "diagnostic_test", "plan_preview"])
+                       steps_done=["self_assessment", "diagnostic", "plan"])
 
     return HandlerResult(
         response_result={
-            "study_plan_id": str(plan.id),
+            "plan_id": str(plan.id),
             "learning_activity_id": str(la.id),
             "task_count": db.scalar(select(func.count(PlanTask.id)).where(PlanTask.plan_id == plan.id)),
         },
@@ -1046,46 +1094,61 @@ def execute(self, db, *, user_id, card, ...):
 **`PlanCardRegenerateHandler`:**
 
 ```python
-allowed_states = ("active",)  # 不允许 pending 时重复点（前端也应 disable 按钮）
+allowed_states = ("active", "pending")
 idempotency_action = "plan_card.regenerate"
 
 def validate_payload(self, payload):
     return PlanCardRegeneratePayload.model_validate(payload)  # {} 即可
 
 def execute(self, db, *, user_id, card, ...):
-    study_plan_id_str = str(card.get("payload", {}).get("study_plan_id") or "")
-    plan = db.scalar(select(StudyPlan).where(StudyPlan.id == UUID(study_plan_id_str)).with_for_update())
-    if plan is None or plan.is_active:
-        raise _error(409, "card_state_invalid", "当前计划不可重新生成")
+    diagnostic_test_id = str(card.get("payload", {}).get("diagnostic_test_id") or "")
+    if not diagnostic_test_id:
+        raise _error(409, "card_payload_invalid", "卡片缺少 diagnostic_test_id")
 
-    # 最近 10s 内已有 pending 的 plan_generations -> 防狂点
+    # 已有 pending 的 plan_generations -> 防重复生成
     recent = db.scalar(
         select(PlanGeneration).where(
             PlanGeneration.user_id == user_id,
             PlanGeneration.status == "pending",
-            PlanGeneration.created_at > datetime.now(UTC) - timedelta(seconds=10),
         ).limit(1)
     )
     if recent is not None:
         raise _error(503, "llm_unavailable", "正在生成中，请稍后")
 
-    # 清空旧 tasks
-    db.execute(delete(PlanTask).where(PlanTask.plan_id == plan.id))
+    generation = PlanGeneration(
+        user_id=user_id,
+        diagnostic_test_id=UUID(diagnostic_test_id),
+        status="pending",
+        model=settings.deepseek_model,
+        prompt_version=settings.llm_plan_prompt_version,
+        started_at=datetime.now(UTC),
+    )
+    db.add(generation)
     db.flush()
 
     async def _trigger_llm():
         await plan_service.generate_plan_async(
             user_id=user_id, thread_id=card_thread.id,
             plan_card_id=UUID(card["card_id"]),
-            study_plan_id=plan.id,
+            generation_id=generation.id,
+            diagnostic_test_id=diagnostic_test_id,
         )
 
     return HandlerResult(
-        response_result={"study_plan_id": str(plan.id)},
+        response_result={"generation_id": str(generation.id)},
         card_patch={
             "state": "pending",
-            "payload": {"rationale": "正在重新生成…", "tasks": []},
-            "actions": [],
+            "payload": {
+                "generation_id": str(generation.id),
+                "diagnostic_test_id": diagnostic_test_id,
+                "plan_id": None,
+                "valid_from": None,
+                "valid_to": None,
+                "rationale": "正在重新生成 14 天计划",
+                "tasks": [],
+                "error": None,
+            },
+            "actions": [{"action_id": "regenerate", "label": "重新生成", "kind": "secondary", "handler": "server"}],
         },
         post_commit_async=_trigger_llm,
     )
@@ -1098,98 +1161,52 @@ def execute(self, db, *, user_id, card, ...):
 ### 8.1 `services/deepseek.py` 职责
 
 ```python
-class DeepSeekClient:
-    def __init__(self, settings):
-        self._base_url = settings.deepseek_base_url.rstrip("/")
-        self._api_key = settings.deepseek_api_key
-        self._default_model = settings.deepseek_model
-        self._timeout = httpx.Timeout(30.0, connect=5.0)
+async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None = None) -> dict:
+    api_key = settings.deepseek_api_key.strip()
+    if not api_key:
+        raise DeepSeekError("missing_api_key", "DEEPSEEK_API_KEY 为空")
 
-    async def chat_completion_with_tool(
-        self,
-        *,
-        messages: list[dict],
-        tool: dict,          # 单个 tool（function calling）
-        max_tokens: int = 2048,
-        temperature: float = 0.3,
-        model: str | None = None,
-    ) -> DeepSeekResponse:
-        ...
+    url = f"{settings.deepseek_base_url.rstrip('/')}/v1/chat/completions"
+    payload = {
+        "model": settings.deepseek_model,
+        "messages": messages,
+        "temperature": 0.2,
+        "response_format": {"type": "json_object"},
+    }
+    ...
 ```
 
-**重试策略：** 最多 3 次尝试（原始 + 2 retry），指数退避 1s / 2s；每次失败写一行 `plan_generations.status='failed'`，最后一次 attempts 耗尽才 raise。
+**重试策略：** repo 默认最多 3 次尝试（`llm_plan_max_retries=2`），单次 timeout 默认 30s；失败间隔为 0.4s / 0.8s；最终失败后由 `llm_plan.py` 产出 failed outcome，再写入 `plan_generations.error_code/error_message` 并更新 plan_card。
 
 **错误分类（`DeepSeekErrorCode`）：**
 - `timeout` — 连接 / 请求 timeout
-- `http_5xx` — 服务端 5xx
-- `http_4xx` — 鉴权 / 限流（不重试）
-- `invalid_json` — response.choices[0].message.tool_calls[0].function.arguments 不是 valid JSON
-- `no_tool_call` — 模型没走 function calling（返了纯 text）
-- `schema_violation` — Pydantic 校验 tool_call.arguments 失败
+- `http_{status}` — HTTP 非 2xx，例如 `http_401` / `http_503`
+- `missing_api_key` — `DEEPSEEK_API_KEY` 为空
+- `invalid_json` — `response.choices[0].message.content` 不是 valid JSON
+- `schema_violation` — Pydantic 校验 JSON content 失败
 
 ### 8.2 `services/llm_plan.py`
 
 ```python
 # apps/agent/app/services/llm_plan.py
 
-PROPOSE_PLAN_TOOL = {
-    "type": "function",
-    "function": {
-        "name": "propose_plan",
-        "description": "为用户生成 14 天 408 考研学习计划",
-        "parameters": {
-            "type": "object",
-            "required": ["tasks", "rationale"],
-            "properties": {
-                "rationale": {
-                    "type": "string",
-                    "description": "简述排期策略，100-300 字",
-                    "maxLength": 500,
-                },
-                "tasks": {
-                    "type": "array",
-                    "minItems": 10, "maxItems": 40,
-                    "items": {
-                        "type": "object",
-                        "required": ["date_offset", "section", "task_type", "title",
-                                     "estimated_minutes", "point_ids"],
-                        "properties": {
-                            "date_offset": {"type": "integer", "minimum": 0, "maximum": 13},
-                            "section": {"enum": ["DS", "CO", "OS", "CN"]},
-                            "task_type": {"enum": ["lecture", "practice", "review", "diagnostic"]},
-                            "title": {"type": "string", "minLength": 4, "maxLength": 80},
-                            "description": {"type": "string", "maxLength": 300},
-                            "estimated_minutes": {"type": "integer", "minimum": 15, "maximum": 180},
-                            "point_ids": {
-                                "type": "array", "minItems": 1, "maxItems": 5,
-                                "items": {"type": "string"},
-                            },
-                        },
-                    },
-                },
-            },
-        },
-    },
-}
-
-
-class LLMPlanTask(BaseModel):
-    date_offset: int = Field(ge=0, le=13)
+class GeneratedPlanTask(BaseModel):
+    date: date
     section: Literal["DS", "CO", "OS", "CN"]
     task_type: Literal["lecture", "practice", "review", "diagnostic"]
-    title: str = Field(min_length=4, max_length=80)
-    description: str | None = Field(default=None, max_length=300)
-    estimated_minutes: int = Field(ge=15, le=180)
-    point_ids: list[str] = Field(min_length=1, max_length=5)
+    title: str = Field(min_length=1, max_length=120)
+    estimated_minutes: int = Field(ge=5, le=180)
+    point_ids: list[str] = Field(default_factory=list)
+    narrative: str | None = Field(default=None, max_length=240)
 
-class LLMPlanResponse(BaseModel):
-    rationale: str
-    tasks: list[LLMPlanTask] = Field(min_length=10, max_length=40)
+class GeneratedPlan(BaseModel):
+    rationale: str = Field(min_length=1, max_length=160)
+    tasks: list[GeneratedPlanTask]
 
     @model_validator(mode="after")
     def validate_distribution(self):
         # 至少 10 天有 task
-        dates_covered = {t.date_offset for t in self.tasks}
+        dates_covered = {t.date for t in self.tasks}
         if len(dates_covered) < 10:
             raise ValueError(f"计划日期覆盖不足（{len(dates_covered)}/14 天）")
         # 每科至少 3 条
@@ -1205,67 +1222,28 @@ async def generate_plan_async(
     user_id: int,
     thread_id: UUID,
     plan_card_id: UUID,
-    study_plan_id: UUID | None = None,
+    plan_id: UUID | None = None,
 ):
-    """后台任务：调 LLM → 写 plan_tasks → emit card.update"""
-    async with AsyncSessionLocal() as db:
-        # 1. 构建 input context
-        context = await _gather_context(db, user_id=user_id)
+    """后台任务：异步调 DeepSeek；同步 SQLAlchemy 工作通过 asyncio.to_thread 包装。"""
+    generation_id, context = await asyncio.to_thread(_start_generation_sync, user_id, plan_id)
+    try:
+        messages = _build_prompt_messages(context)
+        raw = await request_plan_json(messages=messages, timeout_seconds=settings.llm_plan_timeout_seconds)
+        parsed = GeneratedPlan.model_validate(raw)
+    except (DeepSeekError, ValidationError) as exc:
+        await asyncio.to_thread(_persist_failure_and_emit_patch_sync, generation_id, thread_id, plan_card_id, exc)
+        return
 
-        # 2. 创建 plan_generations 行（status=pending）
-        pg = PlanGeneration(
-            user_id=user_id, plan_id=study_plan_id,
-            status="pending", model=settings.deepseek_model,
-            prompt_version="1.0", input_context_json=context,
-        )
-        db.add(pg); await db.commit()
-
-        # 3. 调 DeepSeek
-        try:
-            prompt_messages = _build_prompt_messages(context)  # from plan_generate.md
-            response = await deepseek_client.chat_completion_with_tool(
-                messages=prompt_messages,
-                tool=PROPOSE_PLAN_TOOL,
-            )
-            parsed = LLMPlanResponse.model_validate(response.tool_call_arguments)
-        except (DeepSeekError, ValidationError) as exc:
-            await _persist_failure(db, pg, exc)
-            await _emit_degraded_plan_patch(
-                thread_id=thread_id,
-                plan_card_id=plan_card_id,
-                message="计划生成暂不可用，请稍后点击重新生成。",
-            )
-            return
-
-        # 4. 写 plan_tasks + study_plans
-        if study_plan_id is None:
-            plan = StudyPlan(
-                user_id=user_id,
-                valid_from=_today(),
-                valid_to=_today() + timedelta(days=13),
-                is_active=False,
-                generation_context_json=context,
-            )
-            db.add(plan); await db.flush()
-            study_plan_id = plan.id
-        tasks_payload = _materialize_tasks(db, plan_id=study_plan_id, user_id=user_id, llm_tasks=parsed.tasks)
-        pg.status = "succeeded"
-        pg.parsed_plan_json = parsed.model_dump(mode="json")
-        pg.plan_id = study_plan_id
-        await db.commit()
-
-        # 5. emit card.update
-        await _emit_plan_active_patch(
-            thread_id=thread_id,
-            plan_card_id=plan_card_id,
-            payload={
-                "variant": "preview",
-                "study_plan_id": str(study_plan_id),
-                "for_date": _today().isoformat(),
-                "rationale": parsed.rationale,
-                "tasks": tasks_payload,
-            },
-        )
+    await asyncio.to_thread(
+        _persist_success_and_emit_patch_sync,
+        generation_id,
+        user_id,
+        thread_id,
+        plan_card_id,
+        plan_id,
+        context,
+        parsed,
+    )
 ```
 
 ### 8.3 Prompt 文件（`app/prompts/plan_generate.md`）
@@ -1283,7 +1261,7 @@ temperature: 0.3
 你是 408 考研学习规划专家。根据学生的自我评估和 8 题诊断结果，为接下来 14 天生成分日任务清单。
 
 输出约束：
-1. 任务总数在 15-30 条之间
+1. 任务总数必须为 16 条
 2. 覆盖 DS / CO / OS / CN 四科，每科至少 3 条
 3. 至少 10 天有任务（不能堆在少数几天）
 4. 每天总时长不超过 120 分钟（工作日）或 180 分钟（周末 = 周六日）
@@ -1291,7 +1269,7 @@ temperature: 0.3
 6. 任务类型：lecture（看课/补概念）/ practice（练习题）/ review（回顾错题）/ diagnostic（阶段自测）
 7. 每个 task 必须填 point_ids（1-5 个已学科目内的 id）
 
-必须通过 propose_plan 函数返回结构化结果，不要返回自由文本。
+必须返回 JSON object，顶层字段为 rationale 和 tasks，不要返回自由文本。
 
 # User
 
@@ -1312,23 +1290,20 @@ temperature: 0.3
 请生成从 {today_iso} 起 14 天的计划。
 ```
 
-**`_build_prompt_messages(context)`** 用 Python `frontmatter` 库读 .md → `str.format(**context)` 填变量 → 拆 `# System` / `# User` 两段返回 OpenAI messages。
+**`_build_prompt_messages(context)`** 读取 .md frontmatter → `str.format(**context)` 填变量 → 拆 `# System` / `# User` 两段返回 OpenAI messages。
 
 **`prompt_version` 字段在 plan_generations 表中冗余保存**，便于 prompt 版本漂移时做回溯分析。
 
 ### 8.4 降级路径测试
 
-`tests/test_llm_plan_degrade.py` 必须覆盖：
-
 | # | 场景 | mock | 预期 |
 |---|------|------|------|
-| 1 | DeepSeek 5xx 三次都失败 | `httpx.MockTransport` 返 503 | `plan_generations` 3 行 status=failed；plan_card state=active，payload.rationale 含"暂不可用"，actions=[regenerate] |
-| 2 | 第一次 4xx 401 | mock 返 401 | 立即放弃（4xx 不重试），1 行 failed |
-| 3 | 返 valid JSON 但 tasks 只有 5 条 | mock tool_call.arguments | ValidationError → 降级 |
-| 4 | 返 valid JSON 但 DS 只有 1 条 task | mock | distribution 校验失败 → 降级 |
-| 5 | 返 valid tool_call 但 day coverage=8 天 | mock | distribution 校验失败 → 降级 |
-| 6 | 返纯文本不走 function call | mock message 无 tool_calls | `no_tool_call` → 降级 |
-| 7 | 前两次 timeout，第三次成功 | mock | `plan_generations` 2 行 failed + 1 行 succeeded；plan 正常生成 |
+| 1 | 空 API key | monkeypatch `settings.deepseek_api_key=""` | `PlanGenerationOutcome.status="failed"`，`error_code="missing_api_key"` |
+| 2 | schema violation | mock `request_plan_json` 返回空 tasks | `PlanGenerationOutcome.status="failed"`，`error_code="schema_violation"` |
+| 3 | 成功路径 | diagnostic submit 集成测试 mock succeeded outcome | plan_card 从 pending 更新为 active，写入 `study_plans` / `plan_tasks` |
+| 4 | 真实 DeepSeek | 浏览器手测使用有效 key | 生成 14 天计划并完成 adopt |
+
+HTTP timeout / invalid JSON 等更细错误码由 `request_plan_json` 统一归类；当前 Slice 3 提交以 outcome degrade 和端到端路径为验证重点。
 
 ---
 
@@ -1337,50 +1312,33 @@ temperature: 0.3
 ### 9.1 `services/greeting_service.py`
 
 ```python
-DEFAULT_GREETING_TEMPLATE = (
-    "距离 408 考试还有 {days_remaining} 天；"
-    "{yesterday_completion_clause}。"
-    "今天开始{today_phrase}的计划，需要从哪一项开始？"
-)
-
-def format_greeting(*, user_id: int, db: Session) -> dict:
-    streak = _get_or_init_streak(db, user_id)
-    plan = _get_active_plan(db, user_id)
-
-    today = _local_today()
-    days_remaining = (plan.valid_to if plan else _default_exam_date()) - today
-
-    yesterday_completion_clause = _yesterday_completion_clause(db, user_id, today)
-    today_phrase = _today_phrase(db, user_id, plan, today)
-
-    text = DEFAULT_GREETING_TEMPLATE.format(
-        days_remaining=max((_default_exam_date() - today).days, 0),
-        yesterday_completion_clause=yesterday_completion_clause,
-        today_phrase=today_phrase,
-    )
-
+def build_greeting_card(streak: UserActivityStreak) -> dict:
+    streak_days = int(streak.current_streak_days or 1)
     return {
-        "greeting_text": text,
-        "streak": {
-            "current_streak_days": streak.current_streak_days,
-            "longest_streak_days": streak.longest_streak_days,
-            "last_active_date": streak.last_active_date.isoformat() if streak.last_active_date else None,
+        "type": "card",
+        "card_type": "greeting",
+        "card_version": "1.0",
+        "state": "active",
+        "payload": {
+            "title": f"连续学习 {streak_days} 天",
+            "message": "今天从一个小任务开始，保持节奏。",
+            "streak_days": streak_days,
+            "pinned_cards_ref": [],
+            "bubbles": _build_bubbles(),
         },
-        "emotional_tone": "default",
-        "pinned_cards_ref": [],   # Slice 3 不实现
-        "suggestion_bubbles": _build_bubbles(plan),
+        "actions": [],
     }
 ```
 
 ### 9.2 `_build_bubbles` 固定 3 条（P5 决策）
 
 ```python
-def _build_bubbles(plan):
+def _build_bubbles():
     # Slice 3 硬编码 3 条，不用查 plan 细节
     return [
-        {"id": "B1", "label": "从今日计划第一项开始", "kind": "action", "priority": "P1"},
-        {"id": "B2", "label": "查看本周计划", "kind": "inquiry", "priority": "P2"},
-        {"id": "B3", "label": "刷 3 题 DS", "kind": "action", "priority": "P3"},
+        {"id": "today_plan", "label": "查看今日计划", "kind": "plan"},
+        {"id": "weak_points", "label": "复习薄弱知识点", "kind": "review"},
+        {"id": "quick_practice", "label": "做一组选择题", "kind": "practice"},
     ]
 ```
 
@@ -1427,7 +1385,6 @@ apps/web/src/
 │   │   ├── DiagnosticTestCard.vue             # 新（含 pending 态 skeleton）
 │   │   ├── PlanCard.vue                       # 新（含 pending 态 skeleton）
 │   │   └── GreetingCard.vue                   # 新
-│   └── OnboardingProgressRail.vue             # 新：顶部进度条，纯展示由 onboarding_welcome 卡 payload 驱动（optional，可以让 OnboardingWelcomeCard 直接渲染）
 ├── services/
 │   └── cardActionClient.js                    # 不改
 ├── stores/
@@ -1451,8 +1408,7 @@ apps/web/src/
       <li v-for="step in steps" :key="step.id" :data-status="step.status">
         <span class="step-icon">{{ iconFor(step.status) }}</span>
         <div class="step-body">
-          <strong>{{ step.title }}</strong>
-          <span class="step-desc">{{ step.description }}</span>
+          <strong>{{ step.label }}</strong>
         </div>
       </li>
     </ol>
@@ -1468,7 +1424,7 @@ apps/web/src/
 - pending 态（Slice 3 诊断本身不会是 pending，此分支保留 skeleton 但不出触发）
 - completed 态：每题显示"✓ 已选 X"或"✗ 已选 Y（正确是 Z）"+ 顶部"共答对 N/8"
 - 提交前校验：8 题全答 → 按钮才 enable
-- 计时：组件内 `startAt = performance.now()` 每题记 `time_spent_s`；提交 payload 按 §4.4.2 格式
+- 计时：组件内 `startAt = performance.now()` 每题记 `time_spent_ms`；提交 payload 按 §4.4.2 格式
 
 ### 10.4 PlanCard.vue 要点
 
@@ -1487,9 +1443,9 @@ apps/web/src/
 ### 10.5 GreetingCard.vue 要点
 
 - 顶部 `emotional_tone` 图标（default = 👋）
-- `greeting_text`（Slice 3 纯字符串）
-- streak 胶囊："连续学习 {current_streak_days} 天"
-- `suggestion_bubbles[]` 横排胶囊按钮（Slice 3 点击只 console.log）
+- `title` + `message`（Slice 3 纯字符串）
+- streak 胶囊："连续学习 {streak_days} 天"
+- `bubbles[]` 横排胶囊按钮（Slice 3 点击只 console.log）
 - **无主动作**，`actions = []`
 
 ### 10.6 registry.js 改造
@@ -1598,9 +1554,11 @@ SSE_POLL_INTERVAL_SECONDS=1.0
 
 # Slice 3: LLM plan 生成超时（秒）
 LLM_PLAN_TIMEOUT_SECONDS=30
+LLM_PLAN_MAX_RETRIES=2
+LLM_PLAN_PROMPT_VERSION=1.0
 
 # Slice 3: 测试钩子
-# 可选值 'diagnostic_test.submit' / 'plan_card.adopt' / 'plan_card.regenerate' / 'llm_plan'
+# 可选值 'self_assessment.submit' / 'diagnostic_test.submit' / 'plan_card.adopt' / 'plan_card.regenerate' / 'llm_plan'
 AGENT_FORCE_ACTION_ERROR=
 ```
 
@@ -1647,33 +1605,28 @@ default_study_phase: str = "first_pass"
 | `app/services/handlers/diagnostic_test.py` | 新 handler（submit） | 新 |
 | `app/services/handlers/plan_card.py` | 新 handler 对（adopt + regenerate） | 新 |
 | `app/services/deepseek.py` | httpx AsyncClient + 重试 + 错误分类 | 新 |
-| `app/services/llm_plan.py` | Prompt 构造 + function call + parse + plan 物化 | 新 |
+| `app/services/llm_plan.py` | Prompt 构造 + JSON response parse + plan 物化 | 新 |
 | `app/services/diagnostic_seed.py` | 加载 seed JSON + JOIN questions | 新 |
-| `app/services/diagnostic_service.py` | build_active_card / build_stats | 新 |
-| `app/services/plan_service.py` | build_pending_card / generate_plan_async / emit_*_patch | 新 |
-| `app/services/greeting_service.py` | format_greeting / bubbles / streak tick | 新 |
-| `app/services/onboarding_service.py` | derive_stage / emit_welcome_progress_card / emit_welcome_patch | 新 |
+| `app/services/diagnostic_service.py` | build_diagnostic_card / handle_diagnostic_submit / mastery upsert | 新 |
+| `app/services/plan_service.py` | pending plan_card / generation persistence / adopt / regenerate / latest plan load | 新 |
+| `app/services/greeting_service.py` | maybe_build_daily_greeting_card / bubbles / streak tick | 新 |
+| `app/services/onboarding_service.py` | derive_onboarding_stage / build_onboarding_progress_payload / build_onboarding_welcome_card | 新 |
 | `app/services/background_tasks.py` | `submit(coro)` + 失败日志 | 新 |
 | `app/services/stream_service.py` | iter_thread_stream 短轮询（替代 thread_service.iter_thread_stream） | 新 |
 | `app/services/thread_service.py` | `ensure_initial_home_messages` 改为 stage dispatcher；移除旧 iter_thread_stream | 改 |
 | `app/services/card_service.py` | 重构为 handler registry + post-commit async + 新增 errors | 改 |
+| `app/api/v1/cards.py` | 新增统一 card action endpoint | 改 |
 | `app/api/v1/threads.py` | 换接 stream_service | 改（轻量） |
 | `app/core/config.py` | Slice 3 新增 8 字段（见 §12） | 改 |
-| `app/main.py` | 无改动（lifespan 已有） | — |
-| `tests/test_0003_migration.py` | 迁移验证 | 新 |
-| `tests/test_handlers_registry.py` | 注册表 + unknown_action / wrong_state | 新 |
-| `tests/test_diagnostic_flow.py` | 全绿路径 + 错题率边界 | 新 |
-| `tests/test_mastery_update.py` | §7.3 公式 | 新 |
-| `tests/test_llm_plan_success.py` | mock 成功 | 新 |
-| `tests/test_llm_plan_degrade.py` | §8.4 的 7 个降级用例 | 新 |
-| `tests/test_plan_adopt.py` | adopt + 并发防护 | 新 |
-| `tests/test_plan_regenerate.py` | regenerate + 防狂点 10s | 新 |
-| `tests/test_greeting_rule.py` | 3 种 streak 场景 + 模板填充 | 新 |
-| `tests/test_onboarding_stage_machine.py` | 各 stage 派生 | 新 |
-| `tests/test_sse_polling.py` | 新事件在 1~2s 内吐到流 | 新 |
-| `tests/test_initial_home_messages.py` | 从 Slice 2 扩展：各 stage 回填卡片 | 改 |
+| `app/main.py` | lifespan 启动时校验 diagnostic seed | 改 |
+| `tests/test_schema_bootstrap.py` | Slice 3 表元数据 + SQLite schema translate 建表验证 | 改 |
+| `tests/test_diagnostic_flow.py` | diagnostic submit / plan shell / regenerate pending 阻塞与 payload 清理 | 新 |
+| `tests/test_mastery_update.py` | SQLite 下重复 point 更新 `user_knowledge_states` | 新 |
+| `tests/test_llm_plan.py` | 空 API key 与 schema violation 降级 | 新 |
+| `tests/test_onboarding_stage_machine.py` | completed stage + 已有事件时仍 emit greeting | 新 |
+| `tests/test_initial_home_messages.py` | 首次 home messages、已完成 self_assessment 回填、重连不重复 | 改 |
 
-合计：约 32 新文件 + 8 改文件，后端 ~2500 行。
+实际范围以 commit `fa6bbbc` 为准；后端验证结果为 `34 passed`。
 
 ### apps/web（新增 / 改动）
 
@@ -1690,7 +1643,7 @@ default_study_phase: str = "first_pass"
 | `src/composables/agent/useAgentHomePage.js` | 不改 | — |
 | `src/services/cardActionClient.js` | 不改 | — |
 
-合计：约 6 新文件 + 1 改文件，前端 ~1200 行。
+合计：约 5 新文件 + 1 改文件，前端为 Slice 3 card renderer 增量。
 
 ### 不动 / 明确 hands-off
 
@@ -1726,14 +1679,14 @@ default_study_phase: str = "first_pass"
 | 1 | 用全新用户进 `/agent` | 看到：①进度条卡（3 步 pending/active/pending）②self_assessment 卡 active（Slice 2 行为） |
 | 2 | 提交 self_assessment | self_assessment 卡 completed；进度条卡第 1 步 → done、第 2 步 → active；新增 diagnostic_test 卡 active；DB self_assessments 4 行（同 Slice 2）|
 | 3 | 作答 8 题（混对错）→ 提交 | diagnostic 卡 completed（显示对错 + 分数）；进度条第 2 步 done / 第 3 步 active；新增 plan_card(pending) skeleton；DB `diagnostic_tests.completed_at IS NOT NULL`、`diagnostic_answers` 8 行、`user_knowledge_states` ≥1 行、`plan_generations` 1 行 status=pending |
-| 4 | 等待 5-30s（LLM 生成） | plan_card 从 pending → active；渲染 rationale + 14 天 tasks；DB `plan_generations` status=succeeded、`study_plans` 1 行 `is_active=FALSE`、`plan_tasks` 15-30 行；Pydantic 分布校验通过 |
+| 4 | 等待 30s×3（LLM 生成） | plan_card 从 pending → active；渲染 rationale + 14 天 tasks；DB `plan_generations` status=succeeded、`study_plans` 1 行 `is_active=FALSE`、`plan_tasks` 16 行；Pydantic validator 接受 15-30 个任务 |
 | 5 | 点"采纳" | plan_card → completed（按钮消失 + ✓ 已采纳 badge）；进度条 state=archived（DOM 消失）；DB `study_plans.is_active=TRUE`、`learning_activities(type=plan_adoption)` 1 行 |
 | 6 | 同 idempotency_key 再 POST adopt | 200 + 相同响应；DB 没重复写 |
 | 7 | F5 刷新 | 历史消息回放（welcome message、self_assessment 完成卡、diagnostic 完成卡、plan 完成卡）；无新推送；连接状态 ok |
-| 8 | `DEEPSEEK_API_KEY=invalid_key`，新用户走到第 3 步 | plan_card 先 pending 再转 active state，但 `tasks=[]` + rationale="LLM 暂不可用..." + `[重新生成]`按钮；`plan_generations` 3 行 failed + error_code/message 记录 |
-| 9 | 同上，点"重新生成" | 按钮立即 disable；卡片再回 pending；5-30s 后再次 active；若仍失败则显示同样降级 UI |
+| 8 | `DEEPSEEK_API_KEY=invalid_key`，新用户走到第 3 步 | plan_card 先 pending 再转 active state，但 `tasks=[]` + rationale="LLM 暂不可用..." + `[重新生成]`按钮；`plan_generations` 当前 generation 记录 failed + error_code/message |
+| 9 | 同上，点"重新生成" | 按钮立即 disable；卡片再回 pending；30s×3 后再次 active；若仍失败则显示同样降级 UI |
 | 10 | 抓 step 4 的 plan_card，用 curl 构造"返回 DS 只有 1 条"的假 LLM 响应（`AGENT_FORCE_ACTION_ERROR=llm_plan`）| `plan_generations` status=failed + error_code=`schema_violation`；plan 降级；`plan_tasks` 不写 |
-| 11 | 等 plan 生成中（state=pending 期间）再点"重新生成" | 503 `llm_unavailable`（10s 防抖） |
+| 11 | 等 plan 生成中（state=pending 期间）再点"重新生成" | 503 `llm_unavailable`（已有 pending generation） |
 | 12 | 调时钟 +1 天（或 psql 直接改 `user_activity_streaks.last_active_date = today-1`），重进 `/agent` | 看到：历史消息 + 1 张 greeting 卡；streak 显示"连续学习 2 天"；3 条气泡展示；无新 onboarding 卡（stage=completed 短路） |
 | 13 | 同一日再次访问 `/agent` | 不重复推 greeting；last_event_seq > 0 跳过；历史消息回放 |
 | 14 | 调时钟 +3 天（跳过 1 天）；重进 | greeting 显示"连续学习 1 天"（streak 重置） |
@@ -1754,7 +1707,7 @@ default_study_phase: str = "first_pass"
 | prompt 漂移（调 prompt 后旧代码不兼容新输出） | `prompt_version` 字段 + `plan_generations.prompt_version` 冗余落库；PR 修改 `plan_generate.md` MUST bump version |
 | DB 短轮询 1s 间隔，高并发时 DB CPU 会被打到 | MVP 不做负载测试；记录为 Slice 4 事项（引入 in-memory queue 或 LISTEN/NOTIFY）|
 | adopt 并发两次写入两个 is_active=TRUE plan | 部分唯一索引 `uq_plans_user_active WHERE is_active=TRUE` 天然拦截；第二次 `IntegrityError` → 500；前端按钮应该 disable 避免触发 |
-| regenerate 并发（防抖只有 10s） | 10s 足够覆盖 LLM 生成；前端按钮在 pending 态 disable |
+| regenerate 并发 | 已有 pending generation 时返回 503；前端按钮在 pending 态 disable |
 | `plan_adoption` 的 `ref_type="plan_task"` 但 `ref_id` 存 `StudyPlan.id` | 未来报表口径可能误读；后续 migration 新增 `study_plan` ref_type，并把 adopt 写入语义改为 `ref_type="study_plan"` |
 | `plan_generations.status='pending'` 可能因后台线程异常退出而成为孤儿 | 后续按 `started_at + timeout_window < now()` 清理 orphan pending，再允许用户重新生成 |
 | `user_knowledge_states` 公式 S3-E 未覆盖 8 题外的 points | 接受；Slice 4+ 首次 practice 时补；plan 生成 prompt 只用"已知的 points"，不假设全知识图谱 |
@@ -1799,7 +1752,7 @@ Walking Skeleton Slice 3 (Web-first): LLM + full Onboarding
 apps/agent:
 - Alembic 0003: 7 tables (diagnostic_tests / diagnostic_answers / study_plans / plan_tasks / user_knowledge_states / user_activity_streaks / plan_generations) + learning_activities CHECK extended with 'plan_adoption'
 - Handler registry refactor: card_service routes via (card_type, action_id) → CardActionHandler; allowed_states / post_commit_async contract
-- DeepSeek client (httpx async, 3-attempt retry, typed errors) + function-calling-based plan generator (plan_generate.md v1.0 prompt)
+- DeepSeek client (httpx async, 3-attempt retry, typed errors) + `response_format=json_object` plan generator (plan_generate.md v1.0 prompt)
 - Onboarding stage machine derived from data (no onboarding_states table); ensure_initial_home_messages replays appropriate cards per stage
 - SSE short polling (1s) replaces Slice 2 "POST → reconnect" hack; delivers async LLM results via existing card.update event
 - Greeting rule engine (streak tick + fixed 3 bubbles template)
@@ -1814,10 +1767,10 @@ apps/web:
 - [ ] pytest apps/agent/tests/ green (~12 new test files)
 - [ ] New user: welcome rail + self_assessment → 4 rows; submit → diagnostic card appears, rail step 1 done
 - [ ] 8-question diagnostic submit → diagnostic_tests.completed_at set, plan_card(pending) appears
-- [ ] LLM completes (5-30s) → plan_card active with 15-30 tasks, rationale text visible
+- [ ] LLM completes (30s×3) → plan_card active with 16 tasks（validator 接受 15-30）, rationale text visible
 - [ ] Adopt plan → study_plans.is_active=TRUE, welcome rail archived, plan_adoption learning_activity written
 - [ ] Force DEEPSEEK_API_KEY=invalid → plan_card shows "LLM unavailable" state with regenerate button
-- [ ] Regenerate during pending → 503 llm_unavailable (10s debounce)
+- [ ] Regenerate during pending → 503 llm_unavailable (existing pending generation)
 - [ ] Same idempotency_key on adopt replay → 200 same response, no DB duplicates
 - [ ] Time warp +1 day → greeting appears with streak=2, 3 bubbles; no onboarding cards
 - [ ] Time warp +3 days → streak resets to 1

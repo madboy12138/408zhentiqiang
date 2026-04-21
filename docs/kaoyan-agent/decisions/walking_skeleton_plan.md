@@ -10,6 +10,8 @@ type: project
 **覆盖：** MVP 旅程 #1 完整 + #2 最薄（仅次日 greeting 模板）
 **不覆盖：** #3（延后，随 apps/extension）/ #4（**删除**）/ #5 / #6 / #7 / #8 / #12（Walking Skeleton 完成后逐步补）
 
+**当前实现状态：** Slice 1 / Slice 2 / Slice 3 已在 `feature/kaoyan-agent` 提交为 commit `fa6bbbc`；当前 `/agent` 已完成四科基础自评 → 8 题诊断 → DeepSeek 14 天计划 → adopt → 次日 greeting 链路。
+
 ## 3 切片依赖图
 
 ```
@@ -55,26 +57,26 @@ Slice 3 LLM + Onboarding 全流程（4 卡 + DeepSeek + greeting）
 
 | 项 | 内容 |
 |---|------|
-| 新建表 | `diagnostic_tests` / `diagnostic_answers` / `study_plans` / `plan_tasks` / `knowledge_states` / `user_activity_streaks` / `plan_generations`（LLM 日志）|
-| LLM 封装 | `services/deepseek.py`（httpx async）；`services/llm_plan.py`（function calling，schema = `plan_card.schema.json` tasks 子集）；`prompts/plan_generate.md`（frontmatter `version: 1.0`）|
-| 8 题诊断 | 固定 curation：`config/kaoyan-agent/diagnostic_seed_408.json`（每科 2 题，覆盖易/中/难）；JOIN `public.questions` 取题面 |
-| 计划生成 | 输入：self_assessment + diagnostic + syllabus.json；LLM function call `propose_plan(tasks[])`；后端校验 + 落 `study_plans`(`is_active=FALSE` 预览态)；`adopt` 置 `is_active=TRUE` |
-| Greeting | 规则引擎（非 LLM）：`last_active_date` 差值 → 模板填 streak / pinned refs / 3 条 bubbles |
-| 新 handlers | `diagnostic_test/submit` / `plan_card/adopt` |
+| 新建表 | `diagnostic_tests` / `diagnostic_answers` / `study_plans` / `plan_tasks` / `user_knowledge_states` / `user_activity_streaks` / `plan_generations`（LLM 日志）|
+| LLM 封装 | `services/deepseek.py`（httpx async）；`services/llm_plan.py`（`response_format=json_object` + Pydantic 校验 + `asyncio.to_thread` 后台 DB 写入）；`prompts/plan_generate.md`（frontmatter `version: 1.0`）|
+| 8 题诊断 | 固定 curation：`apps/agent/app/data/diagnostic_seed_408.json`（每科 2 题，全 single_choice）；启动时校验 8 题都存在且 `answer_type='single_choice'` |
+| 计划生成 | 输入：self_assessment + diagnostic + mastery 摘要；prompt 当前要求 16 个任务，后端 validator 接受 15-30 个任务；后端校验 + 落 `study_plans`(`is_active=FALSE` 预览态)；`adopt` 置 `is_active=TRUE` |
+| Greeting | 规则引擎（非 LLM）：`last_active_date` 差值 → 模板填 streak / pinned refs / 固定 3 条 bubbles |
+| 新 handlers | `diagnostic_test.submit` / `plan_card.adopt` / `plan_card.regenerate` |
 | 前端 | 4 renderer：`OnboardingWelcome` / `DiagnosticTest` / `PlanCard` / `Greeting`；Onboarding 状态机（按卡 state 流转）；主页聚合（未完 Onboarding 只显 Onboarding）|
 | 验收 | 新用户 0→Plan 端到端；次日登录 greeting `streak=1` |
-| 降级 | DeepSeek 返回非 schema → 重试 2 次，失败纯文本降级（MUST 有测试）|
+| 降级 | DeepSeek 空 API key / timeout / HTTP error / invalid JSON / schema violation → plan_card active + error + regenerate；已覆盖空 key、schema violation 与端到端 degrade 路径 |
 | 规模 | 后端 ~1500 行；前端 ~1200 行 |
 
-## P1-P5 待确认项（进 Slice 1 前决定）
+## P1-P5 已确认项（Slice 3 提交状态）
 
 | # | 项 | 状态 |
 |---|---|------|
 | P1 | `apps/api` access token claims 格式 | **已确认**：`sub` / `type="access"` / `iat` / `exp` / `jti`（见 [../architecture/walking_skeleton_slice_1.md](../architecture/walking_skeleton_slice_1.md) §1）|
 | P2 | `apps/agent` 是否注册自己用户（`email/auth_mode/local_uuid` 使用时机）| Slice 1 **不用**，只读 account→id |
-| P3 | 8 题诊断题单 | 待定：用户 curate / 基于题库随机挑后 review |
-| P4 | 计划生成范围 | 待定：7 天 / 14 天 / 到考试日 |
-| P5 | Greeting 模板数 | 待定：固定 1 条 / 按时段 3 条（早中晚）|
+| P3 | 8 题诊断题单 | **已确认并实现**：固定 8 题 seed，位于 `apps/agent/app/data/diagnostic_seed_408.json` |
+| P4 | 计划生成范围 | **已确认并实现**：从生成日开始的 14 天计划 |
+| P5 | Greeting 模板数 | **已确认并实现**：固定 1 张 greeting 卡 + 3 条 bubbles（plan / review / practice）|
 
 ## Walking Skeleton 延后项
 

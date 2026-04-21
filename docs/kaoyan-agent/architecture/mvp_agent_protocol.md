@@ -56,7 +56,7 @@
 | apps/web（Vue 3.5 浏览器 SPA）| 渲染消息流 / 卡片 / Pinned Cards / 推荐气泡；发起用户动作；登录跳 apps/api |
 | apps/agent（FastAPI） | 对话编排、Tool 执行、卡片生成、证据写入、SSE 推送；**只验 JWT，不签发**|
 | apps/api（现有 FastAPI） | `public.users` + `public.questions` 权威；`/auth/login` + `/auth/refresh` JWT 签发 |
-| DeepSeek LLM | 回复生成 / 意图分类 / 结构化输出（function calling） |
+| DeepSeek LLM | 回复生成 / 意图分类 / 结构化输出（structured JSON output） |
 | Chrome Extension | B 站观看事件上报（Journey #3）— **MVP 延后**，随 `apps/extension` 一起复活 |
 
 ---
@@ -117,7 +117,7 @@
 
 ### 2.4 Tool-calling（D4）
 
-DeepSeek function calling，OpenAI 兼容。
+DeepSeek structured JSON output，OpenAI 兼容。
 
 | 工具 | 作用 |
 |------|------|

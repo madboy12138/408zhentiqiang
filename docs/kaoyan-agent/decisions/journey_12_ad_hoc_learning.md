@@ -30,7 +30,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 
 ## 意图识别与分流
 
-DeepSeek function calling 输出分类：
+DeepSeek structured JSON output 输出分类：
 
 | 分类 | 动作 |
 |------|------|
@@ -113,7 +113,7 @@ DeepSeek function calling 输出分类：
 
 | # | 项 | 决定 |
 |---|---|------|
-| A1 | 意图识别 | DeepSeek function calling |
+| A1 | 意图识别 | DeepSeek structured JSON output |
 | A2 | 知识点识别 | LLM 直接给 pointId（56 个列表塞 prompt）|
 | A3 | 讲解段长度 | 3-5 段 |
 | A4 | 讲解缓存 | 按 pointId 缓存通用版；"再讲一遍"重生成 |

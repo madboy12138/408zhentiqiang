@@ -70,7 +70,7 @@ Pinned Cards / 推荐气泡刷新走独立 SSE 事件（见集成模式 memory�
 
 ## D4. Tool-calling
 
-DeepSeek function calling，OpenAI 兼容。
+DeepSeek structured JSON output，OpenAI 兼容。
 
 | 工具 | 作用 |
 |------|------|
@@ -117,7 +117,7 @@ DeepSeek function calling，OpenAI 兼容。
 | D1 | 消息包络 | `content` 数组；卡片内嵌 + 关键证据冗余结构化表 |
 | D2 | 流式 | SSE 主通道，6 个事件；Pinned/Bubbles 独立事件 |
 | D3 | Session/Thread | 主线恒存；子线随上下文；标题异步生成 |
-| D4 | Tool-calling | DeepSeek function calling；`render_card` 走 content；后端强制覆写 user_id |
+| D4 | Tool-calling | DeepSeek structured JSON output；`render_card` 走 content；后端强制覆写 user_id |
 | D5 | 上下文窗口 | 近 20 条 + 活跃卡片 + 动态 system prompt |
 | D6 | 错误处理 | LLM 超时重试 1 次；格式错强制 JSON 2 次；SSE 断线用 last_message_id 续传 |
 

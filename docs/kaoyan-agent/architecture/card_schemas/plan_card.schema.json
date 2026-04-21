@@ -2,38 +2,43 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "kaoyan_agent/cards/plan_card.schema.json",
   "title": "Plan Card Payload",
-  "description": "Journey #1 初始计划预览 + Journey #8 次日计划（双形态）",
+  "description": "Slice 3 14 天计划卡：pending / active / failed / adopted 共享 payload 结构",
   "type": "object",
-  "required": ["variant", "tasks"],
+  "required": ["diagnostic_test_id", "generation_id", "rationale", "tasks"],
   "additionalProperties": false,
   "properties": {
-    "variant": { "enum": ["preview", "next_day"] },
-    "for_date": { "type": "string", "format": "date" },
-    "study_plan_id": { "type": "string", "format": "uuid" },
-    "rationale": { "type": "string" },
+    "plan_id": { "type": ["string", "null"], "format": "uuid" },
+    "generation_id": { "type": ["string", "null"], "format": "uuid" },
+    "diagnostic_test_id": { "type": "string", "format": "uuid" },
+    "valid_from": { "type": ["string", "null"], "format": "date" },
+    "valid_to": { "type": ["string", "null"], "format": "date" },
+    "rationale": { "type": ["string", "null"] },
     "tasks": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "type", "title"],
+        "required": ["id", "date", "section", "task_type", "title", "estimated_minutes", "point_ids", "sort_order"],
+        "additionalProperties": false,
         "properties": {
-          "id": { "type": "string" },
-          "type": { "enum": ["lecture", "practice", "review", "diagnostic", "concept"] },
+          "id": { "type": "string", "format": "uuid" },
+          "date": { "type": "string", "format": "date" },
+          "section": { "enum": ["DS", "CO", "OS", "CN"] },
+          "task_type": { "enum": ["lecture", "practice", "review", "diagnostic"] },
           "title": { "type": "string" },
-          "description": { "type": "string" },
-          "point_ids": { "type": "array", "items": { "type": "string" } },
           "estimated_minutes": { "type": "integer", "minimum": 0 },
-          "target_count": { "type": "integer", "minimum": 0 },
-          "lecture_ref": { "type": "string" },
-          "rolled_from_task_id": { "type": "string" },
-          "rolled_count": { "type": "integer", "minimum": 0 }
+          "point_ids": { "type": "array", "items": { "type": "string" } },
+          "narrative": { "type": ["string", "null"] },
+          "sort_order": { "type": "integer", "minimum": 0 }
         }
       }
     },
-    "mastery_focus": {
-      "type": "array",
-      "description": "本次计划重点关注的 pointIds（次日计划变体）",
-      "items": { "type": "string" }
+    "error": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" }
+      }
     }
   }
 }

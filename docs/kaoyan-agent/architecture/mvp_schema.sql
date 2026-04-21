@@ -14,6 +14,11 @@
 --
 -- Execution:
 --   psql -U <user> -d <db> -f mvp_schema.sql
+--
+-- NOTE:
+--   This file is a long-term reference model, not the Slice 3
+--   implementation checklist. Slice 3 source of truth is Alembic
+--   migration 0003 plus walking_skeleton_slice_3.md implementation status.
 -- ============================================================
 
 
