@@ -5,6 +5,7 @@ from uuid import uuid4
 from sqlalchemy import func, select
 
 from app.models import IdempotencyKey, LearningActivity, ThreadEvent
+from app.services.card_service import cleanup_expired_idempotency_keys
 from tests.helpers import create_thread_with_initial_stream, find_first_card, post_card_submit
 
 
@@ -49,3 +50,13 @@ def test_card_action_rejects_cross_user_idempotency_key_reuse(app_client, sqlite
 
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "idempotency_key_user_mismatch"
+
+
+def test_startup_idempotency_cleanup_skips_when_table_is_missing(sqlite_engine) -> None:
+    engine, SessionLocal = sqlite_engine
+    IdempotencyKey.__table__.drop(bind=engine)
+
+    with SessionLocal() as db:
+        cleanup_expired_idempotency_keys(db)
+
+    assert True

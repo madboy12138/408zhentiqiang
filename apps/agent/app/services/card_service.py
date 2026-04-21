@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import HTTPException, status
 from pydantic import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, inspect, select
 from sqlalchemy.orm import Session
 
 from app.cards.self_assessment import SelfAssessmentSubmitPayload
@@ -260,5 +260,12 @@ def execute_card_action(
 
 
 def cleanup_expired_idempotency_keys(db: Session) -> None:
+    bind = db.get_bind()
+    schema = IdempotencyKey.__table__.schema
+    schema_translate_map = bind._execution_options.get("schema_translate_map", {})
+    translated_schema = schema_translate_map.get(schema, schema)
+    if not inspect(bind).has_table(IdempotencyKey.__tablename__, schema=translated_schema):
+        return
+
     db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at < _now()))
     db.commit()
