@@ -3,9 +3,37 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+AGENT_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[4]
+API_ENV_FILE = REPO_ROOT / "apps" / "api" / ".env"
+
+
+def _read_dotenv_value(path: Path, key: str) -> str:
+    if not path.exists():
+        return ""
+
+    prefix = f"{key}="
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or not line.startswith(prefix):
+            continue
+        value = line[len(prefix) :].strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+            value = value[1:-1]
+        return value
+    return ""
+
+
+DEFAULT_DATABASE_URL = (
+    _read_dotenv_value(API_ENV_FILE, "DATABASE_URL")
+    or "postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang"
+)
+DEFAULT_SECRET_KEY = _read_dotenv_value(API_ENV_FILE, "SECRET_KEY") or "change-this-in-production"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=str(Path(__file__).resolve().parents[2] / ".env"),
+        env_file=str(AGENT_ROOT / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -15,10 +43,10 @@ class Settings(BaseSettings):
     env: str = "dev"
     debug: bool | str = True
 
-    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/zhentiqiang"
+    database_url: str = DEFAULT_DATABASE_URL
     database_schema: str = "kaoyan_agent"
 
-    secret_key: str = "change-this-in-production"
+    secret_key: str = DEFAULT_SECRET_KEY
     jwt_algorithm: str = "HS256"
 
     deepseek_api_key: str = ""

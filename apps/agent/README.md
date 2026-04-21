@@ -14,7 +14,7 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 # 安装依赖
 pip install -e ".[dev]"
 
-# 运行
+# 运行；默认会先读取 apps/api/.env，再读取 apps/agent/.env 覆盖
 uvicorn app.main:app --reload --port 8100
 ```
 
@@ -38,7 +38,7 @@ apps/agent/
 
 | 资源 | 所在 | 共享方式 |
 |------|------|---------|
-| `public.users` 表 | apps/api 拥有 | apps/agent 读写（BIGINT user_id FK） |
+| `public.users` 表 | apps/api 拥有 | apps/agent 读写（Integer user_id FK） |
 | `public.questions` 表 | apps/api 拥有 | apps/agent 只读（按 question_uid JOIN） |
 | JWT 签名密钥 | 共享 `secret_key` 环境变量 | HS256，apps/agent 独立验证 access token |
 | `kaoyan_agent` schema | apps/agent 独立拥有 | 独立 Alembic 实例管理迁移 |
