@@ -273,5 +273,119 @@ class UserNotesApiTestCase(unittest.TestCase):
         self.assertNotEqual(parts_a[1], parts_b[1])
 
 
+    def _put_note(self, headers: dict[str, str], point_id: str, content: str) -> None:
+        response = self.client.put(
+            f"{settings.api_v1_prefix}/notes",
+            params={"pointId": point_id},
+            json={"contentMarkdown": content},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_search_returns_hits_sorted_by_updated_desc(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_search_sorted")
+        self._put_note(headers, "408-DS-1-1", "线性表用 KMP 可以加速匹配。")
+        self._put_note(headers, "408-DS-2-1", "栈和队列都是线性结构，KMP 不相关。")
+        self._put_note(headers, "408-DS-3-1", "树与二叉树与 KMP 无关，这条只是混淆项。")
+        # 再次写入第一条让它变成最新
+        self._put_note(headers, "408-DS-1-1", "线性表用 KMP 可以加速匹配。更新后。")
+
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/notes/search",
+            params={"keyword": "KMP"},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["keywords"], ["KMP"])
+        self.assertEqual(body["total"], 3)
+        point_ids = [hit["pointId"] for hit in body["hits"]]
+        self.assertEqual(point_ids[0], "408-DS-1-1")
+        for hit in body["hits"]:
+            self.assertIn('class="match-highlight"', hit["snippetHtml"])
+
+    def test_search_multi_keyword_and_filter(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_search_and")
+        self._put_note(headers, "408-DS-1-1", "KMP 算法里 next 数组是核心。")
+        self._put_note(headers, "408-DS-2-1", "KMP 算法的匹配过程无 failure 概念。")
+        self._put_note(headers, "408-DS-3-1", "栈和队列与 next 数组无关。")
+
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/notes/search",
+            params={"keyword": "KMP next"},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(sorted(body["keywords"]), ["KMP", "next"])
+        self.assertEqual(body["total"], 1)
+        self.assertEqual(body["hits"][0]["pointId"], "408-DS-1-1")
+
+    def test_search_empty_result_when_no_match(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_search_empty")
+        self._put_note(headers, "408-DS-1-1", "只跟线性表相关的笔记。")
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/notes/search",
+            params={"keyword": "KMP"},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["hits"], [])
+
+    def test_search_does_not_leak_across_users(self) -> None:
+        headers_a = self._register_and_get_auth_headers("notes_search_user_a")
+        headers_b = self._register_and_get_auth_headers("notes_search_user_b")
+        self._put_note(headers_a, "408-DS-1-1", "A 的 KMP 笔记")
+
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/notes/search",
+            params={"keyword": "KMP"},
+            headers=headers_b,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["hits"], [])
+
+    def test_search_snippet_highlights_match_html_safely(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_search_xss")
+        self._put_note(headers, "408-DS-1-1", "<script>alert('x')</script> KMP 在这里")
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/notes/search",
+            params={"keyword": "KMP"},
+            headers=headers,
+        )
+        snippet = response.json()["hits"][0]["snippetHtml"]
+        self.assertNotIn("<script>", snippet)
+        self.assertIn("&lt;script&gt;", snippet)
+        self.assertIn('<span class="match-highlight">KMP</span>', snippet)
+
+    def test_search_blank_keyword_returns_422(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_search_blank")
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/notes/search",
+            params={"keyword": ""},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 422)
+
+    def test_search_requires_auth(self) -> None:
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/notes/search",
+            params={"keyword": "KMP"},
+        )
+        self.assertIn(response.status_code, (401, 403))
+
+    def test_search_caps_hits_to_limit(self) -> None:
+        headers = self._register_and_get_auth_headers("notes_search_cap")
+        for idx in range(25):
+            self._put_note(headers, f"408-DS-1-{idx}", "KMP 相关笔记")
+        response = self.client.get(
+            f"{settings.api_v1_prefix}/notes/search",
+            params={"keyword": "KMP"},
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertLessEqual(response.json()["total"], 20)
+
+
 if __name__ == "__main__":
     unittest.main()

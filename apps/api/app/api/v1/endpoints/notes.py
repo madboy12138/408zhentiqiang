@@ -6,8 +6,11 @@ from app.api.deps import get_current_user
 from app.api.error_mapping import to_http_exception
 from app.db.session import get_db
 from app.services.user_note_service import (
+    SEARCH_MAX_HITS,
+    SEARCH_MAX_KEYWORD_LEN,
     get_or_empty,
     save_note_image,
+    search_notes,
     upsert,
 )
 from app.services.service_errors import ServiceError
@@ -47,6 +50,26 @@ def put_note_endpoint(
             exam_code=examCode,
             point_id=pointId,
             content_markdown=body.contentMarkdown,
+        )
+    except ServiceError as error:
+        raise to_http_exception(error) from error
+
+
+@router.get("/search")
+def search_notes_endpoint(
+    examCode: str = Query(..., min_length=1),
+    keyword: str = Query(..., min_length=1, max_length=SEARCH_MAX_KEYWORD_LEN),
+    limit: int = Query(default=SEARCH_MAX_HITS, ge=1, le=SEARCH_MAX_HITS),
+    user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        return search_notes(
+            db,
+            user=user,
+            exam_code=examCode,
+            keyword=keyword,
+            limit=limit,
         )
     except ServiceError as error:
         raise to_http_exception(error) from error

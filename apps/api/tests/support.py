@@ -142,6 +142,8 @@ class ExamAwareClient:
             should_add_query = True
         elif "/notes/upload-image" in path:
             should_add_query = False
+        elif "/notes/search" in path:
+            should_add_query = True
         elif path.rstrip("/").endswith("/notes"):
             should_add_query = True
         elif "/exams/streams/token" in path:

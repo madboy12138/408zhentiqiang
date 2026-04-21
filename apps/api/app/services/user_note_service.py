@@ -5,8 +5,10 @@
 前端复用统一的保存状态芯片显示。
 """
 
+import re
 import secrets
 from datetime import UTC
+from html import escape as html_escape
 from pathlib import Path
 
 from fastapi import UploadFile
@@ -24,6 +26,10 @@ from app.models import User, UserNote
 from app.services.service_errors import PayloadTooLargeError, ValidationError
 
 CONTENT_MAX_BYTES = 20 * 1024
+SEARCH_SNIPPET_WINDOW = 40
+SEARCH_MAX_HITS = 20
+SEARCH_MAX_KEYWORD_LEN = 100
+SEARCH_MAX_TOKENS = 8
 
 
 def _to_ms(dt) -> int | None:
@@ -99,6 +105,98 @@ def _resolve_note_upload_root() -> Path:
     return (
         resolve_upload_storage_root(settings.upload_root) / settings.user_note_upload_dir
     ).resolve()
+
+
+def _tokenize_keyword(keyword: str) -> list[str]:
+    raw = (keyword or "").strip()
+    if not raw:
+        return []
+    tokens: list[str] = []
+    for piece in re.split(r"\s+", raw):
+        if piece and piece not in tokens:
+            tokens.append(piece)
+        if len(tokens) >= SEARCH_MAX_TOKENS:
+            break
+    return tokens
+
+
+def _collapse_whitespace(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip()
+
+
+def _build_snippet(content: str, tokens: list[str]) -> str:
+    flat = _collapse_whitespace(content)
+    if not flat:
+        return ""
+
+    lower = flat.lower()
+    first_pos = -1
+    for token in tokens:
+        pos = lower.find(token.lower())
+        if pos >= 0 and (first_pos < 0 or pos < first_pos):
+            first_pos = pos
+
+    if first_pos < 0:
+        window_text = flat[: SEARCH_SNIPPET_WINDOW * 2]
+        suffix = "…" if len(flat) > len(window_text) else ""
+        return html_escape(window_text) + suffix
+
+    start = max(0, first_pos - SEARCH_SNIPPET_WINDOW)
+    end = min(len(flat), first_pos + SEARCH_SNIPPET_WINDOW)
+    window_text = flat[start:end]
+    escaped_window = html_escape(window_text)
+
+    escaped_tokens = [re.escape(html_escape(tok)) for tok in tokens if tok]
+    if escaped_tokens:
+        pattern = re.compile("(" + "|".join(escaped_tokens) + ")", re.IGNORECASE)
+        escaped_window = pattern.sub(
+            lambda m: f'<span class="match-highlight">{m.group(0)}</span>',
+            escaped_window,
+        )
+
+    prefix = "…" if start > 0 else ""
+    suffix = "…" if end < len(flat) else ""
+    return f"{prefix}{escaped_window}{suffix}"
+
+
+def search_notes(
+    db: Session,
+    *,
+    user: User,
+    exam_code: str,
+    keyword: str,
+    limit: int = SEARCH_MAX_HITS,
+) -> dict:
+    tokens = _tokenize_keyword(keyword)
+    if not tokens:
+        raise ValidationError("搜索关键词不能为空")
+    if len(keyword or "") > SEARCH_MAX_KEYWORD_LEN:
+        raise ValidationError(f"搜索关键词不能超过 {SEARCH_MAX_KEYWORD_LEN} 个字符")
+
+    capped_limit = max(1, min(int(limit or SEARCH_MAX_HITS), SEARCH_MAX_HITS))
+    stmt = select(UserNote).where(
+        UserNote.user_id == user.id,
+        UserNote.exam_code == exam_code,
+    )
+    for token in tokens:
+        stmt = stmt.where(UserNote.content_markdown.ilike(f"%{token}%"))
+    stmt = stmt.order_by(UserNote.updated_at.desc()).limit(capped_limit)
+
+    notes = db.execute(stmt).scalars().all()
+    hits = [
+        {
+            "pointId": note.point_id,
+            "updatedAt": _to_ms(note.updated_at),
+            "snippetHtml": _build_snippet(note.content_markdown or "", tokens),
+        }
+        for note in notes
+    ]
+    return {
+        "keywords": tokens,
+        "hits": hits,
+        "total": len(hits),
+        "limit": capped_limit,
+    }
 
 
 def save_note_image(*, user: User, file: UploadFile) -> dict:
