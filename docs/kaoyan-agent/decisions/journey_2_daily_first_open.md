@@ -1,16 +1,17 @@
 ---
-name: MVP 用户旅程 #2：日常首次打开
-description: 每日首次启动桌面应用的触发、界面、Pinned Cards、问候生成、退出动作与 8 项 sub-decisions
+name: MVP 用户旅程 #2：日常首次打开（Web-first 版）
+description: 每日首次访问 apps/web 的触发、界面、Pinned Cards、问候生成、退出动作与 8 项 sub-decisions
 type: project
 originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 ---
-**确认日期：** 2026-04-21
+
+> 2026-04-22 Web-first pivot 后，载体从"启动桌面应用"改为"打开 `apps/web` 标签页"，其余逻辑不变。Journey #4 入口已删除（本地课程包移除），Journey #3 入口已延后（随 extension）。
 
 ## 触发条件
 
 | 条件 | 说明 |
 |------|------|
-| 基本触发 | 用户当日第一次启动 `apps/desktop` 且 `OnboardingState.stage = "completed"` |
+| 基本触发 | 用户当日第一次访问 `apps/web`（浏览器标签页激活并登录态有效）且 `OnboardingState.stage = "completed"` |
 | "当日"定义 | 以用户本地 **4:00 AM** 为日界点（D1） |
 | 当日再次打开 | 复用已生成的今日计划，不重新生成问候；Pinned Cards 状态实时刷新 |
 | 昨日有未完成复盘 | Agent 推迟今日问候，优先呈现"昨日复盘卡"（接入旅程 #8） |
@@ -57,7 +58,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 
 | 用户动作 | 进入旅程 |
 |---------|---------|
-| 点击今日计划某条任务 | #3 / #4 / #5 / #6（按 task_type） |
+| 点击今日计划某条任务 | #5 / #6（按 task_type）；#3 / #4 延后或删除 |
 | 点击错题本卡 | #6 |
 | 在对话框提问 | #7 |
 | 说"我想学 {point}" | #12 |
@@ -79,4 +80,4 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 **How to apply:**
 - 所有 daily first-open 逻辑以本脚本为准。
 - `AgentGreeting.context_snapshot_json` 保留完整生成上下文，便于 prompt 调优和回归测试。
-- D7 决定首页左侧纵排布局，`apps/desktop` 的首页组件设计以此为前提。
+- D7 决定首页左侧纵排布局，`apps/web` 的首页组件设计以此为前提。

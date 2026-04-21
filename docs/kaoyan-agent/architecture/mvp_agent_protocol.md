@@ -1,8 +1,16 @@
 # MVP Agent 对话协议 + 卡片协议 参考文档
 
-**版本：** 1.0
-**确认日期：** 2026-04-21
+**版本：** 1.0（2026-04-22 Web-first pivot 微调）
+**确认日期：** 2026-04-21（最近形态调整：2026-04-22）
 **状态：** MVP 冻结
+
+> **2026-04-22 Web-first pivot 影响（[../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)）：**
+>
+> - 前端载体从 Tauri UI 调整为 `apps/web` 浏览器单页应用；下文 §1 架构图中的 "Tauri UI" 即指 `apps/web` Vue 3 前端
+> - 代码路径从 `apps/desktop/src/*` 迁至 `apps/web/src/*`（见 §5.2）
+> - "Chrome Extension 观看事件上报"对应 journey #3，**MVP 延后**，MVP 期间该箭头不激活
+> - 卡片生命周期中计划补一个 `minimized` 态承载 mini dock 语义（见 [../decisions/product_form.md](../decisions/product_form.md)）
+> - SSE 传输从 EventSource 改为自建 fetch+ReadableStream；详见 [walking_skeleton_slice_1.md](./walking_skeleton_slice_1.md)
 
 整合 MVP #3 的 20 项协议决策。前端 / 后端 / Agent 三方以此为实现契约。
 
@@ -26,26 +34,30 @@
 
 ```
 ┌──────────────┐    SSE      ┌─────────────┐   function    ┌──────────┐
-│   Tauri UI   │◄────────────│ apps/agent  │──────────────►│ DeepSeek │
-│   (Vue 3.5)  │             │  (FastAPI)  │   calling     │   LLM    │
-│              │  REST/POST  │             │◄──────────────│          │
-│              │────────────►│             │               └──────────┘
-└──────────────┘             │             │
-                             │             │    SQL        ┌──────────┐
-                             │             │──────────────►│ Postgres │
-                             │             │◄──────────────│ (shared) │
-                             └─────────────┘               └──────────┘
+│  apps/web    │◄────────────│ apps/agent  │──────────────►│ DeepSeek │
+│  (Vue 3.5,   │  (fetch +   │  (FastAPI)  │   calling     │   LLM    │
+│   浏览器 SPA)│  ReadStream)│             │◄──────────────│          │
+│              │  REST/POST  │             │               └──────────┘
+│              │────────────►│             │
+└──────────────┘             │             │    SQL        ┌──────────┐
+      │                      │             │──────────────►│ Postgres │
+      │                      │             │◄──────────────│ (shared) │
+      │ POST /auth/login     └─────────────┘               └──────────┘
+      ▼
+┌──────────────┐
+│  apps/api    │（现有 FastAPI，JWT 签发 + refresh）
+└──────────────┘
                                     ▲
-                         Chrome Ext │ POST /events/watch
+                    Chrome Ext ✗MVP │ POST /events/watch（journey #3 延后）
 ```
 
 | 组件 | 职责 |
 |------|------|
-| Tauri UI（Vue） | 渲染消息流 / 卡片 / Pinned Cards / 推荐气泡；发起用户动作 |
-| apps/agent（FastAPI） | 对话编排、Tool 执行、卡片生成、证据写入、SSE 推送 |
-| apps/api（现有 FastAPI） | `public.users` + `public.questions` 权威；JWT 签发 |
+| apps/web（Vue 3.5 浏览器 SPA）| 渲染消息流 / 卡片 / Pinned Cards / 推荐气泡；发起用户动作；登录跳 apps/api |
+| apps/agent（FastAPI） | 对话编排、Tool 执行、卡片生成、证据写入、SSE 推送；**只验 JWT，不签发**|
+| apps/api（现有 FastAPI） | `public.users` + `public.questions` 权威；`/auth/login` + `/auth/refresh` JWT 签发 |
 | DeepSeek LLM | 回复生成 / 意图分类 / 结构化输出（function calling） |
-| Chrome Extension | B 站观看事件上报（Journey #3）|
+| Chrome Extension | B 站观看事件上报（Journey #3）— **MVP 延后**，随 `apps/extension` 一起复活 |
 
 ---
 
@@ -399,15 +411,15 @@ MVP 不做 Web Push / 系统通知 / 邮件。
 | Prompt 模板 | `apps/agent/prompts/*.md`（frontmatter version）|
 | Card schema 校验 | `apps/agent/app/cards/validators.py`（按 `card_schemas/*.json`）|
 
-### 5.2 前端（apps/desktop）
+### 5.2 前端（apps/web，2026-04-22 Web-first pivot 后从 apps/desktop 迁移）
 
 | 模块 | 路径 |
 |------|------|
-| SSE client | `apps/desktop/src/services/sse.ts` |
-| Card registry | `apps/desktop/src/cards/registry.ts` |
-| Card renderers | `apps/desktop/src/cards/<type>/*.vue` |
-| Action dispatcher | `apps/desktop/src/services/actions.ts` |
-| Offline queue | `apps/desktop/src/services/offline-queue.ts`（IndexedDB）|
+| SSE client | `apps/web/src/services/sseClient.ts`（fetch+ReadableStream，见 [walking_skeleton_slice_1.md §6](./walking_skeleton_slice_1.md)）|
+| Card registry | `apps/web/src/components/cards/registry.ts` |
+| Card renderers | `apps/web/src/components/cards/<type>/*.vue` |
+| Action dispatcher | `apps/web/src/services/actions.ts` |
+| Offline queue | `apps/web/src/services/offline-queue.ts`（IndexedDB）|
 
 ### 5.3 共享契约
 

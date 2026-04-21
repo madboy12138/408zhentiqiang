@@ -2,6 +2,8 @@
 
 > 从分散学习证据到多考试备考闭环。
 
+> **2026-04-22 形态决策：** MVP 产品形态为 Web 应用（浏览器内访问，无需下载）。桌面客户端不做；浏览器插件延后。详见 [Web-first pivot](../decisions/web_first_pivot.md) 与 [MVP 工程形态](../decisions/mvp_scope.md)。
+
 | **文档类型** | 产品决策摘要 |
 | --- | --- |
 | **核心对象** | 考试备考用户 / 需要长期计划、训练、复盘与进度判断的自学用户 |
@@ -97,8 +99,8 @@
 ## 8. 关联文档
 
 - [MVP 路线图](./mvp_roadmap.md)
+- [Web-first pivot](../decisions/web_first_pivot.md)
 - [Core 与插件架构](../architecture/core_plugin_architecture.md)
 - [数据模型与映射](../architecture/data_model_and_mapping.md)
-- [本地课程包连接器](../connectors/local_course_pack_connector.md)
-- [Web 学习连接器](../connectors/web_learning_connector.md)
+- [Web 学习连接器（MVP 延后）](../connectors/web_learning_connector.md)
 - [术语表](../reference/glossary.md)

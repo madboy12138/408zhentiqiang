@@ -80,15 +80,18 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 
 **粒度说明：** 知识点是章节-小节级（粗粒度），不是概念细节级。掌握度只能做到"章-节"分辨率，做不到"KMP next 数组"这种细节层。
 
-**与 kaoyanAgent 的关系（2026-04-21 用户确认）：**
+**与 kaoyanAgent 的关系（2026-04-21 初版，2026-04-22 Web-first pivot 后调整）：**
 
-- kaoyanAgent **替代** `apps/web`（学习端）和 `apps/admin`（管理端）
+- kaoyanAgent **就地改造 `apps/web`**（不新开 `apps/web-agent`，不再走"替代" `apps/web` 的叙事；详见 [web_first_pivot.md](./web_first_pivot.md)、[repo_structure.md](./repo_structure.md)）
+- `apps/admin`（管理端）作为过渡保留，MVP 跑通后评估删除
 - 题库、知识点体系（pointIds）、评分细则（gradingRubric）直接复用 408zhentiqiang 已有资产
-- `apps/api` 后端**保留不动**，kaoyanAgent 另起独立新服务承载 Agent 能力（LLM 调度、学习证据管理、错题分析、知识点掌握度、推荐等）
-- 两个后端分层：旧后端服务题库 CRUD / 批改 / 展示；新 Agent 后端服务学习体验层，按需调用旧后端
+- `apps/api` 后端**保留不动**，kaoyanAgent 另起独立新服务 `apps/agent` 承载 Agent 能力（LLM 调度、学习证据管理、错题分析、知识点掌握度、推荐等）
+- 两个后端分层：`apps/api` 服务题库 CRUD / 批改 / 展示 / **登录和 JWT 签发**；`apps/agent` 服务学习体验层，按需调用 `apps/api`，**只验 JWT 不签发**
+- 前端登录一律走 `apps/api` 的 `/auth/login` 和 `/auth/refresh`（见 [tech_stack.md](./tech_stack.md)）
 - **待确认**：知识点树（`knowledgeTaxonomyKey` 指向的数据）实际存储位置
 
 **How to apply:**
 - 不要在 kaoyanAgent 里重建题库、知识点体系或评分系统，直接复用 408zhentiqiang。
 - 读取题目时走 `content/questions/{examCode}/{year}/{qid}.md` 路径，或通过 `apps/api` 提供的接口（视后端复用决策）。
+- 不要在 `apps/agent` 里重建登录/注册/token 签发/token 刷新，认证一律下沉到 `apps/api`。
 - 408zhentiqiang 的 AGENTS.md 中的个人规范（禁用词、回复风格、表格规范）适用于所有对话。

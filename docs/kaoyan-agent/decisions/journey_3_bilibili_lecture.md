@@ -1,10 +1,20 @@
 ---
-name: MVP 用户旅程 #3：看网课（B 站王道）
-description: 触发、浏览器插件、URL 映射、观看事件、学习收据卡、四种标记与 12 项 sub-decisions
+name: MVP 用户旅程 #3：看网课（B 站王道）【延后】
+description: 依赖浏览器插件；2026-04-22 Web-first pivot 后延后到 Walking Skeleton 合入 main 后另起 track
 type: project
 originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 ---
-**确认日期：** 2026-04-21
+
+> ⚠️ **本 journey 已延后，不在 MVP 范围内。**
+>
+> 2026-04-22 产品形态 pivot 到 Web-first（见 [web_first_pivot.md](./web_first_pivot.md)、[mvp_scope.md](./mvp_scope.md)）后，浏览器插件从 MVP 剔除，`apps/extension` 虽保留 scaffold 但不合入 main、不纳入 Walking Skeleton 任何切片。
+>
+> 本文档的设计仍然有效，在 Walking Skeleton 合入 main 后启动浏览器插件 track 时直接复活。届时可能需要按 Web-first 架构（已有 `apps/web` 前端 + `apps/agent` 后端 + JWT 认证）调整：
+> - 插件与 `apps/agent` 的通信仍走 HTTPS Bearer，而不是 localhost HTTP（插件鉴权需要用户在 `apps/web` 登录后共享 token，或插件独立登录 popup）
+> - "学习收据卡触发时机：用户切回桌面端时弹"改为"用户切回 `apps/web` 标签页时弹"
+> - 其他细节（URL 映射、观看事件、四种标记）保持
+
+**确认日期：** 2026-04-21（延后日期：2026-04-22）
 
 ## 触发入口
 

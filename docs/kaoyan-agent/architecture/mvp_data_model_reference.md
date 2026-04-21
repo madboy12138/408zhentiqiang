@@ -3,6 +3,12 @@
 **版本**：v0.1（2026-04-21 决策快照）
 **范围**：kaoyanAgent MVP 全部数据表、枚举值、JSONB 契约、索引清单
 
+> **2026-04-22 Web-first pivot 影响：**
+>
+> - 表 15 `course_packs` 和表 16 `course_pack_videos` **不建**（本地课程包已从 MVP 移除，见 [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)、[../decisions/mvp_scope.md](../decisions/mvp_scope.md)）
+> - 表 13 `watch_sessions`、14 `watch_segments`、17 `user_video_mappings` 仅在 journey #3（B 站王道）复活时建，MVP 期间**不建**
+> - 本文档未重排表号，保留原编号便于与历史决策对齐
+
 ## 1. 总表清单
 
 | # | 表名 | 域 | 说明 | 行数预估（单用户）|

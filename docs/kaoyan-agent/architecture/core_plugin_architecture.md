@@ -4,8 +4,8 @@
 
 | **文档类型：** | 架构设计说明 |
 | --- | --- |
-| **关联产品文档：** | [产品决策摘要](../product/product_brief.md)、[MVP 路线图](../product/mvp_roadmap.md) |
-| **关联指南：** | [本地课程包连接器](../connectors/local_course_pack_connector.md)、[Web 学习连接器](../connectors/web_learning_connector.md) |
+| **关联产品文档：** | [产品决策摘要](../product/product_brief.md)、[MVP 路线图](../product/mvp_roadmap.md)、[Web-first pivot](../decisions/web_first_pivot.md) |
+| **关联指南：** | [Web 学习连接器（MVP 延后）](../connectors/web_learning_connector.md) |
 | **核心目标：** | 将考试目标、学科判断、内容资产、卡片交互和数据采集统一抽象为可注册、可启停、可权限控制、可版本管理的热插拔能力 |
 
 > **核心结论：** 热插拔能力不是简单的前端组件复用，而是一套运行时机制。Core 提供协议、注册表、权限、事件、降级和观测；插件只提供被允许的能力声明、业务规则、卡片定义、连接器适配器或内容资产。
@@ -236,15 +236,15 @@ Data Connector 管“学习证据从哪里来”。它只负责采集和标准�
 | Connector Event | Connector / Core | 标准化后的学习证据事件。 |
 | Evidence Mapper | Core | 将事件映射为 LearningActivity、LessonProgress、学习收据和卡片。 |
 
-默认连接器：
+默认连接器（2026-04-22 Web-first pivot 后的 MVP 范围，见 [Web-first pivot](../decisions/web_first_pivot.md)）：
 
 | **连接器** | **是否必需** | **原因** |
 | --- | --- | --- |
-| Local Course Pack | 可选优先入口 | 本地播放器和私有看课数据采集能力，详见 [本地课程包连接器](../connectors/local_course_pack_connector.md)。 |
-| Manual Entry | 必须 | 补录看书、纸质笔记、线下学习和手机 App 学习。 |
-| File Import | 必须 | PDF、讲义、截图、字幕、Markdown 笔记导入。 |
-| Web Learning Connector Runtime | 建议自带 | 网页视频、资料页、题目页、模考页复用同一个浏览器插件运行时，详见 [Web 学习连接器](../connectors/web_learning_connector.md)。 |
-| Notes Sync Runtime | 建议自带 | Notion、Obsidian、Google Docs 等笔记同步可共用授权与同步机制。 |
+| Manual Entry | 必须 | 补录看书、纸质笔记、线下学习、外部浏览器看课、手机 App 学习。MVP 主要数据入口。|
+| File Import | 必须 | PDF、讲义、截图、字幕、Markdown 笔记上传；浏览器内上传，无需桌面壳。|
+| Web Learning Connector Runtime | **MVP 延后** | 依赖浏览器插件，随 `apps/extension` 一起延后到 Walking Skeleton 合入 main 后；详见 [Web 学习连接器（MVP 延后）](../connectors/web_learning_connector.md)。|
+| Notes Sync Runtime | 后续 | Notion、Obsidian、Google Docs 等笔记同步可共用授权与同步机制。|
+| ~~Local Course Pack~~ | **已移除** | Web-first 下浏览器读不到本地文件夹；原 `connectors/local_course_pack_connector.md` 文档已删除。|
 
 适配器示例：
 
@@ -325,7 +325,7 @@ mapping_notes
 隐私默认值：
 
 - 原视频、完整字幕、完整讲义、完整转写稿默认不上传。
-- 本地课程包默认只同步学习元数据。
+- ~~本地课程包默认只同步学习元数据。~~（本地课程包已从 MVP 移除，见 [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)）
 - 平台连接器不采集账号密码、cookie、私信、评论、关注、完整浏览历史等无关数据。
 - 用户应能按连接器、插件、内容包维度关闭和删除数据。
 

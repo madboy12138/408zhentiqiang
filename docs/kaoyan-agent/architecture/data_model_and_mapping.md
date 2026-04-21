@@ -2,6 +2,8 @@
 
 > 用统一学习证据支撑计划、检测、复盘和多考试扩展。
 
+> **2026-04-22 Web-first pivot 影响：** `primary_resource_type` 中的 `local_course_pack` **已从 MVP 移除**；`ConnectorEvent` 相关事件中涉及"本地课程包 / Web 学习连接器"的来源在 MVP 内只由手动补录/文件导入触发，Web 学习连接器延后。详见 [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)。
+
 ## 1. 核心关系
 
 ```text
@@ -29,7 +31,7 @@ user_id
 learning_plugin_id
 subject_adapter_id
 subject_name
-primary_resource_type: local_course_pack / web_course / pdf_handout / question_bank / manual
+primary_resource_type: web_course / pdf_handout / question_bank / manual  # local_course_pack 已从 MVP 移除（Web-first pivot）
 primary_resource_id
 secondary_resources
 practice_source
@@ -88,7 +90,7 @@ sync_status
 
 | **事件类型** | **来源** | **后续映射** |
 | --- | --- | --- |
-| `video_progress_updated` | 本地课程包 / Web 学习连接器 | LessonProgress、LearningActivity。 |
+| `video_progress_updated` | Web 学习连接器（MVP 延后；本地课程包已从 MVP 移除）| LessonProgress、LearningActivity。 |
 | `reading_progress_updated` | Web 学习连接器 / 文件导入 | LearningActivity。 |
 | `highlight_created` | Web 学习连接器 / 笔记工具 | Note、ReviewTask。 |
 | `confusion_marked` | 课程学习 Agent / 连接器 | ReviewTask、QuizRequest。 |

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "kaoyan_agent/cards/watch_receipt.schema.json",
   "title": "Watch Receipt Card Payload",
-  "description": "Journey #3 B 站王道 / Journey #4 本地课程包 观看收据卡（共用）",
+  "description": "Journey #3 B 站王道观看收据卡（2026-04-22 Web-first pivot 后 journey #3 延后、journey #4 删除；该 schema 在 journey #3 复活时生效）",
   "type": "object",
   "required": ["source", "lecture_ref", "duration_s", "progress_ratio"],
   "additionalProperties": false,
