@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     sse_heartbeat_seconds: int = 15
     sse_poll_interval_seconds: float = 1.0
     idempotency_ttl_seconds: int = 300
+    practice_questions_per_session: int = 10
+    practice_default_mode: str = "study"
+    practice_recent_exclude_days: int = 7
     agent_force_action_error: str = ""
 
 

@@ -22,11 +22,19 @@ from app.services.stream_service import iter_thread_stream
 router = APIRouter()
 
 
+class ThreadCreateRef(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    plan_task_id: UUID | None = None
+
+
 class ThreadCreateRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    kind: Literal["home"] = "home"
+    kind: Literal["home", "practice"] = "home"
     client: str | None = None
+    parent_thread_id: UUID | None = None
+    ref: ThreadCreateRef | None = None
 
 
 class ThreadResponse(BaseModel):
@@ -46,7 +54,14 @@ def create_thread(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ThreadResponse:
-    thread = create_or_get_thread(db, user_id=current_user.user_id, kind=payload.kind, client=payload.client)
+    thread = create_or_get_thread(
+        db,
+        user_id=current_user.user_id,
+        kind=payload.kind,
+        client=payload.client,
+        parent_thread_id=payload.parent_thread_id,
+        ref=payload.ref.model_dump(mode="json") if payload.ref else None,
+    )
     return ThreadResponse(**serialize_thread(thread))
 
 

@@ -2,6 +2,8 @@ from app.cards.diagnostic_test import DIAGNOSTIC_TEST_CARD_TYPE, DiagnosticSubmi
 from app.cards.greeting import GREETING_CARD_TYPE
 from app.cards.onboarding_welcome import ONBOARDING_WELCOME_CARD_TYPE, build_onboarding_progress_payload
 from app.cards.plan_card import PLAN_CARD_TYPE, EmptyPlanActionPayload
+from app.cards.practice_question import PRACTICE_QUESTION_CARD_TYPE, PracticeQuestionSubmitPayload
+from app.cards.practice_summary import PRACTICE_SUMMARY_CARD_TYPE
 from app.cards.self_assessment import (
     LEVELS,
     SECTIONS,
@@ -20,5 +22,8 @@ __all__ = [
     "GREETING_CARD_TYPE",
     "ONBOARDING_WELCOME_CARD_TYPE",
     "PLAN_CARD_TYPE",
+    "PRACTICE_QUESTION_CARD_TYPE",
+    "PRACTICE_SUMMARY_CARD_TYPE",
+    "PracticeQuestionSubmitPayload",
     "build_onboarding_progress_payload",
 ]

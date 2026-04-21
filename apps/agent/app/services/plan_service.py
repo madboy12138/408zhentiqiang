@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
@@ -95,6 +95,7 @@ def _serialize_task(task: PlanTask) -> dict:
         "point_ids": task.point_ids or [],
         "narrative": task.narrative,
         "sort_order": int(task.sort_order or 0),
+        "completed": bool(task.completed_at),
     }
 
 
@@ -231,7 +232,7 @@ def adopt_plan(db: Session, *, user_id: int, plan_id: str) -> dict:
     activity = LearningActivity(
         user_id=user_id,
         type="plan_adoption",
-        ref_type="plan_task",
+        ref_type="study_plan",
         ref_id=str(plan.id),
         duration_ms=0,
         alignment="aligned",
@@ -240,6 +241,18 @@ def adopt_plan(db: Session, *, user_id: int, plan_id: str) -> dict:
     db.add(activity)
     db.flush()
     return {"plan_id": str(plan.id), "learning_activity_id": str(activity.id), "adopted_at": now.isoformat()}
+
+
+def patch_plan_card_task_completed(db: Session, *, user_id: int, plan_task_id) -> dict:
+    task = db.scalar(
+        select(PlanTask)
+        .where(and_(PlanTask.id == UUID(str(plan_task_id)), PlanTask.user_id == user_id))
+        .with_for_update()
+    )
+    if task is None:
+        return {}
+    tasks = db.scalars(select(PlanTask).where(PlanTask.plan_id == task.plan_id).order_by(PlanTask.sort_order.asc())).all()
+    return {"payload": {"tasks": [_serialize_task(item) for item in tasks]}}
 
 
 def regenerate_plan(db: Session, *, user_id: int, diagnostic_test_id: str) -> PlanGeneration:

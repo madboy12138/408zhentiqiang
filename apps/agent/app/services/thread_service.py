@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, select
@@ -11,11 +11,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
-from app.models import Message, SelfAssessment, Thread, ThreadEvent
+from app.models import Message, PlanTask, PracticeSession, SelfAssessment, Thread, ThreadEvent
 from app.services.diagnostic_service import build_diagnostic_card
 from app.services.greeting_service import maybe_build_daily_greeting_card
 from app.services.onboarding_service import build_onboarding_welcome_card, derive_onboarding_stage
 from app.services.plan_service import load_latest_plan_card
+from app.services.practice_service import (
+    build_next_practice_question_card,
+    create_practice_session_for_thread,
+    get_practice_session_for_thread,
+)
 
 
 WELCOME_TEXT = "欢迎使用 408 备考 Agent。先用 30 秒做个自评，让我了解你的基础。"
@@ -45,6 +50,10 @@ def _not_found() -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="thread not found")
 
 
+def _error(status_code: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
+
+
 def get_owned_thread(db: Session, *, thread_id, user_id: int) -> Thread:
     thread = db.scalar(select(Thread).where(and_(Thread.id == thread_id, Thread.user_id == user_id)))
     if not thread:
@@ -52,30 +61,137 @@ def get_owned_thread(db: Session, *, thread_id, user_id: int) -> Thread:
     return thread
 
 
-def create_or_get_thread(db: Session, *, user_id: int, kind: str, client: str | None = None) -> Thread:
-    if kind != "home":
+def _coerce_uuid(value, *, code: str, message: str) -> UUID:
+    try:
+        return UUID(str(value))
+    except (TypeError, ValueError) as exc:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, code, message) from exc
+
+
+def _create_or_get_home_thread(db: Session, *, user_id: int) -> Thread:
+    existing = db.scalar(select(Thread).where(Thread.user_id == user_id, Thread.kind == "home"))
+    if existing:
+        return existing
+
+    thread = Thread(user_id=user_id, kind="home", parent_thread_id=None, title=None)
+    db.add(thread)
+    db.commit()
+    db.refresh(thread)
+    return thread
+
+
+def _load_practice_parent(db: Session, *, user_id: int, parent_thread_id) -> Thread:
+    if parent_thread_id is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "unsupported_thread_kind", "message": "Slice 1 只支持 home thread"},
+            detail={"code": "parent_thread_required", "message": "practice thread 必须指定 parent_thread_id"},
+        )
+    parent_id = _coerce_uuid(parent_thread_id, code="parent_thread_invalid", message="parent_thread_id 无效")
+    parent = db.scalar(
+        select(Thread).where(Thread.id == parent_id, Thread.user_id == user_id, Thread.kind == "home")
+    )
+    if parent is None:
+        raise _not_found()
+    return parent
+
+
+def _load_practice_plan_task(db: Session, *, user_id: int, ref: dict | None) -> PlanTask:
+    plan_task_id = (ref or {}).get("plan_task_id") if isinstance(ref, dict) else None
+    if plan_task_id is None:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, "plan_task_required", "practice thread 必须指定 plan_task_id")
+    task_id = _coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效")
+    task = db.scalar(select(PlanTask).where(PlanTask.id == task_id).with_for_update())
+    if task is None or int(task.user_id) != int(user_id):
+        raise _error(status.HTTP_404_NOT_FOUND, "plan_task_not_found", "计划任务不存在或不属于当前用户")
+    if task.task_type != "practice" or task.completed_at is not None or task.skipped_at is not None:
+        raise _error(status.HTTP_409_CONFLICT, "plan_task_invalid", "计划任务当前不可练习")
+    return task
+
+
+def _find_in_progress_practice_thread(db: Session, *, user_id: int, plan_task_id) -> Thread | None:
+    session = db.scalar(
+        select(PracticeSession)
+        .where(
+            and_(
+                PracticeSession.user_id == user_id,
+                PracticeSession.plan_task_id == plan_task_id,
+                PracticeSession.status == "in_progress",
+            )
+        )
+        .with_for_update()
+    )
+    if session is None:
+        return None
+    return db.scalar(select(Thread).where(Thread.id == session.thread_id, Thread.user_id == user_id))
+
+
+def _create_or_get_practice_thread(
+    db: Session,
+    *,
+    user_id: int,
+    parent_thread_id,
+    ref: dict | None,
+) -> Thread:
+    parent = _load_practice_parent(db, user_id=user_id, parent_thread_id=parent_thread_id)
+    plan_task = _load_practice_plan_task(db, user_id=user_id, ref=ref)
+    existing = _find_in_progress_practice_thread(db, user_id=user_id, plan_task_id=plan_task.id)
+    if existing is not None:
+        return existing
+
+    thread = Thread(user_id=user_id, kind="practice", parent_thread_id=parent.id, title=plan_task.title)
+    db.add(thread)
+    db.flush()
+    create_practice_session_for_thread(db, user_id=user_id, thread=thread, plan_task=plan_task)
+    db.commit()
+    db.refresh(thread)
+    return thread
+
+
+def create_or_get_thread(
+    db: Session,
+    *,
+    user_id: int,
+    kind: str,
+    client: str | None = None,
+    parent_thread_id=None,
+    ref: dict | None = None,
+) -> Thread:
+    if kind not in {"home", "practice"}:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "unsupported_thread_kind", "message": "不支持的 thread kind"},
         )
 
-    if kind == "home":
-        existing = db.scalar(select(Thread).where(Thread.user_id == user_id, Thread.kind == "home"))
-        if existing:
-            return existing
-
-    thread = Thread(user_id=user_id, kind=kind, parent_thread_id=None, title=None)
-    db.add(thread)
     try:
-        db.commit()
+        if kind == "home":
+            return _create_or_get_home_thread(db, user_id=user_id)
+        return _create_or_get_practice_thread(
+            db,
+            user_id=user_id,
+            parent_thread_id=parent_thread_id,
+            ref=ref,
+        )
     except IntegrityError:
         db.rollback()
-        existing = db.scalar(select(Thread).where(Thread.user_id == user_id, Thread.kind == "home"))
+        if kind == "home":
+            existing = db.scalar(select(Thread).where(Thread.user_id == user_id, Thread.kind == "home"))
+            if existing:
+                return existing
+            raise
+        plan_task_id = (ref or {}).get("plan_task_id") if isinstance(ref, dict) else None
+        existing = None
+        if plan_task_id is not None:
+            existing = _find_in_progress_practice_thread(
+                db,
+                user_id=user_id,
+                plan_task_id=_coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效"),
+            )
         if existing:
             return existing
         raise
-    db.refresh(thread)
-    return thread
+    except Exception:
+        db.rollback()
+        raise
 
 
 def _serialize_datetime(value: datetime | None) -> str:
@@ -242,6 +358,18 @@ def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamE
     return events
 
 
+def ensure_initial_practice_thread_messages(db: Session, *, thread: Thread) -> list[StreamEvent]:
+    if thread.kind != "practice":
+        return []
+    if int(thread.last_event_seq or 0) > 0:
+        return []
+    session = get_practice_session_for_thread(db, thread_id=thread.id, user_id=int(thread.user_id))
+    card = build_next_practice_question_card(db, session=session)
+    if card is None:
+        return []
+    return _emit_assistant_message(db, thread=thread, content=[card])
+
+
 def collect_stream_events(
     db: Session,
     *,
@@ -285,7 +413,10 @@ def build_thread_stream(
             db.rollback()
             raise _not_found()
         if last_event_id is None:
-            ensure_initial_home_messages(db, thread=thread)
+            if thread.kind == "home":
+                ensure_initial_home_messages(db, thread=thread)
+            elif thread.kind == "practice":
+                ensure_initial_practice_thread_messages(db, thread=thread)
         events = collect_stream_events(db, thread=thread, last_event_id=last_event_id)
         db.commit()
         return events

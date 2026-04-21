@@ -10,6 +10,10 @@ defineProps({
   submitCardAction: {
     type: Function,
     default: null
+  },
+  startPracticeTask: {
+    type: Function,
+    default: null
   }
 })
 </script>
@@ -29,6 +33,7 @@ defineProps({
             v-else-if="part.type === 'card'"
             :part="part"
             :submit-action="submitCardAction"
+            :start-practice-task="startPracticeTask"
           />
         </template>
       </template>

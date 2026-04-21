@@ -1,12 +1,15 @@
 import { computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuth } from '../useAuth'
 import { createAgentHomeThread } from '../../services/agentClient'
 import { createAgentSseClient } from '../../services/agentSseClient'
+import { createAgentPracticeThread } from '../../services/agentPracticeClient'
 import { submitCardActionRequest } from '../../services/cardActionClient'
 import { useAgentHomeStore } from '../../stores/useAgentHomeStore'
 
 export function useAgentHomePage() {
   const auth = useAuth()
+  const router = useRouter()
   const agentHomeStore = useAgentHomeStore()
   const isLoggedIn = auth.isLoggedIn
   const currentUserKey = computed(() => String(auth.authState.user?.account || auth.authState.user?.id || '').trim())
@@ -100,6 +103,29 @@ export function useAgentHomePage() {
     return result
   }
 
+  async function startPracticeTask(task) {
+    const planTaskId = String(task?.id || '').trim()
+    const parentThreadId = String(agentHomeStore.thread.value?.id || '').trim()
+    if (!planTaskId || !parentThreadId) {
+      throw new Error('练习入口缺少计划任务')
+    }
+
+    const practiceThread = await createAgentPracticeThread({
+      parentThreadId,
+      planTaskId
+    })
+    if (!practiceThread?.id) {
+      throw new Error('练习线程响应格式异常')
+    }
+    await router.push({
+      name: 'agent-practice',
+      params: {
+        threadId: practiceThread.id
+      }
+    })
+    return practiceThread
+  }
+
   return {
     agentHomeStore,
     currentUserAccount,
@@ -109,6 +135,7 @@ export function useAgentHomePage() {
     isLoggedIn,
     openLoginDialog: auth.openLoginDialog,
     reconnectAgentStream,
+    startPracticeTask,
     submitCardAction,
     userAccount: auth.userAccount,
     userName: auth.userName

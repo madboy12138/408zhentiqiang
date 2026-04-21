@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import DiagnosticTestCard from '../../../../src/components/agent/cards/DiagnosticTestCard.vue'
 import OnboardingWelcomeCard from '../../../../src/components/agent/cards/OnboardingWelcomeCard.vue'
 import PlanCard from '../../../../src/components/agent/cards/PlanCard.vue'
+import PracticeQuestionCard from '../../../../src/components/agent/cards/PracticeQuestionCard.vue'
 
 function mountComponent(component, props) {
   const host = document.createElement('div')
@@ -129,6 +130,90 @@ describe('Slice 3 agent cards', () => {
       cardId: 'plan-card',
       actionId: 'adopt',
       payload: {}
+    })
+    wrapper.unmount()
+  })
+
+  it('starts practice from a practice plan task only', async () => {
+    const startPracticeTask = vi.fn().mockResolvedValue({ id: 'practice-thread' })
+    const wrapper = mountComponent(PlanCard, {
+      card: {
+        card_id: 'plan-card',
+        state: 'completed',
+        payload: {
+          plan_id: 'plan-id',
+          rationale: '练习计划。',
+          tasks: [
+            {
+              id: 'task-1',
+              date: '2026-04-22',
+              section: 'DS',
+              task_type: 'practice',
+              title: '线性表练习',
+              estimated_minutes: 40
+            },
+            {
+              id: 'task-2',
+              date: '2026-04-22',
+              section: 'CO',
+              task_type: 'lecture',
+              title: '组成原理讲解',
+              estimated_minutes: 30
+            }
+          ]
+        }
+      },
+      startPracticeTask
+    })
+
+    const taskButtons = wrapper.host.querySelectorAll('.task-button')
+    expect(taskButtons[0].disabled).toBe(false)
+    expect(taskButtons[1].disabled).toBe(true)
+    taskButtons[0].click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(startPracticeTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-1' }))
+    wrapper.unmount()
+  })
+
+  it('submits a practice question answer', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountComponent(PracticeQuestionCard, {
+      card: {
+        card_id: 'practice-card',
+        state: 'active',
+        payload: {
+          sequence_number: 1,
+          total_questions: 10,
+          question_uid: 'q-1',
+          section: 'DS',
+          title: '线性表练习',
+          stem: '题干',
+          options: [
+            { key: 'A', text: '选项 A' },
+            { key: 'B', text: '选项 B' }
+          ]
+        }
+      },
+      submitAction
+    })
+
+    const input = wrapper.host.querySelector('input[value="A"]')
+    input.checked = true
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await nextTick()
+    wrapper.host.querySelector('button.primary-btn').click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'practice-card',
+      actionId: 'submit',
+      payload: {
+        selected: 'A',
+        time_spent_ms: expect.any(Number)
+      }
     })
     wrapper.unmount()
   })

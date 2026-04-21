@@ -66,6 +66,16 @@ describe('router welcome routing', () => {
     expect(router.currentRoute.value.name).toBe('agent')
   })
 
+  it('keeps the agent practice route outside the exam guard', async () => {
+    const { router } = await import('../../../src/router/index.js')
+
+    await router.push('/agent/practice/thread-1')
+    await router.isReady()
+
+    expect(router.currentRoute.value.path).toBe('/agent/practice/thread-1')
+    expect(router.currentRoute.value.name).toBe('agent-practice')
+  })
+
   it('sanitizes strong-context routes to landing before entering exam-select', async () => {
     const { router } = await import('../../../src/router/index.js')
 

@@ -9,6 +9,7 @@ const {
   isLoggedIn,
   openLoginDialog,
   reconnectAgentStream,
+  startPracticeTask,
   submitCardAction,
   userAccount,
   userName
@@ -125,7 +126,11 @@ onBeforeUnmount(() => {
             class="message-row"
             :data-role="message.role"
           >
-            <MessageItem :message="message" :submit-card-action="submitCardAction" />
+            <MessageItem
+              :message="message"
+              :submit-card-action="submitCardAction"
+              :start-practice-task="startPracticeTask"
+            />
           </article>
         </div>
       </section>

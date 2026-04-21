@@ -5,7 +5,9 @@ from app.models.learning_activity import LearningActivity
 from app.models.message import Message
 from app.models.plan_generation import PlanGeneration
 from app.models.plan_task import PlanTask
+from app.models.practice_session import PracticeSession
 from app.models.question import Question
+from app.models.question_attempt import QuestionAttempt
 from app.models.self_assessment import SelfAssessment
 from app.models.study_plan import StudyPlan
 from app.models.thread import Thread
@@ -13,6 +15,7 @@ from app.models.thread_event import ThreadEvent
 from app.models.user import User
 from app.models.user_activity_streak import UserActivityStreak
 from app.models.user_knowledge_state import UserKnowledgeState
+from app.models.wrong_book_item import WrongBookItem
 
 __all__ = [
     "DiagnosticAnswer",
@@ -22,7 +25,9 @@ __all__ = [
     "Message",
     "PlanGeneration",
     "PlanTask",
+    "PracticeSession",
     "Question",
+    "QuestionAttempt",
     "SelfAssessment",
     "StudyPlan",
     "Thread",
@@ -30,4 +35,5 @@ __all__ = [
     "User",
     "UserActivityStreak",
     "UserKnowledgeState",
+    "WrongBookItem",
 ]

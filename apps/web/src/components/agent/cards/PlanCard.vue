@@ -10,10 +10,15 @@ const props = defineProps({
   submitAction: {
     type: Function,
     default: null
+  },
+  startPracticeTask: {
+    type: Function,
+    default: null
   }
 })
 
 const busyAction = ref('')
+const busyPracticeId = ref('')
 const errorText = ref('')
 
 const payload = computed(() => props.card?.payload || {})
@@ -48,6 +53,47 @@ async function runAction(actionId) {
     busyAction.value = ''
   }
 }
+
+function isTaskCompleted(task) {
+  return Boolean(task?.completed || task?.completed_at)
+}
+
+function isPracticeTask(task) {
+  return String(task?.task_type || '') === 'practice'
+}
+
+function taskTypeLabel(task) {
+  const labels = {
+    practice: '练习',
+    lecture: '讲解',
+    review: '复习',
+    diagnostic: '诊断'
+  }
+  return labels[String(task?.task_type || '')] || String(task?.task_type || '任务')
+}
+
+function taskActionLabel(task) {
+  if (isTaskCompleted(task)) return '已完成'
+  if (!isPracticeTask(task)) return '暂不支持'
+  return busyPracticeId.value === String(task?.id || '') ? '打开中...' : '开始练习'
+}
+
+function taskDisabled(task) {
+  return !props.startPracticeTask || !isPracticeTask(task) || isTaskCompleted(task) || Boolean(busyPracticeId.value)
+}
+
+async function startPractice(task) {
+  if (taskDisabled(task)) return
+  busyPracticeId.value = String(task.id || '')
+  errorText.value = ''
+  try {
+    await props.startPracticeTask(task)
+  } catch (error) {
+    errorText.value = error?.message || '无法开始练习，请稍后重试'
+  } finally {
+    busyPracticeId.value = ''
+  }
+}
 </script>
 
 <template>
@@ -69,11 +115,21 @@ async function runAction(actionId) {
         <h4>{{ group.date }}</h4>
         <ul>
           <li v-for="task in group.items" :key="task.id || `${group.date}-${task.title}`">
-            <span>{{ task.section }}</span>
-            <div>
-              <p>{{ task.title }}</p>
-              <small>{{ task.task_type }} · {{ task.estimated_minutes }} 分钟</small>
-            </div>
+            <button
+              type="button"
+              class="task-button"
+              :data-completed="isTaskCompleted(task)"
+              :data-supported="isPracticeTask(task)"
+              :disabled="taskDisabled(task)"
+              @click="startPractice(task)"
+            >
+              <span class="section-chip">{{ task.section }}</span>
+              <span class="task-copy">
+                <span class="task-title">{{ task.title }}</span>
+                <span class="task-meta">{{ taskTypeLabel(task) }} · {{ task.estimated_minutes }} 分钟</span>
+              </span>
+              <span class="task-action">{{ taskActionLabel(task) }}</span>
+            </button>
           </li>
         </ul>
       </section>
@@ -194,14 +250,44 @@ async function runAction(actionId) {
   list-style: none;
 }
 
-.task-day li {
+.task-button {
+  width: 100%;
   display: grid;
-  grid-template-columns: 2.4rem minmax(0, 1fr);
+  grid-template-columns: 2.4rem minmax(0, 1fr) auto;
   gap: 0.55rem;
-  align-items: start;
+  align-items: center;
+  min-height: 3.2rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
 }
 
-.task-day li > span {
+.task-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(37, 99, 235, 0.25);
+  background: #eff6ff;
+}
+
+.task-button:disabled {
+  cursor: not-allowed;
+}
+
+.task-button[data-supported='false'] {
+  color: #64748b;
+  background: #f8fafc;
+}
+
+.task-button[data-completed='true'] {
+  border-color: rgba(16, 185, 129, 0.25);
+  background: #ecfdf5;
+}
+
+.section-chip {
   display: inline-grid;
   place-items: center;
   min-height: 1.65rem;
@@ -212,16 +298,40 @@ async function runAction(actionId) {
   font-weight: 800;
 }
 
-.task-day p {
+.task-copy {
+  display: grid;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.task-title {
   margin: 0;
   color: #0f172a;
   font-size: 0.88rem;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
-.task-day small {
+.task-meta {
   color: #64748b;
   font-size: 0.78rem;
+}
+
+.task-action {
+  justify-self: end;
+  min-width: 4.4rem;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.task-button:disabled .task-action {
+  color: #64748b;
+}
+
+.task-button[data-completed='true'] .task-action {
+  color: #047857;
 }
 
 .empty-plan {

@@ -1,0 +1,382 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from uuid import UUID, uuid4
+
+from sqlalchemy import func, select
+
+from app.cards.plan_card import PLAN_CARD_TYPE
+from app.models import (
+    LearningActivity,
+    Message,
+    PlanTask,
+    PracticeSession,
+    Question,
+    QuestionAttempt,
+    StudyPlan,
+    Thread,
+    UserKnowledgeState,
+    WrongBookItem,
+)
+from app.services.plan_service import build_plan_card_from_plan
+from app.services.practice_selection import (
+    STRATEGY_BY_POINTS,
+    STRATEGY_BY_SECTION,
+    STRATEGY_RELAXED,
+    select_practice_questions,
+)
+from app.services.thread_events import emit_assistant_message
+from tests.helpers import auth_headers, create_home_thread, post_card_action, read_thread_stream
+
+
+def _options() -> list[dict]:
+    return [
+        {"key": "A", "text": "选项 A"},
+        {"key": "B", "text": "选项 B"},
+        {"key": "C", "text": "选项 C"},
+        {"key": "D", "text": "选项 D"},
+    ]
+
+
+def _seed_questions(db, *, section: str = "ds", count: int = 10, point_ids=None, start_id: int = 100) -> list[Question]:
+    point_ids = list(point_ids or [])
+    questions = []
+    for index in range(count):
+        sequence = index + 1
+        question = Question(
+            id=start_id + index,
+            question_uid=f"practice-{section}-{start_id + index}",
+            exam_code="408",
+            year=2026,
+            question_id=start_id + index,
+            answer_type="single_choice",
+            question_type="choice",
+            scorer_key="",
+            rubric_template_key="",
+            rubric_template_version="",
+            result_view_key="",
+            section=section,
+            score=2,
+            title=f"{section.upper()} 练习题 {sequence}",
+            stem=f"{section.upper()} 练习题干 {sequence}",
+            analysis=f"解析 {sequence}",
+            point_ids=point_ids,
+            options=_options(),
+            answer="A" if sequence <= 5 else "B",
+            sub_questions=[],
+            grading_rubric={},
+            grading_rubric_draft={},
+        )
+        db.add(question)
+        questions.append(question)
+    db.flush()
+    return questions
+
+
+def _create_plan_task(db, *, user_id: int = 42, task_type: str = "practice", point_ids=None) -> tuple[StudyPlan, PlanTask]:
+    today = date.today()
+    plan = StudyPlan(
+        user_id=user_id,
+        valid_from=today,
+        valid_to=today + timedelta(days=13),
+        is_active=False,
+        generation_context_json={"rationale": "测试计划"},
+    )
+    db.add(plan)
+    db.flush()
+    task = PlanTask(
+        plan_id=plan.id,
+        user_id=user_id,
+        date=today,
+        section="DS",
+        task_type=task_type,
+        task_source="auto",
+        point_ids=list(point_ids or []),
+        estimated_minutes=30,
+        title="线性表 10 题练习",
+        narrative="完成 10 题。",
+        sort_order=1,
+    )
+    db.add(task)
+    db.flush()
+    return plan, task
+
+
+def _latest_card(SessionLocal, *, card_type: str, state: str | None = None) -> dict:
+    with SessionLocal() as db:
+        messages = db.scalars(select(Message).where(Message.user_id == 42).order_by(Message.created_at.desc())).all()
+        for message in messages:
+            for part in reversed(message.content or []):
+                if not isinstance(part, dict) or part.get("type") != "card":
+                    continue
+                if part.get("card_type") != card_type:
+                    continue
+                if state is not None and part.get("state") != state:
+                    continue
+                return part
+    raise AssertionError(f"{card_type} card not found")
+
+
+def _emit_home_plan_card(SessionLocal, *, home_thread_id: str, plan: StudyPlan, task: PlanTask) -> None:
+    with SessionLocal() as db:
+        thread = db.scalar(select(Thread).where(Thread.id == UUID(str(home_thread_id))))
+        plan = db.scalar(select(StudyPlan).where(StudyPlan.id == plan.id))
+        task = db.scalar(select(PlanTask).where(PlanTask.id == task.id))
+        emit_assistant_message(db, thread=thread, content=[build_plan_card_from_plan(plan, [task])])
+        db.commit()
+
+
+def _create_practice_thread(app_client, *, home_thread_id: str, plan_task_id: str):
+    return app_client.post(
+        "/api/v1/threads",
+        json={
+            "kind": "practice",
+            "client": "web",
+            "parent_thread_id": home_thread_id,
+            "ref": {"plan_task_id": plan_task_id},
+        },
+        headers=auth_headers(),
+    )
+
+
+def test_practice_thread_create_reuses_in_progress_session(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_questions(db, point_ids=["408-DS-P1"])
+        _plan, task = _create_plan_task(db, point_ids=["408-DS-P1"])
+        db.commit()
+        task_id = str(task.id)
+
+    first = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
+    second = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["id"] == second.json()["id"]
+    assert first.json()["kind"] == "practice"
+    assert first.json()["parent_thread_id"] == home_thread["id"]
+
+    with SessionLocal() as db:
+        sessions = db.scalars(select(PracticeSession).where(PracticeSession.plan_task_id == task.id)).all()
+    assert len(sessions) == 1
+    assert sessions[0].strategy_json["strategy"] == STRATEGY_BY_POINTS
+    assert len(sessions[0].strategy_json["question_uids"]) == 10
+
+
+def test_practice_thread_rejects_finished_and_non_practice_tasks(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_questions(db)
+        _plan, completed_task = _create_plan_task(db)
+        completed_task.completed_at = datetime.now(UTC)
+        _other_plan, lecture_task = _create_plan_task(db, task_type="lecture")
+        db.commit()
+        completed_task_id = str(completed_task.id)
+        lecture_task_id = str(lecture_task.id)
+
+    completed_response = _create_practice_thread(
+        app_client,
+        home_thread_id=home_thread["id"],
+        plan_task_id=completed_task_id,
+    )
+    lecture_response = _create_practice_thread(
+        app_client,
+        home_thread_id=home_thread["id"],
+        plan_task_id=lecture_task_id,
+    )
+
+    assert completed_response.status_code == 409
+    assert completed_response.json()["detail"]["code"] == "plan_task_invalid"
+    assert lecture_response.status_code == 409
+    assert lecture_response.json()["detail"]["code"] == "plan_task_invalid"
+
+
+def test_practice_selection_uses_points_section_and_relaxed_recent_exclude(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        point_questions = _seed_questions(db, point_ids=["408-DS-P1"], start_id=200)
+        _plan, point_task = _create_plan_task(db, point_ids=["408-DS-P1"])
+        point_selection = select_practice_questions(
+            db,
+            user_id=42,
+            plan_task=point_task,
+            total_questions=10,
+            recent_exclude_days=7,
+        )
+        assert point_selection.strategy == STRATEGY_BY_POINTS
+        assert [question.question_uid for question in point_selection.questions] == [
+            question.question_uid for question in point_questions
+        ]
+
+        _seed_questions(db, point_ids=[], start_id=300)
+        _section_plan, section_task = _create_plan_task(db, point_ids=["missing-point"])
+        section_selection = select_practice_questions(
+            db,
+            user_id=42,
+            plan_task=section_task,
+            total_questions=10,
+            recent_exclude_days=7,
+        )
+        assert section_selection.strategy == STRATEGY_BY_SECTION
+        assert len(section_selection.questions) == 10
+        assert {question.section for question in section_selection.questions} == {"ds"}
+
+        recent_pool = db.scalars(
+            select(Question).where(Question.answer_type == "single_choice", Question.section == "ds")
+        ).all()
+        thread = Thread(user_id=42, kind="practice", title="recent")
+        db.add(thread)
+        db.flush()
+        session = PracticeSession(
+            user_id=42,
+            thread_id=thread.id,
+            plan_task_id=section_task.id,
+            section="ds",
+            total_questions=max(len(recent_pool), 10),
+            strategy_json={"strategy": STRATEGY_BY_SECTION, "question_uids": [q.question_uid for q in recent_pool]},
+        )
+        db.add(session)
+        db.flush()
+        for index, question in enumerate(recent_pool, start=1):
+            db.add(
+                QuestionAttempt(
+                    session_id=session.id,
+                    user_id=42,
+                    question_uid=question.question_uid,
+                    sequence_number=index,
+                    card_id=uuid4(),
+                    user_answer={"selected": "A"},
+                    correct=True,
+                    time_spent_ms=1,
+                    submitted_at=datetime.now(UTC),
+                )
+            )
+        db.flush()
+        relaxed_selection = select_practice_questions(
+            db,
+            user_id=42,
+            plan_task=section_task,
+            total_questions=10,
+            recent_exclude_days=7,
+        )
+        assert relaxed_selection.strategy == STRATEGY_RELAXED
+        assert len(relaxed_selection.questions) == 10
+
+
+def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_questions(db, point_ids=["408-DS-P1"], start_id=400)
+        plan, task = _create_plan_task(db, point_ids=["408-DS-P1"])
+        db.commit()
+        task_id = str(task.id)
+    _emit_home_plan_card(SessionLocal, home_thread_id=home_thread["id"], plan=plan, task=task)
+
+    practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
+    assert practice_response.status_code == 200
+    practice_thread_id = practice_response.json()["id"]
+    read_thread_stream(app_client, thread_id=practice_thread_id)
+
+    first_card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+    idempotency_key = uuid4()
+    first_submit = post_card_action(
+        app_client,
+        card_id=first_card["card_id"],
+        action_id="submit",
+        payload={"selected": "A", "time_spent_ms": 100},
+        idempotency_key=idempotency_key,
+    )
+    cached_submit = post_card_action(
+        app_client,
+        card_id=first_card["card_id"],
+        action_id="submit",
+        payload={"selected": "A", "time_spent_ms": 100},
+        idempotency_key=idempotency_key,
+    )
+    duplicate_submit = post_card_action(
+        app_client,
+        card_id=first_card["card_id"],
+        action_id="submit",
+        payload={"selected": "A", "time_spent_ms": 100},
+    )
+    assert first_submit.status_code == 200
+    assert cached_submit.status_code == 200
+    assert duplicate_submit.status_code == 409
+    assert duplicate_submit.json()["detail"]["code"] == "card_state_invalid"
+
+    for _ in range(9):
+        card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+        response = post_card_action(
+            app_client,
+            card_id=card["card_id"],
+            action_id="submit",
+            payload={"selected": "A", "time_spent_ms": 100},
+        )
+        assert response.status_code == 200
+
+    summary_card = _latest_card(SessionLocal, card_type="practice_summary")
+    plan_card = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
+
+    assert summary_card["payload"]["correct"] == 5
+    assert summary_card["payload"]["total"] == 10
+    assert summary_card["payload"]["wrong_book_added"] == 5
+    assert plan_card["payload"]["tasks"][0]["completed"] is True
+
+    with SessionLocal() as db:
+        session = db.scalar(select(PracticeSession).where(PracticeSession.plan_task_id == task.id))
+        attempt_count = db.scalar(select(func.count()).select_from(QuestionAttempt).where(QuestionAttempt.session_id == session.id))
+        wrong_count = db.scalar(select(func.count()).select_from(WrongBookItem).where(WrongBookItem.user_id == 42))
+        mastery_count = db.scalar(select(func.count()).select_from(UserKnowledgeState).where(UserKnowledgeState.user_id == 42))
+        activity = db.scalar(select(LearningActivity).where(LearningActivity.type == "practice_session"))
+        task_row = db.scalar(select(PlanTask).where(PlanTask.id == task.id))
+
+    assert session.status == "finished"
+    assert session.correct_count == 5
+    assert session.total_time_ms == 1000
+    assert attempt_count == 10
+    assert wrong_count == 5
+    assert mastery_count >= 1
+    assert activity.ref_type == "plan_task"
+    assert activity.duration_ms == 1000
+    assert task_row.completed_at is not None
+
+
+def test_practice_submit_forced_error_rolls_back_attempt_and_card(app_client, sqlite_engine, monkeypatch) -> None:
+    from app.core.config import settings
+
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_questions(db, point_ids=["408-DS-P1"], start_id=500)
+        _plan, task = _create_plan_task(db, point_ids=["408-DS-P1"])
+        db.commit()
+        task_id = str(task.id)
+
+    practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
+    assert practice_response.status_code == 200
+    read_thread_stream(app_client, thread_id=practice_response.json()["id"])
+    card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+
+    monkeypatch.setattr(settings, "agent_force_action_error", "practice_question.submit")
+    response = post_card_action(
+        app_client,
+        card_id=card["card_id"],
+        action_id="submit",
+        payload={"selected": "A", "time_spent_ms": 100},
+    )
+
+    assert response.status_code == 500
+    with SessionLocal() as db:
+        attempt_count = db.scalar(select(func.count()).select_from(QuestionAttempt))
+        messages = db.scalars(select(Message).where(Message.user_id == 42)).all()
+        card_states = [
+            part.get("state")
+            for message in messages
+            for part in (message.content or [])
+            if isinstance(part, dict) and part.get("card_id") == card["card_id"]
+        ]
+    assert attempt_count == 0
+    assert card_states == ["active"]

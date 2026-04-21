@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Uuid, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -12,6 +12,7 @@ from app.db.base import Base
 class Thread(Base):
     __tablename__ = "threads"
     __table_args__ = (
+        CheckConstraint("kind IN ('home','inline','practice')", name="ck_threads_kind"),
         Index(
             "uq_threads_home_user",
             "user_id",
