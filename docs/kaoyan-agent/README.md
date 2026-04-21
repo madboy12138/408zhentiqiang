@@ -17,10 +17,11 @@
 | 7 | [仓库结构](./decisions/repo_structure.md) | `apps/web` 就地改造；`apps/agent` 新增；`apps/desktop` 删除；`apps/extension` 延后。 |
 | 8 | [Walking Skeleton 计划](./decisions/walking_skeleton_plan.md) | 3 slice 依赖 + P1-P5 待定 + 延后项。 |
 | 9 | [Slice 1 详细设计](./architecture/walking_skeleton_slice_1.md) | 管道打通：登录+SSE+空 thread 端到端。 |
-| 10 | [Core 与插件架构](./architecture/core_plugin_architecture.md) | 理解 Core、Learning Plugin、Adapter、Pack、Connector 的职责。 |
-| 11 | [数据模型与映射](./architecture/data_model_and_mapping.md) | 理解学习证据、SubjectResourcePlan、CourseMap 和 ConnectorEvent。 |
-| 12 | [Web 学习连接器（MVP 延后）](./connectors/web_learning_connector.md) | 浏览器插件、网页学习证据、权限和事件协议。MVP 不做，合入 main 后启动。 |
-| 13 | [术语表](./reference/glossary.md) | 统一核心术语和边界。 |
+| 10 | [Slice 2 详细设计](./architecture/walking_skeleton_slice_2.md) | 单卡片往返：welcome + self_assessment 提交 + card.update。 |
+| 11 | [Core 与插件架构](./architecture/core_plugin_architecture.md) | 理解 Core、Learning Plugin、Adapter、Pack、Connector 的职责。 |
+| 12 | [数据模型与映射](./architecture/data_model_and_mapping.md) | 理解学习证据、SubjectResourcePlan、CourseMap 和 ConnectorEvent。 |
+| 13 | [Web 学习连接器（MVP 延后）](./connectors/web_learning_connector.md) | 浏览器插件、网页学习证据、权限和事件协议。MVP 不做，合入 main 后启动。 |
+| 14 | [术语表](./reference/glossary.md) | 统一核心术语和边界。 |
 
 ## 当前推荐路线
 
