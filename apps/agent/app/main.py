@@ -18,7 +18,7 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["Authorization", "Content-Type", "Last-Event-ID"],
+    allow_headers=["Authorization", "Content-Type", "Last-Event-ID", "Cache-Control"],
 )
 
 app.include_router(health.router, prefix="/api/v1", tags=["health"])
