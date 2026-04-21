@@ -1,8 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1 import health
+from app.api.v1 import health, me, threads
 from app.core.config import settings
+from app.db.bootstrap import load_model_modules
+
+load_model_modules()
 
 app = FastAPI(
     title="kaoyan-agent",
@@ -15,7 +18,9 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["Authorization", "Content-Type", "Last-Event-ID"],
 )
 
 app.include_router(health.router, prefix="/api/v1", tags=["health"])
+app.include_router(me.router, prefix="/api/v1", tags=["agent"])
+app.include_router(threads.router, prefix="/api/v1", tags=["agent"])
