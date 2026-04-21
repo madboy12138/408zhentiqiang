@@ -227,6 +227,19 @@ export async function createAgentHomeThread() {
   }
 }
 
+export async function postCardAction({ cardId, actionId, payload, idempotencyKey }) {
+  return requestAgentJson('/api/v1/cards/action', {
+    method: 'POST',
+    data: {
+      card_id: String(cardId || ''),
+      action_id: String(actionId || ''),
+      payload: payload || {},
+      idempotency_key: String(idempotencyKey || '')
+    },
+    defaultErrorMessage: '卡片操作失败，请稍后重试'
+  })
+}
+
 export function buildAgentThreadStreamUrl(threadId) {
   const normalizedThreadId = String(threadId || '').trim()
   return `${AGENT_BASE_URL}/api/v1/threads/${encodeURIComponent(normalizedThreadId)}/stream`

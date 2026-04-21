@@ -2,6 +2,7 @@ import { computed, watch } from 'vue'
 import { useAuth } from '../useAuth'
 import { createAgentHomeThread } from '../../services/agentClient'
 import { createAgentSseClient } from '../../services/agentSseClient'
+import { submitCardActionRequest } from '../../services/cardActionClient'
 import { useAgentHomeStore } from '../../stores/useAgentHomeStore'
 
 export function useAgentHomePage() {
@@ -88,6 +89,17 @@ export function useAgentHomePage() {
     void ensureHomeThreadAndConnect()
   }
 
+  async function submitCardAction({ cardId, actionId, payload }) {
+    const result = await submitCardActionRequest({ cardId, actionId, payload })
+    if (agentHomeStore.thread.value?.id) {
+      agentSseClient.connect({
+        threadId: agentHomeStore.thread.value.id,
+        lastEventId: agentHomeStore.lastEventId.value
+      })
+    }
+    return result
+  }
+
   return {
     agentHomeStore,
     currentUserAccount,
@@ -97,6 +109,7 @@ export function useAgentHomePage() {
     isLoggedIn,
     openLoginDialog: auth.openLoginDialog,
     reconnectAgentStream,
+    submitCardAction,
     userAccount: auth.userAccount,
     userName: auth.userName
   }

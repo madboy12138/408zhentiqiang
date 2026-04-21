@@ -74,6 +74,8 @@ function createAgentHomeStore() {
       id: normalizedMessageId,
       role: 'assistant',
       text: '',
+      parts: [],
+      cardIds: [],
       status: 'streaming',
       createdAt: '',
       finishedAt: '',
@@ -99,7 +101,31 @@ function createAgentHomeStore() {
     return message
   }
 
-  function appendMessageDelta(payload = {}) {
+  function resolvePartIndex(payload, message) {
+    const index = Number(payload?.index)
+    if (Number.isInteger(index) && index >= 0) {
+      return index
+    }
+    return message.parts.length
+  }
+
+  function normalizeCardPart(rawCard = {}) {
+    if (!rawCard || typeof rawCard !== 'object') return null
+    const cardId = String(rawCard.card_id || '').trim()
+    if (!cardId) return null
+    return {
+      type: 'card',
+      card_id: cardId,
+      card_type: String(rawCard.card_type || ''),
+      card_version: String(rawCard.card_version || ''),
+      state: String(rawCard.state || 'active'),
+      payload: rawCard.payload && typeof rawCard.payload === 'object' ? rawCard.payload : {},
+      actions: Array.isArray(rawCard.actions) ? rawCard.actions : [],
+      meta: rawCard.meta && typeof rawCard.meta === 'object' ? rawCard.meta : {}
+    }
+  }
+
+  function appendTextPart(payload = {}) {
     const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
     const message = ensureMessage(messageId)
     if (!message) return
@@ -107,6 +133,80 @@ function createAgentHomeStore() {
     const deltaText = String(payload?.text || '')
     if (deltaText) {
       message.text += deltaText
+      const partIndex = resolvePartIndex(payload, message)
+      const existingPart = message.parts[partIndex]
+      if (existingPart?.type === 'text') {
+        existingPart.text += deltaText
+      } else {
+        message.parts.splice(partIndex, 0, {
+          type: 'text',
+          text: deltaText
+        })
+      }
+    }
+  }
+
+  function appendCardPart(payload = {}) {
+    const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
+    const message = ensureMessage(messageId)
+    if (!message) return
+
+    const card = normalizeCardPart(payload?.card || payload)
+    if (!card) return
+
+    const existingIndex = message.parts.findIndex((part) => part?.type === 'card' && part.card_id === card.card_id)
+    if (existingIndex >= 0) {
+      message.parts.splice(existingIndex, 1, card)
+    } else {
+      const partIndex = resolvePartIndex(payload, message)
+      message.parts.splice(partIndex, 0, card)
+    }
+
+    if (!message.cardIds.includes(card.card_id)) {
+      message.cardIds.push(card.card_id)
+    }
+  }
+
+  function appendMessageDelta(payload = {}) {
+    if (payload?.type === 'card') {
+      appendCardPart(payload)
+      return
+    }
+    appendTextPart(payload)
+  }
+
+  function applyCardPatch(payload = {}) {
+    const cardId = String(payload?.card_id || '').trim()
+    const patch = payload?.patch && typeof payload.patch === 'object' ? payload.patch : {}
+    if (!cardId) return
+
+    for (const message of messages.value) {
+      if (Array.isArray(message.cardIds) && !message.cardIds.includes(cardId)) {
+        continue
+      }
+
+      const cardPart = message.parts?.find((part) => part?.type === 'card' && part.card_id === cardId)
+      if (!cardPart) continue
+
+      if (patch.state !== undefined) {
+        cardPart.state = String(patch.state || '')
+      }
+      if (patch.payload && typeof patch.payload === 'object') {
+        cardPart.payload = {
+          ...(cardPart.payload || {}),
+          ...patch.payload
+        }
+      }
+      if (patch.actions !== undefined) {
+        cardPart.actions = Array.isArray(patch.actions) ? patch.actions : []
+      }
+      if (patch.meta && typeof patch.meta === 'object') {
+        cardPart.meta = {
+          ...(cardPart.meta || {}),
+          ...patch.meta
+        }
+      }
+      return
     }
   }
 
@@ -142,6 +242,11 @@ function createAgentHomeStore() {
 
     if (eventName === 'message.end') {
       finishMessage(payload || {}, meta?.eventId)
+      return
+    }
+
+    if (eventName === 'card.update') {
+      applyCardPatch(payload || {})
     }
   }
 

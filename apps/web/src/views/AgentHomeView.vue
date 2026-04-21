@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import MessageItem from '../components/agent/MessageItem.vue'
 import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
 
 const {
@@ -8,6 +9,7 @@ const {
   isLoggedIn,
   openLoginDialog,
   reconnectAgentStream,
+  submitCardAction,
   userAccount,
   userName
 } = useAgentHomePage()
@@ -123,11 +125,7 @@ onBeforeUnmount(() => {
             class="message-row"
             :data-role="message.role"
           >
-            <div class="message-meta">
-              <span>{{ message.role === 'assistant' ? 'Agent' : message.role }}</span>
-              <span>{{ message.status }}</span>
-            </div>
-            <pre class="message-body">{{ message.text || '...' }}</pre>
+            <MessageItem :message="message" :submit-card-action="submitCardAction" />
           </article>
         </div>
       </section>
@@ -375,33 +373,10 @@ onBeforeUnmount(() => {
 }
 
 .message-row {
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 8px;
-  padding: 0.85rem 0.9rem;
-  background: rgba(248, 250, 252, 0.85);
+  padding: 0.15rem 0;
 }
 
 .message-row[data-role='assistant'] {
-  background: #ffffff;
-}
-
-.message-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.45rem;
-  font-size: 0.76rem;
-  color: #64748b;
-  text-transform: uppercase;
-  font-weight: 700;
-}
-
-.message-body {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-size: 0.92rem;
-  line-height: 1.65;
   color: #0f172a;
 }
 
