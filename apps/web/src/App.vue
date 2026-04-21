@@ -9,6 +9,10 @@ const appRouteKey = computed(() => {
     return 'exam-selection'
   }
 
+  if (route.name === 'agent') {
+    return 'agent-home'
+  }
+
   return 'learning-shell'
 })
 </script>

@@ -1,0 +1,103 @@
+import { computed, watch } from 'vue'
+import { useAuth } from '../useAuth'
+import { createAgentHomeThread } from '../../services/agentClient'
+import { createAgentSseClient } from '../../services/agentSseClient'
+import { useAgentHomeStore } from '../../stores/useAgentHomeStore'
+
+export function useAgentHomePage() {
+  const auth = useAuth()
+  const agentHomeStore = useAgentHomeStore()
+  const isLoggedIn = auth.isLoggedIn
+  const currentUserKey = computed(() => String(auth.authState.user?.account || auth.authState.user?.id || '').trim())
+  const currentUserId = computed(() => Number(agentHomeStore.currentUserId.value || 0))
+  const currentUserAccount = computed(() => String(auth.authState.user?.account || ''))
+  const agentSseClient = createAgentSseClient({
+    onEvent(eventName, payload, meta) {
+      agentHomeStore.handleStreamEvent(eventName, payload, meta)
+    },
+    onStatus(status, detail) {
+      agentHomeStore.setConnectionStatus(status, detail)
+    }
+  })
+
+  async function ensureHomeThreadAndConnect() {
+    if (!auth.isLoggedIn.value) return false
+
+    const nextUserKey = currentUserKey.value
+    if (!nextUserKey) return false
+
+    if (
+      agentHomeStore.currentUserAccount.value &&
+      agentHomeStore.currentUserAccount.value !== nextUserKey
+    ) {
+      agentSseClient.disconnect()
+      agentHomeStore.resetForSessionChange()
+    }
+
+    agentHomeStore.setActiveUser(auth.authState.user)
+    agentHomeStore.setThreadLoading(true)
+    agentHomeStore.setThreadError('')
+
+    try {
+      if (!agentHomeStore.thread.value) {
+        const thread = await createAgentHomeThread()
+        agentHomeStore.setThread(thread)
+      }
+
+      if (agentHomeStore.thread.value?.id) {
+        agentSseClient.connect({
+          threadId: agentHomeStore.thread.value.id,
+          lastEventId: agentHomeStore.lastEventId.value
+        })
+      }
+
+      return true
+    } catch (error) {
+      agentHomeStore.setThreadError(error?.message || '启动工作台失败，请稍后重试')
+      agentHomeStore.setConnectionStatus('error', error?.message || '')
+      return false
+    } finally {
+      agentHomeStore.setThreadLoading(false)
+    }
+  }
+
+  watch(
+    currentUserKey,
+    (nextUserKey, previousUserKey) => {
+      if (!nextUserKey) {
+        agentSseClient.disconnect()
+        agentHomeStore.resetForSessionChange()
+        return
+      }
+
+      if (previousUserKey && previousUserKey !== nextUserKey) {
+        agentSseClient.disconnect()
+        agentHomeStore.resetForSessionChange()
+      }
+
+      void ensureHomeThreadAndConnect()
+    },
+    { immediate: true }
+  )
+
+  function disconnectAgentStream() {
+    agentSseClient.disconnect()
+  }
+
+  function reconnectAgentStream() {
+    void ensureHomeThreadAndConnect()
+  }
+
+  return {
+    agentHomeStore,
+    currentUserAccount,
+    currentUserId,
+    disconnectAgentStream,
+    ensureHomeThreadAndConnect,
+    isLoggedIn,
+    openLoginDialog: auth.openLoginDialog,
+    reconnectAgentStream,
+    userAccount: auth.userAccount,
+    userName: auth.userName
+  }
+}

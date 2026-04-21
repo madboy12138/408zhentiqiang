@@ -17,6 +17,7 @@ const MockExamView = () => import('../views/MockExamView.vue')
 const ExamSessionView = () => import('../views/ExamSessionView.vue')
 const ExamResultView = () => import('../views/ExamResultView.vue')
 const ExamReviewView = () => import('../views/ExamReviewView.vue')
+const AgentHomeView = () => import('../views/AgentHomeView.vue')
 
 const routes = [
   {
@@ -28,6 +29,11 @@ const routes = [
     path: '/exam-select',
     name: 'exam-select',
     component: ExamSelectionView
+  },
+  {
+    path: '/agent',
+    name: 'agent',
+    component: AgentHomeView
   },
   {
     path: '/',
