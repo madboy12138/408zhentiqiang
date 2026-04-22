@@ -99,6 +99,11 @@ class Settings(BaseSettings):
     inline_context_stem_max_chars: int = 500
     inline_context_analysis_max_chars: int = 500
     agent_force_inline_stream_error: bool | str = False
+    retrospective_llm_timeout_seconds: int = 60
+    retrospective_mastery_top_k: int = 3
+    retrospective_rolled_count_max: int = 3
+    retrospective_next_day_plan_task_count_min: int = 3
+    retrospective_next_day_plan_task_count_max: int = 8
 
     @field_validator("review_intervals_days", mode="before")
     @classmethod

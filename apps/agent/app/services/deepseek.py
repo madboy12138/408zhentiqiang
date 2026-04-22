@@ -50,20 +50,27 @@ def _extract_json_object(text: str) -> dict:
     return value
 
 
-async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None = None) -> dict:
+async def request_json_completion(
+    *,
+    messages: list[dict],
+    timeout_seconds: int | None = None,
+    temperature: float = 0.2,
+    max_retries: int | None = None,
+    response_format: dict | None = None,
+) -> dict:
     api_key = settings.deepseek_api_key.strip()
     if not api_key:
         raise DeepSeekError("missing_api_key", "DEEPSEEK_API_KEY 为空")
 
     base_url = settings.deepseek_base_url.rstrip("/")
     url = f"{base_url}/v1/chat/completions"
-    attempts = int(settings.llm_plan_max_retries) + 1
+    attempts = int(settings.llm_plan_max_retries if max_retries is None else max_retries) + 1
     timeout = float(timeout_seconds or settings.llm_plan_timeout_seconds)
     payload = {
         "model": settings.deepseek_model,
         "messages": messages,
-        "temperature": 0.2,
-        "response_format": {"type": "json_object"},
+        "temperature": temperature,
+        "response_format": response_format or {"type": "json_object"},
     }
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
@@ -93,6 +100,10 @@ async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None
     if isinstance(last_error, httpx.TimeoutException):
         raise DeepSeekError("timeout", "DeepSeek 请求超时") from last_error
     raise DeepSeekError(error_code, error_message) from last_error
+
+
+async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None = None) -> dict:
+    return await request_json_completion(messages=messages, timeout_seconds=timeout_seconds, temperature=0.2)
 
 
 def _normalize_usage(raw_usage) -> dict | None:

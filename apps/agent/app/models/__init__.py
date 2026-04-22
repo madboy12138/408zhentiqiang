@@ -1,6 +1,7 @@
 from app.models.idempotency import IdempotencyKey
 from app.models.diagnostic_answer import DiagnosticAnswer
 from app.models.diagnostic_test import DiagnosticTest
+from app.models.daily_retrospective import DailyRetrospective
 from app.models.learning_activity import LearningActivity
 from app.models.message import Message
 from app.models.plan_generation import PlanGeneration
@@ -22,6 +23,7 @@ from app.models.wrong_book_item import WrongBookItem
 __all__ = [
     "DiagnosticAnswer",
     "DiagnosticTest",
+    "DailyRetrospective",
     "IdempotencyKey",
     "LearningActivity",
     "Message",

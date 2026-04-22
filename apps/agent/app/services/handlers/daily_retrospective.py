@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.cards.daily_retrospective import (
+    DAILY_RETROSPECTIVE_CARD_TYPE,
+    DailyRetrospectiveAddReflectionPayload,
+    EmptyDailyRetrospectiveActionPayload,
+)
+from app.core.config import settings
+from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
+from app.services.retrospective_service import (
+    regenerate_next_day_plan,
+    skip_next_plan,
+    update_retrospective_reflection,
+)
+
+
+def _retrospective_id(card: dict) -> str:
+    payload = card.get("payload") if isinstance(card.get("payload"), dict) else {}
+    value = str(payload.get("retrospective_id") or "").strip()
+    if not value:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "card_payload_invalid", "message": "卡片缺少 retrospective_id"},
+        )
+    try:
+        return str(UUID(value))
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "card_payload_invalid", "message": "retrospective_id 无效"},
+        ) from exc
+
+
+class DailyRetrospectiveAddReflectionHandler(CardActionHandler):
+    card_type = DAILY_RETROSPECTIVE_CARD_TYPE
+    action_id = "add_reflection"
+    allowed_states = {"active"}
+
+    def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
+        if settings.agent_force_action_error == "daily_retrospective.add_reflection":
+            raise RuntimeError("forced daily_retrospective.add_reflection error")
+
+        parsed = DailyRetrospectiveAddReflectionPayload.model_validate(
+            {"text": str((payload or {}).get("text") or "").strip()}
+        )
+        result = update_retrospective_reflection(
+            db,
+            user_id=context.user_id,
+            retrospective_id=_retrospective_id(context.card),
+            text=parsed.text,
+        )
+        return HandlerResult(
+            response_result=result,
+            card_patch={"payload": {"user_reflection_text": result["user_reflection_text"]}},
+            idempotency_action="daily_retrospective.add_reflection",
+        )
+
+
+class DailyRetrospectiveSkipNextPlanHandler(CardActionHandler):
+    card_type = DAILY_RETROSPECTIVE_CARD_TYPE
+    action_id = "skip_next_plan"
+    allowed_states = {"active"}
+
+    def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
+        if settings.agent_force_action_error == "daily_retrospective.skip_next_plan":
+            raise RuntimeError("forced daily_retrospective.skip_next_plan error")
+
+        EmptyDailyRetrospectiveActionPayload.model_validate(payload)
+        result = skip_next_plan(db, user_id=context.user_id, retrospective_id=_retrospective_id(context.card))
+        return HandlerResult(
+            response_result=result,
+            card_patch={"state": "completed", "actions": [], "payload": {"status": "completed"}},
+            idempotency_action="daily_retrospective.skip_next_plan",
+        )
+
+
+class DailyRetrospectiveGenerateNextDayPlanHandler(CardActionHandler):
+    card_type = DAILY_RETROSPECTIVE_CARD_TYPE
+    action_id = "generate_next_day_plan"
+    allowed_states = {"active"}
+
+    def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
+        if settings.agent_force_action_error == "daily_retrospective.generate_next_day_plan":
+            raise RuntimeError("forced daily_retrospective.generate_next_day_plan error")
+
+        EmptyDailyRetrospectiveActionPayload.model_validate(payload)
+        result = regenerate_next_day_plan(
+            db,
+            user_id=context.user_id,
+            retrospective_id=_retrospective_id(context.card),
+        )
+        next_plan_summary = {
+            "tasks_added": int(result["next_plan_tasks_added"] or 0),
+            "rolled_from_yesterday": int(result["rolled_count"] or 0),
+        }
+        follow_up_patches = []
+        if result.get("plan_card_patch"):
+            follow_up_patches.append(("plan_card", result["plan_card_patch"]))
+        return HandlerResult(
+            response_result={
+                "next_plan_tasks_added": int(result["next_plan_tasks_added"] or 0),
+                "rolled_count": int(result["rolled_count"] or 0),
+                "target_date": result.get("target_date"),
+            },
+            card_patch={
+                "state": "completed",
+                "actions": [],
+                "payload": {"status": "completed", "next_plan_summary": next_plan_summary},
+            },
+            idempotency_action="daily_retrospective.generate_next_day_plan",
+            follow_up_card_type_patches=follow_up_patches,
+        )

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from collections.abc import Callable
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
@@ -28,6 +29,7 @@ from app.services.review_service import (
     get_review_session_for_thread,
     maybe_sync_wrong_book_card_on_home,
 )
+from app.services.retrospective_service import try_build_daily_retrospective
 
 
 WELCOME_TEXT = "欢迎使用 408 备考 Agent。先用 30 秒做个自评，让我了解你的基础。"
@@ -348,7 +350,12 @@ def _emit_assistant_message(db: Session, *, thread: Thread, content: list[dict])
     return events
 
 
-def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamEvent]:
+def ensure_initial_home_messages(
+    db: Session,
+    *,
+    thread: Thread,
+    post_commit_callbacks: list[Callable[[], None]] | None = None,
+) -> list[StreamEvent]:
     if thread.kind != "home":
         return []
 
@@ -357,6 +364,11 @@ def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamE
 
     if stage.name == "completed":
         events: list[StreamEvent] = []
+        retrospective = try_build_daily_retrospective(db, user_id=user_id)
+        if retrospective is not None:
+            events.extend(_emit_assistant_message(db, thread=thread, content=[retrospective.card]))
+            if post_commit_callbacks is not None:
+                post_commit_callbacks.append(retrospective.post_commit)
         greeting_card = maybe_build_daily_greeting_card(db, user_id=user_id)
         if greeting_card is not None:
             events.extend(_emit_assistant_message(db, thread=thread, content=[greeting_card]))
@@ -453,6 +465,7 @@ def build_thread_stream(
     user_id: int,
     last_event_id: int | None,
 ):
+    post_commit_callbacks: list[Callable[[], None]] = []
     try:
         thread = db.scalar(
             select(Thread)
@@ -464,7 +477,7 @@ def build_thread_stream(
             raise _not_found()
         if last_event_id is None:
             if thread.kind == "home":
-                ensure_initial_home_messages(db, thread=thread)
+                ensure_initial_home_messages(db, thread=thread, post_commit_callbacks=post_commit_callbacks)
             elif thread.kind == "practice":
                 ensure_initial_practice_thread_messages(db, thread=thread)
             elif thread.kind == "review":
@@ -473,6 +486,8 @@ def build_thread_stream(
                 pass
         events = collect_stream_events(db, thread=thread, last_event_id=last_event_id)
         db.commit()
+        for callback in post_commit_callbacks:
+            callback()
         return events
     except Exception:
         db.rollback()

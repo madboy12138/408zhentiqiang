@@ -1,4 +1,9 @@
 from app.services.handlers.base import CardActionHandler
+from app.services.handlers.daily_retrospective import (
+    DailyRetrospectiveAddReflectionHandler,
+    DailyRetrospectiveGenerateNextDayPlanHandler,
+    DailyRetrospectiveSkipNextPlanHandler,
+)
 from app.services.handlers.diagnostic_test import DiagnosticTestSubmitHandler
 from app.services.handlers.plan_card import PlanCardAdoptHandler, PlanCardRegenerateHandler
 from app.services.handlers.practice_question import PracticeQuestionAskAgentHandler, PracticeQuestionSubmitHandler
@@ -26,5 +31,8 @@ register(PracticeQuestionAskAgentHandler())
 register(ReviewQuestionSubmitHandler())
 register(ReviewQuestionAskAgentHandler())
 register(WrongBookCardStartReviewHandler())
+register(DailyRetrospectiveAddReflectionHandler())
+register(DailyRetrospectiveSkipNextPlanHandler())
+register(DailyRetrospectiveGenerateNextDayPlanHandler())
 
 __all__ = ["CardActionHandler", "register", "resolve"]
