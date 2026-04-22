@@ -11,6 +11,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.cards.home_ask_agent_card import HOME_ASK_AGENT_CARD_TYPE, build_home_ask_agent_card
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.models import Message, PlanTask, PracticeSession, SelfAssessment, Thread, ThreadEvent
 from app.services.diagnostic_service import build_diagnostic_card
@@ -30,6 +31,7 @@ from app.services.review_service import (
     maybe_sync_wrong_book_card_on_home,
 )
 from app.services.retrospective_service import try_build_daily_retrospective
+from app.services.thread_events import find_latest_card_by_type
 
 
 WELCOME_TEXT = "欢迎使用 408 备考 Agent。先用 30 秒做个自评，让我了解你的基础。"
@@ -373,6 +375,8 @@ def ensure_initial_home_messages(
         if greeting_card is not None:
             events.extend(_emit_assistant_message(db, thread=thread, content=[greeting_card]))
         maybe_sync_wrong_book_card_on_home(db, user_id=user_id, apply_existing_patch=True)
+        if find_latest_card_by_type(db, user_id=user_id, card_type=HOME_ASK_AGENT_CARD_TYPE) is None:
+            events.extend(_emit_assistant_message(db, thread=thread, content=[build_home_ask_agent_card(user_id=user_id)]))
         return events
 
     if int(thread.last_event_seq or 0) > 0:

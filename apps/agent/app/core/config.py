@@ -104,6 +104,10 @@ class Settings(BaseSettings):
     retrospective_rolled_count_max: int = 3
     retrospective_next_day_plan_task_count_min: int = 3
     retrospective_next_day_plan_task_count_max: int = 8
+    tool_calling_max_rounds: int = 3
+    tool_execution_timeout_seconds: int = 8
+    tool_arguments_max_chars: int = 4000
+    tool_result_max_chars: int = 8000
 
     @field_validator("review_intervals_days", mode="before")
     @classmethod

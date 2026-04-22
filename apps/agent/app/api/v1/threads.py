@@ -21,6 +21,7 @@ from app.services.inline_service import (
     get_cached_inline_response,
     has_in_progress_turn,
     load_context_snapshot,
+    run_orchestrated_turn,
     run_inline_streaming_turn,
     write_user_message,
 )
@@ -135,6 +136,7 @@ def post_inline_message(
 
         text = extract_inline_text(payload.content)
         context_snapshot = load_context_snapshot(db, thread_id=thread.id)
+        is_home_origin_inline = str(context_snapshot.get("source") or "") == "home"
         user_message = write_user_message(db, thread=thread, text=text, context_snapshot=context_snapshot)
         response = {"message_id": str(user_message.id), "thread_id": str(thread.id)}
         cache_inline_response(db, user_id=current_user.user_id, key=key, response=response)
@@ -146,8 +148,9 @@ def post_inline_message(
         db.rollback()
         raise _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "发送消息失败，请稍后重试") from exc
 
+    runner = run_orchestrated_turn if is_home_origin_inline else run_inline_streaming_turn
     background_tasks.submit(
-        lambda: run_inline_streaming_turn(
+        lambda: runner(
             thread_id=thread_id,
             user_id=current_user.user_id,
             user_message_id=user_message.id,

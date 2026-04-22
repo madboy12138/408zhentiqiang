@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -7,6 +9,7 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
@@ -14,6 +17,8 @@ from app.core.config import AGENT_ROOT, settings
 from app.db.session import SessionLocal
 from app.models import IdempotencyKey, LearningActivity, Message, Thread, ThreadEvent, WrongBookItem
 from app.services import deepseek
+from app.services.home_context_service import build_home_context_snapshot
+from app.services.tools import execute_tool, lookup, to_deepseek_tools
 
 
 PROMPT_VERSION = "1.0"
@@ -29,6 +34,10 @@ ASK_AGENT_ACTION = {
 }
 
 FOLLOWUP_ACTIONS = {
+    "home": [
+        {"action_id": "copy_answer", "label": "复制回答", "enabled": True, "handler": "client"},
+        {"action_id": "close_inline", "label": "返回首页", "enabled": True, "handler": "client"},
+    ],
     "practice": [
         {"action_id": "view_analysis", "label": "看详细解析", "enabled": False, "reason": "即将上线"},
         {"action_id": "similar_practice", "label": "就这个知识点刷 3 题", "enabled": False, "reason": "即将上线"},
@@ -107,6 +116,8 @@ def _truncate(value: str | None, max_chars: int) -> str:
 
 
 def _title_from_snapshot(snapshot: dict) -> str:
+    if snapshot.get("source") == "home":
+        return "自由追问"
     title = str(snapshot.get("stem") or snapshot.get("question_uid") or "题目追问")
     return _truncate(title, 40)
 
@@ -141,6 +152,12 @@ def _build_context_snapshot(
     card: dict,
     source: str,
 ) -> dict:
+    if source == "home":
+        snapshot = build_home_context_snapshot(db, user_id=user_id)
+        snapshot["parent_thread_id"] = str(parent_thread_id)
+        snapshot["card_id"] = str(card_id)
+        return snapshot
+
     payload = _extract_payload(card)
     question_uid = str(payload.get("question_uid") or "").strip()
     if not question_uid:
@@ -235,6 +252,22 @@ def _find_inline_thread_for_card(db: Session, *, parent_thread_id, card_id: str)
     return None
 
 
+def _find_home_inline_thread(db: Session, *, parent_thread_id) -> Thread | None:
+    candidates = db.scalars(
+        select(Thread)
+        .where(and_(Thread.parent_thread_id == parent_thread_id, Thread.kind == "inline"))
+        .order_by(Thread.created_at.asc())
+    ).all()
+    for thread in candidates:
+        try:
+            snapshot = _get_system_snapshot(db, thread_id=thread.id)
+        except HTTPException:
+            continue
+        if str(snapshot.get("source") or "") == "home":
+            return thread
+    return None
+
+
 def create_or_get_inline_thread(
     db: Session,
     *,
@@ -250,7 +283,7 @@ def create_or_get_inline_thread(
             and_(
                 Thread.id == parent_thread_id,
                 Thread.user_id == user_id,
-                Thread.kind.in_(("practice", "review")),
+                Thread.kind.in_(("home", "practice", "review")),
             )
         )
         .with_for_update()
@@ -258,7 +291,11 @@ def create_or_get_inline_thread(
     if parent is None:
         raise _error(status.HTTP_404_NOT_FOUND, "parent_thread_not_found", "父会话不存在")
 
-    existing = _find_inline_thread_for_card(db, parent_thread_id=parent.id, card_id=card_id)
+    existing = (
+        _find_home_inline_thread(db, parent_thread_id=parent.id)
+        if source == "home"
+        else _find_inline_thread_for_card(db, parent_thread_id=parent.id, card_id=card_id)
+    )
     if existing is not None:
         return existing
 
@@ -528,6 +565,46 @@ def build_prompt_messages(*, context_snapshot: dict, history: list[Message]) -> 
     return prompt_messages
 
 
+def _home_prompt_template_body() -> str:
+    path = Path(AGENT_ROOT) / "app" / "prompts" / "home_orchestrator.md"
+    raw = path.read_text(encoding="utf-8")
+    if raw.startswith("---"):
+        parts = raw.split("---", 2)
+        if len(parts) == 3:
+            return parts[2].strip()
+    return raw.strip()
+
+
+def _json_compact(value) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def _render_home_system_prompt(snapshot: dict) -> str:
+    profile = snapshot.get("user_profile") if isinstance(snapshot.get("user_profile"), dict) else {}
+    today_plan = snapshot.get("today_plan_summary") if isinstance(snapshot.get("today_plan_summary"), dict) else {}
+    mastery = snapshot.get("mastery_top3_weak") if isinstance(snapshot.get("mastery_top3_weak"), list) else []
+    exam_code = str(profile.get("exam_code") or "").strip()
+    return _home_prompt_template_body().format(
+        exam_code_label=exam_code or "未设置",
+        streak_current=int(profile.get("streak_current") or 0),
+        streak_longest=int(profile.get("streak_longest") or 0),
+        today_plan_summary_json=_json_compact(today_plan),
+        mastery_top3_weak_json=_json_compact(mastery),
+    ).strip()
+
+
+def build_orchestrated_prompt_messages(*, context_snapshot: dict, history: list[Message]) -> list[dict]:
+    prompt_messages = [{"role": "system", "content": _render_home_system_prompt(context_snapshot)}]
+    window_size = max(int(settings.inline_max_turns_window), 1) * 2
+    non_system = [message for message in history if message.role in {"user", "assistant"}]
+    for message in non_system[-window_size:]:
+        text = _message_text(message).strip()
+        if not text:
+            continue
+        prompt_messages.append({"role": message.role, "content": text})
+    return prompt_messages
+
+
 def _load_prompt_inputs(db: Session, *, thread_id, user_id: int) -> tuple[dict, list[Message]]:
     thread = db.scalar(select(Thread).where(and_(Thread.id == thread_id, Thread.user_id == user_id)))
     if thread is None or thread.kind != "inline":
@@ -655,6 +732,7 @@ def _finalize_assistant_error(
     message_text: str,
     stop_reason: str,
     retriable: bool,
+    tool_rounds: list[dict] | None = None,
 ) -> None:
     with SessionLocal() as db:
         thread = db.scalar(select(Thread).where(Thread.id == thread_id).with_for_update())
@@ -663,7 +741,11 @@ def _finalize_assistant_error(
             return
         message.content = [{"type": "text", "text": full_text}]
         meta = message.meta if isinstance(message.meta, dict) else {}
-        message.meta = {**meta, "error": {"code": code, "message": message_text}}
+        message.meta = {
+            **meta,
+            "error": {"code": code, "message": message_text},
+            **({"tool_rounds": tool_rounds} if tool_rounds is not None else {}),
+        }
         _append_event_to_thread(
             db,
             thread=thread,
@@ -679,6 +761,357 @@ def _finalize_assistant_error(
             payload={"message_id": str(assistant_message_id), "stop_reason": stop_reason},
         )
         db.commit()
+
+
+def _usage_add(total: dict, usage: dict | None) -> None:
+    if not isinstance(usage, dict):
+        return
+    total["prompt"] = int(total.get("prompt") or 0) + int(usage.get("prompt") or 0)
+    total["completion"] = int(total.get("completion") or 0) + int(usage.get("completion") or 0)
+
+
+def _parse_tool_arguments(raw_arguments: str) -> tuple[dict, str | None]:
+    raw = str(raw_arguments or "").strip()
+    if not raw:
+        return {}, None
+    if len(raw) > int(settings.tool_arguments_max_chars):
+        return {}, "arguments_too_large"
+    try:
+        value = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}, "invalid_arguments_json"
+    if not isinstance(value, dict):
+        return {}, "invalid_arguments"
+    return {key: value for key, value in value.items() if key != "user_id"}, None
+
+
+def _truncate_tool_result(result: dict) -> dict:
+    limit = int(settings.tool_result_max_chars)
+    encoded = _json_compact(result)
+    if limit <= 0 or len(encoded) <= limit:
+        return result
+    return {"truncated": True, "raw_json_prefix": encoded[:limit]}
+
+
+def _tool_call_for_prompt(*, tool_call_id: str, name: str, arguments: dict) -> dict:
+    return {
+        "id": tool_call_id,
+        "type": "function",
+        "function": {
+            "name": name,
+            "arguments": _json_compact(arguments),
+        },
+    }
+
+
+def _emit_tool_call_event(
+    *,
+    thread_id,
+    assistant_message_id,
+    tool_call_id: str,
+    name: str,
+    arguments: dict,
+    round_num: int,
+) -> None:
+    _append_event(
+        thread_id=thread_id,
+        message_id=assistant_message_id,
+        event_name="tool.call",
+        payload={
+            "message_id": str(assistant_message_id),
+            "tool_call_id": tool_call_id,
+            "name": name,
+            "arguments": arguments,
+            "round": int(round_num),
+        },
+    )
+
+
+def _emit_tool_result_event(
+    *,
+    thread_id,
+    assistant_message_id,
+    tool_call_id: str,
+    result: dict | None,
+    error: dict | None,
+    duration_ms: int,
+) -> None:
+    _append_event(
+        thread_id=thread_id,
+        message_id=assistant_message_id,
+        event_name="tool.result",
+        payload={
+            "message_id": str(assistant_message_id),
+            "tool_call_id": tool_call_id,
+            "result": result,
+            "error": error,
+            "duration_ms": int(duration_ms),
+        },
+    )
+
+
+def _run_tool_executor(*, name: str, caller_user_id: int, arguments: dict) -> dict:
+    with SessionLocal() as db:
+        return execute_tool(db, name=name, caller_user_id=caller_user_id, arguments=arguments)
+
+
+async def _execute_tool_call(
+    *,
+    thread_id,
+    assistant_message_id,
+    caller_user_id: int,
+    round_num: int,
+    raw_tool_call: dict,
+) -> tuple[dict, dict]:
+    tool_call_id = str(raw_tool_call.get("id") or f"call_{uuid4().hex}")
+    name = str(raw_tool_call.get("name") or "").strip()
+    raw_arguments = str(raw_tool_call.get("arguments") or "")
+    arguments, parse_error = _parse_tool_arguments(raw_arguments)
+    _emit_tool_call_event(
+        thread_id=thread_id,
+        assistant_message_id=assistant_message_id,
+        tool_call_id=tool_call_id,
+        name=name,
+        arguments=arguments,
+        round_num=round_num,
+    )
+
+    started_at = time.perf_counter()
+    result = None
+    error = None
+    if not name or lookup(name) is None:
+        error = {"code": "unknown_tool", "message": "未知工具"}
+    elif parse_error == "arguments_too_large":
+        error = {"code": "arguments_too_large", "message": "工具参数过长"}
+    elif parse_error == "invalid_arguments_json":
+        error = {"code": "invalid_arguments_json", "message": "工具参数不是合法 JSON"}
+    elif parse_error is not None:
+        error = {"code": "invalid_arguments", "message": "工具参数不是合法 JSON object"}
+    else:
+        try:
+            result = await asyncio.wait_for(
+                asyncio.to_thread(
+                    _run_tool_executor,
+                    name=name,
+                    caller_user_id=caller_user_id,
+                    arguments=arguments,
+                ),
+                timeout=float(settings.tool_execution_timeout_seconds),
+            )
+            result = _truncate_tool_result(result if isinstance(result, dict) else {"value": result})
+        except asyncio.TimeoutError:
+            error = {"code": "tool_timeout", "message": "工具执行超时"}
+        except ValidationError as exc:
+            first = exc.errors()[0] if exc.errors() else {}
+            error = {"code": "invalid_arguments", "message": str(first.get("msg") or "参数校验失败")}
+        except Exception as exc:
+            error = {"code": "tool_failed", "message": str(exc) or "工具执行失败"}
+
+    duration_ms = int((time.perf_counter() - started_at) * 1000)
+    _emit_tool_result_event(
+        thread_id=thread_id,
+        assistant_message_id=assistant_message_id,
+        tool_call_id=tool_call_id,
+        result=result,
+        error=error,
+        duration_ms=duration_ms,
+    )
+    summary = {
+        "round": int(round_num),
+        "tool_call_id": tool_call_id,
+        "name": name,
+        "duration_ms": duration_ms,
+        "status": "error" if error else "ok",
+    }
+    if error:
+        summary["error_code"] = error["code"]
+    tool_result = {
+        "tool_call_id": tool_call_id,
+        "name": name,
+        "arguments": arguments,
+        "result": result,
+        "error": error,
+        "duration_ms": duration_ms,
+    }
+    return tool_result, summary
+
+
+def _finalize_orchestrated_assistant(
+    *,
+    thread_id,
+    assistant_message_id,
+    full_text: str,
+    usage: dict,
+    latency_ms: int,
+    tool_rounds: list[dict],
+    stop_reason: str,
+) -> None:
+    with SessionLocal() as db:
+        thread = db.scalar(select(Thread).where(Thread.id == thread_id).with_for_update())
+        message = db.scalar(select(Message).where(Message.id == assistant_message_id).with_for_update())
+        if thread is None or message is None:
+            return
+        message.content = [{"type": "text", "text": full_text}]
+        meta = message.meta if isinstance(message.meta, dict) else {}
+        message.meta = {
+            **meta,
+            "token_usage": usage,
+            "latency_ms": int(latency_ms),
+            "tool_rounds": tool_rounds,
+        }
+        _append_event_to_thread(
+            db,
+            thread=thread,
+            message_id=assistant_message_id,
+            event_name="message.end",
+            payload={
+                "message_id": str(assistant_message_id),
+                "stop_reason": stop_reason,
+                "token_usage": usage,
+                "latency_ms": int(latency_ms),
+            },
+        )
+        db.commit()
+
+
+async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> None:
+    with SessionLocal() as db:
+        context_snapshot, history = _load_prompt_inputs(db, thread_id=thread_id, user_id=user_id)
+        prompt_messages = build_orchestrated_prompt_messages(context_snapshot=context_snapshot, history=history)
+
+    assistant_message_id = _create_assistant_placeholder(
+        thread_id=thread_id,
+        user_id=user_id,
+        user_message_id=user_message_id,
+    )
+    accumulator = _TextAccumulator(
+        min_chars=int(settings.inline_stream_flush_min_chars),
+        interval_ms=int(settings.inline_stream_flush_interval_ms),
+    )
+    started_at = time.perf_counter()
+    usage = {"prompt": 0, "completion": 0}
+    tool_rounds: list[dict] = []
+    stop_reason = "complete"
+
+    try:
+        max_rounds = max(int(settings.tool_calling_max_rounds), 0)
+        for round_num in range(1, max_rounds + 2):
+            is_force_text_round = round_num == max_rounds + 1
+            assembler = deepseek.ToolCallAssembler()
+            finish_reason = None
+            async for chunk in deepseek.stream_chat_completion(
+                messages=prompt_messages,
+                timeout_seconds=int(settings.inline_llm_timeout_seconds),
+                idle_timeout_seconds=int(settings.inline_llm_stream_idle_seconds),
+                tools=None if is_force_text_round else to_deepseek_tools(),
+                tool_choice="none" if is_force_text_round else None,
+            ):
+                _usage_add(usage, chunk.usage)
+                if chunk.tool_call_delta is not None:
+                    assembler.feed(chunk.tool_call_delta)
+                if chunk.text_delta:
+                    text_delta = accumulator.feed(chunk.text_delta)
+                    _flush_text_delta(
+                        thread_id=thread_id,
+                        assistant_message_id=assistant_message_id,
+                        text_delta=text_delta,
+                    )
+                if chunk.finish_reason:
+                    finish_reason = chunk.finish_reason
+
+            tail = accumulator.drain()
+            _flush_text_delta(thread_id=thread_id, assistant_message_id=assistant_message_id, text_delta=tail)
+            tool_calls = assembler.finalize()
+            if finish_reason == "tool_calls" and tool_calls:
+                if is_force_text_round:
+                    stop_reason = "tool_rounds_exceeded"
+                    break
+
+                prompt_tool_calls = []
+                tool_results = []
+                for tool_call in tool_calls:
+                    tool_result, summary = await _execute_tool_call(
+                        thread_id=thread_id,
+                        assistant_message_id=assistant_message_id,
+                        caller_user_id=user_id,
+                        round_num=round_num,
+                        raw_tool_call=tool_call,
+                    )
+                    tool_rounds.append(summary)
+                    prompt_tool_calls.append(
+                        _tool_call_for_prompt(
+                            tool_call_id=tool_result["tool_call_id"],
+                            name=tool_result["name"],
+                            arguments=tool_result["arguments"],
+                        )
+                    )
+                    tool_results.append(tool_result)
+
+                prompt_messages.append({"role": "assistant", "content": "", "tool_calls": prompt_tool_calls})
+                for tool_result in tool_results:
+                    prompt_messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": tool_result["tool_call_id"],
+                            "content": _json_compact(
+                                {
+                                    "result": tool_result["result"],
+                                    "error": tool_result["error"],
+                                    "duration_ms": tool_result["duration_ms"],
+                                }
+                            ),
+                        }
+                    )
+                continue
+            break
+
+        full_text = accumulator.total_text()
+        if stop_reason == "tool_rounds_exceeded" and not full_text.strip():
+            fallback = "我调用了多次工具仍未得出明确答案，你可以换个问法再试一次"
+            accumulator.feed(fallback)
+            _flush_text_delta(
+                thread_id=thread_id,
+                assistant_message_id=assistant_message_id,
+                text_delta=accumulator.drain(),
+            )
+            full_text = accumulator.total_text()
+        latency_ms = int((time.perf_counter() - started_at) * 1000)
+        _emit_followup_actions(thread_id=thread_id, assistant_message_id=assistant_message_id, source="home")
+        _finalize_orchestrated_assistant(
+            thread_id=thread_id,
+            assistant_message_id=assistant_message_id,
+            full_text=full_text,
+            usage=usage,
+            latency_ms=latency_ms,
+            tool_rounds=tool_rounds,
+            stop_reason=stop_reason,
+        )
+    except deepseek.DeepSeekError as exc:
+        tail = accumulator.drain()
+        _flush_text_delta(thread_id=thread_id, assistant_message_id=assistant_message_id, text_delta=tail)
+        _finalize_assistant_error(
+            thread_id=thread_id,
+            assistant_message_id=assistant_message_id,
+            full_text=accumulator.total_text(),
+            code=exc.code,
+            message_text=exc.message,
+            stop_reason="idle_timeout" if exc.code == "idle_timeout" else "llm_error",
+            retriable=exc.code in {"idle_timeout", "timeout", "http_error"},
+            tool_rounds=tool_rounds,
+        )
+    except Exception:
+        tail = accumulator.drain()
+        _flush_text_delta(thread_id=thread_id, assistant_message_id=assistant_message_id, text_delta=tail)
+        _finalize_assistant_error(
+            thread_id=thread_id,
+            assistant_message_id=assistant_message_id,
+            full_text=accumulator.total_text(),
+            code="server_error",
+            message_text="回复生成失败，请稍后重试",
+            stop_reason="llm_error",
+            retriable=True,
+            tool_rounds=tool_rounds,
+        )
 
 
 async def run_inline_streaming_turn(*, thread_id, user_id: int, user_message_id) -> None:

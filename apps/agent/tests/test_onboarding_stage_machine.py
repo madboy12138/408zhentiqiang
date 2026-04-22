@@ -58,9 +58,10 @@ def test_completed_stage_still_emits_daily_greeting_when_thread_has_events(app_c
     stream_text = read_thread_stream(app_client, thread_id=thread["id"])
 
     assert '"card_type":"greeting"' in stream_text
+    assert '"card_type":"home_ask_agent_card"' in stream_text
     assert "连续学习 2 天" in stream_text
     with SessionLocal() as db:
         streak = db.get(UserActivityStreak, 42)
         stored_thread = db.get(Thread, thread_id)
     assert streak.current_streak_days == 2
-    assert stored_thread.last_event_seq == 4
+    assert stored_thread.last_event_seq == 7

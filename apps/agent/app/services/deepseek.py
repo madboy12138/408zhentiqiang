@@ -19,8 +19,36 @@ class DeepSeekError(RuntimeError):
 @dataclass(frozen=True)
 class StreamChunk:
     text_delta: str = ""
+    tool_call_delta: list[dict] | None = None
     usage: dict | None = None
     finish_reason: str | None = None
+
+
+class ToolCallAssembler:
+    def __init__(self) -> None:
+        self.items: dict[int, dict] = {}
+
+    def feed(self, tool_call_deltas: list[dict] | None) -> None:
+        if not isinstance(tool_call_deltas, list):
+            return
+        for item in tool_call_deltas:
+            if not isinstance(item, dict):
+                continue
+            try:
+                index = int(item.get("index") or 0)
+            except (TypeError, ValueError):
+                index = 0
+            slot = self.items.setdefault(index, {"id": None, "name": None, "arguments": ""})
+            if item.get("id"):
+                slot["id"] = str(item["id"])
+            function = item.get("function") if isinstance(item.get("function"), dict) else {}
+            if function.get("name"):
+                slot["name"] = str(function["name"])
+            if function.get("arguments"):
+                slot["arguments"] += str(function["arguments"])
+
+    def finalize(self) -> list[dict]:
+        return [value for _, value in sorted(self.items.items())]
 
 
 def _http_failure_message(status_code: int) -> str:
@@ -126,6 +154,8 @@ async def stream_chat_completion(
     messages: list[dict],
     timeout_seconds: int | None = None,
     idle_timeout_seconds: int | None = None,
+    tools: list[dict] | None = None,
+    tool_choice: str | dict | None = None,
 ):
     api_key = settings.deepseek_api_key.strip()
     if not api_key:
@@ -141,6 +171,10 @@ async def stream_chat_completion(
         "temperature": 0.3,
         "stream": True,
     }
+    if tools is not None:
+        payload["tools"] = tools
+    if tool_choice is not None:
+        payload["tool_choice"] = tool_choice
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     client_timeout = httpx.Timeout(timeout, connect=timeout, read=idle_timeout, write=timeout, pool=timeout)
 
@@ -169,13 +203,18 @@ async def stream_chat_completion(
                     choice = (body.get("choices") or [{}])[0]
                     delta = choice.get("delta") if isinstance(choice, dict) else {}
                     text_delta = ""
+                    tool_call_delta = None
                     if isinstance(delta, dict):
                         text_delta = str(delta.get("content") or "")
+                        raw_tool_calls = delta.get("tool_calls")
+                        if isinstance(raw_tool_calls, list):
+                            tool_call_delta = raw_tool_calls
                     finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
                     usage = _normalize_usage(body.get("usage"))
-                    if text_delta or usage is not None or finish_reason:
+                    if text_delta or tool_call_delta is not None or usage is not None or finish_reason:
                         yield StreamChunk(
                             text_delta=text_delta,
+                            tool_call_delta=tool_call_delta,
                             usage=usage,
                             finish_reason=str(finish_reason) if finish_reason else None,
                         )
