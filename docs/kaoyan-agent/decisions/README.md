@@ -38,7 +38,7 @@
 | --- | --- |
 | [用户旅程](../journeys/README.md) | onboarding、日常打开、刷题、错题复习、内联提问、一日复盘 |
 | [协议契约](../protocol/README.md) | 对话协议、卡片协议、集成模式、完整协议手册、card schema |
-| [实施设计](../implementation/README.md) | slice 总计划与 Slice 1-6 详细设计 |
+| [实施设计](../implementation/README.md) | slice 总计划与 Slice 1-8 详细设计 |
 
 ## 与 memory 系统的关系
 

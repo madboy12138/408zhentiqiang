@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "kaoyan_agent/cards/home_ask_agent_card.schema.json",
+  "title": "Home Ask Agent Card Payload",
+  "description": "Slice 8 过渡形态：首页 pinned 卡，单按钮打开 home-origin inline thread（Journey #7 Q12 的最小可用入口）。最终形态的首页常驻 composer 延后至 v1.1。",
+  "type": "object",
+  "required": ["title"],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "卡片主标题，例如“向 Agent 自由提问”"
+    },
+    "hint": {
+      "type": "string",
+      "description": "副标提示，引导用户可问什么类型的问题"
+    }
+  }
+}

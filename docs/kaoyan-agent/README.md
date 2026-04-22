@@ -4,7 +4,7 @@
 
 > **2026-04-22 形态决策：** MVP 走 Web-first，详见 [Web-first pivot](./decisions/web_first_pivot.md)。桌面客户端不做、浏览器插件延后、本地课程包移除。
 
-> **当前实现进度：** Slice 1-5 已完成；Slice 6 已完成设计，待实施。总表见 [kaoyan-agent Slice 推进计划](./implementation/kaoyan_agent_slice_plan.md)。
+> **当前实现进度：** Slice 1-7 已完成；Slice 8（LLM Tool-Calling 编排地基）已完成设计，待实施。总表见 [kaoyan-agent Slice 推进计划](./implementation/kaoyan_agent_slice_plan.md)。
 
 ## 专题入口
 
@@ -29,7 +29,7 @@
 | 4 | [MVP 工程形态](./decisions/mvp_scope.md) | Web-first 下的工程形态、考试绑定、冷启动与数据入口。 |
 | 5 | [用户旅程索引](./journeys/README.md) | 按 onboarding、日常打开、刷题、错题复习、内联提问等场景查文档。 |
 | 6 | [协议契约索引](./protocol/README.md) | 查看对话协议、卡片协议、集成模式和 card schema。 |
-| 7 | [kaoyan-agent Slice 推进计划](./implementation/kaoyan_agent_slice_plan.md) | 查看 Slice 1-6 的状态、范围和验证口径。 |
+| 7 | [kaoyan-agent Slice 推进计划](./implementation/kaoyan_agent_slice_plan.md) | 查看 Slice 1-8 的状态、范围和验证口径。 |
 | 8 | [Slice 1 详细设计](./implementation/slices/walking_skeleton_slice_1.md) | 管道打通：登录 + SSE + 空 thread。 |
 | 9 | [Slice 2 详细设计](./implementation/slices/walking_skeleton_slice_2.md) | 单卡片往返：welcome + self_assessment + card.update。 |
 | 10 | [Slice 3 详细设计](./implementation/slices/walking_skeleton_slice_3.md) | 完整 onboarding：自评、诊断、14 天计划、次日 greeting。 |

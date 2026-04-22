@@ -6,7 +6,7 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| [kaoyan_agent_slice_plan.md](./kaoyan_agent_slice_plan.md) | Slice 1-6 状态、范围、验证口径、延后项 |
+| [kaoyan_agent_slice_plan.md](./kaoyan_agent_slice_plan.md) | Slice 1-8 状态、范围、验证口径、延后项 |
 
 ## Slice 详细设计
 
@@ -17,7 +17,9 @@
 | 3 | [walking_skeleton_slice_3.md](./slices/walking_skeleton_slice_3.md) | Onboarding、诊断、DeepSeek 计划、greeting | 已完成 |
 | 4 | [walking_skeleton_slice_4.md](./slices/walking_skeleton_slice_4.md) | Plan-Driven Practice | 已完成 |
 | 5 | [walking_skeleton_slice_5.md](./slices/walking_skeleton_slice_5.md) | Wrong Book Review | 已完成 |
-| 6 | [walking_skeleton_slice_6.md](./slices/walking_skeleton_slice_6.md) | Inline Concept Explainer | 设计完成，待实施 |
+| 6 | [walking_skeleton_slice_6.md](./slices/walking_skeleton_slice_6.md) | Inline Concept Explainer | 已完成 |
+| 7 | [walking_skeleton_slice_7.md](./slices/walking_skeleton_slice_7.md) | Daily Retrospective + Streak 面板 | 已完成 |
+| 8 | [walking_skeleton_slice_8.md](./slices/walking_skeleton_slice_8.md) | LLM Tool-Calling 编排地基（home-origin inline + registry + 2 只读工具） | 设计中 |
 
 ## 关联架构参考
 

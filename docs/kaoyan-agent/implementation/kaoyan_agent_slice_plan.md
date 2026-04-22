@@ -1,12 +1,12 @@
 ---
 name: kaoyan-agent Slice 实施计划
-description: 从 Walking Skeleton（Slice 1-3 onboarding 主链路）起步按旅程逐 slice 扩展；当前 Slice 1-7 已完成
+description: 从 Walking Skeleton（Slice 1-3 onboarding 主链路）起步按旅程逐 slice 扩展；当前 Slice 1-8 已完成、Slice 9-12 规划中
 type: project
 ---
 
 **锚决策：** [web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[tech_stack.md](../decisions/tech_stack.md)；[repo_structure.md](../decisions/repo_structure.md)
 
-**最近更新：** 2026-04-22（同步 Slice 7 Daily Retrospective + Streak 面板实现、协议与验证结果）
+**最近更新：** 2026-04-22（完成 Slice 8：home-origin inline + DeepSeek tools 编排 + 2 个只读工具 + Playwright 验收）
 **原始范围（Walking Skeleton）：** MVP 旅程 #1 完整 + #2 最薄（仅次日 greeting 模板），分 Slice 1-3
 **当前实际范围：** Walking Skeleton 主链路已于 Slice 3 完成；后续按旅程继续扩 slice，不再与"Walking Skeleton"边界绑定
 **实施模式：** 每个 slice 一个 sub-branch `feature/kaoyan-agent-slice-{n}` → 合回 `feature/kaoyan-agent`；每 slice 以验收脚本作为 PR merge gate；超出当前 slice 的功能 MUST 推到下一 slice（避免 scope creep）
@@ -22,6 +22,11 @@ type: project
 | 5 | Wrong Book Review（SRS 到期选题 → 10 题复习 → `mastered` 判定 → plan_card + `wrong_book_card` 同步） | #6 | 已完成 | [slice_5 文档](./slices/walking_skeleton_slice_5.md) |
 | 6 | Inline Concept Explainer（题卡下"问 Agent" + 真流式 SSE + Markdown/KaTeX + `concept_explained` 写入） | #7 | 已完成 | `466c759`；[slice_6 文档](./slices/walking_skeleton_slice_6.md) |
 | 7 | Daily Retrospective + Streak 面板（D+1 首开自动复盘卡 + 7 段证据聚合 + LLM 结构化评价 + 生成明日计划 + 未完成滚入 ≤3 次） | #8 | 已完成 | [slice_7 文档](./slices/walking_skeleton_slice_7.md) |
+| 8 | LLM Tool-Calling 编排地基（home-origin inline + DeepSeek `tools` + registry + 3 轮循环 + 2 个只读烟雾工具 `get_today_plan` / `get_mastery_summary`） | #7 Q12 / #12 前置 | 已完成 | [slice_8 文档](./slices/walking_skeleton_slice_8.md) |
+| 9 | Ad-hoc 概念学习（`classify_ad_hoc_intent` + `fetch_concept_explanation` + 首个副作用工具 `write_learning_activity` + 新卡 `concept_explanation_card` + `learning_activities.alignment` / `ad_hoc_intents` 表） | #12（`learn_concept` 分支；`practice_topic` / `switch_plan` / `watch_lecture` 等分支延后） | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md)（slice 设计待起草） |
+| 10 | Ad-hoc 刷题（`search_questions_by_point` + 首个跨 thread 副作用工具 `create_ad_hoc_practice_session` + 新卡 `ad_hoc_practice_launch_card`；practice thread 起点后全链路复用 Slice 4） | #12（`practice_topic` 分支；`switch_plan` / 复盘双栏融合 / 讲解卡按钮 handler 延后） | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md)（slice 设计待起草） |
+| 11 | 复盘双栏融合 + Agent 主动提醒（`daily_retrospective:2` 扩 `off_plan_activities[]` / `deviation_rate_week`；首个"主动推卡"：`replan_suggestion_card` 在连续 ≥5 次 `ad_hoc_far` 时自动推；`ad_hoc_far_counter_service`） | #8 + #12 闭环（`switch_plan` 永久版延后 Slice 12） | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md) + [journey_8 文档](../journeys/journey_8_daily_retrospective.md)（slice 设计待起草） |
+| 12 | `switch_plan` 全链路（今日 swap + 永久 regenerate + 24h 撤销；新工具 `propose_plan_swap` / `apply_plan_swap` / `propose_plan_regenerate` / `apply_plan_regenerate` / `undo_plan_revision`；新卡 `plan_swap_confirm_card` / `plan_regenerate_preview_card`；迁移 `0008_slice12_plan_override`：`study_plans.manual_override` + `plan_revisions` 表） | #12（`switch_plan` 分支）+ 闭合 Slice 11 `replan_suggestion_card` 按钮 handler；`watch_lecture` 因数据连接器未建延后 | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md)（slice 设计待起草） |
 
 ## 3 切片依赖图（Walking Skeleton 原初架构，保留作历史参考）
 
@@ -137,6 +142,20 @@ Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Ske
 | 明确不做 | 关闭时询问、复盘历史页、周/月复盘、情感专用 prompt、manual per-task 滚入选择、lecture 证据判定 |
 | 文档 | [slice_7 文档](./slices/walking_skeleton_slice_7.md) |
 
+## Slice 8：LLM Tool-Calling 编排地基（已完成）
+
+| 项 | 内容 |
+|---|------|
+| 目标 | 首页 pinned `home_ask_agent_card` 单按钮 → 打开 home-origin inline thread；建立 DeepSeek `tools` + `tool_choice` 编排循环 + Tool Registry；落地 2 个只读 smoke tool，验证 tool.call / tool.result SSE 链路 |
+| 旅程 | #7 Q12（首页自由提问最小可用入口）/ #12（ad-hoc learning 的 tool-calling 前置基座，主链路延后至 Slice 9） |
+| 数据模型 | 无新增迁移；alembic head 保持 `0006_slice7_retrospective`；沿用 Slice 6 的 `role='system' context_snapshot` 消息存储 |
+| 协议 | 新增 `home_ask_agent_card:1`（第 14 张卡，payload: `title / hint`）；新增 SSE 事件 `tool.call {message_id, round, tool_call_id, name, arguments}` 与 `tool.result {message_id, tool_call_id, result, error, duration_ms}`；`create_or_get_inline_thread` parent allowlist 扩容支持 `home` |
+| 后端 | `apps/agent/app/services/tools/` 新目录：`registry.py`（`ToolSpec` + `register_tool` + Pydantic→JSONSchema）、`base.py`、`get_today_plan.py`、`get_mastery_summary.py`；`deepseek.py::ToolCallAssembler` 组装 OpenAI-compatible `tool_calls` delta；`inline_service.run_orchestrated_turn` 实现 JWT `user_id` 强制覆写 + 3 轮循环 + 第 4 轮 `tools=None` / `tool_choice='none'` 兜底；`HomeAskAgentCardAskAgentHandler` + `build_home_context_snapshot` |
+| 前端 | `HomeAskAgentCard.vue` + registry；`ToolCallPart.vue`（渲染 tool.call / tool.result 折叠块）；`useAgentInlineStore` 扩 `toolCalls` 状态 + SSE reducer；`ensure_initial_home_messages` 追加 pinned 卡；路由 `/agent/inline/:threadId` 支持 `parentKind=home` |
+| 验证 | `apps/agent/tests/test_tool_calling_slice8.py`（registry schema / assembler / 3 轮上限 / JWT 覆写 / 兜底 / tool 参数错误 / 错误路径 `tool_rounds`）；`HomeAskAgentCard.spec.js`；`ToolCallPart.spec.js`；`slice8-tool-calling.edge.spec.js`；后端全量、前端 unit/build、Playwright Edge 已通过 |
+| 明确不做 | 意图分类 / 路由 LLM、任何写副作用 tool（wrong_book / plan mutate / retrospective）、首页常驻 composer、`@` mention、RAG / 向量检索、tool 流式输出中途渲染、parallel tool calls、tool 结果缓存、👍👎 / trace UI |
+| 文档 | [slice_8 文档](./slices/walking_skeleton_slice_8.md) |
+
 ## P1-P5 已确认项（Slice 3 完成时的锁定）
 
 | # | 项 | 状态 |
@@ -176,7 +195,7 @@ Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Ske
 | 功能 | 延后到 |
 |------|-------|
 | Deep 诊断（20+ 题）| Onboarding v1.1 |
-| 错题本独立筛选页 / `removed_at` / `manual_flag` / `manual_mastered` UI | Slice 8 候选或补丁 slice |
+| 错题本独立筛选页 / `removed_at` / `manual_flag` / `manual_mastered` UI | 独立 UI 补丁 slice（Slice 8 已定向为 Tool-Calling 编排地基，不吃 UI 补丁） |
 | watch_receipt | 与 journey_3 一起，Walking Skeleton 合入 main 后独立 track |
 | **浏览器插件 + B 站王道课看课链路（journey_3）** | **Walking Skeleton 合入 main 后另起 track** |
 | **本地课程包（journey_4）** | **删除，不再规划** |
@@ -187,7 +206,7 @@ Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Ske
 | pgvector / RAG | v1.1 |
 | 卡片 `minimized` 态 + mini dock | v1.1（见 [product_form.md](../decisions/product_form.md)）|
 | 复盘 "关闭时询问" / `beforeunload` 上报（R1 前半段）| v1.1 |
-| 复盘历史列表页 `/agent/retros` / 日期筛选（R8）| Slice 8 候选 |
+| 复盘历史列表页 `/agent/retros` / 日期筛选（R8）| 独立 UI 补丁 slice（Slice 8 已定向为 Tool-Calling 编排地基） |
 | 情感连接专用 prompt 分支（R10）| Journey #8 扩展 |
 | 周 / 月复盘（R12）| v1.1 |
 | mastery 历史快照（`user_knowledge_state_snapshots`，支持真正 delta 对比）| 周月复盘前置 |

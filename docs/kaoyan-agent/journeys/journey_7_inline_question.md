@@ -18,7 +18,8 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | 刷题卡"问 Agent"按钮（Journey #5）| `question_pk` + 用户已选答案 + `pointIds` |
 | 错题复习卡"问 Agent"按钮（Journey #6）| `wrong_book_item_id` + 历史错因 + `pointIds` |
 | 讲义/PDF 阅读器右侧（v1.1）| 当前页 + 选中文本 |
-| 首页 @ 提及卡片 | 被 @ 的卡片 `ref_type + ref_id` |
+| **首页 `home_ask_agent_card`"问 Agent"按钮**（Slice 8 过渡形态）| 无具体卡片 ref；快照注入 `user_profile / today_plan_summary / mastery_top3_weak`；工具 `get_today_plan` / `get_mastery_summary` |
+| 首页 `@` 提及卡片（最终形态，v1.1）| 被 `@` 的卡片 `ref_type + ref_id` |
 
 ## 核心链路
 
@@ -110,7 +111,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | Q9 | 字幕接入 | 有字幕就用，无则仅 video 元数据 + 位置 |
 | Q10 | 后续按钮生成 | 硬编码场景模板 |
 | Q11 | 埋点粒度 | turn + 按钮点击 + 👍👎 满意度 |
-| Q12 | 首页指令语法 | 仅 `@`；`/` 延后 |
+| Q12 | 首页指令语法 | 最终形态：`@` 提及卡片；`/` 延后。**Slice 8 过渡形态：** 首页挂 pinned `home_ask_agent_card`（单按钮"问 Agent"）→ 打开 home-origin inline thread（无具体题卡 context），用户在 inline 里自由提问，Agent 携带 `user_profile / today_plan_summary / mastery_top3_weak` 快照 + `get_today_plan` / `get_mastery_summary` 只读工具。完整的常驻 composer / `@` 提及仍延后到 v1.1 |
 
 **How to apply:**
 - 所有 Agent 对话交互以本脚本为准。

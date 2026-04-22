@@ -1,6 +1,6 @@
 ---
 name: MVP Agent 卡片协议（Phase 2）
-description: 卡片包络、13 种卡片类型注册表、动作模型、5 态生命周期、更新机制、版本兼容、持久化的 8 项决策
+description: 卡片包络、14 种卡片类型注册表、动作模型、5 态生命周期、更新机制、版本兼容、持久化的 8 项决策
 type: project
 originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 ---
@@ -41,7 +41,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 }
 ```
 
-## C2. MVP 13 种卡片注册表
+## C2. MVP 14 种卡片注册表
 
 | # | card_type | Journey | 主要 payload | 主动作 |
 |---|-----------|---------|-------------|--------|
@@ -58,6 +58,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | 11 | `inline_thread_trigger` | #7 | `context_card_ref`, `question_text`, `followup_buttons[]` | 按钮分流 |
 | 12 | `daily_retrospective` | #8 | `status`, `segments{ plan_completion, evidence, deviation, mastery, wrong_book, streak }`, `agent_summary`, `next_day_suggestions`, `next_plan_summary` | 生成明日计划 |
 | 13 | `plan_override` | #12 | `mode: today\|permanent`, `from_chapters[]`, `to_chapters[]` | 确认/取消 |
+| 14 | `home_ask_agent_card` | #7 Q12（Slice 8 过渡形态）| `title`, `hint` | 问 Agent → 打开 home-origin inline thread |
 
 **扩展规则：** 新增卡片须 PR 更新注册表 + `docs/kaoyan-agent/protocol/card_schemas/<type>.schema.json` + 前端 renderer。
 

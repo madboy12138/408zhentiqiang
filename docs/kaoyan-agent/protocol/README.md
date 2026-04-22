@@ -15,12 +15,12 @@
 
 | 目录 | 内容 |
 | --- | --- |
-| [card_schemas/](./card_schemas/) | 13 份 MVP card payload JSON Schema |
+| [card_schemas/](./card_schemas/) | 14 份 MVP card payload JSON Schema（Slice 8 起含 `home_ask_agent_card`） |
 
 ## 关联入口
 
 | 入口 | 内容 |
 | --- | --- |
 | [用户旅程](../journeys/README.md) | 协议对应的产品场景 |
-| [实施设计](../implementation/README.md) | 协议在 Slice 1-6 中的实现计划 |
+| [实施设计](../implementation/README.md) | 协议在 Slice 1-8 中的实现计划 |
 | [数据模型与映射](../architecture/data_model_and_mapping.md) | 协议事件对应的学习证据与映射 |

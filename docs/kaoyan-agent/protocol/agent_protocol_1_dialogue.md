@@ -70,27 +70,29 @@ Pinned Cards / 推荐气泡刷新走独立 SSE 事件（见集成模式 memory�
 
 ## D4. Tool-calling
 
-DeepSeek structured JSON output，OpenAI 兼容。
+DeepSeek OpenAI-兼容 `tools` + `tool_choice` 参数（自 Slice 8 起正式启用，不再走 `response_format=json_object` 伪工具形态）。
 
-| 工具 | 作用 |
-|------|------|
-| `get_today_plan` | 取今日计划 |
-| `get_wrong_book` | 取错题本 |
-| `get_mastery_summary` | 取掌握度摘要 |
-| `classify_ad_hoc_intent` | 意图分类 |
-| `search_questions_by_point` | 按 pointId 查题 |
-| `fetch_concept_explanation` | 取/生成概念讲解 |
-| `commit_question_attempt` | 写入答题记录 |
-| `generate_next_day_plan` | 生成明日计划 |
-| `write_learning_activity` | 写学习证据 |
-| `render_card` | 走 content 非 tool（减少一次 round-trip）|
+| 工具 | 作用 | 实现状态 |
+|------|------|---------|
+| `get_today_plan` | 取今日计划 | **Slice 8 上线**（只读烟雾工具） |
+| `get_mastery_summary` | 取掌握度摘要 | **Slice 8 上线**（只读烟雾工具） |
+| `get_wrong_book` | 取错题本 | 延后（Slice 9+） |
+| `classify_ad_hoc_intent` | 意图分类 | 延后（Slice 9，Journey #12 主链路） |
+| `search_questions_by_point` | 按 pointId 查题 | 延后（Slice 9+） |
+| `fetch_concept_explanation` | 取/生成概念讲解 | 延后（Slice 9+） |
+| `commit_question_attempt` | 写入答题记录 | 延后（副作用工具） |
+| `generate_next_day_plan` | 生成明日计划 | 延后（目前作为 `daily_retrospective` handler 内部链路调用，非 LLM 工具） |
+| `write_learning_activity` | 写学习证据 | 延后（副作用工具） |
+| `render_card` | 走 content 非 tool（减少一次 round-trip）| 延后 |
 
 | 规则 | 说明 |
 |------|------|
-| 并发调用 | 单轮可调 ≥ 1 个工具 |
-| 鉴权 | 后端强制用 JWT `sub` 覆写 `user_id`，忽略 LLM 传入值 |
-| 失败兜底 | 返回 `tool_result.error`，LLM 自主决定重试/降级 |
+| 并发调用 | 单轮可调 ≥ 1 个工具；Slice 8 MVP 顺序执行，不做 asyncio.gather |
+| 鉴权 | 后端强制用 JWT `sub` 覆写 `user_id`，忽略 LLM 传入值；Slice 8 runtime 在 `arguments` 进 executor 前 pop 掉 `user_id` |
+| 失败兜底 | 返回 `tool_result.error`，LLM 自主决定重试/降级；runtime 不自动重试 |
+| 循环上限 | `tool_calling_max_rounds=3`；第 4 轮自动 `tool_choice='none'` 强制文本兜底；`message.end.stop_reason='tool_rounds_exceeded'` |
 | `render_card` 例外 | 卡片作为 content 类型直接发，不走 tool round-trip |
+| SSE 事件 | `tool.call {message_id, round, tool_call_id, name, arguments}` / `tool.result {message_id, tool_call_id, result, error, duration_ms}`（Slice 8 首次实现） |
 
 ## D5. 上下文窗口
 

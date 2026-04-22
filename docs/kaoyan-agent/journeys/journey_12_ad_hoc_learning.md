@@ -6,6 +6,8 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 ---
 **确认日期：** 2026-04-21
 
+**实施状态：** 未开工。**前置依赖 Slice 8**（[walking_skeleton_slice_8.md](../implementation/slices/walking_skeleton_slice_8.md)）完成 Tool-Calling 编排地基 —— registry + DeepSeek `tools` 适配 + JWT user_id 覆写 + 3 轮循环 runtime + home-origin inline thread。Journey #12 主链路（意图分类 `classify_ad_hoc_intent` / 知识点学习卡 / 临时调整今日计划 / 偏离判定）作为 Slice 9 在地基上扩业务工具。
+
 ## 场景定位
 
 用户偏离今日计划发起学习行为。Agent 不阻拦，但记录证据、更新掌握度、日终复盘融合。
