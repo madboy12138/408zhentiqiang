@@ -18,6 +18,8 @@ pip install -e ".[dev]"
 uvicorn app.main:app --reload --port 8100
 ```
 
+`apps/agent/.env` 的值优先级高于当前 shell 环境变量；本地更新 `DEEPSEEK_API_KEY` 后需重启 Agent 进程。
+
 ## 目录
 
 ```

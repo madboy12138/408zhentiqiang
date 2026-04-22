@@ -23,6 +23,18 @@ class StreamChunk:
     finish_reason: str | None = None
 
 
+def _http_failure_message(status_code: int) -> str:
+    if status_code == 401:
+        return "DeepSeek 鉴权失败，请检查 DEEPSEEK_API_KEY 是否已更新并重启 Agent"
+    if status_code == 402:
+        return "DeepSeek 账户额度不足或模型未开通"
+    if status_code == 429:
+        return "DeepSeek 请求过于频繁，请稍后重试"
+    if status_code >= 500:
+        return "DeepSeek 服务暂不可用，请稍后重试"
+    return f"DeepSeek 请求失败（HTTP {status_code}）"
+
+
 def _extract_json_object(text: str) -> dict:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -56,6 +68,7 @@ async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
     last_error: Exception | None = None
+    error_message = "DeepSeek 请求失败"
     async with httpx.AsyncClient(timeout=timeout) as client:
         for attempt in range(attempts):
             try:
@@ -70,6 +83,7 @@ async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None
             except httpx.HTTPStatusError as exc:
                 last_error = exc
                 error_code = f"http_{exc.response.status_code}"
+                error_message = _http_failure_message(exc.response.status_code)
             except (KeyError, TypeError, ValueError) as exc:
                 raise DeepSeekError("invalid_json", "DeepSeek 响应结构不合法") from exc
 
@@ -78,7 +92,7 @@ async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None
 
     if isinstance(last_error, httpx.TimeoutException):
         raise DeepSeekError("timeout", "DeepSeek 请求超时") from last_error
-    raise DeepSeekError(error_code, "DeepSeek 请求失败") from last_error
+    raise DeepSeekError(error_code, error_message) from last_error
 
 
 def _normalize_usage(raw_usage) -> dict | None:
@@ -124,7 +138,10 @@ async def stream_chat_completion(
             async with client.stream("POST", url, headers=headers, json=payload) as response:
                 if response.status_code != 200:
                     await response.aread()
-                    raise DeepSeekError(f"http_{response.status_code}", "DeepSeek 请求失败")
+                    raise DeepSeekError(
+                        f"http_{response.status_code}",
+                        _http_failure_message(response.status_code),
+                    )
 
                 async for raw_line in response.aiter_lines():
                     line = str(raw_line or "").strip()

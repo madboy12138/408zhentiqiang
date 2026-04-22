@@ -63,6 +63,34 @@ function truncateText(value = '', maxLength = 160) {
   return text.length > maxLength ? `${text.slice(0, maxLength - 3)}...` : text
 }
 
+function readDotenvValue(filePath, key) {
+  if (!fs.existsSync(filePath)) {
+    return ''
+  }
+
+  const prefix = `${key}=`
+  for (const rawLine of fs.readFileSync(filePath, 'utf8').split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line || line.startsWith('#') || !line.startsWith(prefix)) {
+      continue
+    }
+    let value = line.slice(prefix.length).trim()
+    if (value.length >= 2 && value[0] === value[value.length - 1] && ["'", '"'].includes(value[0])) {
+      value = value.slice(1, -1)
+    }
+    return value
+  }
+  return ''
+}
+
+function formatSecretFingerprint(value = '') {
+  const text = String(value || '').trim()
+  if (!text) {
+    return '<unset>'
+  }
+  return `<set len=${text.length} suffix=${text.slice(-4)}>`
+}
+
 async function runPowerShell(script) {
   const { stdout } = await execFileAsync(
     POWERSHELL,
@@ -548,6 +576,20 @@ async function commandDoctor() {
         : '<unset>'
     }`
   )
+  const agentDotenvDeepseekApiKey = readDotenvValue(path.join(agentDir, '.env'), 'DEEPSEEK_API_KEY')
+  const shellDeepseekApiKey = String(process.env.DEEPSEEK_API_KEY || '').trim()
+  console.log(`[doctor] shell DEEPSEEK_API_KEY: ${formatSecretFingerprint(shellDeepseekApiKey)}`)
+  console.log(`[doctor] apps/agent/.env DEEPSEEK_API_KEY: ${formatSecretFingerprint(agentDotenvDeepseekApiKey)}`)
+  if (agentDotenvDeepseekApiKey) {
+    console.log('[doctor] Agent DeepSeek key 来源: apps/agent/.env')
+    if (shellDeepseekApiKey && shellDeepseekApiKey !== agentDotenvDeepseekApiKey) {
+      console.log('[doctor] DeepSeek key 提示: apps/agent/.env 将覆盖 shell DEEPSEEK_API_KEY')
+    }
+  } else if (shellDeepseekApiKey) {
+    console.log('[doctor] Agent DeepSeek key 来源: shell DEEPSEEK_API_KEY')
+  } else {
+    console.log('[doctor] Agent DeepSeek key 来源: <unset>')
+  }
 
   for (const { service, runtime } of runtimeStatuses) {
     if (runtime.state === 'active') {

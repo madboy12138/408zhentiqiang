@@ -41,6 +41,17 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls,
+        init_settings,
+        env_settings,
+        dotenv_settings,
+        file_secret_settings,
+    ):
+        return (init_settings, dotenv_settings, env_settings, file_secret_settings)
+
     app_name: str = "kaoyan-agent"
     env: str = "dev"
     debug: bool | str = True
