@@ -1,10 +1,19 @@
 import { createApp, nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+const routerPush = vi.hoisted(() => vi.fn())
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({
+    push: routerPush
+  })
+}))
+
 import DiagnosticTestCard from '../../../../src/components/agent/cards/DiagnosticTestCard.vue'
 import OnboardingWelcomeCard from '../../../../src/components/agent/cards/OnboardingWelcomeCard.vue'
 import PlanCard from '../../../../src/components/agent/cards/PlanCard.vue'
 import PracticeQuestionCard from '../../../../src/components/agent/cards/PracticeQuestionCard.vue'
+import PracticeSummaryCard from '../../../../src/components/agent/cards/PracticeSummaryCard.vue'
 
 function mountComponent(component, props) {
   const host = document.createElement('div')
@@ -44,6 +53,7 @@ function diagnosticCard() {
 
 describe('Slice 3 agent cards', () => {
   afterEach(() => {
+    routerPush.mockReset()
     document.body.innerHTML = ''
   })
 
@@ -215,6 +225,42 @@ describe('Slice 3 agent cards', () => {
         time_spent_ms: expect.any(Number)
       }
     })
+    wrapper.unmount()
+  })
+
+  it('renders practice summary action from card actions', async () => {
+    const wrapper = mountComponent(PracticeSummaryCard, {
+      card: {
+        card_id: 'summary-card',
+        state: 'active',
+        payload: {
+          plan_task_title: '线性表 10 题练习',
+          correct: 10,
+          total: 10,
+          accuracy: 1,
+          time_spent_ms: 1200,
+          wrong_question_uids: [],
+          wrong_book_added: 0
+        },
+        actions: [
+          {
+            action_id: 'back_to_home',
+            label: '回到计划首页',
+            kind: 'primary',
+            handler: 'client'
+          }
+        ]
+      }
+    })
+
+    const button = wrapper.host.querySelector('button.primary-btn')
+    expect(wrapper.host.textContent).toContain('10/10')
+    expect(wrapper.host.textContent).toContain('100%')
+    expect(button.textContent).toBe('回到计划首页')
+    button.click()
+    await nextTick()
+
+    expect(routerPush).toHaveBeenCalledWith('/agent')
     wrapper.unmount()
   })
 })

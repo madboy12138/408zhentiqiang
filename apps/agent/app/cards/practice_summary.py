@@ -24,7 +24,7 @@ def build_practice_summary_card(
         "card_id": str(uuid4()),
         "card_type": PRACTICE_SUMMARY_CARD_TYPE,
         "card_version": PRACTICE_SUMMARY_CARD_VERSION,
-        "state": "completed",
+        "state": "active",
         "payload": {
             "session_id": session_id,
             "plan_task_id": plan_task_id,

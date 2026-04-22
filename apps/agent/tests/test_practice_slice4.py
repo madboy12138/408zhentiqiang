@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import random
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
@@ -193,8 +195,15 @@ def test_practice_thread_rejects_finished_and_non_practice_tasks(app_client, sql
     assert lecture_response.json()["detail"]["code"] == "plan_task_invalid"
 
 
-def test_practice_selection_uses_points_section_and_relaxed_recent_exclude(sqlite_engine) -> None:
+def test_practice_selection_uses_points_section_and_relaxed_recent_exclude(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
+    shuffle_calls: list[list[str]] = []
+
+    def reverse_shuffle(items) -> None:
+        shuffle_calls.append([question.question_uid for question in items])
+        items.reverse()
+
+    monkeypatch.setattr(random, "shuffle", reverse_shuffle)
     with SessionLocal() as db:
         point_questions = _seed_questions(db, point_ids=["408-DS-P1"], start_id=200)
         _plan, point_task = _create_plan_task(db, point_ids=["408-DS-P1"])
@@ -207,8 +216,9 @@ def test_practice_selection_uses_points_section_and_relaxed_recent_exclude(sqlit
         )
         assert point_selection.strategy == STRATEGY_BY_POINTS
         assert [question.question_uid for question in point_selection.questions] == [
-            question.question_uid for question in point_questions
+            question.question_uid for question in reversed(point_questions)
         ]
+        assert shuffle_calls
 
         _seed_questions(db, point_ids=[], start_id=300)
         _section_plan, section_task = _create_plan_task(db, point_ids=["missing-point"])
@@ -306,6 +316,9 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     assert cached_submit.status_code == 200
     assert duplicate_submit.status_code == 409
     assert duplicate_submit.json()["detail"]["code"] == "card_state_invalid"
+    submitted_card = _latest_card(SessionLocal, card_type="practice_question", state="submitted")
+    assert submitted_card["payload"]["submitted"] is True
+    assert submitted_card["payload"]["time_spent_ms"] == 100
 
     for _ in range(9):
         card = _latest_card(SessionLocal, card_type="practice_question", state="active")
@@ -320,6 +333,7 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     summary_card = _latest_card(SessionLocal, card_type="practice_summary")
     plan_card = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
 
+    assert summary_card["state"] == "active"
     assert summary_card["payload"]["correct"] == 5
     assert summary_card["payload"]["total"] == 10
     assert summary_card["payload"]["wrong_book_added"] == 5
@@ -342,6 +356,94 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     assert activity.ref_type == "plan_task"
     assert activity.duration_ms == 1000
     assert task_row.completed_at is not None
+
+
+def test_practice_submit_rejects_finished_session_with_card_state_invalid(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_questions(db, point_ids=["408-DS-P1"], start_id=550)
+        _plan, task = _create_plan_task(db, point_ids=["408-DS-P1"])
+        db.commit()
+        task_id = str(task.id)
+
+    practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
+    assert practice_response.status_code == 200
+    read_thread_stream(app_client, thread_id=practice_response.json()["id"])
+    card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+
+    with SessionLocal() as db:
+        session = db.scalar(select(PracticeSession).where(PracticeSession.id == UUID(card["payload"]["session_id"])))
+        session.status = "finished"
+        session.finished_at = datetime.now(UTC)
+        db.commit()
+
+    response = post_card_action(
+        app_client,
+        card_id=card["card_id"],
+        action_id="submit",
+        payload={"selected": "A", "time_spent_ms": 100},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "card_state_invalid"
+
+
+def test_practice_wrong_book_keeps_metadata_and_mastery_confidence(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    monkeypatch.setattr(random, "shuffle", lambda _items: None)
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        questions = _seed_questions(db, point_ids=["408-DS-P1"], start_id=600)
+        _plan, task = _create_plan_task(db, point_ids=["408-DS-P1"])
+        db.add(
+            WrongBookItem(
+                user_id=42,
+                exam_code="LEGACY",
+                question_uid=questions[0].question_uid,
+                year=1999,
+                question_id=999,
+                count=2,
+                last_triggered_at=datetime.now(UTC),
+                created_at=datetime.now(UTC),
+                updated_at=datetime.now(UTC),
+            )
+        )
+        db.add(
+            UserKnowledgeState(
+                user_id=42,
+                point_id="408-DS-P1",
+                mastery_score=Decimal("0.500"),
+                confidence=Decimal("0.900"),
+                last_activity_at=datetime.now(UTC),
+                updated_at=datetime.now(UTC),
+            )
+        )
+        db.commit()
+        task_id = str(task.id)
+
+    practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
+    assert practice_response.status_code == 200
+    read_thread_stream(app_client, thread_id=practice_response.json()["id"])
+    card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+
+    response = post_card_action(
+        app_client,
+        card_id=card["card_id"],
+        action_id="submit",
+        payload={"selected": "B", "time_spent_ms": 100},
+    )
+
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        wrong_book = db.scalar(select(WrongBookItem).where(WrongBookItem.user_id == 42))
+        mastery = db.scalar(select(UserKnowledgeState).where(UserKnowledgeState.user_id == 42))
+
+    assert wrong_book.exam_code == "LEGACY"
+    assert wrong_book.year == 1999
+    assert wrong_book.question_id == 999
+    assert wrong_book.count == 3
+    assert mastery.confidence == Decimal("0.900")
 
 
 def test_practice_submit_forced_error_rolls_back_attempt_and_card(app_client, sqlite_engine, monkeypatch) -> None:

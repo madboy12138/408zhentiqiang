@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, select
+from sqlalchemy import and_, cast, exists, func, select
+from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.orm import Session
 
 from app.models import PlanTask, Question, QuestionAttempt
@@ -70,6 +72,52 @@ def _without_recent(questions: list[Question], recent_uids: set[str]) -> list[Qu
     return [question for question in questions if question.question_uid not in recent_uids]
 
 
+def _question_order(statement):
+    return statement.order_by(Question.year.desc(), Question.question_id.asc(), Question.question_uid.asc())
+
+
+def _shuffle_questions(questions: list[Question]) -> list[Question]:
+    shuffled = list(questions)
+    random.shuffle(shuffled)
+    return shuffled
+
+
+def _bind_dialect_name(db: Session) -> str:
+    bind = db.get_bind()
+    return str(getattr(bind.dialect, "name", "") or "") if bind is not None else ""
+
+
+def _single_choice_query():
+    return select(Question).where(Question.answer_type == "single_choice")
+
+
+def _point_pool(db: Session, *, point_ids: set[str]) -> list[Question]:
+    if not point_ids:
+        return []
+
+    sorted_point_ids = sorted(point_ids)
+    dialect_name = _bind_dialect_name(db)
+    statement = _single_choice_query()
+    if dialect_name == "postgresql":
+        statement = statement.where(cast(Question.point_ids, JSONB).op("?|")(array(sorted_point_ids)))
+    elif dialect_name == "sqlite":
+        point_item = func.json_each(Question.point_ids).table_valued("value").alias("point_item")
+        statement = statement.where(
+            exists(select(1).select_from(point_item).where(point_item.c.value.in_(sorted_point_ids)))
+        )
+    else:
+        questions = db.scalars(_question_order(statement)).all()
+        return [question for question in questions if _intersects(point_ids, question.point_ids)]
+
+    return db.scalars(_question_order(statement)).all()
+
+
+def _section_pool(db: Session, *, section: str) -> list[Question]:
+    if not section:
+        return []
+    return db.scalars(_question_order(_single_choice_query().where(func.lower(Question.section) == section))).all()
+
+
 def select_practice_questions(
     db: Session,
     *,
@@ -82,17 +130,12 @@ def select_practice_questions(
         raise _error()
 
     section = str(plan_task.section or "").strip().lower()
-    all_single_choice = db.scalars(
-        select(Question)
-        .where(Question.answer_type == "single_choice")
-        .order_by(Question.year.desc(), Question.question_id.asc(), Question.question_uid.asc())
-    ).all()
-    if not all_single_choice:
+    point_ids = _point_ids(plan_task.point_ids)
+    point_pool = _shuffle_questions(_point_pool(db, point_ids=point_ids))
+    section_pool = _shuffle_questions(_section_pool(db, section=section))
+    if not point_pool and not section_pool:
         raise _error()
 
-    point_ids = _point_ids(plan_task.point_ids)
-    point_pool = [question for question in all_single_choice if _intersects(point_ids, question.point_ids)]
-    section_pool = [question for question in all_single_choice if str(question.section or "").lower() == section]
     recent_uids = _recent_question_uids(db, user_id=user_id, recent_exclude_days=recent_exclude_days)
 
     selected: list[Question] = []

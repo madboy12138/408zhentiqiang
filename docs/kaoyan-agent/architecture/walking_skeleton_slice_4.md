@@ -43,6 +43,24 @@ Slice 4 必须以 Slice 3 合入后的实际代码为基线，下面是 Slice 4 
 
 ---
 
+## 0.2 实施校准（2026-04-22）
+
+本节记录 Slice 4 实施与验收后需要固化到文档的口径，避免后续继续按旧草案实现：
+
+| 项 | 当前口径 |
+|---|---|
+| 选题随机化 | `practice_selection.py` 对 point pool 与 section pool 分别执行 `random.shuffle`；同一 task 在 7 天 exclude 之外再次生成题单时不应稳定复现同一前 10 题 |
+| point/section 过滤 | Postgres 使用 JSONB `?|`，SQLite 使用 `json_each` 子查询；只有未知 dialect 才回退 Python 侧过滤，避免常规路径全表载入 |
+| `practice_summary.state` | 固定为 `active`，表示只读终态；不使用 `completed` |
+| `practice_question` submitted patch | patch payload 必须包含 `submitted:true`、`selected`、`correct`、`correct_answer`、`answer`、`analysis`、`time_spent_ms`、`submitted_at` |
+| finished session submit | session 已非 `in_progress` 时返回 409 `card_state_invalid`；session 不存在仍返回 404 `practice_session_not_found` |
+| wrong book UPSERT | insert 时写 `exam_code/year/question_id`；冲突时只更新 `count/last_triggered_at/updated_at`，不覆盖 legacy 元数据 |
+| mastery confidence | practice 证据使用 `0.650`，已有 `confidence` 写回 `max(existing, 0.650)` |
+| summary action | `PracticeSummaryCard.vue` 从 `card.actions` 渲染 `back_to_home` client action，不在组件内硬编码独立信息源 |
+| 临时 Playwright 验收 | `apps/web/tests/slice4-agent-practice.temp.edge.spec.js` 覆盖 home plan task → practice thread → submit → summary 链路；文件名含 `.temp`，提交前需决定保留、改名或删除 |
+
+---
+
 ## 1. 产品口径（8 项决策 — P1/P7/P8/P10 + S4-A~D）
 
 Journey #5 P1–P10 sub-decisions 中与 Slice 4 直接相关的：
@@ -51,7 +69,7 @@ Journey #5 P1–P10 sub-decisions 中与 Slice 4 直接相关的：
 |---|------|------|
 | **P1** | **默认作答模式 = 学习模式**（提交即看答案+解析） | Slice 4 `practice_question.state` 从 `active` → `submitted` 后，payload 带 `answer / analysis / correct` 回显；无"测试模式（完卷后看）"切换 |
 | **P7** | **客观题提交后锁定** | `practice_question.submit` handler `allowed_states={"active"}`；已 submitted 的卡重提 → 409 `card_state_invalid` |
-| **P8** | **掌握度更新 = 简单加权** | `new = clamp(old + α × (+1 / -1) × confidence, 0, 1)`，`α=0.1`，`confidence=0.650`（沿 Slice 3 诊断口径） |
+| **P8** | **掌握度更新 = 简单加权** | `new = clamp(old + α × (+1 / -1) × confidence, 0, 1)`，`α=0.1`，本次 practice 证据 `confidence=0.650`；已有 mastery 的 `confidence` 只提升不下调，避免覆盖未来更高置信度证据 |
 | **P10** | **题单长度 = 10 题**（Journey 范围 3–20，Slice 4 取固定 10） | `practice_sessions.total_questions=10`；固定常量 `settings.practice_questions_per_session=10` |
 
 Slice 4 本地决策（S4-A ~ S4-D）：
@@ -68,7 +86,7 @@ B 档默认（不单列决策，在代码里是常量）：
 - `practice_questions_per_session = 10`（P10 固定，前端不展示题数切换 UI）
 - `practice_default_mode = "study"`（P1 固定，不显式 mode 选择）
 - 选题策略由 `services/practice_selection.py` 单函数 `select_questions(plan_task) -> list[Question]` 承载；Slice 4 不暴露 difficulty 分桶（`public.questions` 无 difficulty 字段，20/60/15/5 规则延后至 Slice 5 先加字段再分桶）
-- 汇总卡固定 6 字段：`correct / total / accuracy / time_spent_ms / wrong_question_uids / next_suggestion`
+- 汇总卡固定字段：`correct / total / accuracy / time_spent_ms / wrong_question_uids / wrong_book_added / next_suggestion / plan_task_title`
 - 幂等：会话创建（POST `/threads` kind=practice）走 `Idempotency-Key` header；卡片 action（`practice_question.submit`）复用 Slice 3 注册表口径 `"<card_type>.<action_id>"` + caller-provided `idempotency_key`
 
 ---
@@ -91,11 +109,11 @@ B 档默认（不单列决策，在代码里是常量）：
   - `plan_service` 新增 `patch_plan_card_task_completed(db, user_id, plan_task_id)` 辅助（见 §7.2）
   - `app/api/v1/threads.py`：POST 扩 `parent_thread_id` / `ref` 字段校验 + `kind="practice"` 分支
 - 前端：
-  - `src/components/agent/cards/PlanCard.vue` 改：tasks 列表变可点击；`state==='pending'` 全局 disable；`task.answer_type==='structured_text'` 单条 disable + tooltip；已完成任务（`task.completed_at` 非空）显示 ✓ 不可点
+  - `src/components/agent/cards/PlanCard.vue` 改：tasks 列表变可点击；仅 `task_type='practice'` 可点击；已完成任务（`completed=true` 或 `completed_at` 非空）不可点；lecture/review 灰显
   - `src/components/agent/cards/PracticeQuestionCard.vue` 新
   - `src/components/agent/cards/PracticeSummaryCard.vue` 新
   - `src/components/agent/cards/registry.js` 注册 2 个新 renderer
-  - `src/views/AgentPracticePage.vue` 新（practice thread 容器页）
+  - `src/views/AgentPracticeView.vue` 新（practice thread 容器页）
   - `src/router/index.js` 添加 `/agent/practice/:threadId` 路由
   - `src/stores/useAgentPracticeStore.js` 新（或复用 home store 抽公共层，见 §8.6）
   - `src/services/agentPracticeClient.js` 新（POST `/threads` 创建 practice thread 的封装）
@@ -223,7 +241,7 @@ class QuestionAttempt(Base):
 
 **UPSERT 语义（A5 + P4 决策）：**
 
-- 客观题答错 → `wrong_book_items (user_id, question_uid)` 存在则 `count += 1, last_triggered_at = now()`；不存在则 INSERT（`count=1`，`exam_code='408'`，`year / question_id` 从 `public.questions` 填充）。
+- 客观题答错 → `wrong_book_items (user_id, question_uid)` 存在则只更新 `count += 1, last_triggered_at = now(), updated_at = now()`；不存在则 INSERT（`count=1`，`exam_code / year / question_id` 从 `public.questions` 填充）。冲突分支不覆盖 legacy `exam_code / year / question_id`，避免静默改写历史错题元数据。
 - **答对不 decrement、不删**：错题留档直到用户明示"移除"（Slice 4 无 UI 走这条路径，故错题本只增不减）。
 - UPSERT 实现复用 Slice 3 `_upsert_mastery` 模式（`begin_nested + IntegrityError` fallback），SQLite / Postgres 通用。
 
@@ -299,7 +317,7 @@ Slice 4 **不引入新事件名**。全部复用 Slice 3 通道：
 
 ```
 practice_question
-    active ── (submit, study mode) ── card.update {state:'submitted', payload: {submitted:true, selected, correct, answer, analysis}}
+    active ── (submit, study mode) ── card.update {state:'submitted', payload: {submitted:true, selected, correct, correct_answer, answer, analysis, time_spent_ms, submitted_at}}
                                     └─ 同时 emit 下一题 practice_question(active)，或 emit practice_summary 并 patch home plan_card
 
 practice_summary
@@ -327,37 +345,29 @@ practice_summary
   "plan_task_id": "019517...",
   "sequence_number": 3,
   "total_questions": 10,
+  "question_uid": "408-2023-5",
+  "exam_code": "408",
   "section": "DS",
-  "question": {
-    "question_uid": "408-2023-5",
-    "answer_type": "single_choice",
-    "title": "数据结构",
-    "stem": "下列关于单链表的叙述中，正确的是……",
-    "options": [
-      {"key": "A", "text": "……"},
-      {"key": "B", "text": "……"},
-      {"key": "C", "text": "……"},
-      {"key": "D", "text": "……"}
-    ],
-    "point_ids": ["ds.linked_list.basic"]
-  },
-  "mode": "study",
-  "submitted": false,
-  "selected": null,
-  "correct": null,
-  "answer": null,
-  "analysis": null,
-  "time_spent_ms": null
+  "title": "数据结构",
+  "stem": "下列关于单链表的叙述中，正确的是……",
+  "options": [
+    {"key": "A", "text": "……"},
+    {"key": "B", "text": "……"},
+    {"key": "C", "text": "……"},
+    {"key": "D", "text": "……"}
+  ],
+  "point_ids": ["ds.linked_list.basic"]
 }
 ```
 
 **Slice 4 字段约定：**
 
 - `section` 大写（UI 展示用；对齐 Slice 3 plan_card 口径）；后端选题 SQL 前 `.lower()`。
-- `question.answer_type` Slice 4 只会是 `"single_choice"`（S4-B）。`structured_text` 不在 practice_question 中出现（plan_task 前端过滤）。
-- `question.options` 直接复用 `public.questions.options` JSONB（已规范化为 `[{key, text}]`）。
-- `question.point_ids` 给 UI 展示"涉及知识点"徽章；来自 `public.questions.point_ids`。
-- `submitted / selected / correct / answer / analysis / time_spent_ms` 初始全 null；submit 后 patch 填充。
+- `practice_question` payload 使用扁平结构；`question_uid / title / stem / options / point_ids` 直接挂在 payload 下。
+- Slice 4 只会选择 `answer_type='single_choice'` 的题；因此 payload 不额外携带 `answer_type`。
+- `options` 直接复用 `public.questions.options` JSONB（已规范化为 `[{key, text}]`）。
+- `point_ids` 给 UI 展示"涉及知识点"徽章；来自 `public.questions.point_ids`。
+- `submitted / selected / correct / answer / analysis / time_spent_ms` 不在 active 初始 payload 中占位；submit 后由 card patch 填充。
 
 #### 4.4.2 `practice_question` payload（submitted 态 patch）
 
@@ -368,9 +378,11 @@ practice_summary
     "submitted": true,
     "selected": "B",
     "correct": false,
+    "correct_answer": "A",
     "answer": "A",
     "analysis": "单链表仅支持单向遍历……",
-    "time_spent_ms": 45000
+    "time_spent_ms": 45000,
+    "submitted_at": "2026-04-22T10:00:00+00:00"
   },
   "actions": []
 }
@@ -400,7 +412,7 @@ practice_summary
 
 **字段语义：**
 
-- `wrong_book_added`: 本次 session 新增/命中的错题本条目数（复用 UPSERT count 的"本次是否 touched"判定 — 无论 first insert 还是 +1，都算一次 touched）。
+- `wrong_book_added`: 从本次 `question_attempts.correct=false` 统计；等价于本次触发 wrong book UPSERT 的题数。
 - `next_suggestion` Slice 4 固定文案；Journey #5 的"Next Step 3 选项"留给 Slice 5 扩成 actions。
 - `actions`: 仅一个 `{"action_id":"back_to_home","label":"返回首页","kind":"primary","handler":"client"}`（前端路由跳转，不走后端）。
 
@@ -414,7 +426,7 @@ practice_summary
 |------|------|
 | `threads.kind='practice'` | Slice 4 新 kind 值；thread 表无 CHECK（应用层校验） |
 | `parent_thread_id` 必填 | 指向同 user 的 `kind='home'` thread；应用层校验拥有 |
-| 一个 plan_task 最多 1 个 in_progress session | 查 `practice_sessions WHERE plan_task_id=? AND status='in_progress'`；存在 → 409 返回已有 thread_id 让前端复用 |
+| 一个 plan_task 最多 1 个 in_progress session | 查 `practice_sessions WHERE plan_task_id=? AND status='in_progress'`；存在 → 200 返回已有 practice thread，让前端复用 |
 | practice thread 不删 | 会话状态只流转不删；thread 保留历史（next/summary 的回放 Slice 4 完全依赖 messages） |
 
 ### 5.2 POST `/api/v1/threads` 扩展
@@ -513,58 +525,49 @@ def ensure_initial_practice_thread_messages(db, *, thread):
 ## 6. 选题算法（`services/practice_selection.py`）
 
 ```python
-def select_questions(db: Session, *, plan_task: PlanTask, count: int = 10) -> list[Question]:
-    section = str(plan_task.section or "").lower()
-    point_ids = list(plan_task.point_ids or [])
-    excluded_uids = _recent_uids(db, user_id=plan_task.user_id, days=7)  # 最近 7 天做过的 uid 避开
+def select_practice_questions(
+    db: Session,
+    *,
+    user_id: int,
+    plan_task: PlanTask,
+    total_questions: int = 10,
+    recent_exclude_days: int = 7,
+) -> PracticeSelection:
+    section = str(plan_task.section or "").strip().lower()
+    point_ids = _point_ids(plan_task.point_ids)
+    recent_uids = _recent_uids(db, user_id=user_id, days=recent_exclude_days)
 
-    if point_ids:
-        candidates = db.scalars(
-            select(Question)
-            .where(Question.section == section)
-            .where(Question.answer_type == "single_choice")
-            .where(_point_overlap(Question.point_ids, point_ids))
-            .where(Question.question_uid.notin_(excluded_uids))
-        ).all()
-    else:
-        candidates = []
+    # point pool 不强制限定 section：先尊重 plan_task.point_ids。
+    point_pool = _point_pool(db, point_ids=point_ids)      # answer_type='single_choice' + JSON overlap
+    section_pool = _section_pool(db, section=section)      # answer_type='single_choice' + lower(section)
+    random.shuffle(point_pool)
+    random.shuffle(section_pool)
 
-    if len(candidates) < count:
-        fallback = db.scalars(
-            select(Question)
-            .where(Question.section == section)
-            .where(Question.answer_type == "single_choice")
-            .where(Question.question_uid.notin_(excluded_uids))
-        ).all()
-        # 合并去重保序
-        seen = {q.question_uid for q in candidates}
-        for q in fallback:
-            if q.question_uid not in seen:
-                candidates.append(q)
-                seen.add(q.question_uid)
+    selected = []
+    if point_pool:
+        _append_unique(selected, _without_recent(point_pool, recent_uids), limit=total_questions)
+        if len(selected) >= total_questions:
+            return PracticeSelection(selected[:total_questions], "plan_aligned_by_points")
 
-    if len(candidates) < count:
-        # 仍不够 10 题 → 放开 excluded（重复做也比题单不满好）
-        relax = db.scalars(
-            select(Question)
-            .where(Question.section == section)
-            .where(Question.answer_type == "single_choice")
-        ).all()
-        seen = {q.question_uid for q in candidates}
-        for q in relax:
-            if q.question_uid not in seen:
-                candidates.append(q)
+    _append_unique(selected, _without_recent(section_pool, recent_uids), limit=total_questions)
+    if len(selected) >= total_questions:
+        return PracticeSelection(selected[:total_questions], "plan_aligned_by_section")
 
-    random.shuffle(candidates)
-    return candidates[:count]
+    # 仍不够 10 题 → 放开 recent-exclude，但仍只从 point/section 对齐池补足。
+    _append_unique(selected, point_pool, limit=total_questions)
+    _append_unique(selected, section_pool, limit=total_questions)
+    if len(selected) >= total_questions:
+        return PracticeSelection(selected[:total_questions], "plan_aligned_relaxed")
+
+    raise plan_task_not_practicable()
 ```
 
 **要点：**
 
-- `_point_overlap(Question.point_ids, point_ids)`：`Question.point_ids` 是 JSONB 数组，重叠判定 Postgres 用 `@>` / `?|`，SQLite 用 `func.json_each` 子查询。Slice 4 实现选 Postgres 的 `?|` + SQLite 分支走 Python 侧过滤（当题库较小时 SQLite 影响可忽略）。
+- `_point_overlap(Question.point_ids, point_ids)`：`Question.point_ids` 是 JSONB 数组，重叠判定 Postgres 用 `?|`，SQLite 用 `json_each` 子查询；未知 dialect 才回退 Python 侧过滤。
 - `_recent_uids` 查 `question_attempts WHERE user_id=? AND submitted_at > now()-7d`。
 - 题库 720 道 single_choice 分布：ds 197 / co 199 / os 180 / cn 144；单 section 单次 10 题固定可满足。
-- 不做 difficulty 分桶（`public.questions` 无该字段）；随机洗牌保证用户多次点同 task 不会完全相同的 10 题。
+- 不做 difficulty 分桶（`public.questions` 无该字段）；point pool 与 section pool 都要随机洗牌，保证用户多次点同 task 不会稳定拿到同一组前 10 题。
 
 **Slice 4 覆盖的策略值 `strategy`**：`"plan_aligned_by_points"`（point_ids 非空）/ `"plan_aligned_by_section"`（fallback）/ `"plan_aligned_relaxed"`（不得不放开 excluded）。记在 `strategy_json.strategy`，便于未来回溯"为什么这 10 题被选中"。
 
@@ -578,8 +581,8 @@ def select_questions(db: Session, *, plan_task: PlanTask, count: int = 10) -> li
 
 ```python
 class PracticeQuestionSubmitPayload(BaseModel):
-    selected: str = Field(..., min_length=1, max_length=8)  # 通常 "A"/"B"/"C"/"D"
-    time_spent_ms: int = Field(..., ge=0, le=30 * 60 * 1000)  # ≤30min，防脏数据
+    selected: Literal["A", "B", "C", "D"]
+    time_spent_ms: int = Field(default=0, ge=0)
 ```
 
 **Handler 骨架（`app/services/handlers/practice_question.py`）：**
@@ -594,11 +597,12 @@ class PracticeQuestionSubmitHandler(CardActionHandler):
         if settings.agent_force_action_error == "practice_question.submit":
             raise RuntimeError("forced practice_question.submit error")
 
+        now = _now()
         parsed = PracticeQuestionSubmitPayload.model_validate(payload)
         card_payload = context.card.get("payload") or {}
         session_id = UUID(str(card_payload["session_id"]))
         sequence_number = int(card_payload["sequence_number"])
-        question_uid = str(card_payload["question"]["question_uid"])
+        question_uid = str(card_payload["question_uid"])
 
         session = db.scalar(
             select(PracticeSession)
@@ -614,7 +618,9 @@ class PracticeQuestionSubmitHandler(CardActionHandler):
         if question is None:
             raise _error(404, "practice_question_not_found", "题目不存在")
 
-        correct = parsed.selected.strip() == str(question.answer or "").strip()
+        selected = parsed.selected.strip().upper()
+        correct_answer = str(question.answer or "").strip().upper()
+        correct = selected == correct_answer
 
         attempt = QuestionAttempt(
             session_id=session.id,
@@ -622,7 +628,7 @@ class PracticeQuestionSubmitHandler(CardActionHandler):
             question_uid=question_uid,
             sequence_number=sequence_number,
             card_id=UUID(context.card_id),
-            user_answer={"selected": parsed.selected},
+            user_answer={"selected": selected},
             correct=correct,
             time_spent_ms=parsed.time_spent_ms,
         )
@@ -643,11 +649,13 @@ class PracticeQuestionSubmitHandler(CardActionHandler):
             "state": "submitted",
             "payload": {
                 "submitted": True,
-                "selected": parsed.selected,
+                "selected": selected,
                 "correct": correct,
-                "answer": str(question.answer or ""),
+                "correct_answer": correct_answer,
+                "answer": correct_answer,
                 "analysis": str(question.analysis or ""),
                 "time_spent_ms": parsed.time_spent_ms,
+                "submitted_at": now.isoformat(),
             },
             "actions": [],
         }
@@ -677,12 +685,11 @@ class PracticeQuestionSubmitHandler(CardActionHandler):
 
         return HandlerResult(
             response_result={
+                "session_id": str(session.id),
+                "question_uid": question.question_uid,
+                "selected": selected,
                 "correct": correct,
-                "answer": str(question.answer or ""),
-                "analysis": str(question.analysis or ""),
-                "sequence_number": sequence_number,
-                "total_questions": session.total_questions,
-                "session_finished": session.status == "finished",
+                "finished": session.status == "finished",
             },
             card_patch=card_patch,
             idempotency_action="practice_question.submit",
@@ -730,6 +737,7 @@ def _write_plan_task_completion(db, *, session):
 - `alignment="aligned"`（plan-driven entry，Journey #5 分类里的"推荐来自 plan"）。Slice 5 加 mastery-driven 入口时写 `"推荐"`。
 - **幂等性**：`task.completed_at` 已有时 return — 防护 Slice 4 单测里多次 finish 同一 task。
 - `LearningActivity.ref_id` 是 plan_task.id（UUID → str），`ref_type='plan_task'`。和 Slice 3 `plan_adoption` 的历史错位（§3.6 修）是两条独立语义。
+- `session.plan_task_id is None` 时只完成 session 与 summary，不写 `plan_tasks.completed_at`、不写 `learning_activities`、不 patch home `plan_card`。
 
 ### 7.3 Mastery 更新（P8 公式）
 
@@ -752,6 +760,7 @@ def _apply_mastery_delta(db, *, user_id, question, correct):
         if existing is not None:
             new_score = _clamp(existing.mastery_score + delta)
             existing.mastery_score = new_score
+            existing.confidence = max(existing.confidence, CONFIDENCE)
             existing.last_activity_at = _now()
             continue
 
@@ -770,6 +779,7 @@ def _apply_mastery_delta(db, *, user_id, question, correct):
                 .with_for_update()
             )
             again.mastery_score = _clamp(again.mastery_score + delta)
+            again.confidence = max(again.confidence, CONFIDENCE)
             again.last_activity_at = _now()
 ```
 
@@ -777,6 +787,7 @@ def _apply_mastery_delta(db, *, user_id, question, correct):
 
 - `_clamp(x) = max(0, min(1, x))`；Slice 3 `ck_uks_mastery` CHECK 约束也是 [0,1]。
 - 首次命中 point_id（之前没诊断过）从 0.5 基线出发；Slice 3 §7.3 未诊断 point 不入表，Slice 4 practice 命中则入表（S3-E 明确说"未覆盖 points 的初始化延后到首次 practice_session"）。
+- 已有 point_id 的 `confidence` 使用 `max(existing.confidence, 0.650)`，practice 不下调未来更高置信度证据。
 - 同题多个 point_id 都会被同步更新 — Journey #5 "涉及知识点" 口径。
 
 ### 7.4 错题本 UPSERT（P4）
@@ -793,6 +804,7 @@ def _upsert_wrong_book(db, *, user_id, question):
     if existing is not None:
         existing.count = int(existing.count or 0) + 1
         existing.last_triggered_at = now
+        existing.updated_at = now
         return
 
     row = WrongBookItem(
@@ -815,9 +827,12 @@ def _upsert_wrong_book(db, *, user_id, question):
         )
         again.count = int(again.count or 0) + 1
         again.last_triggered_at = now
+        again.updated_at = now
 ```
 
-`wrong_book_added` 计数（practice_summary）在 handler 内累计：每走一次 `_upsert_wrong_book` session 级计数 +1；summary 卡构造时直接读这个累计值（暂存在 `PracticeSession.strategy_json["wrong_book_added"]` 里或在 handler 闭包中维护 — Slice 4 取"最后查 question_attempts 算 wrong"一次查询避免状态漂移）。
+冲突分支不改 `exam_code / year / question_id`，只更新次数与时间字段。
+
+`wrong_book_added` 计数（practice_summary）从 DB 查询 `question_attempts WHERE session_id=? AND correct=false` 得出；它表示本次答错并触发 wrong book UPSERT 的题数，避免额外状态漂移。
 
 ---
 
@@ -833,7 +848,7 @@ apps/web/src/
 │   ├── PracticeSummaryCard.vue         ← 新
 │   └── registry.js                     ← 改：注册 2 个新 renderer
 ├── views/
-│   └── AgentPracticePage.vue           ← 新：practice thread 容器页
+│   └── AgentPracticeView.vue           ← 新：practice thread 容器页
 ├── stores/
 │   ├── useAgentHomeStore.js            ← 不改
 │   └── useAgentPracticeStore.js        ← 新
@@ -849,10 +864,10 @@ apps/web/src/
 
 ### 8.2 PlanCard.vue 改动
 
-- 每个 task 变可点击 `<button>`：click 时 `emit('practice-start', task)`，父容器（AgentHomePage 或 CardPart）调用 `useAgentPracticePage.start(planTaskId)`（内部 POST /threads → 拿 thread_id → `router.push('/agent/practice/' + threadId)`）。
+- 每个 task 变可点击 `<button>`：click 时由 `PlanCard.vue` 调用传入的 `startPracticeTask(task)`；父容器走 `createAgentPracticeThread({parentThreadId, planTaskId})` → 拿 thread_id → `router.push({name:'agent-practice', params:{threadId}})`。
 - Disable 条件：
   - `card.state === 'pending'` → 全卡 disable（整张卡只显示 skeleton，点击整块 pointer-events:none）
-  - `task.completed_at != null` → 该条 disable + 显示 ✓ 徽章
+  - `task.completed === true` 或 `task.completed_at != null` → 该条 disable + 显示已完成
   - `task.answer_type === 'structured_text'` → 该条 disable + tooltip "主观题评分开发中"（注：`plan_tasks.task_type` 是 practice/lecture/review，不是 answer_type；实际前端需要从 `task.task_type === 'practice' ? show button : hide button` 判定，structured_text 触发条件要 Slice 4 backend 在 plan_card payload 里额外 emit `task.practicable` 标记 — 但 Slice 4 S4-B 保证只走 single_choice，plan_card 的 tasks 暂不加 `practicable` 字段；plan_task 若 type=lecture 前端按钮 label 改"查看讲解"并 disable，Slice 4 暂保留)
 - **简化口径**：Slice 4 只处理 `task_type='practice'` 为可点，其他 type 显示为"（暂不支持）"灰条。
 
@@ -868,11 +883,11 @@ apps/web/src/
 
 ### 8.4 PracticeSummaryCard.vue
 
-- 顶部：`plan_task_title` + "完成！"大字
+- 顶部：`plan_task_title`，无标题时显示"练习完成"
 - 统计条：`correct/total`、`accuracy%`（大号）、`time_spent` 格式化为 mm:ss
 - 错题段：`wrong_book_added` 数字 + "已加入错题本"文案；展开可查看 `wrong_question_uids` 列表（只显示 uid，Slice 4 不 link）
 - `next_suggestion` 文案段
-- action 按钮"返回首页" → `router.push('/agent')`
+- actions 从 card envelope 读取；仅渲染 `{"action_id":"back_to_home","handler":"client"}`，点击后 `router.push('/agent')`
 
 ### 8.5 Router + View
 
@@ -880,13 +895,13 @@ apps/web/src/
 // router/index.js
 {
   path: '/agent/practice/:threadId',
-  name: 'AgentPractice',
-  component: () => import('@/views/AgentPracticePage.vue'),
+  name: 'agent-practice',
+  component: () => import('@/views/AgentPracticeView.vue'),
   meta: { requiresAuth: true },
 },
 ```
 
-`AgentPracticePage.vue` 职责：
+`AgentPracticeView.vue` 职责：
 
 - 从 route 拿 `threadId`
 - `onMounted` 启动 SSE（`useAgentPracticePage(threadId)`）
@@ -954,15 +969,9 @@ practice_recent_exclude_days: int = 7
 | `app/api/v1/threads.py` | POST 接受 `parent_thread_id` / `ref` 字段；按 kind 路由 | 改 |
 | `app/core/config.py` | Slice 4 新增 3 字段 | 改 |
 | `tests/test_schema_bootstrap.py` | Slice 4 表元数据 | 改 |
-| `tests/test_practice_thread_create.py` | POST /threads kind=practice：合法/parent 非法/plan_task 已完成/重复复用 | 新 |
-| `tests/test_practice_session_flow.py` | 10 题全绿 → summary + plan_task completed + plan_card patch + learning_activity | 新 |
-| `tests/test_practice_question_submit.py` | 单题 correct/wrong 分支；mastery delta；wrong_book UPSERT；idempotency | 新 |
-| `tests/test_practice_selection.py` | `select_questions`：point_ids 命中 / fallback section / 放开 excluded | 新 |
-| `tests/test_practice_state_guards.py` | 409 重复 submit / finished session / 非 owner 操作 | 新 |
-| `tests/test_initial_home_messages.py` | 补 case：已完成 plan_task 在 plan_card 里标 completed 回放 | 改 |
-| `tests/test_0004_migration.py` | 2 表存在 + CHECK 含 practice_session & study_plan + UPDATE 影响行数 | 新 |
+| `tests/test_practice_slice4.py` | practice thread 创建/复用、选题策略、submit/finish、rollback、wrong_book、mastery、错误码 | 新 |
 
-合计：约 11 新文件 + 7 改文件，后端 ~1400 行。
+合计以实际 diff 为准；当前测试按 `test_practice_slice4.py` 聚合，而非拆成多份小测试文件。
 
 ### apps/web（新增 / 改动）
 
@@ -972,7 +981,7 @@ practice_recent_exclude_days: int = 7
 | `src/components/agent/cards/PracticeQuestionCard.vue` | 题卡 UI + 提交交互 | 新 |
 | `src/components/agent/cards/PracticeSummaryCard.vue` | 汇总 UI | 新 |
 | `src/components/agent/cards/registry.js` | +2 renderer | 改 |
-| `src/views/AgentPracticePage.vue` | practice thread 容器页 | 新 |
+| `src/views/AgentPracticeView.vue` | practice thread 容器页 | 新 |
 | `src/stores/useAgentPracticeStore.js` | 复制 home store + 改 thread scope | 新 |
 | `src/composables/agent/useAgentPracticePage.js` | SSE 接入 + 启动 practice（POST /threads） | 新 |
 | `src/services/agentPracticeClient.js` | POST /threads 封装 | 新 |
@@ -981,8 +990,9 @@ practice_recent_exclude_days: int = 7
 | `src/services/cardActionClient.js` | 不改 | — |
 | `src/services/agentSseClient.js` | 不改 | — |
 | `src/stores/useAgentHomeStore.js` | 不改 | — |
+| `tests/slice4-agent-practice.temp.edge.spec.js` | 临时 Playwright 验收：home plan task → practice thread → submit → summary | 新（临时） |
 
-合计：约 6 新文件 + 3 改文件，前端 ~900 行。
+合计以实际 diff 为准；临时 Playwright 用例在提交前需单独决定是否纳入正式测试集。
 
 ### 不动 / 明确 hands-off
 
@@ -1027,8 +1037,11 @@ practice_recent_exclude_days: int = 7
 | 12 | plan_card 在 pending 态下前端所有 task 按钮 disable | click 无响应；Slice 3 regenerate 路径不回归 |
 | 13 | 非 `single_choice` 的 plan_task（task_type=lecture 等）按钮应为灰显 "暂不支持" | 可见但不可点 |
 | 14 | `AGENT_FORCE_ACTION_ERROR=practice_question.submit` | POST submit 500；事务回滚；`question_attempts` 不增；卡 state 不变 |
-| 15 | `pytest apps/agent/tests/` | 全绿（+8 新测试文件，+2 改） |
-| 16 | 访问 `/agent`（home）+ `/exam-select` + `/wrong-book` + `/mock-exam/*` | 同 Slice 3，无回归 |
+| 15 | `cd apps/agent && py -m pytest tests -q` | 全绿；当前验收结果 `41 passed` |
+| 16 | `cd apps/web && npm run test:unit` | 全绿；当前验收结果 `271 passed` |
+| 17 | `npx playwright test apps/web/tests/slice4-agent-practice.temp.edge.spec.js --project=desktop-edge` | 临时浏览器验收通过；覆盖 plan_card 点击、practice thread 跳转、提交题卡、summary 渲染 |
+| 18 | `cd apps/web && npm run build` | 打包成功；允许既有 chunk size warning |
+| 19 | 访问 `/agent`（home）+ `/exam-select` + `/wrong-book` + `/mock-exam/*` | 同 Slice 3，无回归 |
 
 ---
 
@@ -1041,6 +1054,7 @@ practice_recent_exclude_days: int = 7
 | regenerate plan 时，旧 plan_task 被级联删（Slice 3 `StudyPlan` ON DELETE CASCADE 到 `plan_tasks`），导致进行中的 `practice_sessions.plan_task_id` 变 NULL（ON DELETE SET NULL） | session 仍能跑完（question_uids 已落 DB）；finish 时 `plan_task_id is None` 分支 return 不写 learning_activity / plan_card patch；用户体验：10 题做完但 home plan_card 没打勾。**接受** — Slice 4 MVP 阶段先记录，不加 UI 提示 |
 | `public.wrong_book_items` 两份 ORM（apps/api + apps/agent 镜像）字段若 drift | Slice 4 测试覆盖 schema 一致性；镜像文件头加注释 "Mirror of apps/api/app/models/wrong_book_item.py — keep in sync" |
 | 题库 720 single_choice 分配不均（cn 最少 144）；多次对 CN 任务刷题可能触发 relaxed | 接受 — Slice 4 目的是打通链路，不是题量优化；运营面后续补题 |
+| `useAgentPracticeStore` 是模块级单例 | 切换 thread 时 `connectPracticeThread` 会 reset；同 tab 并存多个 practice view 会共享状态。Slice 4 路由形态下接受，若未来支持多 practice 窗口，需要改为按 `threadId` 建 store 实例 |
 | `question_attempts` 唯一约束 `(session_id, sequence_number)` 约束 submit 顺序必须严格 1→10 | 前端不允许跳题；handler 收到 seq < 当前最大 seq 的 submit → 409（实际走 `card_state_invalid` 因为老卡已 submitted） |
 | 用户做到第 5 题关闭浏览器 → session 永远 in_progress | Slice 4 不做 orphan 清理；未来 Slice 5 引入"中止练习"action 或后台清理 n 小时未活跃 in_progress session |
 | `LearningActivity.duration_ms = session.total_time_ms` 累加来自前端上报，可能虚高 | 加 `CHECK (duration_ms BETWEEN 0 AND 3600000 * 10)` — Slice 2 已有；后端上限封 10 小时 |
@@ -1085,18 +1099,21 @@ apps/agent:
 - Thread kind "practice" with parent_thread_id + ref.plan_task_id; `ensure_initial_practice_thread_messages` replays first question on F5
 - Plan-aligned question selection (point_ids overlap → section fallback → excluded relaxed); random shuffle; 7-day recent-exclude
 - PracticeQuestionSubmitHandler: auto-next, finish triggers plan_task.completed_at + LearningActivity(type=practice_session) + home plan_card patch
-- Mastery delta α=0.1, confidence=0.65 (matches Slice 3 diagnostic); wrong_book UPSERT on public.wrong_book_items
+- Mastery delta α=0.1, practice evidence confidence=0.65, existing confidence is not downgraded; wrong_book UPSERT on public.wrong_book_items preserves legacy metadata on conflict
 - mirror ORM for public.wrong_book_items to avoid apps/api dependency
 
 apps/web:
-- PlanCard.vue: tasks clickable; disabled when card.state=pending or task.completed_at set or non-practice task_type
-- PracticeQuestionCard + PracticeSummaryCard renderers
-- New /agent/practice/:threadId route + AgentPracticePage + useAgentPracticeStore (cloned from home store)
+- PlanCard.vue: tasks clickable; disabled when card.state=pending, task.completed/completed_at set, or task_type is non-practice
+- PracticeQuestionCard + PracticeSummaryCard renderers; summary button is driven by card.actions back_to_home
+- New /agent/practice/:threadId route + AgentPracticeView + useAgentPracticeStore (cloned from home store)
 - New agentPracticeClient.js for POST /threads kind=practice
 
 ## Test plan
 - [ ] alembic upgrade head → 0004 applied; Slice 3 plan_adoption rows migrated
-- [ ] pytest apps/agent/tests/ green (+8 new test files, +2 edited)
+- [ ] cd apps/agent && py -m pytest tests -q
+- [ ] cd apps/web && npm run test:unit
+- [ ] cd apps/web && npm run build
+- [ ] npx playwright test apps/web/tests/slice4-agent-practice.temp.edge.spec.js --project=desktop-edge
 - [ ] Click practice plan_task → navigate to practice thread, question 1 rendered
 - [ ] Submit correct/wrong → immediate answer reveal; next question streamed in
 - [ ] Finish 10 questions → summary card, plan_task.completed_at set, home plan_card patched to show ✓

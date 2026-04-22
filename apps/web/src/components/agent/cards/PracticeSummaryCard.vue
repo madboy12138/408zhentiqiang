@@ -11,6 +11,13 @@ const props = defineProps({
 
 const router = useRouter()
 const payload = computed(() => props.card?.payload || {})
+const actions = computed(() => Array.isArray(props.card?.actions) ? props.card.actions : [])
+const backToHomeAction = computed(() => {
+  return actions.value.find((action) => {
+    return action?.action_id === 'back_to_home' && action?.handler === 'client'
+  }) || null
+})
+const backToHomeLabel = computed(() => String(backToHomeAction.value?.label || '返回首页'))
 const accuracyPercent = computed(() => Math.round(Number(payload.value.accuracy || 0) * 100))
 const wrongQuestionUids = computed(() => Array.isArray(payload.value.wrong_question_uids) ? payload.value.wrong_question_uids : [])
 const timeSpent = computed(() => {
@@ -58,7 +65,7 @@ function backToHome() {
     <p class="suggestion">{{ payload.next_suggestion || '返回首页查看下一项计划任务。' }}</p>
 
     <footer class="card-foot">
-      <button type="button" class="primary-btn" @click="backToHome">返回首页</button>
+      <button v-if="backToHomeAction" type="button" class="primary-btn" @click="backToHome">{{ backToHomeLabel }}</button>
     </footer>
   </article>
 </template>

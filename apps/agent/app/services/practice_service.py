@@ -146,9 +146,6 @@ def _upsert_wrong_book(db: Session, *, user_id: int, question: Question, now: da
         )
         if existing is None:
             raise
-        existing.exam_code = question.exam_code
-        existing.year = int(question.year)
-        existing.question_id = int(question.question_id)
         existing.count = int(existing.count or 0) + 1
         existing.last_triggered_at = now
         existing.updated_at = now
@@ -184,7 +181,7 @@ def _upsert_mastery(db: Session, *, user_id: int, question: Question, correct: b
             if existing is None:
                 raise
             existing.mastery_score = _clamp(Decimal(existing.mastery_score or 0) + delta)
-            existing.confidence = confidence
+            existing.confidence = max(Decimal(existing.confidence or 0), confidence).quantize(Decimal("0.001"))
             existing.last_activity_at = now
             existing.updated_at = now
             db.flush()
@@ -314,13 +311,14 @@ def handle_practice_question_submit(
             and_(
                 PracticeSession.id == UUID(session_id),
                 PracticeSession.user_id == user_id,
-                PracticeSession.status == "in_progress",
             )
         )
         .with_for_update()
     )
     if session is None:
         raise _error(status.HTTP_404_NOT_FOUND, "practice_session_not_found", "练习会话不存在")
+    if session.status != "in_progress":
+        raise _error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交")
 
     question_uids = _strategy_question_uids(session)
     if sequence_number > len(question_uids) or question_uids[sequence_number - 1] != question_uid:
@@ -353,11 +351,13 @@ def handle_practice_question_submit(
     card_patch = {
         "state": "submitted",
         "payload": {
+            "submitted": True,
             "selected": selected,
             "correct": correct,
             "correct_answer": correct_answer,
             "answer": correct_answer,
             "analysis": question.analysis,
+            "time_spent_ms": int(payload.time_spent_ms or 0),
             "submitted_at": now.isoformat(),
         },
         "actions": [],
