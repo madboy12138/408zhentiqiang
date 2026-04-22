@@ -14,9 +14,10 @@ from app.core.config import settings
 from app.core.security import CurrentUser, get_current_user
 from app.db.session import get_db
 from app.models import Thread
-from app.services import background_tasks
+from app.services import background_tasks, turn_cancellation
 from app.services.inline_service import (
     cache_inline_response,
+    create_or_get_home_inline_thread,
     extract_inline_text,
     get_cached_inline_response,
     has_in_progress_turn,
@@ -76,6 +77,13 @@ class InlineMessageResponse(BaseModel):
     thread_id: str
 
 
+class TurnCancelResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    thread_id: str
+    cancelled: bool
+
+
 def _error(status_code: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status_code, detail={"code": code, "message": message})
 
@@ -105,6 +113,29 @@ def create_thread(
         ref=payload.ref.model_dump(mode="json") if payload.ref else None,
     )
     return ThreadResponse(**serialize_thread(thread))
+
+
+@router.post("/threads/{thread_id}/inline", response_model=ThreadResponse)
+def create_home_inline_thread(
+    thread_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ThreadResponse:
+    try:
+        thread = create_or_get_home_inline_thread(
+            db,
+            user_id=current_user.user_id,
+            parent_thread_id=thread_id,
+        )
+        db.commit()
+        db.refresh(thread)
+        return ThreadResponse(**serialize_thread(thread))
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "创建 Agent 对话失败，请稍后重试") from exc
 
 
 @router.post("/threads/{thread_id}/messages", response_model=InlineMessageResponse)
@@ -157,6 +188,25 @@ def post_inline_message(
         )
     )
     return InlineMessageResponse(**response)
+
+
+@router.post("/threads/{thread_id}/turns:cancel", response_model=TurnCancelResponse)
+def cancel_inline_turn(
+    thread_id: UUID,
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> TurnCancelResponse:
+    thread = db.scalar(
+        select(Thread).where(and_(Thread.id == thread_id, Thread.user_id == current_user.user_id))
+    )
+    if thread is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
+    if thread.kind != "inline":
+        raise _error(status.HTTP_409_CONFLICT, "thread_kind_invalid", "当前会话不支持取消回复")
+    if not has_in_progress_turn(db, thread_id=thread.id):
+        raise _error(status.HTTP_409_CONFLICT, "no_in_progress_turn", "当前没有正在进行的回复")
+    cancelled = turn_cancellation.request_cancel(thread.id)
+    return TurnCancelResponse(thread_id=str(thread.id), cancelled=bool(cancelled))
 
 
 @router.get("/threads/{thread_id}/stream")

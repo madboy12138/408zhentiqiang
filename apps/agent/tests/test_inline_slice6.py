@@ -220,6 +220,7 @@ def test_post_inline_message_streams_and_persists_assistant_activity(app_client,
         "message.start",
         "content.delta",
         "content.delta",
+        "content.delta",
         "message.end",
     ]
     assert any(event.payload.get("type") == "followup_actions" for event in events)
@@ -290,8 +291,14 @@ def test_inline_stream_replays_events_after_last_event_id(app_client, sqlite_eng
 
     assert response.status_code == 200
     replayed = _read_sse_events(response)
-    assert [event["id"] for event in replayed] == ["4", "5", "6", "7"]
-    assert [event["event"] for event in replayed] == ["message.start", "content.delta", "content.delta", "message.end"]
+    assert [event["id"] for event in replayed] == ["4", "5", "6", "7", "8"]
+    assert [event["event"] for event in replayed] == [
+        "message.start",
+        "content.delta",
+        "content.delta",
+        "content.delta",
+        "message.end",
+    ]
 
 
 def test_inline_prompt_history_uses_turn_window(monkeypatch) -> None:

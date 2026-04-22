@@ -40,7 +40,21 @@ const groupedTasks = computed(() => {
 const isPending = computed(() => props.card?.state === 'pending')
 const isCompleted = computed(() => props.card?.state === 'completed')
 const hasPlan = computed(() => Boolean(payload.value.plan_id))
-const errorMessage = computed(() => payload.value.error?.message || '')
+const errorMessage = computed(() => {
+  const message = String(payload.value.error?.message || '').trim()
+  if (!message) return ''
+  const technicalPatterns = [
+    /validation error/i,
+    /GeneratedPlan/,
+    /pydantic/i,
+    /input_value=/i,
+    /type=value_error/i,
+    /errors\.pydantic\.dev/i
+  ]
+  return technicalPatterns.some((pattern) => pattern.test(message))
+    ? '计划生成结果不完整，请点击重新生成。'
+    : message
+})
 
 async function runAction(actionId) {
   if (!props.submitAction || busyAction.value) return

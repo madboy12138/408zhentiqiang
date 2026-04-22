@@ -11,6 +11,11 @@ const agentClientState = vi.hoisted(() => ({
   createAgentPracticeThread: vi.fn(),
   submitCardActionRequest: vi.fn()
 }))
+const inlineClientState = vi.hoisted(() => ({
+  createHomeInlineThread: vi.fn(),
+  createInlineIdempotencyKey: vi.fn(() => 'home-inline-key-1'),
+  postInlineMessage: vi.fn()
+}))
 const sseClientState = vi.hoisted(() => ({
   connect: vi.fn(),
   disconnect: vi.fn()
@@ -47,6 +52,12 @@ vi.mock('../../../../src/services/agentReviewClient.js', () => ({
 
 vi.mock('../../../../src/services/agentPracticeClient.js', () => ({
   createAgentPracticeThread: agentClientState.createAgentPracticeThread
+}))
+
+vi.mock('../../../../src/services/agentInlineClient.js', () => ({
+  createHomeInlineThread: inlineClientState.createHomeInlineThread,
+  createInlineIdempotencyKey: inlineClientState.createInlineIdempotencyKey,
+  postInlineMessage: inlineClientState.postInlineMessage
 }))
 
 vi.mock('../../../../src/services/agentSseClient.js', () => ({
@@ -92,6 +103,9 @@ describe('useAgentHomePage review entry', () => {
     agentClientState.createAgentReviewThread.mockReset()
     agentClientState.createAgentPracticeThread.mockReset()
     agentClientState.submitCardActionRequest.mockReset()
+    inlineClientState.createHomeInlineThread.mockReset()
+    inlineClientState.createInlineIdempotencyKey.mockClear()
+    inlineClientState.postInlineMessage.mockReset()
     homeThreadState.current = {
       thread: ref({
         id: 'home-thread-1',
@@ -203,6 +217,42 @@ describe('useAgentHomePage review entry', () => {
         threadId: 'inline-thread-1'
       }
     })
+
+    mounted.unmount()
+  })
+
+  it('sends sticky composer text through the home-origin inline thread and navigates', async () => {
+    inlineClientState.createHomeInlineThread.mockResolvedValue({
+      id: 'inline-thread-composer',
+      user_id: 42,
+      kind: 'inline',
+      parent_thread_id: 'home-thread-1'
+    })
+    inlineClientState.postInlineMessage.mockResolvedValue({
+      message_id: 'user-message-1',
+      thread_id: 'inline-thread-composer'
+    })
+
+    const { useAgentHomePage } = await import('../../../../src/composables/agent/useAgentHomePage.js')
+    const mounted = await mountComposable(() => useAgentHomePage())
+
+    await mounted.exposed.sendHomeComposerText('  讲讲 B+ 树  ')
+
+    expect(inlineClientState.createHomeInlineThread).toHaveBeenCalledWith({
+      parentThreadId: 'home-thread-1'
+    })
+    expect(inlineClientState.postInlineMessage).toHaveBeenCalledWith({
+      threadId: 'inline-thread-composer',
+      text: '讲讲 B+ 树',
+      idempotencyKey: 'home-inline-key-1'
+    })
+    expect(routerPushMock).toHaveBeenCalledWith({
+      name: 'agent-inline',
+      params: {
+        threadId: 'inline-thread-composer'
+      }
+    })
+    expect(mounted.exposed.homeComposerErrorText.value).toBe('')
 
     mounted.unmount()
   })

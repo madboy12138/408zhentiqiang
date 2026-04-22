@@ -31,4 +31,7 @@ async def test_llm_plan_degrades_on_schema_violation(monkeypatch) -> None:
 
     assert outcome.status == "failed"
     assert outcome.error_code == "schema_violation"
+    assert outcome.rationale == "计划暂未生成完整。可以稍后重新生成计划。"
+    assert outcome.error_message == "计划生成结果不完整，请点击重新生成。"
+    assert "GeneratedPlan" not in outcome.error_message
     assert outcome.tasks == []

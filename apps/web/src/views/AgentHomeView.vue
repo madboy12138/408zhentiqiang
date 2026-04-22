@@ -6,9 +6,12 @@ import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
 const {
   agentHomeStore,
   disconnectAgentStream,
+  homeComposerErrorText,
+  homeComposerSending,
   isLoggedIn,
   openLoginDialog,
   reconnectAgentStream,
+  sendHomeComposerText,
   startPracticeTask,
   startReviewTask,
   submitCardAction,
@@ -26,6 +29,7 @@ const lastEventId = agentHomeStore.lastEventId
 const currentUserId = agentHomeStore.currentUserId
 
 const feedRef = ref(null)
+const composerDraftText = ref('')
 
 const connectionLabel = computed(() => {
   const statusMap = {
@@ -60,11 +64,36 @@ const threadLabel = computed(() => {
   return `${thread.value.kind || 'home'} · ${String(thread.value.id).slice(0, 8)}`
 })
 
+const canSendHomeQuestion = computed(() => {
+  return Boolean(composerDraftText.value.trim()) &&
+    !homeComposerSending.value &&
+    !threadLoading.value &&
+    isLoggedIn.value &&
+    Boolean(thread.value?.id)
+})
+
 async function scrollFeedToBottom() {
   await nextTick()
   const el = feedRef.value
   if (!el) return
   el.scrollTop = el.scrollHeight
+}
+
+async function sendHomeQuestion() {
+  if (!canSendHomeQuestion.value) return
+  const text = composerDraftText.value.trim()
+  composerDraftText.value = ''
+  try {
+    await sendHomeComposerText(text)
+  } catch {
+    composerDraftText.value = text
+  }
+}
+
+function onComposerKeydown(event) {
+  if (event.key !== 'Enter' || event.shiftKey) return
+  event.preventDefault()
+  void sendHomeQuestion()
 }
 
 watch(() => messages.value.length, () => void scrollFeedToBottom())
@@ -170,6 +199,23 @@ onBeforeUnmount(() => {
         </div>
       </aside>
     </main>
+
+    <form class="home-composer" @submit.prevent="sendHomeQuestion">
+      <div class="home-composer-inner">
+        <p v-if="homeComposerErrorText" class="composer-error">{{ homeComposerErrorText }}</p>
+        <textarea
+          v-model="composerDraftText"
+          rows="1"
+          aria-label="向 Agent 提问"
+          placeholder="向 Agent 提问..."
+          :disabled="homeComposerSending || threadLoading || !isLoggedIn"
+          @keydown="onComposerKeydown"
+        ></textarea>
+        <button type="submit" class="primary-btn" :disabled="!canSendHomeQuestion">
+          {{ homeComposerSending ? '发送中' : '发送' }}
+        </button>
+      </div>
+    </form>
   </div>
 </template>
 
@@ -177,7 +223,7 @@ onBeforeUnmount(() => {
 .agent-page {
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 1.1rem;
+  padding: 1.1rem 1.1rem 7.5rem;
   color: #0f172a;
   background:
     linear-gradient(180deg, rgba(248, 250, 252, 0.96) 0%, rgba(241, 245, 249, 0.98) 100%);
@@ -250,6 +296,23 @@ onBeforeUnmount(() => {
 }
 
 .ghost-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.primary-btn {
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  background: #2563eb;
+  color: #ffffff;
+  min-height: 2.7rem;
+  padding: 0 1rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-btn:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
@@ -419,6 +482,64 @@ onBeforeUnmount(() => {
   gap: 0.85rem;
 }
 
+.home-composer {
+  position: fixed;
+  z-index: 30;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0.75rem 1.1rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(248, 250, 252, 0.92);
+  box-shadow: 0 -12px 36px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.home-composer-inner {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.65rem;
+}
+
+.home-composer textarea {
+  width: 100%;
+  max-height: 8rem;
+  min-height: 2.7rem;
+  resize: vertical;
+  padding: 0.72rem 0.8rem;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.home-composer textarea:focus {
+  outline: none;
+  border-color: rgba(37, 99, 235, 0.45);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.home-composer textarea:disabled {
+  opacity: 0.62;
+}
+
+.composer-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 0.86rem;
+}
+
 .panel-head.compact {
   margin-bottom: 0;
 }
@@ -442,6 +563,14 @@ onBeforeUnmount(() => {
 
   .message-feed {
     max-height: none;
+  }
+
+  .home-composer-inner {
+    grid-template-columns: 1fr;
+  }
+
+  .home-composer .primary-btn {
+    width: 100%;
   }
 }
 </style>

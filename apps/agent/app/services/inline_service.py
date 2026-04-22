@@ -18,6 +18,7 @@ from app.db.session import SessionLocal
 from app.models import IdempotencyKey, LearningActivity, Message, Thread, ThreadEvent, WrongBookItem
 from app.services import deepseek
 from app.services.home_context_service import build_home_context_snapshot
+from app.services import turn_cancellation
 from app.services.thread_events import append_card_update_event, patch_message_card
 from app.services.tools import ToolContext, ToolContextState, ToolError, execute_tool, lookup, to_deepseek_tools
 
@@ -333,6 +334,49 @@ def create_or_get_inline_thread(
         card=card,
         source=source,
     )
+    thread = Thread(user_id=user_id, kind="inline", parent_thread_id=parent.id, title=_title_from_snapshot(snapshot))
+    db.add(thread)
+    db.flush()
+    db.add(
+        Message(
+            thread_id=thread.id,
+            user_id=user_id,
+            role="system",
+            content=[],
+            meta={"context_snapshot": snapshot},
+        )
+    )
+    db.flush()
+    return thread
+
+
+def create_or_get_home_inline_thread(
+    db: Session,
+    *,
+    user_id: int,
+    parent_thread_id,
+) -> Thread:
+    parent = db.scalar(
+        select(Thread)
+        .where(
+            and_(
+                Thread.id == parent_thread_id,
+                Thread.user_id == user_id,
+                Thread.kind == "home",
+            )
+        )
+        .with_for_update()
+    )
+    if parent is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "parent_thread_not_found", "工作台会话不存在")
+
+    existing = _find_home_inline_thread(db, parent_thread_id=parent.id)
+    if existing is not None:
+        return existing
+
+    snapshot = build_home_context_snapshot(db, user_id=user_id)
+    snapshot["parent_thread_id"] = str(parent.id)
+    snapshot["card_id"] = "home_sticky_composer"
     thread = Thread(user_id=user_id, kind="inline", parent_thread_id=parent.id, title=_title_from_snapshot(snapshot))
     db.add(thread)
     db.flush()
@@ -704,6 +748,8 @@ def _finalize_assistant_success(
     full_text: str,
     usage: dict,
     latency_ms: int,
+    stop_reason: str = "complete",
+    write_learning_activity: bool = True,
 ) -> None:
     with SessionLocal() as db:
         thread = db.scalar(select(Thread).where(Thread.id == thread_id).with_for_update())
@@ -718,17 +764,18 @@ def _finalize_assistant_success(
         message.content = [{"type": "text", "text": full_text}, *existing_cards]
         meta = message.meta if isinstance(message.meta, dict) else {}
         message.meta = {**meta, "token_usage": usage, "latency_ms": int(latency_ms)}
-        db.add(
-            LearningActivity(
-                user_id=user_id,
-                type="concept_explained",
-                ref_type="concept_explanation",
-                ref_id=str(assistant_message_id),
-                duration_ms=int(latency_ms),
-                alignment="ad_hoc_far",
-                occurred_at=_now(),
+        if write_learning_activity:
+            db.add(
+                LearningActivity(
+                    user_id=user_id,
+                    type="concept_explained",
+                    ref_type="concept_explanation",
+                    ref_id=str(assistant_message_id),
+                    duration_ms=int(latency_ms),
+                    alignment="ad_hoc_far",
+                    occurred_at=_now(),
+                )
             )
-        )
         _append_event_to_thread(
             db,
             thread=thread,
@@ -736,7 +783,7 @@ def _finalize_assistant_success(
             event_name="message.end",
             payload={
                 "message_id": str(assistant_message_id),
-                "stop_reason": "complete",
+                "stop_reason": stop_reason,
                 "token_usage": usage,
                 "latency_ms": int(latency_ms),
             },
@@ -1161,10 +1208,14 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
     tool_rounds: list[dict] = []
     tool_context_state = ToolContextState()
     stop_reason = "complete"
+    cancel_event = turn_cancellation.register(thread_id)
 
     try:
         max_rounds = max(int(settings.tool_calling_max_rounds), 0)
         for round_num in range(1, max_rounds + 2):
+            if cancel_event.is_set():
+                stop_reason = "user_cancelled"
+                break
             is_force_text_round = round_num == max_rounds + 1
             assembler = deepseek.ToolCallAssembler()
             finish_reason = None
@@ -1176,6 +1227,9 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
                 tools=None if is_force_text_round else to_deepseek_tools(),
                 tool_choice="none" if is_force_text_round else None,
             ):
+                if cancel_event.is_set():
+                    stop_reason = "user_cancelled"
+                    break
                 _usage_add(usage, chunk.usage)
                 if chunk.tool_call_delta is not None:
                     assembler.feed(chunk.tool_call_delta)
@@ -1191,6 +1245,8 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
                         round_text_parts.append(chunk.text_delta)
                 if chunk.finish_reason:
                     finish_reason = chunk.finish_reason
+            if stop_reason == "user_cancelled":
+                break
 
             tool_calls = assembler.finalize()
             if finish_reason == "tool_calls" and tool_calls:
@@ -1201,6 +1257,9 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
                 prompt_tool_calls = []
                 tool_results = []
                 for tool_call in tool_calls:
+                    if cancel_event.is_set():
+                        stop_reason = "user_cancelled"
+                        break
                     tool_result, summary = await _execute_tool_call(
                         thread_id=thread_id,
                         assistant_message_id=assistant_message_id,
@@ -1220,6 +1279,8 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
                         )
                     )
                     tool_results.append(tool_result)
+                if stop_reason == "user_cancelled":
+                    break
 
                 prompt_messages.append({"role": "assistant", "content": "", "tool_calls": prompt_tool_calls})
                 for tool_result in tool_results:
@@ -1258,8 +1319,13 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
                 text_delta=accumulator.drain(),
             )
             full_text = accumulator.total_text()
+        if stop_reason == "user_cancelled":
+            tail = accumulator.drain()
+            _flush_text_delta(thread_id=thread_id, assistant_message_id=assistant_message_id, text_delta=tail)
+            full_text = accumulator.total_text()
         latency_ms = int((time.perf_counter() - started_at) * 1000)
-        _emit_followup_actions(thread_id=thread_id, assistant_message_id=assistant_message_id, source="home")
+        if stop_reason != "user_cancelled":
+            _emit_followup_actions(thread_id=thread_id, assistant_message_id=assistant_message_id, source="home")
         _finalize_orchestrated_assistant(
             thread_id=thread_id,
             assistant_message_id=assistant_message_id,
@@ -1295,6 +1361,8 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
             retriable=True,
             tool_rounds=tool_rounds,
         )
+    finally:
+        turn_cancellation.unregister(thread_id)
 
 
 async def run_inline_streaming_turn(*, thread_id, user_id: int, user_message_id) -> None:
@@ -1317,6 +1385,8 @@ async def run_inline_streaming_turn(*, thread_id, user_id: int, user_message_id)
     )
     started_at = time.perf_counter()
     usage = {"prompt": 0, "completion": 0}
+    stop_reason = "complete"
+    cancel_event = turn_cancellation.register(thread_id)
 
     try:
         if _is_force_inline_stream_error():
@@ -1330,6 +1400,9 @@ async def run_inline_streaming_turn(*, thread_id, user_id: int, user_message_id)
             timeout_seconds=int(settings.inline_llm_timeout_seconds),
             idle_timeout_seconds=int(settings.inline_llm_stream_idle_seconds),
         ):
+            if cancel_event.is_set():
+                stop_reason = "user_cancelled"
+                break
             if chunk.usage is not None:
                 usage = chunk.usage
             if chunk.text_delta:
@@ -1344,11 +1417,12 @@ async def run_inline_streaming_turn(*, thread_id, user_id: int, user_message_id)
         _flush_text_delta(thread_id=thread_id, assistant_message_id=assistant_message_id, text_delta=tail)
         full_text = accumulator.total_text()
         latency_ms = int((time.perf_counter() - started_at) * 1000)
-        _emit_followup_actions(
-            thread_id=thread_id,
-            assistant_message_id=assistant_message_id,
-            source=str(context_snapshot.get("source") or "practice"),
-        )
+        if stop_reason != "user_cancelled":
+            _emit_followup_actions(
+                thread_id=thread_id,
+                assistant_message_id=assistant_message_id,
+                source=str(context_snapshot.get("source") or "practice"),
+            )
         _finalize_assistant_success(
             thread_id=thread_id,
             assistant_message_id=assistant_message_id,
@@ -1356,6 +1430,8 @@ async def run_inline_streaming_turn(*, thread_id, user_id: int, user_message_id)
             full_text=full_text,
             usage=usage,
             latency_ms=latency_ms,
+            stop_reason=stop_reason,
+            write_learning_activity=stop_reason != "user_cancelled",
         )
     except deepseek.DeepSeekError as exc:
         tail = accumulator.drain()
@@ -1381,3 +1457,5 @@ async def run_inline_streaming_turn(*, thread_id, user_id: int, user_message_id)
             stop_reason="llm_error",
             retriable=True,
         )
+    finally:
+        turn_cancellation.unregister(thread_id)

@@ -13,6 +13,8 @@ const routeThreadId = computed(() => String(route.params.threadId || '').trim())
 
 const {
   agentInlineStore,
+  cancelErrorText,
+  cancelling,
   disconnectAgentStream,
   isLoggedIn,
   openLoginDialog,
@@ -20,6 +22,7 @@ const {
   sendErrorText,
   sendInlineText,
   sending,
+  stopInlineTurn,
   userAccount,
   userName
 } = useAgentInlinePage(routeThreadId)
@@ -32,6 +35,9 @@ const connectionStatus = agentInlineStore.connectionStatus
 const connectionDetailRef = agentInlineStore.connectionDetail
 const lastEventId = agentInlineStore.lastEventId
 const hasInProgressTurn = agentInlineStore.hasInProgressTurn
+const cancellationRequested = computed(() => {
+  return messages.value.some((message) => message.role === 'assistant' && message.status === 'cancelling')
+})
 
 const feedRef = ref(null)
 const draftText = ref('')
@@ -113,6 +119,11 @@ async function sendMessage() {
   } catch {
     draftText.value = text
   }
+}
+
+async function stopReply() {
+  if (!hasInProgressTurn.value || cancelling.value || cancellationRequested.value) return
+  await stopInlineTurn()
 }
 
 function onComposerKeydown(event) {
@@ -214,12 +225,15 @@ onBeforeUnmount(() => {
                 <p v-else-if="part.type === 'error'" class="inline-error">{{ part.message }}</p>
               </template>
               <span v-if="message.role === 'assistant' && message.status === 'streaming'" class="typing-dot">回复中...</span>
+              <span v-else-if="message.role === 'assistant' && message.status === 'cancelling'" class="typing-dot">正在停止...</span>
+              <span v-else-if="message.role === 'assistant' && message.status === 'cancelled'" class="cancelled-tag">已停止</span>
             </div>
           </article>
         </div>
 
         <form class="composer" @submit.prevent="sendMessage">
           <p v-if="sendErrorText" class="inline-error">{{ sendErrorText }}</p>
+          <p v-if="cancelErrorText" class="inline-error">{{ cancelErrorText }}</p>
           <textarea
             v-model="draftText"
             rows="3"
@@ -228,9 +242,18 @@ onBeforeUnmount(() => {
             @keydown="onComposerKeydown"
           ></textarea>
           <div class="composer-actions">
-            <span>{{ hasInProgressTurn ? '等待回复完成' : 'Enter 发送，Shift+Enter 换行' }}</span>
-            <button type="submit" class="primary-btn" :disabled="!canSend">
-              {{ sending || hasInProgressTurn ? '等待回复...' : '发送' }}
+            <span>{{ hasInProgressTurn ? (cancellationRequested ? '正在停止回复' : '正在回复，可点击右侧按钮停止') : 'Enter 发送，Shift+Enter 换行' }}</span>
+            <button
+              v-if="hasInProgressTurn"
+              type="button"
+              class="stop-btn"
+              :disabled="cancelling || cancellationRequested"
+              @click="stopReply"
+            >
+              {{ cancelling || cancellationRequested ? '停止中...' : '停止回复' }}
+            </button>
+            <button v-else type="submit" class="primary-btn" :disabled="!canSend">
+              {{ sending ? '发送中...' : '发送' }}
             </button>
           </div>
         </form>
@@ -480,6 +503,40 @@ onBeforeUnmount(() => {
 .typing-dot {
   color: #64748b;
   font-size: 0.82rem;
+}
+
+.cancelled-tag {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 0 0.55rem;
+  min-height: 1.55rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.stop-btn {
+  min-height: 2.45rem;
+  padding: 0 0.95rem;
+  border-radius: 8px;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  background: #fee2e2;
+  color: #991b1b;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stop-btn:hover:not(:disabled) {
+  background: #fecaca;
+}
+
+.stop-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
 }
 
 .composer {

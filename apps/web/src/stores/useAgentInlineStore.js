@@ -16,7 +16,9 @@ function createAgentInlineStore() {
   const currentUserAccount = ref('')
 
   const hasInProgressTurn = computed(() => {
-    return messages.value.some((message) => message.role === 'assistant' && message.status === 'streaming')
+    return messages.value.some(
+      (message) => message.role === 'assistant' && ['streaming', 'cancelling'].includes(message.status)
+    )
   })
 
   function resetConversation() {
@@ -327,8 +329,9 @@ function createAgentInlineStore() {
     const message = ensureMessage(messageId)
     if (!message) return
 
-    message.status = 'done'
-    message.stopReason = String(payload?.stop_reason || 'complete')
+    const stopReason = String(payload?.stop_reason || 'complete')
+    message.status = stopReason === 'user_cancelled' ? 'cancelled' : 'done'
+    message.stopReason = stopReason
     message.meta = {
       ...(message.meta || {}),
       ...(payload?.token_usage ? { token_usage: payload.token_usage } : {}),
@@ -338,6 +341,21 @@ function createAgentInlineStore() {
     if (activeMessageId.value === messageId) {
       activeMessageId.value = ''
     }
+  }
+
+  function markActiveAssistantCancellationRequested() {
+    const messageId = String(activeMessageId.value || '').trim()
+    const message = messages.value.find(
+      (item) => item.id === messageId && item.role === 'assistant' && item.status === 'streaming'
+    )
+    if (!message) return null
+
+    message.status = 'cancelling'
+    message.meta = {
+      ...(message.meta || {}),
+      cancel_requested: true
+    }
+    return message
   }
 
   function handleStreamEvent(eventName, payload, meta = {}) {
@@ -406,6 +424,7 @@ function createAgentInlineStore() {
     setConnectionStatus,
     appendToolCall,
     completeToolCall,
+    markActiveAssistantCancellationRequested,
     handleStreamEvent
   }
 }

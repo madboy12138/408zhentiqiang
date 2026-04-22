@@ -17,6 +17,10 @@ from app.prompts import load_prompt
 from app.services.deepseek import DeepSeekError, request_plan_json
 
 
+PLAN_GENERATION_FALLBACK_RATIONALE = "计划暂未生成完整。可以稍后重新生成计划。"
+SCHEMA_VIOLATION_MESSAGE = "计划生成结果不完整，请点击重新生成。"
+
+
 class GeneratedPlanTask(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -114,7 +118,7 @@ def _build_messages(prompt_text: str, context: dict, valid_from: date) -> list[d
 def _fallback_outcome(*, request_json: dict, code: str, message: str) -> PlanGenerationOutcome:
     return PlanGenerationOutcome(
         status="failed",
-        rationale="LLM 暂不可用。可以稍后重新生成计划。",
+        rationale=PLAN_GENERATION_FALLBACK_RATIONALE,
         tasks=[],
         request_json=request_json,
         response_json=None,
@@ -137,15 +141,23 @@ async def generate_plan_preview(*, user_id: int, diagnostic_test_id: str, valid_
     messages = _build_messages(prompt_text, context, start_date)
 
     if settings.agent_force_action_error == "llm_plan":
-        return _fallback_outcome(request_json=request_json, code="schema_violation", message="forced llm_plan error")
+        return _fallback_outcome(
+            request_json=request_json,
+            code="schema_violation",
+            message=SCHEMA_VIOLATION_MESSAGE,
+        )
 
     try:
         raw = await request_plan_json(messages=messages, timeout_seconds=settings.llm_plan_timeout_seconds)
         parsed = GeneratedPlan.model_validate(raw)
     except DeepSeekError as exc:
         return _fallback_outcome(request_json=request_json, code=exc.code, message=exc.message)
-    except ValidationError as exc:
-        return _fallback_outcome(request_json=request_json, code="schema_violation", message=str(exc))
+    except ValidationError:
+        return _fallback_outcome(
+            request_json=request_json,
+            code="schema_violation",
+            message=SCHEMA_VIOLATION_MESSAGE,
+        )
 
     return PlanGenerationOutcome(
         status="succeeded",

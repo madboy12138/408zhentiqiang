@@ -1,10 +1,11 @@
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../useAuth'
 import { createAgentHomeThread } from '../../services/agentClient'
 import { createAgentReviewThread } from '../../services/agentReviewClient'
 import { createAgentSseClient } from '../../services/agentSseClient'
 import { createAgentPracticeThread } from '../../services/agentPracticeClient'
+import { createHomeInlineThread, createInlineIdempotencyKey, postInlineMessage } from '../../services/agentInlineClient'
 import { submitCardActionRequest } from '../../services/cardActionClient'
 import { useAgentHomeStore } from '../../stores/useAgentHomeStore'
 
@@ -12,6 +13,8 @@ export function useAgentHomePage() {
   const auth = useAuth()
   const router = useRouter()
   const agentHomeStore = useAgentHomeStore()
+  const homeComposerSending = ref(false)
+  const homeComposerErrorText = ref('')
   const isLoggedIn = auth.isLoggedIn
   const currentUserKey = computed(() => String(auth.authState.user?.account || auth.authState.user?.id || '').trim())
   const currentUserId = computed(() => Number(agentHomeStore.currentUserId.value || 0))
@@ -131,6 +134,49 @@ export function useAgentHomePage() {
     return result
   }
 
+  async function sendHomeComposerText(text) {
+    const content = String(text || '').trim()
+    if (!content || homeComposerSending.value) return null
+    if (!isLoggedIn.value) {
+      auth.openLoginDialog()
+      return null
+    }
+
+    const parentThreadId = String(agentHomeStore.thread.value?.id || '').trim()
+    if (!parentThreadId) {
+      homeComposerErrorText.value = '工作台会话未就绪'
+      throw new Error(homeComposerErrorText.value)
+    }
+
+    homeComposerSending.value = true
+    homeComposerErrorText.value = ''
+    try {
+      const inlineThread = await createHomeInlineThread({ parentThreadId })
+      const inlineThreadId = String(inlineThread?.id || '').trim()
+      if (!inlineThreadId) {
+        throw new Error('Agent 对话响应格式异常')
+      }
+
+      await postInlineMessage({
+        threadId: inlineThreadId,
+        text: content,
+        idempotencyKey: createInlineIdempotencyKey()
+      })
+      await router.push({
+        name: 'agent-inline',
+        params: {
+          threadId: inlineThreadId
+        }
+      })
+      return inlineThread
+    } catch (error) {
+      homeComposerErrorText.value = error?.message || '发送问题失败，请稍后重试'
+      throw error
+    } finally {
+      homeComposerSending.value = false
+    }
+  }
+
   async function startPracticeTask(task) {
     const planTaskId = String(task?.id || '').trim()
     const parentThreadId = String(agentHomeStore.thread.value?.id || '').trim()
@@ -183,9 +229,12 @@ export function useAgentHomePage() {
     currentUserId,
     disconnectAgentStream,
     ensureHomeThreadAndConnect,
+    homeComposerErrorText,
+    homeComposerSending,
     isLoggedIn,
     openLoginDialog: auth.openLoginDialog,
     reconnectAgentStream,
+    sendHomeComposerText,
     startReviewTask,
     startPracticeTask,
     submitCardAction,

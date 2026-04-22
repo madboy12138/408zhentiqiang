@@ -1,13 +1,15 @@
 import { computed, ref, watch } from 'vue'
 import { useAuth } from '../useAuth'
 import { createAgentSseClient } from '../../services/agentSseClient'
-import { createInlineIdempotencyKey, postInlineMessage } from '../../services/agentInlineClient'
+import { cancelInlineTurn, createInlineIdempotencyKey, postInlineMessage } from '../../services/agentInlineClient'
 import { useAgentInlineStore } from '../../stores/useAgentInlineStore'
 
 export function useAgentInlinePage(threadIdRef) {
   const auth = useAuth()
   const agentInlineStore = useAgentInlineStore()
   const sending = ref(false)
+  const cancelling = ref(false)
+  const cancelErrorText = ref('')
   const sendErrorText = ref('')
   const isLoggedIn = auth.isLoggedIn
   const currentUserKey = computed(() => String(auth.authState.user?.account || auth.authState.user?.id || '').trim())
@@ -88,6 +90,29 @@ export function useAgentInlinePage(threadIdRef) {
     void connectInlineThread()
   }
 
+  async function stopInlineTurn() {
+    if (cancelling.value) return null
+    if (!agentInlineStore.hasInProgressTurn.value) return null
+    const threadId = currentThreadId.value
+    if (!threadId) return null
+    cancelling.value = true
+    cancelErrorText.value = ''
+    try {
+      const result = await cancelInlineTurn({ threadId })
+      agentInlineStore.markActiveAssistantCancellationRequested()
+      return result
+    } catch (error) {
+      const code = error?.detail?.code || error?.code
+      // 409 means the turn has already finished — surface as benign UX.
+      if (code !== 'no_in_progress_turn') {
+        cancelErrorText.value = error?.message || '停止回复失败，请稍后重试'
+      }
+      return null
+    } finally {
+      cancelling.value = false
+    }
+  }
+
   async function sendInlineText(text) {
     const content = String(text || '').trim()
     if (!content || sending.value || agentInlineStore.hasInProgressTurn.value) return null
@@ -109,6 +134,8 @@ export function useAgentInlinePage(threadIdRef) {
 
   return {
     agentInlineStore,
+    cancelErrorText,
+    cancelling,
     connectInlineThread,
     currentThreadId,
     disconnectAgentStream,
@@ -118,6 +145,7 @@ export function useAgentInlinePage(threadIdRef) {
     sendErrorText,
     sendInlineText,
     sending,
+    stopInlineTurn,
     userAccount: auth.userAccount,
     userName: auth.userName
   }

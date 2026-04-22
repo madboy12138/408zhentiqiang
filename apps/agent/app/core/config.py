@@ -81,7 +81,7 @@ class Settings(BaseSettings):
         "tauri://localhost",
     ]
     sse_heartbeat_seconds: int = 15
-    sse_poll_interval_seconds: float = 1.0
+    sse_poll_interval_seconds: float = 0.15
     idempotency_ttl_seconds: int = 300
     practice_questions_per_session: int = 10
     practice_default_mode: str = "study"
@@ -93,8 +93,8 @@ class Settings(BaseSettings):
     review_mastery_skip_threshold: float = 0.9
     agent_force_action_error: str = ""
     inline_max_turns_window: int = 10
-    inline_stream_flush_interval_ms: int = 100
-    inline_stream_flush_min_chars: int = 16
+    inline_stream_flush_interval_ms: int = 40
+    inline_stream_flush_min_chars: int = 4
     inline_llm_timeout_seconds: int = 120
     inline_llm_stream_idle_seconds: int = 45
     inline_context_stem_max_chars: int = 500

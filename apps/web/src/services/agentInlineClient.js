@@ -34,6 +34,18 @@ export function createInlineIdempotencyKey() {
   return bytesToUuid(bytes)
 }
 
+export async function createHomeInlineThread({ parentThreadId }) {
+  const normalizedParentThreadId = String(parentThreadId || '').trim()
+  if (!normalizedParentThreadId) {
+    throw new Error('缺少工作台线程')
+  }
+
+  return requestAgentJson(`/api/v1/threads/${encodeURIComponent(normalizedParentThreadId)}/inline`, {
+    method: 'POST',
+    defaultErrorMessage: '创建 Agent 对话失败，请稍后重试'
+  })
+}
+
 export async function postInlineMessage({ threadId, text, idempotencyKey = createInlineIdempotencyKey() }) {
   const normalizedThreadId = String(threadId || '').trim()
   if (!normalizedThreadId) {
@@ -52,4 +64,19 @@ export async function postInlineMessage({ threadId, text, idempotencyKey = creat
     },
     defaultErrorMessage: '发送消息失败，请稍后重试'
   })
+}
+
+export async function cancelInlineTurn({ threadId }) {
+  const normalizedThreadId = String(threadId || '').trim()
+  if (!normalizedThreadId) {
+    throw new Error('缺少 inline thread')
+  }
+
+  return requestAgentJson(
+    `/api/v1/threads/${encodeURIComponent(normalizedThreadId)}/turns:cancel`,
+    {
+      method: 'POST',
+      defaultErrorMessage: '停止回复失败，请稍后重试'
+    }
+  )
 }

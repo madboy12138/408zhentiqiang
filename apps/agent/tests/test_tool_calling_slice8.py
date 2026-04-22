@@ -150,6 +150,30 @@ def test_home_ask_agent_card_creates_reuses_thread_and_forced_error(app_client, 
     monkeypatch.setattr(settings, "agent_force_action_error", "")
 
 
+def test_home_sticky_composer_endpoint_creates_reuses_home_inline(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    home = create_home_thread(app_client)
+
+    first = app_client.post(f"/api/v1/threads/{home['id']}/inline", headers=auth_headers())
+    second = app_client.post(f"/api/v1/threads/{home['id']}/inline", headers=auth_headers())
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["kind"] == "inline"
+    assert first.json()["parent_thread_id"] == home["id"]
+    assert second.json()["id"] == first.json()["id"]
+    with SessionLocal() as db:
+        system_message = db.scalar(
+            select(Message).where(Message.thread_id == UUID(first.json()["id"]), Message.role == "system")
+        )
+        inline_count = db.scalar(select(func.count()).select_from(Thread).where(Thread.kind == "inline"))
+
+    snapshot = system_message.meta["context_snapshot"]
+    assert snapshot["source"] == "home"
+    assert snapshot["card_id"] == "home_sticky_composer"
+    assert inline_count == 1
+
+
 def test_home_orchestrated_turn_emits_tool_events_and_sanitizes_user_id(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
 

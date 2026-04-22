@@ -218,4 +218,46 @@ describe('useAgentInlineStore', () => {
       })
     ])
   })
+
+  it('marks the assistant message cancelled when message.end carries user_cancelled', () => {
+    store.handleStreamEvent('message.start', { message_id: 'assistant-cancel', role: 'assistant' }, { eventId: '1' })
+    store.handleStreamEvent('content.delta', {
+      message_id: 'assistant-cancel',
+      index: 0,
+      type: 'text',
+      text_delta: '部分回答'
+    })
+    expect(store.hasInProgressTurn.value).toBe(true)
+
+    store.handleStreamEvent(
+      'message.end',
+      { message_id: 'assistant-cancel', stop_reason: 'user_cancelled' },
+      { eventId: '2' }
+    )
+
+    expect(store.messages.value[0].status).toBe('cancelled')
+    expect(store.messages.value[0].stopReason).toBe('user_cancelled')
+    expect(store.activeMessageId.value).toBe('')
+    expect(store.hasInProgressTurn.value).toBe(false)
+  })
+
+  it('keeps a cancel-requested assistant turn in progress until message.end arrives', () => {
+    store.handleStreamEvent('message.start', { message_id: 'assistant-stopping', role: 'assistant' }, { eventId: '1' })
+
+    const message = store.markActiveAssistantCancellationRequested()
+
+    expect(message).toBe(store.messages.value[0])
+    expect(store.messages.value[0].status).toBe('cancelling')
+    expect(store.messages.value[0].meta.cancel_requested).toBe(true)
+    expect(store.hasInProgressTurn.value).toBe(true)
+
+    store.handleStreamEvent(
+      'message.end',
+      { message_id: 'assistant-stopping', stop_reason: 'user_cancelled' },
+      { eventId: '2' }
+    )
+
+    expect(store.messages.value[0].status).toBe('cancelled')
+    expect(store.hasInProgressTurn.value).toBe(false)
+  })
 })
