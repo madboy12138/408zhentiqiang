@@ -1,9 +1,9 @@
 from app.models.idempotency import IdempotencyKey
+from app.models.message import Message
 from app.models.diagnostic_answer import DiagnosticAnswer
 from app.models.diagnostic_test import DiagnosticTest
 from app.models.daily_retrospective import DailyRetrospective
 from app.models.learning_activity import LearningActivity
-from app.models.message import Message
 from app.models.plan_generation import PlanGeneration
 from app.models.plan_task import PlanTask
 from app.models.practice_session import PracticeSession
@@ -19,11 +19,15 @@ from app.models.user import User
 from app.models.user_activity_streak import UserActivityStreak
 from app.models.user_knowledge_state import UserKnowledgeState
 from app.models.wrong_book_item import WrongBookItem
+from app.models.ad_hoc_intent import AdHocIntent
+from app.models.concept_explanation import ConceptExplanation
 
 __all__ = [
     "DiagnosticAnswer",
     "DiagnosticTest",
     "DailyRetrospective",
+    "AdHocIntent",
+    "ConceptExplanation",
     "IdempotencyKey",
     "LearningActivity",
     "Message",

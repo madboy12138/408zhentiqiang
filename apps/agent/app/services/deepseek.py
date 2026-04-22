@@ -78,6 +78,17 @@ def _extract_json_object(text: str) -> dict:
     return value
 
 
+def _json_http_timeout(timeout_seconds: int | None = None) -> httpx.Timeout:
+    total = float(timeout_seconds or settings.llm_plan_timeout_seconds)
+    return httpx.Timeout(
+        total,
+        connect=2.0,
+        read=float(settings.tool_http_read_timeout_seconds),
+        write=2.0,
+        pool=1.0,
+    )
+
+
 async def request_json_completion(
     *,
     messages: list[dict],
@@ -104,7 +115,7 @@ async def request_json_completion(
 
     last_error: Exception | None = None
     error_message = "DeepSeek 请求失败"
-    async with httpx.AsyncClient(timeout=timeout) as client:
+    async with httpx.AsyncClient(timeout=_json_http_timeout(int(timeout))) as client:
         for attempt in range(attempts):
             try:
                 response = await client.post(url, headers=headers, json=payload)
@@ -132,6 +143,22 @@ async def request_json_completion(
 
 async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None = None) -> dict:
     return await request_json_completion(messages=messages, timeout_seconds=timeout_seconds, temperature=0.2)
+
+
+async def chat_completion_json(
+    *,
+    messages: list[dict],
+    timeout_seconds: int | None = None,
+    temperature: float = 0.1,
+    response_format: dict | None = None,
+) -> dict:
+    return await request_json_completion(
+        messages=messages,
+        timeout_seconds=timeout_seconds,
+        temperature=temperature,
+        max_retries=0,
+        response_format=response_format or {"type": "json_object"},
+    )
 
 
 def _normalize_usage(raw_usage) -> dict | None:

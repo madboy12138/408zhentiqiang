@@ -105,8 +105,16 @@ def test_tool_registry_exports_two_read_only_tools() -> None:
     tools = to_deepseek_tools()
     names = {tool["function"]["name"] for tool in tools}
 
-    assert names == {"get_today_plan", "get_mastery_summary"}
+    assert names == {
+        "get_today_plan",
+        "get_mastery_summary",
+        "classify_ad_hoc_intent",
+        "fetch_concept_explanation",
+        "write_learning_activity",
+    }
     assert lookup("get_today_plan") is not None
+    assert lookup("get_today_plan").is_side_effect is False
+    assert lookup("get_mastery_summary").is_side_effect is False
     assert tools[0]["type"] == "function"
     assert "parameters" in tools[0]["function"]
 

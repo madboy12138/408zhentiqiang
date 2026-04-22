@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
 from pydantic import ValidationError
-from sqlalchemy import and_, select
+from sqlalchemy import and_, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import AGENT_ROOT, settings
@@ -18,10 +18,36 @@ from app.db.session import SessionLocal
 from app.models import IdempotencyKey, LearningActivity, Message, Thread, ThreadEvent, WrongBookItem
 from app.services import deepseek
 from app.services.home_context_service import build_home_context_snapshot
-from app.services.tools import execute_tool, lookup, to_deepseek_tools
+from app.services.thread_events import append_card_update_event, patch_message_card
+from app.services.tools import ToolContext, ToolContextState, ToolError, execute_tool, lookup, to_deepseek_tools
 
 
-PROMPT_VERSION = "1.0"
+CONCEPT_PROMPT_PATH = Path(AGENT_ROOT) / "app" / "prompts" / "concept_explain.md"
+HOME_ORCHESTRATOR_PROMPT_PATH = Path(AGENT_ROOT) / "app" / "prompts" / "home_orchestrator.md"
+
+
+def _split_prompt_frontmatter(raw: str) -> tuple[dict, str]:
+    if not raw.startswith("---"):
+        return {}, raw.strip()
+    parts = raw.split("---", 2)
+    if len(parts) != 3:
+        return {}, raw.strip()
+    meta: dict[str, str] = {}
+    for line in parts[1].splitlines():
+        if ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        meta[key.strip()] = value.strip().strip('"')
+    return meta, parts[2].strip()
+
+
+def _prompt_version(path: Path, *, default: str = "1.0") -> str:
+    meta, _body = _split_prompt_frontmatter(path.read_text(encoding="utf-8"))
+    return str(meta.get("version") or default)
+
+
+CONCEPT_EXPLAIN_PROMPT_VERSION = _prompt_version(CONCEPT_PROMPT_PATH)
+HOME_ORCHESTRATOR_PROMPT_VERSION = _prompt_version(HOME_ORCHESTRATOR_PROMPT_PATH)
 IDEMPOTENCY_ACTION = "inline_thread.post_user_message"
 MAX_INLINE_INPUT_CHARS = 2000
 FORCED_INLINE_ERROR_PARTIAL_TEXT = "这是已生成的部分回答。"
@@ -513,13 +539,8 @@ def cache_inline_response(db: Session, *, user_id: int, key, response: dict) -> 
 
 
 def _prompt_template_body() -> str:
-    path = Path(AGENT_ROOT) / "app" / "prompts" / "concept_explain.md"
-    raw = path.read_text(encoding="utf-8")
-    if raw.startswith("---"):
-        parts = raw.split("---", 2)
-        if len(parts) == 3:
-            return parts[2].strip()
-    return raw.strip()
+    _meta, body = _split_prompt_frontmatter(CONCEPT_PROMPT_PATH.read_text(encoding="utf-8"))
+    return body
 
 
 def _options_compact(options: list[dict]) -> str:
@@ -566,13 +587,8 @@ def build_prompt_messages(*, context_snapshot: dict, history: list[Message]) -> 
 
 
 def _home_prompt_template_body() -> str:
-    path = Path(AGENT_ROOT) / "app" / "prompts" / "home_orchestrator.md"
-    raw = path.read_text(encoding="utf-8")
-    if raw.startswith("---"):
-        parts = raw.split("---", 2)
-        if len(parts) == 3:
-            return parts[2].strip()
-    return raw.strip()
+    _meta, body = _split_prompt_frontmatter(HOME_ORCHESTRATOR_PROMPT_PATH.read_text(encoding="utf-8"))
+    return body
 
 
 def _json_compact(value) -> str:
@@ -618,7 +634,7 @@ def _load_prompt_inputs(db: Session, *, thread_id, user_id: int) -> tuple[dict, 
     return snapshot, messages
 
 
-def _create_assistant_placeholder(*, thread_id, user_id: int, user_message_id) -> UUID:
+def _create_assistant_placeholder(*, thread_id, user_id: int, user_message_id, prompt_meta: dict) -> UUID:
     assistant_id = uuid4()
     with SessionLocal() as db:
         thread = db.scalar(select(Thread).where(and_(Thread.id == thread_id, Thread.user_id == user_id)).with_for_update())
@@ -631,7 +647,7 @@ def _create_assistant_placeholder(*, thread_id, user_id: int, user_message_id) -
             role="assistant",
             content=[],
             meta={
-                "prompt_version": PROMPT_VERSION,
+                **prompt_meta,
                 "model": settings.deepseek_model,
                 "context_snapshot_ref": str(user_message_id),
             },
@@ -694,7 +710,12 @@ def _finalize_assistant_success(
         message = db.scalar(select(Message).where(Message.id == assistant_message_id).with_for_update())
         if thread is None or message is None:
             return
-        message.content = [{"type": "text", "text": full_text}]
+        existing_cards = [
+            part
+            for part in (message.content or [])
+            if isinstance(part, dict) and part.get("type") == "card"
+        ]
+        message.content = [{"type": "text", "text": full_text}, *existing_cards]
         meta = message.meta if isinstance(message.meta, dict) else {}
         message.meta = {**meta, "token_usage": usage, "latency_ms": int(latency_ms)}
         db.add(
@@ -704,7 +725,7 @@ def _finalize_assistant_success(
                 ref_type="concept_explanation",
                 ref_id=str(assistant_message_id),
                 duration_ms=int(latency_ms),
-                alignment="unaligned",
+                alignment="ad_hoc_far",
                 occurred_at=_now(),
             )
         )
@@ -739,7 +760,12 @@ def _finalize_assistant_error(
         message = db.scalar(select(Message).where(Message.id == assistant_message_id).with_for_update())
         if thread is None or message is None:
             return
-        message.content = [{"type": "text", "text": full_text}]
+        existing_cards = [
+            part
+            for part in (message.content or [])
+            if isinstance(part, dict) and part.get("type") == "card"
+        ]
+        message.content = [{"type": "text", "text": full_text}, *existing_cards]
         meta = message.meta if isinstance(message.meta, dict) else {}
         message.meta = {
             **meta,
@@ -850,18 +876,107 @@ def _emit_tool_result_event(
     )
 
 
-def _run_tool_executor(*, name: str, caller_user_id: int, arguments: dict) -> dict:
+def _apply_tool_statement_timeout(db: Session, *, enabled: bool) -> None:
+    if not enabled:
+        return
+    bind = db.get_bind()
+    if bind.dialect.name == "sqlite":
+        return
+    timeout_ms = max(int(settings.tool_db_statement_timeout_ms), 1)
+    db.execute(text("SELECT set_config('statement_timeout', :ms, true)").bindparams(ms=str(timeout_ms)))
+
+
+def _emit_card_part_event(*, thread_id, assistant_message_id, card: dict) -> None:
+    card_payload = card if isinstance(card, dict) else {}
+    if not card_payload.get("card_id"):
+        card_payload["card_id"] = str(uuid4())
+    card_payload["type"] = "card"
     with SessionLocal() as db:
-        return execute_tool(db, name=name, caller_user_id=caller_user_id, arguments=arguments)
+        thread = db.scalar(select(Thread).where(Thread.id == thread_id).with_for_update())
+        message = db.scalar(select(Message).where(Message.id == assistant_message_id).with_for_update())
+        if thread is None or message is None:
+            return
+        existing_content = message.content if isinstance(message.content, list) else []
+        existing_card_count = sum(
+            1 for part in existing_content if isinstance(part, dict) and part.get("type") == "card"
+        )
+        event_index = existing_card_count + 1
+        if not any(
+            isinstance(part, dict)
+            and part.get("type") == "card"
+            and str(part.get("card_id") or "") == str(card_payload.get("card_id") or "")
+            for part in existing_content
+        ):
+            message.content = [*existing_content, card_payload]
+        _append_event_to_thread(
+            db,
+            thread=thread,
+            message_id=assistant_message_id,
+            event_name="content.delta",
+            payload={
+                "message_id": str(assistant_message_id),
+                "index": event_index,
+                "type": "card",
+                "card": card_payload,
+            },
+        )
+        db.commit()
+
+
+def _emit_card_patch_event(*, assistant_message_id, card_id: str, patch: dict) -> bool:
+    try:
+        card_uuid = UUID(str(card_id))
+    except (TypeError, ValueError):
+        return False
+    with SessionLocal() as db:
+        message = db.scalar(select(Message).where(Message.id == assistant_message_id).with_for_update())
+        if message is None:
+            return False
+        patch_message_card(message, card_id=card_uuid, patch=patch)
+        append_card_update_event(db, message=message, card_id=card_uuid, patch=patch)
+        db.commit()
+    return True
+
+
+def _run_tool_executor(
+    *,
+    name: str,
+    caller_user_id: int,
+    arguments: dict,
+    emit_card_part=None,
+    emit_card_patch=None,
+    tool_context: ToolContext | None = None,
+) -> dict:
+    with SessionLocal() as db:
+        spec = lookup(name)
+        _apply_tool_statement_timeout(db, enabled=bool(spec and spec.is_side_effect))
+        try:
+            result = execute_tool(
+                db,
+                name=name,
+                caller_user_id=caller_user_id,
+                arguments=arguments,
+                emit_card_part=emit_card_part,
+                emit_card_patch=emit_card_patch,
+                tool_context=tool_context,
+            )
+            db.commit()
+            return result
+        except Exception:
+            db.rollback()
+            raise
 
 
 async def _execute_tool_call(
     *,
     thread_id,
     assistant_message_id,
+    user_message_id,
     caller_user_id: int,
     round_num: int,
     raw_tool_call: dict,
+    raw_user_text: str,
+    tool_context_state: ToolContextState,
 ) -> tuple[dict, dict]:
     tool_call_id = str(raw_tool_call.get("id") or f"call_{uuid4().hex}")
     name = str(raw_tool_call.get("name") or "").strip()
@@ -879,6 +994,7 @@ async def _execute_tool_call(
     started_at = time.perf_counter()
     result = None
     error = None
+    tool_context = None
     if not name or lookup(name) is None:
         error = {"code": "unknown_tool", "message": "未知工具"}
     elif parse_error == "arguments_too_large":
@@ -888,6 +1004,30 @@ async def _execute_tool_call(
     elif parse_error is not None:
         error = {"code": "invalid_arguments", "message": "工具参数不是合法 JSON object"}
     else:
+        tool_context = ToolContext(
+            thread_id=thread_id,
+            assistant_message_id=assistant_message_id,
+            user_message_id=user_message_id,
+            user_id=caller_user_id,
+            round_num=round_num,
+            raw_user_text=raw_user_text,
+            state=tool_context_state,
+        )
+
+        def emit_card_part(card: dict) -> None:
+            _emit_card_part_event(
+                thread_id=thread_id,
+                assistant_message_id=assistant_message_id,
+                card=card,
+            )
+
+        def emit_card_patch(card_id: str, patch: dict) -> bool:
+            return _emit_card_patch_event(
+                assistant_message_id=assistant_message_id,
+                card_id=card_id,
+                patch=patch,
+            )
+
         try:
             result = await asyncio.wait_for(
                 asyncio.to_thread(
@@ -895,15 +1035,29 @@ async def _execute_tool_call(
                     name=name,
                     caller_user_id=caller_user_id,
                     arguments=arguments,
+                    emit_card_part=emit_card_part,
+                    emit_card_patch=emit_card_patch,
+                    tool_context=tool_context,
                 ),
                 timeout=float(settings.tool_execution_timeout_seconds),
             )
             result = _truncate_tool_result(result if isinstance(result, dict) else {"value": result})
+            if name == "classify_ad_hoc_intent" and isinstance(result, dict):
+                tool_context_state.last_intent_type = str(result.get("intent_type") or "")
+                try:
+                    tool_context_state.last_intent_confidence = float(result.get("confidence"))
+                except (TypeError, ValueError):
+                    tool_context_state.last_intent_confidence = None
+                raw_point_ids = result.get("point_ids") if isinstance(result.get("point_ids"), list) else []
+                tool_context_state.last_intent_point_ids = [str(item) for item in raw_point_ids]
+                tool_context_state.last_out_of_scope = bool(result.get("out_of_scope"))
         except asyncio.TimeoutError:
             error = {"code": "tool_timeout", "message": "工具执行超时"}
         except ValidationError as exc:
             first = exc.errors()[0] if exc.errors() else {}
             error = {"code": "invalid_arguments", "message": str(first.get("msg") or "参数校验失败")}
+        except ToolError as exc:
+            error = {"code": exc.code, "message": exc.message}
         except Exception as exc:
             error = {"code": "tool_failed", "message": str(exc) or "工具执行失败"}
 
@@ -922,6 +1076,7 @@ async def _execute_tool_call(
         "name": name,
         "duration_ms": duration_ms,
         "status": "error" if error else "ok",
+        "side_effects": tool_context.consume_side_effects() if tool_context is not None else [],
     }
     if error:
         summary["error_code"] = error["code"]
@@ -951,7 +1106,12 @@ def _finalize_orchestrated_assistant(
         message = db.scalar(select(Message).where(Message.id == assistant_message_id).with_for_update())
         if thread is None or message is None:
             return
-        message.content = [{"type": "text", "text": full_text}]
+        existing_cards = [
+            part
+            for part in (message.content or [])
+            if isinstance(part, dict) and part.get("type") == "card"
+        ]
+        message.content = [{"type": "text", "text": full_text}, *existing_cards]
         meta = message.meta if isinstance(message.meta, dict) else {}
         message.meta = {
             **meta,
@@ -978,11 +1138,17 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
     with SessionLocal() as db:
         context_snapshot, history = _load_prompt_inputs(db, thread_id=thread_id, user_id=user_id)
         prompt_messages = build_orchestrated_prompt_messages(context_snapshot=context_snapshot, history=history)
+        user_message = db.get(Message, UUID(str(user_message_id)))
+        raw_user_text = _message_text(user_message) if user_message is not None else ""
 
     assistant_message_id = _create_assistant_placeholder(
         thread_id=thread_id,
         user_id=user_id,
         user_message_id=user_message_id,
+        prompt_meta={
+            "prompt_version": HOME_ORCHESTRATOR_PROMPT_VERSION,
+            "home_orchestrator_version": HOME_ORCHESTRATOR_PROMPT_VERSION,
+        },
     )
     accumulator = _TextAccumulator(
         min_chars=int(settings.inline_stream_flush_min_chars),
@@ -991,6 +1157,7 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
     started_at = time.perf_counter()
     usage = {"prompt": 0, "completion": 0}
     tool_rounds: list[dict] = []
+    tool_context_state = ToolContextState()
     stop_reason = "complete"
 
     try:
@@ -1033,9 +1200,12 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
                     tool_result, summary = await _execute_tool_call(
                         thread_id=thread_id,
                         assistant_message_id=assistant_message_id,
+                        user_message_id=user_message_id,
                         caller_user_id=user_id,
                         round_num=round_num,
                         raw_tool_call=tool_call,
+                        raw_user_text=raw_user_text,
+                        tool_context_state=tool_context_state,
                     )
                     tool_rounds.append(summary)
                     prompt_tool_calls.append(
@@ -1123,6 +1293,10 @@ async def run_inline_streaming_turn(*, thread_id, user_id: int, user_message_id)
         thread_id=thread_id,
         user_id=user_id,
         user_message_id=user_message_id,
+        prompt_meta={
+            "prompt_version": CONCEPT_EXPLAIN_PROMPT_VERSION,
+            "inline_prompt_version": CONCEPT_EXPLAIN_PROMPT_VERSION,
+        },
     )
     accumulator = _TextAccumulator(
         min_chars=int(settings.inline_stream_flush_min_chars),

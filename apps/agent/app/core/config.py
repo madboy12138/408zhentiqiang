@@ -108,6 +108,14 @@ class Settings(BaseSettings):
     tool_execution_timeout_seconds: int = 8
     tool_arguments_max_chars: int = 4000
     tool_result_max_chars: int = 8000
+    ad_hoc_intent_confidence_threshold: float = 0.7
+    concept_explanation_min_segments: int = 3
+    concept_explanation_max_segments: int = 5
+    concept_explanation_segment_max_chars: int = 200
+    concept_explanation_llm_timeout_seconds: int = 30
+    classify_intent_llm_timeout_seconds: int = 15
+    tool_db_statement_timeout_ms: int = 7500
+    tool_http_read_timeout_seconds: int = 7
 
     @field_validator("review_intervals_days", mode="before")
     @classmethod

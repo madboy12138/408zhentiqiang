@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import CardPart from '../components/agent/parts/CardPart.vue'
 import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
 import MarkdownPart from '../components/agent/parts/MarkdownPart.vue'
 import ToolCallPart from '../components/agent/parts/ToolCallPart.vue'
@@ -126,7 +127,11 @@ watch(
       .filter((part) => part.type === 'tool_call')
       .map((part) => `${part.tool_call_id}:${part.status}:${part.duration_ms ?? ''}`)
       .join(',')
-    return `${message.id}:${message.text}:${message.parts.length}:${message.status}:${toolState}`
+    const cardState = (message.parts || [])
+      .filter((part) => part.type === 'card')
+      .map((part) => `${part.card_id}:${part.state}:${part.actions?.length ?? 0}`)
+      .join(',')
+    return `${message.id}:${message.text}:${message.parts.length}:${message.status}:${toolState}:${cardState}`
   }).join('|'),
   () => void scrollFeedToBottom()
 )
@@ -198,6 +203,7 @@ onBeforeUnmount(() => {
               <template v-for="(part, index) in message.parts" :key="`${message.id}-${part.type}-${index}`">
                 <pre v-if="message.role === 'user' && part.type === 'text'" class="user-text">{{ part.text }}</pre>
                 <MarkdownPart v-else-if="part.type === 'text'" :text="part.text" />
+                <CardPart v-else-if="part.type === 'card'" :part="part" />
                 <ToolCallPart v-else-if="part.type === 'tool_call'" :part="part" />
                 <FollowupActionsBar
                   v-else-if="part.type === 'followup_actions'"

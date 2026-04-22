@@ -88,6 +88,7 @@ function createAgentInlineStore() {
       role,
       text: '',
       parts: [],
+      cardIds: [],
       status: 'streaming',
       stopReason: '',
       meta: {}
@@ -127,6 +128,22 @@ function createAgentInlineStore() {
     return message.parts.length
   }
 
+  function normalizeCardPart(rawCard = {}) {
+    if (!rawCard || typeof rawCard !== 'object') return null
+    const cardId = String(rawCard.card_id || '').trim()
+    if (!cardId) return null
+    return {
+      type: 'card',
+      card_id: cardId,
+      card_type: String(rawCard.card_type || ''),
+      card_version: String(rawCard.card_version || ''),
+      state: String(rawCard.state || 'active'),
+      payload: rawCard.payload && typeof rawCard.payload === 'object' ? rawCard.payload : {},
+      actions: Array.isArray(rawCard.actions) ? rawCard.actions : [],
+      meta: rawCard.meta && typeof rawCard.meta === 'object' ? rawCard.meta : {}
+    }
+  }
+
   function appendTextDelta(payload = {}) {
     const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
     const message = ensureMessage(messageId)
@@ -159,6 +176,30 @@ function createAgentInlineStore() {
       type: 'followup_actions',
       actions
     })
+  }
+
+  function appendCardPart(payload = {}) {
+    const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
+    const message = ensureMessage(messageId)
+    if (!message) return
+
+    const card = normalizeCardPart(payload?.card || payload)
+    if (!card) return
+
+    const existingIndex = message.parts.findIndex((part) => part?.type === 'card' && part.card_id === card.card_id)
+    if (existingIndex >= 0) {
+      message.parts.splice(existingIndex, 1, card)
+    } else {
+      const partIndex = resolvePartIndex(payload, message)
+      message.parts.splice(partIndex, 0, card)
+    }
+
+    if (!Array.isArray(message.cardIds)) {
+      message.cardIds = []
+    }
+    if (!message.cardIds.includes(card.card_id)) {
+      message.cardIds.push(card.card_id)
+    }
   }
 
   function appendErrorPart(payload = {}) {
@@ -233,12 +274,51 @@ function createAgentInlineStore() {
   }
 
   function appendMessageDelta(payload = {}) {
+    if (payload?.type === 'card') {
+      appendCardPart(payload)
+      return
+    }
     if (payload?.type === 'followup_actions') {
       appendFollowupActions(payload)
       return
     }
     if (payload?.type === 'text') {
       appendTextDelta(payload)
+    }
+  }
+
+  function applyCardPatch(payload = {}) {
+    const cardId = String(payload?.card_id || '').trim()
+    const patch = payload?.patch && typeof payload.patch === 'object' ? payload.patch : {}
+    if (!cardId) return
+
+    for (const message of messages.value) {
+      if (Array.isArray(message.cardIds) && !message.cardIds.includes(cardId)) {
+        continue
+      }
+
+      const cardPart = message.parts?.find((part) => part?.type === 'card' && part.card_id === cardId)
+      if (!cardPart) continue
+
+      if (patch.state !== undefined) {
+        cardPart.state = String(patch.state || '')
+      }
+      if (patch.payload && typeof patch.payload === 'object') {
+        cardPart.payload = {
+          ...(cardPart.payload || {}),
+          ...patch.payload
+        }
+      }
+      if (patch.actions !== undefined) {
+        cardPart.actions = Array.isArray(patch.actions) ? patch.actions : []
+      }
+      if (patch.meta && typeof patch.meta === 'object') {
+        cardPart.meta = {
+          ...(cardPart.meta || {}),
+          ...patch.meta
+        }
+      }
+      return
     }
   }
 
@@ -291,6 +371,11 @@ function createAgentInlineStore() {
         ...(payload || {}),
         status: payload?.error ? 'error' : 'ok'
       })
+      return
+    }
+
+    if (eventName === 'card.update') {
+      applyCardPatch(payload || {})
       return
     }
 

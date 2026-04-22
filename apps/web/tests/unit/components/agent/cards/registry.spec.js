@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
 import DailyRetrospectiveCard from '../../../../../src/components/agent/cards/DailyRetrospectiveCard.vue'
+import ConceptExplanationCard from '../../../../../src/components/agent/cards/ConceptExplanationCard.vue'
 import HomeAskAgentCard from '../../../../../src/components/agent/cards/HomeAskAgentCard.vue'
 import { resolveCardRenderer } from '../../../../../src/components/agent/cards/registry.js'
 
 describe('agent card registry', () => {
+  it('resolves the concept explanation card renderer', () => {
+    expect(
+      resolveCardRenderer({
+        card_type: 'concept_explanation_card',
+        card_version: '1.0'
+      })
+    ).toBe(ConceptExplanationCard)
+  })
+
   it('resolves the daily retrospective card renderer', () => {
     expect(
       resolveCardRenderer({

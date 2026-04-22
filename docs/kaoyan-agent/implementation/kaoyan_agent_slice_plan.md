@@ -6,7 +6,7 @@ type: project
 
 **锚决策：** [web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[tech_stack.md](../decisions/tech_stack.md)；[repo_structure.md](../decisions/repo_structure.md)
 
-**最近更新：** 2026-04-22（完成 Slice 8：home-origin inline + DeepSeek tools 编排 + 2 个只读工具 + Playwright 验收）
+**最近更新：** 2026-04-22（起草 Slice 9 设计文档：Journey #12 `learn_concept` 分支 + 3 个新工具 + 0007 迁移 + Slice 8 §13.1 副作用工具硬前置）
 **原始范围（Walking Skeleton）：** MVP 旅程 #1 完整 + #2 最薄（仅次日 greeting 模板），分 Slice 1-3
 **当前实际范围：** Walking Skeleton 主链路已于 Slice 3 完成；后续按旅程继续扩 slice，不再与"Walking Skeleton"边界绑定
 **实施模式：** 每个 slice 一个 sub-branch `feature/kaoyan-agent-slice-{n}` → 合回 `feature/kaoyan-agent`；每 slice 以验收脚本作为 PR merge gate；超出当前 slice 的功能 MUST 推到下一 slice（避免 scope creep）
@@ -23,7 +23,7 @@ type: project
 | 6 | Inline Concept Explainer（题卡下"问 Agent" + 真流式 SSE + Markdown/KaTeX + `concept_explained` 写入） | #7 | 已完成 | `466c759`；[slice_6 文档](./slices/walking_skeleton_slice_6.md) |
 | 7 | Daily Retrospective + Streak 面板（D+1 首开自动复盘卡 + 7 段证据聚合 + LLM 结构化评价 + 生成明日计划 + 未完成滚入 ≤3 次） | #8 | 已完成 | [slice_7 文档](./slices/walking_skeleton_slice_7.md) |
 | 8 | LLM Tool-Calling 编排地基（home-origin inline + DeepSeek `tools` + registry + 3 轮循环 + 2 个只读烟雾工具 `get_today_plan` / `get_mastery_summary`） | #7 Q12 / #12 前置 | 已完成 | [slice_8 文档](./slices/walking_skeleton_slice_8.md) |
-| 9 | Ad-hoc 概念学习（`classify_ad_hoc_intent` + `fetch_concept_explanation` + 首个副作用工具 `write_learning_activity` + 新卡 `concept_explanation_card` + `learning_activities.alignment` / `ad_hoc_intents` 表） | #12（`learn_concept` 分支；`practice_topic` / `switch_plan` / `watch_lecture` 等分支延后） | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md)（slice 设计待起草） |
+| 9 | Ad-hoc 概念学习（`classify_ad_hoc_intent` + `fetch_concept_explanation` + 首个副作用工具 `write_learning_activity` + 新卡 `concept_explanation_card` + 0007 迁移 `ad_hoc_intents` / `concept_explanations` / `learning_activities.alignment` CHECK） | #12（`learn_concept` 分支；`practice_topic` / `switch_plan` / `watch_lecture` 等分支延后） | 起草中 | [slice_9 文档](./slices/walking_skeleton_slice_9.md) + [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md) |
 | 10 | Ad-hoc 刷题（`search_questions_by_point` + 首个跨 thread 副作用工具 `create_ad_hoc_practice_session` + 新卡 `ad_hoc_practice_launch_card`；practice thread 起点后全链路复用 Slice 4） | #12（`practice_topic` 分支；`switch_plan` / 复盘双栏融合 / 讲解卡按钮 handler 延后） | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md)（slice 设计待起草） |
 | 11 | 复盘双栏融合 + Agent 主动提醒（`daily_retrospective:2` 扩 `off_plan_activities[]` / `deviation_rate_week`；首个"主动推卡"：`replan_suggestion_card` 在连续 ≥5 次 `ad_hoc_far` 时自动推；`ad_hoc_far_counter_service`） | #8 + #12 闭环（`switch_plan` 永久版延后 Slice 12） | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md) + [journey_8 文档](../journeys/journey_8_daily_retrospective.md)（slice 设计待起草） |
 | 12 | `switch_plan` 全链路（今日 swap + 永久 regenerate + 24h 撤销；新工具 `propose_plan_swap` / `apply_plan_swap` / `propose_plan_regenerate` / `apply_plan_regenerate` / `undo_plan_revision`；新卡 `plan_swap_confirm_card` / `plan_regenerate_preview_card`；迁移 `0008_slice12_plan_override`：`study_plans.manual_override` + `plan_revisions` 表） | #12（`switch_plan` 分支）+ 闭合 Slice 11 `replan_suggestion_card` 按钮 handler；`watch_lecture` 因数据连接器未建延后 | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md)（slice 设计待起草） |

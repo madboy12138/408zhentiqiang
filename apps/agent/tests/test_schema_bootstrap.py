@@ -17,6 +17,8 @@ def test_agent_metadata_includes_expected_tables() -> None:
     assert "kaoyan_agent.idempotency_keys" in table_names
     assert "kaoyan_agent.self_assessments" in table_names
     assert "kaoyan_agent.learning_activities" in table_names
+    assert "kaoyan_agent.ad_hoc_intents" in table_names
+    assert "kaoyan_agent.concept_explanations" in table_names
     assert "kaoyan_agent.diagnostic_tests" in table_names
     assert "kaoyan_agent.diagnostic_answers" in table_names
     assert "kaoyan_agent.daily_retrospectives" in table_names
@@ -47,6 +49,8 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "idempotency_keys" in names
     assert "self_assessments" in names
     assert "learning_activities" in names
+    assert "ad_hoc_intents" in names
+    assert "concept_explanations" in names
     assert "diagnostic_tests" in names
     assert "diagnostic_answers" in names
     assert "daily_retrospectives" in names
@@ -62,7 +66,7 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "wrong_book_items" in names
 
 
-def test_agent_alembic_head_remains_slice7_retrospective() -> None:
+def test_agent_alembic_head_remains_slice9_adhoc_learning() -> None:
     versions_dir = Path(__file__).resolve().parents[1] / "alembic" / "versions"
     revisions = sorted(path.stem for path in versions_dir.glob("*.py"))
-    assert revisions[-1] == "0006_slice7_retrospective"
+    assert revisions[-1] == "0007_slice9_adhoc_learning"

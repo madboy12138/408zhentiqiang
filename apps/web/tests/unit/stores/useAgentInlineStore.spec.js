@@ -152,4 +152,70 @@ describe('useAgentInlineStore', () => {
     ])
     expect(store.lastEventId.value).toBe('3')
   })
+
+  it('stores card deltas and applies card.update patches to inline messages', () => {
+    store.handleStreamEvent('message.start', { message_id: 'assistant-card', role: 'assistant' }, { eventId: '1' })
+    store.handleStreamEvent(
+      'content.delta',
+      {
+        message_id: 'assistant-card',
+        index: 0,
+        type: 'card',
+        card: {
+          card_id: 'concept-card-1',
+          card_type: 'concept_explanation_card',
+          card_version: '1.0',
+          state: 'pending',
+          payload: {
+            point_id: 'ds.tree.bptree',
+            point_name: 'B+ 树',
+            explanation_md: ''
+          },
+          actions: []
+        }
+      },
+      { eventId: '2' }
+    )
+    store.handleStreamEvent(
+      'card.update',
+      {
+        card_id: 'concept-card-1',
+        patch: {
+          state: 'active',
+          payload: {
+            explanation_md: 'B+ 树的叶子结点串成有序链表。',
+            alignment: 'aligned',
+            in_today_plan: true
+          },
+          actions: [
+            { action_id: 'mark_helpful', label: '有帮助', handler: 'client' },
+            { action_id: 'practice_with_concept', label: '刷 3 题巩固', disabled: true }
+          ]
+        }
+      },
+      { eventId: '3' }
+    )
+
+    expect(store.lastEventId.value).toBe('3')
+    expect(store.messages.value[0].cardIds).toEqual(['concept-card-1'])
+    expect(store.messages.value[0].parts).toEqual([
+      expect.objectContaining({
+        type: 'card',
+        card_id: 'concept-card-1',
+        card_type: 'concept_explanation_card',
+        state: 'active',
+        payload: expect.objectContaining({
+          point_id: 'ds.tree.bptree',
+          point_name: 'B+ 树',
+          explanation_md: 'B+ 树的叶子结点串成有序链表。',
+          alignment: 'aligned',
+          in_today_plan: true
+        }),
+        actions: [
+          { action_id: 'mark_helpful', label: '有帮助', handler: 'client' },
+          { action_id: 'practice_with_concept', label: '刷 3 题巩固', disabled: true }
+        ]
+      })
+    ])
+  })
 })

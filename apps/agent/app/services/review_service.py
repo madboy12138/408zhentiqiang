@@ -399,7 +399,7 @@ def _finish_review_session(
                 ref_type="review_session",
                 ref_id=str(session.id),
                 duration_ms=int(session.total_time_ms or 0),
-                alignment="unaligned",
+                alignment="ad_hoc_far",
                 occurred_at=now,
             )
         )

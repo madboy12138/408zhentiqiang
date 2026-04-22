@@ -19,6 +19,9 @@ def _build_engine():
     database_url = build_sync_database_url(settings.database_url)
     if database_url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
+    elif database_url.startswith("postgresql"):
+        timeout_ms = max(int(settings.tool_db_statement_timeout_ms), 1)
+        kwargs["connect_args"] = {"options": f"-c statement_timeout={timeout_ms}"}
     return create_engine(database_url, **kwargs)
 
 

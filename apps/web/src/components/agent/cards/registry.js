@@ -10,8 +10,10 @@ import PracticeSummaryCard from './PracticeSummaryCard.vue'
 import WrongBookCard from './WrongBookCard.vue'
 import SelfAssessmentCard from './SelfAssessmentCard.vue'
 import DailyRetrospectiveCard from './DailyRetrospectiveCard.vue'
+import ConceptExplanationCard from './ConceptExplanationCard.vue'
 
 const CARD_REGISTRY = new Map([
+  ['concept_explanation_card:1', ConceptExplanationCard],
   ['diagnostic_test:1', DiagnosticTestCard],
   ['greeting:1', GreetingCard],
   ['home_ask_agent_card:1', HomeAskAgentCard],
