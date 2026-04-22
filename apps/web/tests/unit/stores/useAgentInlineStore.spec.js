@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { useAgentInlineStore } from '../../../src/stores/useAgentInlineStore.js'
+
+describe('useAgentInlineStore', () => {
+  let store
+
+  beforeEach(() => {
+    store = useAgentInlineStore()
+    store.resetForSessionChange()
+  })
+
+  it('merges text deltas, appends followup actions, and finishes the active assistant message', () => {
+    store.handleStreamEvent(
+      'message.start',
+      {
+        message_id: 'assistant-1',
+        role: 'assistant',
+        meta: {
+          context_snapshot: {
+            source: 'practice',
+            question_uid: 'q-1'
+          }
+        }
+      },
+      { eventId: '1' }
+    )
+    store.handleStreamEvent('content.delta', {
+      message_id: 'assistant-1',
+      index: 0,
+      type: 'text',
+      text_delta: '先找到'
+    })
+    store.handleStreamEvent('content.delta', {
+      message_id: 'assistant-1',
+      index: 0,
+      type: 'text',
+      text_delta: '前驱结点'
+    })
+    store.handleStreamEvent('content.delta', {
+      message_id: 'assistant-1',
+      index: 1,
+      type: 'followup_actions',
+      actions: [{ action_id: 'copy_answer', label: '复制回答', enabled: true }]
+    })
+    store.handleStreamEvent(
+      'message.end',
+      {
+        message_id: 'assistant-1',
+        stop_reason: 'complete',
+        token_usage: { prompt: 3, completion: 4 },
+        latency_ms: 12
+      },
+      { eventId: '4' }
+    )
+
+    expect(store.contextSnapshot.value.question_uid).toBe('q-1')
+    expect(store.activeMessageId.value).toBe('')
+    expect(store.lastEventId.value).toBe('4')
+    expect(store.messages.value).toHaveLength(1)
+    expect(store.messages.value[0]).toMatchObject({
+      id: 'assistant-1',
+      role: 'assistant',
+      text: '先找到前驱结点',
+      status: 'done',
+      stopReason: 'complete',
+      meta: {
+        token_usage: { prompt: 3, completion: 4 },
+        latency_ms: 12
+      }
+    })
+    expect(store.messages.value[0].parts).toEqual([
+      { type: 'text', text: '先找到前驱结点' },
+      {
+        type: 'followup_actions',
+        actions: [{ action_id: 'copy_answer', label: '复制回答', enabled: true }]
+      }
+    ])
+  })
+
+  it('keeps error parts on the active assistant message', () => {
+    store.handleStreamEvent('message.start', { message_id: 'assistant-2', role: 'assistant' }, { eventId: '1' })
+    store.handleStreamEvent('error', {
+      code: 'idle_timeout',
+      message: '回复中断',
+      retriable: true
+    })
+    store.handleStreamEvent('message.end', { message_id: 'assistant-2', stop_reason: 'idle_timeout' })
+
+    expect(store.messages.value[0]).toMatchObject({
+      id: 'assistant-2',
+      status: 'done',
+      stopReason: 'idle_timeout'
+    })
+    expect(store.messages.value[0].parts).toEqual([
+      {
+        type: 'error',
+        code: 'idle_timeout',
+        message: '回复中断',
+        retriable: true
+      }
+    ])
+  })
+})

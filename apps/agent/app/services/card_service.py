@@ -91,12 +91,18 @@ def _execute_uncached_card_action(
     _assert_action_visible(card, command.action_id)
     result = handler.handle(
         db,
-        context=CardActionContext(user_id=user_id, card_id=str(command.card_id), card=card),
+        context=CardActionContext(
+            user_id=user_id,
+            card_id=str(command.card_id),
+            thread_id=located.message.thread_id,
+            card=card,
+        ),
         payload=command.payload,
     )
 
-    patch_message_card(located.message, card_id=command.card_id, patch=result.card_patch)
-    append_card_update_event(db, message=located.message, card_id=command.card_id, patch=result.card_patch)
+    if result.card_patch is not None:
+        patch_message_card(located.message, card_id=command.card_id, patch=result.card_patch)
+        append_card_update_event(db, message=located.message, card_id=command.card_id, patch=result.card_patch)
 
     for card_type_to_patch, patch in result.follow_up_card_type_patches:
         follow_up = find_latest_card_by_type(db, user_id=user_id, card_type=card_type_to_patch)

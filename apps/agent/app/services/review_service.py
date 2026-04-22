@@ -23,6 +23,7 @@ from app.models import (
     Thread,
     WrongBookItem,
 )
+from app.services.inline_service import ASK_AGENT_ACTION
 from app.services.plan_service import patch_plan_card_task_completed
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
@@ -507,7 +508,7 @@ def handle_review_question_submit(
             "submitted_at": now.isoformat(),
             "mastered": mastered_after,
         },
-        "actions": [],
+        "actions": [ASK_AGENT_ACTION],
     }
 
     next_card = build_next_review_question_card(db, session=session)

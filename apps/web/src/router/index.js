@@ -18,6 +18,7 @@ const ExamSessionView = () => import('../views/ExamSessionView.vue')
 const ExamResultView = () => import('../views/ExamResultView.vue')
 const ExamReviewView = () => import('../views/ExamReviewView.vue')
 const AgentHomeView = () => import('../views/AgentHomeView.vue')
+const AgentInlineView = () => import('../views/AgentInlineView.vue')
 const AgentPracticeView = () => import('../views/AgentPracticeView.vue')
 const AgentReviewView = () => import('../views/AgentReviewView.vue')
 
@@ -41,6 +42,14 @@ const routes = [
     path: '/agent/practice/:threadId',
     name: 'agent-practice',
     component: AgentPracticeView,
+    meta: {
+      requiresAuth: true
+    }
+  },
+  {
+    path: '/agent/inline/:threadId',
+    name: 'agent-inline',
+    component: AgentInlineView,
     meta: {
       requiresAuth: true
     }

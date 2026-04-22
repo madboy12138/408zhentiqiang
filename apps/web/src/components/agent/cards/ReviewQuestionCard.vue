@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 const props = defineProps({
   card: {
@@ -12,14 +13,20 @@ const props = defineProps({
   }
 })
 
+const router = useRouter()
 const selected = ref('')
 const startedAt = ref(Date.now())
 const submitting = ref(false)
+const askingAgent = ref(false)
 const errorText = ref('')
 
 const payload = computed(() => props.card?.payload || {})
 const options = computed(() => Array.isArray(payload.value.options) ? payload.value.options : [])
 const isSubmitted = computed(() => props.card?.state === 'submitted')
+const askAgentAction = computed(() => {
+  const actions = Array.isArray(props.card?.actions) ? props.card.actions : []
+  return actions.find((action) => action?.action_id === 'ask_agent') || null
+})
 const progressLabel = computed(() => `${payload.value.sequence_number || 1}/${payload.value.total_questions || 10}`)
 const correct = computed(() => Boolean(payload.value.correct))
 const correctAnswer = computed(() => String(payload.value.correct_answer || payload.value.answer || '').trim())
@@ -63,6 +70,28 @@ async function submitAnswer() {
     errorText.value = error?.message || '提交失败，请稍后重试'
   } finally {
     submitting.value = false
+  }
+}
+
+async function askAgent() {
+  if (!props.submitAction || !isSubmitted.value || !askAgentAction.value || askingAgent.value) return
+  askingAgent.value = true
+  errorText.value = ''
+  try {
+    const response = await props.submitAction({
+      cardId: props.card.card_id,
+      actionId: 'ask_agent',
+      payload: {}
+    })
+    const threadId = String(response?.result?.thread_id || '').trim()
+    if (!threadId) {
+      throw new Error('未返回追问会话')
+    }
+    await router.push(`/agent/inline/${threadId}`)
+  } catch (error) {
+    errorText.value = error?.message || '打开追问失败，请稍后重试'
+  } finally {
+    askingAgent.value = false
   }
 }
 
@@ -132,6 +161,15 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
         @click="submitAnswer"
       >
         {{ submitting ? '提交中...' : '提交答案' }}
+      </button>
+      <button
+        v-if="isSubmitted && askAgentAction"
+        type="button"
+        class="secondary-btn"
+        :disabled="askingAgent"
+        @click="askAgent"
+      >
+        {{ askingAgent ? '打开中...' : '问 Agent' }}
       </button>
     </footer>
   </article>
@@ -313,7 +351,20 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
   cursor: pointer;
 }
 
-.primary-btn:disabled {
+.secondary-btn {
+  min-height: 2.45rem;
+  padding: 0 0.95rem;
+  border: 1px solid rgba(234, 88, 12, 0.2);
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-btn:disabled,
+.secondary-btn:disabled {
   cursor: not-allowed;
   opacity: 0.52;
 }

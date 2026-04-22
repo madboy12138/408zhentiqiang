@@ -23,6 +23,7 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
+from app.services.inline_service import ASK_AGENT_ACTION
 from app.services.plan_service import patch_plan_card_task_completed
 from app.services.practice_selection import select_practice_questions
 
@@ -365,7 +366,7 @@ def handle_practice_question_submit(
             "time_spent_ms": int(payload.time_spent_ms or 0),
             "submitted_at": now.isoformat(),
         },
-        "actions": [],
+        "actions": [ASK_AGENT_ACTION],
     }
 
     next_card = build_next_practice_question_card(db, session=session)

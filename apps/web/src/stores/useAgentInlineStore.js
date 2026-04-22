@@ -1,0 +1,257 @@
+import { computed, ref } from 'vue'
+
+let agentInlineStore = null
+
+function createAgentInlineStore() {
+  const thread = ref(null)
+  const messages = ref([])
+  const contextSnapshot = ref(null)
+  const connectionStatus = ref('idle')
+  const connectionDetail = ref('')
+  const threadLoading = ref(false)
+  const threadErrorText = ref('')
+  const activeMessageId = ref('')
+  const lastEventId = ref('')
+  const currentUserId = ref(0)
+  const currentUserAccount = ref('')
+
+  const hasInProgressTurn = computed(() => {
+    return messages.value.some((message) => message.role === 'assistant' && message.status === 'streaming')
+  })
+
+  function resetConversation() {
+    thread.value = null
+    messages.value = []
+    contextSnapshot.value = null
+    connectionStatus.value = 'idle'
+    connectionDetail.value = ''
+    threadLoading.value = false
+    threadErrorText.value = ''
+    activeMessageId.value = ''
+    lastEventId.value = ''
+  }
+
+  function resetForSessionChange() {
+    resetConversation()
+    currentUserId.value = 0
+    currentUserAccount.value = ''
+  }
+
+  function setActiveUser(user) {
+    const rawUserId = String(user?.id || '').trim()
+    const numericUserId = Number(rawUserId)
+    const prefixedUserId = rawUserId.match(/^u-(\d+)$/)?.[1]
+    currentUserId.value = Number.isFinite(numericUserId) ? numericUserId : Number(prefixedUserId || 0)
+    currentUserAccount.value = String(user?.account || '')
+  }
+
+  function setThread(nextThread) {
+    thread.value = nextThread || null
+    if (nextThread?.user_id) {
+      currentUserId.value = Number(nextThread.user_id || 0)
+    }
+    threadErrorText.value = ''
+  }
+
+  function setThreadLoading(nextLoading) {
+    threadLoading.value = Boolean(nextLoading)
+  }
+
+  function setThreadError(message) {
+    threadErrorText.value = String(message || '')
+  }
+
+  function setConnectionStatus(status, detail = '') {
+    connectionStatus.value = String(status || 'idle')
+    connectionDetail.value = String(detail || '')
+  }
+
+  function recordLastEventId(eventId) {
+    const normalizedEventId = String(eventId || '').trim()
+    if (normalizedEventId) {
+      lastEventId.value = normalizedEventId
+    }
+  }
+
+  function ensureMessage(messageId, role = 'assistant') {
+    const normalizedMessageId = String(messageId || '').trim()
+    if (!normalizedMessageId) return null
+
+    const existing = messages.value.find((item) => item.id === normalizedMessageId)
+    if (existing) {
+      if (role) existing.role = role
+      return existing
+    }
+
+    const message = {
+      id: normalizedMessageId,
+      role,
+      text: '',
+      parts: [],
+      status: 'streaming',
+      stopReason: '',
+      meta: {}
+    }
+    messages.value.push(message)
+    return message
+  }
+
+  function startMessage(payload = {}, eventId = '') {
+    const messageId = String(payload?.message_id || eventId || '').trim()
+    if (!messageId) return null
+
+    const role = String(payload?.role || 'assistant')
+    if (role !== 'system') {
+      activeMessageId.value = messageId
+    }
+    const message = ensureMessage(messageId, role)
+    if (!message) return null
+
+    message.status = role === 'system' ? 'done' : 'streaming'
+    message.meta = {
+      ...(message.meta || {}),
+      ...(payload?.meta && typeof payload.meta === 'object' ? payload.meta : {})
+    }
+    const snapshot = message.meta?.context_snapshot
+    if (snapshot && typeof snapshot === 'object') {
+      contextSnapshot.value = snapshot
+    }
+    return message
+  }
+
+  function resolvePartIndex(payload, message) {
+    const index = Number(payload?.index)
+    if (Number.isInteger(index) && index >= 0) {
+      return index
+    }
+    return message.parts.length
+  }
+
+  function appendTextDelta(payload = {}) {
+    const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
+    const message = ensureMessage(messageId)
+    if (!message) return
+
+    const deltaText = String(payload?.text_delta ?? payload?.text ?? '')
+    if (!deltaText) return
+
+    message.text += deltaText
+    const partIndex = resolvePartIndex(payload, message)
+    const existingPart = message.parts[partIndex]
+    if (existingPart?.type === 'text') {
+      existingPart.text += deltaText
+      return
+    }
+    message.parts.splice(partIndex, 0, {
+      type: 'text',
+      text: deltaText
+    })
+  }
+
+  function appendFollowupActions(payload = {}) {
+    const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
+    const message = ensureMessage(messageId)
+    if (!message) return
+
+    const actions = Array.isArray(payload?.actions) ? payload.actions : []
+    const partIndex = resolvePartIndex(payload, message)
+    message.parts.splice(partIndex, 0, {
+      type: 'followup_actions',
+      actions
+    })
+  }
+
+  function appendErrorPart(payload = {}) {
+    const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
+    const message = ensureMessage(messageId)
+    if (!message) return
+    message.parts.push({
+      type: 'error',
+      code: String(payload?.code || 'error'),
+      message: String(payload?.message || '回复中断，请稍后重试'),
+      retriable: Boolean(payload?.retriable)
+    })
+  }
+
+  function appendMessageDelta(payload = {}) {
+    if (payload?.type === 'followup_actions') {
+      appendFollowupActions(payload)
+      return
+    }
+    if (payload?.type === 'text') {
+      appendTextDelta(payload)
+    }
+  }
+
+  function finishMessage(payload = {}, eventId = '') {
+    const messageId = String(payload?.message_id || activeMessageId.value || eventId || '').trim()
+    const message = ensureMessage(messageId)
+    if (!message) return
+
+    message.status = 'done'
+    message.stopReason = String(payload?.stop_reason || 'complete')
+    message.meta = {
+      ...(message.meta || {}),
+      ...(payload?.token_usage ? { token_usage: payload.token_usage } : {}),
+      ...(payload?.latency_ms !== undefined ? { latency_ms: payload.latency_ms } : {})
+    }
+
+    if (activeMessageId.value === messageId) {
+      activeMessageId.value = ''
+    }
+  }
+
+  function handleStreamEvent(eventName, payload, meta = {}) {
+    recordLastEventId(meta?.eventId)
+
+    if (eventName === 'message.start') {
+      startMessage(payload || {}, meta?.eventId)
+      return
+    }
+
+    if (eventName === 'content.delta') {
+      appendMessageDelta(payload || {})
+      return
+    }
+
+    if (eventName === 'error') {
+      appendErrorPart(payload || {})
+      return
+    }
+
+    if (eventName === 'message.end') {
+      finishMessage(payload || {}, meta?.eventId)
+    }
+  }
+
+  return {
+    thread,
+    messages,
+    contextSnapshot,
+    connectionStatus,
+    connectionDetail,
+    threadLoading,
+    threadErrorText,
+    activeMessageId,
+    lastEventId,
+    currentUserId,
+    currentUserAccount,
+    hasInProgressTurn,
+    resetConversation,
+    resetForSessionChange,
+    setActiveUser,
+    setThread,
+    setThreadLoading,
+    setThreadError,
+    setConnectionStatus,
+    handleStreamEvent
+  }
+}
+
+export function useAgentInlineStore() {
+  if (!agentInlineStore) {
+    agentInlineStore = createAgentInlineStore()
+  }
+
+  return agentInlineStore
+}

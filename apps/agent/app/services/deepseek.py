@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import dataclass
 
 import httpx
 
@@ -13,6 +14,13 @@ class DeepSeekError(RuntimeError):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+@dataclass(frozen=True)
+class StreamChunk:
+    text_delta: str = ""
+    usage: dict | None = None
+    finish_reason: str | None = None
 
 
 def _extract_json_object(text: str) -> dict:
@@ -71,3 +79,81 @@ async def request_plan_json(*, messages: list[dict], timeout_seconds: int | None
     if isinstance(last_error, httpx.TimeoutException):
         raise DeepSeekError("timeout", "DeepSeek 请求超时") from last_error
     raise DeepSeekError(error_code, "DeepSeek 请求失败") from last_error
+
+
+def _normalize_usage(raw_usage) -> dict | None:
+    if not isinstance(raw_usage, dict):
+        return None
+    prompt = raw_usage.get("prompt") if "prompt" in raw_usage else raw_usage.get("prompt_tokens")
+    completion = (
+        raw_usage.get("completion")
+        if "completion" in raw_usage
+        else raw_usage.get("completion_tokens")
+    )
+    try:
+        return {"prompt": int(prompt or 0), "completion": int(completion or 0)}
+    except (TypeError, ValueError):
+        return {"prompt": 0, "completion": 0}
+
+
+async def stream_chat_completion(
+    *,
+    messages: list[dict],
+    timeout_seconds: int | None = None,
+    idle_timeout_seconds: int | None = None,
+):
+    api_key = settings.deepseek_api_key.strip()
+    if not api_key:
+        raise DeepSeekError("missing_api_key", "DEEPSEEK_API_KEY 为空")
+
+    base_url = settings.deepseek_base_url.rstrip("/")
+    url = f"{base_url}/v1/chat/completions"
+    timeout = float(timeout_seconds or settings.inline_llm_timeout_seconds)
+    idle_timeout = float(idle_timeout_seconds or settings.inline_llm_stream_idle_seconds)
+    payload = {
+        "model": settings.deepseek_model,
+        "messages": messages,
+        "temperature": 0.3,
+        "stream": True,
+    }
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    client_timeout = httpx.Timeout(timeout, connect=timeout, read=idle_timeout, write=timeout, pool=timeout)
+
+    try:
+        async with httpx.AsyncClient(timeout=client_timeout) as client:
+            async with client.stream("POST", url, headers=headers, json=payload) as response:
+                if response.status_code != 200:
+                    await response.aread()
+                    raise DeepSeekError(f"http_{response.status_code}", "DeepSeek 请求失败")
+
+                async for raw_line in response.aiter_lines():
+                    line = str(raw_line or "").strip()
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        return
+                    try:
+                        body = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+
+                    choice = (body.get("choices") or [{}])[0]
+                    delta = choice.get("delta") if isinstance(choice, dict) else {}
+                    text_delta = ""
+                    if isinstance(delta, dict):
+                        text_delta = str(delta.get("content") or "")
+                    finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
+                    usage = _normalize_usage(body.get("usage"))
+                    if text_delta or usage is not None or finish_reason:
+                        yield StreamChunk(
+                            text_delta=text_delta,
+                            usage=usage,
+                            finish_reason=str(finish_reason) if finish_reason else None,
+                        )
+    except httpx.ReadTimeout as exc:
+        raise DeepSeekError("idle_timeout", "DeepSeek 流式响应中断") from exc
+    except httpx.TimeoutException as exc:
+        raise DeepSeekError("timeout", "DeepSeek 请求超时") from exc
+    except httpx.HTTPError as exc:
+        raise DeepSeekError("http_error", "DeepSeek 请求失败") from exc

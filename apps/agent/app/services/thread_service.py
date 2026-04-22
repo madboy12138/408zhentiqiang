@@ -469,6 +469,8 @@ def build_thread_stream(
                 ensure_initial_practice_thread_messages(db, thread=thread)
             elif thread.kind == "review":
                 ensure_initial_review_thread_messages(db, thread=thread)
+            elif thread.kind == "inline":
+                pass
         events = collect_stream_events(db, thread=thread, last_event_id=last_event_id)
         db.commit()
         return events

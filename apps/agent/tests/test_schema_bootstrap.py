@@ -58,3 +58,9 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "user_activity_streaks" in names
     assert "plan_generations" in names
     assert "wrong_book_items" in names
+
+
+def test_agent_alembic_head_remains_slice5_review() -> None:
+    versions_dir = Path(__file__).resolve().parents[1] / "alembic" / "versions"
+    revisions = sorted(path.stem for path in versions_dir.glob("*.py"))
+    assert revisions[-1] == "0005_slice5_review"

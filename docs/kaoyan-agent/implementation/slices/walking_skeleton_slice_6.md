@@ -20,7 +20,7 @@
 | [thread_service.py](../../../../apps/agent/app/services/thread_service.py) | `create_or_get_thread` kind 白名单 `{home, practice, review}`；`_emit_assistant_message` / `build_thread_stream` / `format_sse_event` 已就绪 | **不改**白名单（inline 不走 `POST /threads`，只能通过 `ask_agent` handler 创建）；`build_thread_stream` 对 `kind='inline'` 走 no-op initial 分支；assistant 流式写入走新函数（见 §5） |
 | [stream_service.py](../../../../apps/agent/app/services/stream_service.py) | `iter_thread_stream` 轮询 `ThreadEvent` 按 `seq > last_seq` 推；`heartbeat_seconds / poll_interval_seconds` 从 settings 读 | Slice 6 无需改；流式回答由后台任务不断 insert `ThreadEvent`，客户端自然看到增量 |
 | [cards/practice_question.py](../../../../apps/agent/app/cards/practice_question.py) / [cards/review_question.py](../../../../apps/agent/app/cards/review_question.py) | submitted 态 payload 含 `selected / correct / correct_answer / analysis` | Slice 6 `ask_agent` 入口挂在 submitted 态；pre-submit 不展示按钮 |
-| [messages](../../../../apps/agent/app/models/message.py) | `content: JSONB`、`meta: JSONB` 已就绪 | Slice 6 把 `meta.context_snapshot / meta.token_usage / meta.latency_ms` 写进来，不新建表 |
+| [messages](../../../../apps/agent/app/models/message.py) | `content: JSONB`、`meta: JSONB` 已就绪 | Slice 6 用隐藏 `role='system'` Message 保存 `context_snapshot`；首轮 user Message 写完整 snapshot，第 2 轮起只写 `context_snapshot_ref`；assistant Message 写 `prompt_version / model / context_snapshot_ref / token_usage / latency_ms` |
 | 前端 SSE 骨架 | `services/agentSseClient.js` / `components/agent/parts/CardPart.vue`（text 块渲染已支持） | Slice 6 新增 markdown+KaTeX 渲染能力；文本流式增量显示靠 `content.delta text_delta` 追加 |
 
 ---
@@ -51,7 +51,7 @@ Slice 6 本地决策（S6-A ~ S6-G）：
 | **S6-A** | 触发入口 = 仅题卡 submitted 态 | pre-submit 不暴露按钮，避免 "未作答就问答案"；`practice_question` / `review_question` 的 `actions` 数组在 submitted 态追加 `{"action_id":"ask_agent","label":"问 Agent"}` |
 | **S6-B** | inline thread 每张题卡至多 1 条 | 应用层先查 `threads WHERE kind='inline' AND parent_thread_id=<题卡 thread_id> AND meta->>ref_card_id=<card_id>`；命中则复用，未命中则新建；不做 partial unique（需要 JSONB GIN 索引，收益不值）—— **改为在 `thread_service` 用 `with_for_update` 串行化创建** |
 | **S6-C** | 真流式 SSE | 后端 `httpx.AsyncClient.stream()` 消费 DeepSeek `stream=true` 的 SSE；每 chunk 聚合 `max(100ms, 16 chars)` flush 一次，写 `ThreadEvent(event_name='content.delta', payload={index:0, type:'text', text_delta:'...'})`；首 chunk 前先写 `message.start`，end 阶段写 `message.end` 并用最终 `Message.content = [{type:'text', text:<全文>}]` 闭合 |
-| **S6-D** | 上下文快照 | 每轮 user turn 在提交时把 `context_snapshot` 写进 `user Message.meta`（`question_uid / exam_code / section / point_ids / user_answer / correct_answer / analysis / source: 'practice'\|'review' / wrong_book_item_id? / review_count?`）。assistant Message 合并完成后把 `token_usage / latency_ms / context_snapshot_ref: <user_message_id>` 写进 `meta` |
+| **S6-D** | 上下文快照 | inline thread 创建时同事务写 1 条隐藏 `role='system'` Message 保存 `context_snapshot`（`question_uid / exam_code / section / point_ids / user_answer / correct_answer / analysis / source: 'practice'\|'review' / wrong_book_item_id? / review_count?`）。首轮 user Message 复制完整 snapshot 便于回放初始化；第 2 轮起 user Message 只写 `context_snapshot_ref:<system_message_id>`。assistant Message 先插入静态 `prompt_version / model / context_snapshot_ref:<user_message_id>`，结束时追加 `token_usage / latency_ms` |
 | **S6-E** | 历史裁剪 | 组装 prompt 时取当前 inline thread 最近 10 轮（20 条 message），超窗口直接丢弃；不做摘要 |
 | **S6-F** | 后续动作按钮 = 硬编码纯渲染 | 后端 `message.end` 后追加 1 条 `content.delta {type:'followup_actions', actions:[...]}`；前端渲染按钮但 Slice 6 只接 "关闭 inline" / "复制回答" 两个纯客户端动作；其他按钮灰显提示 "即将上线" |
 | **S6-G** | 礼貌拒答 | system prompt 明确 "与 408 考研以下学科范围外的问题礼貌拒答：数据结构 / 计算机组成原理 / 操作系统 / 计算机网络"；模型自判，不在后端再加过滤 |
@@ -131,7 +131,8 @@ Slice 6 **不新建 alembic revision**。`alembic_version_kaoyan_agent` 保持�
 
 | 字段 | 角色 | 含义 |
 |------|------|------|
-| `meta.context_snapshot` | user | 见 §6 的 `ContextSnapshot` 形态；**只在用户当轮提问的首条 user message 写一次**（第 2 轮起复用同 inline thread 的 `context_snapshot`，不重复写） |
+| `meta.context_snapshot` | system / 首轮 user | system Message 保存权威快照；首轮 user Message 复制一份，用于 SSE 首次回放时初始化前端题目上下文 |
+| `meta.context_snapshot_ref` | 第 2 轮起 user | 指向本 inline thread 的 system Message id，避免每轮重复写入大块 snapshot |
 | `meta.token_usage` | assistant | `{prompt:int, completion:int}` |
 | `meta.latency_ms` | assistant | 从首 chunk 到 `message.end` 的时长 |
 | `meta.prompt_version` | assistant | `"1.0"` |
@@ -150,9 +151,9 @@ inline thread 的字段语义：
 | `parent_thread_id` | 某 `kind='practice'` 或 `kind='review'` thread 的 id（不指 home） |
 | `title` | 题干首 40 字符（UTF-8 代码点；超长截断加 `…`） |
 | `last_event_seq` | 由 `_emit_assistant_message` / 流式 `append_stream_event` 共同维护 |
-| `meta` | `Thread` 目前无 meta 列 —— **复用 `title` + 父关系 + ref_card_id 从第一条 user message 的 `meta.context_snapshot.card_id` 取**，避免加列 |
+| `meta` | `Thread` 目前无 meta 列 —— **复用 `title` + 父关系 + ref_card_id 从隐藏 system Message 的 `meta.context_snapshot.card_id` 取**，避免加列 |
 
-> 取舍：给 `Thread` 加 JSONB `meta` 需要 migration 与模型同改，仅为存 `ref_card_id` 不值。每卡至多 1 个 inline thread 的约束通过应用层 `with_for_update` 锁 parent thread + 查 "该 parent 下第一条 user message 的 context_snapshot.card_id" 实现（S6-B）。
+> 取舍：给 `Thread` 加 JSONB `meta` 需要 migration 与模型同改，仅为存 `ref_card_id` 不值。每卡至多 1 个 inline thread 的约束通过应用层 `with_for_update` 锁 parent thread + 查 "该 parent 下隐藏 system Message 的 context_snapshot.card_id" 实现（S6-B）。
 
 ### 3.4 ThreadEvent 形态（流式增量）
 
@@ -219,7 +220,7 @@ response：
 副作用（同步）：
 
 1. 校验 thread 存在、属当前 user、`kind='inline'`
-2. 写入 `messages` 1 行（role=user, content=text, meta.context_snapshot=从 thread 第一条 user message 复用 or 从父 practice/review thread 补齐）
+2. 写入 `messages` 1 行（role=user, content=text；首轮 `meta.context_snapshot=<system snapshot>`，第 2 轮起 `meta.context_snapshot_ref=<system_message_id>`）
 3. 写入 `thread_events` 3 行：`message.start / content.delta text / message.end`
 4. 读取近 10 轮 inline history + context_snapshot → 组装 prompt → `background_tasks.submit(run_inline_streaming_turn)`
 5. 返回 200
@@ -232,7 +233,7 @@ response：
 |------|------|------|
 | 404 | `thread_not_found` | thread 不属当前 user |
 | 409 | `thread_kind_invalid` | 非 inline thread |
-| 409 | `inline_turn_in_progress` | 该 thread 存在未 `message.end` 的 assistant 流式 turn（后端用 `last_event_seq` vs 最近 `message.start` 的 seq 判定；简单策略：查该 thread 最近一个 `message.start` 后是否有对应 `message.end`） |
+| 409 | `inline_turn_in_progress` | 该 thread 存在未完成 turn（后端以最新非 system Message 判定：最新为 user，或最新 assistant 缺少对应 `message.end`） |
 | 422 | `empty_content` | `text.strip() == ''` |
 | 422 | `content_too_long` | 用户输入 > 2000 字符 |
 | 400 | `invalid_request` | content 形态不合规 |
@@ -264,18 +265,18 @@ response_result：
 |------|------|
 | `threads.kind='inline'` | Slice 1 建表时已在 allowlist |
 | `parent_thread_id` 必填 | 指向同 user 的 `kind='practice'` 或 `kind='review'` thread |
-| 每 card 至多 1 条 inline thread | 应用层 `with_for_update` 锁 parent + 遍历 `messages WHERE thread.parent_thread_id=parent AND thread.kind='inline'` 按 `meta.context_snapshot.card_id` 归类 |
+| 每 card 至多 1 条 inline thread | 应用层 `with_for_update` 锁 parent + 遍历 parent 下 `kind='inline'` 子 thread 的隐藏 system Message，按 `meta.context_snapshot.card_id` 归类 |
 | 关闭不删 | 用户重新点击 "问 Agent" 回到同一 inline thread，历史可见（SSE 续播） |
 
 ### 5.2 `create_or_get_inline_thread` 流程
 
 1. 从 handler `context` 拿 `parent_thread_id`（= 题卡所在 practice/review thread）与 `card_id`、`card`。
 2. `with_for_update` 锁 parent thread。
-3. 查 parent 的子 thread：`SELECT id FROM threads WHERE parent_thread_id=<parent> AND kind='inline'`；对每条子 thread 查其首条 user message 的 `meta.context_snapshot.card_id`——命中则返回。
-4. 未命中 → 新建 `Thread(kind='inline', parent_thread_id=parent.id, title=<question.title[:40]>)`；flush 后**先不写任何 message**（用户打字后才有首条 user message）。
+3. 查 parent 的子 thread：`SELECT id FROM threads WHERE parent_thread_id=<parent> AND kind='inline'`；对每条子 thread 查其隐藏 system Message 的 `meta.context_snapshot.card_id`——命中则返回。
+4. 未命中 → 新建 `Thread(kind='inline', parent_thread_id=parent.id, title=<question.title[:40]>)`；同事务写入 1 条 `Message(role='system', content=[], meta.context_snapshot=<snapshot>)`。
 5. 返回 thread。
 
-**备注：** 不在 Step 4 推卡或推文本；inline thread 首次打开时 SSE `build_thread_stream` 走 `kind='inline'` 分支——**直接轮询已有事件**（此时为空），客户端显示空对话框等待用户输入。
+**备注：** system Message 只持久化 snapshot，不写 `ThreadEvent`；inline thread 首次打开时 SSE `build_thread_stream` 走 `kind='inline'` 分支——**直接轮询已有事件**（此时为空），客户端显示空对话框等待用户输入。
 
 ### 5.3 `build_thread_stream` 分派扩展
 
@@ -297,7 +298,7 @@ if last_event_id is None:
 ```
 [T0] HTTP sync  : POST /threads/{id}/messages
                   → INSERT user Message(role='user', content=[{text}],
-                                        meta.context_snapshot=<复用本 thread 的 system 快照>)
+                                        meta=<首轮 context_snapshot；第 2 轮起 context_snapshot_ref>)
                   → INSERT 3 ThreadEvents with message_id=user_msg.id:
                         message.start / content.delta(type='text',text_delta=<全文>) / message.end
                   → background_tasks.submit(run_inline_streaming_turn)
@@ -321,7 +322,7 @@ if last_event_id is None:
                         INSERT ThreadEvent(message.end stop_reason='complete')
                         INSERT LearningActivity(type='concept_explained', ref_type='concept_explanation',
                                                 ref_id=str(assistant_msg.id), duration_ms=latency_ms,
-                                                alignment='unaligned')
+                                                alignment='unaligned')  # 与 UPDATE/message.end 同事务 commit
                   → 错误路径: INSERT ThreadEvent(error) + INSERT ThreadEvent(message.end stop_reason='llm_error')
                               UPDATE assistant Message SET content = [{type:'text', text: partial_text}]
                               （保留已流式片段，不写 LearningActivity）
@@ -335,23 +336,27 @@ if last_event_id is None:
 
 ```python
 def _has_in_progress_turn(db, *, thread_id) -> bool:
-    # 最近一个 message.start 之后若还没对应 message.end → in_progress
-    last_start = db.scalar(
-        select(ThreadEvent).where(
-            ThreadEvent.thread_id==thread_id,
-            ThreadEvent.event_name=='message.start',
-        ).order_by(ThreadEvent.seq.desc()).limit(1)
+    # 以最新非 system Message 为准：
+    # - 最新是 user：说明 assistant 尚未开始或尚未完成，阻止下一轮
+    # - 最新是 assistant：没有对应 message.end 时阻止下一轮
+    latest = db.scalar(
+        select(Message).where(
+            Message.thread_id == thread_id,
+            Message.role.in_(("user", "assistant")),
+        ).order_by(Message.created_at.desc(), Message.id.desc()).limit(1)
     )
-    if last_start is None:
+    if latest is None:
         return False
-    last_end = db.scalar(
+    if latest.role == "user":
+        return True
+    end_event = db.scalar(
         select(ThreadEvent).where(
-            ThreadEvent.thread_id==thread_id,
-            ThreadEvent.event_name=='message.end',
-            ThreadEvent.seq > last_start.seq,
+            ThreadEvent.thread_id == thread_id,
+            ThreadEvent.message_id == latest.id,
+            ThreadEvent.event_name == "message.end",
         ).limit(1)
     )
-    return last_end is None
+    return end_event is None
 ```
 
 ---
@@ -573,28 +578,32 @@ def post_inline_message(thread_id: UUID, payload: InlineMessageRequest = Body(),
 
     text = _extract_text(payload.content)  # 422 empty_content / content_too_long 校验
 
-    user_msg = _write_user_message(db, thread=thread, text=text)
+    context_snapshot = load_context_snapshot(db, thread_id=thread.id)
+    user_msg = _write_user_message(db, thread=thread, text=text, context_snapshot=context_snapshot)
     cache_idempotent(db, user_id=current_user.user_id, key=key,
                      action="inline_thread.post_user_message",
                      response={"message_id": str(user_msg.id), "thread_id": str(thread.id)})
     db.commit()
 
     background_tasks.submit(lambda: run_inline_streaming_turn(thread_id=thread.id,
-                                                              user_id=current_user.user_id))
+                                                              user_id=current_user.user_id,
+                                                              user_message_id=user_msg.id))
     return {"message_id": str(user_msg.id), "thread_id": str(thread.id)}
 ```
 
 ### 7.5 `run_inline_streaming_turn`
 
 ```python
-async def run_inline_streaming_turn(*, thread_id, user_id):
+async def run_inline_streaming_turn(*, thread_id, user_id, user_message_id):
     with SessionLocal() as db:
         context_snapshot, history = _load_prompt_inputs(db, thread_id=thread_id, user_id=user_id)
         messages = build_prompt_messages(context_snapshot, history)
-        assistant_msg_id = uuid4()
-        _emit_event(db, thread_id=thread_id, event="message.start",
-                    payload={"message_id": str(assistant_msg_id), "role": "assistant"})
-        db.commit()
+
+    assistant_msg_id = _create_assistant_placeholder(
+        thread_id=thread_id,
+        user_id=user_id,
+        user_message_id=user_message_id,
+    )
 
     accumulator = _TextAccumulator(min_chars=settings.inline_stream_flush_min_chars,
                                    max_ms=settings.inline_stream_flush_interval_ms)
@@ -619,19 +628,14 @@ async def run_inline_streaming_turn(*, thread_id, user_id):
         _emit_followup_actions(thread_id, followup_actions)
         _finalize_assistant_message(thread_id, user_id, assistant_msg_id,
                                     full_text, usage, latency_ms=_ms(started_at))
-        _write_concept_explained_activity(user_id=user_id,
-                                          assistant_msg_id=assistant_msg_id,
-                                          latency_ms=_ms(started_at))
     except DeepSeekError as exc:
-        _emit_event_async(thread_id, "error", {"code": exc.code, "message": exc.message, "retriable": False})
-        _emit_event_async(thread_id, "message.end",
-                          {"message_id": str(assistant_msg_id), "stop_reason": "llm_error"})
+        _finalize_assistant_error(thread_id, assistant_msg_id, accumulator.total_text(),
+                                  code=exc.code, message_text=exc.message,
+                                  stop_reason="llm_error", retriable=False)
     except asyncio.TimeoutError:
-        _emit_event_async(thread_id, "error", {"code": "idle_timeout",
-                                               "message": "LLM 响应中断",
-                                               "retriable": True})
-        _emit_event_async(thread_id, "message.end",
-                          {"message_id": str(assistant_msg_id), "stop_reason": "idle_timeout"})
+        _finalize_assistant_error(thread_id, assistant_msg_id, accumulator.total_text(),
+                                  code="idle_timeout", message_text="LLM 响应中断",
+                                  stop_reason="idle_timeout", retriable=True)
 ```
 
 每次 `_flush_text_delta` / `_emit_*` 都独立开 `SessionLocal()`、写事件、`commit()`、close。
@@ -929,8 +933,8 @@ agent_force_inline_stream_error: bool = False
 | 2 | 点 "问 Agent" | POST `/cards/action {action_id:'ask_agent'}` 返 `{thread_id}`；前端跳 `/agent/inline/<id>`；顶部 bar 显示原题前 40 字；消息区空 |
 | 3 | 打字 "为什么选 A 是对的" → 发送 | POST `/threads/{id}/messages` 返 `{message_id, thread_id}`；SSE 立即推 user message 3 事件；<=1s 内推 assistant `message.start`；随后若干 `content.delta text_delta` 陆续到达，前端逐字追加；结束前收到 1 条 `content.delta followup_actions`（5 个按钮）；最后 `message.end stop_reason=complete` |
 | 4 | 打开 DB 检查 | `messages` 多 3 行（system 快照 + user + assistant）；`thread_events` 含 `message.start/content.delta×N/message.end`；`learning_activities` 多 1 行（`type='concept_explained', ref_type='concept_explanation', ref_id=assistant_msg_id`） |
-| 5 | 继续追问第 2 轮 | SSE 继续推；prompt 组装包含前轮 user+assistant；10 轮内全部保留 |
-| 6 | F5 `/agent/inline/<id>` 页 | 历史消息完整回放（user / assistant markdown / followup_actions）；无重复 |
+| 5 | 继续追问第 2 轮 | SSE 继续推；第 2 轮 user Message 只写 `context_snapshot_ref`，不重复写完整 snapshot；prompt 组装包含前轮 user+assistant；10 轮内全部保留 |
+| 6 | F5 `/agent/inline/<id>` 页，或带 `Last-Event-ID` 断点重连 | 历史消息完整回放（user / assistant markdown / followup_actions）；断点后仅重放新事件；无重复 |
 | 7 | 从同一题卡再次点 "问 Agent" | POST `ask_agent` 返同一 `thread_id`（复用）；跳回同一 inline view，历史保留 |
 | 8 | 从**不同题卡**点 "问 Agent" | POST `ask_agent` 返新 `thread_id`；新 inline view 为空 |
 | 9 | 流式过程中再次 POST `/messages` | 409 `inline_turn_in_progress`；前端 composer 本应禁用，额外防护成立 |
@@ -938,7 +942,7 @@ agent_force_inline_stream_error: bool = False
 | 11 | `AGENT_FORCE_INLINE_STREAM_ERROR=true` | 后台任务 emit `error` + `message.end stop_reason=llm_error`；assistant Message `content` UPDATE 为 partial text；前端显示红条；历史 partial text 保留；`learning_activities` **不写入**本轮 |
 | 12 | 其他 user curl POST `/threads/{other_user_inline_id}/messages` | 404 `thread_not_found` |
 | 13 | review 场景：从某错题复习题卡 submitted 点 "问 Agent" | inline thread 的 system message `context_snapshot.source='review'`、带 `wrong_book_item_id / review_count / consecutive_correct / previous_answer_snapshot`；prompt 含 review_block；followup_actions 使用 review 模板 |
-| 14 | `pytest apps/agent/tests -q` + `cd apps/web && npm run build` | 全绿；Slice 1–5 无回归 |
+| 14 | `pytest apps/agent/tests -q` + `cd apps/web && npm run test:unit && npm run build` | 全绿；Slice 1–5 无回归；前端 inline store / followup actions / 题卡入口 / idempotency key 有单测 |
 
 ---
 
@@ -1041,3 +1045,39 @@ No migration to roll back (schema no-op). Revert this PR = full rollback:
 existing cards simply stop exposing "问 Agent" button; registry gracefully ignores markdown parts;
 CardActionContext.thread_id field vanishes with no in-flight consumer except the two new handlers.
 ```
+
+---
+
+## 16. 当前实现同步记录（2026-04-22）
+
+### 16.1 已同步到代码的评审修正
+
+| 项 | 当前状态 |
+|---|---|
+| S1 context_snapshot 冗余 | 已修：hidden system Message 保存权威 snapshot；首轮 user 复制完整 snapshot；第 2 轮起 user Message 与 `message.start.payload.meta` 只写 `context_snapshot_ref:<system_message_id>` |
+| S2 前端零单测 | 已补：`useAgentInlineStore.spec.js`、`FollowupActionsBar.spec.js`、`PracticeQuestionCard.slice6.spec.js`、`agentInlineClient.spec.js` |
+| S3 后端测试覆盖 | 已补：完整事件序列、10 轮滚动窗口裁剪、`Last-Event-ID` 断点重放、不同题卡生成不同 inline thread、snapshot 去冗余 |
+| M1 截断符号 | 已修：超长文本截断使用 `…` |
+| M2 prompt practice 空行 | 已修：`review_block` 前置换行并在渲染后 `.strip()` |
+| M3 forced error 文本 | 已修：部分回答文本常量化为 `FORCED_INLINE_ERROR_PARTIAL_TEXT` |
+| M5 idempotency key | 已修：无 `crypto.randomUUID()` 时退化生成 UUID-shaped key |
+
+### 16.2 已确认但本 slice 暂不改
+
+| 项 | 当前口径 |
+|---|---|
+| S4 空 inline thread 首屏上下文 | 保留现状：创建 thread 时写 system Message，但不写 seed ThreadEvent；首次进入若未发问，前端仍显示空态。后续可加 inline detail API 或 seed event |
+| S5 进程崩溃后 stale turn | 保留现状：服务端仍按未完成 turn 返回 409。后续可加 `inline_turn_stale_seconds` 或清理任务 |
+| S6 老 submitted 卡 actions=[] | 保留现状：clean-env 无历史兼容要求；生产迁移时另做数据修复或动态补 action |
+| M4 header 作答信息 | 保留现状：当前 header 展示 source / section / question_uid；用户答案与正确答案后续可提高信息密度 |
+
+### 16.3 最新验证结果
+
+| 命令 / 场景 | 结果 |
+|---|---|
+| `py -m pytest apps/agent/tests/test_inline_slice6.py -q` | 9 passed |
+| `py -m pytest apps/agent/tests -q` | 56 passed |
+| `cd apps/web && npm run test:unit` | 81 files / 285 tests passed |
+| `cd apps/web && npm run build` | passed |
+| `cd apps/agent && py -m alembic current` | `0005_slice5_review (head)` |
+| Playwright Edge 手测 | submitted 题卡显示“问 Agent”；pre_submit 不显示；点击跳 `/agent/inline/:threadId`；发送后 Markdown + KaTeX + followup actions 正常；F5 后历史完整回放；同一卡复用同 `thread_id`；DB 中有 system / user / assistant 与 `LearningActivity(type='concept_explained')` |

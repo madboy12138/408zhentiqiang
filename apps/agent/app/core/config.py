@@ -80,6 +80,14 @@ class Settings(BaseSettings):
     review_mastered_threshold: int = 2
     review_mastery_skip_threshold: float = 0.9
     agent_force_action_error: str = ""
+    inline_max_turns_window: int = 10
+    inline_stream_flush_interval_ms: int = 100
+    inline_stream_flush_min_chars: int = 16
+    inline_llm_timeout_seconds: int = 60
+    inline_llm_stream_idle_seconds: int = 30
+    inline_context_stem_max_chars: int = 500
+    inline_context_analysis_max_chars: int = 500
+    agent_force_inline_stream_error: bool | str = False
 
     @field_validator("review_intervals_days", mode="before")
     @classmethod

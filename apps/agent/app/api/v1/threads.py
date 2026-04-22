@@ -7,11 +7,23 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.security import CurrentUser, get_current_user
 from app.db.session import get_db
+from app.models import Thread
+from app.services import background_tasks
+from app.services.inline_service import (
+    cache_inline_response,
+    extract_inline_text,
+    get_cached_inline_response,
+    has_in_progress_turn,
+    load_context_snapshot,
+    run_inline_streaming_turn,
+    write_user_message,
+)
 from app.services.thread_service import (
     build_thread_stream,
     create_or_get_thread,
@@ -48,6 +60,35 @@ class ThreadResponse(BaseModel):
     created_at: datetime | None = None
 
 
+class InlineMessageRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    role: Literal["user"] = "user"
+    content: list[dict]
+    idempotency_key: UUID | None = None
+
+
+class InlineMessageResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    message_id: str
+    thread_id: str
+
+
+def _error(status_code: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
+
+
+def _resolve_idempotency_key(header_value: str | None, body_value: UUID | None) -> UUID | None:
+    raw_header = str(header_value or "").strip()
+    if raw_header:
+        try:
+            return UUID(raw_header)
+        except ValueError as exc:
+            raise _error(status.HTTP_400_BAD_REQUEST, "invalid_request", "Idempotency-Key 无效") from exc
+    return body_value
+
+
 @router.post("/threads", response_model=ThreadResponse)
 def create_thread(
     payload: ThreadCreateRequest = Body(default_factory=ThreadCreateRequest),
@@ -63,6 +104,56 @@ def create_thread(
         ref=payload.ref.model_dump(mode="json") if payload.ref else None,
     )
     return ThreadResponse(**serialize_thread(thread))
+
+
+@router.post("/threads/{thread_id}/messages", response_model=InlineMessageResponse)
+def post_inline_message(
+    thread_id: UUID,
+    payload: InlineMessageRequest = Body(...),
+    idempotency_header: str | None = Header(default=None, alias="Idempotency-Key"),
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> InlineMessageResponse:
+    key = _resolve_idempotency_key(idempotency_header, payload.idempotency_key)
+    try:
+        cached = get_cached_inline_response(db, user_id=current_user.user_id, key=key)
+        if cached is not None:
+            db.rollback()
+            return InlineMessageResponse(**cached)
+
+        thread = db.scalar(
+            select(Thread)
+            .where(and_(Thread.id == thread_id, Thread.user_id == current_user.user_id))
+            .with_for_update()
+        )
+        if thread is None:
+            raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
+        if thread.kind != "inline":
+            raise _error(status.HTTP_409_CONFLICT, "thread_kind_invalid", "当前会话不支持自由追问")
+        if has_in_progress_turn(db, thread_id=thread.id):
+            raise _error(status.HTTP_409_CONFLICT, "inline_turn_in_progress", "上一轮回复尚未结束")
+
+        text = extract_inline_text(payload.content)
+        context_snapshot = load_context_snapshot(db, thread_id=thread.id)
+        user_message = write_user_message(db, thread=thread, text=text, context_snapshot=context_snapshot)
+        response = {"message_id": str(user_message.id), "thread_id": str(thread.id)}
+        cache_inline_response(db, user_id=current_user.user_id, key=key, response=response)
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        raise _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "发送消息失败，请稍后重试") from exc
+
+    background_tasks.submit(
+        lambda: run_inline_streaming_turn(
+            thread_id=thread_id,
+            user_id=current_user.user_id,
+            user_message_id=user_message.id,
+        )
+    )
+    return InlineMessageResponse(**response)
 
 
 @router.get("/threads/{thread_id}/stream")
