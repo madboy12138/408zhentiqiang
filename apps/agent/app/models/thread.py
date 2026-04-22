@@ -12,7 +12,7 @@ from app.db.base import Base
 class Thread(Base):
     __tablename__ = "threads"
     __table_args__ = (
-        CheckConstraint("kind IN ('home','inline','practice')", name="ck_threads_kind"),
+        CheckConstraint("kind IN ('home','inline','practice','review')", name="ck_threads_kind"),
         Index(
             "uq_threads_home_user",
             "user_id",

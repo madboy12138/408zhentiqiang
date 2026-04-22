@@ -286,6 +286,11 @@ def _finish_session(
         wrong_book_added=wrong_book_added,
     )
     patches = [("plan_card", plan_card_patch)] if plan_card_patch else []
+    from app.services.review_service import maybe_sync_wrong_book_card_on_home
+
+    wrong_book_patch = maybe_sync_wrong_book_card_on_home(db, user_id=user_id)
+    if wrong_book_patch:
+        patches.append(("wrong_book_card", wrong_book_patch))
     return summary_card, patches, plan_task_title
 
 

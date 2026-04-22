@@ -8,6 +8,8 @@ from app.models.plan_task import PlanTask
 from app.models.practice_session import PracticeSession
 from app.models.question import Question
 from app.models.question_attempt import QuestionAttempt
+from app.models.review_attempt import ReviewAttempt
+from app.models.review_session import ReviewSession
 from app.models.self_assessment import SelfAssessment
 from app.models.study_plan import StudyPlan
 from app.models.thread import Thread
@@ -28,6 +30,8 @@ __all__ = [
     "PracticeSession",
     "Question",
     "QuestionAttempt",
+    "ReviewAttempt",
+    "ReviewSession",
     "SelfAssessment",
     "StudyPlan",
     "Thread",

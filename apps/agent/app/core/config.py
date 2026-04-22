@@ -1,6 +1,7 @@
 from pathlib import Path
 from datetime import date
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -73,7 +74,24 @@ class Settings(BaseSettings):
     practice_questions_per_session: int = 10
     practice_default_mode: str = "study"
     practice_recent_exclude_days: int = 7
+    review_questions_per_session: int = 10
+    review_default_mode: str = "study"
+    review_intervals_days: list[int] = [1, 2, 4, 7, 15]
+    review_mastered_threshold: int = 2
+    review_mastery_skip_threshold: float = 0.9
     agent_force_action_error: str = ""
+
+    @field_validator("review_intervals_days", mode="before")
+    @classmethod
+    def _parse_review_intervals_days(cls, value):
+        if isinstance(value, str):
+            parts = [part.strip() for part in value.split(",")]
+            if not any(parts):
+                raise ValueError("review_intervals_days 不能为空")
+            return [int(part) for part in parts if part]
+        if isinstance(value, (list, tuple)):
+            return [int(part) for part in value]
+        return value
 
 
 settings = Settings()

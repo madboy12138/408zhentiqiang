@@ -2,6 +2,7 @@ import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../useAuth'
 import { createAgentHomeThread } from '../../services/agentClient'
+import { createAgentReviewThread } from '../../services/agentReviewClient'
 import { createAgentSseClient } from '../../services/agentSseClient'
 import { createAgentPracticeThread } from '../../services/agentPracticeClient'
 import { submitCardActionRequest } from '../../services/cardActionClient'
@@ -94,6 +95,23 @@ export function useAgentHomePage() {
 
   async function submitCardAction({ cardId, actionId, payload }) {
     const result = await submitCardActionRequest({ cardId, actionId, payload })
+    const nextThreadId = String(
+      result?.thread_id ||
+        result?.result?.thread_id ||
+        result?.response_result?.thread_id ||
+        ''
+    ).trim()
+
+    if (actionId === 'start_review' && nextThreadId) {
+      await router.push({
+        name: 'agent-review',
+        params: {
+          threadId: nextThreadId
+        }
+      })
+      return result
+    }
+
     if (agentHomeStore.thread.value?.id) {
       agentSseClient.connect({
         threadId: agentHomeStore.thread.value.id,
@@ -126,6 +144,29 @@ export function useAgentHomePage() {
     return practiceThread
   }
 
+  async function startReviewTask(task) {
+    const planTaskId = String(task?.id || '').trim()
+    const parentThreadId = String(agentHomeStore.thread.value?.id || '').trim()
+    if (!planTaskId || !parentThreadId) {
+      throw new Error('复习入口缺少计划任务')
+    }
+
+    const reviewThread = await createAgentReviewThread({
+      parentThreadId,
+      planTaskId
+    })
+    if (!reviewThread?.id) {
+      throw new Error('复习线程响应格式异常')
+    }
+    await router.push({
+      name: 'agent-review',
+      params: {
+        threadId: reviewThread.id
+      }
+    })
+    return reviewThread
+  }
+
   return {
     agentHomeStore,
     currentUserAccount,
@@ -135,6 +176,7 @@ export function useAgentHomePage() {
     isLoggedIn,
     openLoginDialog: auth.openLoginDialog,
     reconnectAgentStream,
+    startReviewTask,
     startPracticeTask,
     submitCardAction,
     userAccount: auth.userAccount,

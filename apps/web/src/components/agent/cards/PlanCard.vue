@@ -14,11 +14,16 @@ const props = defineProps({
   startPracticeTask: {
     type: Function,
     default: null
+  },
+  startReviewTask: {
+    type: Function,
+    default: null
   }
 })
 
 const busyAction = ref('')
 const busyPracticeId = ref('')
+const busyReviewId = ref('')
 const errorText = ref('')
 
 const payload = computed(() => props.card?.payload || {})
@@ -62,6 +67,10 @@ function isPracticeTask(task) {
   return String(task?.task_type || '') === 'practice'
 }
 
+function isReviewTask(task) {
+  return String(task?.task_type || '') === 'review'
+}
+
 function taskTypeLabel(task) {
   const labels = {
     practice: '练习',
@@ -74,12 +83,20 @@ function taskTypeLabel(task) {
 
 function taskActionLabel(task) {
   if (isTaskCompleted(task)) return '已完成'
-  if (!isPracticeTask(task)) return '暂不支持'
-  return busyPracticeId.value === String(task?.id || '') ? '打开中...' : '开始练习'
+  if (isPracticeTask(task)) {
+    return busyPracticeId.value === String(task?.id || '') ? '打开中...' : '开始练习'
+  }
+  if (isReviewTask(task)) {
+    return busyReviewId.value === String(task?.id || '') ? '打开中...' : '开始复习'
+  }
+  return '暂不支持'
 }
 
 function taskDisabled(task) {
-  return !props.startPracticeTask || !isPracticeTask(task) || isTaskCompleted(task) || Boolean(busyPracticeId.value)
+  const supported =
+    (isPracticeTask(task) && props.startPracticeTask) ||
+    (isReviewTask(task) && props.startReviewTask)
+  return !supported || isTaskCompleted(task) || Boolean(busyPracticeId.value) || Boolean(busyReviewId.value)
 }
 
 async function startPractice(task) {
@@ -92,6 +109,19 @@ async function startPractice(task) {
     errorText.value = error?.message || '无法开始练习，请稍后重试'
   } finally {
     busyPracticeId.value = ''
+  }
+}
+
+async function startReview(task) {
+  if (taskDisabled(task)) return
+  busyReviewId.value = String(task.id || '')
+  errorText.value = ''
+  try {
+    await props.startReviewTask(task)
+  } catch (error) {
+    errorText.value = error?.message || '无法开始复习，请稍后重试'
+  } finally {
+    busyReviewId.value = ''
   }
 }
 </script>
@@ -119,9 +149,9 @@ async function startPractice(task) {
               type="button"
               class="task-button"
               :data-completed="isTaskCompleted(task)"
-              :data-supported="isPracticeTask(task)"
+              :data-supported="isPracticeTask(task) || isReviewTask(task)"
               :disabled="taskDisabled(task)"
-              @click="startPractice(task)"
+              @click="isReviewTask(task) ? startReview(task) : startPractice(task)"
             >
               <span class="section-chip">{{ task.section }}</span>
               <span class="task-copy">
@@ -280,6 +310,10 @@ async function startPractice(task) {
 .task-button[data-supported='false'] {
   color: #64748b;
   background: #f8fafc;
+}
+
+.task-button[data-supported='true'][data-state='review'] {
+  border-color: rgba(234, 88, 12, 0.18);
 }
 
 .task-button[data-completed='true'] {

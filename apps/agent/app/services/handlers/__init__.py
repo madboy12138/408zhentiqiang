@@ -2,7 +2,9 @@ from app.services.handlers.base import CardActionHandler
 from app.services.handlers.diagnostic_test import DiagnosticTestSubmitHandler
 from app.services.handlers.plan_card import PlanCardAdoptHandler, PlanCardRegenerateHandler
 from app.services.handlers.practice_question import PracticeQuestionSubmitHandler
+from app.services.handlers.review_question import ReviewQuestionSubmitHandler
 from app.services.handlers.self_assessment import SelfAssessmentSubmitHandler
+from app.services.handlers.wrong_book_card import WrongBookCardStartReviewHandler
 
 _REGISTRY: dict[tuple[str, str], CardActionHandler] = {}
 
@@ -20,5 +22,7 @@ register(DiagnosticTestSubmitHandler())
 register(PlanCardAdoptHandler())
 register(PlanCardRegenerateHandler())
 register(PracticeQuestionSubmitHandler())
+register(ReviewQuestionSubmitHandler())
+register(WrongBookCardStartReviewHandler())
 
 __all__ = ["CardActionHandler", "register", "resolve"]

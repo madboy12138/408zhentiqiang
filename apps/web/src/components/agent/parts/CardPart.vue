@@ -15,6 +15,10 @@ const props = defineProps({
   startPracticeTask: {
     type: Function,
     default: null
+  },
+  startReviewTask: {
+    type: Function,
+    default: null
   }
 })
 
@@ -28,6 +32,7 @@ const renderer = computed(() => resolveCardRenderer(props.part))
     :card="part"
     :submit-action="submitAction"
     :start-practice-task="startPracticeTask"
+    :start-review-task="startReviewTask"
   />
   <CardSkeleton v-else-if="part.state === 'pending'" />
   <div v-else class="unsupported-card">

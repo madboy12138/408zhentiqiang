@@ -1,0 +1,332 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+
+const props = defineProps({
+  card: {
+    type: Object,
+    required: true
+  },
+  submitAction: {
+    type: Function,
+    default: null
+  }
+})
+
+const selected = ref('')
+const startedAt = ref(Date.now())
+const submitting = ref(false)
+const errorText = ref('')
+
+const payload = computed(() => props.card?.payload || {})
+const options = computed(() => Array.isArray(payload.value.options) ? payload.value.options : [])
+const isSubmitted = computed(() => props.card?.state === 'submitted')
+const progressLabel = computed(() => `${payload.value.sequence_number || 1}/${payload.value.total_questions || 10}`)
+const correct = computed(() => Boolean(payload.value.correct))
+const correctAnswer = computed(() => String(payload.value.correct_answer || payload.value.answer || '').trim())
+const previousAttempt = computed(() => payload.value.previous_attempt || null)
+const mastered = computed(() => Boolean(payload.value.mastered))
+
+function syncSelected() {
+  selected.value = String(payload.value.selected || selected.value || '').trim()
+}
+
+function optionKey(option) {
+  return String(option?.key || '').trim()
+}
+
+function optionText(option) {
+  return String(option?.text || option?.content || '')
+}
+
+function optionTone(option) {
+  const key = optionKey(option)
+  if (!isSubmitted.value) return ''
+  if (key === correctAnswer.value) return 'correct'
+  if (key === selected.value && key !== correctAnswer.value) return 'wrong'
+  return ''
+}
+
+async function submitAnswer() {
+  if (!props.submitAction || !selected.value || submitting.value || isSubmitted.value) return
+  submitting.value = true
+  errorText.value = ''
+  try {
+    await props.submitAction({
+      cardId: props.card.card_id,
+      actionId: 'submit',
+      payload: {
+        selected: selected.value,
+        time_spent_ms: Math.max(Date.now() - startedAt.value, 0)
+      }
+    })
+  } catch (error) {
+    errorText.value = error?.message || '提交失败，请稍后重试'
+  } finally {
+    submitting.value = false
+  }
+}
+
+watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
+</script>
+
+<template>
+  <article class="review-question-card" :data-state="card.state">
+    <header class="card-head">
+      <div>
+        <p class="card-kicker">Review</p>
+        <h3>{{ payload.title || '错题复习' }}</h3>
+      </div>
+      <span class="progress-badge">{{ progressLabel }}</span>
+    </header>
+
+    <div class="question-meta">
+      <span>{{ payload.section || '--' }}</span>
+      <span>{{ payload.question_uid || '--' }}</span>
+      <span v-if="payload.point_ids?.length">{{ payload.point_ids.join(' · ') }}</span>
+    </div>
+
+    <section v-if="previousAttempt" class="previous-panel">
+      <p class="previous-title">上次错在这里</p>
+      <div class="previous-grid">
+        <span>答案：{{ previousAttempt.selected || '--' }}</span>
+        <span>复习次数：{{ previousAttempt.review_count ?? 0 }}</span>
+        <span>提交时间：{{ previousAttempt.submitted_at || '--' }}</span>
+      </div>
+    </section>
+
+    <p class="stem-text">{{ payload.stem }}</p>
+
+    <div class="option-list">
+      <label
+        v-for="option in options"
+        :key="optionKey(option)"
+        class="option-item"
+        :data-tone="optionTone(option)"
+      >
+        <input
+          v-model="selected"
+          type="radio"
+          :name="`review-${card.card_id}`"
+          :value="optionKey(option)"
+          :disabled="isSubmitted || submitting"
+        >
+        <span class="option-key">{{ optionKey(option) }}</span>
+        <span class="option-text">{{ optionText(option) }}</span>
+      </label>
+    </div>
+
+    <section v-if="isSubmitted" class="feedback-panel" :data-correct="correct">
+      <p class="feedback-title">{{ correct ? '本次答对' : '本次答错' }}</p>
+      <p class="feedback-line">你的答案：{{ selected || '--' }} · 正确答案：{{ correctAnswer || '--' }}</p>
+      <p v-if="payload.analysis" class="analysis-text">{{ payload.analysis }}</p>
+      <p v-if="mastered" class="analysis-text mastered-line">本条已进入掌握状态</p>
+    </section>
+
+    <footer class="card-foot">
+      <p v-if="errorText" class="inline-error">{{ errorText }}</p>
+      <button
+        v-if="!isSubmitted"
+        type="button"
+        class="primary-btn"
+        :disabled="!submitAction || !selected || submitting"
+        @click="submitAnswer"
+      >
+        {{ submitting ? '提交中...' : '提交答案' }}
+      </button>
+    </footer>
+  </article>
+</template>
+
+<style scoped>
+.review-question-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: 0.95rem;
+  border: 1px solid rgba(234, 88, 12, 0.16);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.card-kicker {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.card-head h3 {
+  margin: 0.12rem 0 0;
+  color: #0f172a;
+  font-size: 1.04rem;
+  line-height: 1.35;
+}
+
+.progress-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 1.8rem;
+  padding: 0 0.62rem;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.previous-panel {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid rgba(245, 158, 11, 0.18);
+  border-radius: 8px;
+  background: #fffbeb;
+}
+
+.previous-title {
+  margin: 0;
+  color: #92400e;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.previous-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  color: #92400e;
+  font-size: 0.8rem;
+}
+
+.stem-text,
+.analysis-text,
+.feedback-line {
+  margin: 0;
+  color: #334155;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.option-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.option-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.6rem 0.65rem;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.86rem;
+}
+
+.option-item:has(input:checked) {
+  border-color: rgba(234, 88, 12, 0.32);
+  background: #fff7ed;
+}
+
+.option-item[data-tone='correct'] {
+  border-color: rgba(16, 185, 129, 0.3);
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.option-item[data-tone='wrong'] {
+  border-color: rgba(239, 68, 68, 0.22);
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.option-key {
+  font-weight: 800;
+}
+
+.option-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.feedback-panel {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  border-radius: 8px;
+  background: #ecfdf5;
+}
+
+.feedback-panel[data-correct='false'] {
+  border-color: rgba(239, 68, 68, 0.18);
+  background: #fef2f2;
+}
+
+.feedback-title {
+  margin: 0;
+  color: #0f172a;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.mastered-line {
+  font-weight: 700;
+  color: #065f46;
+}
+
+.card-foot {
+  display: grid;
+  justify-items: start;
+  gap: 0.45rem;
+}
+
+.primary-btn {
+  min-height: 2.45rem;
+  padding: 0 0.95rem;
+  border: 1px solid rgba(234, 88, 12, 0.18);
+  border-radius: 8px;
+  background: #ea580c;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.inline-error {
+  margin: 0;
+  color: #991b1b;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 720px) {
+  .option-list {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

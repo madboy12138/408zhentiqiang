@@ -1,12 +1,12 @@
 ---
 name: kaoyan-agent Slice 推进计划
-description: 从 Walking Skeleton（Slice 1–3 onboarding 闭环）起步按旅程逐 slice 扩展；当前 Slice 4 已落地、Slice 5 实施中、Slice 6 候选 journey #7
+description: 从 Walking Skeleton（Slice 1–3 onboarding 闭环）起步按旅程逐 slice 扩展；当前 Slice 4 已落地、Slice 5 已完成、Slice 6 候选 journey #7
 type: project
 ---
 
 **锚决策：** [web_first_pivot.md](./web_first_pivot.md)（2026-04-22 pivot）；[tech_stack.md](./tech_stack.md)；[repo_structure.md](./repo_structure.md)
 
-**最近更新：** 2026-04-22（同步 Slice 4 落地 + Slice 5 实施中 + Slice 6 方向）
+**最近更新：** 2026-04-22（同步 Slice 5 完成状态、SRS 语义修订与验证结果）
 **原始范围（Walking Skeleton）：** MVP 旅程 #1 完整 + #2 最薄（仅次日 greeting 模板），分 Slice 1–3
 **当前实际范围：** Walking Skeleton 闭环已于 Slice 3 完成；后续按旅程继续扩 slice，不再与"Walking Skeleton"边界绑定
 **推进模式：** 每个 slice 一个 sub-branch `feature/kaoyan-agent-slice-{n}` → 合回 `feature/kaoyan-agent`；每 slice 以验收脚本作为 PR merge gate；超出当前 slice 的功能 MUST 推到下一 slice（避免 scope creep）
@@ -19,7 +19,7 @@ type: project
 | 2 | 单卡往返（`self_assessment` + `cards/action` + idempotency） | #1 薄片 | 已落地 | `bf2e245` / `17f6a11` / `38d6703` / `4a9d9b6`；[slice_2 文档](../architecture/walking_skeleton_slice_2.md) |
 | 3 | LLM + 完整 Onboarding + Greeting（8 题诊断 → DeepSeek 14 天计划 → adopt → 次日 greeting） | #1 / #2 | 已落地 | `b46899d` / `fa6bbbc` / `f165f43`；[slice_3 文档](../architecture/walking_skeleton_slice_3.md) |
 | 4 | Plan-Driven Practice（plan_task 点击 → 练习 thread → 10 题单选 → 错题入本 → plan_card 打勾） | #5 | 已落地 | `12068bd` / `4675507`；[slice_4 文档](../architecture/walking_skeleton_slice_4.md) |
-| 5 | Wrong Book Review（SRS 到期选题 → 10 题复习 → `mastered` 判定 → plan_card + `wrong_book_card` 同步） | #6 | 实施中 | 未 commit；[slice_5 文档](../architecture/walking_skeleton_slice_5.md) |
+| 5 | Wrong Book Review（SRS 到期选题 → 10 题复习 → `mastered` 判定 → plan_card + `wrong_book_card` 同步） | #6 | 已完成 | 见本提交；[slice_5 文档](../architecture/walking_skeleton_slice_5.md) |
 | 6 | Concept Explainer / inline Q&A（候选） | #7 | 规划中 | 设计未动笔 |
 
 ## 3 切片依赖图（Walking Skeleton 原初架构，保留作历史参考）
@@ -91,7 +91,7 @@ Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skelet
 | 测试 | `tests/test_practice_slice4.py` 覆盖 thread 复用 / plan_task_invalid / 三档策略 / 10 题闭环 / 强制错误回滚 / 元数据保留 |
 | 文档 | [slice_4 文档](../architecture/walking_skeleton_slice_4.md) |
 
-## Slice 5：Wrong Book Review（实施中）
+## Slice 5：Wrong Book Review（已完成）
 
 | 项 | 内容 |
 |---|------|
@@ -99,11 +99,12 @@ Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skelet
 | 迁移 | `0005_slice5_review.py`：`public.wrong_book_items` 扩 7 列 SRS 字段（`next_review_at / consecutive_correct / review_count / mastered / manual_mastered / manual_flag / removed_at`）+ `next_review_at = last_triggered_at + 1 day` 回填；`threads.kind` 扩 `review`；`learning_activities.type` 扩 `review_session` |
 | 锚决策 | [journey_6_wrong_review.md](./journey_6_wrong_review.md) W1–W10 + Slice 5 本地 S5-A~D |
 | 选题策略 | 固定 `srs_due_today`：`mastered=FALSE AND removed_at IS NULL AND next_review_at <= today`；按 `manual_flag DESC, next_review_at ASC`；不足 10 条自适应短；不回落未到期 |
-| SRS 算法 | 固定艾宾浩斯 `[1,2,4,7,15]`；连续答对 2 次 → `mastered=TRUE, next_review_at=NULL`；答错重置 `consecutive_correct`、`review_count++`、`next_review_at=today+1` |
+| SRS 算法 | 固定艾宾浩斯 `[1,2,4,7,15]`；答对但未 mastered 时按当前 `review_count` 对应 interval 排期且 `review_count` 不变；连续答对 2 次 → `mastered=TRUE, next_review_at=NULL`；答错重置 `consecutive_correct`、`review_count++`、`next_review_at=today+1` |
 | Mastery skip | `mastery_score >= 0.9` 覆盖的候选条目推迟 + 剔除，单轮不递归 |
 | 后端 | `review_selection` + `review_service`（镜像 practice）；`ReviewQuestionSubmitHandler` + `WrongBookCardStartReviewHandler`；3 张新卡 `wrong_book_card` / `review_question` / `review_summary`；`practice_service._finish_session` 尾部单点挂钩 `maybe_sync_wrong_book_card_on_home` |
 | 前端 | `/agent/review/:threadId` + `useAgentReviewStore` + 3 张卡；`PlanCard` 放开 review task 点击 |
 | `apps/api` 镜像 | `apps/api/app/models/wrong_book_item.py` 同步加 7 字段（ORM shape 一致，legacy 接口返回不变）|
+| 验证 | `apps/agent` 全量测试 46 passed；`apps/web` unit/build 通过；Playwright 覆盖 `wrong_book_card` 与 `plan_card` 两个入口、summary、F5 回放与 DB 状态 |
 | 文档 | [slice_5 文档](../architecture/walking_skeleton_slice_5.md) |
 
 ## Slice 6：Concept Explainer / inline Q&A（规划中，候选）

@@ -1,0 +1,546 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from sqlalchemy import and_, func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.cards.review_question import ReviewQuestionSubmitPayload, build_review_question_card
+from app.cards.review_summary import build_review_summary_card
+from app.cards.wrong_book_card import WRONG_BOOK_CARD_TYPE, build_wrong_book_card
+from app.core.config import settings
+from app.models import (
+    LearningActivity,
+    PlanTask,
+    Question,
+    QuestionAttempt,
+    ReviewAttempt,
+    ReviewSession,
+    Thread,
+    WrongBookItem,
+)
+from app.services.plan_service import patch_plan_card_task_completed
+from app.services.review_selection import (
+    STRATEGY_SRS_DUE_TODAY,
+    count_due_review_items,
+    count_open_review_items,
+    review_interval_days,
+    select_review_items,
+)
+from app.services.thread_events import (
+    append_card_update_event,
+    emit_assistant_message,
+    find_latest_card_by_type,
+    patch_message_card,
+)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _error(status_code: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
+
+
+def _coerce_uuid(value, *, code: str, message: str) -> UUID:
+    try:
+        return UUID(str(value))
+    except (TypeError, ValueError) as exc:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, code, message) from exc
+
+
+def _normalize_selected(value: str) -> str:
+    return str(value or "").strip().upper()
+
+
+def _strategy_item_ids(session: ReviewSession) -> list[int]:
+    strategy_json = session.strategy_json if isinstance(session.strategy_json, dict) else {}
+    raw_item_ids = strategy_json.get("item_ids")
+    if not isinstance(raw_item_ids, list):
+        return []
+    return [int(item_id) for item_id in raw_item_ids if str(item_id).strip()]
+
+
+def _load_review_parent(db: Session, *, user_id: int, parent_thread_id) -> Thread:
+    if parent_thread_id is None:
+        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, "parent_thread_required", "review thread 必须指定 parent_thread_id")
+    parent_id = _coerce_uuid(parent_thread_id, code="parent_thread_invalid", message="parent_thread_id 无效")
+    parent = db.scalar(
+        select(Thread)
+        .where(and_(Thread.id == parent_id, Thread.user_id == user_id, Thread.kind == "home"))
+        .with_for_update()
+    )
+    if parent is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "线程不存在")
+    return parent
+
+
+def _load_review_plan_task(db: Session, *, user_id: int, plan_task_id) -> PlanTask | None:
+    if plan_task_id is None:
+        return None
+    task_id = _coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效")
+    task = db.scalar(select(PlanTask).where(PlanTask.id == task_id).with_for_update())
+    if (
+        task is None
+        or int(task.user_id) != int(user_id)
+        or task.task_type != "review"
+        or task.completed_at is not None
+        or task.skipped_at is not None
+    ):
+        raise _error(status.HTTP_409_CONFLICT, "plan_task_invalid", "计划任务当前不可复习")
+    return task
+
+
+def find_in_progress_review_thread(db: Session, *, user_id: int) -> Thread | None:
+    session = db.scalar(
+        select(ReviewSession)
+        .where(and_(ReviewSession.user_id == user_id, ReviewSession.status == "in_progress"))
+        .with_for_update()
+    )
+    if session is None:
+        return None
+    return db.scalar(select(Thread).where(and_(Thread.id == session.thread_id, Thread.user_id == user_id)))
+
+
+def create_or_get_review_thread(
+    db: Session,
+    *,
+    user_id: int,
+    parent_thread_id,
+    plan_task_id=None,
+) -> Thread:
+    parent = _load_review_parent(db, user_id=user_id, parent_thread_id=parent_thread_id)
+    plan_task = _load_review_plan_task(db, user_id=user_id, plan_task_id=plan_task_id)
+    existing = find_in_progress_review_thread(db, user_id=user_id)
+    if existing is not None:
+        return existing
+
+    selection = select_review_items(
+        db,
+        user_id=user_id,
+        total_questions=int(settings.review_questions_per_session),
+        now=_now(),
+    )
+    if selection.open_count <= 0:
+        raise _error(status.HTTP_409_CONFLICT, "wrong_book_empty", "错题本为空")
+    if not selection.items:
+        raise _error(status.HTTP_409_CONFLICT, "no_due_items", "暂无到期错题")
+
+    thread = Thread(
+        user_id=user_id,
+        kind="review",
+        parent_thread_id=parent.id,
+        title=plan_task.title if plan_task is not None else "错题复习",
+    )
+    db.add(thread)
+    db.flush()
+
+    session = ReviewSession(
+        user_id=user_id,
+        thread_id=thread.id,
+        plan_task_id=plan_task.id if plan_task is not None else None,
+        mode=settings.review_default_mode,
+        total_questions=len(selection.items),
+        correct_count=0,
+        total_time_ms=0,
+        status="in_progress",
+        strategy_json={
+            "strategy": STRATEGY_SRS_DUE_TODAY,
+            "item_ids": [int(item.id) for item in selection.items],
+            "question_uids": [item.question_uid for item in selection.items],
+            "mastery_skipped_item_ids": selection.skipped_item_ids,
+        },
+    )
+    db.add(session)
+    db.flush()
+    return thread
+
+
+def get_review_session_for_thread(db: Session, *, thread_id, user_id: int) -> ReviewSession:
+    session = db.scalar(
+        select(ReviewSession)
+        .where(and_(ReviewSession.thread_id == thread_id, ReviewSession.user_id == user_id))
+        .with_for_update()
+    )
+    if session is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "review_session_not_found", "复习会话不存在")
+    return session
+
+
+def _load_question(db: Session, *, question_uid: str) -> Question:
+    question = db.scalar(select(Question).where(Question.question_uid == question_uid))
+    if question is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+    return question
+
+
+def _load_previous_attempt_snapshot(db: Session, *, user_id: int, item: WrongBookItem) -> dict | None:
+    attempt = db.scalar(
+        select(QuestionAttempt)
+        .where(and_(QuestionAttempt.user_id == user_id, QuestionAttempt.question_uid == item.question_uid))
+        .order_by(QuestionAttempt.submitted_at.desc())
+    )
+    if attempt is None:
+        return None
+    user_answer = attempt.user_answer if isinstance(attempt.user_answer, dict) else {}
+    submitted_at = attempt.submitted_at
+    if submitted_at is not None and submitted_at.tzinfo is None:
+        submitted_at = submitted_at.replace(tzinfo=UTC)
+    return {
+        "selected": user_answer.get("selected"),
+        "submitted_at": submitted_at.isoformat() if submitted_at is not None else None,
+        "review_count": int(item.review_count or 0),
+    }
+
+
+def build_next_review_question_card(db: Session, *, session: ReviewSession) -> dict | None:
+    if session.status != "in_progress":
+        return None
+
+    answered_count = int(
+        db.scalar(select(func.count()).select_from(ReviewAttempt).where(ReviewAttempt.session_id == session.id)) or 0
+    )
+    if answered_count >= int(session.total_questions):
+        return None
+
+    item_ids = _strategy_item_ids(session)
+    if answered_count >= len(item_ids):
+        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+
+    item = db.scalar(
+        select(WrongBookItem)
+        .where(and_(WrongBookItem.id == item_ids[answered_count], WrongBookItem.user_id == int(session.user_id)))
+        .with_for_update()
+    )
+    if item is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+
+    question = _load_question(db, question_uid=item.question_uid)
+    previous_attempt = _load_previous_attempt_snapshot(db, user_id=int(session.user_id), item=item)
+    return build_review_question_card(
+        session=session,
+        wrong_book_item=item,
+        question=question,
+        sequence_number=answered_count + 1,
+        previous_attempt=previous_attempt,
+    )
+
+
+def _insert_attempt(
+    db: Session,
+    *,
+    session: ReviewSession,
+    user_id: int,
+    item: WrongBookItem,
+    question: Question,
+    sequence_number: int,
+    card_id: str,
+    selected: str,
+    correct: bool,
+    mastered_after: bool,
+    previous_answer_snapshot: dict | None,
+    time_spent_ms: int,
+    now: datetime,
+) -> None:
+    attempt = ReviewAttempt(
+        session_id=session.id,
+        user_id=user_id,
+        wrong_book_item_id=int(item.id),
+        question_uid=question.question_uid,
+        sequence_number=sequence_number,
+        card_id=UUID(str(card_id)),
+        user_answer={"selected": selected},
+        previous_answer_snapshot=previous_answer_snapshot,
+        correct=correct,
+        mastered_after=mastered_after,
+        time_spent_ms=int(time_spent_ms or 0),
+        submitted_at=now,
+    )
+    try:
+        with db.begin_nested():
+            db.add(attempt)
+            db.flush()
+    except IntegrityError as exc:
+        raise _error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交") from exc
+
+
+def _advance_wrong_book_item(*, item: WrongBookItem, correct: bool, now: datetime) -> bool:
+    item.updated_at = now
+
+    if correct:
+        item.consecutive_correct = int(item.consecutive_correct or 0) + 1
+        if int(item.consecutive_correct or 0) >= int(settings.review_mastered_threshold):
+            item.mastered = True
+            item.next_review_at = None
+            return True
+        interval_days = review_interval_days(int(item.review_count or 0))
+        item.next_review_at = now + timedelta(days=interval_days)
+        return False
+
+    item.consecutive_correct = 0
+    item.mastered = False
+    item.review_count = int(item.review_count or 0) + 1
+    item.next_review_at = now + timedelta(days=1)
+    return False
+
+
+def _format_next_review_summary(db: Session, *, attempts: list[ReviewAttempt]) -> str:
+    if not attempts:
+        return "本次没有产生新的复习安排。"
+    item_ids = [int(attempt.wrong_book_item_id) for attempt in attempts]
+    rows = db.scalars(select(WrongBookItem).where(WrongBookItem.id.in_(item_ids))).all()
+    scheduled = []
+    for item in rows:
+        if item.mastered or item.next_review_at is None:
+            continue
+        next_at = item.next_review_at
+        if next_at.tzinfo is None:
+            next_at = next_at.replace(tzinfo=UTC)
+        scheduled.append(next_at.date().isoformat())
+    if not scheduled:
+        return "本次复习题已全部掌握。"
+    return f"已处理 {len(attempts)} 条，下次复习最早 {min(scheduled)}"
+
+
+def maybe_sync_wrong_book_card_on_home(
+    db: Session,
+    *,
+    user_id: int,
+    apply_existing_patch: bool = False,
+) -> dict | None:
+    home = db.scalar(select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).with_for_update())
+    if home is None:
+        return None
+
+    due = count_due_review_items(db, user_id=user_id, now=_now())
+    open_total = count_open_review_items(db, user_id=user_id)
+    existing = find_latest_card_by_type(db, user_id=user_id, card_type=WRONG_BOOK_CARD_TYPE)
+
+    if existing is not None:
+        patch = {
+            "state": "active" if open_total > 0 else "dismissed",
+            "payload": {"due_today_count": due, "total_open_count": open_total},
+            "actions": [
+                {"action_id": "start_review", "label": "开始复习", "kind": "primary", "handler": "server"}
+            ]
+            if open_total > 0
+            else [],
+        }
+        if apply_existing_patch:
+            card_id = UUID(str(existing.card["card_id"]))
+            patch_message_card(existing.message, card_id=card_id, patch=patch)
+            append_card_update_event(db, message=existing.message, card_id=card_id, patch=patch)
+            return None
+        return patch
+
+    if open_total <= 0:
+        return None
+
+    emit_assistant_message(
+        db,
+        thread=home,
+        content=[build_wrong_book_card(due_today_count=due, total_open_count=open_total)],
+    )
+    return None
+
+
+def _finish_review_session(
+    db: Session,
+    *,
+    user_id: int,
+    session: ReviewSession,
+    now: datetime,
+) -> tuple[dict, list[tuple[str, dict]]]:
+    session.status = "finished"
+    session.finished_at = now
+
+    attempts = db.scalars(
+        select(ReviewAttempt)
+        .where(ReviewAttempt.session_id == session.id)
+        .order_by(ReviewAttempt.sequence_number.asc())
+    ).all()
+    wrong_uids = [attempt.question_uid for attempt in attempts if not attempt.correct]
+    mastered_added = sum(1 for attempt in attempts if attempt.mastered_after)
+
+    plan_task_title = None
+    plan_card_patch: dict | None = None
+    if session.plan_task_id is not None:
+        plan_task = db.scalar(
+            select(PlanTask)
+            .where(and_(PlanTask.id == session.plan_task_id, PlanTask.user_id == user_id))
+            .with_for_update()
+        )
+        if plan_task is not None:
+            plan_task_title = plan_task.title
+            plan_task.completed_at = plan_task.completed_at or now
+            db.add(
+                LearningActivity(
+                    user_id=user_id,
+                    type="review_session",
+                    ref_type="plan_task",
+                    ref_id=str(plan_task.id),
+                    duration_ms=int(session.total_time_ms or 0),
+                    alignment="aligned",
+                    occurred_at=now,
+                )
+            )
+            plan_card_patch = patch_plan_card_task_completed(db, user_id=user_id, plan_task_id=plan_task.id)
+    else:
+        db.add(
+            LearningActivity(
+                user_id=user_id,
+                type="review_session",
+                ref_type="review_session",
+                ref_id=str(session.id),
+                duration_ms=int(session.total_time_ms or 0),
+                alignment="unaligned",
+                occurred_at=now,
+            )
+        )
+
+    wrong_book_patch = maybe_sync_wrong_book_card_on_home(db, user_id=user_id)
+    summary_card = build_review_summary_card(
+        session_id=str(session.id),
+        plan_task_id=str(session.plan_task_id) if session.plan_task_id else None,
+        plan_task_title=plan_task_title,
+        correct=int(session.correct_count or 0),
+        total=int(session.total_questions),
+        time_spent_ms=int(session.total_time_ms or 0),
+        mastered_added=mastered_added,
+        wrong_question_uids=[str(uid) for uid in wrong_uids],
+        new_next_review_summary=_format_next_review_summary(db, attempts=attempts),
+    )
+    patches: list[tuple[str, dict]] = []
+    if plan_card_patch:
+        patches.append(("plan_card", plan_card_patch))
+    if wrong_book_patch:
+        patches.append((WRONG_BOOK_CARD_TYPE, wrong_book_patch))
+    return summary_card, patches
+
+
+@dataclass(frozen=True)
+class ReviewSubmitResult:
+    response_result: dict
+    card_patch: dict
+    follow_up_messages: list[list[dict]]
+    follow_up_card_type_patches: list[tuple[str, dict]]
+
+
+def handle_review_question_submit(
+    db: Session,
+    *,
+    user_id: int,
+    card_id: str,
+    card: dict,
+    payload: ReviewQuestionSubmitPayload,
+) -> ReviewSubmitResult:
+    now = _now()
+    card_payload = card.get("payload") if isinstance(card.get("payload"), dict) else {}
+    session_id = str(card_payload.get("session_id") or "").strip()
+    question_uid = str(card_payload.get("question_uid") or "").strip()
+    sequence_number = int(card_payload.get("sequence_number") or 0)
+    wrong_book_item_id = int(card_payload.get("wrong_book_item_id") or 0)
+    if not session_id or not question_uid or sequence_number <= 0 or wrong_book_item_id <= 0:
+        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+
+    session = db.scalar(
+        select(ReviewSession)
+        .where(and_(ReviewSession.id == UUID(session_id), ReviewSession.user_id == user_id))
+        .with_for_update()
+    )
+    if session is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "review_session_not_found", "复习会话不存在")
+    if session.status != "in_progress":
+        raise _error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交")
+
+    item_ids = _strategy_item_ids(session)
+    if sequence_number > len(item_ids) or item_ids[sequence_number - 1] != wrong_book_item_id:
+        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+
+    item = db.scalar(
+        select(WrongBookItem)
+        .where(and_(WrongBookItem.id == wrong_book_item_id, WrongBookItem.user_id == user_id))
+        .with_for_update()
+    )
+    if item is None or item.question_uid != question_uid:
+        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+    question = _load_question(db, question_uid=question_uid)
+
+    selected = _normalize_selected(payload.selected)
+    correct_answer = _normalize_selected(question.answer)
+    correct = selected == correct_answer
+    mastered_after = _advance_wrong_book_item(item=item, correct=correct, now=now)
+
+    _insert_attempt(
+        db,
+        session=session,
+        user_id=user_id,
+        item=item,
+        question=question,
+        sequence_number=sequence_number,
+        card_id=card_id,
+        selected=selected,
+        correct=correct,
+        mastered_after=mastered_after,
+        previous_answer_snapshot=card_payload.get("previous_attempt") if isinstance(card_payload, dict) else None,
+        time_spent_ms=payload.time_spent_ms,
+        now=now,
+    )
+    session.correct_count = int(session.correct_count or 0) + (1 if correct else 0)
+    session.total_time_ms = int(session.total_time_ms or 0) + int(payload.time_spent_ms or 0)
+
+    card_patch = {
+        "state": "submitted",
+        "payload": {
+            "submitted": True,
+            "selected": selected,
+            "correct": correct,
+            "correct_answer": correct_answer,
+            "answer": correct_answer,
+            "analysis": question.analysis,
+            "time_spent_ms": int(payload.time_spent_ms or 0),
+            "submitted_at": now.isoformat(),
+            "mastered": mastered_after,
+        },
+        "actions": [],
+    }
+
+    next_card = build_next_review_question_card(db, session=session)
+    follow_up_messages: list[list[dict]] = []
+    follow_up_patches: list[tuple[str, dict]] = []
+    finished = False
+    if next_card is not None:
+        follow_up_messages.append([next_card])
+    else:
+        summary_card, follow_up_patches = _finish_review_session(db, user_id=user_id, session=session, now=now)
+        follow_up_messages.append([summary_card])
+        finished = True
+
+    return ReviewSubmitResult(
+        response_result={
+            "session_id": str(session.id),
+            "question_uid": question.question_uid,
+            "wrong_book_item_id": int(item.id),
+            "selected": selected,
+            "correct": correct,
+            "finished": finished,
+            "mastered": mastered_after,
+        },
+        card_patch=card_patch,
+        follow_up_messages=follow_up_messages,
+        follow_up_card_type_patches=follow_up_patches,
+    )
+
+
+def start_review_from_home_card(db: Session, *, user_id: int) -> tuple[Thread, ReviewSession]:
+    home = db.scalar(select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).with_for_update())
+    if home is None:
+        raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "首页线程不存在")
+    thread = create_or_get_review_thread(db, user_id=user_id, parent_thread_id=home.id, plan_task_id=None)
+    session = get_review_session_for_thread(db, thread_id=thread.id, user_id=user_id)
+    return thread, session

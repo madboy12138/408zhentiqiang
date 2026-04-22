@@ -23,6 +23,8 @@ def test_agent_metadata_includes_expected_tables() -> None:
     assert "kaoyan_agent.plan_tasks" in table_names
     assert "kaoyan_agent.practice_sessions" in table_names
     assert "kaoyan_agent.question_attempts" in table_names
+    assert "kaoyan_agent.review_sessions" in table_names
+    assert "kaoyan_agent.review_attempts" in table_names
     assert "kaoyan_agent.user_knowledge_states" in table_names
     assert "kaoyan_agent.user_activity_streaks" in table_names
     assert "kaoyan_agent.plan_generations" in table_names
@@ -50,6 +52,8 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "plan_tasks" in names
     assert "practice_sessions" in names
     assert "question_attempts" in names
+    assert "review_sessions" in names
+    assert "review_attempts" in names
     assert "user_knowledge_states" in names
     assert "user_activity_streaks" in names
     assert "plan_generations" in names

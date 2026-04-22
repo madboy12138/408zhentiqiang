@@ -21,6 +21,13 @@ from app.services.practice_service import (
     create_practice_session_for_thread,
     get_practice_session_for_thread,
 )
+from app.services.review_service import (
+    build_next_review_question_card,
+    create_or_get_review_thread,
+    find_in_progress_review_thread,
+    get_review_session_for_thread,
+    maybe_sync_wrong_book_card_on_home,
+)
 
 
 WELCOME_TEXT = "欢迎使用 408 备考 Agent。先用 30 秒做个自评，让我了解你的基础。"
@@ -147,6 +154,25 @@ def _create_or_get_practice_thread(
     return thread
 
 
+def _create_or_get_review_thread(
+    db: Session,
+    *,
+    user_id: int,
+    parent_thread_id,
+    ref: dict | None,
+) -> Thread:
+    plan_task_id = (ref or {}).get("plan_task_id") if isinstance(ref, dict) else None
+    thread = create_or_get_review_thread(
+        db,
+        user_id=user_id,
+        parent_thread_id=parent_thread_id,
+        plan_task_id=plan_task_id,
+    )
+    db.commit()
+    db.refresh(thread)
+    return thread
+
+
 def create_or_get_thread(
     db: Session,
     *,
@@ -156,7 +182,7 @@ def create_or_get_thread(
     parent_thread_id=None,
     ref: dict | None = None,
 ) -> Thread:
-    if kind not in {"home", "practice"}:
+    if kind not in {"home", "practice", "review"}:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"code": "unsupported_thread_kind", "message": "不支持的 thread kind"},
@@ -165,7 +191,14 @@ def create_or_get_thread(
     try:
         if kind == "home":
             return _create_or_get_home_thread(db, user_id=user_id)
-        return _create_or_get_practice_thread(
+        if kind == "practice":
+            return _create_or_get_practice_thread(
+                db,
+                user_id=user_id,
+                parent_thread_id=parent_thread_id,
+                ref=ref,
+            )
+        return _create_or_get_review_thread(
             db,
             user_id=user_id,
             parent_thread_id=parent_thread_id,
@@ -178,14 +211,17 @@ def create_or_get_thread(
             if existing:
                 return existing
             raise
-        plan_task_id = (ref or {}).get("plan_task_id") if isinstance(ref, dict) else None
         existing = None
-        if plan_task_id is not None:
-            existing = _find_in_progress_practice_thread(
-                db,
-                user_id=user_id,
-                plan_task_id=_coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效"),
-            )
+        if kind == "practice":
+            plan_task_id = (ref or {}).get("plan_task_id") if isinstance(ref, dict) else None
+            if plan_task_id is not None:
+                existing = _find_in_progress_practice_thread(
+                    db,
+                    user_id=user_id,
+                    plan_task_id=_coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效"),
+                )
+        elif kind == "review":
+            existing = find_in_progress_review_thread(db, user_id=user_id)
         if existing:
             return existing
         raise
@@ -320,10 +356,12 @@ def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamE
     stage = derive_onboarding_stage(db, user_id=user_id)
 
     if stage.name == "completed":
+        events: list[StreamEvent] = []
         greeting_card = maybe_build_daily_greeting_card(db, user_id=user_id)
-        if greeting_card is None:
-            return []
-        return _emit_assistant_message(db, thread=thread, content=[greeting_card])
+        if greeting_card is not None:
+            events.extend(_emit_assistant_message(db, thread=thread, content=[greeting_card]))
+        maybe_sync_wrong_book_card_on_home(db, user_id=user_id, apply_existing_patch=True)
+        return events
 
     if int(thread.last_event_seq or 0) > 0:
         return []
@@ -365,6 +403,18 @@ def ensure_initial_practice_thread_messages(db: Session, *, thread: Thread) -> l
         return []
     session = get_practice_session_for_thread(db, thread_id=thread.id, user_id=int(thread.user_id))
     card = build_next_practice_question_card(db, session=session)
+    if card is None:
+        return []
+    return _emit_assistant_message(db, thread=thread, content=[card])
+
+
+def ensure_initial_review_thread_messages(db: Session, *, thread: Thread) -> list[StreamEvent]:
+    if thread.kind != "review":
+        return []
+    if int(thread.last_event_seq or 0) > 0:
+        return []
+    session = get_review_session_for_thread(db, thread_id=thread.id, user_id=int(thread.user_id))
+    card = build_next_review_question_card(db, session=session)
     if card is None:
         return []
     return _emit_assistant_message(db, thread=thread, content=[card])
@@ -417,6 +467,8 @@ def build_thread_stream(
                 ensure_initial_home_messages(db, thread=thread)
             elif thread.kind == "practice":
                 ensure_initial_practice_thread_messages(db, thread=thread)
+            elif thread.kind == "review":
+                ensure_initial_review_thread_messages(db, thread=thread)
         events = collect_stream_events(db, thread=thread, last_event_id=last_event_id)
         db.commit()
         return events

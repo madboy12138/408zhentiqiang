@@ -31,7 +31,7 @@ class ThreadCreateRef(BaseModel):
 class ThreadCreateRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    kind: Literal["home", "practice"] = "home"
+    kind: Literal["home", "practice", "review"] = "home"
     client: str | None = None
     parent_thread_id: UUID | None = None
     ref: ThreadCreateRef | None = None

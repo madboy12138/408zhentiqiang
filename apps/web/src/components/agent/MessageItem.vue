@@ -14,6 +14,10 @@ defineProps({
   startPracticeTask: {
     type: Function,
     default: null
+  },
+  startReviewTask: {
+    type: Function,
+    default: null
   }
 })
 </script>
@@ -34,6 +38,7 @@ defineProps({
             :part="part"
             :submit-action="submitCardAction"
             :start-practice-task="startPracticeTask"
+            :start-review-task="startReviewTask"
           />
         </template>
       </template>

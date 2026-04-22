@@ -10,6 +10,7 @@ const {
   openLoginDialog,
   reconnectAgentStream,
   startPracticeTask,
+  startReviewTask,
   submitCardAction,
   userAccount,
   userName
@@ -130,6 +131,7 @@ onBeforeUnmount(() => {
               :message="message"
               :submit-card-action="submitCardAction"
               :start-practice-task="startPracticeTask"
+              :start-review-task="startReviewTask"
             />
           </article>
         </div>
