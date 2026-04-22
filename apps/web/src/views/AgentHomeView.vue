@@ -1,8 +1,31 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AgentHomeTimelineSidebar from '../components/agent/home/AgentHomeTimelineSidebar.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
-import MessageItem from '../components/agent/MessageItem.vue'
+import CardPart from '../components/agent/parts/CardPart.vue'
+import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
+import MarkdownPart from '../components/agent/parts/MarkdownPart.vue'
+import TextPart from '../components/agent/parts/TextPart.vue'
+import ToolCallPart from '../components/agent/parts/ToolCallPart.vue'
 import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
+import { useAgentInlinePage } from '../composables/agent/useAgentInlinePage'
+
+const HIDDEN_HOME_CARD_TYPES = new Set(['home_ask_agent_card'])
+
+const CARD_META = {
+  concept_explanation_card: { label: '阅读', tone: 'reading', filter: 'reading' },
+  daily_retrospective: { label: '复盘', tone: 'review', filter: 'review' },
+  diagnostic_test: { label: '测试', tone: 'test', filter: 'test' },
+  greeting: { label: '消息', tone: 'reading', filter: 'reading' },
+  onboarding_welcome: { label: '引导', tone: 'plan', filter: 'plan' },
+  plan_card: { label: '计划', tone: 'plan', filter: 'plan' },
+  practice_question: { label: '测试', tone: 'test', filter: 'test' },
+  practice_summary: { label: '测试', tone: 'test', filter: 'test' },
+  review_question: { label: '错题', tone: 'wrong', filter: 'wrong' },
+  review_summary: { label: '错题', tone: 'wrong', filter: 'wrong' },
+  self_assessment: { label: '测试', tone: 'test', filter: 'test' },
+  wrong_book_card: { label: '错题', tone: 'wrong', filter: 'wrong' }
+}
 
 const {
   agentHomeStore,
@@ -27,23 +50,279 @@ const messages = agentHomeStore.messages
 const connectionStatus = agentHomeStore.connectionStatus
 const connectionDetailRef = agentHomeStore.connectionDetail
 const lastEventId = agentHomeStore.lastEventId
-const currentUserId = agentHomeStore.currentUserId
 
 const feedRef = ref(null)
+const activeHomeInlineThreadId = ref('')
 const composerDraftText = ref('')
+const timelineQuery = ref('')
+const timelineFilterType = ref('all')
+const activeTimelineItemId = ref('')
+const flashMessageId = ref('')
+let flashTimer = 0
+
+const {
+  agentInlineStore,
+  cancelErrorText,
+  cancelling,
+  disconnectAgentStream: disconnectInlineStream,
+  reconnectAgentStream: reconnectInlineStream,
+  resetInlineLocalState,
+  sendErrorText,
+  sendInlineText,
+  sending: inlineSending,
+  stopInlineTurn
+} = useAgentInlinePage(activeHomeInlineThreadId)
+
+const inlineMessages = agentInlineStore.messages
+const inlineThreadLoading = agentInlineStore.threadLoading
+const inlineThreadErrorText = agentInlineStore.threadErrorText
+const inlineConnectionStatus = agentInlineStore.connectionStatus
+const inlineConnectionDetailRef = agentInlineStore.connectionDetail
+const inlineLastEventId = agentInlineStore.lastEventId
+const inlineHasInProgressTurn = agentInlineStore.hasInProgressTurn
+
+const showingHomeInline = computed(() => Boolean(activeHomeInlineThreadId.value))
 
 const threadLabel = computed(() => {
   if (!thread.value?.id) return '未创建'
   return `${thread.value.kind || 'home'} · ${String(thread.value.id).slice(0, 8)}`
 })
 
+const accountLabel = computed(() => {
+  return isLoggedIn.value ? `${userName.value} · ${userAccount.value}` : '未登录'
+})
+
 const canSendHomeQuestion = computed(() => {
+  if (showingHomeInline.value) {
+    return Boolean(composerDraftText.value.trim()) &&
+      !inlineSending.value &&
+      !inlineHasInProgressTurn.value &&
+      isLoggedIn.value &&
+      Boolean(activeHomeInlineThreadId.value)
+  }
   return Boolean(composerDraftText.value.trim()) &&
     !homeComposerSending.value &&
     !threadLoading.value &&
     isLoggedIn.value &&
     Boolean(thread.value?.id)
 })
+
+const homeChatMessages = computed(() => {
+  return messages.value
+    .map((message) => {
+      const parts = visibleHomeMessageParts(message.parts)
+      const cardIds = parts
+        .filter((part) => part?.type === 'card' && part?.card_id)
+        .map((part) => part.card_id)
+      return {
+        ...message,
+        cardIds,
+        parts
+      }
+    })
+    .filter((message) => {
+      const hasVisibleParts = Array.isArray(message.parts) && message.parts.length > 0
+      const hasVisibleText = Boolean(String(message.text || '').trim())
+      return hasVisibleParts || hasVisibleText
+    })
+})
+
+const chatMessages = computed(() => showingHomeInline.value ? inlineMessages.value : homeChatMessages.value)
+const chatThreadErrorText = computed(() => showingHomeInline.value ? inlineThreadErrorText.value : threadErrorText.value)
+const chatConnectionStatus = computed(() => showingHomeInline.value ? inlineConnectionStatus.value : connectionStatus.value)
+const chatConnectionDetail = computed(() => showingHomeInline.value ? inlineConnectionDetailRef.value : connectionDetailRef.value)
+const chatLastEventId = computed(() => showingHomeInline.value ? inlineLastEventId.value : lastEventId.value)
+const chatLoading = computed(() => showingHomeInline.value ? inlineThreadLoading.value : threadLoading.value)
+const composerPlaceholder = computed(() => showingHomeInline.value ? '继续问 Agent...' : '向 Agent 提问...')
+const composerDisabled = computed(() => {
+  if (showingHomeInline.value) {
+    return inlineSending.value || inlineHasInProgressTurn.value || !isLoggedIn.value
+  }
+  return homeComposerSending.value || threadLoading.value || !isLoggedIn.value
+})
+const composerButtonLabel = computed(() => {
+  if (showingHomeInline.value) return inlineSending.value ? '发送中' : '发送'
+  return homeComposerSending.value ? '发送中' : '发送'
+})
+const inlineCancellationRequested = computed(() => {
+  return inlineMessages.value.some((message) => message.role === 'assistant' && message.status === 'cancelling')
+})
+const chatModeLabel = computed(() => showingHomeInline.value ? '自由追问' : 'Home thread')
+const chatStatusFallback = computed(() => showingHomeInline.value ? '等待追问事件流' : '等待工作台事件流')
+
+const timelineItems = computed(() => {
+  const items = []
+  messages.value.forEach((message, messageIndex) => {
+    const cardParts = visibleHomeMessageParts(message.parts)
+      .filter((part) => part?.type === 'card')
+
+    cardParts.forEach((card, cardIndex) => {
+      const meta = CARD_META[String(card.card_type || '')] || {
+        label: '卡片',
+        tone: 'muted',
+        filter: 'other'
+      }
+      const date = resolveCardDate(card, message)
+      items.push({
+        id: `${message.id}-${card.card_id || cardIndex}`,
+        cardId: String(card.card_id || ''),
+        filter: meta.filter,
+        groupLabel: formatGroupLabel(date),
+        messageId: String(message.id || ''),
+        searchText: normalizeSearchText([
+          card.card_type,
+          card.state,
+          cardTitle(card),
+          cardSubtitle(card, message),
+          message.text
+        ].join(' ')),
+        sortIndex: messageIndex * 100 + cardIndex,
+        subtitle: cardSubtitle(card, message),
+        timeLabel: formatTimeLabel(date, messageIndex, cardIndex),
+        title: cardTitle(card),
+        tone: meta.tone,
+        typeLabel: meta.label
+      })
+    })
+  })
+
+  return items.sort((a, b) => b.sortIndex - a.sortIndex)
+})
+
+const visibleTimelineItems = computed(() => {
+  const query = normalizeSearchText(timelineQuery.value)
+  return timelineItems.value.filter((item) => {
+    const matchFilter = timelineFilterType.value === 'all' || item.filter === timelineFilterType.value
+    const matchQuery = !query || item.searchText.includes(query)
+    return matchFilter && matchQuery
+  })
+})
+
+const timelineGroups = computed(() => {
+  const groups = []
+  visibleTimelineItems.value.forEach((item) => {
+    const lastGroup = groups[groups.length - 1]
+    if (!lastGroup || lastGroup.label !== item.groupLabel) {
+      groups.push({
+        label: item.groupLabel,
+        items: [item]
+      })
+      return
+    }
+    lastGroup.items.push(item)
+  })
+  return groups
+})
+
+function normalizeSearchText(value) {
+  return String(value || '').trim().toLowerCase()
+}
+
+function firstText(...values) {
+  for (const value of values) {
+    const text = String(value || '').trim()
+    if (text) return text
+  }
+  return ''
+}
+
+function shouldHideHomePart(part) {
+  return part?.type === 'card' && HIDDEN_HOME_CARD_TYPES.has(String(part.card_type || ''))
+}
+
+function visibleHomeMessageParts(parts) {
+  return (Array.isArray(parts) ? parts : []).filter((part) => !shouldHideHomePart(part))
+}
+
+function cardTitle(card) {
+  const payload = card?.payload || {}
+  const explicitTitle = firstText(payload.title, payload.plan_task_title, payload.topic, payload.local_date)
+  if (explicitTitle) return truncateText(explicitTitle, 28)
+
+  const fallback = {
+    concept_explanation_card: '概念解释',
+    daily_retrospective: '今日复盘',
+    diagnostic_test: '8 题基础诊断',
+    greeting: '今日问候',
+    onboarding_welcome: '开始学习助手',
+    plan_card: '学习计划',
+    practice_question: '练习题',
+    practice_summary: '练习总结',
+    review_question: '错题复习',
+    review_summary: '复习总结',
+    self_assessment: '基础自评',
+    wrong_book_card: '错题提醒'
+  }
+  return fallback[String(card?.card_type || '')] || '学习卡片'
+}
+
+function cardSubtitle(card, message) {
+  const payload = card?.payload || {}
+  const taskCount = Array.isArray(payload.tasks) ? `${payload.tasks.length} 项任务` : ''
+  const questionProgress = payload.total_questions
+    ? `${payload.sequence_number || 1}/${payload.total_questions}`
+    : ''
+  const summary = firstText(
+    payload.hint,
+    payload.rationale,
+    payload.section,
+    payload.next_suggestion,
+    taskCount,
+    questionProgress,
+    message?.text
+  )
+  return truncateText(summary || String(card?.state || 'active'), 36)
+}
+
+function truncateText(value, maxLength) {
+  const text = String(value || '').trim()
+  if (text.length <= maxLength) return text
+  return `${text.slice(0, maxLength)}...`
+}
+
+function resolveCardDate(card, message) {
+  const payload = card?.payload || {}
+  const rawDate = firstText(
+    payload.submitted_at,
+    payload.completed_at,
+    payload.created_at,
+    payload.local_date,
+    message?.finishedAt
+  )
+  if (!rawDate) return null
+  const date = new Date(rawDate)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+function formatGroupLabel(date) {
+  if (!date) return '当前会话'
+  const today = new Date()
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const diffDays = Math.round((startOfToday - startOfDate) / 86400000)
+  if (diffDays === 0) return '今天'
+  if (diffDays === 1) return '昨天'
+  return `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}`
+}
+
+function formatTimeLabel(date, messageIndex, cardIndex) {
+  if (!date) return `#${String(messageIndex + 1).padStart(2, '0')}-${cardIndex + 1}`
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+function messageDomId(messageId) {
+  return `agent-home-message-${String(messageId || '').replace(/[^a-zA-Z0-9_-]/g, '-')}`
+}
+
+function extractThreadId(result) {
+  return String(
+    result?.thread_id ||
+      result?.result?.thread_id ||
+      result?.response_result?.thread_id ||
+      result?.id ||
+      ''
+  ).trim()
+}
 
 async function scrollFeedToBottom() {
   await nextTick()
@@ -52,15 +331,71 @@ async function scrollFeedToBottom() {
   el.scrollTop = el.scrollHeight
 }
 
+async function selectTimelineItem(item) {
+  if (showingHomeInline.value) {
+    closeHomeInlinePanel()
+    await nextTick()
+  }
+  activeTimelineItemId.value = item.id
+  await nextTick()
+  const target = document.getElementById(messageDomId(item.messageId))
+  if (!target) return
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  flashMessageId.value = item.messageId
+  window.clearTimeout(flashTimer)
+  flashTimer = window.setTimeout(() => {
+    flashMessageId.value = ''
+  }, 2000)
+}
+
 async function sendHomeQuestion() {
   if (!canSendHomeQuestion.value) return
   const text = composerDraftText.value.trim()
   composerDraftText.value = ''
   try {
-    await sendHomeComposerText(text)
+    if (showingHomeInline.value) {
+      await sendInlineText(text)
+    } else {
+      const inlineThread = await sendHomeComposerText(text)
+      const inlineThreadId = extractThreadId(inlineThread)
+      if (inlineThreadId) {
+        activeHomeInlineThreadId.value = inlineThreadId
+      }
+    }
+    await scrollFeedToBottom()
   } catch {
     composerDraftText.value = text
   }
+}
+
+async function submitHomeCardAction(action) {
+  const result = await submitCardAction({
+    ...action
+  })
+  if (action?.actionId === 'ask_agent') {
+    const inlineThreadId = extractThreadId(result)
+    if (inlineThreadId) {
+      activeHomeInlineThreadId.value = inlineThreadId
+      await nextTick()
+      await scrollFeedToBottom()
+    }
+  }
+  return result
+}
+
+function closeHomeInlinePanel() {
+  disconnectInlineStream()
+  resetInlineLocalState()
+  agentInlineStore.resetConversation()
+  activeHomeInlineThreadId.value = ''
+}
+
+function reconnectActiveStream() {
+  if (showingHomeInline.value) {
+    reconnectInlineStream()
+    return
+  }
+  reconnectAgentStream()
 }
 
 function onComposerKeydown(event) {
@@ -69,7 +404,21 @@ function onComposerKeydown(event) {
   void sendHomeQuestion()
 }
 
-watch(() => messages.value.length, () => void scrollFeedToBottom())
+function messageRoleLabel(role) {
+  if (role === 'assistant') return 'Agent'
+  if (role === 'user') return '你'
+  return '系统'
+}
+
+watch(
+  () => chatMessages.value.map((message) => {
+    const partState = (message.parts || [])
+      .map((part) => `${part.type}:${part.card_id || part.tool_call_id || ''}:${part.status || part.state || ''}`)
+      .join(',')
+    return `${message.id}:${message.text}:${message.status}:${partState}`
+  }).join('|'),
+  () => void scrollFeedToBottom()
+)
 
 onMounted(() => {
   if (!isLoggedIn.value) {
@@ -78,119 +427,152 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.clearTimeout(flashTimer)
   disconnectAgentStream()
+  disconnectInlineStream()
 })
 </script>
 
 <template>
   <div class="agent-page">
-    <header class="agent-header">
-      <div class="header-copy">
-        <p class="eyebrow">Agent</p>
-        <h1>Agent 工作台</h1>
-        <p class="subline">
-          <span>当前账号：{{ isLoggedIn ? `${userName} · ${userAccount}` : '未登录' }}</span>
-          <span>线程：{{ threadLabel }}</span>
-        </p>
-      </div>
+    <main class="agent-workspace">
+      <AgentHomeTimelineSidebar
+        v-model:filter-type="timelineFilterType"
+        v-model:query="timelineQuery"
+        :active-item-id="activeTimelineItemId"
+        :groups="timelineGroups"
+        :is-logged-in="isLoggedIn"
+        :loading="threadLoading"
+        :user-label="accountLabel"
+        @login="openLoginDialog"
+        @reconnect="reconnectAgentStream"
+        @select="selectTimelineItem"
+      />
 
-      <div class="header-actions">
-        <button v-if="!isLoggedIn" type="button" class="ghost-btn" @click="openLoginDialog">登录</button>
-        <button v-else type="button" class="ghost-btn" :disabled="threadLoading" @click="reconnectAgentStream">
-          {{ threadLoading ? '准备中' : '重连' }}
-        </button>
-      </div>
-    </header>
-
-    <main class="agent-grid">
-      <section class="panel feed-panel">
-        <div class="panel-head">
-          <div>
-            <p class="panel-kicker">消息流</p>
-            <h2>Home thread</h2>
+      <section class="agent-chat-shell" aria-label="Agent 工作台">
+        <header class="chat-header">
+          <div class="chat-title">
+            <p class="eyebrow">Agent</p>
+            <h1>Agent 工作台</h1>
+            <p class="subline">
+              <span>{{ chatModeLabel }}</span>
+              <span>{{ accountLabel }}</span>
+              <span>{{ showingHomeInline ? `inline · ${activeHomeInlineThreadId.slice(0, 8)}` : threadLabel }}</span>
+              <span>事件 {{ chatLastEventId || '--' }}</span>
+            </p>
           </div>
-          <ConnectionStatusPill
-            :status="connectionStatus"
-            :detail="connectionDetailRef"
-            :is-logged-in="isLoggedIn"
-            active-fallback="等待工作台事件流"
-          />
-        </div>
 
-        <div ref="feedRef" class="message-feed">
-          <p v-if="threadErrorText" class="inline-error">{{ threadErrorText }}</p>
+          <div class="chat-actions">
+            <ConnectionStatusPill
+              :status="chatConnectionStatus"
+              :detail="chatConnectionDetail"
+              :is-logged-in="isLoggedIn"
+              :active-fallback="chatStatusFallback"
+            />
+            <button
+              v-if="showingHomeInline"
+              type="button"
+              class="ghost-btn"
+              @click="closeHomeInlinePanel"
+            >
+              返回工作台
+            </button>
+            <button v-if="!isLoggedIn" type="button" class="ghost-btn" @click="openLoginDialog">登录</button>
+            <button v-else type="button" class="ghost-btn" :disabled="chatLoading" @click="reconnectActiveStream">
+              {{ chatLoading ? '准备中' : '重连' }}
+            </button>
+          </div>
+        </header>
 
-          <div v-if="!messages.length" class="empty-state">
-            <p class="empty-title">等待首条消息</p>
-            <p class="empty-body">登录后会自动创建或复用 home thread，并连接事件流。</p>
+        <div ref="feedRef" class="chat-feed learn-soft-scroll">
+          <p v-if="chatThreadErrorText" class="inline-error">{{ chatThreadErrorText }}</p>
+          <p v-if="showingHomeInline && sendErrorText" class="inline-error">{{ sendErrorText }}</p>
+          <p v-if="showingHomeInline && cancelErrorText" class="inline-error">{{ cancelErrorText }}</p>
+
+          <div v-if="!chatMessages.length" class="empty-state">
+            <p class="empty-title">{{ showingHomeInline ? '可以开始追问' : '等待首条消息' }}</p>
+            <p class="empty-body">
+              {{ showingHomeInline ? '这次对话会结合首页学习状态回答。' : '登录后会自动创建或复用 home thread，并连接事件流。' }}
+            </p>
           </div>
 
           <article
-            v-for="message in messages"
+            v-for="message in chatMessages"
+            :id="messageDomId(message.id)"
             :key="message.id"
-            class="message-row"
+            class="chat-message"
+            :class="{ flashing: flashMessageId === message.id }"
+            :data-message-id="message.id"
             :data-role="message.role"
           >
-            <MessageItem
-              :message="message"
-              :submit-card-action="submitCardAction"
-              :start-practice-task="startPracticeTask"
-              :start-review-task="startReviewTask"
-            />
+            <div class="message-bubble" :data-has-card="message.cardIds?.length > 0">
+              <p class="message-author">
+                <span>{{ messageRoleLabel(message.role) }}</span>
+                <span v-if="message.status !== 'done'">{{ message.status }}</span>
+              </p>
+
+              <div class="message-parts">
+                <template v-if="message.parts?.length">
+                  <template v-for="(part, index) in message.parts" :key="part.card_id || `${part.type}-${index}`">
+                    <MarkdownPart
+                      v-if="showingHomeInline && message.role === 'assistant' && part.type === 'text'"
+                      :text="part.text"
+                    />
+                    <TextPart v-else-if="part.type === 'text'" :part="part" />
+                    <div v-else-if="part.type === 'card'" class="card-part-frame" :data-card-id="part.card_id">
+                      <CardPart
+                        :part="part"
+                        :submit-action="submitHomeCardAction"
+                        :start-practice-task="startPracticeTask"
+                        :start-review-task="startReviewTask"
+                      />
+                    </div>
+                    <ToolCallPart v-else-if="part.type === 'tool_call'" :part="part" />
+                    <FollowupActionsBar
+                      v-else-if="part.type === 'followup_actions'"
+                      :actions="part.actions"
+                      :message-text="message.text"
+                      @close="closeHomeInlinePanel"
+                    />
+                    <p v-else-if="part.type === 'error'" class="inline-error">{{ part.message }}</p>
+                  </template>
+                </template>
+                <TextPart v-else-if="message.role !== 'system'" :part="{ type: 'text', text: message.text || '...' }" />
+              </div>
+              <span v-if="showingHomeInline && message.role === 'assistant' && message.status === 'streaming'" class="typing-dot">回复中...</span>
+              <span v-else-if="showingHomeInline && message.role === 'assistant' && message.status === 'cancelling'" class="typing-dot">正在停止...</span>
+              <span v-else-if="showingHomeInline && message.role === 'assistant' && message.status === 'cancelled'" class="cancelled-tag">已停止</span>
+            </div>
           </article>
         </div>
+
+        <form class="home-composer" @submit.prevent="sendHomeQuestion">
+          <p v-if="homeComposerErrorText" class="composer-error">{{ homeComposerErrorText }}</p>
+          <div class="composer-bar">
+            <textarea
+              v-model="composerDraftText"
+              rows="1"
+              aria-label="向 Agent 提问"
+              :placeholder="composerPlaceholder"
+              :disabled="composerDisabled"
+              @keydown="onComposerKeydown"
+            ></textarea>
+            <button
+              v-if="showingHomeInline && inlineHasInProgressTurn"
+              type="button"
+              class="stop-btn"
+              :disabled="cancelling || inlineCancellationRequested"
+              @click="stopInlineTurn"
+            >
+              {{ cancelling || inlineCancellationRequested ? '停止中' : '停止回复' }}
+            </button>
+            <button v-else type="submit" class="primary-btn" :disabled="!canSendHomeQuestion">
+              {{ composerButtonLabel }}
+            </button>
+          </div>
+        </form>
       </section>
-
-      <aside class="panel side-panel">
-        <div class="panel-head compact">
-          <div>
-            <p class="panel-kicker">连接</p>
-            <h2>运行状态</h2>
-          </div>
-        </div>
-
-        <dl class="meta-list">
-          <div>
-            <dt>线程加载</dt>
-            <dd>{{ threadLoading ? '进行中' : '完成' }}</dd>
-          </div>
-          <div>
-            <dt>最后事件 ID</dt>
-            <dd>{{ lastEventId || '--' }}</dd>
-          </div>
-          <div>
-            <dt>当前用户 ID</dt>
-            <dd>{{ currentUserId || '--' }}</dd>
-          </div>
-          <div>
-            <dt>事件流详情</dt>
-            <dd>{{ connectionDetailRef || '--' }}</dd>
-          </div>
-        </dl>
-
-        <div class="panel-actions">
-          <button type="button" class="ghost-btn" @click="openLoginDialog">打开登录</button>
-          <button type="button" class="ghost-btn" @click="reconnectAgentStream">重新连接</button>
-        </div>
-      </aside>
     </main>
-
-    <form class="home-composer" @submit.prevent="sendHomeQuestion">
-      <div class="home-composer-inner">
-        <p v-if="homeComposerErrorText" class="composer-error">{{ homeComposerErrorText }}</p>
-        <textarea
-          v-model="composerDraftText"
-          rows="1"
-          aria-label="向 Agent 提问"
-          placeholder="向 Agent 提问..."
-          :disabled="homeComposerSending || threadLoading || !isLoggedIn"
-          @keydown="onComposerKeydown"
-        ></textarea>
-        <button type="submit" class="primary-btn" :disabled="!canSendHomeQuestion">
-          {{ homeComposerSending ? '发送中' : '发送' }}
-        </button>
-      </div>
-    </form>
   </div>
 </template>
 
@@ -198,142 +580,130 @@ onBeforeUnmount(() => {
 .agent-page {
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 1.1rem 1.1rem 7.5rem;
-  color: #0f172a;
+  padding: 1.4rem;
+  color: #111827;
   background:
-    linear-gradient(180deg, rgba(248, 250, 252, 0.96) 0%, rgba(241, 245, 249, 0.98) 100%);
+    linear-gradient(180deg, #f7f4ec 0%, #f2efe8 100%);
 }
 
-.agent-header,
-.agent-grid {
-  width: min(1200px, 100%);
+.agent-workspace {
+  width: min(1120px, 100%);
+  height: calc(100vh - 2.8rem);
+  height: calc(100dvh - 2.8rem);
+  min-height: 38rem;
   margin: 0 auto;
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 0.9rem;
 }
 
-.agent-header {
+.agent-chat-shell {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid #e5e0d8;
+  border-radius: 8px;
+  background: #fffdf8;
+  overflow: hidden;
+}
+
+.chat-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.85rem 0 1rem;
+  padding: 1rem 1.15rem;
+  border-bottom: 1px solid #ebe5dc;
+  background: #fffdf8;
 }
 
-.header-copy h1 {
-  margin: 0.15rem 0 0;
-  font-size: 1.65rem;
-  line-height: 1.15;
-  letter-spacing: 0;
+.chat-title {
+  min-width: 0;
 }
 
-.eyebrow,
-.panel-kicker {
+.eyebrow {
   margin: 0;
-  font-size: 0.76rem;
-  font-weight: 700;
+  color: #6b7280;
+  font-size: 0.72rem;
+  font-weight: 800;
   letter-spacing: 0;
   text-transform: uppercase;
-  color: #64748b;
+}
+
+.chat-title h1 {
+  margin: 0.15rem 0 0;
+  color: #111827;
+  font-size: 1.08rem;
+  line-height: 1.25;
+  letter-spacing: 0;
 }
 
 .subline {
-  margin: 0.45rem 0 0;
+  margin: 0.38rem 0 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem 1rem;
-  font-size: 0.92rem;
-  color: #475569;
+  gap: 0.35rem 0.7rem;
+  color: #6b7280;
+  font-size: 0.82rem;
 }
 
-.header-actions,
-.panel-actions {
+.chat-actions {
   display: flex;
-  gap: 0.6rem;
-  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.ghost-btn,
+.primary-btn,
+.stop-btn {
+  min-height: 2.35rem;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 .ghost-btn {
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: rgba(255, 255, 255, 0.8);
-  color: #0f172a;
-  min-height: 2.55rem;
-  padding: 0 0.95rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
-}
-
-.ghost-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: rgba(59, 130, 246, 0.35);
+  border: 1px solid #d8d1c7;
   background: #ffffff;
-}
-
-.ghost-btn:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+  color: #111827;
 }
 
 .primary-btn {
-  border: 1px solid rgba(37, 99, 235, 0.2);
-  background: #2563eb;
+  border: 1px solid #111827;
+  background: #111827;
   color: #ffffff;
-  min-height: 2.7rem;
-  padding: 0 1rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
 }
 
-.primary-btn:disabled {
+.stop-btn {
+  border: 1px solid #d97706;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.ghost-btn:hover:not(:disabled),
+.primary-btn:hover:not(:disabled),
+.stop-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.ghost-btn:disabled,
+.primary-btn:disabled,
+.stop-btn:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.52;
 }
 
-.agent-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr);
-  gap: 0.9rem;
-  align-items: start;
-}
-
-.panel {
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-.feed-panel,
-.side-panel {
-  padding: 1rem;
-}
-
-.panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.9rem;
-  margin-bottom: 0.85rem;
-}
-
-.panel-head h2 {
-  margin: 0.1rem 0 0;
-  font-size: 1.05rem;
-  line-height: 1.3;
-}
-
-.message-feed {
-  min-height: 28rem;
-  max-height: calc(100vh - 12rem);
+.chat-feed {
+  min-height: 0;
   overflow: auto;
   display: grid;
-  gap: 0.7rem;
-  padding-right: 0.2rem;
+  align-content: start;
+  gap: 0.78rem;
+  padding: 1rem 1.15rem;
+  background: #fbf8f2;
 }
 
 .empty-state {
@@ -341,115 +711,197 @@ onBeforeUnmount(() => {
   gap: 0.25rem;
   align-content: center;
   min-height: 16rem;
-  color: #64748b;
-  text-align: center;
-  border: 1px dashed rgba(148, 163, 184, 0.22);
+  border: 1px dashed #d9d2c8;
   border-radius: 8px;
-  background: rgba(248, 250, 252, 0.7);
+  background: #fffdf8;
+  color: #6b7280;
+  text-align: center;
+}
+
+.empty-title,
+.empty-body,
+.inline-error,
+.composer-error,
+.message-author {
+  margin: 0;
 }
 
 .empty-title {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #334155;
+  color: #111827;
+  font-size: 0.96rem;
+  font-weight: 800;
 }
 
 .empty-body {
-  margin: 0;
   font-size: 0.88rem;
 }
 
-.inline-error {
-  margin: 0;
-  padding: 0.8rem 0.9rem;
+.chat-message {
+  display: flex;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.chat-message[data-role='user'] {
+  justify-content: flex-end;
+}
+
+.chat-message[data-role='assistant'],
+.chat-message[data-role='system'] {
+  justify-content: flex-start;
+}
+
+.chat-message.flashing {
+  border-radius: 8px;
+  animation: home-highlight 2s ease;
+}
+
+@keyframes home-highlight {
+  0% {
+    box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.22);
+    background: rgba(255, 247, 237, 0.9);
+  }
+
+  55% {
+    box-shadow: 0 0 0 5px rgba(217, 119, 6, 0.1);
+    background: rgba(255, 251, 235, 0.7);
+  }
+
+  100% {
+    box-shadow: none;
+    background: transparent;
+  }
+}
+
+.message-bubble {
+  width: min(690px, 92%);
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.78rem 0.85rem;
+  border: 1px solid #ebe5dc;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.chat-message[data-role='user'] .message-bubble {
+  width: min(560px, 84%);
+  border-color: #bfdbfe;
+  background: #eff6ff;
+}
+
+.message-bubble[data-has-card='true'] {
+  width: min(720px, 96%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.message-bubble[data-has-card='true'] .message-author {
+  padding: 0 0.1rem;
+}
+
+.message-author {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: #6b7280;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.message-parts {
+  display: grid;
+  gap: 0.72rem;
+}
+
+.typing-dot,
+.cancelled-tag {
+  width: fit-content;
+  padding: 0.22rem 0.46rem;
+  border-radius: 8px;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.typing-dot {
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.cancelled-tag {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.card-part-frame {
+  min-width: 0;
+}
+
+.card-part-frame :deep(.primary-btn) {
+  border-color: #111827;
+  background: #111827;
+  color: #ffffff;
+}
+
+.card-part-frame :deep(.secondary-btn) {
+  border-color: #d8d1c7;
+  background: #ffffff;
+  color: #111827;
+}
+
+.card-part-frame :deep(.home-ask-agent-card),
+.card-part-frame :deep(.plan-card),
+.card-part-frame :deep(.diagnostic-card),
+.card-part-frame :deep(.assessment-card),
+.card-part-frame :deep(.daily-retrospective-card),
+.card-part-frame :deep(.wrong-book-card),
+.card-part-frame :deep(.concept-explanation-card) {
+  border-color: #d8d1c7;
+  box-shadow: none;
+}
+
+.inline-error,
+.composer-error {
+  padding: 0.72rem 0.78rem;
   border-radius: 8px;
   background: #fef2f2;
   color: #991b1b;
-  font-size: 0.88rem;
-}
-
-.message-row {
-  padding: 0.15rem 0;
-}
-
-.message-row[data-role='assistant'] {
-  color: #0f172a;
-}
-
-.meta-list {
-  display: grid;
-  gap: 0.7rem;
-  margin: 0;
-}
-
-.meta-list > div {
-  display: grid;
-  gap: 0.18rem;
-  padding: 0.75rem 0.8rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 8px;
-  background: rgba(248, 250, 252, 0.86);
-}
-
-.meta-list dt {
-  font-size: 0.78rem;
-  color: #64748b;
-}
-
-.meta-list dd {
-  margin: 0;
-  font-size: 0.92rem;
-  color: #0f172a;
-  word-break: break-word;
-}
-
-.side-panel {
-  display: grid;
-  gap: 0.85rem;
+  font-size: 0.86rem;
 }
 
 .home-composer {
-  position: fixed;
-  z-index: 30;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  padding: 0.75rem 1.1rem calc(0.75rem + env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(148, 163, 184, 0.18);
-  background: rgba(248, 250, 252, 0.92);
-  box-shadow: 0 -12px 36px rgba(15, 23, 42, 0.08);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.78rem 1.15rem;
+  border-top: 1px solid #ebe5dc;
+  background: #fffdf8;
 }
 
-.home-composer-inner {
-  width: min(1200px, 100%);
-  margin: 0 auto;
+.composer-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: 0.65rem;
+  gap: 0.62rem;
 }
 
 .home-composer textarea {
   width: 100%;
   max-height: 8rem;
-  min-height: 2.7rem;
+  min-height: 2.55rem;
   resize: vertical;
-  padding: 0.72rem 0.8rem;
-  border: 1px solid rgba(148, 163, 184, 0.32);
+  padding: 0.7rem 0.78rem;
+  border: 1px solid #d8d1c7;
   border-radius: 8px;
   background: #ffffff;
-  color: #0f172a;
+  color: #111827;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   line-height: 1.45;
 }
 
 .home-composer textarea:focus {
   outline: none;
-  border-color: rgba(37, 99, 235, 0.45);
+  border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
@@ -457,38 +909,67 @@ onBeforeUnmount(() => {
   opacity: 0.62;
 }
 
-.composer-error {
-  grid-column: 1 / -1;
-  margin: 0;
-  padding: 0.65rem 0.75rem;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
-  font-size: 0.86rem;
-}
-
-.panel-head.compact {
-  margin-bottom: 0;
-}
-
 @media (max-width: 960px) {
-  .agent-header {
+  .agent-page {
+    padding: 0.85rem;
+  }
+
+  .agent-workspace {
+    height: auto;
+    min-height: 0;
+    grid-template-columns: 1fr;
+  }
+
+  .agent-chat-shell {
+    min-height: 42rem;
+  }
+
+  .chat-header,
+  .chat-actions {
     flex-direction: column;
   }
 
-  .agent-grid {
+  .chat-actions {
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 640px) {
+  .agent-page {
+    padding: 0;
+  }
+
+  .agent-workspace {
+    width: 100%;
+    gap: 0;
+  }
+
+  .agent-chat-shell,
+  :deep(.agent-timeline-sidebar) {
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .chat-feed,
+  .chat-header,
+  .home-composer {
+    padding-right: 0.85rem;
+    padding-left: 0.85rem;
+  }
+
+  .message-bubble,
+  .message-bubble[data-has-card='true'],
+  .chat-message[data-role='user'] .message-bubble {
+    width: 100%;
+  }
+
+  .composer-bar {
     grid-template-columns: 1fr;
   }
 
-  .message-feed {
-    max-height: none;
-  }
-
-  .home-composer-inner {
-    grid-template-columns: 1fr;
-  }
-
-  .home-composer .primary-btn {
+  .primary-btn,
+  .stop-btn {
     width: 100%;
   }
 }

@@ -167,4 +167,35 @@ describe('useAgentInlinePage stop turn', () => {
 
     mounted.unmount()
   })
+
+  it('resets local send and cancel status for embedded inline panels', async () => {
+    inlineStoreState.current = createInlineStore({ hasInProgressTurn: false })
+    inlineClientState.postInlineMessage.mockRejectedValue(new Error('发送失败'))
+    inlineClientState.cancelInlineTurn.mockRejectedValue(
+      Object.assign(new Error('停止回复失败'), {
+        detail: {
+          code: 'server_error'
+        }
+      })
+    )
+
+    const { useAgentInlinePage } = await import('../../../../src/composables/agent/useAgentInlinePage.js')
+    const mounted = await mountComposable(() => useAgentInlinePage(ref('inline-thread-1')))
+
+    await expect(mounted.exposed.sendInlineText('继续问')).rejects.toThrow('发送失败')
+    inlineStoreState.current.hasInProgressTurn.value = true
+    await mounted.exposed.stopInlineTurn()
+
+    expect(mounted.exposed.sendErrorText.value).toBe('发送失败')
+    expect(mounted.exposed.cancelErrorText.value).toBe('停止回复失败')
+
+    mounted.exposed.resetInlineLocalState()
+
+    expect(mounted.exposed.sending.value).toBe(false)
+    expect(mounted.exposed.cancelling.value).toBe(false)
+    expect(mounted.exposed.sendErrorText.value).toBe('')
+    expect(mounted.exposed.cancelErrorText.value).toBe('')
+
+    mounted.unmount()
+  })
 })

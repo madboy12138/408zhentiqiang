@@ -195,7 +195,7 @@ describe('useAgentHomePage review entry', () => {
     mounted.unmount()
   })
 
-  it('routes ask_agent card actions to the inline page when the backend returns a thread id', async () => {
+  it('keeps ask_agent card actions on the home page when the backend returns a thread id', async () => {
     agentClientState.submitCardActionRequest.mockResolvedValue({
       result: {
         thread_id: 'inline-thread-1'
@@ -205,23 +205,23 @@ describe('useAgentHomePage review entry', () => {
     const { useAgentHomePage } = await import('../../../../src/composables/agent/useAgentHomePage.js')
     const mounted = await mountComposable(() => useAgentHomePage())
 
-    await mounted.exposed.submitCardAction({
+    const result = await mounted.exposed.submitCardAction({
       cardId: 'home-ask-card',
       actionId: 'ask_agent',
       payload: {}
     })
 
-    expect(routerPushMock).toHaveBeenCalledWith({
-      name: 'agent-inline',
-      params: {
-        threadId: 'inline-thread-1'
+    expect(result).toEqual({
+      result: {
+        thread_id: 'inline-thread-1'
       }
     })
+    expect(routerPushMock).not.toHaveBeenCalled()
 
     mounted.unmount()
   })
 
-  it('sends sticky composer text through the home-origin inline thread and navigates', async () => {
+  it('sends sticky composer text through the home-origin inline thread without navigating', async () => {
     inlineClientState.createHomeInlineThread.mockResolvedValue({
       id: 'inline-thread-composer',
       user_id: 42,
@@ -236,8 +236,12 @@ describe('useAgentHomePage review entry', () => {
     const { useAgentHomePage } = await import('../../../../src/composables/agent/useAgentHomePage.js')
     const mounted = await mountComposable(() => useAgentHomePage())
 
-    await mounted.exposed.sendHomeComposerText('  讲讲 B+ 树  ')
+    const result = await mounted.exposed.sendHomeComposerText('  讲讲 B+ 树  ')
 
+    expect(result).toMatchObject({
+      id: 'inline-thread-composer',
+      parent_thread_id: 'home-thread-1'
+    })
     expect(inlineClientState.createHomeInlineThread).toHaveBeenCalledWith({
       parentThreadId: 'home-thread-1'
     })
@@ -246,12 +250,7 @@ describe('useAgentHomePage review entry', () => {
       text: '讲讲 B+ 树',
       idempotencyKey: 'home-inline-key-1'
     })
-    expect(routerPushMock).toHaveBeenCalledWith({
-      name: 'agent-inline',
-      params: {
-        threadId: 'inline-thread-composer'
-      }
-    })
+    expect(routerPushMock).not.toHaveBeenCalled()
     expect(mounted.exposed.homeComposerErrorText.value).toBe('')
 
     mounted.unmount()

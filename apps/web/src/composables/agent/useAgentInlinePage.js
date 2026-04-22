@@ -90,6 +90,13 @@ export function useAgentInlinePage(threadIdRef) {
     void connectInlineThread()
   }
 
+  function resetInlineLocalState() {
+    sending.value = false
+    cancelling.value = false
+    sendErrorText.value = ''
+    cancelErrorText.value = ''
+  }
+
   async function stopInlineTurn() {
     if (cancelling.value) return null
     if (!agentInlineStore.hasInProgressTurn.value) return null
@@ -142,6 +149,7 @@ export function useAgentInlinePage(threadIdRef) {
     isLoggedIn,
     openLoginDialog: auth.openLoginDialog,
     reconnectAgentStream,
+    resetInlineLocalState,
     sendErrorText,
     sendInlineText,
     sending,

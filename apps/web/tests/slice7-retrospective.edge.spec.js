@@ -378,16 +378,17 @@ test('Slice 7 验收：复盘卡优先于问候、SSE 激活并生成明日计�
 
   await page.goto('/agent')
 
+  const chatShell = page.locator('.agent-chat-shell')
   await expect(page.getByRole('heading', { name: 'Agent 工作台' })).toBeVisible()
-  await expect(page.getByText('2026-04-21')).toBeVisible()
-  await expect(page.getByText('92 分钟', { exact: true })).toBeVisible()
-  await expect(page.getByText('17 项活动', { exact: true })).toBeVisible()
-  await expect(page.getByText('昨天完成 92 分钟学习，计划完成度达到 60%。')).toBeVisible()
-  await expect(page.getByText('复习进程错题')).toBeVisible()
-  await expect(page.getByText('连续学习 4 天')).toBeVisible()
+  await expect(chatShell.getByText('2026-04-21')).toBeVisible()
+  await expect(chatShell.getByText('92 分钟', { exact: true })).toBeVisible()
+  await expect(chatShell.getByText('17 项活动', { exact: true })).toBeVisible()
+  await expect(chatShell.getByText('昨天完成 92 分钟学习，计划完成度达到 60%。')).toBeVisible()
+  await expect(chatShell.getByText('复习进程错题')).toBeVisible()
+  await expect(chatShell.getByText('连续学习 4 天')).toBeVisible()
 
-  const retroIndex = await page.getByText('2026-04-21').evaluate((node) => node.getBoundingClientRect().top)
-  const greetingIndex = await page.getByText('连续学习 4 天').evaluate((node) => node.getBoundingClientRect().top)
+  const retroIndex = await chatShell.getByText('2026-04-21').evaluate((node) => node.getBoundingClientRect().top)
+  const greetingIndex = await chatShell.getByText('连续学习 4 天').evaluate((node) => node.getBoundingClientRect().top)
   expect(retroIndex).toBeLessThan(greetingIndex)
 
   await page.getByPlaceholder('补一段反思').fill('昨天偏离主要来自临时加练。')
@@ -395,8 +396,8 @@ test('Slice 7 验收：复盘卡优先于问候、SSE 激活并生成明日计�
   await expect.poll(() => actionRequests.length).toBe(1)
 
   await page.getByRole('button', { name: '生成明日计划' }).click()
-  await expect(page.getByText('已生成明日计划 3 项任务')).toBeVisible()
-  await expect(page.getByText('线性表补强练习')).toBeVisible()
+  await expect(chatShell.getByText('已生成明日计划 3 项任务')).toBeVisible()
+  await expect(chatShell.getByText('线性表补强练习')).toBeVisible()
 
   expect(actionRequests[0]).toMatchObject({
     card_id: RETRO_CARD_ID,

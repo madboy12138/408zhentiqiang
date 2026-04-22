@@ -107,43 +107,6 @@ function homeEvents() {
   ]
 }
 
-function inlineContextEvents() {
-  return [
-    {
-      id: '1',
-      event: 'message.start',
-      data: {
-        message_id: 'inline-system-slice8',
-        role: 'system',
-        meta: {
-          context_snapshot: {
-            source: 'home',
-            user_profile: {
-              exam_code: null,
-              streak_current: 4,
-              streak_longest: 7
-            },
-            today_plan_summary: {
-              plan_id: 'plan-slice8',
-              tasks_count: 2,
-              completed_count: 1,
-              pending_titles: ['线性表练习']
-            },
-            mastery_top3_weak: [
-              { point_id: '408-OS-1-1', mastery_score: 0.1 }
-            ]
-          }
-        }
-      }
-    },
-    {
-      id: '2',
-      event: 'message.end',
-      data: { message_id: 'inline-system-slice8', stop_reason: 'complete' }
-    }
-  ]
-}
-
 function inlineEvents() {
   return [
     {
@@ -276,10 +239,10 @@ function waitForFlag(predicate) {
   })
 }
 
-test('Slice 8 验收：首页问 Agent 进入 inline，并渲染 tool.call/tool.result', async ({ page }) => {
+test('Slice 8 验收：首页问 Agent 合并到主区，并渲染 tool.call/tool.result', async ({ page }) => {
   const cardActionRequests = []
+  const homeInlineRequests = []
   const inlineMessageRequests = []
-  let inlineStreamRequests = 0
 
   await page.addInitScript(() => {
     window.sessionStorage.setItem(
@@ -315,6 +278,20 @@ test('Slice 8 验收：首页问 Agent 进入 inline，并渲染 tool.call/tool.
       return
     }
 
+    if (url.pathname === `/api/v1/threads/${HOME_THREAD_ID}/inline` && request.method() === 'POST') {
+      homeInlineRequests.push({ parentThreadId: HOME_THREAD_ID })
+      await fulfillJson(route, {
+        id: INLINE_THREAD_ID,
+        user_id: 42,
+        kind: 'inline',
+        parent_thread_id: HOME_THREAD_ID,
+        title: null,
+        created_at: NOW,
+        updated_at: NOW
+      })
+      return
+    }
+
     if (url.pathname === '/api/v1/cards/action' && request.method() === 'POST') {
       const payload = request.postDataJSON()
       cardActionRequests.push(payload)
@@ -331,11 +308,6 @@ test('Slice 8 验收：首页问 Agent 进入 inline，并渲染 tool.call/tool.
     }
 
     if (url.pathname === `/api/v1/threads/${INLINE_THREAD_ID}/stream` && request.method() === 'GET') {
-      inlineStreamRequests += 1
-      if (inlineStreamRequests === 1) {
-        await fulfillSse(route, inlineContextEvents())
-        return
-      }
       await waitForFlag(() => inlineMessageRequests.length > 0)
       await fulfillSse(route, inlineEvents())
       return
@@ -356,23 +328,19 @@ test('Slice 8 验收：首页问 Agent 进入 inline，并渲染 tool.call/tool.
 
   await page.goto('/agent')
 
+  const chatShell = page.locator('.agent-chat-shell')
   await expect(page.getByRole('heading', { name: 'Agent 工作台' })).toBeVisible()
-  await expect(page.getByText('向 Agent 自由提问')).toBeVisible()
-  await expect(page.getByText('问计划、问掌握度、问考纲，都可以。')).toBeVisible()
+  await expect(chatShell.getByText('向 Agent 自由提问')).toBeHidden()
+  await expect(chatShell.getByText('问计划、问掌握度、问考纲，都可以。')).toBeHidden()
 
-  await page.getByRole('button', { name: '问 Agent' }).click()
-
-  await expect(page).toHaveURL(new RegExp(`/agent/inline/${INLINE_THREAD_ID}$`))
-  await expect(page.getByRole('heading', { name: '自由追问' })).toBeVisible()
-  expect(cardActionRequests).toHaveLength(1)
-  expect(cardActionRequests[0]).toMatchObject({
-    card_id: HOME_CARD_ID,
-    action_id: 'ask_agent',
-    payload: {}
-  })
-
-  await page.getByPlaceholder('继续问 Agent...').fill('我今天有什么计划')
+  await page.getByPlaceholder('向 Agent 提问...').fill('我今天有什么计划')
   await page.getByRole('button', { name: '发送' }).click()
+
+  await expect(page).toHaveURL(/\/agent$/)
+  await expect(chatShell.getByText('自由追问')).toBeVisible()
+  await expect(chatShell.getByText(`inline · ${INLINE_THREAD_ID.slice(0, 8)}`)).toBeVisible()
+  expect(homeInlineRequests).toHaveLength(1)
+  expect(cardActionRequests).toHaveLength(0)
 
   await expect(page.getByText('调用了')).toBeVisible()
   await expect(page.getByText('get_today_plan')).toBeVisible()

@@ -116,12 +116,6 @@ export function useAgentHomePage() {
     }
 
     if (actionId === 'ask_agent' && nextThreadId) {
-      await router.push({
-        name: 'agent-inline',
-        params: {
-          threadId: nextThreadId
-        }
-      })
       return result
     }
 
@@ -161,12 +155,6 @@ export function useAgentHomePage() {
         threadId: inlineThreadId,
         text: content,
         idempotencyKey: createInlineIdempotencyKey()
-      })
-      await router.push({
-        name: 'agent-inline',
-        params: {
-          threadId: inlineThreadId
-        }
       })
       return inlineThread
     } catch (error) {
