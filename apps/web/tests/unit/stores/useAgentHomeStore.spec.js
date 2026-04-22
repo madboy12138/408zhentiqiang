@@ -87,4 +87,66 @@ describe('useAgentHomeStore', () => {
     expect(card.actions).toEqual([])
     expect(card.payload.entries.DS.level).toBe('basic')
   })
+
+  it('keeps daily retrospective top-level summary fields when patching card payloads', () => {
+    store.handleStreamEvent('message.start', { message_id: 'message-2', role: 'assistant' }, { eventId: '5' })
+    store.handleStreamEvent(
+      'content.delta',
+      {
+        index: 0,
+        type: 'card',
+        card: {
+          type: 'card',
+          card_id: 'retro-1',
+          card_type: 'daily_retrospective',
+          card_version: '1.0',
+          state: 'pending',
+          payload: {
+            retrospective_id: 'retro-1',
+            local_date: '2026-04-21',
+            status: 'pending',
+            summary_error: '',
+            segments: {
+              header: { total_minutes: 92, activity_count: 17 },
+              plan_completion: { rate: 0.6, tasks: [] },
+              evidence: { practice: { session_count: 1 } },
+              deviation: { aligned_pct: 0.82, ad_hoc_pct: 0.18, deviation_point_ids: [] },
+              mastery: { top_improved: [], top_dropped: [] },
+              wrong_book: { added_count: 3 },
+              streak: { current_streak_days: 4, longest_streak_days: 7 }
+            },
+            agent_summary: null,
+            next_day_suggestions: []
+          },
+          actions: [{ action_id: 'generate_next_day_plan' }, { action_id: 'skip_next_plan' }]
+        }
+      },
+      { eventId: '6' }
+    )
+
+    store.handleStreamEvent(
+      'card.update',
+      {
+        card_id: 'retro-1',
+        patch: {
+          state: 'active',
+          payload: {
+            agent_summary: {
+              affirmation: '完成度不错',
+              issue: '错题还可以再收一收',
+              suggestion: '明天先复习再练习'
+            },
+            next_day_suggestions: ['先复习错题']
+          }
+        }
+      },
+      { eventId: '7' }
+    )
+
+    const card = store.messages.value[0].parts[0]
+    expect(card.state).toBe('active')
+    expect(card.payload.agent_summary.affirmation).toBe('完成度不错')
+    expect(card.payload.next_day_suggestions).toEqual(['先复习错题'])
+    expect(card.payload.segments.header.total_minutes).toBe(92)
+  })
 })

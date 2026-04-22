@@ -8,6 +8,7 @@ import PracticeQuestionCard from './PracticeQuestionCard.vue'
 import PracticeSummaryCard from './PracticeSummaryCard.vue'
 import WrongBookCard from './WrongBookCard.vue'
 import SelfAssessmentCard from './SelfAssessmentCard.vue'
+import DailyRetrospectiveCard from './DailyRetrospectiveCard.vue'
 
 const CARD_REGISTRY = new Map([
   ['diagnostic_test:1', DiagnosticTestCard],
@@ -19,7 +20,8 @@ const CARD_REGISTRY = new Map([
   ['practice_question:1', PracticeQuestionCard],
   ['practice_summary:1', PracticeSummaryCard],
   ['wrong_book_card:1', WrongBookCard],
-  ['self_assessment:1', SelfAssessmentCard]
+  ['self_assessment:1', SelfAssessmentCard],
+  ['daily_retrospective:1', DailyRetrospectiveCard]
 ])
 
 export function resolveCardRenderer(card = {}) {

@@ -1,0 +1,494 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import CardSkeleton from './_shared/CardSkeleton.vue'
+
+const props = defineProps({
+  card: {
+    type: Object,
+    required: true
+  },
+  submitAction: {
+    type: Function,
+    default: null
+  }
+})
+
+const reflectionText = ref('')
+const busyAction = ref('')
+const errorText = ref('')
+
+const payload = computed(() => props.card?.payload || {})
+const segments = computed(() => payload.value.segments || {})
+const agentSummary = computed(() => payload.value.agent_summary || {})
+const nextDaySuggestions = computed(() => Array.isArray(payload.value.next_day_suggestions) ? payload.value.next_day_suggestions : [])
+const isPending = computed(() => props.card?.state === 'pending')
+const isError = computed(() => Boolean(payload.value.summary_error))
+const isCompleted = computed(() => props.card?.state === 'completed')
+const hasReflectionAction = computed(() =>
+  (Array.isArray(props.card?.actions) ? props.card.actions : []).some((action) => action?.action_id === 'add_reflection')
+)
+const actionMap = computed(() => {
+  const actions = Array.isArray(props.card?.actions) ? props.card.actions : []
+  return actions.reduce((map, action) => {
+    if (action?.action_id) {
+      map.set(action.action_id, action)
+    }
+    return map
+  }, new Map())
+})
+
+function syncReflectionText() {
+  reflectionText.value = String(payload.value.user_reflection_text || '')
+}
+
+function segmentValue(key) {
+  return segments.value?.[key] || {}
+}
+
+function formatMinutes(value) {
+  const minutes = Number(value || 0)
+  return `${minutes} 分钟`
+}
+
+function formatPercent(value) {
+  const ratio = Number(value || 0)
+  return `${Math.round(ratio * 100)}%`
+}
+
+function planTaskLabel(task) {
+  const labels = {
+    done: '已完成',
+    partial: '部分完成',
+    missed: '未完成',
+    skipped: '已跳过'
+  }
+  return labels[String(task?.status || '')] || '未完成'
+}
+
+async function runAction(actionId, payload = {}) {
+  if (!props.submitAction || busyAction.value || isCompleted.value) return
+  busyAction.value = actionId
+  errorText.value = ''
+  try {
+    await props.submitAction({
+      cardId: props.card.card_id,
+      actionId,
+      payload
+    })
+  } catch (error) {
+    errorText.value = error?.message || '操作失败，请稍后重试'
+  } finally {
+    busyAction.value = ''
+  }
+}
+
+async function submitReflection() {
+  const text = reflectionText.value.trim()
+  if (!text) return
+  await runAction('add_reflection', { text })
+}
+
+watch(
+  () => payload.value.user_reflection_text,
+  () => {
+    syncReflectionText()
+  },
+  { immediate: true }
+)
+</script>
+
+<template>
+  <CardSkeleton v-if="isPending" />
+  <article v-else class="daily-retrospective-card" :data-state="card.state">
+    <header class="card-head">
+      <div>
+        <p class="card-kicker">Daily retrospective</p>
+        <h3>{{ payload.local_date || '今日复盘' }}</h3>
+      </div>
+      <span v-if="isCompleted" class="state-badge">已完成</span>
+      <span v-else-if="isError" class="state-badge tone-error">生成异常</span>
+      <span v-else class="state-badge">进行中</span>
+    </header>
+
+    <section class="summary-strip">
+      <span>{{ formatMinutes(segmentValue('header').total_minutes) }}</span>
+      <span>{{ Number(segmentValue('header').activity_count || 0) }} 项活动</span>
+      <span>{{ formatPercent(segmentValue('plan_completion').rate) }} 完成度</span>
+    </section>
+
+    <section class="section-block">
+      <div class="section-head">
+        <h4>计划完成度</h4>
+        <span>{{ formatPercent(segmentValue('plan_completion').rate) }}</span>
+      </div>
+      <div v-if="segmentValue('plan_completion').tasks?.length" class="task-list">
+        <div v-for="task in segmentValue('plan_completion').tasks" :key="task.task_id || task.title" class="task-row">
+          <span class="task-status" :data-status="task.status">{{ planTaskLabel(task) }}</span>
+          <span class="task-title">{{ task.title }}</span>
+          <span v-if="task.rolled_to_date" class="task-meta">滚入 {{ task.rolled_to_date }}</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-grid">
+      <div class="section-block">
+        <div class="section-head">
+          <h4>证据概览</h4>
+        </div>
+        <ul class="metric-list">
+          <li>practice: {{ segmentValue('evidence').practice?.session_count || 0 }}</li>
+          <li>review: {{ segmentValue('evidence').review?.session_count || 0 }}</li>
+          <li>concept: {{ segmentValue('evidence').concept_explained?.turn_count || 0 }}</li>
+          <li>diagnostic: {{ segmentValue('evidence').diagnostic?.completed ? '已完成' : '未完成' }}</li>
+          <li>self_assessment: {{ segmentValue('evidence').self_assessment?.submitted ? '已提交' : '未提交' }}</li>
+          <li>plan_adoption: {{ segmentValue('evidence').plan_adoption?.count || 0 }}</li>
+        </ul>
+      </div>
+
+      <div class="section-block">
+        <div class="section-head">
+          <h4>偏离分析</h4>
+        </div>
+        <p class="body-copy">
+          已对齐 {{ formatPercent(segmentValue('deviation').aligned_pct) }}，临时安排 {{ formatPercent(segmentValue('deviation').ad_hoc_pct) }}
+        </p>
+        <p v-if="segmentValue('deviation').deviation_point_ids?.length" class="meta-copy">
+          {{ segmentValue('deviation').deviation_point_ids.join(' · ') }}
+        </p>
+      </div>
+    </section>
+
+    <section class="section-grid">
+      <div class="section-block">
+        <div class="section-head">
+          <h4>掌握度变化</h4>
+        </div>
+        <p class="body-copy">
+          提升 {{ segmentValue('mastery').top_improved?.length || 0 }} 项，下降 {{ segmentValue('mastery').top_dropped?.length || 0 }} 项
+        </p>
+      </div>
+
+      <div class="section-block">
+        <div class="section-head">
+          <h4>新增错题</h4>
+        </div>
+        <p class="body-copy">{{ Number(segmentValue('wrong_book').added_count || 0) }} 道</p>
+      </div>
+    </section>
+
+    <section class="section-block">
+      <div class="section-head">
+        <h4>Streak</h4>
+      </div>
+      <p class="body-copy">
+        连续 {{ Number(segmentValue('streak').current_streak_days || 0) }} 天，最长 {{ Number(segmentValue('streak').longest_streak_days || 0) }} 天
+      </p>
+      <p v-if="segmentValue('streak').previous_best_hit_today" class="meta-copy">今日刷新最长记录</p>
+    </section>
+
+    <section class="section-block summary-block">
+      <div class="section-head">
+        <h4>Agent 评价</h4>
+      </div>
+      <p v-if="isError && payload.summary_error" class="error-copy">{{ payload.summary_error }}</p>
+      <p class="summary-copy">{{ agentSummary.affirmation || '正在生成评价摘要。' }}</p>
+      <p class="summary-copy">{{ agentSummary.issue || '正在整理今日偏差。' }}</p>
+      <p class="summary-copy">{{ agentSummary.suggestion || '正在生成可执行建议。' }}</p>
+      <ul v-if="nextDaySuggestions.length" class="suggestion-list">
+        <li v-for="suggestion in nextDaySuggestions" :key="suggestion">{{ suggestion }}</li>
+      </ul>
+    </section>
+
+    <section v-if="hasReflectionAction && !isCompleted" class="section-block reflection-block">
+      <div class="section-head">
+        <h4>用户反思</h4>
+      </div>
+      <textarea
+        v-model="reflectionText"
+        class="reflection-input"
+        maxlength="2000"
+        placeholder="补一段反思"
+        :disabled="Boolean(busyAction)"
+      />
+      <button
+        type="button"
+        class="secondary-btn"
+        :disabled="!reflectionText.trim() || Boolean(busyAction)"
+        @click="submitReflection"
+      >
+        {{ busyAction === 'add_reflection' ? '提交中...' : (actionMap.get('add_reflection')?.label || '补一段反思') }}
+      </button>
+    </section>
+    <section v-else-if="isCompleted && payload.user_reflection_text" class="section-block reflection-block">
+      <div class="section-head">
+        <h4>昨日反思</h4>
+      </div>
+      <p class="body-copy">{{ payload.user_reflection_text }}</p>
+    </section>
+
+    <p v-if="errorText" class="error-copy">{{ errorText }}</p>
+
+    <footer v-if="!isCompleted" class="card-foot">
+      <button
+        v-if="actionMap.get('generate_next_day_plan')"
+        type="button"
+        class="primary-btn"
+        :disabled="Boolean(busyAction)"
+        @click="runAction('generate_next_day_plan')"
+      >
+        {{ busyAction === 'generate_next_day_plan' ? '生成中...' : (actionMap.get('generate_next_day_plan')?.label || '生成明日计划') }}
+      </button>
+      <button
+        v-if="actionMap.get('skip_next_plan')"
+        type="button"
+        class="ghost-btn"
+        :disabled="Boolean(busyAction)"
+        @click="runAction('skip_next_plan')"
+      >
+        {{ busyAction === 'skip_next_plan' ? '处理中...' : (actionMap.get('skip_next_plan')?.label || '自己调') }}
+      </button>
+    </footer>
+
+    <footer v-else class="card-foot completed-foot">
+      <p class="completed-copy">
+        已生成明日计划 {{ Number(payload.next_plan_summary?.tasks_added || 0) }} 项任务
+      </p>
+    </footer>
+  </article>
+</template>
+
+<style scoped>
+.daily-retrospective-card {
+  display: grid;
+  gap: 0.85rem;
+  padding: 0.95rem;
+  border: 1px solid rgba(30, 64, 175, 0.16);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.card-head,
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.7rem;
+}
+
+.card-kicker {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.card-head h3,
+.section-head h4 {
+  margin: 0.1rem 0 0;
+  color: #0f172a;
+  line-height: 1.35;
+}
+
+.card-head h3 {
+  font-size: 1.02rem;
+}
+
+.section-head h4 {
+  font-size: 0.88rem;
+}
+
+.state-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.75rem;
+  padding: 0 0.62rem;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.state-badge.tone-error {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
+  color: #475569;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.section-block {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.section-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.task-list,
+.metric-list,
+.suggestion-list {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.task-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.task-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.task-status[data-status='done'] {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.task-status[data-status='partial'] {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.task-status[data-status='skipped'] {
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.task-title,
+.task-meta,
+.body-copy,
+.meta-copy,
+.summary-copy,
+.completed-copy,
+.error-copy {
+  margin: 0;
+  line-height: 1.55;
+}
+
+.task-title {
+  color: #0f172a;
+  font-size: 0.84rem;
+}
+
+.task-meta,
+.body-copy,
+.meta-copy,
+.completed-copy {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.summary-block {
+  background: #f8fafc;
+}
+
+.summary-copy {
+  color: #334155;
+  font-size: 0.84rem;
+}
+
+.suggestion-list {
+  padding-left: 1rem;
+  color: #1d4ed8;
+  font-size: 0.82rem;
+}
+
+.reflection-block {
+  background: #f8fafc;
+}
+
+.reflection-input {
+  min-height: 5rem;
+  width: 100%;
+  resize: vertical;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  line-height: 1.5;
+}
+
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.completed-foot {
+  justify-content: flex-start;
+}
+
+.primary-btn,
+.secondary-btn,
+.ghost-btn {
+  min-height: 2.45rem;
+  padding: 0 0.95rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-btn {
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.secondary-btn,
+.ghost-btn {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #ffffff;
+  color: #334155;
+}
+
+.primary-btn:disabled,
+.secondary-btn:disabled,
+.ghost-btn:disabled,
+.reflection-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.error-copy {
+  color: #991b1b;
+  font-size: 0.82rem;
+}
+
+@media (max-width: 720px) {
+  .section-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .task-row {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
