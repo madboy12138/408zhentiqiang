@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.core.config import settings
 from app.services.tools import execute_tool, lookup, to_deepseek_tools
 from app.services.tools import classify_ad_hoc_intent
 
@@ -23,6 +24,13 @@ def test_slice9_tool_registry_marks_side_effect_boundaries() -> None:
         "get_today_plan": False,
         "get_mastery_summary": False,
     }
+    assert lookup("classify_ad_hoc_intent").timeout_seconds == float(
+        settings.classify_intent_tool_timeout_seconds
+    )
+    assert lookup("fetch_concept_explanation").timeout_seconds == float(
+        settings.concept_explanation_tool_timeout_seconds
+    )
+    assert lookup("write_learning_activity").timeout_seconds is None
 
 
 def test_classify_intent_filters_unknown_points_and_keeps_out_of_scope(monkeypatch, sqlite_engine) -> None:

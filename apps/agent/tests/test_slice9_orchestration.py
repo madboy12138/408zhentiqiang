@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -77,6 +78,7 @@ def test_orchestration_three_tool_chain_emits_card_delta_and_side_effects(app_cl
     async def fake_stream_chat_completion(**kwargs):
         calls.append(kwargs)
         if len(calls) == 1:
+            yield deepseek.StreamChunk(text_delta="我先完整讲一遍线性表，然后再查工具。")
             yield deepseek.StreamChunk(
                 tool_call_delta=[
                     {
@@ -89,6 +91,7 @@ def test_orchestration_three_tool_chain_emits_card_delta_and_side_effects(app_cl
             )
             return
         if len(calls) == 2:
+            yield deepseek.StreamChunk(text_delta="这里如果展示出来，就会和概念卡重复。")
             yield deepseek.StreamChunk(
                 tool_call_delta=[
                     {
@@ -101,6 +104,7 @@ def test_orchestration_three_tool_chain_emits_card_delta_and_side_effects(app_cl
             )
             return
         if len(calls) == 3:
+            yield deepseek.StreamChunk(text_delta="工具记录前不应该再讲一遍线性表。")
             yield deepseek.StreamChunk(
                 tool_call_delta=[
                     {
@@ -157,10 +161,71 @@ def test_orchestration_three_tool_chain_emits_card_delta_and_side_effects(app_cl
         "fetch_concept_explanation",
         "write_learning_activity",
     ]
+    assert assistant.content[0]["text"] == "线性表讲解已记录。"
+    assert "完整讲一遍" not in assistant.content[0]["text"]
+    assert "概念卡重复" not in assistant.content[0]["text"]
+    assert "再讲一遍" not in assistant.content[0]["text"]
     assert assistant.meta["tool_rounds"][1]["side_effects"][0].startswith("concept_card_part_emitted:")
     assert assistant.meta["tool_rounds"][2]["side_effects"][0].startswith("learning_activity_written:")
     assert assistant.meta["tool_rounds"][2]["side_effects"][1].startswith("ad_hoc_intent_written:")
     assert assistant.meta["tool_rounds"][2]["side_effects"][2].startswith("concept_card_patched:")
+    assert [call["timeout_seconds"] for call in calls] == [settings.inline_llm_timeout_seconds] * 4
+    assert [call["idle_timeout_seconds"] for call in calls] == [settings.inline_llm_stream_idle_seconds] * 4
+
+
+def test_fetch_concept_explanation_uses_tool_specific_timeout(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    monkeypatch.setattr(settings, "tool_execution_timeout_seconds", 0.01)
+    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
+    calls = []
+
+    async def fake_stream_chat_completion(**kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            yield deepseek.StreamChunk(
+                tool_call_delta=[
+                    {
+                        "index": 0,
+                        "id": "call-fetch",
+                        "function": {
+                            "name": "fetch_concept_explanation",
+                            "arguments": '{"point_id":"ds.linear.array"}',
+                        },
+                    }
+                ],
+                finish_reason="tool_calls",
+            )
+            return
+        yield deepseek.StreamChunk(text_delta="工具没有被全局 timeout 误杀。", finish_reason="stop")
+
+    def slow_fetch_executor(**_kwargs):
+        time.sleep(0.05)
+        return {"point_id": "ds.linear.array", "ok": True}
+
+    monkeypatch.setattr(deepseek, "stream_chat_completion", fake_stream_chat_completion)
+    monkeypatch.setattr(inline_service, "_run_tool_executor", slow_fetch_executor)
+    inline_thread_id = _open_inline_thread(app_client, SessionLocal)
+    response = app_client.post(
+        f"/api/v1/threads/{inline_thread_id}/messages",
+        json={
+            "role": "user",
+            "content": [{"type": "text", "text": "讲一下线性表"}],
+            "idempotency_key": str(uuid4()),
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        tool_result = db.scalar(
+            select(ThreadEvent)
+            .where(ThreadEvent.thread_id == UUID(inline_thread_id), ThreadEvent.event_name == "tool.result")
+            .order_by(ThreadEvent.seq.asc())
+        )
+
+    assert tool_result.payload["error"] is None
+    assert tool_result.payload["result"]["point_id"] == "ds.linear.array"
 
 
 def test_orchestration_write_failure_rolls_back_learning_evidence_but_keeps_card(

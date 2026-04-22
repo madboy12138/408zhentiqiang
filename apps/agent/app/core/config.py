@@ -65,6 +65,7 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"
+    deepseek_connect_timeout_seconds: int = 10
     llm_plan_timeout_seconds: int = 30
     llm_plan_max_retries: int = 2
     llm_plan_prompt_version: str = "1.0"
@@ -94,8 +95,8 @@ class Settings(BaseSettings):
     inline_max_turns_window: int = 10
     inline_stream_flush_interval_ms: int = 100
     inline_stream_flush_min_chars: int = 16
-    inline_llm_timeout_seconds: int = 60
-    inline_llm_stream_idle_seconds: int = 30
+    inline_llm_timeout_seconds: int = 120
+    inline_llm_stream_idle_seconds: int = 45
     inline_context_stem_max_chars: int = 500
     inline_context_analysis_max_chars: int = 500
     agent_force_inline_stream_error: bool | str = False
@@ -113,7 +114,9 @@ class Settings(BaseSettings):
     concept_explanation_max_segments: int = 5
     concept_explanation_segment_max_chars: int = 200
     concept_explanation_llm_timeout_seconds: int = 30
-    classify_intent_llm_timeout_seconds: int = 15
+    concept_explanation_tool_timeout_seconds: int = 35
+    classify_intent_llm_timeout_seconds: int = 25
+    classify_intent_tool_timeout_seconds: int = 30
     tool_db_statement_timeout_ms: int = 7500
     tool_http_read_timeout_seconds: int = 7
 

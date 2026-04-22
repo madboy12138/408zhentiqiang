@@ -30,6 +30,7 @@ class ToolSpec:
     schema: type[BaseModel]
     execute: Callable[[Session], dict]
     is_side_effect: bool = False
+    timeout_seconds: float | None = None
 
     def to_deepseek_tool(self) -> dict:
         return {

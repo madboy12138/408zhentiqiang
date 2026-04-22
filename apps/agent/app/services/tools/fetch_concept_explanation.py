@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.cards.concept_explanation_card import build_concept_explanation_card
+from app.core.config import settings
 from app.services.alignment_service import compute_alignment
 from app.services.concept_service import fetch_or_generate_concept_explanation
 from app.services.syllabus_service import point_by_id
@@ -22,6 +23,7 @@ class FetchConceptExplanationArgs(BaseModel):
     schema=FetchConceptExplanationArgs,
     description="按 408 point_id 获取或生成 3-5 段 Markdown 概念讲解，并把概念卡加入当前 inline 时间线。",
     is_side_effect=True,
+    timeout_seconds=float(settings.concept_explanation_tool_timeout_seconds),
 )
 def execute(
     db: Session,

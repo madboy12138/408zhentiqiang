@@ -982,6 +982,7 @@ async def _execute_tool_call(
     name = str(raw_tool_call.get("name") or "").strip()
     raw_arguments = str(raw_tool_call.get("arguments") or "")
     arguments, parse_error = _parse_tool_arguments(raw_arguments)
+    spec = lookup(name) if name else None
     _emit_tool_call_event(
         thread_id=thread_id,
         assistant_message_id=assistant_message_id,
@@ -995,7 +996,7 @@ async def _execute_tool_call(
     result = None
     error = None
     tool_context = None
-    if not name or lookup(name) is None:
+    if not name or spec is None:
         error = {"code": "unknown_tool", "message": "未知工具"}
     elif parse_error == "arguments_too_large":
         error = {"code": "arguments_too_large", "message": "工具参数过长"}
@@ -1029,6 +1030,7 @@ async def _execute_tool_call(
             )
 
         try:
+            timeout_seconds = float(spec.timeout_seconds or settings.tool_execution_timeout_seconds)
             result = await asyncio.wait_for(
                 asyncio.to_thread(
                     _run_tool_executor,
@@ -1039,7 +1041,7 @@ async def _execute_tool_call(
                     emit_card_patch=emit_card_patch,
                     tool_context=tool_context,
                 ),
-                timeout=float(settings.tool_execution_timeout_seconds),
+                timeout=timeout_seconds,
             )
             result = _truncate_tool_result(result if isinstance(result, dict) else {"value": result})
             if name == "classify_ad_hoc_intent" and isinstance(result, dict):
@@ -1166,6 +1168,7 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
             is_force_text_round = round_num == max_rounds + 1
             assembler = deepseek.ToolCallAssembler()
             finish_reason = None
+            round_text_parts: list[str] = []
             async for chunk in deepseek.stream_chat_completion(
                 messages=prompt_messages,
                 timeout_seconds=int(settings.inline_llm_timeout_seconds),
@@ -1177,17 +1180,18 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
                 if chunk.tool_call_delta is not None:
                     assembler.feed(chunk.tool_call_delta)
                 if chunk.text_delta:
-                    text_delta = accumulator.feed(chunk.text_delta)
-                    _flush_text_delta(
-                        thread_id=thread_id,
-                        assistant_message_id=assistant_message_id,
-                        text_delta=text_delta,
-                    )
+                    if is_force_text_round:
+                        text_delta = accumulator.feed(chunk.text_delta)
+                        _flush_text_delta(
+                            thread_id=thread_id,
+                            assistant_message_id=assistant_message_id,
+                            text_delta=text_delta,
+                        )
+                    else:
+                        round_text_parts.append(chunk.text_delta)
                 if chunk.finish_reason:
                     finish_reason = chunk.finish_reason
 
-            tail = accumulator.drain()
-            _flush_text_delta(thread_id=thread_id, assistant_message_id=assistant_message_id, text_delta=tail)
             tool_calls = assembler.finalize()
             if finish_reason == "tool_calls" and tool_calls:
                 if is_force_text_round:
@@ -1233,6 +1237,15 @@ async def run_orchestrated_turn(*, thread_id, user_id: int, user_message_id) -> 
                         }
                     )
                 continue
+            if round_text_parts:
+                text_delta = accumulator.feed("".join(round_text_parts))
+                _flush_text_delta(
+                    thread_id=thread_id,
+                    assistant_message_id=assistant_message_id,
+                    text_delta=text_delta,
+                )
+            tail = accumulator.drain()
+            _flush_text_delta(thread_id=thread_id, assistant_message_id=assistant_message_id, text_delta=tail)
             break
 
         full_text = accumulator.total_text()

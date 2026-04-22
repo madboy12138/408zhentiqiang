@@ -18,6 +18,7 @@ def register_tool(
     schema: type[BaseModel],
     description: str,
     is_side_effect: bool = False,
+    timeout_seconds: float | None = None,
 ) -> Callable[[Callable[..., dict]], Callable[..., dict]]:
     def decorator(execute: Callable[..., dict]) -> Callable[..., dict]:
         _REGISTRY[name] = ToolSpec(
@@ -26,6 +27,7 @@ def register_tool(
             schema=schema,
             execute=execute,
             is_side_effect=bool(is_side_effect),
+            timeout_seconds=timeout_seconds,
         )
         return execute
 

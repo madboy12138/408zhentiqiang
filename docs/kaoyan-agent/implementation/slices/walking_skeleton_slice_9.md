@@ -18,7 +18,7 @@
 | [inline_service.py](../../../../apps/agent/app/services/inline_service.py)::`_execute_tool_call` | 入参校验 + 超时 + JWT 覆写 + `tool.call/tool.result` 写入 | Slice 9 给签名加 `emit_card_part: Callable`，工具内可在执行成功时回调 emit 卡片 part |
 | [home_ask_agent_card](../../../../apps/agent/app/cards/home_ask_agent_card.py) | 单按钮入口卡 | 不改；Slice 9 的入口仍是这张卡 → home-origin inline thread |
 | [deepseek.py](../../../../apps/agent/app/services/deepseek.py)::`stream_chat_completion` | 支持 `tools/tool_choice` + `ToolCallAssembler` | Slice 9 增"非流式 JSON"调用入口 `chat_completion_json`（用于 `classify_ad_hoc_intent` 内部，单次结构化输出，response_format=json_object） |
-| [home_orchestrator.md](../../../../apps/agent/app/prompts/home_orchestrator.md) | v1.0 system prompt | Slice 9 升 v1.1：补充"未识别为 408 知识点时如何应答"段落；指引 LLM 在用户提"想学/讲讲 X" 时优先调 `classify_ad_hoc_intent` |
+| [home_orchestrator.md](../../../../apps/agent/app/prompts/home_orchestrator.md) | v1.0 system prompt | Slice 9 升 v1.2：补充"未识别为 408 知识点时如何应答"段落；指引 LLM 在用户提"想学/讲讲 X" 时优先调 `classify_ad_hoc_intent`，并约束概念卡出现后不复述卡片正文 |
 | [LearningActivity.alignment](../../../../apps/agent/app/models/learning_activity.py) | `String(16) default='aligned'`，**无 CHECK** | Slice 9 加 CHECK `alignment IN ('aligned','ad_hoc_nearby','ad_hoc_far')`；Slice 2 之后所有历史行 `alignment='aligned'`，CHECK 兼容 |
 | `messages.role` allowlist | 自由文本，未做 CHECK | 不动 |
 | 前端 [useAgentInlineStore](../../../../apps/web/src/stores/useAgentInlineStore.js) + [ToolCallPart](../../../../apps/web/src/components/agent/parts/ToolCallPart.vue) | tool.call/tool.result 折叠条目 | Slice 9 复用；inline thread 内新增 `content.delta type=card` 渲染分支，并保留已有 `card.update` patch 能力 |
@@ -75,10 +75,15 @@ Slice 9 本地决策（S9-A ~ S9-K）：
 - `concept_explanation_max_segments = 5` / `concept_explanation_min_segments = 3`
 - `concept_explanation_segment_max_chars = 200`
 - `concept_explanation_llm_timeout_seconds = 30`
-- `classify_intent_llm_timeout_seconds = 15`
+- `concept_explanation_tool_timeout_seconds = 35`
+- `classify_intent_llm_timeout_seconds = 25`
+- `classify_intent_tool_timeout_seconds = 30`
+- `deepseek_connect_timeout_seconds = 10`
+- `inline_llm_timeout_seconds = 120`
+- `inline_llm_stream_idle_seconds = 45`
 - `tool_db_statement_timeout_ms = 7500`（= `tool_execution_timeout_seconds * 1000 - 500`，§11 第 1 条）
 - `tool_http_read_timeout_seconds = 7`（§11 第 2 条）
-- Prompt 版本：`prompts/classify_intent.md` v1.0；`prompts/concept_explain.md` 升 v1.1；`prompts/home_orchestrator.md` 升 v1.1
+- Prompt 版本：`prompts/classify_intent.md` v1.0；`prompts/concept_explain.md` 升 v1.1；`prompts/home_orchestrator.md` 升 v1.2
 
 ---
 
@@ -105,7 +110,7 @@ Slice 9 本地决策（S9-A ~ S9-K）：
   - `app/data/syllabus_408.json`（56 条）
   - `app/prompts/classify_intent.md`（v1.0）
   - `app/prompts/concept_explain.md` 升 v1.1
-  - `app/prompts/home_orchestrator.md` 升 v1.1
+  - `app/prompts/home_orchestrator.md` 升 v1.2
 - 协议：
   - `docs/kaoyan-agent/protocol/card_schemas/concept_explanation.schema.json` 已有，**按 Slice 9 实际 actions 收敛**：`actions=[mark_helpful, practice_with_concept]`；删除 `liked` 字段（Slice 9 不持久化）；其它字段保留
 - 前端：
@@ -690,8 +695,9 @@ async def _execute_tool_call(
                                    arguments=sanitized,
                                    emit_card_part=emit_card_part,
                                    tool_context=ctx)
+    timeout_seconds = spec.timeout_seconds or settings.tool_execution_timeout_seconds
     result = await asyncio.wait_for(_run_executor(**kwargs),
-                                    timeout=settings.tool_execution_timeout_seconds)
+                                    timeout=timeout_seconds)
     # 跨 round 状态回填
     if spec.name == "classify_ad_hoc_intent":
         tool_context_state.last_intent_type = result.get("intent_type")
@@ -773,7 +779,7 @@ def compute_alignment(db: Session, *, user_id: int, point_ids: list[str]) -> str
 
 注：当日无 active plan / 当日无任务时，`plan_pids` 为空，所有 point_ids 直接判 `ad_hoc_far`（不存在"对齐"的可能）。
 
-### 6.4 `home_orchestrator.md` v1.1 增量
+### 6.4 `home_orchestrator.md` v1.2 增量
 
 在工具列表段补：
 
@@ -791,7 +797,9 @@ def compute_alignment(db: Session, *, user_id: int, point_ids: list[str]) -> str
 ```
 意图分流规则：
 1. 学习类问题（"想学/讲讲/什么是 X"）→ classify_ad_hoc_intent → 按返回处理：
-   - intent='learn_concept' 且 confidence ≥ 0.7 → fetch_concept_explanation → write_learning_activity → 用一两句话收尾
+   - intent='learn_concept' 且 confidence ≥ 0.7 → fetch_concept_explanation → write_learning_activity
+   - fetch_concept_explanation 会直接渲染概念讲解卡；普通文本不要复述卡片正文、代码、步骤、复杂度分析或对比表
+   - write_learning_activity 成功后，只用一两句话说明讲解卡已生成、学习记录已保存，可补一句下一步建议
    - confidence < 0.7 → 反问"你是想学概念、刷题还是看视频？"，不调后续工具
    - intent='out_of_scope' → 简短回答 + 标注"这个超出 408 范围，不计入学习活动"
    - intent='practice_topic' / 'watch_lecture' / 'switch_plan' → 礼貌说明本期暂未支持，建议手动操作
@@ -850,11 +858,16 @@ export const CARD_RENDERERS = {
 ```bash
 # Slice 9: ad-hoc learning
 AD_HOC_INTENT_CONFIDENCE_THRESHOLD=0.7
+INLINE_LLM_TIMEOUT_SECONDS=120
+INLINE_LLM_STREAM_IDLE_SECONDS=45
 CONCEPT_EXPLANATION_MIN_SEGMENTS=3
 CONCEPT_EXPLANATION_MAX_SEGMENTS=5
 CONCEPT_EXPLANATION_SEGMENT_MAX_CHARS=200
 CONCEPT_EXPLANATION_LLM_TIMEOUT_SECONDS=30
-CLASSIFY_INTENT_LLM_TIMEOUT_SECONDS=15
+CONCEPT_EXPLANATION_TOOL_TIMEOUT_SECONDS=35
+CLASSIFY_INTENT_LLM_TIMEOUT_SECONDS=25
+CLASSIFY_INTENT_TOOL_TIMEOUT_SECONDS=30
+DEEPSEEK_CONNECT_TIMEOUT_SECONDS=10
 
 # Slice 8 §13.1 副作用工具硬前置（Slice 9 兑现）
 TOOL_DB_STATEMENT_TIMEOUT_MS=7500
@@ -874,7 +887,12 @@ concept_explanation_min_segments: int = 3
 concept_explanation_max_segments: int = 5
 concept_explanation_segment_max_chars: int = 200
 concept_explanation_llm_timeout_seconds: int = 30
-classify_intent_llm_timeout_seconds: int = 15
+concept_explanation_tool_timeout_seconds: int = 35
+classify_intent_llm_timeout_seconds: int = 25
+classify_intent_tool_timeout_seconds: int = 30
+deepseek_connect_timeout_seconds: int = 10
+inline_llm_timeout_seconds: int = 120
+inline_llm_stream_idle_seconds: int = 45
 tool_db_statement_timeout_ms: int = 7500
 tool_http_read_timeout_seconds: int = 7
 ```
@@ -908,7 +926,7 @@ tool_http_read_timeout_seconds: int = 7
 | `app/cards/concept_explanation_card.py` | 卡 builder | 新 |
 | `app/prompts/classify_intent.md` | v1.0 | 新 |
 | `app/prompts/concept_explain.md` | v1.0 → v1.1（约束分段） | 改 |
-| `app/prompts/home_orchestrator.md` | v1.0 → v1.1（意图分流规则） | 改 |
+| `app/prompts/home_orchestrator.md` | v1.0 → v1.2（意图分流规则 + 概念卡去重约束） | 改 |
 | `app/core/config.py` | +6 字段 | 改 |
 | `tests/test_slice9_classify_intent.py` | 新 | 新 |
 | `tests/test_slice9_concept.py` | 新 | 新 |
@@ -961,7 +979,7 @@ tool_http_read_timeout_seconds: int = 7
 | 5 | `feat(agent): classify_ad_hoc_intent tool` | `prompts/classify_intent.md` + `tools/classify_ad_hoc_intent.py` + `deepseek.chat_completion_json` + 单测 |
 | 6 | `feat(agent): fetch_concept_explanation tool with shared cache` | `concept_service` + `tools/fetch_concept_explanation.py` + `prompts/concept_explain.md` v1.1 + emit_card_part 闭包注入 + 单测 |
 | 7 | `feat(agent): write_learning_activity side-effect tool` | `tools/write_learning_activity.py` + `cards/concept_explanation_card.py` + `meta.tool_rounds[].side_effects` 落库 + 单测 |
-| 8 | `feat(agent): orchestrator prompt v1.1 and 3-tool e2e` | `home_orchestrator.md` v1.1；`run_orchestrated_turn` 注入 ctx/emit；`test_slice9_orchestration.py` 端到端 |
+| 8 | `feat(agent): orchestrator prompt v1.2 and 3-tool e2e` | `home_orchestrator.md` v1.2；`run_orchestrated_turn` 注入 ctx/emit；`test_slice9_orchestration.py` 端到端 |
 | 9 | `feat(web): concept explanation card renderer` | `ConceptExplanationCard.vue` + `registry.js` + 单测 + Playwright `slice9-ad-hoc-learning.edge.spec.js` |
 | 10 | （可选）`fix(*)` | 手测 bug 专项修 |
 
@@ -995,27 +1013,28 @@ with SessionLocal() as db:
             text("SELECT set_config('statement_timeout', :ms, true)")
             .bindparams(ms=str(settings.tool_db_statement_timeout_ms))
         )
-    result = await asyncio.wait_for(spec.executor(...), timeout=...)
+    timeout_seconds = spec.timeout_seconds or settings.tool_execution_timeout_seconds
+    result = await asyncio.wait_for(spec.executor(...), timeout=timeout_seconds)
 ```
 
-`tool_db_statement_timeout_ms = tool_execution_timeout_seconds * 1000 - 500`（确保 DB 先 abort，asyncio 不会"等到僵尸线程"）。
+默认 `tool_db_statement_timeout_ms = tool_execution_timeout_seconds * 1000 - 500`（确保 DB 先 abort，asyncio 不会"等到僵尸线程"）。对首轮生成类工具，`ToolSpec.timeout_seconds` 可覆盖全局工具执行超时；例如 `fetch_concept_explanation` 使用 35 秒，覆盖 DeepSeek 30 秒生成预算。
 
 ### 11.2 HTTP read timeout
 
-`services/deepseek.py` 与所有出网工具的 `httpx.AsyncClient`：
+`services/deepseek.py` 与所有出网工具的 `httpx.AsyncClient` 均显式配置 timeout。非流式 JSON 调用使用本次请求的 LLM timeout 作为 read timeout，避免大型 prompt 在首包返回前被固定 7 秒阈值误杀；流式调用继续使用 idle timeout：
 
 ```python
 client = httpx.AsyncClient(
     timeout=httpx.Timeout(
-        connect=2.0,
-        read=settings.tool_http_read_timeout_seconds,
+        connect=min(timeout_seconds, settings.deepseek_connect_timeout_seconds),
+        read=timeout_seconds,
         write=2.0,
         pool=1.0,
     ),
 )
 ```
 
-`stream_chat_completion` / `chat_completion_json` 都遵循。
+`chat_completion_json` 遵循请求级 read timeout；`stream_chat_completion` 遵循 `inline_llm_stream_idle_seconds`。
 
 ### 11.3 线程池监控
 
@@ -1157,7 +1176,7 @@ apps/agent:
 - inline_service._execute_tool_call: introduces ToolContext + emit_card_part closure;
   tool_rounds[].side_effects appended to assistant message meta
 - deepseek.chat_completion_json: non-streaming JSON-object entry (used by classify_ad_hoc_intent)
-- prompts/classify_intent.md (v1.0), concept_explain.md (v1.1), home_orchestrator.md (v1.1)
+- prompts/classify_intent.md (v1.0), concept_explain.md (v1.1), home_orchestrator.md (v1.2)
 - Side-effect hardening: SET LOCAL statement_timeout for side-effect tools, explicit httpx
   read timeout, /healthz exposes executor queue size, leak-assertion test harness
 - concept_explanation_card builder

@@ -71,6 +71,7 @@ def _run_classifier(query: str) -> dict:
     schema=ClassifyAdHocIntentArgs,
     description="识别首页自由提问的学习意图，返回 intent_type、confidence 和匹配的 408 point_ids。",
     is_side_effect=True,
+    timeout_seconds=float(settings.classify_intent_tool_timeout_seconds),
 )
 def execute(db: Session, *, caller_user_id: int, arguments: dict) -> dict:
     _ = (db, caller_user_id)

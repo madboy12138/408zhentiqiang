@@ -79,11 +79,11 @@ def _extract_json_object(text: str) -> dict:
 
 
 def _json_http_timeout(timeout_seconds: int | None = None) -> httpx.Timeout:
-    total = float(timeout_seconds or settings.llm_plan_timeout_seconds)
+    timeout = float(timeout_seconds or settings.llm_plan_timeout_seconds)
     return httpx.Timeout(
-        total,
-        connect=2.0,
-        read=float(settings.tool_http_read_timeout_seconds),
+        timeout,
+        connect=min(timeout, float(settings.deepseek_connect_timeout_seconds)),
+        read=timeout,
         write=2.0,
         pool=1.0,
     )
