@@ -1,14 +1,14 @@
 ---
 name: kaoyan-agent Slice 实施计划
-description: 从 Walking Skeleton（Slice 1-3 onboarding 主链路）起步按旅程逐 slice 扩展；当前 Slice 1-8 已完成、Slice 9-12 规划中
+description: 从 Walking Skeleton（Slice 1-3 onboarding 主链路）起步按旅程逐 slice 扩展；当前 Slice 1-8 已完成、Slice 9-12 规划中、Slice 13-22 为 v2.1 文档对齐 track
 type: project
 ---
 
-**锚决策：** [web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[tech_stack.md](../decisions/tech_stack.md)；[repo_structure.md](../decisions/repo_structure.md)
+**锚决策：** [web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[tech_stack.md](../decisions/tech_stack.md)；[repo_structure.md](../decisions/repo_structure.md)；[../学习Agent产品设计文档_v2.1.docx](../学习Agent产品设计文档_v2.1.docx)（v2.1 对齐目标）
 
-**最近更新：** 2026-04-22（起草 Slice 9 设计文档：Journey #12 `learn_concept` 分支 + 3 个新工具 + 0007 迁移 + Slice 8 §13.1 副作用工具硬前置）
+**最近更新：** 2026-04-23（新增 Slice 13-22 v2.1 文档对齐 track：三层组织模型 / 时间线左栏 / 面包屑 / 钉住区三层归属 / Goal 阶段计划 / Subject 执行计划 / 笔记卡 / L1-L4 主动建议 / 承诺兑现 / 用户主动关联）
 **原始范围（Walking Skeleton）：** MVP 旅程 #1 完整 + #2 最薄（仅次日 greeting 模板），分 Slice 1-3
-**当前实际范围：** Walking Skeleton 主链路已于 Slice 3 完成；后续按旅程继续扩 slice，不再与"Walking Skeleton"边界绑定
+**当前实际范围：** Walking Skeleton 主链路已于 Slice 3 完成；Slice 4-12 按旅程继续扩；Slice 13-22 为独立 track，面向 v2.1 产品文档对齐（架构层、信息架构、主动性框架）
 **实施模式：** 每个 slice 一个 sub-branch `feature/kaoyan-agent-slice-{n}` → 合回 `feature/kaoyan-agent`；每 slice 以验收脚本作为 PR merge gate；超出当前 slice 的功能 MUST 推到下一 slice（避免 scope creep）
 
 ## Slice 状态总览
@@ -24,9 +24,19 @@ type: project
 | 7 | Daily Retrospective + Streak 面板（D+1 首开自动复盘卡 + 7 段证据聚合 + LLM 结构化评价 + 生成明日计划 + 未完成滚入 ≤3 次） | #8 | 已完成 | [slice_7 文档](./slices/walking_skeleton_slice_7.md) |
 | 8 | LLM Tool-Calling 编排地基（home-origin inline + DeepSeek `tools` + registry + 3 轮循环 + 2 个只读烟雾工具 `get_today_plan` / `get_mastery_summary`） | #7 Q12 / #12 前置 | 已完成 | [slice_8 文档](./slices/walking_skeleton_slice_8.md) |
 | 9 | Ad-hoc 概念学习（`classify_ad_hoc_intent` + `fetch_concept_explanation` + 首个副作用工具 `write_learning_activity` + 新卡 `concept_explanation_card` + 0007 迁移 `ad_hoc_intents` / `concept_explanations` / `learning_activities.alignment` CHECK） | #12（`learn_concept` 分支；`practice_topic` / `switch_plan` / `watch_lecture` 等分支延后） | 起草中 | [slice_9 文档](./slices/walking_skeleton_slice_9.md) + [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md) |
-| 10 | Ad-hoc 刷题（`search_questions_by_point` + 首个跨 thread 副作用工具 `create_ad_hoc_practice_session` + 新卡 `ad_hoc_practice_launch_card`；practice thread 起点后全链路复用 Slice 4） | #12（`practice_topic` 分支；`switch_plan` / 复盘双栏融合 / 讲解卡按钮 handler 延后） | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md)（slice 设计待起草） |
-| 11 | 复盘双栏融合 + Agent 主动提醒（`daily_retrospective:2` 扩 `off_plan_activities[]` / `deviation_rate_week`；首个"主动推卡"：`replan_suggestion_card` 在连续 ≥5 次 `ad_hoc_far` 时自动推；`ad_hoc_far_counter_service`） | #8 + #12 闭环（`switch_plan` 永久版延后 Slice 12） | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md) + [journey_8 文档](../journeys/journey_8_daily_retrospective.md)（slice 设计待起草） |
-| 12 | `switch_plan` 全链路（今日 swap + 永久 regenerate + 24h 撤销；新工具 `propose_plan_swap` / `apply_plan_swap` / `propose_plan_regenerate` / `apply_plan_regenerate` / `undo_plan_revision`；新卡 `plan_swap_confirm_card` / `plan_regenerate_preview_card`；迁移 `0008_slice12_plan_override`：`study_plans.manual_override` + `plan_revisions` 表） | #12（`switch_plan` 分支）+ 闭合 Slice 11 `replan_suggestion_card` 按钮 handler；`watch_lecture` 因数据连接器未建延后 | 规划中 | [journey_12 文档](../journeys/journey_12_ad_hoc_learning.md)（slice 设计待起草） |
+| 10 | Ad-hoc 刷题（`search_questions_by_point` + 首个跨 thread 副作用工具 `create_ad_hoc_practice_session` + 新卡 `ad_hoc_practice_launch_card` + concept 卡 `practice_with_concept` 接通；practice thread 起点后全链路复用 Slice 4；`practice_sessions` 加 `origin` / `ad_hoc_intent_id` 列） | #12（`practice_topic` 分支 + A8 + A11；`switch_plan` / 复盘双栏融合 延后） | 规划中 | [slice_10 文档](./slices/walking_skeleton_slice_10.md) |
+| 11 | 复盘双栏融合 + Agent 主动推 replan_suggestion_card（`daily_retrospective:2` 扩 `off_plan_activities[]` / `deviation_rate_day` / `deviation_rate_week`；首个"主动推卡"：`replan_suggestion_card` 在连续 ≥5 次 `ad_hoc_far` 时自动推；`ad_hoc_far_counter_service` + `replan_suggestion_decisions` 表；accept handler 占位待 Slice 12 接 `propose_plan_regenerate`） | #8 + #12 闭环（A7 阈值 + 复盘融合；`switch_plan` 永久版延后 Slice 12） | 规划中 | [slice_11 文档](./slices/walking_skeleton_slice_11.md) |
+| 12 | `switch_plan` 全链路（今日 swap + 永久 regenerate + 24h 撤销；新工具 `propose_plan_swap` / `apply_plan_swap` / `propose_plan_regenerate` / `apply_plan_regenerate` / `undo_plan_revision`；新卡 `plan_swap_confirm_card` / `plan_regenerate_preview_card`；迁移 `0010_slice12_plan_override_and_revisions`：`study_plans.manual_override / override_until_date / override_reason` + `plan_revisions` 表 + `replan_suggestion_decisions.resulted_in_revision_id`；闭合 Slice 11 accept handler） | #12（A5 + A6 + `switch_plan` 分支）+ 闭合 Slice 11 `replan_suggestion_card`；`watch_lecture` 因数据连接器未建延后 | 规划中 | [slice_12 文档](./slices/walking_skeleton_slice_12.md) |
+| 13 | **v2.1 对齐** · User / Goal / Subject 三层数据模型地基（新表 `goals` / `subjects`；现有表加 `goal_id` / `subject_id` nullable FK；onboarding 自动建默认 Goal "考研 408" + 4 Subject + `group_tag='408'`；历史数据按 point_id 回填；alignment 服务升级但不改 Slice 9 口径） | v2.1 §4.6 | 规划中 | [slice_13 文档](./slices/walking_skeleton_slice_13.md) |
+| 14 | **v2.1 对齐** · 左栏时间线卡片库（`AgentHomeView` 升级两栏 240px + flex-1；时间线按时间倒序 + 日期分组 + 色点 + 竖线；类型筛选 tab；搜索；跳转对话 `highlight-flash` 2s；新 API `GET /timeline`） | v2.1 §2.2 / §2.2.1 / §3.4 | 规划中 | [slice_14 文档](./slices/walking_skeleton_slice_14.md) |
+| 15 | **v2.1 对齐** · 面包屑导航 + Goal/Subject 切换（§2.2.2 状态矩阵 · 渐进式暴露；单 Goal 单 Subject 完全隐藏；MVP 默认 2 级面包屑；Subject 切换 popover；Goal 视图 stub；URL query 驱动） | v2.1 §2.2.2 / §4.6.5 | 规划中 | [slice_15 文档](./slices/walking_skeleton_slice_15.md) |
+| 16 | **v2.1 对齐** · 钉住区三层归属 + 408 `group_tag` 聚合（新表 `pinned_cards(scope)`；📌 → PinScopePicker 三选一；钉住区 3 tab；Goal 视图按 group_tag 聚合 4 科紫色竖线 + 加权合计进度） | v2.1 §2.2.3 / §4.6.2 / §4.7.3 | 规划中 | [slice_16 文档](./slices/walking_skeleton_slice_16.md) |
+| 17 | **v2.1 对齐** · Goal 阶段计划（三种计划分层 L1）（硬模板 `goal_phase_templates.json` 基础/强化/冲刺期；复用 `study_plans(scope='goal')`；`GoalPhaseTimeline` 横向甘特；`home_orchestrator.md` v1.3 注入阶段上下文） | v2.1 §4.7 / §4.7.1 | 规划中 | [slice_17 文档](./slices/walking_skeleton_slice_17.md) |
+| 18 | **v2.1 对齐** · Subject 执行计划裂解（三种计划分层 L2）（原 14 天 plan 升级为按 4 Subject 并列；`subject_plan_allocator` 按 Goal 阶段 emphasis + 自评 gap 加权；`plan_generate.md` v1.2；Subject 视图 plan_card 过滤；Goal 视图本周任务热力图） | v2.1 §4.7.1 / §4.7.2 | 规划中 | [slice_18 文档](./slices/walking_skeleton_slice_18.md) |
+| 19 | **v2.1 对齐** · 笔记卡（Core 四大核心卡最后一张）（新表 `notes`；新工具 `create_note`；概念卡 / 复盘卡 "📝 收藏为笔记" handler；`NoteCard` / `NoteDrawer` Markdown + KaTeX 编辑；时间线新增"笔记"筛选；可钉住） | v2.1 §1.4 / 附录 B.4 | 规划中 | [slice_19 文档](./slices/walking_skeleton_slice_19.md) |
+| 20 | **v2.1 对齐** · AI 主动建议 L1-L4 强度框架（新表 `suggestion_events` / `user_preferences`；`suggestion_service` + `trigger_service`；L1 卡片角标 / L2 琥珀左边框 / L3 `/agent/inbox` 骨架 / L4 红色气泡；Slice 11 `replan_suggestion_card` 接入为首个 L4 实例；主动性档位 4 档可调；自证原则强制带 reasoning） | v2.1 §7 / §9.2 | 规划中 | [slice_20 文档](./slices/walking_skeleton_slice_20.md) |
+| 21 | **v2.1 对齐** · 承诺兑现 + 未完成追踪（新表 `commitments`；副作用工具 `register_commitment`；事件型 / 时间型两档；紫色左边框 + 🔖 兑现卡；`open_loops_card` 合并 in_progress session / pending commitments / rolled plan_tasks 三色显示；7 天自动过期；§8.5 三条底线强制） | v2.1 §8.1 / §8.2 / §8.3 / §8.5 | 规划中 | [slice_21 文档](./slices/walking_skeleton_slice_21.md) |
+| 22 | **v2.1 对齐** · 用户主动关联 · @ 引用 + 选区生成（新表 `card_relations`；`@` composer popover 引用卡片进 system prompt；选区 4 按钮 toolbar → 出题 / 笔记 / 提问 / 关联；新工具 `link_cards`；"关联不等于生成"兜底；拖拽 / 多选延后 Slice 23+） | v2.1 §6.1 / §6.3 / §6.4 / §6.6 | 规划中 | [slice_22 文档](./slices/walking_skeleton_slice_22.md) |
 
 ## 3 切片依赖图（Walking Skeleton 原初架构，保留作历史参考）
 
@@ -201,8 +211,8 @@ Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Ske
 | **本地课程包（journey_4）** | **删除，不再规划** |
 | 错因 LLM 标签（W2）、同类题推荐（W9）、SM-2 自适应、scope=all 主动刷 | Journey #6 扩展 / 独立 issue |
 | 主观题错题复习（W8）/ 主观题 practice | Practice 增强 slice（评分方案先做 spike）|
-| 推荐气泡规则优化 | 先固定 3 条模板 |
-| Pinned Cards 规则引擎 | 静态 1 张（Onboarding 未完则 pin welcome）|
+| 推荐气泡规则优化 | 先固定 3 条模板；规则引擎由 Slice 20 L1-L4 框架承接 |
+| Pinned Cards 规则引擎 | 静态 1 张；**Slice 16 起由 v2.1 `pinned_cards` 表 + 用户自主钉住承接** |
 | pgvector / RAG | v1.1 |
 | 卡片 `minimized` 态 + mini dock | v1.1（见 [product_form.md](../decisions/product_form.md)）|
 | 复盘 "关闭时询问" / `beforeunload` 上报（R1 前半段）| v1.1 |
@@ -211,6 +221,53 @@ Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Ske
 | 周 / 月复盘（R12）| v1.1 |
 | mastery 历史快照（`user_knowledge_state_snapshots`，支持真正 delta 对比）| 周月复盘前置 |
 | lecture 任务证据判定 | 随 Journey #3 track |
+
+## v2.1 对齐 track 范围外项（Slice 13-22 也不覆盖，明确推后或删除）
+
+| 功能 | v2.1 章节 | 处置 | 理由 |
+|------|----------|------|------|
+| 五层插件化架构（Core / Plugin / Subject Adapter / Content Pack / Data Connector 的形式化）| §4.1 / §4.2 | **Post-MVP** | MVP 绑死 408，插件抽象层无业务需要；等引入第 2 个 Goal（如雅思）时再落；当前 tool registry 先充当简化版 |
+| 声明式联动规则配置（§4.3 YAML 规则引擎）| §4.3 | Post-MVP | 仅 408 Subject Adapter 时硬编码即可；多学科才需抽象 |
+| 卡片类型注册机制（`Card Runtime.registerType`）| §4.5.1 | Post-MVP | MVP 所有卡片类型写死在 registry.js / handlers，无动态注册需要 |
+| `source_chain` 跨层 ID 追踪 | §4.5.3 | 部分实现后 Post-MVP 扩充 | 现 `learning_activities.ref_* / source` 已有基础；完整跨 5 层 source_chain 等到 Content Pack 引入 |
+| L0 User 总调度计划（多 Goal 时间分配）| §4.7 | Post-MVP | MVP 单 Goal，无跨 Goal 调度需求；多 Goal 引入时再做 |
+| 知识图谱视图（图谱 / 列表 tab 切换；节点颜色 = 掌握度）| §5.3 | Post-MVP | §5.3 明确"每周打开一次"；优先级低于对话主路径 |
+| 用户主动关联之拖拽组合（§6.2）| §6.2 | Slice 23+ | Slice 22 先做 @ 引用 + 选区；拖拽单做一片 |
+| 用户主动关联之多选批处理（§6.5）| §6.5 | Slice 23+ | 同上 |
+| 用户画像（§8.4 四维度推断）| §8.4 | Post-MVP | 需要 1-2 slice 专做；Slice 21 仅落承诺 + 未完成，画像先收数据 |
+| 商业化六档（免费 / Core / Plugin / 专项 / 冲刺 / B2B）| §10 | Post-MVP | MVP 全免费；subscription / billing 表延到有收费场景时再建 |
+| 生态与第三方合作（Plugin 开放 SDK / 审核 / 分成）| §11 | Post-MVP | 依赖插件架构形式化 |
+| 多租户 / B2B（§10.7 + 租户表）| §10.7 / §12.1 | Post-MVP | 非 C 端 MVP 范围 |
+| 移动端适配（§13）| §13 | **永久删除** | ADR [mvp_scope.md](../decisions/mvp_scope.md) 明示"移动端不做" |
+| 网课卡（§1.4 / B.3）| §1.4 | 随 journey_3 浏览器插件 track | 依赖 Data Connector 能读到视频源，MVP 无连接器 |
+| `Learning Plugin` 的雅思 / CFA / K12 等非 408 Plugin | §4.1 | Post-MVP | 引入第 2 个 Goal 时再评估 |
+
+## v2.1 对齐 track 依赖图（Slice 13-22）
+
+```
+          Slice 13（Goal/Subject 数据地基）
+                      ↓
+          ┌───────────┼───────────┐
+          ↓           ↓           ↓
+      Slice 14    Slice 17    Slice 19
+    （时间线左栏） （Goal 阶段计划）（笔记卡）
+          ↓           ↓
+      Slice 15    Slice 18
+  （面包屑+切换）（Subject 执行计划）
+          ↓
+      Slice 16
+   （钉住区三层归属）
+
+     Slice 20（L1-L4 强度框架） ── 可并行，需 Slice 11 先合入
+          ↓
+     Slice 21（承诺兑现） ── 复用 Slice 20 紫色气泡通道
+
+     Slice 22（@ 引用 + 选区生成） ── 需 Slice 19 笔记卡先合入
+```
+
+**关键路径：** Slice 13 → 14 → 15 → 16 是信息架构主链；Slice 13 → 17 → 18 是计划分层链；两条链在 Slice 16（Goal 视图组合 tag 聚合）与 Slice 17（Goal 阶段计划放在 Goal 视图内）交汇。
+**独立 track：** Slice 20 / 21 主动性与记忆层、Slice 22 用户主动关联可不阻塞信息架构链，但 Slice 22 最好等 Slice 19 笔记卡 + Slice 14 时间线 cache 就位。
+**推荐实施顺序：** 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20 → 21 → 22。若并行需要，可在 13 完成后让 14-16 与 17-18 两个 branch 同时进行。
 
 ## Web-first pivot 触发的与旧版（桌面/Tauri）差异
 
