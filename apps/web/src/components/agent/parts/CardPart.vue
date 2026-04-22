@@ -1,7 +1,8 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { resolveCardRenderer } from '../cards/registry'
 import CardSkeleton from '../cards/_shared/CardSkeleton.vue'
+import CardSummaryTile from '../cards/_shared/CardSummaryTile.vue'
 
 const props = defineProps({
   part: {
@@ -23,24 +24,50 @@ const props = defineProps({
 })
 
 const renderer = computed(() => resolveCardRenderer(props.part))
+const expanded = ref(false)
+
+function toggleExpanded() {
+  expanded.value = !expanded.value
+}
 </script>
 
 <template>
-  <component
-    :is="renderer"
-    v-if="renderer"
-    :card="part"
-    :submit-action="submitAction"
-    :start-practice-task="startPracticeTask"
-    :start-review-task="startReviewTask"
-  />
-  <CardSkeleton v-else-if="part.state === 'pending'" />
-  <div v-else class="unsupported-card">
-    <p>暂不支持的卡片：{{ part.card_type || 'unknown' }}</p>
+  <div class="card-part-shell" :data-expanded="expanded">
+    <CardSkeleton v-if="part.state === 'pending'" />
+    <div v-else-if="!renderer" class="unsupported-card">
+      <p>暂不支持的卡片：{{ part.card_type || 'unknown' }}</p>
+    </div>
+    <template v-else>
+      <CardSummaryTile
+        :card="part"
+        :expanded="expanded"
+        @toggle="toggleExpanded"
+      />
+      <div v-show="expanded" class="card-expand-frame">
+        <header class="card-expand-bar">
+          <button type="button" class="card-expand-close" @click="toggleExpanded">
+            ✕ 收起
+          </button>
+        </header>
+        <component
+          :is="renderer"
+          :card="part"
+          :submit-action="submitAction"
+          :start-practice-task="startPracticeTask"
+          :start-review-task="startReviewTask"
+        />
+      </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
+.card-part-shell {
+  display: grid;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
 .unsupported-card {
   padding: 0.75rem 0.8rem;
   border: 1px solid rgba(148, 163, 184, 0.22);
@@ -52,5 +79,35 @@ const renderer = computed(() => resolveCardRenderer(props.part))
 
 .unsupported-card p {
   margin: 0;
+}
+
+.card-expand-frame {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.6rem 0.7rem 0.75rem;
+  border: 1px solid #ebe5dc;
+  border-radius: 12px;
+  background: #fffdf8;
+}
+
+.card-expand-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.card-expand-close {
+  min-height: 1.9rem;
+  padding: 0 0.65rem;
+  border: 1px solid #d8d1c7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.card-expand-close:hover {
+  border-color: #111827;
 }
 </style>
