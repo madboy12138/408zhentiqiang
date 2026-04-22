@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 17：Goal 阶段计划（v2.1 §4.7 三种计划分层 · L1 Goal 级）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §4.7（三种计划分层）、§4.7.1（上层约束下层）、§4.7.2（用户类型启用矩阵）、§4.7.3（计划卡 `scope` 字段）；[./walking_skeleton_slice_13.md](./walking_skeleton_slice_13.md)（study_plans 已加 goal_id / subject_id）；Slice 12（`switch_plan` 全链路）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §4.7（三种计划分层）、§4.7.1（上层约束下层）、§4.7.2（用户类型启用矩阵）、§4.7.3（计划卡 `scope` 字段）；[./walking_skeleton_slice_13.md](./walking_skeleton_slice_13.md)（study_plans 已加 goal_id / subject_id）；Slice 12（`switch_plan` 全链路）
 
 **目标：** 落地 v2.1 §4.7 三种计划中的 **Goal 阶段计划**（L1 Goal 级）—— 回答"这个考试整个备考周期怎么安排"。MVP 用户进入 Goal 视图（Slice 15）时能看到：以考试日为终点的**分阶段时间轴**（基础期 / 强化期 / 冲刺期），每阶段显示覆盖的 Subject 重点与时长。Slice 17 **只生成 Goal 阶段计划结构**，不动 Subject 执行计划（即现有的 14 天 plan_tasks 流）—— 两者在 Slice 18 打通。
 

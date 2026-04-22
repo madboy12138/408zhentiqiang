@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 19：笔记卡（v2.1 §1.4 / 附录 B.4 · Core 四大核心卡之一）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §1.4（四种核心卡片类型）、§3.2（打开方式决策表 · 笔记 drawer 默认）、附录 B.4（笔记卡数据结构）、§9.1（主色 `#534AB7`）；[./walking_skeleton_slice_9.md](./walking_skeleton_slice_9.md)（概念卡可"收藏为笔记"的入口）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §1.4（四种核心卡片类型）、§3.2（打开方式决策表 · 笔记 drawer 默认）、附录 B.4（笔记卡数据结构）、§9.1（主色 `#534AB7`）；[./walking_skeleton_slice_9.md](./walking_skeleton_slice_9.md)（概念卡可"收藏为笔记"的入口）
 
 **目标：** 补齐 v2.1 §1.4 列为核心的四大卡片类型中最后一种仍缺失的——📝 **笔记卡**。能力范围：① AI 在概念讲解 / 复盘 / 网课（未来）后推"收藏为笔记"→ 持久化成独立笔记卡；② 用户手动新建笔记（在 inline thread 或左栏新建）；③ 笔记支持 Markdown + KaTeX（复用 Slice 6 的 `MarkdownPart`）；④ 时间线（Slice 14）增"笔记"类型筛选；⑤ 钉住区（Slice 16）支持钉笔记。
 

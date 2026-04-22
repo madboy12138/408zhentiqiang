@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 13：User / Goal / Subject 三层数据模型地基（v2.1 §4.6 对齐 · 数据层）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §4.6（三层固定模型 + `group_tag` 机制）、§4.6.5（渐进式暴露）、§12.1（数据表）；[mvp_scope.md](../../decisions/mvp_scope.md)（MVP 绑定 408 四科）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §4.6（三层固定模型 + `group_tag` 机制）、§4.6.5（渐进式暴露）、§12.1（数据表）；[mvp_scope.md](../../decisions/mvp_scope.md)（MVP 绑定 408 四科）
 
 **目标：** 为 v2.1 的 User / Goal / Subject 三层组织模型落底，是后续 Slice 14-18（时间线导航、面包屑、钉住区三层归属、三种计划分层）的**唯一数据地基**。Slice 13 **零 UI 改动**：只建表、只回填默认行、只给现有表加 FK，前端保持现状（单 Goal 单 Subject 用户完全无感）。为避免大面积 breaking change，本切片所有新 FK 全部 nullable，现有逻辑在未查 Goal/Subject 时维持"默认 Goal + 默认 Subject"的隐式归属。
 

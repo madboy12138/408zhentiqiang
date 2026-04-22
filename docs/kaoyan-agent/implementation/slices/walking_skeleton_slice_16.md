@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 16：钉住区三层归属 + 408 `group_tag` 聚合（v2.1 §2.2.3 / §4.6.2 对齐）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §2.2.3（钉住区的三层归属）、§4.6.2（组合型 Goal 的 `group_tag` 机制）、§4.7.3（计划卡 scope 字段）；[./walking_skeleton_slice_13.md](./walking_skeleton_slice_13.md)（goal/subject + `subjects.group_tag`）；[./walking_skeleton_slice_15.md](./walking_skeleton_slice_15.md)（面包屑骨架）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §2.2.3（钉住区的三层归属）、§4.6.2（组合型 Goal 的 `group_tag` 机制）、§4.7.3（计划卡 scope 字段）；[./walking_skeleton_slice_13.md](./walking_skeleton_slice_13.md)（goal/subject + `subjects.group_tag`）；[./walking_skeleton_slice_15.md](./walking_skeleton_slice_15.md)（面包屑骨架）
 
 **目标：** 落地 v2.1 §2.2.3 的钉住区设计：用户点卡片 📌 时选"钉到本学科 / 本目标 / 全局"，对应三个 scope；钉住区内部三个 tab（学科 / 目标 / 全局）。同时在 Goal 视图中按 `group_tag='408'` 聚合 4 个 Subject（紫色竖线 + 408 组合标题 + 合计进度条），让 MVP 场景的组合考试表达清晰。
 

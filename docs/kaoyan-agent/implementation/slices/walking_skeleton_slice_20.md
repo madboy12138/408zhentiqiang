@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 20：AI 主动建议 L1-L4 强度框架（v2.1 §7）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §7（四层强度设计）、§7.2-7.5（各层实现要点）、§7.6（可调节主动性）、§7.7（自证原则）、§9.2（AI 消息视觉分层）；Slice 11（`replan_suggestion_card` 作为首个 L4 案例）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §7（四层强度设计）、§7.2-7.5（各层实现要点）、§7.6（可调节主动性）、§7.7（自证原则）、§9.2（AI 消息视觉分层）；Slice 11（`replan_suggestion_card` 作为首个 L4 案例）
 
 **目标：** 把 v2.1 §7 描述的 **L1-L4 四层主动建议强度**建成统一框架，让后续所有"AI 主动说话"的能力都插在同一套运行时下。现有散落能力（greeting 规则引擎、Slice 11 的 replan_suggestion_card）收敛到此框架。Slice 20 完整落地 L1（后台角标）+ L2（轻提示）+ L4（红色警示）；L3 整理页（周整理）做一个最小骨架（inbox 列表 + "全部忽略"）。同时开用户可调节的"主动性档位"（安静 / 温和 / 主动 / 自主）。
 

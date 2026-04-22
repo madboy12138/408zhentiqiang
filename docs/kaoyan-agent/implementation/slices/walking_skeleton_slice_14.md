@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 14：左栏时间线卡片库（v2.1 §2.2 / §2.2.1 对齐 · UI 骨架）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §2（两栏布局的决策过程）、§2.2（左栏信息层级）、§2.2.1（时间轴视觉设计）、§3.4（跳转对话实现）；[./walking_skeleton_slice_13.md](./walking_skeleton_slice_13.md)（goal/subject 数据就位）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §2（两栏布局的决策过程）、§2.2（左栏信息层级）、§2.2.1（时间轴视觉设计）、§3.4（跳转对话实现）；[./walking_skeleton_slice_13.md](./walking_skeleton_slice_13.md)（goal/subject 数据就位）
 
 **目标：** 把当前 `AgentHomeView.vue` 的 side-panel（运行状态）升级为 v2.1 §2.2 描述的**时间线卡片库**：左栏 240px 固定，从上到下依次为 Logo+新建 / 搜索框 / 类型筛选 / 钉住区占位 / 时间线；卡片按时间倒序 + 日期分组（今天 / 昨天 / MM/DD）+ 色点串联竖线。点击时间线卡片 → 右栏对话滚动到源消息 + 琥珀色 flash 2 秒（§3.4）。本切片**只做单 Goal 单 Subject 场景**（面包屑 / 层级切换延后 Slice 15；钉住区三层归属延后 Slice 16），让骨架先能用。
 

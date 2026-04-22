@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 21：承诺兑现表 + 未完成追踪（v2.1 §8.2 / §8.3）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §8.1（三种记忆类型）、§8.2（承诺兑现）、§8.3（未完成追踪）、§8.5（三条底线：不压迫 / 可遗忘 / 透明）、§9.2（紫色左边框 + 🔖）；[./walking_skeleton_slice_20.md](./walking_skeleton_slice_20.md)（suggestion 框架可复用紫色气泡通道）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §8.1（三种记忆类型）、§8.2（承诺兑现）、§8.3（未完成追踪）、§8.5（三条底线：不压迫 / 可遗忘 / 透明）、§9.2（紫色左边框 + 🔖）；[./walking_skeleton_slice_20.md](./walking_skeleton_slice_20.md)（suggestion 框架可复用紫色气泡通道）
 
 **目标：** 落地 v2.1 §8.2 "**承诺兑现**" 与 §8.3 "**未完成追踪**"两件事——AI 每次在对话里说"下次/完成 X 后我提醒你"，后台自动登记承诺（带触发条件 + 过期）；触发条件满足时以**紫色左边框 + 🔖**气泡主动兑现。新会话开启时按颜色分紧急度显示"忘了的事"列表。核心原则：给用户"跳过所有历史直接开始"的兜底（§8.5 ① 不压迫）、7 天自动过期（② 可遗忘）、兑现时明确标注"来自 X 月 X 日的约定"（③ 透明）。
 

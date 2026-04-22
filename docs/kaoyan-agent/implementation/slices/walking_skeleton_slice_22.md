@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 22：用户主动关联 · @ 引用 + 选区生成（v2.1 §6）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §6（用户主动建立关联 · 四种方式）、§6.3（@ 引用）、§6.4（选区生成）、§6.6（关联不等于生成）；[./walking_skeleton_slice_19.md](./walking_skeleton_slice_19.md)（笔记卡）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §6（用户主动建立关联 · 四种方式）、§6.3（@ 引用）、§6.4（选区生成）、§6.6（关联不等于生成）；[./walking_skeleton_slice_19.md](./walking_skeleton_slice_19.md)（笔记卡）
 
 **目标：** 落地 v2.1 §6 用户主动关联四种方式中的**两种最高频**：**@ 引用**（§6.3）与**选区生成**（§6.4）。用户在对话中 `@` 触发卡片下拉引用（LLM 读引用卡的完整内容作上下文）；选中任意卡 / 笔记 / 题干文本浮起四按钮菜单（出题 / 笔记 / 提问 / 关联）。**拖拽组合**（§6.2）与**多选批处理**（§6.5）延后到下一 slice，在 Slice 22 不做。关键原则：§6.6 "关联不等于生成"——所有关联操作默认有"只关联不生成"兜底。
 

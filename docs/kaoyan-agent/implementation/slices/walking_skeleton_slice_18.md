@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 18：Subject 执行计划裂解（v2.1 §4.7 三种计划分层 · L2 Subject 级）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §4.7.1（上层约束下层）、§4.7.2（用户类型启用矩阵）、§4.7.3（scope 字段）；[./walking_skeleton_slice_17.md](./walking_skeleton_slice_17.md)（Goal 阶段计划已就位 + `get_current_phase_emphasis`）；Slice 3（14 天 plan 生成原链路）；Slice 7（明日计划生成）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §4.7.1（上层约束下层）、§4.7.2（用户类型启用矩阵）、§4.7.3（scope 字段）；[./walking_skeleton_slice_17.md](./walking_skeleton_slice_17.md)（Goal 阶段计划已就位 + `get_current_phase_emphasis`）；Slice 3（14 天 plan 生成原链路）；Slice 7（明日计划生成）
 
 **目标：** 把 v2.1 §4.7 三层计划的最后一层 **Subject 执行计划**（L2 Subject）正式接上 Goal 阶段计划。MVP 现有的 14 天 `study_plans`（Slice 3 生成 / Slice 7 明日扩展）在 Slice 13 被回填为 `scope='subject'`，Slice 18 让 Subject 执行计划的每日 plan_tasks **按当前 Goal 阶段的 emphasis_subjects 加权分配**：强化期重点科目（计组）多占时间、其他 Subject 少占；冲刺期集中做真题。最终产出是"按 Subject 分频道展示的每日任务"，用户在 Subject 视图只看本科任务。
 

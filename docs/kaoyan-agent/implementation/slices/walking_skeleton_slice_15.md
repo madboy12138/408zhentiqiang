@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 15：面包屑导航 + Goal/Subject 切换（v2.1 §2.2.2 / §4.6.5 对齐）
 
-**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.1.docx](../../学习Agent产品设计文档_v2.1.docx) §2.2.2（面包屑导航）、§4.6.5（渐进式暴露）、§2.2.4（v2.0 Track 过渡）；[./walking_skeleton_slice_13.md](./walking_skeleton_slice_13.md)（Goal/Subject 数据）；[./walking_skeleton_slice_14.md](./walking_skeleton_slice_14.md)（时间线骨架）
+**锚决策：** [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)；[../../学习Agent产品设计文档_v2.2.docx](../../学习Agent产品设计文档_v2.2.docx) §2.2.2（面包屑导航）、§4.6.5（渐进式暴露）、§2.2.4（v2.0 Track 过渡）；[./walking_skeleton_slice_13.md](./walking_skeleton_slice_13.md)（Goal/Subject 数据）；[./walking_skeleton_slice_14.md](./walking_skeleton_slice_14.md)（时间线骨架）
 
 **目标：** 在 Slice 14 左栏骨架上补齐 v2.1 §2.2.2 的 **面包屑 + 当前层级指示卡 + Subject 切换**，并严格执行 §4.6.5 的渐进式暴露原则：单 Goal 单 Subject 用户（MVP 默认 408 唯一 Goal）**完全看不到任何层级 UI**；只有当用户真的有多 Goal / 多 Subject（未来）时，才渲染出面包屑。MVP 典型用户（考研 408 四科）看到 2 级面包屑 `考研 / 数二`。
 
