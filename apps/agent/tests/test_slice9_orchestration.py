@@ -10,8 +10,9 @@ from sqlalchemy import func, select
 from app.core.config import settings
 from app.models import AdHocIntent, LearningActivity, Message, PlanTask, StudyPlan, ThreadEvent
 from app.services import background_tasks, concept_service, deepseek, inline_service
+from app.services.inline import tool_runner
 from app.services.tools import classify_ad_hoc_intent
-from tests.helpers import auth_headers, create_home_thread, find_first_card, post_card_action, read_thread_stream
+from tests.helpers import auth_headers, create_home_thread, find_first_card, patch_inline_session_local, post_card_action, read_thread_stream
 
 
 def _create_active_plan(SessionLocal) -> None:
@@ -55,7 +56,7 @@ def _open_inline_thread(app_client, SessionLocal) -> str:
 
 def test_orchestration_three_tool_chain_emits_card_delta_and_side_effects(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     monkeypatch.setattr(
         classify_ad_hoc_intent,
@@ -176,7 +177,7 @@ def test_orchestration_three_tool_chain_emits_card_delta_and_side_effects(app_cl
 def test_fetch_concept_explanation_uses_tool_specific_timeout(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     monkeypatch.setattr(settings, "tool_execution_timeout_seconds", 0.01)
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     calls = []
 
@@ -204,7 +205,7 @@ def test_fetch_concept_explanation_uses_tool_specific_timeout(app_client, sqlite
         return {"point_id": "ds.linear.array", "ok": True}
 
     monkeypatch.setattr(deepseek, "stream_chat_completion", fake_stream_chat_completion)
-    monkeypatch.setattr(inline_service, "_run_tool_executor", slow_fetch_executor)
+    monkeypatch.setattr(tool_runner, "_run_tool_executor", slow_fetch_executor)
     inline_thread_id = _open_inline_thread(app_client, SessionLocal)
     response = app_client.post(
         f"/api/v1/threads/{inline_thread_id}/messages",
@@ -234,7 +235,7 @@ def test_orchestration_write_failure_rolls_back_learning_evidence_but_keeps_card
     monkeypatch,
 ) -> None:
     _, SessionLocal = sqlite_engine
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     monkeypatch.setattr(settings, "agent_force_action_error", "tool:write_learning_activity.fail")
     monkeypatch.setattr(

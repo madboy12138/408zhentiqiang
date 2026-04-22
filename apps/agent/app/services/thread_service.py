@@ -4,7 +4,7 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from collections.abc import Callable
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from fastapi import HTTPException, status
 from sqlalchemy import and_, select
@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 
 from app.cards.home_ask_agent_card import HOME_ASK_AGENT_CARD_TYPE, build_home_ask_agent_card
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
+from app.core.errors import api_error
+from app.core.ids import coerce_uuid
 from app.models import Message, PlanTask, PracticeSession, SelfAssessment, Thread, ThreadEvent
 from app.services.diagnostic_service import build_diagnostic_card
 from app.services.greeting_service import maybe_build_daily_greeting_card
@@ -61,22 +63,11 @@ def _not_found() -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="thread not found")
 
 
-def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
-
-
 def get_owned_thread(db: Session, *, thread_id, user_id: int) -> Thread:
     thread = db.scalar(select(Thread).where(and_(Thread.id == thread_id, Thread.user_id == user_id)))
     if not thread:
         raise _not_found()
     return thread
-
-
-def _coerce_uuid(value, *, code: str, message: str) -> UUID:
-    try:
-        return UUID(str(value))
-    except (TypeError, ValueError) as exc:
-        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, code, message) from exc
 
 
 def _create_or_get_home_thread(db: Session, *, user_id: int) -> Thread:
@@ -97,7 +88,7 @@ def _load_practice_parent(db: Session, *, user_id: int, parent_thread_id) -> Thr
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail={"code": "parent_thread_required", "message": "practice thread 必须指定 parent_thread_id"},
         )
-    parent_id = _coerce_uuid(parent_thread_id, code="parent_thread_invalid", message="parent_thread_id 无效")
+    parent_id = coerce_uuid(parent_thread_id, code="parent_thread_invalid", message="parent_thread_id 无效")
     parent = db.scalar(
         select(Thread).where(Thread.id == parent_id, Thread.user_id == user_id, Thread.kind == "home")
     )
@@ -109,13 +100,13 @@ def _load_practice_parent(db: Session, *, user_id: int, parent_thread_id) -> Thr
 def _load_practice_plan_task(db: Session, *, user_id: int, ref: dict | None) -> PlanTask:
     plan_task_id = (ref or {}).get("plan_task_id") if isinstance(ref, dict) else None
     if plan_task_id is None:
-        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, "plan_task_required", "practice thread 必须指定 plan_task_id")
-    task_id = _coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "plan_task_required", "practice thread 必须指定 plan_task_id")
+    task_id = coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效")
     task = db.scalar(select(PlanTask).where(PlanTask.id == task_id).with_for_update())
     if task is None or int(task.user_id) != int(user_id):
-        raise _error(status.HTTP_404_NOT_FOUND, "plan_task_not_found", "计划任务不存在或不属于当前用户")
+        raise api_error(status.HTTP_404_NOT_FOUND, "plan_task_not_found", "计划任务不存在或不属于当前用户")
     if task.task_type != "practice" or task.completed_at is not None or task.skipped_at is not None:
-        raise _error(status.HTTP_409_CONFLICT, "plan_task_invalid", "计划任务当前不可练习")
+        raise api_error(status.HTTP_409_CONFLICT, "plan_task_invalid", "计划任务当前不可练习")
     return task
 
 
@@ -222,7 +213,7 @@ def create_or_get_thread(
                 existing = _find_in_progress_practice_thread(
                     db,
                     user_id=user_id,
-                    plan_task_id=_coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效"),
+                    plan_task_id=coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效"),
                 )
         elif kind == "review":
             existing = find_in_progress_review_thread(db, user_id=user_id)

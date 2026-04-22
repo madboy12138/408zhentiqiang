@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from app.cards.practice_question import PracticeQuestionSubmitPayload, build_practice_question_card
 from app.cards.practice_summary import build_practice_summary_card
 from app.core.config import settings
+from app.core.errors import api_error
+from app.core.time import now_utc
 from app.models import (
     LearningActivity,
     PlanTask,
@@ -26,14 +28,6 @@ from app.models import (
 from app.services.inline_service import ASK_AGENT_ACTION
 from app.services.plan_service import patch_plan_card_task_completed
 from app.services.practice_selection import select_practice_questions
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
-def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
 
 
 def _normalize_selected(value: str) -> str:
@@ -55,7 +49,7 @@ def _strategy_question_uids(session: PracticeSession) -> list[str]:
 def _load_question(db: Session, *, question_uid: str) -> Question:
     question = db.scalar(select(Question).where(Question.question_uid == question_uid))
     if question is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "practice_question_not_found", "练习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "practice_question_not_found", "练习题不存在")
     return question
 
 
@@ -101,7 +95,7 @@ def get_practice_session_for_thread(db: Session, *, thread_id, user_id: int) -> 
         .with_for_update()
     )
     if session is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "practice_session_not_found", "练习会话不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "practice_session_not_found", "练习会话不存在")
     return session
 
 
@@ -117,7 +111,7 @@ def build_next_practice_question_card(db: Session, *, session: PracticeSession) 
 
     question_uids = _strategy_question_uids(session)
     if answered_count >= len(question_uids):
-        raise _error(status.HTTP_404_NOT_FOUND, "practice_question_not_found", "练习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "practice_question_not_found", "练习题不存在")
 
     question = _load_question(db, question_uid=question_uids[answered_count])
     return build_practice_question_card(session=session, question=question, sequence_number=answered_count + 1)
@@ -217,7 +211,7 @@ def _insert_attempt(
             db.add(attempt)
             db.flush()
     except IntegrityError as exc:
-        raise _error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交") from exc
+        raise api_error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交") from exc
 
 
 @dataclass(frozen=True)
@@ -303,13 +297,13 @@ def handle_practice_question_submit(
     card: dict,
     payload: PracticeQuestionSubmitPayload,
 ) -> PracticeSubmitResult:
-    now = _now()
+    now = now_utc()
     card_payload = card.get("payload") if isinstance(card.get("payload"), dict) else {}
     session_id = str(card_payload.get("session_id") or "").strip()
     question_uid = str(card_payload.get("question_uid") or "").strip()
     sequence_number = int(card_payload.get("sequence_number") or 0)
     if not session_id or not question_uid or sequence_number <= 0:
-        raise _error(status.HTTP_404_NOT_FOUND, "practice_question_not_found", "练习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "practice_question_not_found", "练习题不存在")
 
     session = db.scalar(
         select(PracticeSession)
@@ -322,13 +316,13 @@ def handle_practice_question_submit(
         .with_for_update()
     )
     if session is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "practice_session_not_found", "练习会话不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "practice_session_not_found", "练习会话不存在")
     if session.status != "in_progress":
-        raise _error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交")
+        raise api_error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交")
 
     question_uids = _strategy_question_uids(session)
     if sequence_number > len(question_uids) or question_uids[sequence_number - 1] != question_uid:
-        raise _error(status.HTTP_404_NOT_FOUND, "practice_question_not_found", "练习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "practice_question_not_found", "练习题不存在")
 
     question = _load_question(db, question_uid=question_uid)
     selected = _normalize_selected(payload.selected)

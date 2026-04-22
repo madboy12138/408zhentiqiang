@@ -1,28 +1,22 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, date, datetime
+from datetime import date
 from uuid import UUID, uuid4
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.cards.plan_card import PLAN_CARD_TYPE, PLAN_CARD_VERSION
 from app.core.config import settings
+from app.core.errors import api_error
+from app.core.time import now_utc
 from app.db.session import SessionLocal
 from app.models import LearningActivity, PlanGeneration, PlanTask, StudyPlan
 from app.services import background_tasks
 from app.services.llm_plan import PlanGenerationOutcome, generate_plan_preview
 from app.services.thread_events import append_card_update_event, find_owned_card, patch_message_card
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
-def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
 
 
 def create_pending_plan_card(db: Session, *, user_id: int, diagnostic_test_id: str) -> dict:
@@ -32,7 +26,7 @@ def create_pending_plan_card(db: Session, *, user_id: int, diagnostic_test_id: s
         status="pending",
         model=settings.deepseek_model,
         prompt_version=settings.llm_plan_prompt_version,
-        started_at=_now(),
+        started_at=now_utc(),
     )
     db.add(generation)
     db.flush()
@@ -116,7 +110,7 @@ def _persist_plan_generation_sync(
             if generation is None:
                 return
 
-            now = _now()
+            now = now_utc()
             generation.status = outcome.status
             generation.request_json = outcome.request_json
             generation.response_json = outcome.response_json
@@ -217,11 +211,11 @@ def adopt_plan(db: Session, *, user_id: int, plan_id: str) -> dict:
         .with_for_update()
     )
     if plan is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "plan_not_found", "计划不存在或不属于当前用户")
+        raise api_error(status.HTTP_404_NOT_FOUND, "plan_not_found", "计划不存在或不属于当前用户")
     if plan.is_active:
         return {"plan_id": str(plan.id), "already_active": True}
 
-    now = _now()
+    now = now_utc()
     old_active = db.scalars(
         select(StudyPlan).where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True))).with_for_update()
     ).all()
@@ -262,7 +256,7 @@ def regenerate_plan(db: Session, *, user_id: int, diagnostic_test_id: str) -> Pl
         .order_by(PlanGeneration.created_at.desc())
     )
     if recent is not None:
-        raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, "llm_unavailable", "计划正在生成中")
+        raise api_error(status.HTTP_503_SERVICE_UNAVAILABLE, "llm_unavailable", "计划正在生成中")
 
     generation = PlanGeneration(
         user_id=user_id,
@@ -270,7 +264,7 @@ def regenerate_plan(db: Session, *, user_id: int, diagnostic_test_id: str) -> Pl
         status="pending",
         model=settings.deepseek_model,
         prompt_version=settings.llm_plan_prompt_version,
-        started_at=_now(),
+        started_at=now_utc(),
     )
     db.add(generation)
     db.flush()

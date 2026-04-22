@@ -9,7 +9,7 @@ from app.core.config import settings
 from app.models import LearningActivity, Message, Thread, ThreadEvent, WrongBookItem
 from app.services import background_tasks, deepseek, inline_service
 from app.services.inline_service import ASK_AGENT_ACTION, FORCED_INLINE_ERROR_PARTIAL_TEXT
-from tests.helpers import auth_headers, post_card_action
+from tests.helpers import auth_headers, patch_inline_session_local, post_card_action
 
 
 def _submitted_question_card(*, card_id: str | None = None, source: str = "practice", wrong_book_item_id: int | None = None) -> dict:
@@ -101,7 +101,7 @@ def _ask_agent(app_client, *, card_id: str):
 
 
 def _run_background_inline(monkeypatch, SessionLocal, chunks=None) -> None:
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
 
     def run_now(coro_factory):
         asyncio.run(coro_factory())
@@ -333,7 +333,7 @@ def test_inline_prompt_history_uses_turn_window(monkeypatch) -> None:
 
 def test_inline_message_idempotency_and_pending_turn_guard(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
     monkeypatch.setattr(background_tasks, "submit", lambda _factory: None)
     card_id, _parent_thread_id = _create_parent_card(SessionLocal)
     inline_thread_id = _ask_agent(app_client, card_id=card_id).json()["result"]["thread_id"]

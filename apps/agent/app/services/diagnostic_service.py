@@ -1,29 +1,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from uuid import uuid4
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.cards.diagnostic_test import DIAGNOSTIC_TEST_CARD_TYPE, DIAGNOSTIC_TEST_CARD_VERSION, DiagnosticSubmitPayload
+from app.core.errors import api_error
+from app.core.time import now_utc
 from app.models import DiagnosticAnswer, DiagnosticTest, Question, UserKnowledgeState
 from app.services.diagnostic_seed import load_seed_questions
-
-
-def _error(status_code: int, code: str, message: str, *, field: str | None = None) -> HTTPException:
-    detail = {"code": code, "message": message}
-    if field:
-        detail["field"] = field
-    return HTTPException(status_code=status_code, detail=detail)
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _question_payload(sequence_number: int, question: Question, *, difficulty: str) -> dict:
@@ -121,22 +112,22 @@ class DiagnosticSubmitResult:
 
 
 def handle_diagnostic_submit(db: Session, *, user_id: int, payload: DiagnosticSubmitPayload) -> DiagnosticSubmitResult:
-    now = _now()
+    now = now_utc()
     test = db.scalar(
         select(DiagnosticTest)
         .where(and_(DiagnosticTest.id == payload.diagnostic_test_id, DiagnosticTest.user_id == user_id))
         .with_for_update()
     )
     if test is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "diagnostic_test_not_found", "诊断不存在或不属于当前用户")
+        raise api_error(status.HTTP_404_NOT_FOUND, "diagnostic_test_not_found", "诊断不存在或不属于当前用户")
     if test.completed_at is not None:
-        raise _error(status.HTTP_409_CONFLICT, "diagnostic_test_completed", "诊断已经提交")
+        raise api_error(status.HTTP_409_CONFLICT, "diagnostic_test_completed", "诊断已经提交")
 
     seed_rows = load_seed_questions(db)
     seed_uids = [item.question_uid for item, _question in seed_rows]
     answers_by_uid = {answer.question_uid: answer for answer in payload.answers}
     if set(answers_by_uid) != set(seed_uids):
-        raise _error(status.HTTP_404_NOT_FOUND, "diagnostic_question_not_found", "诊断题目不匹配", field="answers")
+        raise api_error(status.HTTP_404_NOT_FOUND, "diagnostic_question_not_found", "诊断题目不匹配", field="answers")
 
     correct_count = 0
     point_stats: dict[str, dict[str, int]] = {}

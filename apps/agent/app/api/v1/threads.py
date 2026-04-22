@@ -11,21 +11,20 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import api_error
 from app.core.security import CurrentUser, get_current_user
 from app.db.session import get_db
 from app.models import Thread
 from app.services import background_tasks, turn_cancellation
-from app.services.inline_service import (
-    cache_inline_response,
+from app.services.inline.cache import cache_inline_response, get_cached_inline_response
+from app.services.inline.context import load_context_snapshot
+from app.services.inline.thread_io import (
     create_or_get_home_inline_thread,
     extract_inline_text,
-    get_cached_inline_response,
     has_in_progress_turn,
-    load_context_snapshot,
-    run_orchestrated_turn,
-    run_inline_streaming_turn,
     write_user_message,
 )
+from app.services.inline_service import run_inline_streaming_turn, run_orchestrated_turn
 from app.services.thread_service import (
     build_thread_stream,
     create_or_get_thread,
@@ -84,17 +83,13 @@ class TurnCancelResponse(BaseModel):
     cancelled: bool
 
 
-def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
-
-
 def _resolve_idempotency_key(header_value: str | None, body_value: UUID | None) -> UUID | None:
     raw_header = str(header_value or "").strip()
     if raw_header:
         try:
             return UUID(raw_header)
         except ValueError as exc:
-            raise _error(status.HTTP_400_BAD_REQUEST, "invalid_request", "Idempotency-Key 无效") from exc
+            raise api_error(status.HTTP_400_BAD_REQUEST, "invalid_request", "Idempotency-Key 无效") from exc
     return body_value
 
 
@@ -135,7 +130,7 @@ def create_home_inline_thread(
         raise
     except Exception as exc:
         db.rollback()
-        raise _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "创建 Agent 对话失败，请稍后重试") from exc
+        raise api_error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "创建 Agent 对话失败，请稍后重试") from exc
 
 
 @router.post("/threads/{thread_id}/messages", response_model=InlineMessageResponse)
@@ -159,11 +154,11 @@ def post_inline_message(
             .with_for_update()
         )
         if thread is None:
-            raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
+            raise api_error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
         if thread.kind != "inline":
-            raise _error(status.HTTP_409_CONFLICT, "thread_kind_invalid", "当前会话不支持自由追问")
+            raise api_error(status.HTTP_409_CONFLICT, "thread_kind_invalid", "当前会话不支持自由追问")
         if has_in_progress_turn(db, thread_id=thread.id):
-            raise _error(status.HTTP_409_CONFLICT, "inline_turn_in_progress", "上一轮回复尚未结束")
+            raise api_error(status.HTTP_409_CONFLICT, "inline_turn_in_progress", "上一轮回复尚未结束")
 
         text = extract_inline_text(payload.content)
         context_snapshot = load_context_snapshot(db, thread_id=thread.id)
@@ -177,7 +172,7 @@ def post_inline_message(
         raise
     except Exception as exc:
         db.rollback()
-        raise _error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "发送消息失败，请稍后重试") from exc
+        raise api_error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "发送消息失败，请稍后重试") from exc
 
     runner = run_orchestrated_turn if is_home_origin_inline else run_inline_streaming_turn
     background_tasks.submit(
@@ -200,11 +195,11 @@ def cancel_inline_turn(
         select(Thread).where(and_(Thread.id == thread_id, Thread.user_id == current_user.user_id))
     )
     if thread is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
     if thread.kind != "inline":
-        raise _error(status.HTTP_409_CONFLICT, "thread_kind_invalid", "当前会话不支持取消回复")
+        raise api_error(status.HTTP_409_CONFLICT, "thread_kind_invalid", "当前会话不支持取消回复")
     if not has_in_progress_turn(db, thread_id=thread.id):
-        raise _error(status.HTTP_409_CONFLICT, "no_in_progress_turn", "当前没有正在进行的回复")
+        raise api_error(status.HTTP_409_CONFLICT, "no_in_progress_turn", "当前没有正在进行的回复")
     cancelled = turn_cancellation.request_cancel(thread.id)
     return TurnCancelResponse(thread_id=str(thread.id), cancelled=bool(cancelled))
 

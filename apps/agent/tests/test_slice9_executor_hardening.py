@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.services import inline_service
+from app.services.inline import tool_runner
 
 
 class _FakeDb:
@@ -39,10 +40,10 @@ class _FakeDb:
 def test_side_effect_tools_inject_statement_timeout(monkeypatch) -> None:
     for name in ("classify_ad_hoc_intent", "fetch_concept_explanation", "write_learning_activity"):
         fake_db = _FakeDb("postgresql")
-        monkeypatch.setattr(inline_service, "SessionLocal", lambda db=fake_db: db)
-        monkeypatch.setattr(inline_service, "execute_tool", lambda *_args, **_kwargs: {"ok": True})
+        monkeypatch.setattr(tool_runner, "SessionLocal", lambda db=fake_db: db)
+        monkeypatch.setattr(tool_runner, "execute_tool", lambda *_args, **_kwargs: {"ok": True})
 
-        result = inline_service._run_tool_executor(
+        result = tool_runner._run_tool_executor(
             name=name,
             caller_user_id=42,
             arguments={},
@@ -56,10 +57,10 @@ def test_side_effect_tools_inject_statement_timeout(monkeypatch) -> None:
 
 def test_read_only_tool_does_not_inject_statement_timeout(monkeypatch) -> None:
     fake_db = _FakeDb("postgresql")
-    monkeypatch.setattr(inline_service, "SessionLocal", lambda: fake_db)
-    monkeypatch.setattr(inline_service, "execute_tool", lambda *_args, **_kwargs: {"ok": True})
+    monkeypatch.setattr(tool_runner, "SessionLocal", lambda: fake_db)
+    monkeypatch.setattr(tool_runner, "execute_tool", lambda *_args, **_kwargs: {"ok": True})
 
-    result = inline_service._run_tool_executor(
+    result = tool_runner._run_tool_executor(
         name="get_today_plan",
         caller_user_id=42,
         arguments={},
@@ -87,12 +88,12 @@ def test_pg_timeout_does_not_leak_connection(monkeypatch) -> None:
         db.execute(text("SELECT pg_sleep(3)"))
         return {"ok": True}
 
-    monkeypatch.setattr(inline_service, "execute_tool", slow_execute_tool)
+    monkeypatch.setattr(tool_runner, "execute_tool", slow_execute_tool)
 
     async def run_with_timeout():
         return await asyncio.wait_for(
             asyncio.to_thread(
-                inline_service._run_tool_executor,
+                tool_runner._run_tool_executor,
                 name="fetch_concept_explanation",
                 caller_user_id=42,
                 arguments={"point_id": "ds.linear.array"},

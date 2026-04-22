@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.cards.review_question import REVIEW_QUESTION_CARD_TYPE, ReviewQuestionSubmitPayload
 from app.core.config import settings
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
-from app.services.inline_service import create_or_get_inline_thread
+from app.services.inline.thread_io import create_or_get_inline_thread
 from app.services.review_service import handle_review_question_submit
 
 

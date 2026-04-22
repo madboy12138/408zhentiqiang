@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.cards.practice_question import PRACTICE_QUESTION_CARD_TYPE, PracticeQuestionSubmitPayload
 from app.core.config import settings
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
-from app.services.inline_service import create_or_get_inline_thread
+from app.services.inline.thread_io import create_or_get_inline_thread
 from app.services.practice_service import handle_practice_question_submit
 
 

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import UTC, datetime
 from uuid import uuid4
 
 from sqlalchemy import and_, select
@@ -10,16 +9,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.time import now_utc
 from app.models import ConceptExplanation
 from app.services import deepseek
 from app.services.syllabus_service import SyllabusPoint
 
 
 CONCEPT_PROMPT_VERSION = "1.1"
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _run_json_completion(messages: list[dict], *, timeout_seconds: int) -> dict:
@@ -69,7 +65,7 @@ def _build_explanation(*, point: SyllabusPoint, explanation_md: str, is_shared: 
         model=settings.deepseek_model,
         prompt_version=CONCEPT_PROMPT_VERSION,
         is_shared=is_shared,
-        generated_at=_now(),
+        generated_at=now_utc(),
     )
 
 

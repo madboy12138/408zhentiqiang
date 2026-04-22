@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -13,6 +13,9 @@ from app.cards.review_question import ReviewQuestionSubmitPayload, build_review_
 from app.cards.review_summary import build_review_summary_card
 from app.cards.wrong_book_card import WRONG_BOOK_CARD_TYPE, build_wrong_book_card
 from app.core.config import settings
+from app.core.errors import api_error
+from app.core.ids import coerce_uuid
+from app.core.time import now_utc
 from app.models import (
     LearningActivity,
     PlanTask,
@@ -40,21 +43,6 @@ from app.services.thread_events import (
 )
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
-def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
-
-
-def _coerce_uuid(value, *, code: str, message: str) -> UUID:
-    try:
-        return UUID(str(value))
-    except (TypeError, ValueError) as exc:
-        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, code, message) from exc
-
-
 def _normalize_selected(value: str) -> str:
     return str(value or "").strip().upper()
 
@@ -69,22 +57,22 @@ def _strategy_item_ids(session: ReviewSession) -> list[int]:
 
 def _load_review_parent(db: Session, *, user_id: int, parent_thread_id) -> Thread:
     if parent_thread_id is None:
-        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, "parent_thread_required", "review thread 必须指定 parent_thread_id")
-    parent_id = _coerce_uuid(parent_thread_id, code="parent_thread_invalid", message="parent_thread_id 无效")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "parent_thread_required", "review thread 必须指定 parent_thread_id")
+    parent_id = coerce_uuid(parent_thread_id, code="parent_thread_invalid", message="parent_thread_id 无效")
     parent = db.scalar(
         select(Thread)
         .where(and_(Thread.id == parent_id, Thread.user_id == user_id, Thread.kind == "home"))
         .with_for_update()
     )
     if parent is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "线程不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "thread_not_found", "线程不存在")
     return parent
 
 
 def _load_review_plan_task(db: Session, *, user_id: int, plan_task_id) -> PlanTask | None:
     if plan_task_id is None:
         return None
-    task_id = _coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效")
+    task_id = coerce_uuid(plan_task_id, code="plan_task_invalid", message="plan_task_id 无效")
     task = db.scalar(select(PlanTask).where(PlanTask.id == task_id).with_for_update())
     if (
         task is None
@@ -93,7 +81,7 @@ def _load_review_plan_task(db: Session, *, user_id: int, plan_task_id) -> PlanTa
         or task.completed_at is not None
         or task.skipped_at is not None
     ):
-        raise _error(status.HTTP_409_CONFLICT, "plan_task_invalid", "计划任务当前不可复习")
+        raise api_error(status.HTTP_409_CONFLICT, "plan_task_invalid", "计划任务当前不可复习")
     return task
 
 
@@ -125,12 +113,12 @@ def create_or_get_review_thread(
         db,
         user_id=user_id,
         total_questions=int(settings.review_questions_per_session),
-        now=_now(),
+        now=now_utc(),
     )
     if selection.open_count <= 0:
-        raise _error(status.HTTP_409_CONFLICT, "wrong_book_empty", "错题本为空")
+        raise api_error(status.HTTP_409_CONFLICT, "wrong_book_empty", "错题本为空")
     if not selection.items:
-        raise _error(status.HTTP_409_CONFLICT, "no_due_items", "暂无到期错题")
+        raise api_error(status.HTTP_409_CONFLICT, "no_due_items", "暂无到期错题")
 
     thread = Thread(
         user_id=user_id,
@@ -169,14 +157,14 @@ def get_review_session_for_thread(db: Session, *, thread_id, user_id: int) -> Re
         .with_for_update()
     )
     if session is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "review_session_not_found", "复习会话不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "review_session_not_found", "复习会话不存在")
     return session
 
 
 def _load_question(db: Session, *, question_uid: str) -> Question:
     question = db.scalar(select(Question).where(Question.question_uid == question_uid))
     if question is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
     return question
 
 
@@ -211,7 +199,7 @@ def build_next_review_question_card(db: Session, *, session: ReviewSession) -> d
 
     item_ids = _strategy_item_ids(session)
     if answered_count >= len(item_ids):
-        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
 
     item = db.scalar(
         select(WrongBookItem)
@@ -219,7 +207,7 @@ def build_next_review_question_card(db: Session, *, session: ReviewSession) -> d
         .with_for_update()
     )
     if item is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
 
     question = _load_question(db, question_uid=item.question_uid)
     previous_attempt = _load_previous_attempt_snapshot(db, user_id=int(session.user_id), item=item)
@@ -267,7 +255,7 @@ def _insert_attempt(
             db.add(attempt)
             db.flush()
     except IntegrityError as exc:
-        raise _error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交") from exc
+        raise api_error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交") from exc
 
 
 def _advance_wrong_book_item(*, item: WrongBookItem, correct: bool, now: datetime) -> bool:
@@ -318,7 +306,7 @@ def maybe_sync_wrong_book_card_on_home(
     if home is None:
         return None
 
-    due = count_due_review_items(db, user_id=user_id, now=_now())
+    due = count_due_review_items(db, user_id=user_id, now=now_utc())
     open_total = count_open_review_items(db, user_id=user_id)
     existing = find_latest_card_by_type(db, user_id=user_id, card_type=WRONG_BOOK_CARD_TYPE)
 
@@ -440,14 +428,14 @@ def handle_review_question_submit(
     card: dict,
     payload: ReviewQuestionSubmitPayload,
 ) -> ReviewSubmitResult:
-    now = _now()
+    now = now_utc()
     card_payload = card.get("payload") if isinstance(card.get("payload"), dict) else {}
     session_id = str(card_payload.get("session_id") or "").strip()
     question_uid = str(card_payload.get("question_uid") or "").strip()
     sequence_number = int(card_payload.get("sequence_number") or 0)
     wrong_book_item_id = int(card_payload.get("wrong_book_item_id") or 0)
     if not session_id or not question_uid or sequence_number <= 0 or wrong_book_item_id <= 0:
-        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
 
     session = db.scalar(
         select(ReviewSession)
@@ -455,13 +443,13 @@ def handle_review_question_submit(
         .with_for_update()
     )
     if session is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "review_session_not_found", "复习会话不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "review_session_not_found", "复习会话不存在")
     if session.status != "in_progress":
-        raise _error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交")
+        raise api_error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交")
 
     item_ids = _strategy_item_ids(session)
     if sequence_number > len(item_ids) or item_ids[sequence_number - 1] != wrong_book_item_id:
-        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
 
     item = db.scalar(
         select(WrongBookItem)
@@ -469,7 +457,7 @@ def handle_review_question_submit(
         .with_for_update()
     )
     if item is None or item.question_uid != question_uid:
-        raise _error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "review_question_not_found", "复习题不存在")
     question = _load_question(db, question_uid=question_uid)
 
     selected = _normalize_selected(payload.selected)
@@ -541,7 +529,7 @@ def handle_review_question_submit(
 def start_review_from_home_card(db: Session, *, user_id: int) -> tuple[Thread, ReviewSession]:
     home = db.scalar(select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).with_for_update())
     if home is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "首页线程不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "thread_not_found", "首页线程不存在")
     thread = create_or_get_review_thread(db, user_id=user_id, parent_thread_id=home.id, plan_task_id=None)
     session = get_review_session_for_thread(db, thread_id=thread.id, user_id=user_id)
     return thread, session

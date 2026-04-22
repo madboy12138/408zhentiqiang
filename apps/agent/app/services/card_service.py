@@ -10,6 +10,8 @@ from sqlalchemy import delete, inspect, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.errors import api_error
+from app.core.time import now_utc
 from app.models import IdempotencyKey, Thread
 from app.services.handlers import resolve
 from app.services.handlers.base import CardActionContext
@@ -33,19 +35,8 @@ class CardActionCommand:
     idempotency_key: UUID
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
-def _error(status_code: int, code: str, message: str, *, field: str | None = None) -> HTTPException:
-    detail = {"code": code, "message": message}
-    if field:
-        detail["field"] = field
-    return HTTPException(status_code=status_code, detail=detail)
-
-
 def _server_error() -> HTTPException:
-    return _error(
+    return api_error(
         status.HTTP_500_INTERNAL_SERVER_ERROR,
         "server_error",
         "卡片操作失败，请稍后重试",
@@ -69,7 +60,7 @@ def _validation_field(exc: ValidationError) -> str:
 def _assert_action_visible(card: dict, action_id: str) -> None:
     actions = card.get("actions") if isinstance(card.get("actions"), list) else []
     if not any(action.get("action_id") == action_id for action in actions if isinstance(action, dict)):
-        raise _error(HTTP_422, "unknown_action", "未知卡片操作")
+        raise api_error(HTTP_422, "unknown_action", "未知卡片操作")
 
 
 def _execute_uncached_card_action(
@@ -84,9 +75,9 @@ def _execute_uncached_card_action(
     state = str(card.get("state") or "")
     handler = resolve(card_type, command.action_id)
     if handler is None:
-        raise _error(HTTP_422, "unknown_action", "未知卡片操作")
+        raise api_error(HTTP_422, "unknown_action", "未知卡片操作")
     if state not in handler.allowed_states:
-        raise _error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交")
+        raise api_error(status.HTTP_409_CONFLICT, "card_state_invalid", "当前卡片状态不允许提交")
 
     _assert_action_visible(card, command.action_id)
     result = handler.handle(
@@ -114,7 +105,7 @@ def _execute_uncached_card_action(
 
     thread = db.scalar(select(Thread).where(Thread.id == located.message.thread_id).with_for_update())
     if thread is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "thread_not_found", "线程不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "thread_not_found", "线程不存在")
     for content in result.follow_up_messages:
         emit_assistant_message(db, thread=thread, content=content)
 
@@ -135,11 +126,11 @@ def execute_card_action(
 ) -> tuple[int, dict]:
     post_commit = None
     try:
-        now = _now()
+        now = now_utc()
         cached = db.scalar(select(IdempotencyKey).where(IdempotencyKey.key == command.idempotency_key).with_for_update())
         if cached is not None:
             if int(cached.user_id) != int(user_id):
-                raise _error(
+                raise api_error(
                     HTTP_422,
                     "idempotency_key_user_mismatch",
                     "幂等键不属于当前用户",
@@ -164,7 +155,7 @@ def execute_card_action(
         db.commit()
     except ValidationError as exc:
         db.rollback()
-        raise _error(HTTP_422, "schema_invalid", "提交内容不合法", field=_validation_field(exc)) from exc
+        raise api_error(HTTP_422, "schema_invalid", "提交内容不合法", field=_validation_field(exc)) from exc
     except HTTPException:
         db.rollback()
         raise
@@ -185,5 +176,5 @@ def cleanup_expired_idempotency_keys(db: Session) -> None:
     if not inspect(bind).has_table(IdempotencyKey.__tablename__, schema=translated_schema):
         return
 
-    db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at < _now()))
+    db.execute(delete(IdempotencyKey).where(IdempotencyKey.expires_at < now_utc()))
     db.commit()

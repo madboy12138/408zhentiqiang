@@ -10,8 +10,9 @@ from sqlalchemy import func, select
 from app.core.config import settings
 from app.models import Message, PlanTask, StudyPlan, Thread, ThreadEvent, UserKnowledgeState
 from app.services import background_tasks, deepseek, inline_service
+from app.services.inline import tool_runner
 from app.services.tools import lookup, to_deepseek_tools
-from tests.helpers import auth_headers, create_home_thread, find_first_card, post_card_action, read_thread_stream
+from tests.helpers import auth_headers, create_home_thread, find_first_card, patch_inline_session_local, post_card_action, read_thread_stream
 
 
 def _today():
@@ -70,7 +71,7 @@ def _create_active_plan(SessionLocal, *, user_id: int = 42) -> None:
 
 
 def _run_background_orchestrator(monkeypatch, SessionLocal, fake_stream) -> None:
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
 
     def run_now(coro_factory):
         asyncio.run(coro_factory())
@@ -326,7 +327,7 @@ def test_tool_timeout_is_emitted_as_tool_result_error(app_client, sqlite_engine,
         return {"ok": True}
 
     _run_background_orchestrator(monkeypatch, SessionLocal, fake_stream_chat_completion)
-    monkeypatch.setattr(inline_service, "_run_tool_executor", slow_tool)
+    monkeypatch.setattr(tool_runner, "_run_tool_executor", slow_tool)
     inline_thread_id = _open_home_inline(app_client, SessionLocal)
     response = _post_inline(app_client, inline_thread_id, text="模拟超时")
 

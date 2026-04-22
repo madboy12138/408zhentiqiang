@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -8,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.time import now_utc
 from app.models import AdHocIntent, LearningActivity
 from app.services.alignment_service import compute_alignment
 from app.services.syllabus_service import valid_point_ids
@@ -21,10 +21,6 @@ class WriteLearningActivityArgs(BaseModel):
     point_ids: list[str] = Field(..., min_length=1, max_length=5)
     concept_explanation_id: UUID | None = None
     duration_ms: int = Field(default=0, ge=0, le=600_000)
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 @register_tool(
@@ -80,7 +76,7 @@ def execute(
             duration_ms=int(args.duration_ms or 0),
             alignment=alignment,
             ad_hoc_intent_id=intent.id,
-            occurred_at=_now(),
+            occurred_at=now_utc(),
         )
         db.add(activity)
         db.flush()

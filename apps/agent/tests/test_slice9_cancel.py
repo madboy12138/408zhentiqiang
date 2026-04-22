@@ -5,7 +5,7 @@ from uuid import uuid4
 from app.api.v1 import threads as threads_api
 from app.models import Message, Thread
 from app.services import background_tasks, inline_service, turn_cancellation
-from tests.helpers import auth_headers, create_home_thread
+from tests.helpers import auth_headers, create_home_thread, patch_inline_session_local
 
 
 def setup_function(_function) -> None:
@@ -71,7 +71,7 @@ def test_registry_preserves_pending_cancel_before_register() -> None:
 
 def _open_inline_thread(sqlite_engine, monkeypatch) -> str:
     _engine, SessionLocal = sqlite_engine
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
     monkeypatch.setattr(background_tasks, "submit", lambda _coro_factory: None)
     return _seed_inline_thread(SessionLocal)
 
@@ -197,7 +197,7 @@ def test_orchestrated_turn_user_cancelled_emits_stop_reason_and_skips_followup(
     from app.models import AdHocIntent, LearningActivity, Message, ThreadEvent
 
     _engine, SessionLocal = sqlite_engine
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     inline_thread_id = _seed_inline_thread(SessionLocal)
 
@@ -274,7 +274,7 @@ def test_inline_streaming_turn_user_cancelled_skips_learning_activity(
     from app.services import deepseek
 
     _engine, SessionLocal = sqlite_engine
-    monkeypatch.setattr(inline_service, "SessionLocal", SessionLocal)
+    patch_inline_session_local(monkeypatch, SessionLocal)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     inline_thread_id = _seed_practice_inline_thread(SessionLocal)
     monkeypatch.setattr(deepseek, "stream_chat_completion", _set_cancel_before_first_chunk(inline_thread_id))

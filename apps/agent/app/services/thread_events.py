@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from fastapi import HTTPException, status
+from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.errors import api_error
+from app.core.time import now_utc
 from app.models import Message, Thread, ThreadEvent
 
 
@@ -22,14 +23,6 @@ class StreamEvent:
     seq: int
     event_name: str
     payload: dict
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
-def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
 
 
 def iter_card_parts(message: Message):
@@ -107,7 +100,7 @@ def patch_message_card(message: Message, *, card_id: UUID, patch: dict) -> dict:
             next_content.append(part)
 
     if patched_card is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "card_not_found", "卡片不存在或不属于当前用户")
+        raise api_error(status.HTTP_404_NOT_FOUND, "card_not_found", "卡片不存在或不属于当前用户")
 
     message.content = next_content
     return patched_card
@@ -116,7 +109,7 @@ def patch_message_card(message: Message, *, card_id: UUID, patch: dict) -> dict:
 def append_card_update_event(db: Session, *, message: Message, card_id: UUID, patch: dict) -> None:
     thread = db.scalar(select(Thread).where(Thread.id == message.thread_id).with_for_update())
     if thread is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "card_not_found", "卡片所属线程不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "card_not_found", "卡片所属线程不存在")
 
     next_seq = int(thread.last_event_seq or 0) + 1
     db.add(
@@ -125,7 +118,7 @@ def append_card_update_event(db: Session, *, message: Message, card_id: UUID, pa
             seq=next_seq,
             message_id=message.id,
             event_name="card.update",
-            payload={"card_id": str(card_id), "patch": patch, "updated_at": _now().isoformat()},
+            payload={"card_id": str(card_id), "patch": patch, "updated_at": now_utc().isoformat()},
         )
     )
     thread.last_event_seq = next_seq
@@ -145,7 +138,7 @@ def find_owned_card(db: Session, *, user_id: int, card_id: UUID) -> LocatedCard:
             if str(part.get("card_id") or "") == card_id_text:
                 return LocatedCard(message=message, card=part)
 
-    raise _error(status.HTTP_404_NOT_FOUND, "card_not_found", "卡片不存在或不属于当前用户")
+    raise api_error(status.HTTP_404_NOT_FOUND, "card_not_found", "卡片不存在或不属于当前用户")
 
 
 def find_latest_card_by_type(db: Session, *, user_id: int, card_type: str) -> LocatedCard | None:

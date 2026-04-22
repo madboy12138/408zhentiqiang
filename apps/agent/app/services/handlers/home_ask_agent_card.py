@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.cards.home_ask_agent_card import HOME_ASK_AGENT_CARD_TYPE
 from app.core.config import settings
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
-from app.services.inline_service import create_or_get_inline_thread
+from app.services.inline.thread_io import create_or_get_inline_thread
 
 
 class HomeAskAgentCardAskAgentHandler(CardActionHandler):

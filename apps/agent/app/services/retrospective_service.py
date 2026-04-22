@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID, uuid4
 
-from fastapi import HTTPException, status
+from fastapi import status
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.cards.daily_retrospective import DAILY_RETROSPECTIVE_CARD_TYPE, DAILY_RETROSPECTIVE_CARD_VERSION
 from app.core.config import settings
+from app.core.errors import api_error
+from app.core.time import now_utc
 from app.db.session import SessionLocal
 from app.models import (
     DailyRetrospective,
@@ -99,16 +101,8 @@ class NextDayPlanPayload(BaseModel):
         return self
 
 
-def _now() -> datetime:
-    return datetime.now(UTC)
-
-
 def _today_utc() -> date:
-    return _now().date()
-
-
-def _error(status_code: int, code: str, message: str) -> HTTPException:
-    return HTTPException(status_code=status_code, detail={"code": code, "message": message})
+    return now_utc().date()
 
 
 def _day_window(local_date: date) -> tuple[datetime, datetime]:
@@ -673,16 +667,16 @@ def _load_retrospective(db: Session, *, user_id: int, retrospective_id: str) -> 
         .with_for_update()
     )
     if row is None:
-        raise _error(status.HTTP_404_NOT_FOUND, "retrospective_not_found", "复盘不存在")
+        raise api_error(status.HTTP_404_NOT_FOUND, "retrospective_not_found", "复盘不存在")
     return row
 
 
 def update_retrospective_reflection(db: Session, *, user_id: int, retrospective_id: str, text: str) -> dict:
     normalized = str(text or "").strip()
     if not normalized:
-        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, "empty_reflection", "反思不能为空")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "empty_reflection", "反思不能为空")
     if len(normalized) > 2000:
-        raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, "reflection_too_long", "反思文本超长")
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "reflection_too_long", "反思文本超长")
     row = _load_retrospective(db, user_id=user_id, retrospective_id=retrospective_id)
     row.user_reflection_text = normalized
     db.flush()
@@ -691,7 +685,7 @@ def update_retrospective_reflection(db: Session, *, user_id: int, retrospective_
 
 def skip_next_plan(db: Session, *, user_id: int, retrospective_id: str) -> dict:
     row = _load_retrospective(db, user_id=user_id, retrospective_id=retrospective_id)
-    now = _now()
+    now = now_utc()
     row.status = "completed"
     row.completed_at = now
     db.flush()
@@ -784,7 +778,7 @@ def regenerate_next_day_plan(db: Session, *, user_id: int, retrospective_id: str
         .with_for_update()
     )
     if plan is None:
-        raise _error(status.HTTP_409_CONFLICT, "active_plan_not_found", "当前没有 active StudyPlan")
+        raise api_error(status.HTTP_409_CONFLICT, "active_plan_not_found", "当前没有 active StudyPlan")
 
     existing_target_count = db.scalar(
         select(func.count())
@@ -792,9 +786,9 @@ def regenerate_next_day_plan(db: Session, *, user_id: int, retrospective_id: str
         .where(and_(PlanTask.plan_id == plan.id, PlanTask.user_id == user_id, PlanTask.date == target_date))
     )
     if int(existing_target_count or 0) > 0:
-        raise _error(status.HTTP_409_CONFLICT, "target_plan_exists", "目标日期已有计划任务")
+        raise api_error(status.HTTP_409_CONFLICT, "target_plan_exists", "目标日期已有计划任务")
 
-    now = _now()
+    now = now_utc()
     old_tasks = db.scalars(
         select(PlanTask)
         .where(and_(PlanTask.user_id == user_id, PlanTask.date == row.local_date))
