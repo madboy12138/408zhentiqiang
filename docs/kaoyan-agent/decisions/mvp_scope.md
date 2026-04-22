@@ -23,7 +23,7 @@ type: project
 
 3. **题库冷启动方案：A + D 组合**
    - **D（用户自评）**：onboarding 时让用户完成四科基础自评
-   - **A（摸底测）**：约 8 题诊断测试初始化知识点掌握度（切片 3 实现，见 [kaoyan_agent_slice_plan.md](./kaoyan_agent_slice_plan.md)）
+   - **A（摸底测）**：约 8 题诊断测试初始化知识点掌握度（切片 3 实现，见 [kaoyan_agent_slice_plan.md](../implementation/kaoyan_agent_slice_plan.md)）
    - 两个信号结合作为 Agent 个性化推荐的冷启动数据
 
 4. **MVP 数据入口：仅手动补录 + 文件导入**
@@ -34,7 +34,7 @@ type: project
 
 5. **MVP 时间不限**
    - 用户明确"时间不用考虑在内"，意味着可以做完整版
-   - 但 slice 节奏不变（Walking Skeleton 三切片已于 Slice 3 闭环，后续按旅程继续扩 slice），每切片独立验收（见 [kaoyan_agent_slice_plan.md](./kaoyan_agent_slice_plan.md)）
+   - 但 slice 节奏不变（Walking Skeleton 三切片已于 Slice 3 闭环，后续按旅程继续扩 slice），每切片独立验收（见 [kaoyan_agent_slice_plan.md](../implementation/kaoyan_agent_slice_plan.md)）
 
 ## 已被本 ADR 推翻的旧决策
 

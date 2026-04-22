@@ -85,12 +85,12 @@ apps/web/src/
 - 保留现有 scaffold（commit `d9ea2f1` 创建）
 - **不纳入 Walking Skeleton 任何切片验收**
 - **不合入 main**，即使其他部分合入 main 也留在 `feature/kaoyan-agent-extension` 或类似 sub-branch
-- Walking Skeleton 合入 main 后独立启动浏览器插件 track，届时连带恢复 [journey_3_bilibili_lecture.md](./journey_3_bilibili_lecture.md) 和 [../connectors/web_learning_connector.md](../connectors/web_learning_connector.md)
+- Walking Skeleton 合入 main 后独立启动浏览器插件 track，届时连带恢复 [journey_3_bilibili_lecture.md](../journeys/journey_3_bilibili_lecture.md) 和 [../connectors/web_learning_connector.md](../connectors/web_learning_connector.md)
 
 ## `apps/desktop` 处置
 
 - **彻底删除**
-- 物理删除动作由 Walking Skeleton **Slice 1 的 step 0** 在 `feature/kaoyan-agent-slice-1` 分支首个提交完成（见 [../architecture/walking_skeleton_slice_1.md](../architecture/walking_skeleton_slice_1.md) §0）
+- 物理删除动作由 Walking Skeleton **Slice 1 的 step 0** 在 `feature/kaoyan-agent-slice-1` 分支首个提交完成（见 [walking_skeleton_slice_1.md](../implementation/slices/walking_skeleton_slice_1.md) §0）
 - 删除后无后续 track
 
 ## 执行状态
@@ -98,7 +98,7 @@ apps/web/src/
 - [x] docs 物理迁移（commit `d9ea2f1`）
 - [x] `apps/agent` / `apps/desktop` / `apps/extension` scaffold 初次创建（commit `d9ea2f1`）
 - [ ] `apps/desktop` 删除（Slice 1 step 0 执行）
-- [ ] `apps/web` 改造（Walking Skeleton Slice 1 起动工，见 [../architecture/walking_skeleton_slice_1.md](../architecture/walking_skeleton_slice_1.md)）
+- [ ] `apps/web` 改造（Walking Skeleton Slice 1 起动工，见 [walking_skeleton_slice_1.md](../implementation/slices/walking_skeleton_slice_1.md)）
 - [x] `feature/kaoyan-agent` 分支：已建立并在用
 - [ ] `feature/kaoyan-agent-slice-{1,2,3}` sub-branch：未建
 

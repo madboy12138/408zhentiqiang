@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 1：管道打通（Web-first 版）
 
-**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/tech_stack.md](../decisions/tech_stack.md)；[../decisions/kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md)
+**锚决策：** [web_first_pivot.md](../../decisions/web_first_pivot.md)（2026-04-22 pivot）；[tech_stack.md](../../decisions/tech_stack.md)；[kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)
 
 **目标：** 用户登录（复用 `apps/api`）→ SSE 建联 → 后端推 echo 消息 → 前端渲染。无卡片、无 LLM、无业务。
 
@@ -24,7 +24,7 @@
 
 - `git rm -rf apps/desktop`
 - 删除 `package.json` 里的 `dev:desktop` / `build:desktop` 等脚本（如有）
-- 原因：Web-first pivot 后不再维护桌面壳（[../decisions/web_first_pivot.md](../decisions/web_first_pivot.md) §1）
+- 原因：Web-first pivot 后不再维护桌面壳（[web_first_pivot.md](../../decisions/web_first_pivot.md) §1）
 - 本动作在 Walking Skeleton 其它切片及 main 上都是一次性的，随 `feature/kaoyan-agent-slice-1` 合回主 feature 分支生效
 
 **Step 0 验收：** `git ls-tree HEAD apps/desktop` 返回空 + `apps/api` 启动成功 + `public.users` 三列齐全。通过后再开始 §1 开发。
@@ -48,8 +48,8 @@
 **现用 refresh 机制（已验证，Slice 1 直接复用，无需改 `apps/api`）：**
 - 端点：`POST /api/v1/auth/refresh`，body `{"refreshToken": "<token>"}`（也接受 Authorization header Bearer）
 - 返回：`{accessToken, refreshToken, message}`（注意驼峰）
-- 现用前端实现：[apps/web/src/services/apiClient.js](../../../apps/web/src/services/apiClient.js) 已完整实现 401 自动 refresh + 单飞 Promise，Slice 1 **直接复用**，不再新写 `apiAgent.js` 的 refresh 逻辑
-- session 持久化：`sessionStorage` key `auth.session.v1`，由 [apps/web/src/adapters/authSessionStorage.js](../../../apps/web/src/adapters/authSessionStorage.js) 封装
+- 现用前端实现：[apps/web/src/services/apiClient.js](../../../../apps/web/src/services/apiClient.js) 已完整实现 401 自动 refresh + 单飞 Promise，Slice 1 **直接复用**，不再新写 `apiAgent.js` 的 refresh 逻辑
+- session 持久化：`sessionStorage` key `auth.session.v1`，由 [apps/web/src/adapters/authSessionStorage.js](../../../../apps/web/src/adapters/authSessionStorage.js) 封装
 
 ## 2. Alembic 双实例策略
 
@@ -343,7 +343,7 @@ export class SSEClient {
 ```
 
 > token 刷新后，`readAuthSession()` 会返回新 accessToken；本客户端每次 `connect()` 时重新读取，不持有旧 token。
-> 401 由重连逻辑隐式处理：后端返 401 → `!res.ok` 分支 → 延迟重连 → 届时 [apiClient.js](../../../apps/web/src/services/apiClient.js) 已并发触发 refresh → 新 token 落 sessionStorage → 下一次 connect 自动拿到。
+> 401 由重连逻辑隐式处理：后端返 401 → `!res.ok` 分支 → 延迟重连 → 届时 [apiClient.js](../../../../apps/web/src/services/apiClient.js) 已并发触发 refresh → 新 token 落 sessionStorage → 下一次 connect 自动拿到。
 
 关键行为：
 - `Authorization: Bearer` header 每次连接都带
@@ -354,7 +354,7 @@ export class SSEClient {
 
 ## 7. 前端架构（`apps/web` 改造）
 
-**代码物理位置：** 在现有 `apps/web/src/` 内新增模块；不新开 `apps/web-agent` 目录（见 [../decisions/repo_structure.md](../decisions/repo_structure.md)）。
+**代码物理位置：** 在现有 `apps/web/src/` 内新增模块；不新开 `apps/web-agent` 目录（见 [repo_structure.md](../../decisions/repo_structure.md)）。
 
 **路由策略：** Slice 1 **只新增 `/agent` 路径**，不改默认路由 `/`。现有 `/`、`/exam-select`、`/wrong-book`、`/mock-exam/*`、`/practice` 等原学习端路由全部保留不动，确保 feature 分支在开发期仍可运行原学习端。Walking Skeleton 三切片合入 main 时再另起独立 PR 做"主入口翻转"（把 `/` 指向 `AgentHomeView`），不属于本 Slice 范围。
 
@@ -394,7 +394,7 @@ Slice 1 **不新写登录页**，直接复用 `apps/web` 现用登录页及 `aut
 2. 现用 `/login` POST `apps/api /auth/login` → 拿到 `{accessToken, refreshToken, user}`（驼峰）
 3. `writeAuthSession({user, accessToken, refreshToken})` → 落 `sessionStorage` key `auth.session.v1`
 4. 跳回 `/agent`，`AgentHomeView` mount 时调用 `sseClient.connect('/api/agent/v1/threads/<id>/stream', onEvent)`，客户端自动从 `readAuthSession()` 取 accessToken 注入 `Authorization: Bearer` header
-5. 其它 `/api/agent/*` REST 请求走现用 [apiClient.js](../../../apps/web/src/services/apiClient.js) 的 `requestJson(path, {auth: true})`，**401 自动 refresh + 单飞 Promise 已实现**，无需改动
+5. 其它 `/api/agent/*` REST 请求走现用 [apiClient.js](../../../../apps/web/src/services/apiClient.js) 的 `requestJson(path, {auth: true})`，**401 自动 refresh + 单飞 Promise 已实现**，无需改动
 6. Refresh 流程：body `{refreshToken}` → POST `/api/v1/auth/refresh` → 新 `{accessToken, refreshToken}` 回写 `sessionStorage` → 重试原请求
 
 **不做：** OAuth / 扫码登录 / 社交账号 / 新写登录 UI。MVP 直接复用现用 account+password 登录页。
@@ -568,7 +568,7 @@ DEBUG=true
 | **浏览器插件连通** | **延后**，Walking Skeleton 合入 main 后另起 |
 | `learning_activities` 表 | Slice 2 |
 | `public.users` 3 列的实际写入 | 认证升级项目时再用 |
-| 卡片 `minimized` 态 / mini dock | v1.1（见 [../decisions/product_form.md](../decisions/product_form.md)）|
+| 卡片 `minimized` 态 / mini dock | v1.1（见 [product_form.md](../../decisions/product_form.md)）|
 
 ---
 

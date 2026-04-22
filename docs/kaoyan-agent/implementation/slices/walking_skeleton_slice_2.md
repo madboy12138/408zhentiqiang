@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 2：单卡片往返（Web-first 版）
 
-**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md) §Slice 2；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)（C1-C8 卡片协议）
+**锚决策：** [web_first_pivot.md](../../decisions/web_first_pivot.md)（2026-04-22 pivot）；[kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md) §Slice 2；[agent_protocol_2_cards.md](../../protocol/agent_protocol_2_cards.md)（C1-C8 卡片协议）
 
 **目标：** 用户首次进 `/agent` → 看到一条 welcome 文案 + 一张 `self_assessment` 卡 → 填 4 科 level（可选写 notes）→ 提交 → 后端事务写 `self_assessments` + `learning_activities` 两表 → SSE 推 `card.update state=completed` → 前端渲染只读已完成形态 + 顶部 ✓ 已保存。无 LLM、无 plan 生成。
 
@@ -10,18 +10,18 @@
 
 ## 0. 前置 — Slice 1 实际实现与旧文档的差异
 
-[../architecture/walking_skeleton_slice_1.md](walking_skeleton_slice_1.md) 写了 4 张表，但合入 `feature/kaoyan-agent` 的实际实现只建了 3 张：`threads` / `messages` / `thread_events`。**Slice 2 必须自建 [idempotency_keys 表](#3-数据模型新增-3-张表)**（旧 Slice 1 文档延后到这里是合理的，但需要明确说出来）。
+[walking_skeleton_slice_1.md](./walking_skeleton_slice_1.md) 写了 4 张表，但合入 `feature/kaoyan-agent` 的实际实现只建了 3 张：`threads` / `messages` / `thread_events`。**Slice 2 必须自建 [idempotency_keys 表](#3-数据模型新增-3-张表)**（旧 Slice 1 文档延后到这里是合理的，但需要明确说出来）。
 
 实际 Slice 1 在协议和事件流上的几个关键决定，Slice 2 必须以此为基线：
 
 | 项 | Slice 1 实际实现 | Slice 2 影响 |
 |---|------------------|-------------|
-| SSE 事件 id 来源 | 不是全局 sequence，而是每 thread 独立 `seq INTEGER`，由 `kaoyan_agent.threads.last_event_seq` 维护 | Slice 2 新事件（`card.update` 等）继续走 [thread_service.collect_stream_events](../../../apps/agent/app/services/thread_service.py)，复用 seq 与 `Last-Event-ID` 续传 |
+| SSE 事件 id 来源 | 不是全局 sequence，而是每 thread 独立 `seq INTEGER`，由 `kaoyan_agent.threads.last_event_seq` 维护 | Slice 2 新事件（`card.update` 等）继续走 [thread_service.collect_stream_events](../../../../apps/agent/app/services/thread_service.py)，复用 seq 与 `Last-Event-ID` 续传 |
 | 事件持久化 | 新增 `kaoyan_agent.thread_events`（PK = `thread_id, seq`），所有 SSE 事件**先落表再发流** | Slice 2 的 `card.update` 必须同样先落 `thread_events` 再发 SSE，事务边界天然清晰 |
 | SSE 事件名 | 仅 `message.start` / `content.delta` / `message.end` | Slice 2 复用 `content.delta` 推卡片首次声明（type=card），新增 `card.update` 推 patch（见 §4） |
-| 前端事件分发 | [useAgentHomeStore.handleStreamEvent](../../../apps/web/src/stores/useAgentHomeStore.js) 只认 `message.start/content.delta/message.end`，且 `content.delta` 假设 payload 是 text | Slice 2 改造：`content.delta` 按 `payload.type` 分发到 text 或 card 处理器；新增 `card.update` 分支 |
-| Message 渲染 | [AgentHomeView.vue](../../../apps/web/src/views/AgentHomeView.vue) 用 `<pre>{{ message.text }}</pre>` 直接渲染合并的 text | Slice 2 重构 message 为 parts 数组，由 `MessageItem.vue` + `CardRenderer.vue` 按 part type 分发 |
-| message.content schema | 已是 `JSONB list`（[Message](../../../apps/agent/app/models/message.py)），目前只放 `[{"type":"text","text":"..."}]` | Slice 2 在数组里追加 `{"type":"card", ...envelope}` 项，DB schema 不需要改 |
+| 前端事件分发 | [useAgentHomeStore.handleStreamEvent](../../../../apps/web/src/stores/useAgentHomeStore.js) 只认 `message.start/content.delta/message.end`，且 `content.delta` 假设 payload 是 text | Slice 2 改造：`content.delta` 按 `payload.type` 分发到 text 或 card 处理器；新增 `card.update` 分支 |
+| Message 渲染 | [AgentHomeView.vue](../../../../apps/web/src/views/AgentHomeView.vue) 用 `<pre>{{ message.text }}</pre>` 直接渲染合并的 text | Slice 2 重构 message 为 parts 数组，由 `MessageItem.vue` + `CardRenderer.vue` 按 part type 分发 |
+| message.content schema | 已是 `JSONB list`（[Message](../../../../apps/agent/app/models/message.py)），目前只放 `[{"type":"text","text":"..."}]` | Slice 2 在数组里追加 `{"type":"card", ...envelope}` 项，DB schema 不需要改 |
 | Idempotency | 旧 Slice 1 文档说要建表，**实际未建** | Slice 2 在 0002 迁移建表 + 实现 service 层中间件 |
 
 ---
@@ -30,7 +30,7 @@
 
 | # | 决策 | 含义 |
 |---|------|------|
-| **P-A** | **自评粒度 = 仅科目级**（4 科 × 4 档 `none/basic/intermediate/advanced`） | 对齐 [self_assessment.schema.json](card_schemas/self_assessment.schema.json) 的 `entries` 字段；落库策略见 §3.2 |
+| **P-A** | **自评粒度 = 仅科目级**（4 科 × 4 档 `none/basic/intermediate/advanced`） | 对齐 [self_assessment.schema.json](../../protocol/card_schemas/self_assessment.schema.json) 的 `entries` 字段；落库策略见 §3.2 |
 | **P-B** | **首次进 /agent 看到的顺序：welcome 文案（纯 text message）→ self_assessment 卡** | 不实现 `onboarding_welcome` 卡（留 Slice 3 完整 Onboarding 链路）；welcome 是 1 条 assistant message，content 只有 1 个 text part |
 | **P-C** | **卡片字段 = level + notes**（每科一个可空文本框） | `notes` 是 schema optional 字段，落 `self_assessments` 行；`weak_chapters` Slice 2 不做 |
 | **P-D** | **提交后形态 = 只读展开 + 顶部 "✓ 已保存"** | 卡片 state 从 `active` → `completed`；renderer 在 completed 态禁用所有输入控件 + 顶部加成功标记，不收起、不消失 |
@@ -44,7 +44,7 @@
 - 0002 迁移：`idempotency_keys` / `self_assessments` / `learning_activities` 三表 + `ALTER` 扩 `learning_activities.{type, ref_type}` 枚举
 - 后端：`POST /api/v1/cards/action` 统一入口 + 5 分钟 idempotency 缓存 + `self_assessment.submit` handler（事务写 2 表 → 推 `card.update`）
 - SSE 协议扩展：`content.delta` 支持 `type=card` payload；新增 `card.update` 事件
-- 推卡触发：[ensure_initial_home_echo](../../../apps/agent/app/services/thread_service.py) 改造为 `ensure_initial_home_messages`，按用户 `self_assessments` 是否有记录决定推 active 或 completed 卡
+- 推卡触发：[ensure_initial_home_echo](../../../../apps/agent/app/services/thread_service.py) 改造为 `ensure_initial_home_messages`，按用户 `self_assessments` 是否有记录决定推 active 或 completed 卡
 - 前端：cards registry + `SelfAssessmentCard.vue`（active 表单 / completed 只读两态）+ `cardActionClient.js`（idempotency_key 生成 + 错误回滚）
 - 前端：重构 message 渲染为 parts-based，`MessageItem` 按 part type 分发到 text 或 card renderer
 - 验收：首次登录见 welcome+卡 → 填→提交 → `self_assessments` 4 行 + `learning_activities` 1 行；同 idempotency_key 重复提交返缓存；强制 5xx 验事务回滚 + 前端按钮复位
@@ -76,7 +76,7 @@
 
 ### 3.2 `self_assessments`
 
-按 P-A 仅科目级，对齐 [mvp_schema.sql](mvp_schema.sql) 既有定义但**简化字段集**：
+按 P-A 仅科目级，对齐 [mvp_schema.sql](../../architecture/mvp_schema.sql) 既有定义但**简化字段集**：
 
 ```python
 class SelfAssessment(Base):
@@ -95,7 +95,7 @@ class SelfAssessment(Base):
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 ```
 
-**与 [mvp_schema.sql](mvp_schema.sql) 的偏差及理由：**
+**与 [mvp_schema.sql](../../architecture/mvp_schema.sql) 的偏差及理由：**
 
 - 去掉 `chapter_number / chapter_id`：P-A 决策 Slice 2 不做章节级，避免假数据污染。v1.1 加章节级时再补回这两个字段（**届时本 Slice 2 写入的 4 行需要数据迁移：补 `chapter_id='__SUBJECT_AGGREGATE__'`、`chapter_number=0`，约束改为 `(user_id, exam_code, section, chapter_id)`**）。
 - 加 `notes` 字段：对齐 P-C，落 schema 里既有的 `entries[subject].notes` 可选字段。
@@ -133,7 +133,7 @@ class LearningActivity(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 ```
 
-**与 [mvp_schema.sql](mvp_schema.sql) 的偏差及理由：**
+**与 [mvp_schema.sql](../../architecture/mvp_schema.sql) 的偏差及理由：**
 
 - `type` 和 `ref_type` 枚举**新增 `self_assessment`**：原 DDL 没这个值，Slice 2 必须加（否则 INSERT 直接违反 CHECK 约束）。这是 0002 迁移的核心 schema 变更。
 - 不建 `idx_la_user_type_occurred` / `idx_la_ref` / `idx_la_user_alignment_date` / `idx_la_points_gin`：Slice 2 没有按 type/ref/alignment 查询的代码路径，这些索引留给后续切片按需补。
@@ -217,7 +217,7 @@ Slice 2 在同一 JSONB list 里追加 card part（**同一 message 可同时含
 | `message.end` | Slice 1 已有 | message 完成 | `{"message_id":"...","stop_reason":"complete"}` |
 | `card.update`（**新**） | Slice 2 新增 | 卡片 state/payload 局部变化 | `{"card_id":"...","patch":{"state":"completed","payload":{"submitted_at":"..."}},"updated_at":"..."}` |
 
-**`card.update` 的 patch 语义：** 协议 [agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md) §C5 定义为 RFC 7396 JSON Merge Patch（浅合并）。Slice 2 实现深度限制为 2 层（`state` 直接覆盖、`payload.<key>` 直接覆盖、`payload.<key>.<subkey>` 不支持嵌套合并）。够用且不需要 jsonpatch 依赖。
+**`card.update` 的 patch 语义：** 协议 [agent_protocol_2_cards.md](../../protocol/agent_protocol_2_cards.md) §C5 定义为 RFC 7396 JSON Merge Patch（浅合并）。Slice 2 实现深度限制为 2 层（`state` 直接覆盖、`payload.<key>` 直接覆盖、`payload.<key>.<subkey>` 不支持嵌套合并）。够用且不需要 jsonpatch 依赖。
 
 ### 4.3 卡片包络字段（Slice 2 严格集）
 
@@ -225,7 +225,7 @@ Slice 2 在同一 JSONB list 里追加 card part（**同一 message 可同时含
 |------|------|------|
 | `card_id` | uuid v7（应用层用 `uuid_utils`） | 同 `messages.id` 风格 |
 | `card_type` | `"self_assessment"` | 唯一支持值 |
-| `card_version` | `"1.0"` | 与 [self_assessment.schema.json](card_schemas/self_assessment.schema.json) 对应 |
+| `card_version` | `"1.0"` | 与 [self_assessment.schema.json](../../protocol/card_schemas/self_assessment.schema.json) 对应 |
 | `state` | `"active"` 或 `"completed"` | `pending` 跳过（不流式）；`archived/dismissed` Slice 2 不做 |
 | `payload` | 见 §4.4 | active 态：用户未填值；completed 态：含 entries / submitted_at |
 | `actions` | active 态 1 条 `submit`；completed 态空数组 | |
@@ -266,7 +266,7 @@ Slice 2 在同一 JSONB list 里追加 card part（**同一 message 可同时含
 
 ### 5.1 改造点
 
-[thread_service.ensure_initial_home_echo](../../../apps/agent/app/services/thread_service.py) 现在的逻辑是"首次连接 → 推一条 hello echo"。Slice 2 替换为 `ensure_initial_home_messages`：
+[thread_service.ensure_initial_home_echo](../../../../apps/agent/app/services/thread_service.py) 现在的逻辑是"首次连接 → 推一条 hello echo"。Slice 2 替换为 `ensure_initial_home_messages`：
 
 ```python
 def ensure_initial_home_messages(db: Session, *, thread: Thread) -> list[StreamEvent]:
@@ -360,7 +360,7 @@ Content-Type: application/json
 
 | HTTP | code | 触发条件 | 含义 |
 |------|------|---------|------|
-| 401 | `missing_token` / `invalid_token` / `token_expired` | 同 Slice 1 | 由 [get_current_user](../../../apps/agent/app/core/security.py) 抛 |
+| 401 | `missing_token` / `invalid_token` / `token_expired` | 同 Slice 1 | 由 [get_current_user](../../../../apps/agent/app/core/security.py) 抛 |
 | 404 | `card_not_found` | `card_id` 在 `messages.content` 里查不到（按当前 user 的所有 thread 范围）或不属于该 user | |
 | 409 | `card_state_invalid` | 卡片当前 state 不允许该 action（如 already `completed` 还提交） | 前端做了 disable，但服务端兜底 |
 | 422 | `unknown_action` | `action_id` 不在该 card_type 注册的 actions 列表 | |
@@ -453,7 +453,7 @@ class SelfAssessmentSubmitPayload(BaseModel):
 - Slice 2 只校验一种 payload，引入 jsonschema 是过度工程
 - Pydantic 错误信息天然带字段路径，对接 `422 schema_invalid` 错误码更顺
 - Slice 3 LLM 出参校验（更复杂、更动态）才考虑加 jsonschema 库
-- [self_assessment.schema.json](card_schemas/self_assessment.schema.json) 仍是契约源——Pydantic 模型与之偏差由 PR review 守门
+- [self_assessment.schema.json](../../protocol/card_schemas/self_assessment.schema.json) 仍是契约源——Pydantic 模型与之偏差由 PR review 守门
 
 ### 7.2 Handler 实现
 
@@ -650,7 +650,7 @@ apps/web/src/
     └── useAgentHomePage.js                     # 改：暴露 submitCardAction 方法
 ```
 
-**语言：** 严格保持 [walking_skeleton_slice_1.md](walking_skeleton_slice_1.md) §7 的 JS + JSDoc 决定，**不引入 TS**。原 [kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md) §Slice 2 写的 `registry.ts` / `actions.ts` 是历史口径，本 Slice 2 文档以 `.js` 为准。
+**语言：** 严格保持 [walking_skeleton_slice_1.md](./walking_skeleton_slice_1.md) §7 的 JS + JSDoc 决定，**不引入 TS**。原 [kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md) §Slice 2 写的 `registry.ts` / `actions.ts` 是历史口径，本 Slice 2 文档以 `.js` 为准。
 
 ### 9.2 store 改造（关键点）
 
@@ -779,7 +779,7 @@ export async function submitCardAction({ cardId, actionId, payload }) {
 
 ### 9.5 提交后的 SSE 重连
 
-[useAgentHomePage.js](../../../apps/web/src/composables/agent/useAgentHomePage.js) 增加：
+[useAgentHomePage.js](../../../../apps/web/src/composables/agent/useAgentHomePage.js) 增加：
 
 ```js
 async function submitCardAction({ cardId, actionId, payload }) {
@@ -891,7 +891,7 @@ AGENT_FORCE_ACTION_ERROR=
 | `learning_activities` 加 `self_assessment` 枚举值后，未来 Slice 5/6 真的做"对齐性分析"时口径会很怪（自评不是学习活动） | 接受。Slice 2 的简化是有意的——把"用户做了一次自评行为"也视为 activity 是个合理抽象。后续如果分析需要排除自评，加 `WHERE type != 'self_assessment'` 即可 |
 | `ref_id` 单选 DS 那行的 id 语义弱 | 仅作为反查索引；如未来要"从 learning_activity 反查 4 行自评"，改 `ref_id` 为 thread_id 或新增 `meta_json` 字段。Slice 2 不预先优化 |
 | UPSERT 让"重新提交"路径过于平滑（用户误以为可以无限改）| Slice 2 接受。P-D 决策的 completed 态前端**禁用**了 input，UI 层面用户无法重提；唯有走 curl 才能重提，这是预期 |
-| 旧 Slice 1 文档说要建 `idempotency_keys`、实际 commit 没建 | 本 Slice 2 文档第 0 节已澄清；落地后回头给 [walking_skeleton_slice_1.md](walking_skeleton_slice_1.md) 加一段"实际实现差异"勘误（Slice 2 合入后另起一个文档同步 PR） |
+| 旧 Slice 1 文档说要建 `idempotency_keys`、实际 commit 没建 | 本 Slice 2 文档第 0 节已澄清；落地后回头给 [walking_skeleton_slice_1.md](./walking_skeleton_slice_1.md) 加一段"实际实现差异"勘误（Slice 2 合入后另起一个文档同步 PR） |
 | 同一卡片在 messages.content 与 thread_events 双写 → 数据可能不一致 | 同事务保证；测试 `test_self_assessment_flow.py` 校验两处状态对齐 |
 
 ---
@@ -906,7 +906,7 @@ AGENT_FORCE_ACTION_ERROR=
 | Pinned cards 区域 | Walking Skeleton 合入 main 后 |
 | Inline thread / Bubble 推荐 | 同上 |
 | 真流式 card 渲染（pending → active 多次 patch） | v1.1 |
-| 卡片 `archived` / `dismissed` / `minimized` 态 | v1.1（[../decisions/product_form.md](../decisions/product_form.md)） |
+| 卡片 `archived` / `dismissed` / `minimized` 态 | v1.1（[product_form.md](../../decisions/product_form.md)） |
 | 章节级自评（25 章） | v1.1 |
 | weak_chapters 字段 | v1.1 |
 | In-memory SSE pub-sub（提交后服务端主动推） | Slice 3 |

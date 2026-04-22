@@ -60,4 +60,4 @@ type: project
 
 ## 对 Agent 协议的影响
 
-[agent_protocol_2_cards.md](./agent_protocol_2_cards.md) 中的卡片 5 态生命周期 `pending / active / completed / dismissed / locked` 需要补一个 **`minimized`** 态表达"归档到 mini dock"的语义；具体字段落位由协议文档负责（本 ADR 不决定字段），此处只记录本次 pivot 触发了该需求。
+[agent_protocol_2_cards.md](../protocol/agent_protocol_2_cards.md) 中的卡片 5 态生命周期 `pending / active / completed / dismissed / locked` 需要补一个 **`minimized`** 态表达"归档到 mini dock"的语义；具体字段落位由协议文档负责（本 ADR 不决定字段），此处只记录本次 pivot 触发了该需求。

@@ -325,7 +325,7 @@ mapping_notes
 隐私默认值：
 
 - 原视频、完整字幕、完整讲义、完整转写稿默认不上传。
-- ~~本地课程包默认只同步学习元数据。~~（本地课程包已从 MVP 移除，见 [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)）
+- ~~本地课程包默认只同步学习元数据。~~（本地课程包已从 MVP 移除，见 [web_first_pivot.md](../decisions/web_first_pivot.md)）
 - 平台连接器不采集账号密码、cookie、私信、评论、关注、完整浏览历史等无关数据。
 - 用户应能按连接器、插件、内容包维度关闭和删除数据。
 

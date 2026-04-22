@@ -4,13 +4,13 @@
 **确认日期：** 2026-04-21（最近形态调整：2026-04-22）
 **状态：** MVP 冻结
 
-> **2026-04-22 Web-first pivot 影响（[../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)）：**
+> **2026-04-22 Web-first pivot 影响（[web_first_pivot.md](../decisions/web_first_pivot.md)）：**
 >
 > - 前端载体从 Tauri UI 调整为 `apps/web` 浏览器单页应用；下文 §1 架构图中的 "Tauri UI" 即指 `apps/web` Vue 3 前端
 > - 代码路径从 `apps/desktop/src/*` 迁至 `apps/web/src/*`（见 §5.2）
 > - "Chrome Extension 观看事件上报"对应 journey #3，**MVP 延后**，MVP 期间该箭头不激活
-> - 卡片生命周期中计划补一个 `minimized` 态承载 mini dock 语义（见 [../decisions/product_form.md](../decisions/product_form.md)）
-> - SSE 传输从 EventSource 改为自建 fetch+ReadableStream；详见 [walking_skeleton_slice_1.md](./walking_skeleton_slice_1.md)
+> - 卡片生命周期中计划补一个 `minimized` 态承载 mini dock 语义（见 [product_form.md](../decisions/product_form.md)）
+> - SSE 传输从 EventSource 改为自建 fetch+ReadableStream；详见 [walking_skeleton_slice_1.md](../implementation/slices/walking_skeleton_slice_1.md)
 
 整合 MVP #3 的 20 项协议决策。前端 / 后端 / Agent 三方以此为实现契约。
 
@@ -193,19 +193,19 @@ DeepSeek structured JSON output，OpenAI 兼容。
 
 | # | card_type | Journey | payload schema |
 |---|-----------|---------|---------------|
-| 1 | `onboarding_welcome` | #1 | [schema](card_schemas/onboarding_welcome.schema.json) |
-| 2 | `self_assessment` | #1 | [schema](card_schemas/self_assessment.schema.json) |
-| 3 | `diagnostic_test` | #1 | [schema](card_schemas/diagnostic_test.schema.json) |
-| 4 | `plan_card` | #1/#8 | [schema](card_schemas/plan_card.schema.json) |
-| 5 | `greeting` | #2 | [schema](card_schemas/greeting.schema.json) |
-| 6 | `watch_receipt` | #3/#4 | [schema](card_schemas/watch_receipt.schema.json) |
-| 7 | `question_sheet` | #5 | [schema](card_schemas/question_sheet.schema.json) |
-| 8 | `answer_review` | #5/#6 | [schema](card_schemas/answer_review.schema.json) |
-| 9 | `wrong_review` | #6 | [schema](card_schemas/wrong_review.schema.json) |
-| 10 | `concept_explanation` | #12 | [schema](card_schemas/concept_explanation.schema.json) |
-| 11 | `inline_thread_trigger` | #7 | [schema](card_schemas/inline_thread_trigger.schema.json) |
-| 12 | `daily_retrospective` | #8 | [schema](card_schemas/daily_retrospective.schema.json) |
-| 13 | `plan_override` | #12 | [schema](card_schemas/plan_override.schema.json) |
+| 1 | `onboarding_welcome` | #1 | [schema](./card_schemas/onboarding_welcome.schema.json) |
+| 2 | `self_assessment` | #1 | [schema](./card_schemas/self_assessment.schema.json) |
+| 3 | `diagnostic_test` | #1 | [schema](./card_schemas/diagnostic_test.schema.json) |
+| 4 | `plan_card` | #1/#8 | [schema](./card_schemas/plan_card.schema.json) |
+| 5 | `greeting` | #2 | [schema](./card_schemas/greeting.schema.json) |
+| 6 | `watch_receipt` | #3/#4 | [schema](./card_schemas/watch_receipt.schema.json) |
+| 7 | `question_sheet` | #5 | [schema](./card_schemas/question_sheet.schema.json) |
+| 8 | `answer_review` | #5/#6 | [schema](./card_schemas/answer_review.schema.json) |
+| 9 | `wrong_review` | #6 | [schema](./card_schemas/wrong_review.schema.json) |
+| 10 | `concept_explanation` | #12 | [schema](./card_schemas/concept_explanation.schema.json) |
+| 11 | `inline_thread_trigger` | #7 | [schema](./card_schemas/inline_thread_trigger.schema.json) |
+| 12 | `daily_retrospective` | #8 | [schema](./card_schemas/daily_retrospective.schema.json) |
+| 13 | `plan_override` | #12 | [schema](./card_schemas/plan_override.schema.json) |
 
 **扩展规则：** 新增卡片 PR 必含三处更新 —— 本注册表、`card_schemas/<type>.schema.json`、前端 renderer。
 
@@ -415,7 +415,7 @@ MVP 不做 Web Push / 系统通知 / 邮件。
 
 | 模块 | 路径 |
 |------|------|
-| SSE client | `apps/web/src/services/sseClient.ts`（fetch+ReadableStream，见 [walking_skeleton_slice_1.md §6](./walking_skeleton_slice_1.md)）|
+| SSE client | `apps/web/src/services/sseClient.ts`（fetch+ReadableStream，见 [walking_skeleton_slice_1.md §6](../implementation/slices/walking_skeleton_slice_1.md)）|
 | Card registry | `apps/web/src/components/cards/registry.ts` |
 | Card renderers | `apps/web/src/components/cards/<type>/*.vue` |
 | Action dispatcher | `apps/web/src/services/actions.ts` |
@@ -425,10 +425,10 @@ MVP 不做 Web Push / 系统通知 / 邮件。
 
 | 路径 | 作用 |
 |------|------|
-| `docs/architecture/card_schemas/*.schema.json` | 13 份 JSON Schema |
-| `docs/architecture/mvp_data_model_reference.md` | 数据模型 |
-| `docs/architecture/mvp_schema.sql` | PostgreSQL DDL |
-| `docs/architecture/mvp_agent_protocol.md` | 本文档 |
+| `docs/kaoyan-agent/protocol/card_schemas/*.schema.json` | 13 份 JSON Schema |
+| `docs/kaoyan-agent/architecture/mvp_data_model_reference.md` | 数据模型 |
+| `docs/kaoyan-agent/architecture/mvp_schema.sql` | PostgreSQL DDL |
+| `docs/kaoyan-agent/protocol/mvp_agent_protocol.md` | 本文档 |
 
 ---
 

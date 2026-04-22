@@ -59,7 +59,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | 12 | `daily_retrospective` | #8 | `segments{ plan_completion, evidence, deviation, mastery, wrong_book, agent_summary }` | 生成明日计划 |
 | 13 | `plan_override` | #12 | `mode: today\|permanent`, `from_chapters[]`, `to_chapters[]` | 确认/取消 |
 
-**扩展规则：** 新增卡片须 PR 更新注册表 + `docs/architecture/card_schemas/<type>.schema.json` + 前端 renderer。
+**扩展规则：** 新增卡片须 PR 更新注册表 + `docs/kaoyan-agent/protocol/card_schemas/<type>.schema.json` + 前端 renderer。
 
 ## C3. Action 模型
 
@@ -148,6 +148,6 @@ POST /api/v1/cards/action
 
 **How to apply:**
 - 前端卡片 renderer 按 `(card_type, card_version_MAJOR)` 注册到 registry。
-- 新增卡片前先写 JSON Schema 到 `docs/architecture/card_schemas/<type>.schema.json`，Agent 和前端都按 schema 校验。
+- 新增卡片前先写 JSON Schema 到 `docs/kaoyan-agent/protocol/card_schemas/<type>.schema.json`，Agent 和前端都按 schema 校验。
 - `/api/v1/cards/action` 必须校验 `idempotency_key` 唯一性（5min 缓存）。
 - 卡片 `state` 转换只由后端触发，前端做乐观 UI 但以服务端为准。

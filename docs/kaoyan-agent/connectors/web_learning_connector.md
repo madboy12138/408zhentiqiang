@@ -2,9 +2,9 @@
 
 > ⚠️ **本连接器不在 MVP 范围内。**
 >
-> 2026-04-22 产品形态 pivot 到 Web-first（见 [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)、[../decisions/mvp_scope.md](../decisions/mvp_scope.md)）后，浏览器插件从 MVP 剔除，对应的 `apps/extension` 保留 scaffold 但不合入 main、不纳入 Walking Skeleton 任何切片。本文档的设计仍然有效，Walking Skeleton 合入 main 后启动浏览器插件 track 时直接复活。
+> 2026-04-22 产品形态 pivot 到 Web-first（见 [web_first_pivot.md](../decisions/web_first_pivot.md)、[mvp_scope.md](../decisions/mvp_scope.md)）后，浏览器插件从 MVP 剔除，对应的 `apps/extension` 保留 scaffold 但不合入 main、不纳入 Walking Skeleton 任何切片。本文档的设计仍然有效，Walking Skeleton 合入 main 后启动浏览器插件 track 时直接复活。
 >
-> 同时配合 [../decisions/journey_3_bilibili_lecture.md](../decisions/journey_3_bilibili_lecture.md) 一起延后。
+> 同时配合 [journey_3_bilibili_lecture.md](../journeys/journey_3_bilibili_lecture.md) 一起延后。
 
 > Browser Extension / Web Learning Connector / Data Connector Adapter
 

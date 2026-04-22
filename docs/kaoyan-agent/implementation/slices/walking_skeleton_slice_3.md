@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 3：LLM + 完整 Onboarding（Web-first 版）
 
-**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md) §Slice 3；[../decisions/journey_1_onboarding.md](../decisions/journey_1_onboarding.md)；[../decisions/journey_2_daily_first_open.md](../decisions/journey_2_daily_first_open.md)；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)
+**锚决策：** [web_first_pivot.md](../../decisions/web_first_pivot.md)（2026-04-22 pivot）；[kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md) §Slice 3；[journey_1_onboarding.md](../../journeys/journey_1_onboarding.md)；[journey_2_daily_first_open.md](../../journeys/journey_2_daily_first_open.md)；[agent_protocol_2_cards.md](../../protocol/agent_protocol_2_cards.md)
 
 **目标：** 新用户从 0 走到"有一份 14 天可执行计划"的端到端链路 — `onboarding_welcome` 进度条卡 → `self_assessment` 卡（Slice 2 已做）→ `diagnostic_test` 8 题卡 → `plan_card preview`（DeepSeek 生成）→ 用户 adopt → `study_plans.is_active=TRUE`；次日再访问 → `greeting` 卡（规则引擎，streak=1 + 3 条 bubbles）。
 
@@ -26,8 +26,8 @@ Slice 3 必须以 Slice 2 合入后的实际代码为基线，下面几个点是
 
 | 项 | Slice 2 现状 | Slice 3 影响 |
 |---|---|---|
-| `execute_card_action` 路由 | [card_service._execute_uncached_card_action](../../../apps/agent/app/services/card_service.py) 硬编码 `if card_type != "self_assessment" or command.action_id != "submit"` | Slice 3 **必须**改成 handler registry（见 §6.1），否则加 3 种卡的 7 个 action 会让这行变成 7 路 if |
-| `ensure_initial_home_messages` | [thread_service.ensure_initial_home_messages](../../../apps/agent/app/services/thread_service.py) 硬编码发 welcome text + self_assessment 卡，只看 `thread.last_event_seq > 0` 跳过 | Slice 3 改造成 stage-based dispatcher（见 §5），但保持"幂等 / 不重推"的外层语义 |
+| `execute_card_action` 路由 | [card_service._execute_uncached_card_action](../../../../apps/agent/app/services/card_service.py) 硬编码 `if card_type != "self_assessment" or command.action_id != "submit"` | Slice 3 **必须**改成 handler registry（见 §6.1），否则加 3 种卡的 7 个 action 会让这行变成 7 路 if |
+| `ensure_initial_home_messages` | [thread_service.ensure_initial_home_messages](../../../../apps/agent/app/services/thread_service.py) 硬编码发 welcome text + self_assessment 卡，只看 `thread.last_event_seq > 0` 跳过 | Slice 3 改造成 stage-based dispatcher（见 §5），但保持"幂等 / 不重推"的外层语义 |
 | `_execute_self_assessment_submit` 在 card_service 中 | 写死 handler 调用路径（`if settings.agent_force_action_error == ...`、`handle_self_assessment_submit(...)`），状态机 active→completed 也写死 | Slice 3 抽出通用 `CardActionHandler` 协议（见 §6.2），让每个 handler 自描述 `allowed_state / required_payload_schema / output_patch`，card_service 只负责公共流程（idempotency、card 定位、patch 落库、emit event） |
 | 卡片 state 生命周期 | Slice 2 只用 `active` ↔ `completed` | Slice 3 启用 `pending`（LLM 异步生成中）→ `active`（LLM 完成、用户可操作）→ `completed`（用户 adopt），见 §4.3 |
 | SSE 推送模型 | "POST 200 后前端立即重连 SSE 带 `Last-Event-ID`"（hack，见 Slice 2 §6.4） | Slice 3 的 plan 生成是异步，repo 默认最多 30s×3。**Slice 3 实现 DB short-polling SSE**（见 §11），不引入 in-memory pub-sub；单进程下满足 MVP |
@@ -134,7 +134,7 @@ class DiagnosticTest(Base):
     stats_json: Mapped[dict | None] = mapped_column(JSONB_TYPE, nullable=True)
 ```
 
-**与 [mvp_schema.sql](mvp_schema.sql) §6 的偏差：** 无。完全对齐（包括 `parent_test_id` CHECK 约束），尽管 Slice 3 只用 `basic` phase，保留 `parent_test_id` 列让 v1.1 无需 migration。
+**与 [mvp_schema.sql](../../architecture/mvp_schema.sql) §6 的偏差：** 无。完全对齐（包括 `parent_test_id` CHECK 约束），尽管 Slice 3 只用 `basic` phase，保留 `parent_test_id` 列让 v1.1 无需 migration。
 
 ### 3.3 `diagnostic_answers`
 
@@ -838,7 +838,7 @@ Slice 2 已有 `handle_self_assessment_submit`，Slice 3 改造：
 }
 ```
 
-**difficulty 字段**：`public.questions` 目前没有 difficulty 字段（[query apps/api/app/models/question.py](../../../apps/api/app/models/question.py:11) 确认）—— 这里的 easy/medium 由 curator 主观标定，仅用于 PR review 时核对覆盖度，**后端不依赖此字段**。
+**difficulty 字段**：`public.questions` 目前没有 difficulty 字段（[query apps/api/app/models/question.py](../../../../apps/api/app/models/question.py:11) 确认）—— 这里的 easy/medium 由 curator 主观标定，仅用于 PR review 时核对覆盖度，**后端不依赖此字段**。
 
 **Curator 选题的一次性脚本**（不进 repo，只在 PR 中贴执行记录）：
 

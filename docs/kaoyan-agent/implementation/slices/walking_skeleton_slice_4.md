@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 4：Plan-Driven Practice（Web-first 版）
 
-**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md)（Slice 1–3 Walking Skeleton 闭环，Slice 4 按旅程扩展）；[../decisions/journey_5_practice.md](../decisions/journey_5_practice.md)（Journey #5 主动刷题，P1–P10 子决策）；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)
+**锚决策：** [web_first_pivot.md](../../decisions/web_first_pivot.md)（2026-04-22 pivot）；[kaoyan_agent_slice_plan.md](../kaoyan_agent_slice_plan.md)（Slice 1–3 Walking Skeleton 闭环，Slice 4 按旅程扩展）；[journey_5_practice.md](../../journeys/journey_5_practice.md)（Journey #5 主动刷题，P1–P10 子决策）；[agent_protocol_2_cards.md](../../protocol/agent_protocol_2_cards.md)
 
 **目标：** 打通"plan → practice → 数据回写"的第一条端到端链路 — 用户在 home thread 的 `plan_card` 上点某个 `plan_task` → 前端 POST `/threads {kind:"practice", parent_thread_id, ref:{plan_task_id}}` → 后端开出 practice thread + 10 题 → 用户逐题作答（学习模式、即时判分、错题自动入本、mastery 回写）→ 第 10 题提交后 emit `practice_summary` + plan_task 标记完成 + home 的 plan_card patch 对应任务打勾。
 
@@ -28,17 +28,17 @@ Slice 4 必须以 Slice 3 合入后的实际代码为基线，下面是 Slice 4 
 
 | 项 | Slice 3 现状 | Slice 4 影响 |
 |---|---|---|
-| `create_or_get_thread` 硬编码 | [thread_service.create_or_get_thread](../../../apps/agent/app/services/thread_service.py) 里 `if kind != "home": raise 422 unsupported_thread_kind` | Slice 4 **必须**放开 `kind="practice"`（见 §5.2）；保留 home 单例；practice 必须带 `parent_thread_id` + `ref.plan_task_id` |
+| `create_or_get_thread` 硬编码 | [thread_service.create_or_get_thread](../../../../apps/agent/app/services/thread_service.py) 里 `if kind != "home": raise 422 unsupported_thread_kind` | Slice 4 **必须**放开 `kind="practice"`（见 §5.2）；保留 home 单例；practice 必须带 `parent_thread_id` + `ref.plan_task_id` |
 | `ensure_initial_home_messages` | 只处理 home thread（`if thread.kind != "home": return []`） | Slice 4 引入 `ensure_initial_practice_thread_messages`（见 §5.3），按 `practice_sessions` 有无与 `question_attempts` 数量决定续推哪一题；home 逻辑不改 |
-| `find_latest_card_by_type` | 按 `user_id` 跨所有 message 扫（见 [thread_events.py](../../../apps/agent/app/services/thread_events.py) L151），**不按 thread 过滤** | Slice 4 从 practice thread handler 里 patch home thread 的 `plan_card` 时直接复用；无需扩 API |
-| `follow_up_messages` / `follow_up_card_type_patches` | [card_service._execute_uncached_card_action](../../../apps/agent/app/services/card_service.py) L101–113：前者 emit 到当前 action 所在 thread，后者按 user 范围查最新 `card_type` 并 patch | Slice 4 `practice_question.submit` handler 用 `follow_up_messages` 续推下一题到 practice thread，**用 `follow_up_card_type_patches` 把 `plan_card` 打勾落在 home thread**（因为 plan_card 只在 home）|
+| `find_latest_card_by_type` | 按 `user_id` 跨所有 message 扫（见 [thread_events.py](../../../../apps/agent/app/services/thread_events.py) L151），**不按 thread 过滤** | Slice 4 从 practice thread handler 里 patch home thread 的 `plan_card` 时直接复用；无需扩 API |
+| `follow_up_messages` / `follow_up_card_type_patches` | [card_service._execute_uncached_card_action](../../../../apps/agent/app/services/card_service.py) L101–113：前者 emit 到当前 action 所在 thread，后者按 user 范围查最新 `card_type` 并 patch | Slice 4 `practice_question.submit` handler 用 `follow_up_messages` 续推下一题到 practice thread，**用 `follow_up_card_type_patches` 把 `plan_card` 打勾落在 home thread**（因为 plan_card 只在 home）|
 | `plan_tasks.completed_at` / `skipped_at` | Slice 3 CHECK 已允许但不写（`NOT (completed_at IS NOT NULL AND skipped_at IS NOT NULL)`） | Slice 4 在 practice session 完成时写 `completed_at=now()`；`skipped_at` 仍不用 |
 | `LearningActivity` CHECK | type 允许 `lecture / practice / review / concept_explained / diagnostic / self_assessment / plan_adoption`；ref_type 允许 `watch_session / practice_session / question_attempt / review_session / review_attempt / concept_explanation / diagnostic_test / self_assessment / plan_task` | Slice 4 需扩 type 允许 `practice_session`；ref_type 需扩 `study_plan`（顺手修 Slice 3 `plan_adoption` 语义错位，见 §3.6） |
 | Plan section 大小写 | `public.questions.section` 小写；`plan_tasks.section` 大写（Slice 3 LLM 写入时维持 prompt 口径） | Slice 4 选题函数必须先 `.lower()` 再 SQL `WHERE section = ?`；**不改数据面** |
 | `idempotency_keys.action` | Slice 3 每 handler 写自己的 `"<card_type>.<action_id>"` | Slice 4 延续：`"practice_question.submit"` |
-| SSE 短轮询 | [stream_service.py](../../../apps/agent/app/services/stream_service.py) 对 thread 无限制（按 `thread_id` 拉 `thread_events`） | Slice 4 **零改动** — practice thread 的 SSE 直接复用 |
-| 前端 card registry | [registry.js](../../../apps/web/src/components/agent/cards/registry.js) 已注册 5 个卡 | Slice 4 新增 2 个 renderer（`practice_question` / `practice_summary`）+ 改 `PlanCard.vue` 加点击 |
-| 前端路由 | [router/index.js](../../../apps/web/src/router/index.js) Slice 3 未加路由；Slice 4 页面 `/agent/practice/:threadId` 新增 | 新路由 + 新 view；home 页面不改 |
+| SSE 短轮询 | [stream_service.py](../../../../apps/agent/app/services/stream_service.py) 对 thread 无限制（按 `thread_id` 拉 `thread_events`） | Slice 4 **零改动** — practice thread 的 SSE 直接复用 |
+| 前端 card registry | [registry.js](../../../../apps/web/src/components/agent/cards/registry.js) 已注册 5 个卡 | Slice 4 新增 2 个 renderer（`practice_question` / `practice_summary`）+ 改 `PlanCard.vue` 加点击 |
+| 前端路由 | [router/index.js](../../../../apps/web/src/router/index.js) Slice 3 未加路由；Slice 4 页面 `/agent/practice/:threadId` 新增 | 新路由 + 新 view；home 页面不改 |
 | `useAgentHomeStore` | Slice 3 未改；store 只处理 home thread 事件 | Slice 4 新增 `useAgentPracticeStore`（或轻量复用）承接 practice thread 事件；store 之间**不共享状态** |
 
 ---
@@ -286,7 +286,7 @@ UPDATE kaoyan_agent.learning_activities
    AND ref_type = 'plan_task';
 ```
 
-**代码面修改**：[plan_service.adopt_plan](../../../apps/agent/app/services/plan_service.py) 里 `ref_type="plan_task"` 改为 `ref_type="study_plan"`；Slice 3 的 `test_diagnostic_flow` 若有断言一起改。
+**代码面修改**：[plan_service.adopt_plan](../../../../apps/agent/app/services/plan_service.py) 里 `ref_type="plan_task"` 改为 `ref_type="study_plan"`；Slice 3 的 `test_diagnostic_flow` 若有断言一起改。
 
 ---
 
