@@ -1,7 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { spawnSync } from 'node:child_process'
 
 const EDGE_CHANNEL = 'msedge'
 const DESKTOP_BROWSER_ENV_NAME = 'PLAYWRIGHT_DESKTOP_BROWSER'
@@ -31,22 +30,6 @@ function findMicrosoftEdgeExecutablePath() {
   return getWindowsEdgeCandidates().find((candidate) => isExecutableFile(candidate)) || null
 }
 
-function canLaunchExecutable(executablePath) {
-  if (!executablePath) return false
-
-  try {
-    const result = spawnSync(executablePath, ['--version'], {
-      stdio: 'ignore',
-      timeout: 5000,
-      windowsHide: true
-    })
-
-    return !result.error && result.status === 0
-  } catch {
-    return false
-  }
-}
-
 export function resolveDesktopBrowserUse({ label = 'playwright' } = {}) {
   const preferredBrowser = String(process.env[DESKTOP_BROWSER_ENV_NAME] || 'auto')
     .trim()
@@ -68,7 +51,7 @@ export function resolveDesktopBrowserUse({ label = 'playwright' } = {}) {
   }
 
   if (preferredBrowser === 'edge' || preferredBrowser === 'msedge') {
-    if (edgeExecutablePath && canLaunchExecutable(edgeExecutablePath)) {
+    if (edgeExecutablePath) {
       console.log(`[${label}] browser=${EDGE_CHANNEL}`)
       return {
         browserName: 'chromium',
@@ -77,11 +60,11 @@ export function resolveDesktopBrowserUse({ label = 'playwright' } = {}) {
     }
 
     throw new Error(
-      `${DESKTOP_BROWSER_ENV_NAME}=${preferredBrowser} but Microsoft Edge is unavailable or cannot be launched.`
+      `${DESKTOP_BROWSER_ENV_NAME}=${preferredBrowser} but Microsoft Edge is unavailable.`
     )
   }
 
-  if (edgeExecutablePath && canLaunchExecutable(edgeExecutablePath)) {
+  if (edgeExecutablePath) {
     console.log(`[${label}] browser=${EDGE_CHANNEL}`)
     return {
       browserName: 'chromium',
@@ -89,7 +72,7 @@ export function resolveDesktopBrowserUse({ label = 'playwright' } = {}) {
     }
   }
 
-  console.warn(`[${label}] browser=chromium (Microsoft Edge is installed but cannot be launched)`)
+  console.warn(`[${label}] browser=chromium (Microsoft Edge not found)`)
   return {
     browserName: 'chromium'
   }
