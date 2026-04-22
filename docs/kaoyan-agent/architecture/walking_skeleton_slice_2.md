@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 2：单卡片往返（Web-first 版）
 
-**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/walking_skeleton_plan.md](../decisions/walking_skeleton_plan.md) §Slice 2；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)（C1-C8 卡片协议）
+**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md) §Slice 2；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)（C1-C8 卡片协议）
 
 **目标：** 用户首次进 `/agent` → 看到一条 welcome 文案 + 一张 `self_assessment` 卡 → 填 4 科 level（可选写 notes）→ 提交 → 后端事务写 `self_assessments` + `learning_activities` 两表 → SSE 推 `card.update state=completed` → 前端渲染只读已完成形态 + 顶部 ✓ 已保存。无 LLM、无 plan 生成。
 
@@ -650,7 +650,7 @@ apps/web/src/
     └── useAgentHomePage.js                     # 改：暴露 submitCardAction 方法
 ```
 
-**语言：** 严格保持 [walking_skeleton_slice_1.md](walking_skeleton_slice_1.md) §7 的 JS + JSDoc 决定，**不引入 TS**。原 [walking_skeleton_plan.md](../decisions/walking_skeleton_plan.md) §Slice 2 写的 `registry.ts` / `actions.ts` 是历史口径，本 Slice 2 文档以 `.js` 为准。
+**语言：** 严格保持 [walking_skeleton_slice_1.md](walking_skeleton_slice_1.md) §7 的 JS + JSDoc 决定，**不引入 TS**。原 [kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md) §Slice 2 写的 `registry.ts` / `actions.ts` 是历史口径，本 Slice 2 文档以 `.js` 为准。
 
 ### 9.2 store 改造（关键点）
 

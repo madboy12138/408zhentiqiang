@@ -57,7 +57,7 @@
 
 | 文件 | 内容 |
 |------|------|
-| [walking_skeleton_plan.md](walking_skeleton_plan.md) | 3 slice + P1-P5 已确认 + Slice 3 已提交状态（Web-first 版）|
+| [kaoyan_agent_slice_plan.md](kaoyan_agent_slice_plan.md) | 全 slice 进度总表（Slice 1–3 Walking Skeleton 闭环 + Slice 4/5/6）+ 已落地 vs 延后项（Web-first 版）|
 | [../architecture/walking_skeleton_slice_1.md](../architecture/walking_skeleton_slice_1.md) | Slice 1 详细设计（Web-first 版：apps/web 改造 + fetch+ReadableStream SSE + apps/api 登录复用）|
 | [../architecture/walking_skeleton_slice_2.md](../architecture/walking_skeleton_slice_2.md) | Slice 2 详细设计（welcome + self_assessment 卡片提交往返）|
 | [../architecture/walking_skeleton_slice_3.md](../architecture/walking_skeleton_slice_3.md) | Slice 3 详细设计（完整 onboarding + DeepSeek 计划 + adopt + greeting，commit `fa6bbbc` 已提交）|

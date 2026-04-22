@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 3：LLM + 完整 Onboarding（Web-first 版）
 
-**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/walking_skeleton_plan.md](../decisions/walking_skeleton_plan.md) §Slice 3；[../decisions/journey_1_onboarding.md](../decisions/journey_1_onboarding.md)；[../decisions/journey_2_daily_first_open.md](../decisions/journey_2_daily_first_open.md)；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)
+**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md) §Slice 3；[../decisions/journey_1_onboarding.md](../decisions/journey_1_onboarding.md)；[../decisions/journey_2_daily_first_open.md](../decisions/journey_2_daily_first_open.md)；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)
 
 **目标：** 新用户从 0 走到"有一份 14 天可执行计划"的端到端链路 — `onboarding_welcome` 进度条卡 → `self_assessment` 卡（Slice 2 已做）→ `diagnostic_test` 8 题卡 → `plan_card preview`（DeepSeek 生成）→ 用户 adopt → `study_plans.is_active=TRUE`；次日再访问 → `greeting` 卡（规则引擎，streak=1 + 3 条 bubbles）。
 

@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 4：Plan-Driven Practice（Web-first 版）
 
-**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/walking_skeleton_plan.md](../decisions/walking_skeleton_plan.md)（Slice 1–3 确认 3 个 slice，Slice 4 为新增）；[../decisions/journey_5_practice.md](../decisions/journey_5_practice.md)（Journey #5 主动刷题，P1–P10 子决策）；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)
+**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md)（Slice 1–3 Walking Skeleton 闭环，Slice 4 按旅程扩展）；[../decisions/journey_5_practice.md](../decisions/journey_5_practice.md)（Journey #5 主动刷题，P1–P10 子决策）；[../decisions/agent_protocol_2_cards.md](../decisions/agent_protocol_2_cards.md)
 
 **目标：** 打通"plan → practice → 数据回写"的第一条端到端链路 — 用户在 home thread 的 `plan_card` 上点某个 `plan_task` → 前端 POST `/threads {kind:"practice", parent_thread_id, ref:{plan_task_id}}` → 后端开出 practice thread + 10 题 → 用户逐题作答（学习模式、即时判分、错题自动入本、mastery 回写）→ 第 10 题提交后 emit `practice_summary` + plan_task 标记完成 + home 的 plan_card patch 对应任务打勾。
 

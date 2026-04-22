@@ -17,7 +17,7 @@
 | 5 | [产品形态：对话内卡片](./decisions/product_form.md) | Agent-first 气质、多卡片并置（web portal 实现）、冷启动首屏。 |
 | 6 | [技术栈](./decisions/tech_stack.md) | Vue 3 + FastAPI + PostgreSQL + DeepSeek + 认证/SSE/部署。 |
 | 7 | [仓库结构](./decisions/repo_structure.md) | `apps/web` 就地改造；`apps/agent` 新增；`apps/desktop` 删除；`apps/extension` 延后。 |
-| 8 | [Walking Skeleton 计划](./decisions/walking_skeleton_plan.md) | 3 slice 依赖 + P1-P5 已确认 + Slice 3 已提交状态 + 延后项。 |
+| 8 | [kaoyan-agent Slice 推进计划](./decisions/kaoyan_agent_slice_plan.md) | 全 slice 进度总表（Walking Skeleton = Slice 1–3，已闭环）+ Slice 4/5 现状 + Slice 6 候选 + 已落地 vs 延后项。 |
 | 9 | [Slice 1 详细设计](./architecture/walking_skeleton_slice_1.md) | 管道打通：登录+SSE+空 thread 端到端。 |
 | 10 | [Slice 2 详细设计](./architecture/walking_skeleton_slice_2.md) | 单卡片往返：welcome + self_assessment 提交 + card.update。 |
 | 11 | [Slice 3 详细设计](./architecture/walking_skeleton_slice_3.md) | 完整 onboarding：四科自评、8 题诊断、DeepSeek 14 天计划、adopt、次日 greeting。 |

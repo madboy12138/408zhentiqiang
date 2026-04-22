@@ -1,6 +1,6 @@
 # Walking Skeleton — Slice 1：管道打通（Web-first 版）
 
-**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/tech_stack.md](../decisions/tech_stack.md)；[../decisions/walking_skeleton_plan.md](../decisions/walking_skeleton_plan.md)
+**锚决策：** [../decisions/web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[../decisions/tech_stack.md](../decisions/tech_stack.md)；[../decisions/kaoyan_agent_slice_plan.md](../decisions/kaoyan_agent_slice_plan.md)
 
 **目标：** 用户登录（复用 `apps/api`）→ SSE 建联 → 后端推 echo 消息 → 前端渲染。无卡片、无 LLM、无业务。
 

@@ -45,7 +45,7 @@ type: project
 | `decisions/tech_stack.md` | 删除 Tauri、`@crxjs/vite-plugin`；新增 Web 部署/认证/SSE 传输决策 |
 | `decisions/repo_structure.md` | 删除 `apps/desktop`；标记 `apps/extension` 延后；说明 `apps/web` 改造路径 |
 | `decisions/monorepo_context.md` | 更新 "kaoyanAgent 替代 apps/web" 的表述为"kaoyanAgent 就地改造 apps/web" |
-| `decisions/walking_skeleton_plan.md` | 认证方案、SSE 方案、前端代码路径更新 |
+| `decisions/kaoyan_agent_slice_plan.md`（原 `walking_skeleton_plan.md`）| 认证方案、SSE 方案、前端代码路径更新 |
 | `architecture/walking_skeleton_slice_1.md` | 大范围重写：JWT 存储、fetch+ReadableStream、代码路径从 `apps/desktop` 改 `apps/web`，query-param token 取舍移除 |
 | `decisions/journey_3_bilibili_lecture.md` | 置顶加延后 banner |
 | `decisions/journey_4_local_course_pack.md` | **删除** |
