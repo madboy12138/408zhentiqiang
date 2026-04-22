@@ -48,7 +48,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | 1 | `onboarding_welcome` | #1 | `steps[]`, `current_step` | 开始 |
 | 2 | `self_assessment` | #1 | `subjects[]`, `entries{subject: level}` | 保存 |
 | 3 | `diagnostic_test` | #1 | `questions[]`, `answers{}`, `phase` | 提交 |
-| 4 | `plan_card` | #1/#8 | `variant: preview\|next_day`, `tasks[]`, `rationale` | 采纳/调整 |
+| 4 | `plan_card` | #1/#8 | `tasks[]`, `rationale` | 采纳/调整 |
 | 5 | `greeting` | #2 | `streak`, `pinned_cards_ref[]`, `bubbles[]` | — |
 | 6 | `watch_receipt` | #3/#4 | `source`, `lecture_ref`, `duration_s`, `progress_ratio`, `point_ids[]` | 记录/看真题/刷题 |
 | 7 | `question_sheet` | #5 | `strategy`, `questions[]`, `answers{}`, `time_limit_s?` | 交卷 |
@@ -56,7 +56,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | 9 | `wrong_review` | #6 | `items[]`, `review_mode`, `error_tags[]` | 判对错/重做/掌握 |
 | 10 | `concept_explanation` | #12 | `point_id`, `explanation_md`, `related_questions[]` | 刷 3 题/加入今日计划 |
 | 11 | `inline_thread_trigger` | #7 | `context_card_ref`, `question_text`, `followup_buttons[]` | 按钮分流 |
-| 12 | `daily_retrospective` | #8 | `segments{ plan_completion, evidence, deviation, mastery, wrong_book, agent_summary }` | 生成明日计划 |
+| 12 | `daily_retrospective` | #8 | `status`, `segments{ plan_completion, evidence, deviation, mastery, wrong_book, streak }`, `agent_summary`, `next_day_suggestions`, `next_plan_summary` | 生成明日计划 |
 | 13 | `plan_override` | #12 | `mode: today\|permanent`, `from_chapters[]`, `to_chapters[]` | 确认/取消 |
 
 **扩展规则：** 新增卡片须 PR 更新注册表 + `docs/kaoyan-agent/protocol/card_schemas/<type>.schema.json` + 前端 renderer。
@@ -66,7 +66,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | 类型 | 执行 | 例 |
 |------|------|---|
 | `client` | 纯前端 | `dismiss`, `expand_detail`, `navigate_to_lecture` |
-| `server` | POST → 写库 + 触发 LLM | `submit_answers`, `mark_mastered`, `generate_next_plan` |
+| `server` | POST → 写库 + 触发 LLM | `submit_answers`, `mark_mastered`, `generate_next_day_plan` |
 | `hybrid` | 乐观 UI + 异步落库 | `toggle_select_question`, `toggle_pin` |
 
 统一接口：
@@ -101,7 +101,7 @@ POST /api/v1/cards/action
 | 项 | 决定 |
 |---|------|
 | SSE 事件 | `card.update { card_id, patch, updated_at }` |
-| patch 语义 | JSON Merge Patch（RFC 7396）浅合并 |
+| patch 语义 | 顶层浅合并；`payload` 做一级浅合并；`payload` 内更深对象整体替换 |
 | 定位 | `card_id` |
 | 冲突 | 以服务端 `updated_at` 为准 |
 | 同类型多卡 | 允许（不去重）|
@@ -141,7 +141,7 @@ POST /api/v1/cards/action
 | C2 | 类型注册表 | 13 种 MVP 卡片；扩展须 PR 更新三处（注册表+schema+renderer）|
 | C3 | 动作模型 | `client / server / hybrid`；server 统一 `/api/v1/cards/action` + `idempotency_key` |
 | C4 | 生命周期 | `pending / active / completed / archived / dismissed`；后端权威 |
-| C5 | 更新机制 | `card.update` SSE + JSON Merge Patch；服务端 updated_at 优先 |
+| C5 | 更新机制 | `card.update` SSE + 顶层 / `payload` 一级浅合并；服务端 updated_at 优先 |
 | C6 | 版本兼容 | 同 MAJOR 向后兼容；未知降级 `unknown_card` |
 | C7 | 卡-消息关系 | 声明内嵌 messages，更新走 event；业务证据必须落结构化表 |
 | C8 | 持久化恢复 | messages 还原 + 关联表补权威状态；Pinned Cards 冗余快照 |

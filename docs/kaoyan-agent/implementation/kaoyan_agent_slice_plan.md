@@ -1,12 +1,12 @@
 ---
 name: kaoyan-agent Slice 实施计划
-description: 从 Walking Skeleton（Slice 1-3 onboarding 主链路）起步按旅程逐 slice 扩展；当前 Slice 1-6 已完成
+description: 从 Walking Skeleton（Slice 1-3 onboarding 主链路）起步按旅程逐 slice 扩展；当前 Slice 1-7 已完成
 type: project
 ---
 
 **锚决策：** [web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[tech_stack.md](../decisions/tech_stack.md)；[repo_structure.md](../decisions/repo_structure.md)
 
-**最近更新：** 2026-04-22（迁入 `implementation/`；同步 Slice 5 完成状态、SRS 语义修订与验证结果；Slice 6 实现状态）
+**最近更新：** 2026-04-22（同步 Slice 7 Daily Retrospective + Streak 面板实现、协议与验证结果）
 **原始范围（Walking Skeleton）：** MVP 旅程 #1 完整 + #2 最薄（仅次日 greeting 模板），分 Slice 1-3
 **当前实际范围：** Walking Skeleton 主链路已于 Slice 3 完成；后续按旅程继续扩 slice，不再与"Walking Skeleton"边界绑定
 **实施模式：** 每个 slice 一个 sub-branch `feature/kaoyan-agent-slice-{n}` → 合回 `feature/kaoyan-agent`；每 slice 以验收脚本作为 PR merge gate；超出当前 slice 的功能 MUST 推到下一 slice（避免 scope creep）
@@ -21,6 +21,7 @@ type: project
 | 4 | Plan-Driven Practice（plan_task 点击 → 练习 thread → 10 题单选 → 错题入本 → plan_card 打勾） | #5 | 已完成 | `12068bd` / `4675507`；[slice_4 文档](./slices/walking_skeleton_slice_4.md) |
 | 5 | Wrong Book Review（SRS 到期选题 → 10 题复习 → `mastered` 判定 → plan_card + `wrong_book_card` 同步） | #6 | 已完成 | [slice_5 文档](./slices/walking_skeleton_slice_5.md) |
 | 6 | Inline Concept Explainer（题卡下"问 Agent" + 真流式 SSE + Markdown/KaTeX + `concept_explained` 写入） | #7 | 已完成 | `466c759`；[slice_6 文档](./slices/walking_skeleton_slice_6.md) |
+| 7 | Daily Retrospective + Streak 面板（D+1 首开自动复盘卡 + 7 段证据聚合 + LLM 结构化评价 + 生成明日计划 + 未完成滚入 ≤3 次） | #8 | 已完成 | [slice_7 文档](./slices/walking_skeleton_slice_7.md) |
 
 ## 3 切片依赖图（Walking Skeleton 原初架构，保留作历史参考）
 
@@ -122,6 +123,20 @@ Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Ske
 | 明确不做 | 首页 `@` 提问、Tool-calling、👍👎 埋点、长会话记忆 / pgvector / RAG、多 inline 并行、inline 内启动 practice/review、图片/音频、回答溯源、`view_analysis` 等 5 个 followup 的真 handler |
 | 文档 | [slice_6 文档](./slices/walking_skeleton_slice_6.md) |
 
+## Slice 7：Daily Retrospective + Streak 面板（已完成）
+
+| 项 | 内容 |
+|---|------|
+| 目标 | D+1 首开 `/agent` 时，若前一 UTC 自然日有 `LearningActivity` 且未生成复盘，则在 greeting 前推 `daily_retrospective` pending 卡；零活动日不生成 |
+| 旅程 | #8 MVP |
+| 数据模型 | 新增 `daily_retrospectives`；复用 `plan_tasks.completed_at / skipped_at / manual_completed_at / rolled_to_date / rolled_from_task_id / rolled_count` |
+| 协议 | `daily_retrospective:1`；`agent_summary / next_day_suggestions / next_plan_summary` 位于 payload 顶层；`segments` 只保存一次性聚合数据；`card.update` 走顶层 + `payload` 一级浅合并 |
+| 后端 | `retrospective_service` 聚合 UTC 日窗口、创建 pending 行、后台 DeepSeek JSON 评价、fallback、反思更新、明日计划生成；`ensure_initial_home_messages` 顺序为 retrospective → greeting → wrong_book |
+| 前端 | `DailyRetrospectiveCard.vue` + registry；直接复用 `CardPart.submitAction`，不新增 REST endpoint 或 action client；覆盖 pending / active / fallback / completed 四态 |
+| 验证 | `apps/agent/tests/test_retrospective_slice7.py`；`DailyRetrospectiveCard.spec.js`；`useAgentHomeStore.spec.js`；`slice7-retrospective.edge.spec.js` |
+| 明确不做 | 关闭时询问、复盘历史页、周/月复盘、情感专用 prompt、manual per-task 滚入选择、lecture 证据判定 |
+| 文档 | [slice_7 文档](./slices/walking_skeleton_slice_7.md) |
+
 ## P1-P5 已确认项（Slice 3 完成时的锁定）
 
 | # | 项 | 状态 |
@@ -152,14 +167,16 @@ Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Ske
 | Mastery update（`consecutive_correct` + `review_count`）| Slice 4 / Slice 5 |
 | concept / ad_hoc（Journey #7 MVP）| Slice 6 |
 | 真流式 SSE 卡片 | Slice 6 |
+| retrospective / streak 可视化面板（Journey #8 MVP）| Slice 7 |
+| 未完成任务滚入 `rolled_to_date / rolled_count` 首次真正写入 | Slice 7 |
+| 明日单日 plan 生成链路（与 Slice 3 14 天初生成独立）| Slice 7 |
 
 ### 仍延后
 
 | 功能 | 延后到 |
 |------|-------|
 | Deep 诊断（20+ 题）| Onboarding v1.1 |
-| retrospective / streak 可视化面板 | Slice 7 候选 |
-| 错题本独立筛选页 / `removed_at` / `manual_flag` / `manual_mastered` UI | Slice 7 候选或补丁 slice |
+| 错题本独立筛选页 / `removed_at` / `manual_flag` / `manual_mastered` UI | Slice 8 候选或补丁 slice |
 | watch_receipt | 与 journey_3 一起，Walking Skeleton 合入 main 后独立 track |
 | **浏览器插件 + B 站王道课看课链路（journey_3）** | **Walking Skeleton 合入 main 后另起 track** |
 | **本地课程包（journey_4）** | **删除，不再规划** |
@@ -169,6 +186,12 @@ Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Ske
 | Pinned Cards 规则引擎 | 静态 1 张（Onboarding 未完则 pin welcome）|
 | pgvector / RAG | v1.1 |
 | 卡片 `minimized` 态 + mini dock | v1.1（见 [product_form.md](../decisions/product_form.md)）|
+| 复盘 "关闭时询问" / `beforeunload` 上报（R1 前半段）| v1.1 |
+| 复盘历史列表页 `/agent/retros` / 日期筛选（R8）| Slice 8 候选 |
+| 情感连接专用 prompt 分支（R10）| Journey #8 扩展 |
+| 周 / 月复盘（R12）| v1.1 |
+| mastery 历史快照（`user_knowledge_state_snapshots`，支持真正 delta 对比）| 周月复盘前置 |
+| lecture 任务证据判定 | 随 Journey #3 track |
 
 ## Web-first pivot 触发的与旧版（桌面/Tauri）差异
 

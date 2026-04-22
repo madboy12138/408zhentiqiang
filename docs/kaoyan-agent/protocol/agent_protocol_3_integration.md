@@ -74,7 +74,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 | `plan_card` | `adjust` | 更新 `plan_tasks` | — | — | — |
 | `plan_override` | `confirm_today` | `study_plans.manual_override=TRUE` + `plan_tasks` 替换 | — | — | — |
 | `plan_override` | `confirm_permanent` | 触发重新规划（重算 `study_plans`）| — | — | — |
-| `daily_retrospective` | `generate_next` | `daily_retrospectives` + 调 `generate_next_day_plan` | — | — | — |
+| `daily_retrospective` | `generate_next_day_plan` | `daily_retrospectives` + 调 `generate_next_day_plan` | — | — | — |
 | `self_assessment` | `save` | `self_assessments` | — | 初始化（subject 粒度）| — |
 | `inline_thread_trigger` | `expand` | 创建子 `threads` | — | — | — |
 
@@ -94,7 +94,7 @@ originSessionId: 119638de-ebfc-49f8-b735-becd1e146a2f
 |--------|------|---|
 | 纯视觉 | 全乐观 | 展开/折叠、选中题、dismiss |
 | 轻副作用 | 乐观 + 异步落库 | toggle pin、标已读 |
-| 重副作用 | 阻塞 + loading | submit_answers、adopt plan、generate_next |
+| 重副作用 | 阻塞 + loading | submit_answers、adopt plan、generate_next_day_plan |
 | 离线 | IndexedDB 队列 → 恢复后重放，同 `idempotency_key` |
 
 失败反馈：

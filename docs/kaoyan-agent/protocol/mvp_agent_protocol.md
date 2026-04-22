@@ -214,7 +214,7 @@ DeepSeek structured JSON output，OpenAI 兼容。
 | handler | 说明 | 例 |
 |---------|------|---|
 | `client` | 纯前端 | `dismiss`, `expand_detail`, `navigate_to_lecture` |
-| `server` | POST → 写库 + 触发 LLM | `submit_answers`, `mark_mastered`, `generate_next_plan` |
+| `server` | POST → 写库 + 触发 LLM | `submit_answers`, `mark_mastered`, `generate_next_day_plan` |
 | `hybrid` | 乐观 UI + 异步落库 | `toggle_select_question`, `toggle_pin` |
 
 统一接口：
@@ -257,12 +257,12 @@ SSE `card.update`：
 ```json
 {
   "card_id": "uuid-v7",
-  "patch": { "state": "completed", "payload_patch": {...}, "actions": [...] },
+  "patch": { "state": "completed", "payload": {...}, "actions": [...] },
   "updated_at": "2026-04-21T10:05:30+08:00"
 }
 ```
 
-- JSON Merge Patch（RFC 7396）浅合并。
+- 合并语义：顶层浅合并；`payload` 做一级浅合并；`payload` 内更深对象整体替换。
 - 服务端 `updated_at` 优先；客户端较旧则丢弃本地乐观态。
 
 ### 3.6 版本兼容（C6）
@@ -350,7 +350,7 @@ SSE `card.update`：
 | `plan_card` | `adjust` | 更新 `plan_tasks` | — | — |
 | `plan_override` | `confirm_today` | `study_plans.manual_override=TRUE` | — | — |
 | `plan_override` | `confirm_permanent` | 触发重新规划 | — | — |
-| `daily_retrospective` | `generate_next` | `daily_retrospectives` + 调 `generate_next_day_plan` | — | — |
+| `daily_retrospective` | `generate_next_day_plan` | `daily_retrospectives` + 调 `generate_next_day_plan` | — | — |
 | `self_assessment` | `save` | `self_assessments` | — | subject 初始化 |
 | `inline_thread_trigger` | `expand` | 创建子 `threads` | — | — |
 
