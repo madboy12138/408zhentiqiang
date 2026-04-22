@@ -173,6 +173,65 @@ function createAgentInlineStore() {
     })
   }
 
+  function appendToolCall(messageId, payload = {}) {
+    const normalizedMessageId = String(messageId || payload?.message_id || activeMessageId.value || '').trim()
+    const message = ensureMessage(normalizedMessageId)
+    if (!message) return
+
+    const toolCallId = String(payload?.tool_call_id || '').trim()
+    const existingIndex = message.parts.findIndex(
+      (part) => part?.type === 'tool_call' && part.tool_call_id === toolCallId
+    )
+    const nextPart = {
+      type: 'tool_call',
+      tool_call_id: toolCallId,
+      name: String(payload?.name || ''),
+      arguments: payload?.arguments && typeof payload.arguments === 'object' ? payload.arguments : {},
+      round: Number(payload?.round || 0),
+      status: String(payload?.status || 'running')
+    }
+    if (existingIndex >= 0) {
+      message.parts.splice(existingIndex, 1, {
+        ...message.parts[existingIndex],
+        ...nextPart
+      })
+      return
+    }
+    message.parts.push(nextPart)
+  }
+
+  function completeToolCall(messageId, toolCallId, payload = {}) {
+    const normalizedMessageId = String(messageId || payload?.message_id || activeMessageId.value || '').trim()
+    const message = ensureMessage(normalizedMessageId)
+    if (!message) return
+
+    const normalizedToolCallId = String(toolCallId || payload?.tool_call_id || '').trim()
+    const existingIndex = message.parts.findIndex(
+      (part) => part?.type === 'tool_call' && part.tool_call_id === normalizedToolCallId
+    )
+    const patch = {
+      result: payload?.result ?? null,
+      error: payload?.error ?? null,
+      duration_ms: payload?.duration_ms,
+      status: payload?.error ? 'error' : String(payload?.status || 'ok')
+    }
+    if (existingIndex >= 0) {
+      message.parts.splice(existingIndex, 1, {
+        ...message.parts[existingIndex],
+        ...patch
+      })
+      return
+    }
+    message.parts.push({
+      type: 'tool_call',
+      tool_call_id: normalizedToolCallId,
+      name: String(payload?.name || ''),
+      arguments: {},
+      round: 0,
+      ...patch
+    })
+  }
+
   function appendMessageDelta(payload = {}) {
     if (payload?.type === 'followup_actions') {
       appendFollowupActions(payload)
@@ -219,6 +278,22 @@ function createAgentInlineStore() {
       return
     }
 
+    if (eventName === 'tool.call') {
+      appendToolCall(payload?.message_id, {
+        ...(payload || {}),
+        status: 'running'
+      })
+      return
+    }
+
+    if (eventName === 'tool.result') {
+      completeToolCall(payload?.message_id, payload?.tool_call_id, {
+        ...(payload || {}),
+        status: payload?.error ? 'error' : 'ok'
+      })
+      return
+    }
+
     if (eventName === 'message.end') {
       finishMessage(payload || {}, meta?.eventId)
     }
@@ -244,6 +319,8 @@ function createAgentInlineStore() {
     setThreadLoading,
     setThreadError,
     setConnectionStatus,
+    appendToolCall,
+    completeToolCall,
     handleStreamEvent
   }
 }

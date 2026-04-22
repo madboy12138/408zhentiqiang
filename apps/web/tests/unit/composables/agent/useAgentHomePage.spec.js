@@ -180,4 +180,55 @@ describe('useAgentHomePage review entry', () => {
 
     mounted.unmount()
   })
+
+  it('routes ask_agent card actions to the inline page when the backend returns a thread id', async () => {
+    agentClientState.submitCardActionRequest.mockResolvedValue({
+      result: {
+        thread_id: 'inline-thread-1'
+      }
+    })
+
+    const { useAgentHomePage } = await import('../../../../src/composables/agent/useAgentHomePage.js')
+    const mounted = await mountComposable(() => useAgentHomePage())
+
+    await mounted.exposed.submitCardAction({
+      cardId: 'home-ask-card',
+      actionId: 'ask_agent',
+      payload: {}
+    })
+
+    expect(routerPushMock).toHaveBeenCalledWith({
+      name: 'agent-inline',
+      params: {
+        threadId: 'inline-thread-1'
+      }
+    })
+
+    mounted.unmount()
+  })
+
+  it('does not navigate for other home card actions without a returned thread id', async () => {
+    agentClientState.submitCardActionRequest.mockResolvedValue({
+      result: {
+        status: 'saved'
+      }
+    })
+
+    const { useAgentHomePage } = await import('../../../../src/composables/agent/useAgentHomePage.js')
+    const mounted = await mountComposable(() => useAgentHomePage())
+
+    await mounted.exposed.submitCardAction({
+      cardId: 'retrospective-card',
+      actionId: 'add_reflection',
+      payload: { text: '复盘' }
+    })
+
+    expect(routerPushMock).not.toHaveBeenCalled()
+    expect(sseClientState.connect).toHaveBeenCalledWith({
+      threadId: 'home-thread-1',
+      lastEventId: ''
+    })
+
+    mounted.unmount()
+  })
 })

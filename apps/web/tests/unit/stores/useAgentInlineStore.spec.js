@@ -101,4 +101,55 @@ describe('useAgentInlineStore', () => {
       }
     ])
   })
+
+  it('records tool call and result events as message parts', () => {
+    store.handleStreamEvent('message.start', { message_id: 'assistant-tool', role: 'assistant' }, { eventId: '1' })
+    store.handleStreamEvent(
+      'tool.call',
+      {
+        message_id: 'assistant-tool',
+        tool_call_id: 'call-1',
+        name: 'get_today_plan',
+        arguments: {},
+        round: 1
+      },
+      { eventId: '2' }
+    )
+    store.handleStreamEvent(
+      'tool.result',
+      {
+        message_id: 'assistant-tool',
+        tool_call_id: 'call-1',
+        result: { tasks_count: 2 },
+        error: null,
+        duration_ms: 15
+      },
+      { eventId: '3' }
+    )
+    store.handleStreamEvent('content.delta', {
+      message_id: 'assistant-tool',
+      index: 1,
+      type: 'text',
+      text_delta: '今天有 2 项计划。'
+    })
+
+    expect(store.messages.value[0].parts).toEqual([
+      {
+        type: 'tool_call',
+        tool_call_id: 'call-1',
+        name: 'get_today_plan',
+        arguments: {},
+        round: 1,
+        status: 'ok',
+        result: { tasks_count: 2 },
+        error: null,
+        duration_ms: 15
+      },
+      {
+        type: 'text',
+        text: '今天有 2 项计划。'
+      }
+    ])
+    expect(store.lastEventId.value).toBe('3')
+  })
 })

@@ -112,6 +112,16 @@ export function useAgentHomePage() {
       return result
     }
 
+    if (actionId === 'ask_agent' && nextThreadId) {
+      await router.push({
+        name: 'agent-inline',
+        params: {
+          threadId: nextThreadId
+        }
+      })
+      return result
+    }
+
     if (agentHomeStore.thread.value?.id) {
       agentSseClient.connect({
         threadId: agentHomeStore.thread.value.id,

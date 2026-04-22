@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
 import MarkdownPart from '../components/agent/parts/MarkdownPart.vue'
+import ToolCallPart from '../components/agent/parts/ToolCallPart.vue'
 import { useAgentInlinePage } from '../composables/agent/useAgentInlinePage'
 
 const route = useRoute()
@@ -63,6 +64,7 @@ const connectionDetail = computed(() => {
 })
 
 const titleText = computed(() => {
+  if (contextSnapshot.value?.source === 'home') return '自由追问'
   const stem = String(contextSnapshot.value?.stem || '').trim()
   if (!stem) return '题目追问'
   return stem.length > 48 ? `${stem.slice(0, 48)}...` : stem
@@ -70,6 +72,9 @@ const titleText = computed(() => {
 
 const contextMeta = computed(() => {
   const snapshot = contextSnapshot.value || {}
+  if (snapshot.source === 'home') {
+    return `Home · ${routeThreadId.value.slice(0, 8)}`
+  }
   const parts = [
     snapshot.source === 'review' ? 'Review' : 'Practice',
     snapshot.section,
@@ -80,6 +85,10 @@ const contextMeta = computed(() => {
 
 const canSend = computed(() => {
   return Boolean(draftText.value.trim()) && !sending.value && !hasInProgressTurn.value && isLoggedIn.value
+})
+
+const composerPlaceholder = computed(() => {
+  return contextSnapshot.value?.source === 'home' ? '继续问 Agent...' : '继续问这道题...'
 })
 
 async function scrollFeedToBottom() {
@@ -112,7 +121,13 @@ function onComposerKeydown(event) {
 }
 
 watch(
-  () => messages.value.map((message) => `${message.id}:${message.text}:${message.parts.length}:${message.status}`).join('|'),
+  () => messages.value.map((message) => {
+    const toolState = (message.parts || [])
+      .filter((part) => part.type === 'tool_call')
+      .map((part) => `${part.tool_call_id}:${part.status}:${part.duration_ms ?? ''}`)
+      .join(',')
+    return `${message.id}:${message.text}:${message.parts.length}:${message.status}:${toolState}`
+  }).join('|'),
   () => void scrollFeedToBottom()
 )
 
@@ -130,7 +145,9 @@ onBeforeUnmount(() => {
 <template>
   <div class="agent-inline-page">
     <header class="inline-header">
-      <button type="button" class="ghost-btn back-btn" @click="backToQuestion">返回题目</button>
+      <button type="button" class="ghost-btn back-btn" @click="backToQuestion">
+        {{ contextSnapshot?.source === 'home' ? '返回首页' : '返回题目' }}
+      </button>
       <div class="header-copy">
         <p class="eyebrow">{{ contextMeta }}</p>
         <h1>{{ titleText }}</h1>
@@ -165,7 +182,9 @@ onBeforeUnmount(() => {
 
           <div v-if="!messages.length" class="empty-state">
             <p class="empty-title">可以开始追问</p>
-            <p class="empty-body">这次对话会围绕当前题目上下文回答。</p>
+            <p class="empty-body">
+              {{ contextSnapshot?.source === 'home' ? '这次对话会结合首页学习状态回答。' : '这次对话会围绕当前题目上下文回答。' }}
+            </p>
           </div>
 
           <article
@@ -179,6 +198,7 @@ onBeforeUnmount(() => {
               <template v-for="(part, index) in message.parts" :key="`${message.id}-${part.type}-${index}`">
                 <pre v-if="message.role === 'user' && part.type === 'text'" class="user-text">{{ part.text }}</pre>
                 <MarkdownPart v-else-if="part.type === 'text'" :text="part.text" />
+                <ToolCallPart v-else-if="part.type === 'tool_call'" :part="part" />
                 <FollowupActionsBar
                   v-else-if="part.type === 'followup_actions'"
                   :actions="part.actions"
@@ -197,7 +217,7 @@ onBeforeUnmount(() => {
           <textarea
             v-model="draftText"
             rows="3"
-            placeholder="继续问这道题..."
+            :placeholder="composerPlaceholder"
             :disabled="sending || hasInProgressTurn || !isLoggedIn"
             @keydown="onComposerKeydown"
           ></textarea>
