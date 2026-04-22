@@ -1,26 +1,26 @@
 ---
-name: kaoyan-agent Slice 推进计划
-description: 从 Walking Skeleton（Slice 1–3 onboarding 闭环）起步按旅程逐 slice 扩展；当前 Slice 4 已落地、Slice 5 已完成、Slice 6 设计完成（journey #7）
+name: kaoyan-agent Slice 实施计划
+description: 从 Walking Skeleton（Slice 1-3 onboarding 主链路）起步按旅程逐 slice 扩展；当前 Slice 1-6 已完成
 type: project
 ---
 
 **锚决策：** [web_first_pivot.md](../decisions/web_first_pivot.md)（2026-04-22 pivot）；[tech_stack.md](../decisions/tech_stack.md)；[repo_structure.md](../decisions/repo_structure.md)
 
-**最近更新：** 2026-04-22（同步 Slice 5 完成状态、SRS 语义修订与验证结果；Slice 6 设计文档落地）
-**原始范围（Walking Skeleton）：** MVP 旅程 #1 完整 + #2 最薄（仅次日 greeting 模板），分 Slice 1–3
-**当前实际范围：** Walking Skeleton 闭环已于 Slice 3 完成；后续按旅程继续扩 slice，不再与"Walking Skeleton"边界绑定
-**推进模式：** 每个 slice 一个 sub-branch `feature/kaoyan-agent-slice-{n}` → 合回 `feature/kaoyan-agent`；每 slice 以验收脚本作为 PR merge gate；超出当前 slice 的功能 MUST 推到下一 slice（避免 scope creep）
+**最近更新：** 2026-04-22（迁入 `implementation/`；同步 Slice 5 完成状态、SRS 语义修订与验证结果；Slice 6 实现状态）
+**原始范围（Walking Skeleton）：** MVP 旅程 #1 完整 + #2 最薄（仅次日 greeting 模板），分 Slice 1-3
+**当前实际范围：** Walking Skeleton 主链路已于 Slice 3 完成；后续按旅程继续扩 slice，不再与"Walking Skeleton"边界绑定
+**实施模式：** 每个 slice 一个 sub-branch `feature/kaoyan-agent-slice-{n}` → 合回 `feature/kaoyan-agent`；每 slice 以验收脚本作为 PR merge gate；超出当前 slice 的功能 MUST 推到下一 slice（避免 scope creep）
 
 ## Slice 状态总览
 
 | Slice | 主题 | 旅程 | 状态 | 关键 commit / 文档 |
 |---|---|---|---|---|
-| 1 | 管道打通（登录接入 apps/api + fetch+ReadableStream SSE + thread + 4 表） | 基础设施 | 已落地 | `3b3c518` / `ae636d9` / `964d7ff` / `5060b27` / `c869dd6`；[slice_1 文档](./slices/walking_skeleton_slice_1.md) |
-| 2 | 单卡往返（`self_assessment` + `cards/action` + idempotency） | #1 薄片 | 已落地 | `bf2e245` / `17f6a11` / `38d6703` / `4a9d9b6`；[slice_2 文档](./slices/walking_skeleton_slice_2.md) |
-| 3 | LLM + 完整 Onboarding + Greeting（8 题诊断 → DeepSeek 14 天计划 → adopt → 次日 greeting） | #1 / #2 | 已落地 | `b46899d` / `fa6bbbc` / `f165f43`；[slice_3 文档](./slices/walking_skeleton_slice_3.md) |
-| 4 | Plan-Driven Practice（plan_task 点击 → 练习 thread → 10 题单选 → 错题入本 → plan_card 打勾） | #5 | 已落地 | `12068bd` / `4675507`；[slice_4 文档](./slices/walking_skeleton_slice_4.md) |
-| 5 | Wrong Book Review（SRS 到期选题 → 10 题复习 → `mastered` 判定 → plan_card + `wrong_book_card` 同步） | #6 | 已完成 | 见本提交；[slice_5 文档](./slices/walking_skeleton_slice_5.md) |
-| 6 | Inline Concept Explainer（题卡下"问 Agent" + 真流式 SSE + Markdown/KaTeX + `concept_explained` 落库） | #7 | 设计完成，待实施 | [slice_6 文档](./slices/walking_skeleton_slice_6.md) |
+| 1 | 管道打通（登录接入 apps/api + fetch+ReadableStream SSE + thread + 4 表） | 基础设施 | 已完成 | `3b3c518` / `ae636d9` / `964d7ff` / `5060b27` / `c869dd6`；[slice_1 文档](./slices/walking_skeleton_slice_1.md) |
+| 2 | 单卡往返（`self_assessment` + `cards/action` + idempotency） | #1 薄片 | 已完成 | `bf2e245` / `17f6a11` / `38d6703` / `4a9d9b6`；[slice_2 文档](./slices/walking_skeleton_slice_2.md) |
+| 3 | LLM + 完整 Onboarding + Greeting（8 题诊断 → DeepSeek 14 天计划 → adopt → 次日 greeting） | #1 / #2 | 已完成 | `b46899d` / `fa6bbbc` / `f165f43`；[slice_3 文档](./slices/walking_skeleton_slice_3.md) |
+| 4 | Plan-Driven Practice（plan_task 点击 → 练习 thread → 10 题单选 → 错题入本 → plan_card 打勾） | #5 | 已完成 | `12068bd` / `4675507`；[slice_4 文档](./slices/walking_skeleton_slice_4.md) |
+| 5 | Wrong Book Review（SRS 到期选题 → 10 题复习 → `mastered` 判定 → plan_card + `wrong_book_card` 同步） | #6 | 已完成 | [slice_5 文档](./slices/walking_skeleton_slice_5.md) |
+| 6 | Inline Concept Explainer（题卡下"问 Agent" + 真流式 SSE + Markdown/KaTeX + `concept_explained` 写入） | #7 | 已完成 | `466c759`；[slice_6 文档](./slices/walking_skeleton_slice_6.md) |
 
 ## 3 切片依赖图（Walking Skeleton 原初架构，保留作历史参考）
 
@@ -34,9 +34,9 @@ Slice 2 单卡往返（self_assessment + cards/action + idempotency）
 Slice 3 LLM + Onboarding 全流程（4 卡 + DeepSeek + greeting）
 ```
 
-Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skeleton 之后的按旅程扩展，沿用相同命名节奏与 sub-branch 工作流。
+Slice 3 收尾即 Walking Skeleton 主链路达成。Slice 4+ 属于 Walking Skeleton 之后的按旅程扩展，沿用相同命名节奏与 sub-branch 工作流。
 
-## Slice 1：管道打通（已落地）
+## Slice 1：管道打通（已完成）
 
 | 项 | 内容 |
 |---|------|
@@ -50,20 +50,20 @@ Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skelet
 | 验收 | 现用登录 → 访问 `/agent` → SSE 建联 → 后端 echo `hello, user_id=<bigint>` → 前端渲染；断网 5s 自动续传（`Last-Event-ID` header）；原 `/exam-select` / `/wrong-book` 等路由回归正常 |
 | 规模 | 后端 ~400 行；前端 ~250 行（复用现用 auth/refresh 后代码量比原估算低 150 行）|
 
-## Slice 2：单卡片往返（已落地）
+## Slice 2：单卡片往返（已完成）
 
 | 项 | 内容 |
 |---|------|
 | 新建表 | `self_assessments` / `learning_activities`（最小字段，`alignment` 先留空）|
 | 后端 | `POST /cards/action` 统一入口 + `idempotency_key` 5min 缓存；`self_assessment` handler：写 2 表事务 → SSE `card.update state=completed` |
 | 推卡触发 | 硬编码：登录后首 Thread 无 `self_assessment` 记录 → 自动推（Slice 3 改由 LLM 决定）|
-| Schema 校验 | 后端 `jsonschema` 按 `card_schemas/self_assessment.schema.json` 校验 |
-| 前端 | `apps/web/src/components/cards/registry.ts` + `cards/SelfAssessment.vue` + `services/actions.ts`（idempotency_key 生成 uuid v4）|
+| Schema 校验 | 后端 `jsonschema` 按 [self_assessment.schema.json](../protocol/card_schemas/self_assessment.schema.json) 校验 |
+| 前端 | `apps/web/src/components/agent/cards/registry.js` + `cards/SelfAssessmentCard.vue` + `services/cardActionClient.js`（idempotency_key 生成 uuid v4）|
 | 验收 | 首次登录见卡 → 填 4 科 → 提交 → DB 2 表各 1 条；同 idempotency_key 重复 POST 返缓存；故意 5xx 验回滚 |
 | SSE 策略 | 整包一次发（state pending→active），真流式延后 |
 | 规模 | 后端 ~600 行；前端 ~500 行 |
 
-## Slice 3：LLM + 完整 Onboarding（已落地）
+## Slice 3：LLM + 完整 Onboarding（已完成）
 
 | 项 | 内容 |
 |---|------|
@@ -78,7 +78,7 @@ Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skelet
 | 降级 | DeepSeek 空 API key / timeout / HTTP error / invalid JSON / schema violation → plan_card active + error + regenerate；已覆盖空 key、schema violation 与端到端 degrade 路径 |
 | 规模 | 后端 ~1500 行；前端 ~1200 行 |
 
-## Slice 4：Plan-Driven Practice（已落地）
+## Slice 4：Plan-Driven Practice（已完成）
 
 | 项 | 内容 |
 |---|------|
@@ -88,7 +88,7 @@ Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skelet
 | 选题策略 | 三档：`plan_aligned_by_points` → `plan_aligned_by_section` → `plan_aligned_relaxed` |
 | 后端 | `practice_service`（`with_for_update` 锁会话 + `begin_nested + IntegrityError` UPSERT）；`PracticeQuestionSubmitHandler` + `PlanCardStartPracticeHandler`；finish 时写 `LearningActivity`、打勾 `plan_card`、错题入 `public.wrong_book_items`（legacy shape） |
 | 前端 | `/agent/practice/:threadId` + `useAgentPracticeStore` + `PracticeQuestionCard` + `PracticeSummaryCard`；`PlanCard` 放开 practice task 点击 |
-| 测试 | `tests/test_practice_slice4.py` 覆盖 thread 复用 / plan_task_invalid / 三档策略 / 10 题闭环 / 强制错误回滚 / 元数据保留 |
+| 测试 | `tests/test_practice_slice4.py` 覆盖 thread 复用 / plan_task_invalid / 三档策略 / 10 题全流程 / 强制错误回滚 / 元数据保留 |
 | 文档 | [slice_4 文档](./slices/walking_skeleton_slice_4.md) |
 
 ## Slice 5：Wrong Book Review（已完成）
@@ -107,21 +107,22 @@ Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skelet
 | 验证 | `apps/agent` 全量测试 46 passed；`apps/web` unit/build 通过；Playwright 覆盖 `wrong_book_card` 与 `plan_card` 两个入口、summary、F5 回放与 DB 状态 |
 | 文档 | [slice_5 文档](./slices/walking_skeleton_slice_5.md) |
 
-## Slice 6：Inline Concept Explainer（设计完成，待实施）
+## Slice 6：Inline Concept Explainer（已完成）
 
 | 项 | 内容 |
 |---|------|
-| 目标 | 把 "被问" 能力真正接上：practice/review 题卡 submitted 态挂 "问 Agent" → inline thread → DeepSeek 真流式回答 → Markdown + KaTeX 渲染 → 10 轮滚动；每轮落 `LearningActivity(type='concept_explained')` 留证据 |
+| 目标 | practice/review 题卡 submitted 态挂 "问 Agent" → inline thread → DeepSeek 真流式回答 → Markdown + KaTeX 渲染 → 10 轮滚动；每轮写 `LearningActivity(type='concept_explained')` 留证据 |
 | 旅程 | #7 MVP |
 | 锚决策 | [journey_7_inline_question.md](../journeys/journey_7_inline_question.md) Q1–Q12 + Slice 6 本地 S6-A~G |
-| 数据模型 | 0006 空迁移占位；沿用 `threads.kind='inline'` / `learning_activities.type='concept_explained'` / `ref_type='concept_explanation'` — 均已在 0001 allowlist |
-| 协议 | 首次真正启用 `content.delta text_delta` 分片推 + `content.delta followup_actions`；新端点 `POST /api/v1/threads/{id}/messages`（Idempotency-Key） |
-| 后端 | `stream_chat_completion`（DeepSeek `stream=true`）+ `inline_service.run_inline_streaming_turn`（后台 asyncio + `background_tasks.submit`）；2 个新 handler `practice_question.ask_agent` / `review_question.ask_agent`（submitted-only）；context snapshot 以 `role='system'` message 持久化 |
-| 前端 | `/agent/inline/:threadId` + `AgentInlineView` + `useAgentInlineStore` + `useAgentInlinePage` + `agentInlineClient`；`MarkdownPart`（markdown-it + KaTeX）+ `FollowupActionsBar`（硬编码模板，仅 `copy_answer` / `close_inline` 本 slice 可点击） |
+| 数据模型 | 无新增迁移；沿用 `threads.kind='inline'` / `learning_activities.type='concept_explained'` / `ref_type='concept_explanation'` — 均已在 0001 allowlist |
+| 协议 | 已启用 `content.delta text_delta` 分片推 + `content.delta followup_actions`；新端点 `POST /api/v1/threads/{id}/messages`（Idempotency-Key） |
+| 后端 | 已实现 `stream_chat_completion`（DeepSeek `stream=true`）+ `inline_service.run_inline_streaming_turn`（后台 asyncio + `background_tasks.submit`）；2 个新 handler `practice_question.ask_agent` / `review_question.ask_agent`（submitted-only）；context snapshot 以 `role='system'` message 持久化 |
+| 前端 | 已实现 `/agent/inline/:threadId` + `AgentInlineView` + `useAgentInlineStore` + `useAgentInlinePage` + `agentInlineClient`；`MarkdownPart`（markdown-it + KaTeX）+ `FollowupActionsBar`（硬编码模板，仅 `copy_answer` / `close_inline` 本 slice 可点击） |
+| 验证 | `apps/agent/tests/test_inline_slice6.py`；`apps/web/tests/unit/components/agent/PracticeQuestionCard.slice6.spec.js`；`apps/web/tests/unit/components/agent/FollowupActionsBar.spec.js` |
 | 明确不做 | 首页 `@` 提问、Tool-calling、👍👎 埋点、长会话记忆 / pgvector / RAG、多 inline 并行、inline 内启动 practice/review、图片/音频、回答溯源、`view_analysis` 等 5 个 followup 的真 handler |
 | 文档 | [slice_6 文档](./slices/walking_skeleton_slice_6.md) |
 
-## P1-P5 已确认项（Slice 3 落地时的锁定）
+## P1-P5 已确认项（Slice 3 完成时的锁定）
 
 | # | 项 | 状态 |
 |---|---|------|
@@ -139,23 +140,24 @@ Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skelet
 - [journey_6_wrong_review.md](../journeys/journey_6_wrong_review.md)：W1–W10（SRS 间隔、错因标签、自动掌握阈值、手动掌握、会话与 practice 关系、提交粒度、上次错答展示、主观题、scope 选择、自定义标签）
 - [walking_skeleton_slice_5.md](./slices/walking_skeleton_slice_5.md) §1：S5-A~D（选题 100% SRS 到期、只做 single_choice、mastery skip 兜底、home 错题卡同步口径）
 
-## 已落地项 vs 仍延后项（持续更新）
+## 已完成项 vs 仍延后项（持续更新）
 
-### 已落地（从原 "Walking Skeleton 延后项" 表迁出）
+### 已完成（从原 "Walking Skeleton 延后项" 表迁出）
 
-| 功能 | 落地 slice |
+| 功能 | 完成 slice |
 |------|-----------|
 | practice / `plan_card` 练习入口 | Slice 4 |
 | wrong_book 写入（legacy shape）| Slice 4 |
 | wrong_book SRS 复习（Journey #6 主链路）| Slice 5 |
 | Mastery update（`consecutive_correct` + `review_count`）| Slice 4 / Slice 5 |
+| concept / ad_hoc（Journey #7 MVP）| Slice 6 |
+| 真流式 SSE 卡片 | Slice 6 |
 
 ### 仍延后
 
 | 功能 | 延后到 |
 |------|-------|
 | Deep 诊断（20+ 题）| Onboarding v1.1 |
-| concept / ad_hoc（Journey #7 MVP）| **Slice 6 设计完成，待实施** |
 | retrospective / streak 可视化面板 | Slice 7 候选 |
 | 错题本独立筛选页 / `removed_at` / `manual_flag` / `manual_mastered` UI | Slice 7 候选或补丁 slice |
 | watch_receipt | 与 journey_3 一起，Walking Skeleton 合入 main 后独立 track |
@@ -165,7 +167,6 @@ Slice 3 收尾即 Walking Skeleton 闭环达成。Slice 4+ 属于 Walking Skelet
 | 主观题错题复习（W8）/ 主观题 practice | Practice 增强 slice（评分方案先做 spike）|
 | 推荐气泡规则优化 | 先固定 3 条模板 |
 | Pinned Cards 规则引擎 | 静态 1 张（Onboarding 未完则 pin welcome）|
-| 真流式 SSE 卡片 | **Slice 6 首次启用** `content.delta text_delta` 分片推（见 slice_6 §3.4 / §7.5） |
 | pgvector / RAG | v1.1 |
 | 卡片 `minimized` 态 + mini dock | v1.1（见 [product_form.md](../decisions/product_form.md)）|
 

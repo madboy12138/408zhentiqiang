@@ -337,27 +337,37 @@ def _append_event(
         db.commit()
 
 
-def _latest_non_system_message(db: Session, *, thread_id) -> Message | None:
-    return db.scalar(
-        select(Message)
-        .where(and_(Message.thread_id == thread_id, Message.role.in_(("user", "assistant"))))
-        .order_by(Message.created_at.desc(), Message.id.desc())
-        .limit(1)
-    )
-
-
 def has_in_progress_turn(db: Session, *, thread_id) -> bool:
-    latest = _latest_non_system_message(db, thread_id=thread_id)
-    if latest is None:
+    start_events = db.scalars(
+        select(ThreadEvent)
+        .where(
+            and_(
+                ThreadEvent.thread_id == thread_id,
+                ThreadEvent.event_name == "message.start",
+            )
+        )
+        .order_by(ThreadEvent.seq.desc())
+        .limit(20)
+    ).all()
+    latest_start = next(
+        (
+            event
+            for event in start_events
+            if isinstance(event.payload, dict)
+            and event.payload.get("role") in {"user", "assistant"}
+        ),
+        None,
+    )
+    if latest_start is None:
         return False
-    if latest.role == "user":
+    if latest_start.payload.get("role") == "user":
         return True
     end_event = db.scalar(
         select(ThreadEvent)
         .where(
             and_(
                 ThreadEvent.thread_id == thread_id,
-                ThreadEvent.message_id == latest.id,
+                ThreadEvent.message_id == latest_start.message_id,
                 ThreadEvent.event_name == "message.end",
             )
         )
