@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { postOnboardingSkipToPlan } from '../../../services/agentClient'
 
 const props = defineProps({
   card: {
@@ -10,6 +11,22 @@ const props = defineProps({
 
 const visible = computed(() => props.card?.state !== 'archived')
 const steps = computed(() => Array.isArray(props.card?.payload?.steps) ? props.card.payload.steps : [])
+
+const skipping = ref(false)
+const skipError = ref('')
+
+async function skipToPlan() {
+  if (skipping.value) return
+  skipping.value = true
+  skipError.value = ''
+  try {
+    await postOnboardingSkipToPlan()
+  } catch (error) {
+    skipError.value = error?.message || '跳过失败，请稍后重试'
+  } finally {
+    skipping.value = false
+  }
+}
 </script>
 
 <template>
@@ -24,6 +41,18 @@ const steps = computed(() => Array.isArray(props.card?.payload?.steps) ? props.c
         <span class="step-label">{{ step.label }}</span>
       </li>
     </ol>
+    <footer class="card-foot">
+      <button
+        type="button"
+        class="skip-btn"
+        :disabled="skipping"
+        @click="skipToPlan"
+      >
+        {{ skipping ? '生成中…' : '先用模板跳过' }}
+      </button>
+      <p class="skip-hint">稍后可以补充自评让计划更贴合你</p>
+    </footer>
+    <p v-if="skipError" class="inline-error">{{ skipError }}</p>
   </article>
 </template>
 
@@ -107,6 +136,48 @@ const steps = computed(() => Array.isArray(props.card?.payload?.steps) ? props.c
 .step-label {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding-top: 0.25rem;
+}
+
+.skip-btn {
+  min-height: 2.2rem;
+  padding: 0 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.skip-btn:hover:not(:disabled) {
+  border-color: rgba(37, 99, 235, 0.32);
+  color: #1d4ed8;
+}
+
+.skip-btn:disabled {
+  opacity: 0.58;
+  cursor: progress;
+}
+
+.skip-hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.inline-error {
+  margin: 0;
+  color: #991b1b;
+  font-size: 0.82rem;
 }
 
 @media (max-width: 720px) {

@@ -240,6 +240,14 @@ export async function postCardAction({ cardId, actionId, payload, idempotencyKey
   })
 }
 
+export async function postOnboardingSkipToPlan() {
+  return requestAgentJson('/api/v1/onboarding/skip-to-plan', {
+    method: 'POST',
+    data: {},
+    defaultErrorMessage: '跳过失败，请稍后重试'
+  })
+}
+
 export function buildAgentThreadStreamUrl(threadId) {
   const normalizedThreadId = String(threadId || '').trim()
   return `${AGENT_BASE_URL}/api/v1/threads/${encodeURIComponent(normalizedThreadId)}/stream`

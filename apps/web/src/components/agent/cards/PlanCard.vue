@@ -32,9 +32,21 @@ const SCOPE_LABELS = {
   subject: '本学科'
 }
 
+const CONFIDENCE_LABELS = {
+  high: '高置信',
+  medium: '中等置信',
+  low: '低置信'
+}
+
 const payload = computed(() => props.card?.payload || {})
 const tasks = computed(() => Array.isArray(payload.value.tasks) ? payload.value.tasks : [])
 const scopeLabel = computed(() => SCOPE_LABELS[String(payload.value.scope || 'goal')] || '')
+const confidenceLevel = computed(() => {
+  const value = String(payload.value.confidence_level || '').toLowerCase()
+  return CONFIDENCE_LABELS[value] ? value : ''
+})
+const confidenceLabel = computed(() => CONFIDENCE_LABELS[confidenceLevel.value] || '')
+const isLowConfidence = computed(() => confidenceLevel.value === 'low')
 const groupedTasks = computed(() => {
   const groups = new Map()
   tasks.value.forEach((task) => {
@@ -156,12 +168,18 @@ async function startReview(task) {
         <h3>
           14 天学习计划
           <span v-if="scopeLabel" class="scope-chip">{{ scopeLabel }}</span>
+          <span
+            v-if="confidenceLabel"
+            class="confidence-chip"
+            :data-level="confidenceLevel"
+          >{{ confidenceLabel }}</span>
         </h3>
       </div>
       <span v-if="isCompleted" class="success-badge">已采纳</span>
     </header>
 
     <p class="rationale">{{ payload.rationale || '计划已生成。' }}</p>
+    <p v-if="isLowConfidence" class="confidence-hint">补充自评或完成诊断后可重新生成更贴合的计划</p>
     <p v-if="errorMessage" class="inline-note">{{ errorMessage }}</p>
 
     <div v-if="groupedTasks.length" class="task-groups">
@@ -269,6 +287,42 @@ async function startReview(task) {
   font-size: 0.72rem;
   font-weight: 800;
   vertical-align: middle;
+}
+
+.confidence-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.4rem;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.confidence-chip[data-level='high'] {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.confidence-chip[data-level='medium'] {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.confidence-chip[data-level='low'] {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.confidence-hint {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border-left: 3px solid #f97316;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.82rem;
+  line-height: 1.45;
 }
 
 .rationale,

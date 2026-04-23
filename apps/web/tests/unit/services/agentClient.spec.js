@@ -128,4 +128,43 @@ describe('agent client', () => {
     )
     expect(result).toEqual({ id: 'thread-1', user_id: 7, kind: 'home' })
   })
+
+  it('postOnboardingSkipToPlan hits /api/v1/onboarding/skip-to-plan with empty body', async () => {
+    authStorageState.readAuthSession.mockReturnValue({
+      user: { id: 7, account: 'alice' },
+      accessToken: 'token-1',
+      refreshToken: 'refresh-1'
+    })
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          plan_card: {
+            card_id: 'plan-1',
+            payload: { confidence_level: 'low' },
+            meta: { is_first_plan: true }
+          }
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const { postOnboardingSkipToPlan } = await import('../../../src/services/agentClient.js')
+    const result = await postOnboardingSkipToPlan()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:8100/api/v1/onboarding/skip-to-plan',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({}),
+        headers: expect.objectContaining({
+          Authorization: 'Bearer token-1',
+          'Content-Type': 'application/json'
+        })
+      })
+    )
+    expect(result.plan_card.payload.confidence_level).toBe('low')
+    expect(result.plan_card.meta.is_first_plan).toBe(true)
+  })
 })
