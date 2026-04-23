@@ -1,12 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { repoRoot, resolveApiDir, resolveBackendPython } from '../../../../scripts/backend-python.mjs'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-const repoRoot = path.resolve(__dirname, '../../../..')
-const apiDir = path.resolve(repoRoot, 'apps', 'api')
-const apiPython = path.resolve(apiDir, '.venv', 'Scripts', 'python.exe')
+const apiDir = resolveApiDir(path.resolve(repoRoot, 'apps', 'api'))
+const apiPython = resolveBackendPython(apiDir)
 
 function normalizeRuntimeId(rawRuntimeId) {
   return String(rawRuntimeId || '')

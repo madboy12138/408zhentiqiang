@@ -24,11 +24,85 @@ $ErrorActionPreference = "Stop"
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Split-Path -Parent $scriptDir
 $apiDir = Join-Path $repoRoot "apps\api"
-$pythonExe = Join-Path $apiDir ".venv\Scripts\python.exe"
 $logsDir = Join-Path $repoRoot "artifacts\logs"
 $stdoutLog = Join-Path $logsDir ("backend-{0}.out.log" -f $Port)
 $stderrLog = Join-Path $logsDir ("backend-{0}.err.log" -f $Port)
 $healthUrl = "http://{0}:{1}/api/v1/health" -f $ListenHost, $Port
+
+function Resolve-FullPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$PathValue
+    )
+
+    if ([System.IO.Path]::IsPathRooted($PathValue)) {
+        return [System.IO.Path]::GetFullPath($PathValue)
+    }
+
+    return [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $PathValue))
+}
+
+function Get-BackendPythonCandidates {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$WorkspaceDir
+    )
+
+    return @(
+        (Join-Path $WorkspaceDir ".venv\Scripts\python.exe"),
+        (Join-Path $WorkspaceDir ".venv\bin\python")
+    )
+}
+
+function Format-MissingPythonMessage {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$WorkspaceDir,
+        [string]$OverridePath = ""
+    )
+
+    $lines = @()
+    if ($OverridePath) {
+        $lines += "API_PYTHON points to a missing file: $OverridePath"
+    } else {
+        $lines += "Backend virtualenv Python was not found."
+    }
+
+    $lines += "Checked paths:"
+    foreach ($candidate in (Get-BackendPythonCandidates -WorkspaceDir $WorkspaceDir)) {
+        $lines += "- $candidate"
+    }
+    $lines += "Set API_PYTHON to override the interpreter path for CI or custom environments."
+
+    return $lines -join [Environment]::NewLine
+}
+
+function Resolve-BackendPython {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$WorkspaceDir
+    )
+
+    $overridePath = ([string]$env:API_PYTHON).Trim()
+    if ($overridePath) {
+        $resolvedOverride = Resolve-FullPath -PathValue $overridePath
+        if (Test-Path -LiteralPath $resolvedOverride -PathType Leaf) {
+            return $resolvedOverride
+        }
+
+        throw (Format-MissingPythonMessage -WorkspaceDir $WorkspaceDir -OverridePath $resolvedOverride)
+    }
+
+    foreach ($candidate in (Get-BackendPythonCandidates -WorkspaceDir $WorkspaceDir)) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            return $candidate
+        }
+    }
+
+    throw (Format-MissingPythonMessage -WorkspaceDir $WorkspaceDir)
+}
+
+$pythonExe = Resolve-BackendPython -WorkspaceDir $apiDir
 
 function Get-ListeningProcessDetails {
     param(
@@ -107,10 +181,6 @@ function Wait-BackendHealth {
             Remove-Item Env:no_proxy -ErrorAction SilentlyContinue
         }
     }
-}
-
-if (-not (Test-Path -LiteralPath $pythonExe)) {
-    throw "Backend virtualenv Python was not found: $pythonExe"
 }
 
 $existingListener = Get-ListeningProcessDetails -LocalPort $Port
