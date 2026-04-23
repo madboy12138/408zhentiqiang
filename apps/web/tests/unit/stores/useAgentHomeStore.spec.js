@@ -45,6 +45,34 @@ describe('useAgentHomeStore', () => {
     ])
   })
 
+  it('stores chips deltas as message parts', () => {
+    store.handleStreamEvent('message.start', { message_id: 'message-chips', role: 'assistant' }, { eventId: '1' })
+    store.handleStreamEvent('content.delta', { index: 0, type: 'text', text: '欢迎' }, { eventId: '2' })
+    store.handleStreamEvent(
+      'content.delta',
+      {
+        index: 1,
+        type: 'chips',
+        chips: {
+          type: 'chips',
+          chip_set_id: 'onboarding_target',
+          suggestions: [{ id: 'target_408', label: '考研 408', value: '是,我要准备考研 408' }]
+        }
+      },
+      { eventId: '3' }
+    )
+    store.handleStreamEvent('message.end', { message_id: 'message-chips' }, { eventId: '4' })
+
+    expect(store.messages.value[0].parts).toEqual([
+      { type: 'text', text: '欢迎' },
+      {
+        type: 'chips',
+        chip_set_id: 'onboarding_target',
+        suggestions: [{ id: 'target_408', label: '考研 408', value: '是,我要准备考研 408' }]
+      }
+    ])
+  })
+
   it('applies card.update patches to an existing card part', () => {
     store.handleStreamEvent('message.start', { message_id: 'message-1', role: 'assistant' }, { eventId: '1' })
     store.handleStreamEvent(

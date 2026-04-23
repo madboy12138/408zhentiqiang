@@ -78,6 +78,27 @@ describe('useAgentInlineStore', () => {
     ])
   })
 
+  it('stores chips deltas on inline messages', () => {
+    store.handleStreamEvent('message.start', { message_id: 'assistant-chips', role: 'assistant' }, { eventId: '1' })
+    store.handleStreamEvent('content.delta', {
+      message_id: 'assistant-chips',
+      index: 0,
+      type: 'chips',
+      chips: {
+        chip_set_id: 'inline_suggestions',
+        suggestions: [{ id: 'go', label: '继续', value: '继续讲' }]
+      }
+    })
+
+    expect(store.messages.value[0].parts).toEqual([
+      {
+        type: 'chips',
+        chip_set_id: 'inline_suggestions',
+        suggestions: [{ id: 'go', label: '继续', value: '继续讲' }]
+      }
+    ])
+  })
+
   it('keeps error parts on the active assistant message', () => {
     store.handleStreamEvent('message.start', { message_id: 'assistant-2', role: 'assistant' }, { eventId: '1' })
     store.handleStreamEvent('error', {

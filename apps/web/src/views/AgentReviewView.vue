@@ -94,14 +94,12 @@ onBeforeUnmount(() => {
             <p class="empty-body">事件流连接后会回放当前 review thread。</p>
           </div>
 
-          <article
+          <MessageItem
             v-for="message in messages"
             :key="message.id"
-            class="message-row"
-            :data-role="message.role"
-          >
-            <MessageItem :message="message" :submit-card-action="submitCardAction" />
-          </article>
+            :message="message"
+            :submit-card-action="submitCardAction"
+          />
         </div>
 
         <p class="event-id">最后事件 ID：{{ lastEventId || '--' }}</p>
@@ -257,10 +255,6 @@ onBeforeUnmount(() => {
   background: #fef2f2;
   color: #991b1b;
   font-size: 0.88rem;
-}
-
-.message-row {
-  padding: 0.15rem 0;
 }
 
 @media (max-width: 720px) {

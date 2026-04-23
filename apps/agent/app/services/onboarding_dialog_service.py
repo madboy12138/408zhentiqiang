@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -64,6 +64,17 @@ class OnboardingTurnResult(BaseModel):
     declined_408: bool = False
 
 
+TARGET_INTENTS = {"confirm_408", "fill_sections", "skip_to_plan", "out_of_scope", "clarify"}
+NEXT_CHIP_SETS = {"confirm_408", "level_math_eng", "level_co_os_cn", "skip_or_diag", "none"}
+LEVELS = {"none", "basic", "intermediate", "advanced"}
+SECTION_ALIASES = {
+    "DS": ("ds", "数据结构", "data structure", "datastructure"),
+    "CO": ("co", "计组", "计算机组成", "组成原理", "computer organization", "computerorganization"),
+    "OS": ("os", "操作系统", "operating system", "operatingsystem"),
+    "CN": ("cn", "计网", "计算机网络", "computer network", "computernetwork"),
+}
+
+
 def _message_text(message: Message | None) -> str:
     if message is None:
         return ""
@@ -105,6 +116,255 @@ def _fallback_result() -> OnboardingTurnResult:
         reply_text="我没太听明白,你能再说一次吗?",
         target_intent="clarify",
         next_chip_set="confirm_408",
+    )
+
+
+def _split_tokens(value: str) -> set[str]:
+    normalized = value.lower()
+    for separator in ("，", ",", "。", ".", "、", "/", "\\", ":", "：", ";", "；", "(", ")", "（", "）", "-", "_", "\n", "\t"):
+        normalized = normalized.replace(separator, " ")
+    return {token for token in normalized.split() if token}
+
+
+def _clean_text(value: Any, *, max_length: int) -> str:
+    text = str(value or "").strip()
+    return text[:max_length]
+
+
+def _sections_from_text(value: Any) -> list[str]:
+    text = str(value or "").strip()
+    if not text:
+        return []
+
+    normalized = text.upper().replace(" ", "").replace("_", "")
+    if normalized in SECTIONS:
+        return [normalized]
+
+    tokens = _split_tokens(text)
+    sections: list[str] = []
+    for section, aliases in SECTION_ALIASES.items():
+        for alias in aliases:
+            alias_text = alias.lower()
+            if alias_text.isascii():
+                if alias_text in tokens or alias_text.replace(" ", "") in tokens:
+                    sections.append(section)
+                    break
+            elif alias_text in text.lower():
+                sections.append(section)
+                break
+    return sections
+
+
+def _normalize_level(value: Any) -> str | None:
+    text = str(value or "").strip()
+    if not text:
+        return None
+
+    normalized = text.lower().replace(" ", "").replace("_", "")
+    if normalized in LEVELS:
+        return normalized
+
+    if any(marker in text for marker in ("零", "没学", "未学", "不会", "无基础", "完全不懂")) or normalized in {"zero", "no", "none"}:
+        return "none"
+    if any(marker in text for marker in ("比较熟", "熟练", "熟悉", "扎实", "很好", "较强")) or normalized in {"advanced", "strong"}:
+        return "advanced"
+    if any(marker in text for marker in ("有点", "一般", "中等", "还行", "掌握一些")) or normalized in {"intermediate", "medium"}:
+        return "intermediate"
+    if any(marker in text for marker in ("基础", "忘", "薄弱", "弱", "学过", "初级")) or normalized in {"basic", "weak"}:
+        return "basic"
+    return None
+
+
+def _normalize_slot_notes(value: Any) -> str | None:
+    text = _clean_text(value, max_length=200)
+    return text or None
+
+
+def _normalize_slot_item(item: Any) -> list[dict]:
+    if not isinstance(item, dict):
+        return _infer_slots_from_text(str(item or ""))
+
+    section_raw = item.get("section") or item.get("subject") or item.get("name")
+    level_raw = item.get("level") or item.get("self_level") or item.get("value")
+    notes_raw = item.get("notes") or item.get("note") or item.get("reason")
+    sections = _sections_from_text(section_raw)
+    level = _normalize_level(level_raw) or _normalize_level(notes_raw)
+    if not sections or level is None:
+        return []
+    notes = _normalize_slot_notes(notes_raw)
+    return [{"section": section, "level": level, "notes": notes} for section in sections]
+
+
+def _normalize_slots(raw_slots: Any) -> list[dict]:
+    slots: list[dict] = []
+    if isinstance(raw_slots, list):
+        for item in raw_slots:
+            slots.extend(_normalize_slot_item(item))
+    elif isinstance(raw_slots, dict):
+        if {"section", "subject", "name", "level", "self_level", "value"} & set(raw_slots.keys()):
+            slots.extend(_normalize_slot_item(raw_slots))
+        else:
+            for key, value in raw_slots.items():
+                sections = _sections_from_text(key)
+                if not sections:
+                    continue
+                if isinstance(value, dict):
+                    level_raw = value.get("level") or value.get("self_level") or value.get("value")
+                    notes_raw = value.get("notes") or value.get("note") or value.get("reason")
+                else:
+                    level_raw = value
+                    notes_raw = None
+                level = _normalize_level(level_raw)
+                if level is None:
+                    continue
+                notes = _normalize_slot_notes(notes_raw)
+                slots.extend({"section": section, "level": level, "notes": notes} for section in sections)
+    elif isinstance(raw_slots, str):
+        slots.extend(_infer_slots_from_text(raw_slots))
+
+    deduped: dict[str, dict] = {}
+    for slot in slots:
+        if slot["section"] in SECTIONS:
+            deduped[slot["section"]] = slot
+    return [deduped[section] for section in SECTIONS if section in deduped]
+
+
+def _infer_slots_from_text(text: str) -> list[dict]:
+    inferred: dict[str, dict] = {}
+    fragment_source = text
+    for separator in ("，", ",", "。", ".", "；", ";", "\n"):
+        fragment_source = fragment_source.replace(separator, "\n")
+    for fragment in (part.strip() for part in fragment_source.split("\n")):
+        if not fragment:
+            continue
+        level = _normalize_level(fragment)
+        if level is None:
+            continue
+        for section in _sections_from_text(fragment):
+            inferred[section] = {
+                "section": section,
+                "level": level,
+                "notes": _normalize_slot_notes(fragment),
+            }
+    if inferred:
+        return [inferred[section] for section in SECTIONS if section in inferred]
+
+    level = _normalize_level(text)
+    if level is None:
+        return []
+    sections = _sections_from_text(text)
+    if not sections and any(marker in text for marker in ("四门", "四科", "全科", "都")):
+        sections = list(SECTIONS)
+    notes = _normalize_slot_notes(text)
+    return [{"section": section, "level": level, "notes": notes} for section in sections]
+
+
+def _filled_sections(existing_slots: list[dict], slots: list[dict]) -> set[str]:
+    filled: set[str] = set()
+    for item in existing_slots:
+        section = item.get("section") if isinstance(item, dict) else None
+        if section in SECTIONS:
+            filled.add(section)
+    for slot in slots:
+        section = slot.get("section")
+        if section in SECTIONS:
+            filled.add(section)
+    return filled
+
+
+def _merge_slots(raw_slots: list[dict], text_slots: list[dict]) -> list[dict]:
+    merged: dict[str, dict] = {}
+    for slot in raw_slots:
+        section = slot.get("section")
+        if section in SECTIONS:
+            merged[section] = slot
+    for slot in text_slots:
+        section = slot.get("section")
+        if section not in SECTIONS:
+            continue
+        existing = merged.get(section, {})
+        next_slot = {**existing, **slot}
+        if existing.get("notes"):
+            next_slot["notes"] = existing["notes"]
+        merged[section] = next_slot
+    return [merged[section] for section in SECTIONS if section in merged]
+
+
+def _normalize_target_intent(raw_intent: Any, *, user_text: str, slots: list[dict], declined_408: bool) -> str:
+    intent = str(raw_intent or "").strip()
+    if intent in TARGET_INTENTS:
+        return intent
+    if declined_408:
+        return "out_of_scope"
+    if "跳过" in user_text or ("直接" in user_text and "计划" in user_text):
+        return "skip_to_plan"
+    if intent in {"self_assessment", "assessment", "onboarding", "collect_slots"}:
+        return "fill_sections" if slots else "confirm_408"
+    if slots:
+        return "fill_sections"
+    if "408" in user_text or "考研" in user_text:
+        return "confirm_408"
+    return "clarify"
+
+
+def _normalize_next_chip_set(raw_chip_set: Any, *, intent: str, filled_sections: set[str]) -> str:
+    chip_set = str(raw_chip_set or "").strip()
+    if intent in {"skip_to_plan", "out_of_scope"}:
+        return "none"
+    if len(filled_sections) >= len(SECTIONS):
+        return "skip_or_diag"
+    if chip_set in NEXT_CHIP_SETS:
+        return chip_set
+    if intent == "clarify":
+        return "confirm_408"
+    if {"DS", "CO"}.issubset(filled_sections):
+        return "level_co_os_cn"
+    return "level_math_eng"
+
+
+def _normalize_reply_text(raw_reply_text: str, *, intent: str, filled_sections: set[str], next_chip_set: str) -> str:
+    if intent == "skip_to_plan":
+        return "好的，我们直接进入计划阶段。"
+    if next_chip_set == "skip_or_diag" and len(filled_sections) >= len(SECTIONS):
+        return "好的，基础信息够了。可以开始 8 题诊断，也可以先看计划。"
+    return raw_reply_text
+
+
+def normalize_onboarding_turn_result(raw: Any, *, user_text: str, existing_slots: list[dict]) -> OnboardingTurnResult:
+    if not isinstance(raw, dict):
+        return _fallback_result()
+
+    reply_text = _clean_text(raw.get("reply_text"), max_length=400)
+    if not reply_text:
+        return _fallback_result()
+
+    declined_408 = bool(raw.get("declined_408"))
+    raw_slots = _normalize_slots(raw.get("slots"))
+    text_slots = _infer_slots_from_text(user_text)
+    slots = _merge_slots(raw_slots, text_slots)
+    target_intent = _normalize_target_intent(
+        raw.get("target_intent"),
+        user_text=user_text,
+        slots=slots,
+        declined_408=declined_408,
+    )
+    filled_sections = _filled_sections(existing_slots, slots)
+    next_chip_set = _normalize_next_chip_set(raw.get("next_chip_set"), intent=target_intent, filled_sections=filled_sections)
+    reply_text = _normalize_reply_text(
+        reply_text,
+        intent=target_intent,
+        filled_sections=filled_sections,
+        next_chip_set=next_chip_set,
+    )
+    return OnboardingTurnResult.model_validate(
+        {
+            "reply_text": reply_text,
+            "target_intent": target_intent,
+            "slots": slots,
+            "next_chip_set": next_chip_set,
+            "ready_for_diagnostic": bool(raw.get("ready_for_diagnostic")) or len(filled_sections) >= len(SECTIONS),
+            "declined_408": declined_408,
+        }
     )
 
 
@@ -160,7 +420,7 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
             timeout_seconds=settings.onboarding_dialog_llm_timeout_seconds,
             temperature=0.2,
         )
-        parsed = OnboardingTurnResult.model_validate(raw)
+        parsed = normalize_onboarding_turn_result(raw, user_text=user_text, existing_slots=existing_slots)
     except (deepseek.DeepSeekError, ValidationError):
         parsed = _fallback_result()
 

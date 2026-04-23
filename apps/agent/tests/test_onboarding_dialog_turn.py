@@ -176,7 +176,7 @@ def test_partial_slot_persists_ds_only(sqlite_engine, monkeypatch) -> None:
     with SessionLocal() as db:
         rows = db.scalars(select(SelfAssessment).where(SelfAssessment.user_id == 42)).all()
         diagnostic_count = db.scalar(select(func.count()).select_from(DiagnosticTest))
-    assert [(row.section, row.self_level) for row in rows] == [("DS", "basic")]
+    assert [(row.section, row.self_level) for row in rows] == [("DS", "intermediate")]
     assert diagnostic_count == 0
 
 
@@ -303,6 +303,203 @@ def test_llm_validation_error_falls_back_to_clarify_reply(sqlite_engine, monkeyp
     assistant = _assistant_messages(SessionLocal)[0]
     assert assistant.content[0]["text"] == "我没太听明白,你能再说一次吗?"
     assert assessment_count == 0
+
+
+def test_self_assessment_intent_and_empty_object_slots_keep_llm_reply(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_onboarding_session(monkeypatch, SessionLocal)
+    thread_id, message_id = _seed_home_user_message(SessionLocal, text="我要准备 2026 考研,计算机方向,考 408")
+
+    async def fake_chat_completion_json(**_kwargs):
+        return {
+            "reply_text": " 好的，我们先评估一下你的基础。你目前数据结构和计算机组成分别是什么水平？ ",
+            "target_intent": "self_assessment",
+            "declined_408": False,
+            "slots": {},
+        }
+
+    monkeypatch.setattr(deepseek, "chat_completion_json", fake_chat_completion_json)
+
+    asyncio.run(run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id))
+
+    with SessionLocal() as db:
+        assessment_count = db.scalar(select(func.count()).select_from(SelfAssessment))
+    assistant = _assistant_messages(SessionLocal)[0]
+    assert assistant.content[0]["text"] == "好的，我们先评估一下你的基础。你目前数据结构和计算机组成分别是什么水平？"
+    assert assistant.content[1]["type"] == "chips"
+    assert assistant.content[1]["chip_set_id"] == "onboarding_level_math_eng"
+    assert assessment_count == 0
+
+
+def test_dict_slots_are_normalized_and_persisted(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_onboarding_session(monkeypatch, SessionLocal)
+    thread_id, message_id = _seed_home_user_message(SessionLocal, text="数据结构基础薄弱,计组学过但忘得差不多")
+
+    async def fake_chat_completion_json(**_kwargs):
+        return {
+            "reply_text": "收到,再补一下操作系统和计算机网络。",
+            "target_intent": "self_assessment",
+            "slots": {
+                "DS": {"level": "basic", "notes": "链表弱"},
+                "CO": "学过但忘得差不多",
+            },
+            "declined_408": False,
+        }
+
+    monkeypatch.setattr(deepseek, "chat_completion_json", fake_chat_completion_json)
+
+    asyncio.run(run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id))
+
+    with SessionLocal() as db:
+        rows = db.scalars(select(SelfAssessment).where(SelfAssessment.user_id == 42).order_by(SelfAssessment.section.asc())).all()
+    assert [(row.section, row.self_level, row.notes) for row in rows] == [
+        ("CO", "basic", "计组学过但忘得差不多"),
+        ("DS", "basic", "链表弱"),
+    ]
+
+
+def test_empty_slots_infer_mixed_free_text_and_trigger_diagnostic(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_onboarding_session(monkeypatch, SessionLocal)
+    thread_id, message_id = _seed_home_user_message(
+        SessionLocal,
+        text="数据结构基础薄弱，计组学过但忘得差不多，操作系统有点基础，计网零基础",
+    )
+
+    async def fake_chat_completion_json(**_kwargs):
+        return {
+            "reply_text": "收到，基础信息够了，可以开始诊断。",
+            "target_intent": "self_assessment",
+            "slots": {},
+            "declined_408": False,
+        }
+
+    monkeypatch.setattr(deepseek, "chat_completion_json", fake_chat_completion_json)
+
+    asyncio.run(run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id))
+
+    with SessionLocal() as db:
+        rows = db.scalars(select(SelfAssessment).where(SelfAssessment.user_id == 42).order_by(SelfAssessment.section.asc())).all()
+        diagnostic_count = db.scalar(select(func.count()).select_from(DiagnosticTest))
+    assert [(row.section, row.self_level) for row in rows] == [
+        ("CN", "none"),
+        ("CO", "basic"),
+        ("DS", "basic"),
+        ("OS", "intermediate"),
+    ]
+    assert diagnostic_count == 1
+
+
+def test_user_text_slot_levels_override_llm_slot_levels(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_onboarding_session(monkeypatch, SessionLocal)
+    thread_id, message_id = _seed_home_user_message(
+        SessionLocal,
+        text="数据结构基础薄弱，计组学过但忘得差不多，操作系统有点基础，计网零基础",
+    )
+
+    async def fake_chat_completion_json(**_kwargs):
+        return {
+            "reply_text": "收到，基础信息够了，可以开始诊断。",
+            "target_intent": "fill_sections",
+            "slots": [
+                {"section": "DS", "level": "basic"},
+                {"section": "CO", "level": "basic"},
+                {"section": "OS", "level": "basic"},
+                {"section": "CN", "level": "basic"},
+            ],
+            "next_chip_set": "level_math_eng",
+            "declined_408": False,
+        }
+
+    monkeypatch.setattr(deepseek, "chat_completion_json", fake_chat_completion_json)
+
+    asyncio.run(run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id))
+
+    with SessionLocal() as db:
+        rows = db.scalars(select(SelfAssessment).where(SelfAssessment.user_id == 42).order_by(SelfAssessment.section.asc())).all()
+    chip_parts = [
+        part
+        for message in _assistant_messages(SessionLocal)
+        for part in (message.content or [])
+        if isinstance(part, dict) and part.get("type") == "chips"
+    ]
+    assert [(row.section, row.self_level) for row in rows] == [
+        ("CN", "none"),
+        ("CO", "basic"),
+        ("DS", "basic"),
+        ("OS", "intermediate"),
+    ]
+    assert chip_parts[0]["chip_set_id"] == "onboarding_skip_or_diag"
+
+
+def test_full_sections_align_reply_text_with_skip_or_diag_stage(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_onboarding_session(monkeypatch, SessionLocal)
+    with SessionLocal() as db:
+        thread = Thread(user_id=42, kind="home", parent_thread_id=None, title=None)
+        db.add(thread)
+        db.flush()
+        db.add_all(
+            [
+                SelfAssessment(
+                    user_id=42,
+                    exam_code=SELF_ASSESSMENT_EXAM_CODE,
+                    section="DS",
+                    self_level="none",
+                    notes="数据结构零基础",
+                ),
+                SelfAssessment(
+                    user_id=42,
+                    exam_code=SELF_ASSESSMENT_EXAM_CODE,
+                    section="CO",
+                    self_level="none",
+                    notes="计组零基础",
+                ),
+            ]
+        )
+        user_message = Message(
+            thread_id=thread.id,
+            user_id=42,
+            role="user",
+            content=[{"type": "text", "text": "操作系统和计算机网络比较熟悉"}],
+            meta={},
+        )
+        db.add(user_message)
+        db.commit()
+        thread_id = thread.id
+        message_id = user_message.id
+
+    async def fake_chat_completion_json(**_kwargs):
+        return {
+            "reply_text": "好的，那操作系统和计网大概是什么水平？",
+            "target_intent": "fill_sections",
+            "slots": [],
+            "next_chip_set": "level_co_os_cn",
+            "ready_for_diagnostic": False,
+            "declined_408": False,
+        }
+
+    monkeypatch.setattr(deepseek, "chat_completion_json", fake_chat_completion_json)
+
+    asyncio.run(run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id))
+
+    assistant_messages = _assistant_messages(SessionLocal)
+    prompt_message = next(
+        message
+        for message in assistant_messages
+        if any(isinstance(part, dict) and part.get("type") == "chips" for part in (message.content or []))
+    )
+    diagnostic_message = next(
+        message
+        for message in assistant_messages
+        if any(isinstance(part, dict) and part.get("card_type") == "diagnostic_test" for part in (message.content or []))
+    )
+
+    assert prompt_message.content[0]["text"] == "好的，基础信息够了。可以开始 8 题诊断，也可以先看计划。"
+    assert prompt_message.content[1]["chip_set_id"] == "onboarding_skip_or_diag"
+    assert diagnostic_message.content[0]["card_type"] == "diagnostic_test"
 
 
 def test_target_confirmation_returns_empty_slots_leaves_db_untouched(sqlite_engine, monkeypatch) -> None:

@@ -73,7 +73,7 @@ export function createThreadState() {
     }
   }
 
-  function ensureMessage(messageId, role = 'assistant') {
+  function ensureMessage(messageId, role) {
     const normalizedMessageId = String(messageId || '').trim()
     if (!normalizedMessageId) return null
 
@@ -85,7 +85,7 @@ export function createThreadState() {
 
     const message = {
       id: normalizedMessageId,
-      role,
+      role: role || 'assistant',
       text: '',
       parts: [],
       cardIds: [],
@@ -145,6 +145,21 @@ export function createThreadState() {
     }
   }
 
+  function normalizeChipsPart(rawChips = {}) {
+    if (!rawChips || typeof rawChips !== 'object') return null
+    const suggestions = Array.isArray(rawChips.suggestions) ? rawChips.suggestions : []
+    if (!suggestions.length) return null
+    return {
+      type: 'chips',
+      chip_set_id: String(rawChips.chip_set_id || ''),
+      suggestions: suggestions.map((chip) => ({
+        id: String(chip?.id || ''),
+        label: String(chip?.label || ''),
+        value: String(chip?.value || '')
+      }))
+    }
+  }
+
   function appendTextDelta(payload = {}) {
     const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
     const message = ensureMessage(messageId)
@@ -201,6 +216,18 @@ export function createThreadState() {
     if (!message.cardIds.includes(card.card_id)) {
       message.cardIds.push(card.card_id)
     }
+  }
+
+  function appendChipsPart(payload = {}) {
+    const messageId = String(payload?.message_id || activeMessageId.value || '').trim()
+    const message = ensureMessage(messageId)
+    if (!message) return
+
+    const chips = normalizeChipsPart(payload?.chips || payload)
+    if (!chips) return
+
+    const partIndex = resolvePartIndex(payload, message)
+    message.parts.splice(partIndex, 0, chips)
   }
 
   function appendErrorPart(payload = {}) {
@@ -277,6 +304,10 @@ export function createThreadState() {
   function appendMessageDelta(payload = {}) {
     if (payload?.type === 'card') {
       appendCardPart(payload)
+      return
+    }
+    if (payload?.type === 'chips') {
+      appendChipsPart(payload)
       return
     }
     if (payload?.type === 'followup_actions') {

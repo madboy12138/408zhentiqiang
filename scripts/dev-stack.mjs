@@ -10,6 +10,7 @@ import { resolveAgentDir, resolveAgentPython, resolveApiDir, resolveBackendPytho
 import {
   DEFAULT_API_BASE_URL,
   DEFAULT_AGENT_BASE_URL,
+  DEV_AGENT_FRONTEND_URL,
   DEV_ADMIN_PORT,
   DEV_AGENT_HEALTH_URL,
   DEV_AGENT_PORT,
@@ -486,6 +487,9 @@ function printStartSummary() {
   console.log('[dev] all services are ready:')
   for (const service of DEV_SERVICES) {
     console.log(`[dev] ${service.label}: ${service.url}`)
+    if (service.key === 'web') {
+      console.log(`[dev] Agent 前端: ${DEV_AGENT_FRONTEND_URL}`)
+    }
   }
 }
 

@@ -2,11 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
-import CardPart from '../components/agent/parts/CardPart.vue'
-import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
-import MarkdownPart from '../components/agent/parts/MarkdownPart.vue'
-import ToolCallPart from '../components/agent/parts/ToolCallPart.vue'
-import { groupMessageParts } from '../components/agent/messageBlocks'
+import MessageItem from '../components/agent/MessageItem.vue'
 import { useAgentInlinePage } from '../composables/agent/useAgentInlinePage'
 
 const route = useRoute()
@@ -92,6 +88,17 @@ async function sendMessage() {
   }
 }
 
+async function onChipSelect(chip) {
+  const text = String(chip?.value || chip?.label || '').trim()
+  if (!text || sending.value || hasInProgressTurn.value) return
+  try {
+    await sendInlineText(text)
+    await scrollFeedToBottom()
+  } catch {
+    draftText.value = text
+  }
+}
+
 async function stopReply() {
   if (!hasInProgressTurn.value || cancelling.value || cancellationRequested.value) return
   await stopInlineTurn()
@@ -168,52 +175,13 @@ onBeforeUnmount(() => {
             </p>
           </div>
 
-          <article
+          <MessageItem
             v-for="message in messages"
             :key="message.id"
-            class="message-row"
-            :data-role="message.role"
-          >
-            <div class="message-bubble">
-              <p class="message-role">{{ message.role === 'assistant' ? 'Agent' : '你' }}</p>
-              <template
-                v-for="(block, blockIndex) in groupMessageParts(message.parts)"
-                :key="`${message.id}-block-${blockIndex}`"
-              >
-                <div
-                  v-if="block.type === 'cards'"
-                  class="message-cards-grid"
-                  :data-count="block.items.length"
-                >
-                  <CardPart
-                    v-for="card in block.items"
-                    :key="card.card_id || card.id"
-                    :part="card"
-                  />
-                </div>
-                <template v-else>
-                  <pre
-                    v-if="message.role === 'user' && block.part.type === 'text'"
-                    class="user-text"
-                  >{{ block.part.text }}</pre>
-                  <MarkdownPart v-else-if="block.part.type === 'text'" :text="block.part.text" />
-                  <ToolCallPart v-else-if="block.part.type === 'tool_call'" :part="block.part" />
-                  <FollowupActionsBar
-                    v-else-if="block.part.type === 'followup_actions'"
-                    :actions="block.part.actions"
-                    :message-text="message.text"
-                    @close="backToQuestion"
-                  />
-                  <p v-else-if="block.part.type === 'error'" class="inline-error">
-                    {{ block.part.message }}
-                  </p>
-                </template>
-              </template>
-              <span v-if="message.role === 'assistant' && message.status === 'streaming'" class="typing-dot">回复中...</span>
-              <span v-else-if="message.role === 'assistant' && message.status === 'cancelling'" class="typing-dot">正在停止...</span>
-              <span v-else-if="message.role === 'assistant' && message.status === 'cancelled'" class="cancelled-tag">已停止</span>
-            </div>
-          </article>
+            :message="message"
+            @select-chip="onChipSelect"
+            @close-followup="backToQuestion"
+          />
         </div>
 
         <form class="composer" @submit.prevent="sendMessage">
@@ -391,81 +359,6 @@ onBeforeUnmount(() => {
   margin: 0;
 }
 
-.message-row {
-  display: flex;
-}
-
-.message-row[data-role='user'] {
-  justify-content: flex-end;
-}
-
-.message-row[data-role='assistant'] {
-  justify-content: flex-start;
-}
-
-.message-bubble {
-  display: grid;
-  gap: 0.55rem;
-  width: min(760px, 92%);
-  padding: 0.8rem 0.9rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-.message-row[data-role='user'] .message-bubble {
-  width: min(680px, 86%);
-  background: #eff6ff;
-  border-color: rgba(37, 99, 235, 0.16);
-}
-
-.message-role {
-  margin: 0;
-  color: #64748b;
-  font-size: 0.74rem;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.message-cards-grid {
-  display: grid;
-  gap: 0.6rem;
-  min-width: 0;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-}
-
-.message-cards-grid[data-count='1'] {
-  grid-template-columns: minmax(0, min(60%, 320px));
-}
-
-.user-text {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: #0f172a;
-  font-family: inherit;
-  font-size: 0.93rem;
-  line-height: 1.6;
-}
-
-.typing-dot {
-  color: #64748b;
-  font-size: 0.82rem;
-}
-
-.cancelled-tag {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  padding: 0 0.55rem;
-  min-height: 1.55rem;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
 .stop-btn {
   min-height: 2.45rem;
   padding: 0 0.95rem;
@@ -540,11 +433,6 @@ onBeforeUnmount(() => {
 
   .message-feed {
     max-height: none;
-  }
-
-  .message-bubble,
-  .message-row[data-role='user'] .message-bubble {
-    width: 100%;
   }
 }
 </style>

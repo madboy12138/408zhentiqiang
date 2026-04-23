@@ -3,13 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AgentHomeTimelineSidebar from '../components/agent/home/AgentHomeTimelineSidebar.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
-import CardPart from '../components/agent/parts/CardPart.vue'
-import ChipsPart from '../components/agent/parts/ChipsPart.vue'
-import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
-import MarkdownPart from '../components/agent/parts/MarkdownPart.vue'
-import TextPart from '../components/agent/parts/TextPart.vue'
-import ToolCallPart from '../components/agent/parts/ToolCallPart.vue'
-import { groupMessageParts } from '../components/agent/messageBlocks'
+import MessageItem from '../components/agent/MessageItem.vue'
 import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
 import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
 
@@ -95,17 +89,10 @@ const canSendHomeQuestion = computed(() => {
 
 const chatMessages = computed(() => {
   return messages.value
-    .map((message) => {
-      const parts = visibleHomeMessageParts(message.parts)
-      const cardIds = parts
-        .filter((part) => part?.type === 'card' && part?.card_id)
-        .map((part) => part.card_id)
-      return {
-        ...message,
-        cardIds,
-        parts
-      }
-    })
+    .map((message) => ({
+      ...message,
+      parts: visibleHomeMessageParts(message.parts)
+    }))
     .filter((message) => {
       const hasVisibleParts = Array.isArray(message.parts) && message.parts.length > 0
       const hasVisibleText = Boolean(String(message.text || '').trim())
@@ -516,72 +503,18 @@ onBeforeUnmount(() => {
             </p>
           </div>
 
-          <article
+          <MessageItem
             v-for="message in chatMessages"
             :id="messageDomId(message.id)"
             :key="message.id"
-            class="chat-message"
             :class="{ flashing: flashMessageId === message.id }"
             :data-message-id="message.id"
-            :data-role="message.role"
-          >
-            <div class="message-bubble" :data-has-card="message.cardIds?.length > 0">
-              <div class="message-parts">
-                <template v-if="message.parts?.length">
-                  <template
-                    v-for="(block, blockIndex) in groupMessageParts(message.parts)"
-                    :key="`block-${blockIndex}`"
-                  >
-                    <div
-                      v-if="block.type === 'cards'"
-                      class="message-cards-grid"
-                      :data-count="block.items.length"
-                    >
-                      <div
-                        v-for="card in block.items"
-                        :key="card.card_id || card.tool_call_id || card.id"
-                        class="card-part-frame"
-                        :data-card-id="card.card_id"
-                      >
-                        <CardPart
-                          :part="card"
-                          :submit-action="submitHomeCardAction"
-                          :start-practice-task="startPracticeTask"
-                          :start-review-task="startReviewTask"
-                        />
-                      </div>
-                    </div>
-                    <template v-else>
-                      <MarkdownPart
-                        v-if="message.role === 'assistant' && block.part.type === 'text'"
-                        :text="block.part.text"
-                      />
-                      <TextPart v-else-if="block.part.type === 'text'" :part="block.part" />
-                      <ChipsPart
-                        v-else-if="block.part.type === 'chips'"
-                        :part="block.part"
-                        :disabled="homeComposerSending || !isLoggedIn"
-                        @select="onChipSelect"
-                      />
-                      <ToolCallPart v-else-if="block.part.type === 'tool_call'" :part="block.part" />
-                      <FollowupActionsBar
-                        v-else-if="block.part.type === 'followup_actions'"
-                        :actions="block.part.actions"
-                        :message-text="message.text"
-                      />
-                      <p v-else-if="block.part.type === 'error'" class="inline-error">
-                        {{ block.part.message }}
-                      </p>
-                    </template>
-                  </template>
-                </template>
-                <TextPart v-else-if="message.role !== 'system'" :part="{ type: 'text', text: message.text || '...' }" />
-              </div>
-              <span v-if="message.role === 'assistant' && message.status === 'streaming'" class="typing-dot">回复中...</span>
-              <span v-else-if="message.role === 'assistant' && message.status === 'cancelling'" class="typing-dot">正在停止...</span>
-              <span v-else-if="message.role === 'assistant' && message.status === 'cancelled'" class="cancelled-tag">已停止</span>
-            </div>
-          </article>
+            :message="message"
+            :submit-card-action="submitHomeCardAction"
+            :start-practice-task="startPracticeTask"
+            :start-review-task="startReviewTask"
+            @select-chip="onChipSelect"
+          />
         </div>
 
         <form class="home-composer" @submit.prevent="sendHomeQuestion">
@@ -790,142 +723,6 @@ onBeforeUnmount(() => {
   font-size: 0.88rem;
 }
 
-.chat-message {
-  display: flex;
-  transition: background-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.chat-message[data-role='user'] {
-  justify-content: flex-end;
-}
-
-.chat-message[data-role='assistant'],
-.chat-message[data-role='system'] {
-  justify-content: flex-start;
-}
-
-.chat-message.flashing {
-  border-radius: 12px;
-  animation: home-highlight 2s ease;
-}
-
-@keyframes home-highlight {
-  0% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.22);
-    background: rgba(234, 242, 254, 0.9);
-  }
-
-  55% {
-    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.08);
-    background: rgba(234, 242, 254, 0.55);
-  }
-
-  100% {
-    box-shadow: none;
-    background: transparent;
-  }
-}
-
-.message-bubble {
-  width: min(720px, 94%);
-  display: grid;
-  gap: 0.6rem;
-  color: #1f2937;
-  font-size: 0.94rem;
-  line-height: 1.55;
-}
-
-.chat-message[data-role='assistant'] .message-bubble,
-.chat-message[data-role='system'] .message-bubble {
-  max-width: min(720px, 90%);
-}
-
-.chat-message[data-role='assistant'] .message-bubble,
-.chat-message[data-role='system'] .message-bubble,
-.chat-message[data-role='assistant'] .message-bubble[data-has-card='true'],
-.chat-message[data-role='system'] .message-bubble[data-has-card='true'] {
-  padding: 0;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-.chat-message[data-role='user'] .message-bubble {
-  width: fit-content;
-  max-width: min(520px, 78%);
-  margin-left: auto;
-  padding: 0.65rem 1rem;
-  border-radius: 18px;
-  background: #f1f3f5;
-  color: #111827;
-  font-size: 0.92rem;
-}
-
-.message-bubble[data-has-card='true'] {
-  width: min(760px, 98%);
-}
-
-.message-parts {
-  display: grid;
-  gap: 0.72rem;
-}
-
-.typing-dot,
-.cancelled-tag {
-  width: fit-content;
-  padding: 0.22rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
-}
-
-.typing-dot {
-  background: #eef2ff;
-  color: #3730a3;
-}
-
-.cancelled-tag {
-  background: #f3f4f6;
-  color: #4b5563;
-}
-
-.message-cards-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.7rem;
-  min-width: 0;
-}
-
-.card-part-frame {
-  flex: 0 1 240px;
-  min-width: 200px;
-  max-width: 280px;
-}
-
-.card-part-frame :deep(.primary-btn) {
-  border-color: #111827;
-  background: #111827;
-  color: #ffffff;
-}
-
-.card-part-frame :deep(.secondary-btn) {
-  border-color: #ece6da;
-  background: #ffffff;
-  color: #111827;
-}
-
-.card-part-frame :deep(.home-ask-agent-card),
-.card-part-frame :deep(.plan-card),
-.card-part-frame :deep(.diagnostic-card),
-.card-part-frame :deep(.assessment-card),
-.card-part-frame :deep(.daily-retrospective-card),
-.card-part-frame :deep(.wrong-book-card),
-.card-part-frame :deep(.concept-explanation-card) {
-  border-color: #ece6da;
-  box-shadow: none;
-  border-radius: 12px;
-}
-
 .inline-error,
 .composer-error {
   padding: 0.7rem 0.85rem;
@@ -1078,16 +875,6 @@ onBeforeUnmount(() => {
   .home-composer {
     padding-right: 0.85rem;
     padding-left: 0.85rem;
-  }
-
-  .message-bubble,
-  .message-bubble[data-has-card='true'] {
-    width: 100%;
-  }
-
-  .chat-message[data-role='user'] .message-bubble {
-    width: fit-content;
-    max-width: min(100%, 520px);
   }
 
   .composer-bar {

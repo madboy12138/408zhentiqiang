@@ -17,6 +17,7 @@ export const DEV_ADMIN_PORT = 5174
 
 export const DEFAULT_API_BASE_URL = `http://${DEV_HOST}:${DEV_BACKEND_PORT}`
 export const DEFAULT_AGENT_BASE_URL = `http://${DEV_HOST}:${DEV_AGENT_PORT}`
+export const DEV_AGENT_FRONTEND_URL = `http://${DEV_HOST}:${DEV_WEB_PORT}/agent`
 export const DEV_BACKEND_HEALTH_URL = `${DEFAULT_API_BASE_URL}/api/v1/health`
 export const DEV_AGENT_HEALTH_URL = `${DEFAULT_AGENT_BASE_URL}/api/v1/healthz`
 
