@@ -1,0 +1,212 @@
+import { createApp, nextTick } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const routerPush = vi.hoisted(() => vi.fn())
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({
+    push: routerPush
+  })
+}))
+
+import CardPart from '../../../../../src/components/agent/parts/CardPart.vue'
+
+const wrappers = []
+
+function mountCardPart(props) {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const app = createApp(CardPart, props)
+  app.mount(host)
+  const wrapper = {
+    app,
+    host,
+    unmount() {
+      app.unmount()
+      host.remove()
+    }
+  }
+  wrappers.push(wrapper)
+  return wrapper
+}
+
+function openSummary(wrapper) {
+  wrapper.host.querySelector('.card-summary-tile').click()
+  return nextTick()
+}
+
+async function flushUi() {
+  await nextTick()
+  await Promise.resolve()
+  await nextTick()
+}
+
+function surface() {
+  return document.body.querySelector('.card-open-surface')
+}
+
+function overlay() {
+  return document.body.querySelector('.card-open-overlay')
+}
+
+function makePlanCard() {
+  return {
+    card_id: 'plan-card',
+    card_type: 'plan_card',
+    card_version: '1',
+    state: 'active',
+    payload: {
+      scope: 'goal',
+      rationale: '按错题和基础薄弱项安排。',
+      tasks: [
+        {
+          id: 'task-1',
+          date: '2026-04-24',
+          section: 'DS',
+          task_type: 'practice',
+          title: '顺序表练习',
+          estimated_minutes: 25
+        }
+      ]
+    }
+  }
+}
+
+function makeWrongBookCard() {
+  return {
+    card_id: 'wrong-book-card',
+    card_type: 'wrong_book_card',
+    card_version: '1',
+    state: 'active',
+    payload: {
+      due_today_count: 3,
+      total_open_count: 12,
+      recent_added_count: 2
+    }
+  }
+}
+
+function makeQuestionCard() {
+  return {
+    card_id: 'question-card',
+    card_type: 'question_card',
+    card_version: '1',
+    state: 'active',
+    payload: {
+      context: 'practice',
+      sequence_number: 1,
+      total_questions: 4,
+      question_uid: 'q-1',
+      section: 'DS',
+      title: '单链表',
+      stem: '以下哪项是单链表的特点？',
+      options: [
+        { key: 'A', text: '只能顺序访问' },
+        { key: 'B', text: '随机访问更快' }
+      ],
+      answer: 'A'
+    }
+  }
+}
+
+describe('CardPart open surface', () => {
+  afterEach(() => {
+    while (wrappers.length > 0) {
+      wrappers.pop().unmount()
+    }
+    document.body.innerHTML = ''
+    document.body.style.overflow = ''
+    routerPush.mockReset()
+  })
+
+  it('opens plan cards in a drawer surface', async () => {
+    const wrapper = mountCardPart({ part: makePlanCard() })
+
+    await openSummary(wrapper)
+
+    expect(surface()).not.toBeNull()
+    expect(surface().dataset.mode).toBe('drawer')
+    expect(document.body.textContent).toContain('学习计划')
+    expect(document.body.style.overflow).toBe('hidden')
+  })
+
+  it('opens wrong book cards in a drawer and keeps start review action', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountCardPart({
+      part: makeWrongBookCard(),
+      submitAction
+    })
+
+    await openSummary(wrapper)
+    expect(surface().dataset.mode).toBe('drawer')
+
+    document.body.querySelector('.wrong-book-card .primary-btn').click()
+    await flushUi()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'wrong-book-card',
+      actionId: 'start_review',
+      payload: {}
+    })
+  })
+
+  it('opens question cards in a modal and keeps answer submission', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountCardPart({
+      part: makeQuestionCard(),
+      submitAction
+    })
+
+    await openSummary(wrapper)
+    expect(surface().dataset.mode).toBe('modal')
+
+    const input = document.body.querySelector('.practice-question-card input[value="A"]')
+    input.checked = true
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await nextTick()
+    document.body.querySelector('.practice-question-card .primary-btn').click()
+    await flushUi()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'question-card',
+      actionId: 'submit',
+      payload: {
+        selected: 'A',
+        time_spent_ms: expect.any(Number)
+      }
+    })
+  })
+
+  it('upgrades to fullscreen and restores to the default surface mode', async () => {
+    const wrapper = mountCardPart({ part: makePlanCard() })
+
+    await openSummary(wrapper)
+    document.body.querySelector('button[aria-label="升级为全屏"]').click()
+    await nextTick()
+    expect(surface().dataset.mode).toBe('fullscreen')
+
+    document.body.querySelector('button[aria-label="还原打开形态"]').click()
+    await nextTick()
+    expect(surface().dataset.mode).toBe('drawer')
+  })
+
+  it('closes from button, backdrop, and Escape', async () => {
+    const wrapper = mountCardPart({ part: makePlanCard() })
+
+    await openSummary(wrapper)
+    document.body.querySelector('button[aria-label="关闭卡片"]').click()
+    await nextTick()
+    expect(overlay()).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+
+    await openSummary(wrapper)
+    overlay().click()
+    await nextTick()
+    expect(overlay()).toBeNull()
+
+    await openSummary(wrapper)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await nextTick()
+    expect(overlay()).toBeNull()
+  })
+})

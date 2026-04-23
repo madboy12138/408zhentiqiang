@@ -1,8 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { resolveCardRenderer } from '../cards/registry'
 import CardSkeleton from '../cards/_shared/CardSkeleton.vue'
+import CardOpenSurface from '../cards/_shared/CardOpenSurface.vue'
 import CardSummaryTile from '../cards/_shared/CardSummaryTile.vue'
+import { getCardSummary } from '../cards/_shared/cardSummary'
 
 const props = defineProps({
   part: {
@@ -23,16 +25,50 @@ const props = defineProps({
   }
 })
 
-const renderer = computed(() => resolveCardRenderer(props.part))
-const expanded = ref(false)
+const QUESTION_CARD_TYPES = new Set(['question_card', 'practice_question', 'review_question'])
 
-function toggleExpanded() {
-  expanded.value = !expanded.value
+const renderer = computed(() => resolveCardRenderer(props.part))
+const summary = computed(() => getCardSummary(props.part))
+const surfaceOpen = ref(false)
+const surfaceMode = ref('drawer')
+
+const defaultSurfaceMode = computed(() => {
+  const cardType = String(props.part?.card_type || '').trim()
+  if (QUESTION_CARD_TYPES.has(cardType)) return 'modal'
+  return 'drawer'
+})
+
+watch(
+  () => props.part?.card_id,
+  () => {
+    surfaceOpen.value = false
+    surfaceMode.value = defaultSurfaceMode.value
+  }
+)
+
+watch(
+  defaultSurfaceMode,
+  (mode) => {
+    if (!surfaceOpen.value) {
+      surfaceMode.value = mode
+    }
+  },
+  { immediate: true }
+)
+
+function openSurface() {
+  surfaceMode.value = defaultSurfaceMode.value
+  surfaceOpen.value = true
+}
+
+function closeSurface() {
+  surfaceOpen.value = false
+  surfaceMode.value = defaultSurfaceMode.value
 }
 </script>
 
 <template>
-  <div class="card-part-shell" :data-expanded="expanded">
+  <div class="card-part-shell" :data-open="surfaceOpen">
     <CardSkeleton v-if="part.state === 'pending'" />
     <div v-else-if="!renderer" class="unsupported-card">
       <p>暂不支持的卡片：{{ part.card_type || 'unknown' }}</p>
@@ -40,23 +76,21 @@ function toggleExpanded() {
     <template v-else>
       <CardSummaryTile
         :card="part"
-        :expanded="expanded"
-        @toggle="toggleExpanded"
+        :expanded="surfaceOpen"
+        @toggle="openSurface"
       />
-      <div v-show="expanded" class="card-expand-frame">
-        <header class="card-expand-bar">
-          <button type="button" class="card-expand-close" @click="toggleExpanded">
-            ✕ 收起
-          </button>
-        </header>
-        <component
-          :is="renderer"
-          :card="part"
-          :submit-action="submitAction"
-          :start-practice-task="startPracticeTask"
-          :start-review-task="startReviewTask"
-        />
-      </div>
+      <CardOpenSurface
+        v-model:mode="surfaceMode"
+        :open="surfaceOpen"
+        :default-mode="defaultSurfaceMode"
+        :card="part"
+        :renderer="renderer"
+        :summary="summary"
+        :submit-action="submitAction"
+        :start-practice-task="startPracticeTask"
+        :start-review-task="startReviewTask"
+        @close="closeSurface"
+      />
     </template>
   </div>
 </template>
@@ -79,36 +113,5 @@ function toggleExpanded() {
 
 .unsupported-card p {
   margin: 0;
-}
-
-.card-expand-frame {
-  display: grid;
-  gap: 0.55rem;
-  padding: 0.6rem 0.7rem 0.75rem;
-  border: 1px solid var(--agent-line);
-  border-radius: var(--agent-radius-lg);
-  background: #fffdf8;
-  box-shadow: var(--agent-shadow-card);
-}
-
-.card-expand-bar {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.card-expand-close {
-  min-height: 1.9rem;
-  padding: 0 0.65rem;
-  border: 1px solid var(--agent-line);
-  border-radius: var(--agent-radius-sm);
-  background: var(--agent-white);
-  color: var(--agent-ink);
-  font-size: 0.78rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.card-expand-close:hover {
-  border-color: var(--agent-ink);
 }
 </style>

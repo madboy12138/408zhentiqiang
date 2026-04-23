@@ -197,7 +197,8 @@ const resolved = computed(() => ({
 }
 
 .card-summary-tile[data-expanded='true'] {
-  display: none;
+  border-color: color-mix(in srgb, var(--agent-plan) 32%, var(--agent-line));
+  box-shadow: var(--agent-shadow-card);
 }
 
 .card-summary-tile[data-deprecated='true'] {
