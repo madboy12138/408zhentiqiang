@@ -244,7 +244,7 @@ function isRepoBackendListener(entry, service) {
 
 function isRepoFrontendListener(entry, port) {
   const commandLine = entry.commandLine || ''
-  return includesCI(commandLine, viteBinPath) && includesCI(commandLine, `--port ${port}`)
+  return Number(entry.localPort) === Number(port) && includesCI(commandLine, viteBinPath)
 }
 
 function classifyListener(service, listener) {
