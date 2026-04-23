@@ -36,7 +36,7 @@ test.describe.serial('认证错误态 Edge 测试', () => {
     const loginDialog = await openLoginDialog(page)
     await loginDialog.getByPlaceholder('请输入账号').fill('auth_error_user')
     await loginDialog.getByPlaceholder('请输入密码').fill('wrong-password')
-    await loginDialog.getByRole('button', { name: '登录', exact: true }).click()
+    await loginDialog.getByRole('button', { name: /^(继续|登录)$/ }).click()
 
     await expect(loginDialog).toBeVisible()
     await expect(loginDialog.getByText('账号或密码错误')).toBeVisible()
@@ -60,7 +60,7 @@ test.describe.serial('认证错误态 Edge 测试', () => {
     await registerDialog.getByPlaceholder('请输入账号').fill('existing_user')
     await registerDialog.getByPlaceholder('请输入密码').fill('Pw123456!')
     await registerDialog.getByPlaceholder('请再次输入密码').fill('Pw123456!')
-    await registerDialog.getByRole('button', { name: '注册并登录' }).click()
+    await registerDialog.getByRole('button', { name: /^(创建并继续|注册并登录)$/ }).click()
 
     await expect(registerDialog).toBeVisible()
     await expect(registerDialog.getByText('账号已存在')).toBeVisible()

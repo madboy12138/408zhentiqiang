@@ -22,7 +22,7 @@ function delay(ms) {
 async function expectLandingFollowUpState(page, year) {
   await expect(page.getByText('记录').first()).toBeVisible()
   await expect(
-    page.locator('.hero-banner').getByRole('button', { name: /^(复盘|结果)$/ })
+    page.locator('.hero-panel').getByRole('button', { name: /^(复盘|结果)$/ })
   ).toBeVisible()
   await expect(page.locator('.year-nav-item.active')).toContainText(/待复盘|批改中/)
   await expect(page.getByText(new RegExp(`${year} 年暂无记录`)).first()).toBeVisible()
@@ -54,7 +54,7 @@ test.describe.serial('Edge 模拟考试超时体验', () => {
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       await targetYearNavItem.click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${year}.*$`))
 

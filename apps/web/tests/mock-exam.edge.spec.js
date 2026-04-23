@@ -18,7 +18,7 @@ import {
 async function expectLandingFollowUpState(page, year) {
   await expect(page.getByText('记录').first()).toBeVisible()
   await expect(
-    page.locator('.hero-banner').getByRole('button', { name: /^(复盘|结果)$/ })
+    page.locator('.hero-panel').getByRole('button', { name: /^(复盘|结果)$/ })
   ).toBeVisible()
   await expect(page.locator('.year-nav-item.active')).toContainText(/待复盘|批改中/)
   await expect(page.getByText(new RegExp(`${year} 年暂无记录`)).first()).toBeVisible()
@@ -45,14 +45,13 @@ test.describe.serial('Edge 模拟考试', () => {
     await expect(page.locator('.global-overview-panel')).toBeVisible()
     await expect(page.locator('.module-head')).toHaveCount(0)
     await expect(page.locator('.hero-panel')).toBeVisible()
-    await expect(page.locator('.hero-panel .hero-banner')).toBeVisible()
 
     const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
     await expect(targetYearNavItem).toBeVisible()
     await targetYearNavItem.click()
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
 
-    await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
+    await page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${year}.*$`))
 
@@ -80,9 +79,9 @@ test.describe.serial('Edge 模拟考试', () => {
     await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
     await expect(page.locator('.mock-exam-view')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
-    await expect(page.locator('.hero-banner').getByRole('button', { name: '继续本场', exact: true })).toBeVisible()
+    await expect(page.locator('.hero-panel').getByRole('button', { name: '继续本场', exact: true })).toBeVisible()
 
-    await page.locator('.hero-banner').getByRole('button', { name: '继续本场', exact: true }).click()
+    await page.locator('.hero-panel').getByRole('button', { name: '继续本场', exact: true }).click()
     await expect(page.locator('.exam-shell')).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/mock-exam/session/${sessionId}\\?.*year=${year}.*$`))
     await expect(getExamChoiceOptionButton(page, question.answer)).toHaveClass(/active/)
@@ -169,7 +168,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await targetYearNavItem.click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
 
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${year}.*$`))
 
@@ -203,7 +202,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await targetYearNavItem.click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
 
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${year}.*$`))
 
@@ -249,7 +248,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await targetYearNavItem.click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${year}.*$`))
 
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: '交卷' }).click()
@@ -287,7 +286,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await expect(page.locator('.mock-exam-view')).toBeVisible()
 
       await page.locator('.year-nav-item', { hasText: String(firstYear) }).first().click()
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${firstYear} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${firstYear} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${firstYear}.*$`))
 
@@ -301,7 +300,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await page.locator('.year-nav-item', { hasText: String(secondYear) }).first().click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${secondYear}.*$`))
 
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${secondYear} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${secondYear} 年`, exact: true }).click()
       const resumeDialog = page.getByRole('dialog', { name: '继续未完成模考' })
       await expect(resumeDialog).toBeVisible()
       await expect(resumeDialog).toContainText(`${firstYear} 年`)
@@ -309,7 +308,7 @@ test.describe.serial('Edge 模拟考试', () => {
       await expect(resumeDialog).toBeHidden()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${secondYear}.*$`))
 
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${secondYear} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${secondYear} 年`, exact: true }).click()
       await expect(resumeDialog).toBeVisible()
       await resumeDialog.getByRole('button', { name: '继续本场', exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
@@ -337,7 +336,7 @@ test.describe.serial('Edge 模拟考试', () => {
       expect(Number(firstYearStats?.attemptCount || 0)).toBe(0)
 
       await page.locator('.year-nav-item', { hasText: String(secondYear) }).first().click()
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${secondYear} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${secondYear} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
       await expect(page).toHaveURL(new RegExp(`/mock-exam/session/\\d+\\?.*year=${secondYear}.*$`))
     } finally {
@@ -364,7 +363,7 @@ test.describe.serial('Edge 模拟考试', () => {
       const targetYearNavItem = page.locator('.year-nav-item', { hasText: String(year) }).first()
       await targetYearNavItem.click()
 
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       const sessionLayout = page.locator('.exam-shell-layout')

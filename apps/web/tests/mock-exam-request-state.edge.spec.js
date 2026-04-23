@@ -43,7 +43,7 @@ test.describe.serial('Edge 模拟考试请求状态', () => {
 
       await page.locator('.segmented-nav').getByRole('button', { name: '真题模考', exact: true }).click()
       await page.locator('.year-nav-item', { hasText: String(year) }).first().click()
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${year} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: `第 ${question.questionId} 题` }).click()

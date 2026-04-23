@@ -279,7 +279,7 @@ export async function registerAccount(page, credentials) {
   await inputs.nth(1).fill(credentials.account)
   await inputs.nth(2).fill(credentials.password)
   await inputs.nth(3).fill(credentials.password)
-  await registerDialog.getByRole('button', { name: '注册并登录' }).click()
+  await registerDialog.getByRole('button', { name: /^(创建并继续|注册并登录)$/ }).click()
 
   await expect(registerDialog).toBeHidden()
   await expect(page.locator('.user-pill .user-name')).toHaveText(credentials.nickname)

@@ -151,7 +151,7 @@ test.describe.serial('桌面端用户体验巡检', () => {
         description: '目标年份选中后，当前上下文与主行动是否清晰。'
       })
 
-      const startExamButton = page.locator('.hero-banner').getByRole('button', {
+      const startExamButton = page.locator('.hero-panel').getByRole('button', {
         name: `开始 ${year} 年`,
         exact: true
       })

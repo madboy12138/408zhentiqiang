@@ -125,7 +125,7 @@ test.describe.serial('Edge 396 模拟真题链路', () => {
       await targetYearNavItem.click()
       await expect(page).toHaveURL(new RegExp(`/mock-exam\\?.*year=${TARGET_YEAR}.*exam=${EXAM_CODE}|/mock-exam\\?.*exam=${EXAM_CODE}.*year=${TARGET_YEAR}`))
 
-      await page.locator('.hero-banner').getByRole('button', { name: `开始 ${TARGET_YEAR} 年`, exact: true }).click()
+      await page.locator('.hero-panel').getByRole('button', { name: `开始 ${TARGET_YEAR} 年`, exact: true }).click()
       await expect(page.locator('.exam-shell')).toBeVisible()
 
       await page.getByRole('button', { name: `第 ${choiceQuestion.questionId} 题` }).click()
