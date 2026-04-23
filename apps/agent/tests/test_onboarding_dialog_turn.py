@@ -305,16 +305,16 @@ def test_llm_validation_error_falls_back_to_clarify_reply(sqlite_engine, monkeyp
     assert assessment_count == 0
 
 
-def test_short_chip_click_does_not_persist_slots_even_if_llm_hallucinates(sqlite_engine, monkeypatch) -> None:
+def test_target_confirmation_returns_empty_slots_leaves_db_untouched(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     _patch_onboarding_session(monkeypatch, SessionLocal)
     thread_id, message_id = _seed_home_user_message(SessionLocal, text="考研 408")
 
     async def fake_chat_completion_json(**_kwargs):
         return {
-            "reply_text": "好的,你是准备 408。",
+            "reply_text": "好的,那就按 408 走。先说说数据结构和计算机组成的基础?",
             "target_intent": "confirm_408",
-            "slots": [{"section": "DS", "level": "basic"}],
+            "slots": [],
             "next_chip_set": "level_math_eng",
             "ready_for_diagnostic": False,
             "declined_408": False,

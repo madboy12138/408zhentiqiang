@@ -3,6 +3,8 @@
 /tmp_*
 /temp_*
 /debug_*
+/agent-home-*.png
+/.playwright-mcp/
 
 # Python
 *.py[cod]

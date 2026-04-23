@@ -108,10 +108,6 @@ def _fallback_result() -> OnboardingTurnResult:
     )
 
 
-def _user_text_long_enough(user_text: str) -> bool:
-    return len("".join(str(user_text or "").split())) >= 6
-
-
 def _build_llm_messages(*, prompt_body: str, stage_name: str, existing_slots: list[dict], history: list[dict], user_text: str) -> list[dict]:
     return [
         {"role": "system", "content": prompt_body},
@@ -180,7 +176,7 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
                 db.rollback()
                 return
 
-            if parsed.slots and not parsed.declined_408 and _user_text_long_enough(user_text):
+            if parsed.slots and not parsed.declined_408:
                 apply_partial_self_assessment(db, user_id=user_id, deltas=parsed.slots)
 
             content: list[dict] = [{"type": "text", "text": parsed.reply_text}]
