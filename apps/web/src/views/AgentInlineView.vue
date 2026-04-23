@@ -1,6 +1,7 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AgentAppHeader from '../components/agent/AgentAppHeader.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import CardPart from '../components/agent/parts/CardPart.vue'
 import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
@@ -19,14 +20,11 @@ const {
   cancelling,
   disconnectAgentStream,
   isLoggedIn,
-  openLoginDialog,
   reconnectAgentStream,
   sendErrorText,
   sendInlineText,
   sending,
-  stopInlineTurn,
-  userAccount,
-  userName
+  stopInlineTurn
 } = useAgentInlinePage(routeThreadId)
 
 const threadLoading = agentInlineStore.threadLoading
@@ -121,12 +119,6 @@ watch(
   () => void scrollFeedToBottom()
 )
 
-onMounted(() => {
-  if (!isLoggedIn.value) {
-    openLoginDialog()
-  }
-})
-
 onBeforeUnmount(() => {
   disconnectAgentStream()
 })
@@ -134,6 +126,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="agent-inline-page">
+    <AgentAppHeader />
     <header class="inline-header">
       <button type="button" class="ghost-btn back-btn" @click="backToQuestion">
         {{ contextSnapshot?.source === 'home' ? '返回首页' : '返回题目' }}
@@ -142,13 +135,11 @@ onBeforeUnmount(() => {
         <p class="eyebrow">{{ contextMeta }}</p>
         <h1>{{ titleText }}</h1>
         <p class="subline">
-          <span>当前账号：{{ isLoggedIn ? `${userName} · ${userAccount}` : '未登录' }}</span>
           <span>最后事件 ID：{{ lastEventId || '--' }}</span>
         </p>
       </div>
       <div class="header-actions">
-        <button v-if="!isLoggedIn" type="button" class="ghost-btn" @click="openLoginDialog">登录</button>
-        <button v-else type="button" class="ghost-btn" :disabled="threadLoading" @click="reconnectAgentStream">
+        <button type="button" class="ghost-btn" :disabled="threadLoading || !isLoggedIn" @click="reconnectAgentStream">
           {{ threadLoading ? '准备中' : '重连' }}
         </button>
       </div>

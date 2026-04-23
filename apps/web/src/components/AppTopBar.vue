@@ -18,6 +18,10 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  showWorkspaceNav: {
+    type: Boolean,
+    default: true
+  },
   isLoggedIn: {
     type: Boolean,
     default: false
@@ -65,7 +69,7 @@ function switchMode(mode) {
       <span class="brand-caret" aria-hidden="true"></span>
     </h1>
 
-    <nav class="segmented-nav" aria-label="主导航">
+    <nav v-if="showWorkspaceNav" class="segmented-nav" aria-label="主导航">
       <button
         v-if="showSpecialPracticeTab"
         type="button"

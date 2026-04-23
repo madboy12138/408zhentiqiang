@@ -1,6 +1,7 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AgentAppHeader from '../components/agent/AgentAppHeader.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import MessageItem from '../components/agent/MessageItem.vue'
 import { useAgentReviewPage } from '../composables/agent/useAgentReviewPage'
@@ -15,11 +16,8 @@ const {
   agentReviewStore,
   disconnectAgentStream,
   isLoggedIn,
-  openLoginDialog,
   reconnectAgentStream,
-  submitCardAction,
-  userAccount,
-  userName
+  submitCardAction
 } = useAgentReviewPage(routeThreadId, reviewStore)
 
 const threadLoading = agentReviewStore.threadLoading
@@ -50,12 +48,6 @@ function backToHome() {
 
 watch(() => messages.value.length, () => void scrollFeedToBottom())
 
-onMounted(() => {
-  if (!isLoggedIn.value) {
-    openLoginDialog()
-  }
-})
-
 onBeforeUnmount(() => {
   disconnectAgentStream()
 })
@@ -63,20 +55,19 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="agent-review-page">
+    <AgentAppHeader />
     <header class="review-header">
       <div class="header-copy">
         <p class="eyebrow">Review</p>
         <h1>错题复习</h1>
         <p class="subline">
-          <span>当前账号：{{ isLoggedIn ? `${userName} · ${userAccount}` : '未登录' }}</span>
           <span>线程：{{ threadLabel }}</span>
         </p>
       </div>
 
       <div class="header-actions">
         <button type="button" class="ghost-btn" @click="backToHome">返回首页</button>
-        <button v-if="!isLoggedIn" type="button" class="ghost-btn" @click="openLoginDialog">登录</button>
-        <button v-else type="button" class="ghost-btn" :disabled="threadLoading" @click="reconnectAgentStream">
+        <button type="button" class="ghost-btn" :disabled="threadLoading || !isLoggedIn" @click="reconnectAgentStream">
           {{ threadLoading ? '准备中' : '重连' }}
         </button>
       </div>

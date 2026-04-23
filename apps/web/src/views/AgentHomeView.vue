@@ -1,6 +1,7 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import AgentAppHeader from '../components/agent/AgentAppHeader.vue'
 import AgentHomeTimelineSidebar from '../components/agent/home/AgentHomeTimelineSidebar.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import CardPart from '../components/agent/parts/CardPart.vue'
@@ -44,7 +45,6 @@ const {
   homeComposerErrorText,
   homeComposerSending,
   isLoggedIn,
-  openLoginDialog,
   reconnectAgentStream,
   sendHomeComposerText,
   startPracticeTask,
@@ -387,12 +387,6 @@ watch(
   () => void scrollFeedToBottom()
 )
 
-onMounted(() => {
-  if (!isLoggedIn.value) {
-    openLoginDialog()
-  }
-})
-
 onBeforeUnmount(() => {
   window.clearTimeout(flashTimer)
   disconnectAgentStream()
@@ -401,6 +395,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="agent-page">
+    <AgentAppHeader />
     <main class="agent-workspace">
       <AgentHomeTimelineSidebar
         v-model:filter-type="timelineFilterType"
@@ -410,7 +405,6 @@ onBeforeUnmount(() => {
         :is-logged-in="isLoggedIn"
         :loading="threadLoading"
         :user-label="accountLabel"
-        @login="openLoginDialog"
         @reconnect="reconnectAgentStream"
         @new-conversation="startNewConversation"
         @select="selectTimelineItem"
@@ -434,12 +428,10 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="chat-actions">
-            <button v-if="!isLoggedIn" type="button" class="pill-btn" @click="openLoginDialog">登录</button>
             <button
-              v-else
               type="button"
               class="pill-btn"
-              :disabled="chatLoading"
+              :disabled="chatLoading || !isLoggedIn"
               @click="reconnectActiveStream"
             >
               {{ chatLoading ? '准备中' : '重连' }}
@@ -594,17 +586,17 @@ onBeforeUnmount(() => {
 .agent-page {
   min-height: 100vh;
   min-height: 100dvh;
-  padding: 1.4rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   color: #111827;
   background: #f3efe2;
 }
 
 .agent-workspace {
   width: min(1180px, 100%);
-  height: calc(100vh - 2.8rem);
-  height: calc(100dvh - 2.8rem);
   min-height: 38rem;
   margin: 0 auto;
+  padding: 1.4rem;
   display: grid;
   grid-template-columns: 268px minmax(0, 1fr);
   gap: 0.95rem;
@@ -992,12 +984,8 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 960px) {
-  .agent-page {
-    padding: 0.85rem;
-  }
-
   .agent-workspace {
-    height: auto;
+    padding: 0.85rem;
     min-height: 0;
     grid-template-columns: 1fr;
   }
@@ -1017,12 +1005,9 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 640px) {
-  .agent-page {
-    padding: 0;
-  }
-
   .agent-workspace {
     width: 100%;
+    padding: 0;
     gap: 0;
   }
 

@@ -37,7 +37,6 @@ const emit = defineEmits([
   'update:filterType',
   'update:query',
   'reconnect',
-  'login',
   'new-conversation'
 ])
 
@@ -56,14 +55,6 @@ const itemCount = computed(() => {
 function updateQuery(event) {
   emit('update:query', event.target.value)
 }
-
-function onPrimaryClick() {
-  if (!props.isLoggedIn) {
-    emit('login')
-    return
-  }
-  emit('new-conversation')
-}
 </script>
 
 <template>
@@ -73,11 +64,11 @@ function onPrimaryClick() {
       <button
         type="button"
         class="sidebar-action"
-        :disabled="loading"
-        @click="onPrimaryClick"
+        :disabled="loading || !isLoggedIn"
+        @click="emit('new-conversation')"
       >
         <span class="plus" aria-hidden="true">+</span>
-        <span>{{ isLoggedIn ? '新对话' : '登录' }}</span>
+        <span>新对话</span>
       </button>
     </header>
 
