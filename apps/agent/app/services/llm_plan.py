@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 
+from app.cards.self_assessment import SECTIONS
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models import DiagnosticTest, SelfAssessment, UserKnowledgeState
@@ -69,12 +70,26 @@ def _decimal_to_float(value: Decimal | None) -> float | None:
     return float(value) if value is not None else None
 
 
-def _load_plan_context_sync(*, user_id: int, diagnostic_test_id: str) -> dict:
+def _derive_signal_level(*, has_full_self_assessment: bool, has_diagnostic: bool) -> str:
+    if has_diagnostic:
+        return "high"
+    return "medium" if has_full_self_assessment else "low"
+
+
+def _load_plan_context_sync(*, user_id: int, diagnostic_test_id: str | None) -> dict:
     with SessionLocal() as db:
         self_assessments = db.scalars(select(SelfAssessment).where(SelfAssessment.user_id == user_id)).all()
-        diagnostic = db.get(DiagnosticTest, UUID(str(diagnostic_test_id)))
+        diagnostic = (
+            db.get(DiagnosticTest, UUID(str(diagnostic_test_id))) if diagnostic_test_id else None
+        )
         mastery = db.scalars(select(UserKnowledgeState).where(UserKnowledgeState.user_id == user_id)).all()
+        covered_sections = {row.section for row in self_assessments}
+        signal_level = _derive_signal_level(
+            has_full_self_assessment=all(section in covered_sections for section in SECTIONS),
+            has_diagnostic=diagnostic is not None,
+        )
         return {
+            "plan_signal_level": signal_level,
             "defaults": {
                 "exam_code": "408",
                 "target_exam_date": settings.default_exam_date.isoformat(),
@@ -127,7 +142,7 @@ def _fallback_outcome(*, request_json: dict, code: str, message: str) -> PlanGen
     )
 
 
-async def generate_plan_preview(*, user_id: int, diagnostic_test_id: str, valid_from: date | None = None) -> PlanGenerationOutcome:
+async def generate_plan_preview(*, user_id: int, diagnostic_test_id: str | None, valid_from: date | None = None) -> PlanGenerationOutcome:
     start_date = valid_from or date.today()
     prompt_meta, prompt_text = load_prompt("plan_generate.md")
     context = await asyncio.to_thread(_load_plan_context_sync, user_id=user_id, diagnostic_test_id=diagnostic_test_id)

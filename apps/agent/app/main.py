@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-from app.api.v1 import cards, health, me, threads
+from app.api.v1 import cards, health, me, onboarding, threads
 from app.core.config import settings
 from app.db.bootstrap import load_model_modules
 from app.db.session import SessionLocal
@@ -44,3 +44,4 @@ app.include_router(health.router, prefix="/api/v1", tags=["health"])
 app.include_router(me.router, prefix="/api/v1", tags=["agent"])
 app.include_router(threads.router, prefix="/api/v1", tags=["agent"])
 app.include_router(cards.router, prefix="/api/v1", tags=["agent"])
+app.include_router(onboarding.router, prefix="/api/v1", tags=["agent"])

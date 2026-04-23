@@ -52,7 +52,12 @@ def build_diagnostic_card(db: Session, *, user_id: int) -> dict:
             "answers": {},
         },
         "actions": [{"action_id": "submit", "label": "提交诊断", "kind": "primary", "handler": "server"}],
-        "meta": {"source": "system", "journey": "journey_1_onboarding", "exam_code": "408"},
+        "meta": {
+            "source": "system",
+            "journey": "journey_1_onboarding",
+            "context": "diagnostic_inline",
+            "exam_code": "408",
+        },
     }
 
 

@@ -12,7 +12,7 @@ from app.cards.onboarding_welcome import (
     build_onboarding_progress_payload,
 )
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
-from app.models import DiagnosticTest, SelfAssessment, StudyPlan
+from app.models import DiagnosticTest, PlanGeneration, SelfAssessment, StudyPlan
 
 
 @dataclass(frozen=True)
@@ -47,10 +47,13 @@ def derive_onboarding_stage(db: Session, *, user_id: int) -> OnboardingStage:
         db.scalar(select(StudyPlan.id).where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True))).limit(1))
         is not None
     )
+    has_plan_generation = (
+        db.scalar(select(PlanGeneration.id).where(PlanGeneration.user_id == user_id).limit(1)) is not None
+    )
 
     if has_active_plan:
         name = "completed"
-    elif has_diagnostic_completed:
+    elif has_plan_generation or has_diagnostic_completed:
         name = "plan"
     elif has_self_assessment:
         name = "diagnostic"

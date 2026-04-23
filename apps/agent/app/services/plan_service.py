@@ -8,21 +8,66 @@ from fastapi import status
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from app.cards.plan_card import PLAN_CARD_DEFAULT_SCOPE, PLAN_CARD_TYPE, PLAN_CARD_VERSION
+from app.cards.plan_card import (
+    PLAN_CARD_DEFAULT_CONFIDENCE,
+    PLAN_CARD_DEFAULT_SCOPE,
+    PLAN_CARD_TYPE,
+    PLAN_CARD_VERSION,
+)
+from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.core.config import settings
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.db.session import SessionLocal
-from app.models import LearningActivity, PlanGeneration, PlanTask, StudyPlan
+from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessment, StudyPlan
 from app.services import background_tasks
 from app.services.llm_plan import PlanGenerationOutcome, generate_plan_preview
 from app.services.thread_events import append_card_update_event, find_owned_card, patch_message_card
 
 
-def create_pending_plan_card(db: Session, *, user_id: int, diagnostic_test_id: str) -> dict:
+def compute_plan_confidence(
+    db: Session,
+    *,
+    user_id: int,
+    diagnostic_test_id: str | UUID | None,
+) -> str:
+    if diagnostic_test_id is not None:
+        return "high"
+    self_sections = set(
+        db.scalars(
+            select(SelfAssessment.section).where(
+                and_(
+                    SelfAssessment.user_id == user_id,
+                    SelfAssessment.exam_code == SELF_ASSESSMENT_EXAM_CODE,
+                )
+            )
+        ).all()
+    )
+    has_self_assessment = all(section in self_sections for section in SECTIONS)
+    return "medium" if has_self_assessment else "low"
+
+
+def is_first_plan_for_user(db: Session, *, user_id: int) -> bool:
+    existing = db.scalar(select(StudyPlan.id).where(StudyPlan.user_id == user_id).limit(1))
+    return existing is None
+
+
+def _plan_card_meta(*, is_first_plan: bool) -> dict:
+    meta: dict = {"source": "system", "journey": "journey_1_onboarding", "exam_code": "408"}
+    if is_first_plan:
+        meta["is_first_plan"] = True
+    return meta
+
+
+def create_pending_plan_card(
+    db: Session,
+    *,
+    user_id: int,
+    diagnostic_test_id: str | None = None,
+) -> dict:
     generation = PlanGeneration(
         user_id=user_id,
-        diagnostic_test_id=UUID(str(diagnostic_test_id)),
+        diagnostic_test_id=UUID(str(diagnostic_test_id)) if diagnostic_test_id else None,
         status="pending",
         model=settings.deepseek_model,
         prompt_version=settings.llm_plan_prompt_version,
@@ -31,14 +76,24 @@ def create_pending_plan_card(db: Session, *, user_id: int, diagnostic_test_id: s
     db.add(generation)
     db.flush()
 
-    return build_pending_plan_card(generation_id=str(generation.id), diagnostic_test_id=diagnostic_test_id)
+    confidence_level = compute_plan_confidence(db, user_id=user_id, diagnostic_test_id=diagnostic_test_id)
+    is_first_plan = is_first_plan_for_user(db, user_id=user_id)
+
+    return build_pending_plan_card(
+        generation_id=str(generation.id),
+        diagnostic_test_id=diagnostic_test_id,
+        confidence_level=confidence_level,
+        is_first_plan=is_first_plan,
+    )
 
 
 def build_pending_plan_card(
     *,
     generation_id: str,
-    diagnostic_test_id: str,
+    diagnostic_test_id: str | None,
     scope: str = PLAN_CARD_DEFAULT_SCOPE,
+    confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
+    is_first_plan: bool = False,
 ) -> dict:
     return {
         "type": "card",
@@ -50,11 +105,12 @@ def build_pending_plan_card(
             "scope": scope,
             "diagnostic_test_id": diagnostic_test_id,
             "generation_id": generation_id,
+            "confidence_level": confidence_level,
             "rationale": "正在生成 14 天计划",
             "tasks": [],
         },
         "actions": [{"action_id": "regenerate", "label": "重新生成", "kind": "secondary", "handler": "server"}],
-        "meta": {"source": "system", "journey": "journey_1_onboarding", "exam_code": "408"},
+        "meta": _plan_card_meta(is_first_plan=is_first_plan),
     }
 
 
@@ -64,6 +120,8 @@ def build_plan_card_from_plan(
     *,
     state: str | None = None,
     scope: str = PLAN_CARD_DEFAULT_SCOPE,
+    confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
+    is_first_plan: bool = False,
 ) -> dict:
     return {
         "type": "card",
@@ -76,11 +134,12 @@ def build_plan_card_from_plan(
             "plan_id": str(plan.id),
             "valid_from": plan.valid_from.isoformat(),
             "valid_to": plan.valid_to.isoformat(),
+            "confidence_level": confidence_level,
             "rationale": (plan.generation_context_json or {}).get("rationale") or "已生成 14 天学习计划。",
             "tasks": [_serialize_task(task) for task in tasks],
         },
         "actions": [] if plan.is_active else _active_actions(),
-        "meta": {"source": "system", "journey": "journey_1_onboarding", "exam_code": "408"},
+        "meta": _plan_card_meta(is_first_plan=is_first_plan),
     }
 
 
@@ -168,6 +227,10 @@ def _persist_plan_generation_sync(
                     db.flush()
                     tasks_payload.append(_serialize_task(row))
 
+            located = find_owned_card(db, user_id=user_id, card_id=UUID(card_id))
+            original_confidence = (
+                (located.card.get("payload") or {}).get("confidence_level") or PLAN_CARD_DEFAULT_CONFIDENCE
+            )
             patch = {
                 "state": "active",
                 "payload": {
@@ -176,6 +239,7 @@ def _persist_plan_generation_sync(
                     "generation_id": str(generation.id),
                     "valid_from": valid_from.isoformat(),
                     "valid_to": valid_to.isoformat(),
+                    "confidence_level": original_confidence,
                     "rationale": outcome.rationale,
                     "tasks": tasks_payload,
                     "error": {
@@ -187,7 +251,6 @@ def _persist_plan_generation_sync(
                 },
                 "actions": _active_actions(plan_available=plan_id is not None),
             }
-            located = find_owned_card(db, user_id=user_id, card_id=UUID(card_id))
             patch_message_card(located.message, card_id=UUID(card_id), patch=patch)
             append_card_update_event(db, message=located.message, card_id=UUID(card_id), patch=patch)
             db.commit()
@@ -196,7 +259,13 @@ def _persist_plan_generation_sync(
             raise
 
 
-async def generate_plan_for_card(*, user_id: int, card_id: str, generation_id: str, diagnostic_test_id: str) -> None:
+async def generate_plan_for_card(
+    *,
+    user_id: int,
+    card_id: str,
+    generation_id: str,
+    diagnostic_test_id: str | None,
+) -> None:
     outcome = await generate_plan_preview(user_id=user_id, diagnostic_test_id=diagnostic_test_id)
     await asyncio.to_thread(
         _persist_plan_generation_sync,
@@ -207,7 +276,13 @@ async def generate_plan_for_card(*, user_id: int, card_id: str, generation_id: s
     )
 
 
-def submit_plan_generation(*, user_id: int, card_id: str, generation_id: str, diagnostic_test_id: str) -> None:
+def submit_plan_generation(
+    *,
+    user_id: int,
+    card_id: str,
+    generation_id: str,
+    diagnostic_test_id: str | None,
+) -> None:
     background_tasks.submit(
         lambda: generate_plan_for_card(
             user_id=user_id,
@@ -292,4 +367,7 @@ def load_latest_plan_card(db: Session, *, user_id: int) -> dict | None:
     if plan is None:
         return None
     tasks = db.scalars(select(PlanTask).where(PlanTask.plan_id == plan.id).order_by(PlanTask.sort_order.asc())).all()
-    return build_plan_card_from_plan(plan, tasks)
+    earliest_plan_id = db.scalar(
+        select(StudyPlan.id).where(StudyPlan.user_id == user_id).order_by(StudyPlan.generated_at.asc()).limit(1)
+    )
+    return build_plan_card_from_plan(plan, tasks, is_first_plan=earliest_plan_id == plan.id)

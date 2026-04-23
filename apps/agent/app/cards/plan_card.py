@@ -9,6 +9,9 @@ PLAN_CARD_VERSION = "1.0"
 PLAN_CARD_SCOPES = ("user", "goal", "subject")
 PLAN_CARD_DEFAULT_SCOPE = "goal"
 
+PLAN_CARD_CONFIDENCE_LEVELS = ("high", "medium", "low")
+PLAN_CARD_DEFAULT_CONFIDENCE = "high"
+
 
 class EmptyPlanActionPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
