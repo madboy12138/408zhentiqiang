@@ -61,11 +61,11 @@ def test_stream_replays_and_creates_initial_messages_once(app_client) -> None:
         assert response.status_code == 200
         iterator = response.iter_text()
         chunks = []
-        # v2.3 E2: onboarding_welcome 卡片下线后，初始 home 流剩 WELCOME_TEXT + self_assessment = 6 个事件。
-        for _ in range(6):
+        # v2.6 Scenario C 骨架：WELCOME_TEXT 消息挂 chips part，初始 home 流共 7 个事件。
+        for _ in range(7):
             chunks.append(next(iterator))
             joined = "".join(chunks)
-            if joined.count("event:") >= 6:
+            if joined.count("event:") >= 7:
                 break
         first = "".join(chunks)
 
@@ -88,16 +88,16 @@ def test_stream_replays_and_creates_initial_messages_once(app_client) -> None:
         assert response.status_code == 200
         iterator = response.iter_text()
         chunks = []
-        # v2.3 E2: onboarding_welcome 卡片下线后，初始 home 流剩 6 个事件。
-        for _ in range(6):
+        # v2.6 Scenario C 骨架：初始 home 流共 7 个事件（含 chips part）。
+        for _ in range(7):
             chunks.append(next(iterator))
-            if "".join(chunks).count("event:") >= 6:
+            if "".join(chunks).count("event:") >= 7:
                 break
         first = "".join(chunks)
 
     assert "event: message.start" in first
     assert "欢迎使用 408 备考 Agent" in first
-    assert "id: 7" not in first
+    assert "id: 8" not in first
 
 
 def test_stream_hydrates_missing_message_start_role_from_message_row(app_client, sqlite_engine) -> None:

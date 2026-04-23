@@ -34,12 +34,22 @@ def iter_card_parts(message: Message):
 def build_message_events(*, message_id: str, role: str, content: list[dict]) -> list[tuple[str, dict]]:
     events: list[tuple[str, dict]] = [("message.start", {"message_id": message_id, "role": role})]
     for index, part in enumerate(content):
-        if part.get("type") == "card":
+        part_type = part.get("type")
+        if part_type == "card":
             events.append(("content.delta", {"index": index, "type": "card", "card": part}))
+        elif part_type == "chips":
+            events.append(("content.delta", {"index": index, "type": "chips", "chips": part}))
         else:
             events.append(("content.delta", {"index": index, "type": "text", "text": str(part.get("text") or "")}))
     events.append(("message.end", {"message_id": message_id, "stop_reason": "complete"}))
     return events
+
+
+def build_chips_part(suggestions: list[dict], *, chip_set_id: str | None = None) -> dict:
+    part: dict = {"type": "chips", "suggestions": suggestions}
+    if chip_set_id:
+        part["chip_set_id"] = chip_set_id
+    return part
 
 
 def emit_assistant_message(db: Session, *, thread: Thread, content: list[dict]) -> list[StreamEvent]:

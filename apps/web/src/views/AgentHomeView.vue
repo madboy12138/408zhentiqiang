@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AgentHomeTimelineSidebar from '../components/agent/home/AgentHomeTimelineSidebar.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import CardPart from '../components/agent/parts/CardPart.vue'
+import ChipsPart from '../components/agent/parts/ChipsPart.vue'
 import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
 import MarkdownPart from '../components/agent/parts/MarkdownPart.vue'
 import TextPart from '../components/agent/parts/TextPart.vue'
@@ -380,6 +381,17 @@ async function sendHomeQuestion() {
   }
 }
 
+async function onChipSelect(chip) {
+  const text = String(chip?.value || chip?.label || '').trim()
+  if (!text || homeComposerSending.value || !isLoggedIn.value) return
+  try {
+    await sendHomeComposerText(text)
+    await scrollFeedToBottom()
+  } catch {
+    // 失败信息已由 composer 自带错误处理呈现，此处忽略以免阻断 UI。
+  }
+}
+
 async function submitHomeCardAction(action) {
   const result = await submitCardAction({
     ...action
@@ -545,6 +557,12 @@ onBeforeUnmount(() => {
                         :text="block.part.text"
                       />
                       <TextPart v-else-if="block.part.type === 'text'" :part="block.part" />
+                      <ChipsPart
+                        v-else-if="block.part.type === 'chips'"
+                        :part="block.part"
+                        :disabled="homeComposerSending || !isLoggedIn"
+                        @select="onChipSelect"
+                      />
                       <ToolCallPart v-else-if="block.part.type === 'tool_call'" :part="block.part" />
                       <FollowupActionsBar
                         v-else-if="block.part.type === 'followup_actions'"
