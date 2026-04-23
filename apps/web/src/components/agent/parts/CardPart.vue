@@ -25,17 +25,13 @@ const props = defineProps({
   }
 })
 
-const QUESTION_CARD_TYPES = new Set(['question_card', 'practice_question', 'review_question'])
-
 const renderer = computed(() => resolveCardRenderer(props.part))
 const summary = computed(() => getCardSummary(props.part))
 const surfaceOpen = ref(false)
-const surfaceMode = ref('drawer')
+const surfaceMode = ref('modal')
 
 const defaultSurfaceMode = computed(() => {
-  const cardType = String(props.part?.card_type || '').trim()
-  if (QUESTION_CARD_TYPES.has(cardType)) return 'modal'
-  return 'drawer'
+  return 'modal'
 })
 
 watch(

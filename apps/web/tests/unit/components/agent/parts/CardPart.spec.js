@@ -109,6 +109,29 @@ function makeQuestionCard() {
   }
 }
 
+function makeDiagnosticCard() {
+  return {
+    card_id: 'diagnostic-card',
+    card_type: 'diagnostic_test',
+    card_version: '1',
+    state: 'active',
+    payload: {
+      diagnostic_test_id: 'diagnostic-id',
+      questions: Array.from({ length: 8 }, (_, index) => ({
+        sequence_number: index + 1,
+        question_uid: `dq-${index + 1}`,
+        section: ['DS', 'CO', 'OS', 'CN'][index % 4],
+        title: `诊断题 ${index + 1}`,
+        stem: `诊断题干 ${index + 1}`,
+        options: [
+          { key: 'A', text: '选项 A' },
+          { key: 'B', text: '选项 B' }
+        ]
+      }))
+    }
+  }
+}
+
 describe('CardPart open surface', () => {
   afterEach(() => {
     while (wrappers.length > 0) {
@@ -119,18 +142,18 @@ describe('CardPart open surface', () => {
     routerPush.mockReset()
   })
 
-  it('opens plan cards in a drawer surface', async () => {
+  it('opens plan cards in a modal surface', async () => {
     const wrapper = mountCardPart({ part: makePlanCard() })
 
     await openSummary(wrapper)
 
     expect(surface()).not.toBeNull()
-    expect(surface().dataset.mode).toBe('drawer')
+    expect(surface().dataset.mode).toBe('modal')
     expect(document.body.textContent).toContain('学习计划')
     expect(document.body.style.overflow).toBe('hidden')
   })
 
-  it('opens wrong book cards in a drawer and keeps start review action', async () => {
+  it('opens wrong book cards in a modal and keeps start review action', async () => {
     const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
     const wrapper = mountCardPart({
       part: makeWrongBookCard(),
@@ -138,7 +161,7 @@ describe('CardPart open surface', () => {
     })
 
     await openSummary(wrapper)
-    expect(surface().dataset.mode).toBe('drawer')
+    expect(surface().dataset.mode).toBe('modal')
 
     document.body.querySelector('.wrong-book-card .primary-btn').click()
     await flushUi()
@@ -148,6 +171,16 @@ describe('CardPart open surface', () => {
       actionId: 'start_review',
       payload: {}
     })
+  })
+
+  it('opens diagnostic test cards in a modal', async () => {
+    const wrapper = mountCardPart({ part: makeDiagnosticCard() })
+
+    await openSummary(wrapper)
+
+    expect(surface()).not.toBeNull()
+    expect(surface().dataset.mode).toBe('modal')
+    expect(document.body.textContent).toContain('8 题基础诊断')
   })
 
   it('opens question cards in a modal and keeps answer submission', async () => {
@@ -187,7 +220,7 @@ describe('CardPart open surface', () => {
 
     document.body.querySelector('button[aria-label="还原打开形态"]').click()
     await nextTick()
-    expect(surface().dataset.mode).toBe('drawer')
+    expect(surface().dataset.mode).toBe('modal')
   })
 
   it('closes from button, backdrop, and Escape', async () => {

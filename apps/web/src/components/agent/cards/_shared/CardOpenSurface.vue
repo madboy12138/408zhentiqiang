@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, watch } from 'vue'
 
-const SURFACE_MODES = new Set(['drawer', 'modal', 'fullscreen'])
+const SURFACE_MODES = new Set(['modal', 'fullscreen'])
 
 const props = defineProps({
   open: {
@@ -10,11 +10,11 @@ const props = defineProps({
   },
   mode: {
     type: String,
-    default: 'drawer'
+    default: 'modal'
   },
   defaultMode: {
     type: String,
-    default: 'drawer'
+    default: 'modal'
   },
   card: {
     type: Object,
@@ -48,11 +48,11 @@ let previousBodyOverflow = ''
 let scrollLocked = false
 
 const safeMode = computed(() => {
-  return SURFACE_MODES.has(props.mode) ? props.mode : 'drawer'
+  return SURFACE_MODES.has(props.mode) ? props.mode : 'modal'
 })
 
 const safeDefaultMode = computed(() => {
-  return SURFACE_MODES.has(props.defaultMode) ? props.defaultMode : 'drawer'
+  return SURFACE_MODES.has(props.defaultMode) ? props.defaultMode : 'modal'
 })
 
 const isFullscreen = computed(() => safeMode.value === 'fullscreen')
@@ -182,6 +182,7 @@ onBeforeUnmount(() => {
             :submit-action="submitAction"
             :start-practice-task="startPracticeTask"
             :start-review-task="startReviewTask"
+            @request-close="closeSurface"
           />
         </div>
       </section>
@@ -199,11 +200,6 @@ onBeforeUnmount(() => {
   padding: 1.25rem;
   background: rgba(26, 24, 20, 0.38);
   backdrop-filter: blur(5px);
-}
-
-.card-open-overlay[data-mode='drawer'] {
-  align-items: stretch;
-  justify-content: flex-end;
 }
 
 .card-open-overlay[data-mode='modal'] {
@@ -228,14 +224,9 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.card-open-surface[data-mode='drawer'] {
-  width: min(480px, calc(100vw - 2.5rem));
-  max-height: calc(100dvh - 2.5rem);
-  border-radius: var(--agent-radius-lg);
-}
-
 .card-open-surface[data-mode='modal'] {
   width: min(720px, calc(100vw - 2.5rem));
+  min-width: min(560px, calc(100vw - 2.5rem));
   max-height: min(760px, calc(100dvh - 2.5rem));
   border-radius: var(--agent-radius-lg);
 }
@@ -383,21 +374,17 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 720px) {
-  .card-open-overlay[data-mode='drawer'],
   .card-open-overlay[data-mode='modal'] {
-    align-items: flex-end;
-    justify-content: stretch;
-    padding: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
   }
 
-  .card-open-surface[data-mode='drawer'],
   .card-open-surface[data-mode='modal'] {
-    width: 100vw;
-    max-height: 88dvh;
-    border-right: 0;
-    border-bottom: 0;
-    border-left: 0;
-    border-radius: var(--agent-radius-lg) var(--agent-radius-lg) 0 0;
+    width: calc(100vw - 1rem);
+    min-width: 0;
+    max-height: calc(100dvh - 1rem);
+    border-radius: var(--agent-radius-md);
   }
 
   .surface-topbar {

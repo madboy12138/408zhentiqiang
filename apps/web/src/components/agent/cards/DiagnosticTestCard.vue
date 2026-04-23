@@ -12,6 +12,8 @@ const props = defineProps({
   }
 })
 
+const emit = defineEmits(['request-close'])
+
 const SUBJECT_LABEL = {
   DS: '数据结构',
   CO: '计算机组成原理',
@@ -23,18 +25,125 @@ const answers = reactive({})
 const startedAt = ref(Date.now())
 const submitting = ref(false)
 const errorText = ref('')
+const currentIndex = ref(0)
+const hydrated = ref(false)
 
 const questions = computed(() => Array.isArray(props.card?.payload?.questions) ? props.card.payload.questions : [])
 const completedAnswers = computed(() => props.card?.payload?.answers || {})
 const isCompleted = computed(() => props.card?.state === 'completed')
 const isReady = computed(() => questions.value.length === 8 && questions.value.every((question) => answers[question.question_uid]))
 const stats = computed(() => props.card?.payload?.stats || {})
+const totalQuestions = computed(() => questions.value.length || Number(stats.value.question_count || 8))
+const diagnosticTestId = computed(() => String(props.card?.payload?.diagnostic_test_id || '').trim())
+const questionUids = computed(() => questions.value.map((question) => String(question?.question_uid || '').trim()))
+const currentQuestion = computed(() => questions.value[currentIndex.value] || null)
+const currentQuestionUid = computed(() => String(currentQuestion.value?.question_uid || '').trim())
+const currentAnswer = computed(() => answers[currentQuestionUid.value] || '')
+const isLastQuestion = computed(() => currentIndex.value >= questions.value.length - 1)
+const primaryButtonLabel = computed(() => {
+  if (submitting.value) return '提交中...'
+  return isLastQuestion.value ? '完成诊断' : '提交·下一题'
+})
+const draftKey = computed(() => {
+  const cardId = String(props.card?.card_id || 'diagnostic-card').trim()
+  const testId = diagnosticTestId.value || 'unknown'
+  return `agent:diagnostic:draft:${cardId}:${testId}`
+})
+const currentCompletedAnswer = computed(() => completedAnswers.value?.[currentQuestionUid.value] || null)
+const correctAnswer = computed(() => String(currentCompletedAnswer.value?.correct_answer || '').trim())
+const progressItems = computed(() => {
+  return questions.value.map((question, index) => {
+    const uid = String(question?.question_uid || '').trim()
+    const answered = Boolean(answers[uid])
+    if (index === currentIndex.value) return 'active'
+    if (answered || index < currentIndex.value) return 'answered'
+    return 'pending'
+  })
+})
 
-function syncAnswers() {
+function clampIndex(value) {
+  const maxIndex = Math.max(questions.value.length - 1, 0)
+  return Math.min(Math.max(Number(value) || 0, 0), maxIndex)
+}
+
+function hasStorage() {
+  return typeof localStorage !== 'undefined'
+}
+
+function sameQuestionUids(draftUids) {
+  if (!Array.isArray(draftUids) || draftUids.length !== questionUids.value.length) return false
+  return draftUids.every((uid, index) => String(uid) === questionUids.value[index])
+}
+
+function readDraft() {
+  if (!hasStorage() || isCompleted.value) return null
+  try {
+    const raw = localStorage.getItem(draftKey.value)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!sameQuestionUids(parsed?.questionUids)) {
+      localStorage.removeItem(draftKey.value)
+      return null
+    }
+    return parsed
+  } catch {
+    localStorage.removeItem(draftKey.value)
+    return null
+  }
+}
+
+function writeDraft() {
+  if (!hasStorage() || isCompleted.value || !questions.value.length || !hydrated.value) return
+  const draftAnswers = {}
+  for (const question of questions.value) {
+    const uid = String(question?.question_uid || '').trim()
+    draftAnswers[uid] = answers[uid] || ''
+  }
+  localStorage.setItem(
+    draftKey.value,
+    JSON.stringify({
+      answers: draftAnswers,
+      currentIndex: currentIndex.value,
+      questionUids: questionUids.value,
+      updatedAt: new Date().toISOString()
+    })
+  )
+}
+
+function clearDraft() {
+  if (hasStorage()) {
+    localStorage.removeItem(draftKey.value)
+  }
+}
+
+function hydrateAnswers() {
+  hydrated.value = false
+  for (const key of Object.keys(answers)) {
+    delete answers[key]
+  }
   questions.value.forEach((question) => {
     const saved = completedAnswers.value?.[question.question_uid]?.selected
-    answers[question.question_uid] = saved || answers[question.question_uid] || ''
+    answers[question.question_uid] = saved || ''
   })
+
+  if (isCompleted.value) {
+    clearDraft()
+    currentIndex.value = 0
+    hydrated.value = true
+    return
+  }
+
+  const draft = readDraft()
+  if (draft?.answers && typeof draft.answers === 'object') {
+    questions.value.forEach((question) => {
+      const uid = String(question?.question_uid || '').trim()
+      answers[uid] = String(draft.answers[uid] || '').trim()
+    })
+    currentIndex.value = clampIndex(draft.currentIndex)
+  } else {
+    currentIndex.value = 0
+  }
+  hydrated.value = true
 }
 
 function optionTone(questionUid, optionKey) {
@@ -44,6 +153,31 @@ function optionTone(questionUid, optionKey) {
   if (answer.correct_answer === optionKey) return 'correct'
   if (answer.selected === optionKey && !answer.correct) return 'wrong'
   return ''
+}
+
+function optionKey(option) {
+  return String(option?.key || '').trim()
+}
+
+function optionText(option) {
+  return String(option?.text || option?.content || '')
+}
+
+function goPrevious() {
+  if (currentIndex.value <= 0) return
+  currentIndex.value -= 1
+  errorText.value = ''
+}
+
+function goNext() {
+  if (!currentAnswer.value || isLastQuestion.value) return
+  currentIndex.value += 1
+  errorText.value = ''
+}
+
+function saveAndClose() {
+  writeDraft()
+  emit('request-close')
 }
 
 async function onSubmit() {
@@ -64,6 +198,7 @@ async function onSubmit() {
         }))
       }
     })
+    clearDraft()
   } catch (error) {
     errorText.value = error?.message || '提交失败，请稍后重试'
   } finally {
@@ -71,8 +206,25 @@ async function onSubmit() {
   }
 }
 
-watch(() => props.card?.payload?.questions, syncAnswers, { deep: true, immediate: true })
-watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
+async function onPrimaryAction() {
+  if (isCompleted.value) return
+  if (!currentAnswer.value) return
+  if (!isLastQuestion.value) {
+    goNext()
+    return
+  }
+  await onSubmit()
+}
+
+watch(
+  () => [props.card?.card_id, props.card?.payload?.diagnostic_test_id, props.card?.state],
+  hydrateAnswers,
+  { immediate: true }
+)
+watch(() => props.card?.payload?.questions, hydrateAnswers, { deep: true })
+watch(() => props.card?.payload?.answers, hydrateAnswers, { deep: true })
+watch(answers, writeDraft, { deep: true })
+watch(currentIndex, writeDraft)
 </script>
 
 <template>
@@ -81,46 +233,88 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
       <div>
         <p class="card-kicker">Diagnostic</p>
         <h3>8 题基础诊断</h3>
+        <p class="progress-copy">第 {{ currentIndex + 1 }} / {{ totalQuestions }} 题</p>
       </div>
       <span v-if="isCompleted" class="score-badge">{{ stats.correct_count || 0 }}/{{ stats.question_count || 8 }}</span>
+      <span v-else class="score-badge pending-score">{{ currentIndex + 1 }}/{{ totalQuestions }}</span>
     </header>
 
-    <div class="question-list">
-      <section v-for="question in questions" :key="question.question_uid" class="question-item">
+    <div class="progress-rail" aria-hidden="true">
+      <span
+        v-for="(state, index) in progressItems"
+        :key="`${questionUids[index]}-${index}`"
+        :data-state="state"
+      ></span>
+    </div>
+
+    <section v-if="currentQuestion" class="question-item">
+      <div class="question-body">
         <div class="question-title">
-          <span>{{ question.sequence_number }}</span>
+          <span>{{ currentQuestion.sequence_number || currentIndex + 1 }}</span>
           <div>
-            <p>{{ SUBJECT_LABEL[question.section] || question.section }}</p>
-            <h4>{{ question.title }}</h4>
+            <p>{{ SUBJECT_LABEL[currentQuestion.section] || currentQuestion.section }}</p>
+            <h4>{{ currentQuestion.title }}</h4>
           </div>
         </div>
-        <p class="stem-text">{{ question.stem }}</p>
+        <p class="stem-text">{{ currentQuestion.stem }}</p>
         <div class="option-list">
           <label
-            v-for="option in question.options"
-            :key="option.key"
+            v-for="option in currentQuestion.options"
+            :key="optionKey(option)"
             class="option-item"
-            :data-tone="optionTone(question.question_uid, option.key)"
+            :data-tone="optionTone(currentQuestionUid, optionKey(option))"
           >
             <input
-              v-model="answers[question.question_uid]"
+              v-model="answers[currentQuestionUid]"
               type="radio"
-              :name="`diagnostic-${card.card_id}-${question.question_uid}`"
-              :value="option.key"
+              :name="`diagnostic-${card.card_id}-${currentQuestionUid}`"
+              :value="optionKey(option)"
               :disabled="isCompleted || submitting"
             >
-            <span class="option-key">{{ option.key }}</span>
-            <span class="option-text">{{ option.text }}</span>
+            <span class="option-key">{{ optionKey(option) }}</span>
+            <span class="option-text">{{ optionText(option) }}</span>
           </label>
         </div>
+      </div>
+
+      <section v-if="isCompleted && currentCompletedAnswer" class="feedback-panel" :data-correct="currentCompletedAnswer.correct">
+        <p class="feedback-title">{{ currentCompletedAnswer.correct ? '回答正确' : '回答错误' }}</p>
+        <p class="feedback-line">你的答案：{{ currentCompletedAnswer.selected || '--' }} · 正确答案：{{ correctAnswer || '--' }}</p>
       </section>
-    </div>
+    </section>
+
+    <section v-else class="empty-panel">诊断题目暂不可用</section>
 
     <footer class="card-foot">
       <p v-if="errorText" class="inline-error">{{ errorText }}</p>
-      <button v-if="!isCompleted" type="button" class="primary-btn" :disabled="!isReady || submitting" @click="onSubmit">
-        {{ submitting ? '提交中...' : '提交诊断' }}
-      </button>
+      <div class="foot-actions">
+        <button
+          type="button"
+          class="secondary-btn"
+          :disabled="currentIndex <= 0 || submitting"
+          @click="goPrevious"
+        >
+          上一题
+        </button>
+        <button
+          v-if="!isCompleted"
+          type="button"
+          class="primary-btn"
+          :disabled="!currentAnswer || submitting || (isLastQuestion && !isReady)"
+          @click="onPrimaryAction"
+        >
+          {{ primaryButtonLabel }}
+        </button>
+        <button
+          v-if="!isCompleted"
+          type="button"
+          class="ghost-btn"
+          :disabled="submitting"
+          @click="saveAndClose"
+        >
+          暂存并关闭
+        </button>
+      </div>
     </footer>
   </article>
 </template>
@@ -130,9 +324,10 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
   display: grid;
   gap: 0.9rem;
   padding: 0.95rem;
-  border: 1px solid rgba(37, 99, 235, 0.16);
+  border: 1px solid color-mix(in srgb, var(--agent-test) 18%, var(--agent-line));
   border-radius: 8px;
-  background: #ffffff;
+  background: var(--agent-white);
+  color: var(--agent-ink);
 }
 
 .card-head,
@@ -148,7 +343,8 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
 
 .card-kicker {
   margin: 0;
-  color: #64748b;
+  color: var(--agent-test);
+  font-family: var(--agent-font-mono);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0;
@@ -158,7 +354,7 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
 .card-head h3,
 .question-title h4 {
   margin: 0.12rem 0 0;
-  color: #0f172a;
+  color: var(--agent-ink);
   line-height: 1.35;
 }
 
@@ -172,27 +368,53 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
   min-height: 1.8rem;
   padding: 0 0.62rem;
   border-radius: 999px;
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--agent-video-bg);
+  color: var(--agent-video);
   font-size: 0.82rem;
   font-weight: 800;
 }
 
-.question-list {
+.pending-score {
+  background: var(--agent-test-bg);
+  color: var(--agent-test);
+}
+
+.progress-copy {
+  margin: 0.14rem 0 0;
+  color: var(--agent-ink-3);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.progress-rail {
   display: grid;
-  gap: 0.85rem;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.22rem;
+}
+
+.progress-rail span {
+  height: 0.18rem;
+  border-radius: 999px;
+  background: var(--agent-line-2);
+}
+
+.progress-rail span[data-state='answered'],
+.progress-rail span[data-state='active'] {
+  background: var(--agent-test);
+}
+
+.progress-rail span[data-state='active'] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent-test) 14%, transparent);
 }
 
 .question-item {
   display: grid;
-  gap: 0.58rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  gap: 0.75rem;
 }
 
-.question-item:first-child {
-  padding-top: 0;
-  border-top: 0;
+.question-body {
+  display: grid;
+  gap: 0.72rem;
 }
 
 .question-title > span {
@@ -201,15 +423,15 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
   width: 1.7rem;
   height: 1.7rem;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--agent-test-bg);
+  color: var(--agent-test);
   font-size: 0.78rem;
   font-weight: 800;
 }
 
 .question-title p {
   margin: 0;
-  color: #64748b;
+  color: var(--agent-ink-3);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -220,8 +442,8 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
 
 .stem-text {
   margin: 0;
-  color: #334155;
-  font-size: 0.88rem;
+  color: var(--agent-ink-2);
+  font-size: 0.94rem;
   line-height: 1.55;
   white-space: pre-wrap;
 }
@@ -237,29 +459,29 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
   align-items: flex-start;
   gap: 0.45rem;
   min-width: 0;
-  padding: 0.55rem 0.6rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 0.62rem 0.68rem;
+  border: 1px solid var(--agent-line);
   border-radius: 8px;
-  background: #f8fafc;
-  color: #334155;
+  background: var(--agent-paper);
+  color: var(--agent-ink-2);
   font-size: 0.84rem;
 }
 
 .option-item:has(input:checked) {
-  border-color: rgba(37, 99, 235, 0.35);
-  background: #eff6ff;
+  border-color: color-mix(in srgb, var(--agent-test) 36%, var(--agent-line));
+  background: var(--agent-test-bg);
 }
 
 .option-item[data-tone='correct'] {
-  border-color: rgba(16, 185, 129, 0.3);
-  background: #ecfdf5;
-  color: #047857;
+  border-color: color-mix(in srgb, var(--agent-video) 32%, var(--agent-line));
+  background: var(--agent-video-bg);
+  color: var(--agent-video);
 }
 
 .option-item[data-tone='wrong'] {
-  border-color: rgba(239, 68, 68, 0.22);
-  background: #fef2f2;
-  color: #991b1b;
+  border-color: color-mix(in srgb, var(--agent-alert) 28%, var(--agent-line));
+  background: var(--agent-alert-bg);
+  color: var(--agent-alert);
 }
 
 .option-key {
@@ -273,36 +495,100 @@ watch(() => props.card?.payload?.answers, syncAnswers, { deep: true })
 
 .card-foot {
   display: grid;
-  justify-items: start;
   gap: 0.45rem;
 }
 
-.primary-btn {
+.foot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.primary-btn,
+.secondary-btn,
+.ghost-btn {
   min-height: 2.45rem;
   padding: 0 0.95rem;
-  border: 1px solid rgba(37, 99, 235, 0.2);
   border-radius: 8px;
-  background: #2563eb;
-  color: #ffffff;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
 }
 
-.primary-btn:disabled {
+.primary-btn {
+  border: 1px solid color-mix(in srgb, var(--agent-test) 28%, var(--agent-line));
+  background: var(--agent-ink);
+  color: var(--agent-white);
+}
+
+.secondary-btn,
+.ghost-btn {
+  border: 1px solid var(--agent-line);
+  background: var(--agent-white);
+  color: var(--agent-ink);
+}
+
+.ghost-btn {
+  margin-left: auto;
+  color: var(--agent-ink-3);
+}
+
+.primary-btn:disabled,
+.secondary-btn:disabled,
+.ghost-btn:disabled {
   cursor: not-allowed;
   opacity: 0.52;
 }
 
 .inline-error {
   margin: 0;
-  color: #991b1b;
+  color: var(--agent-alert);
   font-size: 0.82rem;
+}
+
+.feedback-panel,
+.empty-panel {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.72rem 0.78rem;
+  border: 1px solid color-mix(in srgb, var(--agent-video) 24%, var(--agent-line));
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-video-bg);
+}
+
+.feedback-panel[data-correct='false'] {
+  border-color: color-mix(in srgb, var(--agent-alert) 22%, var(--agent-line));
+  background: var(--agent-alert-bg);
+}
+
+.feedback-title,
+.feedback-line,
+.empty-panel {
+  margin: 0;
+  color: var(--agent-ink-2);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.feedback-title {
+  color: var(--agent-ink);
+  font-weight: 800;
 }
 
 @media (max-width: 720px) {
   .option-list {
     grid-template-columns: 1fr;
+  }
+
+  .foot-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .ghost-btn {
+    margin-left: 0;
   }
 }
 </style>

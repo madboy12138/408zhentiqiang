@@ -81,12 +81,20 @@ describe('Slice 3 agent cards', () => {
     const card = diagnosticCard()
     const wrapper = mountComponent(DiagnosticTestCard, { card, submitAction })
 
-    card.payload.questions.forEach((question) => {
+    for (const [index, question] of card.payload.questions.entries()) {
       const input = wrapper.host.querySelector(`input[name="diagnostic-diagnostic-card-${question.question_uid}"][value="A"]`)
+      expect(input).not.toBeNull()
       input.checked = true
       input.dispatchEvent(new Event('change', { bubbles: true }))
-    })
-    await nextTick()
+      await nextTick()
+
+      const button = wrapper.host.querySelector('button.primary-btn')
+      expect(button.disabled).toBe(false)
+      if (index < card.payload.questions.length - 1) {
+        button.click()
+        await nextTick()
+      }
+    }
 
     const button = wrapper.host.querySelector('button.primary-btn')
     expect(button.disabled).toBe(false)
