@@ -11,13 +11,15 @@ from tests.helpers import (
     create_thread_with_initial_stream,
     find_first_card,
     post_card_submit,
+    seed_self_assessment_card,
     valid_self_assessment_payload,
 )
 
 
 def test_card_action_submit_writes_assessments_activity_card_patch_and_event(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
-    create_thread_with_initial_stream(app_client)
+    thread, _stream_text = create_thread_with_initial_stream(app_client)
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     card = find_first_card(SessionLocal, card_type="self_assessment")
 
     response = post_card_submit(app_client, card_id=card["card_id"])
@@ -66,7 +68,8 @@ def test_card_action_submit_writes_assessments_activity_card_patch_and_event(app
 
 def test_card_action_rejects_missing_card_unknown_action_and_completed_card(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
-    create_thread_with_initial_stream(app_client)
+    thread, _stream_text = create_thread_with_initial_stream(app_client)
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     card = find_first_card(SessionLocal, card_type="self_assessment")
 
     missing_response = app_client.post(
@@ -105,7 +108,8 @@ def test_card_action_rejects_missing_card_unknown_action_and_completed_card(app_
 
 def test_card_action_rejects_invalid_schema_with_field_path(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
-    create_thread_with_initial_stream(app_client)
+    thread, _stream_text = create_thread_with_initial_stream(app_client)
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     card = find_first_card(SessionLocal, card_type="self_assessment")
     payload = valid_self_assessment_payload()
     payload["entries"]["OS"]["level"] = "foo"
@@ -127,7 +131,8 @@ def test_card_action_forced_server_error_rolls_back_business_writes_and_idempote
     monkeypatch,
 ) -> None:
     _, SessionLocal = sqlite_engine
-    create_thread_with_initial_stream(app_client)
+    thread, _stream_text = create_thread_with_initial_stream(app_client)
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     card = find_first_card(SessionLocal, card_type="self_assessment")
     monkeypatch.setattr(settings, "agent_force_action_error", "self_assessment.submit")
 

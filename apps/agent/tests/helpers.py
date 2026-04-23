@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import datetime as dt
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from jose import jwt
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.models import Message
+from app.models import Message, Thread
+from app.services.thread_events import emit_assistant_message
 
 
 def patch_inline_session_local(monkeypatch, session_local) -> None:
@@ -79,6 +80,17 @@ def find_first_card(SessionLocal, *, user_id: int = 42, card_type: str | None = 
                         continue
                     return part
     raise AssertionError("card not found")
+
+
+def seed_self_assessment_card(SessionLocal, *, home_thread_id: str, user_id: int = 42) -> dict:
+    from app.services.thread_service import _build_self_assessment_card
+
+    with SessionLocal() as db:
+        thread = db.scalar(select(Thread).where(Thread.id == UUID(home_thread_id), Thread.user_id == user_id))
+        card = _build_self_assessment_card(db, user_id=user_id)
+        emit_assistant_message(db, thread=thread, content=[card])
+        db.commit()
+        return card
 
 
 def valid_self_assessment_payload() -> dict:

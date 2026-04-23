@@ -404,13 +404,6 @@ def ensure_initial_home_messages(
             events.extend(_emit_assistant_message(db, thread=thread, content=[plan_card]))
         return events
 
-    events.extend(
-        _emit_assistant_message(
-            db,
-            thread=thread,
-            content=[_build_self_assessment_card(db, user_id=user_id)],
-        )
-    )
     return events
 
 

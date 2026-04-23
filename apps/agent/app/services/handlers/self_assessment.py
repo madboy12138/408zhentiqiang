@@ -7,7 +7,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE, SelfAssessmentSubmitPayload
+from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE, SelfAssessmentEntry, SelfAssessmentSubmitPayload
 from app.core.config import settings
 from app.models import LearningActivity, SelfAssessment
 from app.services.diagnostic_service import build_diagnostic_card
@@ -75,6 +75,67 @@ def _select_existing_assessment(
     )
 
 
+def _upsert_self_assessment(
+    db: Session,
+    *,
+    user_id: int,
+    section: str,
+    entry: SelfAssessmentEntry,
+    submitted_at: datetime,
+) -> SelfAssessment:
+    notes = _normalize_notes(entry.notes)
+    assessment = SelfAssessment(
+        user_id=user_id,
+        exam_code=SELF_ASSESSMENT_EXAM_CODE,
+        section=section,
+        self_level=entry.level,
+        notes=notes,
+        submitted_at=submitted_at,
+    )
+
+    try:
+        with db.begin_nested():
+            db.add(assessment)
+            db.flush()
+        return assessment
+    except IntegrityError:
+        existing = _select_existing_assessment(db, user_id=user_id, section=section)
+        if existing is None:
+            raise
+        existing.self_level = entry.level
+        existing.notes = notes
+        existing.submitted_at = submitted_at
+        db.flush()
+        return existing
+
+
+def apply_partial_self_assessment(db: Session, *, user_id: int, deltas: list) -> list[SelfAssessment]:
+    submitted_at = datetime.now(UTC)
+    assessments: list[SelfAssessment] = []
+    for delta in deltas:
+        if isinstance(delta, dict):
+            section = delta.get("section")
+            level = delta.get("level")
+            notes = delta.get("notes")
+        else:
+            section = getattr(delta, "section", None)
+            level = getattr(delta, "level", None)
+            notes = getattr(delta, "notes", None)
+        if section not in SECTIONS:
+            continue
+        entry = SelfAssessmentEntry.model_validate({"level": level, "notes": notes})
+        assessments.append(
+            _upsert_self_assessment(
+                db,
+                user_id=user_id,
+                section=section,
+                entry=entry,
+                submitted_at=submitted_at,
+            )
+        )
+    return assessments
+
+
 def handle_self_assessment_submit(
     db: Session,
     *,
@@ -86,30 +147,15 @@ def handle_self_assessment_submit(
 
     for section in SECTIONS:
         entry = payload.entries[section]
-        notes = _normalize_notes(entry.notes)
-        assessment = SelfAssessment(
-            user_id=user_id,
-            exam_code=SELF_ASSESSMENT_EXAM_CODE,
-            section=section,
-            self_level=entry.level,
-            notes=notes,
-            submitted_at=submitted_at,
+        assessments.append(
+            _upsert_self_assessment(
+                db,
+                user_id=user_id,
+                section=section,
+                entry=entry,
+                submitted_at=submitted_at,
+            )
         )
-
-        try:
-            with db.begin_nested():
-                db.add(assessment)
-                db.flush()
-            assessments.append(assessment)
-        except IntegrityError:
-            existing = _select_existing_assessment(db, user_id=user_id, section=section)
-            if existing is None:
-                raise
-            existing.self_level = entry.level
-            existing.notes = notes
-            existing.submitted_at = submitted_at
-            db.flush()
-            assessments.append(existing)
 
     first_assessment = assessments[0]
     activity = LearningActivity(

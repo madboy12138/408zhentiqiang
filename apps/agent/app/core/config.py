@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     llm_plan_timeout_seconds: int = 30
     llm_plan_max_retries: int = 2
     llm_plan_prompt_version: str = "1.0"
+    onboarding_dialog_llm_timeout_seconds: int = 25
     default_exam_date: date = date(2026, 12, 19)
     default_daily_minutes_weekday: int = 60
     default_daily_minutes_weekend: int = 120

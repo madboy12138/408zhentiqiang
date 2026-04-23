@@ -7,7 +7,13 @@ from sqlalchemy import func, select
 
 from app.models import DiagnosticAnswer, DiagnosticTest, PlanGeneration, UserKnowledgeState
 from app.services.llm_plan import GeneratedPlanTask, PlanGenerationOutcome
-from tests.helpers import create_thread_with_initial_stream, find_first_card, post_card_action, post_card_submit
+from tests.helpers import (
+    create_thread_with_initial_stream,
+    find_first_card,
+    post_card_action,
+    post_card_submit,
+    seed_self_assessment_card,
+)
 
 
 def _successful_plan_outcome() -> PlanGenerationOutcome:
@@ -57,7 +63,8 @@ def _diagnostic_payload(card: dict, *, selected: str = "A") -> dict:
 def test_diagnostic_submit_writes_answers_mastery_plan_shell_and_events(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     monkeypatch.setattr("app.services.plan_service.background_tasks.submit", lambda _factory: None)
-    create_thread_with_initial_stream(app_client)
+    thread, _stream_text = create_thread_with_initial_stream(app_client)
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     self_card = find_first_card(SessionLocal, card_type="self_assessment")
     assert post_card_submit(app_client, card_id=self_card["card_id"]).status_code == 200
     diagnostic_card = find_first_card(SessionLocal, card_type="diagnostic_test")
@@ -90,7 +97,8 @@ def test_diagnostic_submit_writes_answers_mastery_plan_shell_and_events(app_clie
 
 def test_diagnostic_submit_rejects_wrong_answer_count(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
-    create_thread_with_initial_stream(app_client)
+    thread, _stream_text = create_thread_with_initial_stream(app_client)
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     self_card = find_first_card(SessionLocal, card_type="self_assessment")
     assert post_card_submit(app_client, card_id=self_card["card_id"]).status_code == 200
     diagnostic_card = find_first_card(SessionLocal, card_type="diagnostic_test")
@@ -111,7 +119,8 @@ def test_diagnostic_submit_rejects_wrong_answer_count(app_client, sqlite_engine)
 def test_plan_regenerate_during_pending_returns_llm_unavailable(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     monkeypatch.setattr("app.services.plan_service.background_tasks.submit", lambda _factory: None)
-    create_thread_with_initial_stream(app_client)
+    thread, _stream_text = create_thread_with_initial_stream(app_client)
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     self_card = find_first_card(SessionLocal, card_type="self_assessment")
     assert post_card_submit(app_client, card_id=self_card["card_id"]).status_code == 200
     diagnostic_card = find_first_card(SessionLocal, card_type="diagnostic_test")
@@ -149,7 +158,8 @@ def test_plan_regenerate_pending_patch_clears_previous_plan_payload(app_client, 
     monkeypatch.setattr("app.services.plan_service.generate_plan_preview", _fake_generate_plan_preview)
     monkeypatch.setattr("app.services.plan_service.background_tasks.submit", _submit_once_then_hold)
 
-    create_thread_with_initial_stream(app_client)
+    thread, _stream_text = create_thread_with_initial_stream(app_client)
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     self_card = find_first_card(SessionLocal, card_type="self_assessment")
     assert post_card_submit(app_client, card_id=self_card["card_id"]).status_code == 200
     diagnostic_card = find_first_card(SessionLocal, card_type="diagnostic_test")

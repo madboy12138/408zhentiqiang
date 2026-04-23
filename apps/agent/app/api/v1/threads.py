@@ -26,6 +26,8 @@ from app.services.inline.thread_io import (
 )
 from app.services.home_context_service import build_home_context_snapshot
 from app.services.inline_service import run_inline_streaming_turn, run_orchestrated_turn
+from app.services.onboarding_dialog_service import run_onboarding_turn
+from app.services.onboarding_service import derive_onboarding_stage
 from app.services.thread_service import (
     build_thread_stream,
     create_or_get_thread,
@@ -174,6 +176,11 @@ def post_inline_message(
         user_message = write_user_message(db, thread=thread, text=text, context_snapshot=context_snapshot)
         response = {"message_id": str(user_message.id), "thread_id": str(thread.id)}
         cache_inline_response(db, user_id=current_user.user_id, key=key, response=response)
+        if thread.kind == "home":
+            stage = derive_onboarding_stage(db, user_id=current_user.user_id)
+            runner = run_onboarding_turn if stage.name != "completed" else run_orchestrated_turn
+        else:
+            runner = run_orchestrated_turn if is_home_origin_inline else run_inline_streaming_turn
         db.commit()
     except HTTPException:
         db.rollback()
@@ -182,7 +189,6 @@ def post_inline_message(
         db.rollback()
         raise api_error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "发送消息失败，请稍后重试") from exc
 
-    runner = run_orchestrated_turn if is_home_origin_inline else run_inline_streaming_turn
     background_tasks.submit(
         lambda: runner(
             thread_id=thread_id,

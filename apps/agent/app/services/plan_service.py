@@ -19,10 +19,10 @@ from app.core.config import settings
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.db.session import SessionLocal
-from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessment, StudyPlan
+from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessment, StudyPlan, Thread
 from app.services import background_tasks
 from app.services.llm_plan import PlanGenerationOutcome, generate_plan_preview
-from app.services.thread_events import append_card_update_event, find_owned_card, patch_message_card
+from app.services.thread_events import append_card_update_event, emit_assistant_message, find_owned_card, patch_message_card
 
 
 def compute_plan_confidence(
@@ -85,6 +85,32 @@ def create_pending_plan_card(
         confidence_level=confidence_level,
         is_first_plan=is_first_plan,
     )
+
+
+def ensure_skip_to_plan_card(db: Session, *, user_id: int) -> tuple[dict, str, str]:
+    already_active = db.scalar(
+        select(StudyPlan.id).where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True))).limit(1)
+    )
+    if already_active is not None:
+        raise api_error(status.HTTP_409_CONFLICT, "plan_already_active", "用户已有激活计划")
+
+    in_flight = db.scalar(
+        select(PlanGeneration.id)
+        .where(and_(PlanGeneration.user_id == user_id, PlanGeneration.status == "pending"))
+        .limit(1)
+    )
+    if in_flight is not None:
+        raise api_error(status.HTTP_503_SERVICE_UNAVAILABLE, "llm_unavailable", "计划正在生成中")
+
+    home_thread = db.scalar(
+        select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).with_for_update()
+    )
+    if home_thread is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, "home_thread_not_found", "未找到主页会话，请先打开首页")
+
+    plan_card = create_pending_plan_card(db, user_id=user_id, diagnostic_test_id=None)
+    emit_assistant_message(db, thread=home_thread, content=[plan_card])
+    return plan_card, plan_card["card_id"], plan_card["payload"]["generation_id"]
 
 
 def build_pending_plan_card(
