@@ -45,6 +45,7 @@ const resolved = computed(() => ({
     :data-tone="resolved.tone"
     :data-expanded="expanded"
     :data-deprecated="resolved.deprecated"
+    :data-version-flag="resolved.versionBadge ? 'updated' : ''"
     :aria-expanded="expanded"
     @click="emit('toggle')"
   >
@@ -116,8 +117,8 @@ const resolved = computed(() => ({
 }
 
 .card-summary-tile[data-tone='plan'] .summary-kicker {
-  background: rgba(24, 95, 165, 0.12);
-  color: #185fa5;
+  background: rgba(29, 158, 117, 0.14);
+  color: #15704f;
 }
 
 .card-summary-tile[data-tone='test'] .summary-kicker {
@@ -227,10 +228,15 @@ const resolved = computed(() => ({
   margin-left: 0.35rem;
   padding: 0 0.42rem;
   border-radius: 999px;
-  background: rgba(217, 119, 6, 0.16);
-  color: #92400e;
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
   font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.02em;
+}
+
+.card-summary-tile[data-version-flag='updated'] {
+  border-left: 3px solid #2563eb;
+  background: linear-gradient(to right, rgba(37, 99, 235, 0.05), #ffffff 28%);
 }
 </style>

@@ -5,7 +5,7 @@ import { createAgentHomeThread } from '../../services/agentClient'
 import { createAgentReviewThread } from '../../services/agentReviewClient'
 import { createAgentSseClient } from '../../services/agentSseClient'
 import { createAgentPracticeThread } from '../../services/agentPracticeClient'
-import { createHomeInlineThread, createInlineIdempotencyKey, postInlineMessage } from '../../services/agentInlineClient'
+import { cancelInlineTurn, createInlineIdempotencyKey, postInlineMessage } from '../../services/agentInlineClient'
 import { submitCardActionRequest } from '../../services/cardActionClient'
 import { useAgentHomeStore } from '../../stores/useAgentHomeStore'
 
@@ -15,6 +15,8 @@ export function useAgentHomePage() {
   const agentHomeStore = useAgentHomeStore()
   const homeComposerSending = ref(false)
   const homeComposerErrorText = ref('')
+  const homeCancelling = ref(false)
+  const homeCancelErrorText = ref('')
   const isLoggedIn = auth.isLoggedIn
   const currentUserKey = computed(() => String(auth.authState.user?.account || auth.authState.user?.id || '').trim())
   const currentUserId = computed(() => Number(agentHomeStore.currentUserId.value || 0))
@@ -128,6 +130,28 @@ export function useAgentHomePage() {
     return result
   }
 
+  async function stopHomeTurn() {
+    if (homeCancelling.value) return null
+    if (!agentHomeStore.hasInProgressTurn.value) return null
+    const homeThreadId = String(agentHomeStore.thread.value?.id || '').trim()
+    if (!homeThreadId) return null
+    homeCancelling.value = true
+    homeCancelErrorText.value = ''
+    try {
+      const result = await cancelInlineTurn({ threadId: homeThreadId })
+      agentHomeStore.markActiveAssistantCancellationRequested()
+      return result
+    } catch (error) {
+      const code = error?.detail?.code || error?.code
+      if (code !== 'no_in_progress_turn') {
+        homeCancelErrorText.value = error?.message || '停止回复失败，请稍后重试'
+      }
+      return null
+    } finally {
+      homeCancelling.value = false
+    }
+  }
+
   async function sendHomeComposerText(text) {
     const content = String(text || '').trim()
     if (!content || homeComposerSending.value) return null
@@ -136,8 +160,8 @@ export function useAgentHomePage() {
       return null
     }
 
-    const parentThreadId = String(agentHomeStore.thread.value?.id || '').trim()
-    if (!parentThreadId) {
+    const homeThreadId = String(agentHomeStore.thread.value?.id || '').trim()
+    if (!homeThreadId) {
       homeComposerErrorText.value = '工作台会话未就绪'
       throw new Error(homeComposerErrorText.value)
     }
@@ -145,18 +169,12 @@ export function useAgentHomePage() {
     homeComposerSending.value = true
     homeComposerErrorText.value = ''
     try {
-      const inlineThread = await createHomeInlineThread({ parentThreadId })
-      const inlineThreadId = String(inlineThread?.id || '').trim()
-      if (!inlineThreadId) {
-        throw new Error('Agent 对话响应格式异常')
-      }
-
-      await postInlineMessage({
-        threadId: inlineThreadId,
+      const result = await postInlineMessage({
+        threadId: homeThreadId,
         text: content,
         idempotencyKey: createInlineIdempotencyKey()
       })
-      return inlineThread
+      return result
     } catch (error) {
       homeComposerErrorText.value = error?.message || '发送问题失败，请稍后重试'
       throw error
@@ -217,6 +235,8 @@ export function useAgentHomePage() {
     currentUserId,
     disconnectAgentStream,
     ensureHomeThreadAndConnect,
+    homeCancelErrorText,
+    homeCancelling,
     homeComposerErrorText,
     homeComposerSending,
     isLoggedIn,
@@ -225,6 +245,7 @@ export function useAgentHomePage() {
     sendHomeComposerText,
     startReviewTask,
     startPracticeTask,
+    stopHomeTurn,
     submitCardAction,
     userAccount: auth.userAccount,
     userName: auth.userName

@@ -12,7 +12,7 @@ const agentClientState = vi.hoisted(() => ({
   submitCardActionRequest: vi.fn()
 }))
 const inlineClientState = vi.hoisted(() => ({
-  createHomeInlineThread: vi.fn(),
+  cancelInlineTurn: vi.fn(),
   createInlineIdempotencyKey: vi.fn(() => 'home-inline-key-1'),
   postInlineMessage: vi.fn()
 }))
@@ -55,7 +55,7 @@ vi.mock('../../../../src/services/agentPracticeClient.js', () => ({
 }))
 
 vi.mock('../../../../src/services/agentInlineClient.js', () => ({
-  createHomeInlineThread: inlineClientState.createHomeInlineThread,
+  cancelInlineTurn: inlineClientState.cancelInlineTurn,
   createInlineIdempotencyKey: inlineClientState.createInlineIdempotencyKey,
   postInlineMessage: inlineClientState.postInlineMessage
 }))
@@ -103,7 +103,7 @@ describe('useAgentHomePage review entry', () => {
     agentClientState.createAgentReviewThread.mockReset()
     agentClientState.createAgentPracticeThread.mockReset()
     agentClientState.submitCardActionRequest.mockReset()
-    inlineClientState.createHomeInlineThread.mockReset()
+    inlineClientState.cancelInlineTurn.mockReset()
     inlineClientState.createInlineIdempotencyKey.mockClear()
     inlineClientState.postInlineMessage.mockReset()
     homeThreadState.current = {
@@ -120,6 +120,7 @@ describe('useAgentHomePage review entry', () => {
       lastEventId: ref(''),
       currentUserId: ref(42),
       currentUserAccount: ref('review-user'),
+      hasInProgressTurn: ref(false),
       resetConversation: vi.fn(),
       resetForSessionChange: vi.fn(),
       setActiveUser: vi.fn(),
@@ -127,7 +128,8 @@ describe('useAgentHomePage review entry', () => {
       setThreadLoading: vi.fn(),
       setThreadError: vi.fn(),
       setConnectionStatus: vi.fn(),
-      handleStreamEvent: vi.fn()
+      handleStreamEvent: vi.fn(),
+      markActiveAssistantCancellationRequested: vi.fn()
     }
   })
 
@@ -221,16 +223,10 @@ describe('useAgentHomePage review entry', () => {
     mounted.unmount()
   })
 
-  it('sends sticky composer text through the home-origin inline thread without navigating', async () => {
-    inlineClientState.createHomeInlineThread.mockResolvedValue({
-      id: 'inline-thread-composer',
-      user_id: 42,
-      kind: 'inline',
-      parent_thread_id: 'home-thread-1'
-    })
+  it('sends sticky composer text directly to the home thread without navigating', async () => {
     inlineClientState.postInlineMessage.mockResolvedValue({
       message_id: 'user-message-1',
-      thread_id: 'inline-thread-composer'
+      thread_id: 'home-thread-1'
     })
 
     const { useAgentHomePage } = await import('../../../../src/composables/agent/useAgentHomePage.js')
@@ -238,15 +234,12 @@ describe('useAgentHomePage review entry', () => {
 
     const result = await mounted.exposed.sendHomeComposerText('  讲讲 B+ 树  ')
 
-    expect(result).toMatchObject({
-      id: 'inline-thread-composer',
-      parent_thread_id: 'home-thread-1'
-    })
-    expect(inlineClientState.createHomeInlineThread).toHaveBeenCalledWith({
-      parentThreadId: 'home-thread-1'
+    expect(result).toEqual({
+      message_id: 'user-message-1',
+      thread_id: 'home-thread-1'
     })
     expect(inlineClientState.postInlineMessage).toHaveBeenCalledWith({
-      threadId: 'inline-thread-composer',
+      threadId: 'home-thread-1',
       text: '讲讲 B+ 树',
       idempotencyKey: 'home-inline-key-1'
     })

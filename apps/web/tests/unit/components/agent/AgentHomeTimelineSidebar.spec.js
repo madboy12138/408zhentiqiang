@@ -70,8 +70,8 @@ describe('AgentHomeTimelineSidebar', () => {
     await nextTick()
     expect(onUpdateQuery).toHaveBeenCalledWith('期末')
 
-    Array.from(wrapper.host.querySelectorAll('.timeline-filters button'))
-      .find((button) => button.textContent === '计划')
+    wrapper.host
+      .querySelector('.timeline-filters button[aria-label="计划"]')
       .click()
     await nextTick()
     expect(onUpdateFilterType).toHaveBeenCalledWith('plan')
