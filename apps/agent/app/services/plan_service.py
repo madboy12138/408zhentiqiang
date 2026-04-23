@@ -8,7 +8,7 @@ from fastapi import status
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from app.cards.plan_card import PLAN_CARD_TYPE, PLAN_CARD_VERSION
+from app.cards.plan_card import PLAN_CARD_DEFAULT_SCOPE, PLAN_CARD_TYPE, PLAN_CARD_VERSION
 from app.core.config import settings
 from app.core.errors import api_error
 from app.core.time import now_utc
@@ -34,7 +34,12 @@ def create_pending_plan_card(db: Session, *, user_id: int, diagnostic_test_id: s
     return build_pending_plan_card(generation_id=str(generation.id), diagnostic_test_id=diagnostic_test_id)
 
 
-def build_pending_plan_card(*, generation_id: str, diagnostic_test_id: str) -> dict:
+def build_pending_plan_card(
+    *,
+    generation_id: str,
+    diagnostic_test_id: str,
+    scope: str = PLAN_CARD_DEFAULT_SCOPE,
+) -> dict:
     return {
         "type": "card",
         "card_id": str(uuid4()),
@@ -42,6 +47,7 @@ def build_pending_plan_card(*, generation_id: str, diagnostic_test_id: str) -> d
         "card_version": PLAN_CARD_VERSION,
         "state": "pending",
         "payload": {
+            "scope": scope,
             "diagnostic_test_id": diagnostic_test_id,
             "generation_id": generation_id,
             "rationale": "正在生成 14 天计划",
@@ -52,7 +58,13 @@ def build_pending_plan_card(*, generation_id: str, diagnostic_test_id: str) -> d
     }
 
 
-def build_plan_card_from_plan(plan: StudyPlan, tasks: list[PlanTask], *, state: str | None = None) -> dict:
+def build_plan_card_from_plan(
+    plan: StudyPlan,
+    tasks: list[PlanTask],
+    *,
+    state: str | None = None,
+    scope: str = PLAN_CARD_DEFAULT_SCOPE,
+) -> dict:
     return {
         "type": "card",
         "card_id": str(uuid4()),
@@ -60,6 +72,7 @@ def build_plan_card_from_plan(plan: StudyPlan, tasks: list[PlanTask], *, state: 
         "card_version": PLAN_CARD_VERSION,
         "state": state or ("completed" if plan.is_active else "active"),
         "payload": {
+            "scope": scope,
             "plan_id": str(plan.id),
             "valid_from": plan.valid_from.isoformat(),
             "valid_to": plan.valid_to.isoformat(),
@@ -158,6 +171,7 @@ def _persist_plan_generation_sync(
             patch = {
                 "state": "active",
                 "payload": {
+                    "scope": PLAN_CARD_DEFAULT_SCOPE,
                     "plan_id": plan_id,
                     "generation_id": str(generation.id),
                     "valid_from": valid_from.isoformat(),

@@ -7,10 +7,15 @@ import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue
 import MarkdownPart from '../components/agent/parts/MarkdownPart.vue'
 import TextPart from '../components/agent/parts/TextPart.vue'
 import ToolCallPart from '../components/agent/parts/ToolCallPart.vue'
+import { groupMessageParts } from '../components/agent/messageBlocks'
 import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
 import { useAgentInlinePage } from '../composables/agent/useAgentInlinePage'
 
-const HIDDEN_HOME_CARD_TYPES = new Set(['home_ask_agent_card'])
+const HIDDEN_HOME_CARD_TYPES = new Set([
+  'greeting',
+  'home_ask_agent_card',
+  'onboarding_welcome'
+])
 
 const CARD_META = {
   concept_explanation_card: { label: '阅读', tone: 'reading', filter: 'reading' },
@@ -513,28 +518,46 @@ onBeforeUnmount(() => {
 
               <div class="message-parts">
                 <template v-if="message.parts?.length">
-                  <template v-for="(part, index) in message.parts" :key="part.card_id || `${part.type}-${index}`">
-                    <MarkdownPart
-                      v-if="showingHomeInline && message.role === 'assistant' && part.type === 'text'"
-                      :text="part.text"
-                    />
-                    <TextPart v-else-if="part.type === 'text'" :part="part" />
-                    <div v-else-if="part.type === 'card'" class="card-part-frame" :data-card-id="part.card_id">
-                      <CardPart
-                        :part="part"
-                        :submit-action="submitHomeCardAction"
-                        :start-practice-task="startPracticeTask"
-                        :start-review-task="startReviewTask"
-                      />
+                  <template
+                    v-for="(block, blockIndex) in groupMessageParts(message.parts)"
+                    :key="`block-${blockIndex}`"
+                  >
+                    <div
+                      v-if="block.type === 'cards'"
+                      class="message-cards-grid"
+                      :data-count="block.items.length"
+                    >
+                      <div
+                        v-for="card in block.items"
+                        :key="card.card_id || card.tool_call_id || card.id"
+                        class="card-part-frame"
+                        :data-card-id="card.card_id"
+                      >
+                        <CardPart
+                          :part="card"
+                          :submit-action="submitHomeCardAction"
+                          :start-practice-task="startPracticeTask"
+                          :start-review-task="startReviewTask"
+                        />
+                      </div>
                     </div>
-                    <ToolCallPart v-else-if="part.type === 'tool_call'" :part="part" />
-                    <FollowupActionsBar
-                      v-else-if="part.type === 'followup_actions'"
-                      :actions="part.actions"
-                      :message-text="message.text"
-                      @close="closeHomeInlinePanel"
-                    />
-                    <p v-else-if="part.type === 'error'" class="inline-error">{{ part.message }}</p>
+                    <template v-else>
+                      <MarkdownPart
+                        v-if="showingHomeInline && message.role === 'assistant' && block.part.type === 'text'"
+                        :text="block.part.text"
+                      />
+                      <TextPart v-else-if="block.part.type === 'text'" :part="block.part" />
+                      <ToolCallPart v-else-if="block.part.type === 'tool_call'" :part="block.part" />
+                      <FollowupActionsBar
+                        v-else-if="block.part.type === 'followup_actions'"
+                        :actions="block.part.actions"
+                        :message-text="message.text"
+                        @close="closeHomeInlinePanel"
+                      />
+                      <p v-else-if="block.part.type === 'error'" class="inline-error">
+                        {{ block.part.message }}
+                      </p>
+                    </template>
                   </template>
                 </template>
                 <TextPart v-else-if="message.role !== 'system'" :part="{ type: 'text', text: message.text || '...' }" />
@@ -831,6 +854,17 @@ onBeforeUnmount(() => {
 .cancelled-tag {
   background: #f3f4f6;
   color: #4b5563;
+}
+
+.message-cards-grid {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.message-cards-grid[data-count='1'] {
+  grid-template-columns: minmax(0, min(60%, 320px));
 }
 
 .card-part-frame {

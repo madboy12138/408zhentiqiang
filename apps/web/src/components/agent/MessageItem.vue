@@ -1,6 +1,7 @@
 <script setup>
 import CardPart from './parts/CardPart.vue'
 import TextPart from './parts/TextPart.vue'
+import { groupMessageParts } from './messageBlocks'
 
 defineProps({
   message: {
@@ -31,15 +32,25 @@ defineProps({
 
     <div class="message-parts">
       <template v-if="message.parts?.length">
-        <template v-for="(part, index) in message.parts" :key="part.card_id || `${part.type}-${index}`">
-          <TextPart v-if="part.type === 'text'" :part="part" />
-          <CardPart
-            v-else-if="part.type === 'card'"
-            :part="part"
-            :submit-action="submitCardAction"
-            :start-practice-task="startPracticeTask"
-            :start-review-task="startReviewTask"
-          />
+        <template
+          v-for="(block, blockIndex) in groupMessageParts(message.parts)"
+          :key="`block-${blockIndex}`"
+        >
+          <div
+            v-if="block.type === 'cards'"
+            class="message-cards-grid"
+            :data-count="block.items.length"
+          >
+            <CardPart
+              v-for="card in block.items"
+              :key="card.card_id || card.id"
+              :part="card"
+              :submit-action="submitCardAction"
+              :start-practice-task="startPracticeTask"
+              :start-review-task="startReviewTask"
+            />
+          </div>
+          <TextPart v-else-if="block.part.type === 'text'" :part="block.part" />
         </template>
       </template>
       <TextPart v-else :part="{ type: 'text', text: message.text || '...' }" />
@@ -70,5 +81,16 @@ defineProps({
 
 .message-item[data-role='assistant'] .message-parts {
   color: #0f172a;
+}
+
+.message-cards-grid {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.message-cards-grid[data-count='1'] {
+  grid-template-columns: minmax(0, min(60%, 320px));
 }
 </style>

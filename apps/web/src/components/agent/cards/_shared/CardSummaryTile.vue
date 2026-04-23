@@ -17,7 +17,9 @@ const props = defineProps({
   durationLabel: { type: String, default: '' },
   ctaLabel: { type: String, default: '' },
   ctaTone: { type: String, default: '' },
-  tone: { type: String, default: '' }
+  tone: { type: String, default: '' },
+  deprecated: { type: Boolean, default: null },
+  versionBadge: { type: String, default: '' }
 })
 
 const emit = defineEmits(['toggle'])
@@ -30,7 +32,9 @@ const resolved = computed(() => ({
   durationLabel: props.durationLabel || summary.value.durationLabel,
   ctaLabel: props.ctaLabel || summary.value.ctaLabel,
   ctaTone: props.ctaTone || summary.value.ctaTone,
-  tone: props.tone || summary.value.tone
+  tone: props.tone || summary.value.tone,
+  deprecated: props.deprecated !== null ? props.deprecated : summary.value.deprecated,
+  versionBadge: props.versionBadge || summary.value.versionBadge || ''
 }))
 </script>
 
@@ -40,15 +44,20 @@ const resolved = computed(() => ({
     class="card-summary-tile"
     :data-tone="resolved.tone"
     :data-expanded="expanded"
+    :data-deprecated="resolved.deprecated"
     :aria-expanded="expanded"
     @click="emit('toggle')"
   >
     <header class="summary-head">
-      <span class="summary-kicker">{{ resolved.kicker }}</span>
+      <span class="summary-kicker">
+        {{ resolved.kicker }}
+        <span v-if="resolved.versionBadge" class="summary-version">{{ resolved.versionBadge }}</span>
+        <span v-if="resolved.deprecated" class="summary-flag">过渡</span>
+      </span>
       <span v-if="resolved.durationLabel" class="summary-meta">{{ resolved.durationLabel }}</span>
     </header>
     <h3 class="summary-title">{{ resolved.title }}</h3>
-    <p v-if="resolved.subtitle" class="summary-subtitle">{{ resolved.subtitle }}</p>
+    <p v-if="resolved.subtitle && !resolved.deprecated" class="summary-subtitle">{{ resolved.subtitle }}</p>
     <slot name="body" />
     <footer class="summary-foot">
       <slot name="cta">
@@ -185,5 +194,43 @@ const resolved = computed(() => ({
 
 .card-summary-tile[data-expanded='true'] {
   display: none;
+}
+
+.card-summary-tile[data-deprecated='true'] {
+  background: #f8f6f1;
+  border-style: dashed;
+}
+
+.card-summary-tile[data-deprecated='true'] .summary-title {
+  color: #4b5563;
+  font-weight: 700;
+}
+
+.summary-flag {
+  display: inline-flex;
+  align-items: center;
+  height: 1rem;
+  margin-left: 0.35rem;
+  padding: 0 0.38rem;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.18);
+  color: #475569;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.summary-version {
+  display: inline-flex;
+  align-items: center;
+  height: 1rem;
+  margin-left: 0.35rem;
+  padding: 0 0.42rem;
+  border-radius: 999px;
+  background: rgba(217, 119, 6, 0.16);
+  color: #92400e;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
 }
 </style>

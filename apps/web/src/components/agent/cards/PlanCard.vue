@@ -26,8 +26,15 @@ const busyPracticeId = ref('')
 const busyReviewId = ref('')
 const errorText = ref('')
 
+const SCOPE_LABELS = {
+  user: '总调度',
+  goal: '本目标',
+  subject: '本学科'
+}
+
 const payload = computed(() => props.card?.payload || {})
 const tasks = computed(() => Array.isArray(payload.value.tasks) ? payload.value.tasks : [])
+const scopeLabel = computed(() => SCOPE_LABELS[String(payload.value.scope || 'goal')] || '')
 const groupedTasks = computed(() => {
   const groups = new Map()
   tasks.value.forEach((task) => {
@@ -146,7 +153,10 @@ async function startReview(task) {
     <header class="card-head">
       <div>
         <p class="card-kicker">Plan</p>
-        <h3>14 天学习计划</h3>
+        <h3>
+          14 天学习计划
+          <span v-if="scopeLabel" class="scope-chip">{{ scopeLabel }}</span>
+        </h3>
       </div>
       <span v-if="isCompleted" class="success-badge">已采纳</span>
     </header>
@@ -246,6 +256,19 @@ async function startReview(task) {
   color: #047857;
   font-size: 0.82rem;
   font-weight: 800;
+}
+
+.scope-chip {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.5rem;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(24, 95, 165, 0.12);
+  color: #185fa5;
+  font-size: 0.72rem;
+  font-weight: 800;
+  vertical-align: middle;
 }
 
 .rationale,

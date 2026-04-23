@@ -6,6 +6,7 @@ import CardPart from '../components/agent/parts/CardPart.vue'
 import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
 import MarkdownPart from '../components/agent/parts/MarkdownPart.vue'
 import ToolCallPart from '../components/agent/parts/ToolCallPart.vue'
+import { groupMessageParts } from '../components/agent/messageBlocks'
 import { useAgentInlinePage } from '../composables/agent/useAgentInlinePage'
 
 const route = useRoute()
@@ -186,18 +187,38 @@ onBeforeUnmount(() => {
           >
             <div class="message-bubble">
               <p class="message-role">{{ message.role === 'assistant' ? 'Agent' : '你' }}</p>
-              <template v-for="(part, index) in message.parts" :key="`${message.id}-${part.type}-${index}`">
-                <pre v-if="message.role === 'user' && part.type === 'text'" class="user-text">{{ part.text }}</pre>
-                <MarkdownPart v-else-if="part.type === 'text'" :text="part.text" />
-                <CardPart v-else-if="part.type === 'card'" :part="part" />
-                <ToolCallPart v-else-if="part.type === 'tool_call'" :part="part" />
-                <FollowupActionsBar
-                  v-else-if="part.type === 'followup_actions'"
-                  :actions="part.actions"
-                  :message-text="message.text"
-                  @close="backToQuestion"
-                />
-                <p v-else-if="part.type === 'error'" class="inline-error">{{ part.message }}</p>
+              <template
+                v-for="(block, blockIndex) in groupMessageParts(message.parts)"
+                :key="`${message.id}-block-${blockIndex}`"
+              >
+                <div
+                  v-if="block.type === 'cards'"
+                  class="message-cards-grid"
+                  :data-count="block.items.length"
+                >
+                  <CardPart
+                    v-for="card in block.items"
+                    :key="card.card_id || card.id"
+                    :part="card"
+                  />
+                </div>
+                <template v-else>
+                  <pre
+                    v-if="message.role === 'user' && block.part.type === 'text'"
+                    class="user-text"
+                  >{{ block.part.text }}</pre>
+                  <MarkdownPart v-else-if="block.part.type === 'text'" :text="block.part.text" />
+                  <ToolCallPart v-else-if="block.part.type === 'tool_call'" :part="block.part" />
+                  <FollowupActionsBar
+                    v-else-if="block.part.type === 'followup_actions'"
+                    :actions="block.part.actions"
+                    :message-text="message.text"
+                    @close="backToQuestion"
+                  />
+                  <p v-else-if="block.part.type === 'error'" class="inline-error">
+                    {{ block.part.message }}
+                  </p>
+                </template>
               </template>
               <span v-if="message.role === 'assistant' && message.status === 'streaming'" class="typing-dot">回复中...</span>
               <span v-else-if="message.role === 'assistant' && message.status === 'cancelling'" class="typing-dot">正在停止...</span>
@@ -415,6 +436,17 @@ onBeforeUnmount(() => {
   font-size: 0.74rem;
   font-weight: 800;
   text-transform: uppercase;
+}
+
+.message-cards-grid {
+  display: grid;
+  gap: 0.6rem;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.message-cards-grid[data-count='1'] {
+  grid-template-columns: minmax(0, min(60%, 320px));
 }
 
 .user-text {

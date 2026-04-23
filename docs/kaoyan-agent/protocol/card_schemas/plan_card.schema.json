@@ -7,6 +7,11 @@
   "required": ["diagnostic_test_id", "generation_id", "rationale", "tasks"],
   "additionalProperties": false,
   "properties": {
+    "scope": {
+      "description": "v2.3 附录 B.3：计划归属层级（user 总调度 / goal 阶段 / subject 单科）。MVP 单 Goal 默认 goal。",
+      "enum": ["user", "goal", "subject"],
+      "default": "goal"
+    },
     "plan_id": { "type": ["string", "null"], "format": "uuid" },
     "generation_id": { "type": ["string", "null"], "format": "uuid" },
     "diagnostic_test_id": { "type": "string", "format": "uuid" },
