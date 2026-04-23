@@ -587,14 +587,14 @@ onBeforeUnmount(() => {
 }
 
 .agent-workspace {
-  width: min(1220px, 100%);
+  width: min(1320px, 100%);
   height: 100vh;
   height: 100dvh;
   min-height: 0;
   margin: 0 auto;
   padding: 1.35rem;
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 1rem;
   overflow: hidden;
 }

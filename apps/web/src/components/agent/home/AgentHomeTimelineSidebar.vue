@@ -246,11 +246,11 @@ function updateQuery(event) {
 .agent-timeline-sidebar {
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-  gap: 0.7rem;
+  gap: 0.82rem;
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  padding: 1rem 0.9rem 0.9rem;
+  padding: 1.05rem 1rem 0.95rem;
   border: 1px solid var(--agent-line);
   border-radius: var(--agent-radius-lg);
   background: var(--agent-white);
@@ -392,14 +392,14 @@ function updateQuery(event) {
 .timeline-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.32rem;
+  gap: 0.4rem;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 1.85rem;
+  min-height: 2.15rem;
   border: 1px solid transparent;
   border-radius: var(--agent-radius-sm);
   background: var(--agent-line-2);
@@ -411,11 +411,11 @@ function updateQuery(event) {
 }
 
 .chip-all {
-  padding: 0 0.78rem;
+  padding: 0 0.9rem;
 }
 
 .chip-icon {
-  width: 1.85rem;
+  width: 2.15rem;
   padding: 0;
 }
 
@@ -445,6 +445,13 @@ function updateQuery(event) {
 
 .chip-glyph {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chip-glyph svg {
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .timeline-list {

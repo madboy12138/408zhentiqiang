@@ -140,10 +140,16 @@ export async function expectAgentHomeViewportLayout(page) {
 
   const metrics = await page.evaluate(() => {
     const pageNode = document.querySelector('.agent-page')
+    const sidebarNode = document.querySelector('.agent-timeline-sidebar')
     const feedNode = document.querySelector('.chat-feed')
     const composerNode = document.querySelector('.home-composer')
+    const chipIconNode = document.querySelector('.chip-icon')
+    const chipGlyphNode = document.querySelector('.chip-glyph svg')
     const pageBox = pageNode.getBoundingClientRect()
+    const sidebarBox = sidebarNode.getBoundingClientRect()
     const composerBox = composerNode.getBoundingClientRect()
+    const chipIconBox = chipIconNode.getBoundingClientRect()
+    const chipGlyphBox = chipGlyphNode.getBoundingClientRect()
     const feedStyle = window.getComputedStyle(feedNode)
     const scrollingElement = document.scrollingElement
 
@@ -152,11 +158,16 @@ export async function expectAgentHomeViewportLayout(page) {
       pageTop: pageBox.top,
       pageBottom: pageBox.bottom,
       pageOverflowY: window.getComputedStyle(pageNode).overflowY,
+      sidebarWidth: sidebarBox.width,
       documentClientHeight: scrollingElement.clientHeight,
       documentScrollHeight: scrollingElement.scrollHeight,
       feedClientHeight: feedNode.clientHeight,
       feedScrollHeight: feedNode.scrollHeight,
       feedOverflowY: feedStyle.overflowY,
+      chipIconWidth: chipIconBox.width,
+      chipIconHeight: chipIconBox.height,
+      chipGlyphWidth: chipGlyphBox.width,
+      chipGlyphHeight: chipGlyphBox.height,
       composerTop: composerBox.top,
       composerBottom: composerBox.bottom
     }
@@ -165,9 +176,14 @@ export async function expectAgentHomeViewportLayout(page) {
   expect(metrics.pageTop).toBeGreaterThanOrEqual(0)
   expect(metrics.pageBottom).toBeLessThanOrEqual(metrics.viewportHeight + 1)
   expect(metrics.pageOverflowY).toBe('hidden')
+  expect(metrics.sidebarWidth).toBeGreaterThanOrEqual(320)
   expect(metrics.documentScrollHeight).toBeLessThanOrEqual(metrics.documentClientHeight + 1)
   expect(metrics.feedOverflowY).toBe('auto')
   expect(metrics.feedScrollHeight).toBeGreaterThan(metrics.feedClientHeight)
+  expect(metrics.chipIconWidth).toBeGreaterThanOrEqual(34)
+  expect(metrics.chipIconHeight).toBeGreaterThanOrEqual(34)
+  expect(metrics.chipGlyphWidth).toBeGreaterThanOrEqual(16)
+  expect(metrics.chipGlyphHeight).toBeGreaterThanOrEqual(16)
   expect(metrics.composerTop).toBeGreaterThanOrEqual(0)
   expect(metrics.composerBottom).toBeLessThanOrEqual(metrics.viewportHeight + 1)
 }
