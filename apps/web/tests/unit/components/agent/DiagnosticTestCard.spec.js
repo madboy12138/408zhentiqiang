@@ -162,7 +162,7 @@ describe('DiagnosticTestCard stepped mode', () => {
     wrapper.unmount()
   })
 
-  it('uses stepped review for completed cards', () => {
+  it('uses stepped review for completed cards', async () => {
     const card = diagnosticCard({
       state: 'completed',
       payload: {
@@ -171,6 +171,11 @@ describe('DiagnosticTestCard stepped mode', () => {
             selected: 'B',
             correct_answer: 'A',
             correct: false
+          },
+          'q-2': {
+            selected: 'A',
+            correct_answer: 'A',
+            correct: true
           }
         },
         stats: {
@@ -183,12 +188,17 @@ describe('DiagnosticTestCard stepped mode', () => {
 
     const wrapper = mountComponent({ card })
 
+    expect(wrapper.host.textContent).toContain('答对 6/8')
     expect(wrapper.host.textContent).toContain('6/8')
     expect(wrapper.host.textContent).toContain('回答错误')
     expect(wrapper.host.textContent).toContain('你的答案：B')
     expect(wrapper.host.querySelector('.option-item[data-tone="correct"]')).not.toBeNull()
     expect(wrapper.host.querySelector('.option-item[data-tone="wrong"]')).not.toBeNull()
-    expect(wrapper.host.querySelector('button.primary-btn')).toBeNull()
+    expect(wrapper.host.querySelector('button.primary-btn').textContent).toContain('下一题')
+    wrapper.host.querySelector('button.primary-btn').click()
+    await nextTick()
+    expect(wrapper.host.textContent).toContain('第 2 / 8 题')
+    expect(wrapper.host.textContent).toContain('回答正确')
     expect(localStorage.getItem(draftKey(card))).toBeNull()
 
     wrapper.unmount()

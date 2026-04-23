@@ -170,7 +170,8 @@ function goPrevious() {
 }
 
 function goNext() {
-  if (!currentAnswer.value || isLastQuestion.value) return
+  if (isLastQuestion.value) return
+  if (!isCompleted.value && !currentAnswer.value) return
   currentIndex.value += 1
   errorText.value = ''
 }
@@ -235,7 +236,7 @@ watch(currentIndex, writeDraft)
         <h3>8 题基础诊断</h3>
         <p class="progress-copy">第 {{ currentIndex + 1 }} / {{ totalQuestions }} 题</p>
       </div>
-      <span v-if="isCompleted" class="score-badge">{{ stats.correct_count || 0 }}/{{ stats.question_count || 8 }}</span>
+      <span v-if="isCompleted" class="score-badge">答对 {{ stats.correct_count || 0 }}/{{ stats.question_count || 8 }}</span>
       <span v-else class="score-badge pending-score">{{ currentIndex + 1 }}/{{ totalQuestions }}</span>
     </header>
 
@@ -304,6 +305,15 @@ watch(currentIndex, writeDraft)
           @click="onPrimaryAction"
         >
           {{ primaryButtonLabel }}
+        </button>
+        <button
+          v-else
+          type="button"
+          class="primary-btn"
+          :disabled="isLastQuestion || submitting"
+          @click="goNext"
+        >
+          下一题
         </button>
         <button
           v-if="!isCompleted"
