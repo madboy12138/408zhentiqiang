@@ -63,7 +63,7 @@ describe('AgentHomeTimelineSidebar', () => {
       onSelect
     })
 
-    expect(wrapper.host.textContent).toContain('学习助手')
+    expect(wrapper.host.textContent).toContain('Learning Agent')
     expect(wrapper.host.textContent).toContain('期末 3 日冲刺')
     expect(wrapper.host.textContent).toContain('测试用户')
     expect(wrapper.host.textContent).toContain('408 · 当前')

@@ -42,9 +42,9 @@ const showPassword = ref(false)
 const isRegister = computed(() => props.mode === 'register')
 const dialogSubtitle = computed(() => {
   if (!props.examTitle) {
-    return isRegister.value ? '注册你的备考账号' : '登录你的备考账号'
+    return isRegister.value ? '创建你的学习账号' : '回到你熟悉的学习环境'
   }
-  return isRegister.value ? `注册你的 ${props.examTitle}账号` : `登录你的 ${props.examTitle}账号`
+  return isRegister.value ? `创建你的 ${props.examTitle}学习账号` : `回到你的 ${props.examTitle}学习环境`
 })
 const canSubmit = computed(() => {
   if (!form.account.trim() || !form.password) return false
@@ -121,7 +121,11 @@ function switchMode(nextMode) {
       </button>
 
       <header class="dialog-head">
-        <h3>{{ isRegister ? '创建账号' : '欢迎回来' }}</h3>
+        <div class="login-logo" aria-hidden="true">
+          <span class="login-logo-mark">L</span>
+          <span>Learning Agent</span>
+        </div>
+        <h3>{{ isRegister ? '创建学习档案' : '继续你的学习' }}</h3>
         <p>{{ dialogSubtitle }}</p>
       </header>
 
@@ -199,7 +203,7 @@ function switchMode(nextMode) {
         <p v-if="localError || errorText" class="error-text">{{ localError || errorText }}</p>
 
         <button type="button" class="submit-btn" :disabled="loading || !canSubmit" @click="onSubmit">
-          {{ loading ? (isRegister ? '注册中...' : '登录中...') : (isRegister ? '注册并登录' : '登录') }}
+          {{ loading ? (isRegister ? '创建中...' : '进入中...') : (isRegister ? '创建并继续' : '继续') }}
         </button>
 
         <p class="assist-text">
@@ -217,26 +221,28 @@ function switchMode(nextMode) {
 .login-mask {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background:
+    radial-gradient(circle at 24% 30%, rgba(24, 95, 165, 0.09), transparent 34%),
+    radial-gradient(circle at 76% 72%, rgba(216, 90, 48, 0.08), transparent 34%),
+    rgba(250, 247, 240, 0.76);
+  backdrop-filter: blur(16px) saturate(1.08);
+  -webkit-backdrop-filter: blur(16px) saturate(1.08);
   z-index: 40;
 }
 
 .login-dialog {
   position: fixed;
   z-index: 41;
-  width: min(420px, calc(100vw - 2rem));
+  width: min(400px, calc(100vw - 2rem));
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(248, 250, 252, 0.82) 100%);
-  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.16);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  padding: 1.6rem;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-lg);
+  background: var(--agent-white);
+  box-shadow: var(--agent-shadow-soft);
+  padding: 1.65rem;
+  font-family: var(--agent-font-body);
 }
 
 .dialog-head {
@@ -247,12 +253,37 @@ function switchMode(nextMode) {
   margin-bottom: 1.2rem;
 }
 
+.login-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  margin-bottom: 0.2rem;
+  color: var(--agent-ink);
+  font-family: var(--agent-font-display);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.login-logo-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 8px;
+  background: var(--agent-ink);
+  color: var(--agent-paper);
+  font-style: italic;
+}
+
 .dialog-head h3 {
   margin: 0;
-  font-size: 1.5rem;
-  line-height: 1.2;
-  font-weight: 700;
-  color: #111827;
+  font-family: var(--agent-font-display);
+  font-size: 1.78rem;
+  line-height: 1.12;
+  font-weight: 560;
+  color: var(--agent-ink);
+  letter-spacing: -0.02em;
 }
 
 .close-btn {
@@ -261,10 +292,10 @@ function switchMode(nextMode) {
   right: 0.85rem;
   width: 2rem;
   height: 2rem;
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.6);
-  color: #64748b;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -274,9 +305,9 @@ function switchMode(nextMode) {
 
 .close-btn:hover {
   transform: scale(1.05);
-  border-color: rgba(148, 163, 184, 0.4);
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.9);
+  border-color: color-mix(in srgb, var(--agent-line) 70%, var(--agent-ink-3));
+  color: var(--agent-ink);
+  background: var(--agent-white);
 }
 
 .close-btn svg {
@@ -286,7 +317,7 @@ function switchMode(nextMode) {
 
 .dialog-head p {
   margin: 0;
-  color: #9ca3af;
+  color: var(--agent-ink-3);
   font-size: 0.9rem;
 }
 
@@ -302,26 +333,26 @@ label {
 
 label span {
   font-size: 0.82rem;
-  color: #4b5563;
+  color: var(--agent-ink-3);
   font-weight: 500;
 }
 
 input {
   width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-paper);
   min-height: 2.9rem;
   padding: 0.68rem 0.78rem;
   font-size: 0.9rem;
-  color: #0f172a;
+  color: var(--agent-ink);
   font-weight: 600;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.02), 0 2px 8px rgba(15, 23, 42, 0.02);
+  box-shadow: none;
 }
 
 input::placeholder {
-  color: #94a3b8;
+  color: var(--agent-ink-4);
   font-weight: 500;
 }
 
@@ -342,7 +373,7 @@ input::placeholder {
   left: 0.78rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8;
+  color: var(--agent-ink-4);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -351,7 +382,7 @@ input::placeholder {
 }
 
 .input-shell:focus-within .prefix-icon {
-  color: var(--card-accent, #3b82f6);
+  color: var(--agent-plan);
   transform: translateY(-50%) scale(1.05);
 }
 
@@ -370,7 +401,7 @@ input::placeholder {
   height: 1.8rem;
   border-radius: 999px;
   background: transparent;
-  color: #94a3b8;
+  color: var(--agent-ink-4);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -384,16 +415,16 @@ input::placeholder {
 }
 
 .suffix-btn:hover {
-  background: rgba(255, 255, 255, 0.6);
-  color: #475569;
+  background: var(--agent-paper-2);
+  color: var(--agent-ink);
 }
 
 input:focus,
 input:focus-visible {
   outline: none;
-  background: #ffffff;
-  border-color: rgba(59, 130, 246, 0.4);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--card-accent, #3b82f6) 12%, transparent), 0 4px 12px rgba(15, 23, 42, 0.04);
+  background: var(--agent-white);
+  border-color: color-mix(in srgb, var(--agent-plan) 38%, var(--agent-line));
+  box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.1);
 }
 
 .forgot-line {
@@ -403,31 +434,31 @@ input:focus-visible {
 
 .forgot-link {
   font-size: 0.78rem;
-  color: #9ca3af;
+  color: var(--agent-ink-4);
   text-decoration: none;
 }
 
 .forgot-link:hover {
-  color: #3b82f6;
+  color: var(--agent-plan);
 }
 
 .error-text {
   margin: 0;
   font-size: 0.8rem;
-  color: #dc2626;
+  color: var(--agent-alert);
 }
 
 .assist-text {
   margin: 0.2rem 0 0;
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--agent-ink-3);
   text-align: center;
 }
 
 .text-link {
   border: none;
   background: transparent;
-  color: #3b82f6;
+  color: var(--agent-plan);
   text-decoration: none;
   padding: 0;
   margin-left: 0.22rem;
@@ -442,24 +473,22 @@ input:focus-visible {
 .submit-btn {
   border: 1px solid transparent;
   width: 100%;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--card-accent, #3b82f6) 0%, var(--card-accent-strong, #1d4ed8) 100%);
-  color: #ffffff;
+  border-radius: 999px;
+  background: var(--agent-ink);
+  color: var(--agent-paper);
   min-height: 2.9rem;
   padding: 0.72rem 0.75rem;
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 10px 24px color-mix(in srgb, var(--card-accent, #3b82f6) 18%, rgba(15, 23, 42, 0.04));
+  box-shadow: 0 12px 22px -18px rgba(26, 24, 20, 0.45);
   transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
 }
 
 .submit-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.03);
-  box-shadow: 0 14px 30px color-mix(in srgb, var(--card-accent, #3b82f6) 24%, rgba(15, 23, 42, 0.08));
+  box-shadow: 0 16px 30px -20px rgba(26, 24, 20, 0.55);
 }
 
 .submit-btn:disabled {

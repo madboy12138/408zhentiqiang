@@ -167,9 +167,12 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
   display: grid;
   gap: 0.9rem;
   padding: 0.95rem;
-  border: 1px solid rgba(37, 99, 235, 0.16);
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--agent-test) 20%, var(--agent-line));
+  border-left: 3px solid var(--agent-test);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-white);
+  color: var(--agent-ink);
+  box-shadow: var(--agent-shadow-card);
 }
 
 .card-head {
@@ -180,16 +183,18 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
 
 .card-kicker {
   margin: 0;
-  color: #64748b;
+  color: var(--agent-test);
+  font-family: var(--agent-font-mono);
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .card-head h3 {
   margin: 0.12rem 0 0;
-  color: #0f172a;
+  color: var(--agent-ink);
+  font-family: var(--agent-font-display);
   font-size: 1.04rem;
   line-height: 1.35;
 }
@@ -200,8 +205,8 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
   height: 1.8rem;
   padding: 0 0.62rem;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--agent-test-bg);
+  color: var(--agent-test);
   font-size: 0.82rem;
   font-weight: 800;
 }
@@ -210,7 +215,7 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
-  color: #64748b;
+  color: var(--agent-ink-3);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -219,7 +224,7 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
 .analysis-text,
 .feedback-line {
   margin: 0;
-  color: #334155;
+  color: var(--agent-ink-2);
   font-size: 0.9rem;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -237,28 +242,28 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
   gap: 0.45rem;
   min-width: 0;
   padding: 0.6rem 0.65rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #334155;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-paper);
+  color: var(--agent-ink-2);
   font-size: 0.86rem;
 }
 
 .option-item:has(input:checked) {
-  border-color: rgba(37, 99, 235, 0.35);
-  background: #eff6ff;
+  border-color: rgba(216, 90, 48, 0.35);
+  background: var(--agent-test-bg);
 }
 
 .option-item[data-tone='correct'] {
-  border-color: rgba(16, 185, 129, 0.3);
-  background: #ecfdf5;
-  color: #047857;
+  border-color: rgba(29, 158, 117, 0.3);
+  background: var(--agent-video-bg);
+  color: var(--agent-video);
 }
 
 .option-item[data-tone='wrong'] {
-  border-color: rgba(239, 68, 68, 0.22);
-  background: #fef2f2;
-  color: #991b1b;
+  border-color: rgba(226, 75, 74, 0.22);
+  background: var(--agent-alert-bg);
+  color: var(--agent-alert);
 }
 
 .option-key {
@@ -274,19 +279,19 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
   display: grid;
   gap: 0.3rem;
   padding: 0.75rem 0.8rem;
-  border: 1px solid rgba(16, 185, 129, 0.24);
-  border-radius: 8px;
-  background: #ecfdf5;
+  border: 1px solid rgba(29, 158, 117, 0.24);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-video-bg);
 }
 
 .feedback-panel[data-correct='false'] {
-  border-color: rgba(239, 68, 68, 0.18);
-  background: #fef2f2;
+  border-color: rgba(226, 75, 74, 0.18);
+  background: var(--agent-alert-bg);
 }
 
 .feedback-title {
   margin: 0;
-  color: #0f172a;
+  color: var(--agent-ink);
   font-size: 0.92rem;
   font-weight: 800;
 }
@@ -300,10 +305,10 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
 .primary-btn {
   min-height: 2.45rem;
   padding: 0 0.95rem;
-  border: 1px solid rgba(37, 99, 235, 0.2);
-  border-radius: 8px;
-  background: #2563eb;
-  color: #ffffff;
+  border: 1px solid rgba(216, 90, 48, 0.2);
+  border-radius: 999px;
+  background: var(--agent-test);
+  color: var(--agent-white);
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
@@ -312,10 +317,10 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
 .secondary-btn {
   min-height: 2.45rem;
   padding: 0 0.95rem;
-  border: 1px solid rgba(37, 99, 235, 0.22);
-  border-radius: 8px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  border: 1px solid rgba(29, 158, 117, 0.22);
+  border-radius: 999px;
+  background: var(--agent-video-bg);
+  color: var(--agent-video);
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
@@ -329,7 +334,7 @@ watch(() => props.card?.payload?.selected, syncSelected, { immediate: true })
 
 .inline-error {
   margin: 0;
-  color: #991b1b;
+  color: var(--agent-alert);
   font-size: 0.82rem;
 }
 

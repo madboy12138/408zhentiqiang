@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@300;400;500;600;700;800&display=swap');
+
 :root {
   font-family: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   line-height: 1.5;
@@ -28,6 +30,38 @@
 
   --transition-base: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   --shadow-glass: 0 10px 32px rgba(15, 23, 42, 0.05);
+
+  --agent-plan: #185fa5;
+  --agent-plan-bg: #e6f1fb;
+  --agent-test: #d85a30;
+  --agent-test-bg: #faece7;
+  --agent-video: #1d9e75;
+  --agent-video-bg: #e1f5ee;
+  --agent-note: #534ab7;
+  --agent-note-bg: #eeedfe;
+  --agent-wrong: #639922;
+  --agent-wrong-bg: #eaf3de;
+  --agent-warn: #ef9f27;
+  --agent-warn-bg: #faeeda;
+  --agent-alert: #e24b4a;
+  --agent-alert-bg: #fcebeb;
+  --agent-ink: #1a1814;
+  --agent-ink-2: #3b3731;
+  --agent-ink-3: #6b665d;
+  --agent-ink-4: #9a948a;
+  --agent-line: #e8e4dc;
+  --agent-line-2: #f0ece3;
+  --agent-paper: #faf7f0;
+  --agent-paper-2: #f5f1e8;
+  --agent-white: #ffffff;
+  --agent-font-display: 'Fraunces', 'Noto Sans SC', serif;
+  --agent-font-body: 'Noto Sans SC', 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --agent-font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+  --agent-radius-lg: 14px;
+  --agent-radius-md: 10px;
+  --agent-radius-sm: 8px;
+  --agent-shadow-soft: 0 1px 0 rgba(0, 0, 0, 0.02), 0 20px 60px -30px rgba(26, 24, 20, 0.18);
+  --agent-shadow-card: 0 14px 30px -24px rgba(26, 24, 20, 0.28);
 
   color: var(--text-main);
   background: var(--bg-primary);

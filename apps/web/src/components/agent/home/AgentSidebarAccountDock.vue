@@ -196,28 +196,29 @@ onBeforeUnmount(unbind)
   gap: 0.55rem;
   width: 100%;
   padding: 0.5rem 0.6rem;
-  border: 1px solid #ece6da;
-  border-radius: 12px;
-  background: #fbf8f1;
-  color: #111827;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-paper);
+  color: var(--agent-ink);
+  font-family: var(--agent-font-body);
   cursor: pointer;
   text-align: left;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .dock-trigger:hover {
-  background: #f4efe3;
-  border-color: #e1d9c8;
+  background: var(--agent-paper-2);
+  border-color: color-mix(in srgb, var(--agent-line) 72%, var(--agent-ink-4));
 }
 
 .account-dock[data-open='true'] .dock-trigger {
-  background: #ffffff;
-  border-color: #c7dcfb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+  background: var(--agent-white);
+  border-color: color-mix(in srgb, var(--agent-plan) 30%, var(--agent-line));
+  box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.08);
 }
 
 .dock-trigger.is-loggedout {
-  background: #ffffff;
+  background: var(--agent-white);
   border-style: dashed;
 }
 
@@ -229,8 +230,8 @@ onBeforeUnmount(unbind)
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #111827;
-  color: #ffffff;
+  background: var(--agent-ink);
+  color: var(--agent-paper);
   font-size: 0.82rem;
   font-weight: 800;
   flex: 0 0 auto;
@@ -259,7 +260,7 @@ onBeforeUnmount(unbind)
 }
 
 .trigger-text .primary {
-  color: #111827;
+  color: var(--agent-ink);
   font-size: 0.84rem;
   font-weight: 800;
   line-height: 1.2;
@@ -269,7 +270,7 @@ onBeforeUnmount(unbind)
 }
 
 .trigger-text .secondary {
-  color: #6b7280;
+  color: var(--agent-ink-3);
   font-size: 0.72rem;
   line-height: 1.25;
   overflow: hidden;
@@ -278,14 +279,14 @@ onBeforeUnmount(unbind)
 }
 
 .caret {
-  color: #94a3b8;
+  color: var(--agent-ink-4);
   display: inline-flex;
   transition: transform 0.15s ease;
 }
 
 .account-dock[data-open='true'] .caret {
   transform: rotate(180deg);
-  color: #111827;
+  color: var(--agent-ink);
 }
 
 .dock-menu {
@@ -294,10 +295,10 @@ onBeforeUnmount(unbind)
   left: 0;
   right: 0;
   padding: 0.45rem 0.35rem 0.5rem;
-  border: 1px solid #ece6da;
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.12);
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-white);
+  box-shadow: 0 18px 42px rgba(26, 24, 20, 0.14);
   display: grid;
   gap: 0.15rem;
   z-index: 20;
@@ -305,7 +306,7 @@ onBeforeUnmount(unbind)
 
 .menu-section-label {
   margin: 0.1rem 0.6rem 0.1rem;
-  color: #94a3b8;
+  color: var(--agent-ink-4);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -318,7 +319,7 @@ onBeforeUnmount(unbind)
   align-items: center;
   padding: 0.4rem 0.5rem;
   border-radius: 8px;
-  background: #f4efe3;
+  background: var(--agent-paper-2);
 }
 
 .account-text {
@@ -328,7 +329,7 @@ onBeforeUnmount(unbind)
 }
 
 .account-name {
-  color: #111827;
+  color: var(--agent-ink);
   font-size: 0.82rem;
   font-weight: 800;
   overflow: hidden;
@@ -337,7 +338,7 @@ onBeforeUnmount(unbind)
 }
 
 .account-sub {
-  color: #6b7280;
+  color: var(--agent-ink-3);
   font-size: 0.7rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -345,14 +346,14 @@ onBeforeUnmount(unbind)
 }
 
 .account-check {
-  color: #1d9e75;
+  color: var(--agent-video);
   display: inline-flex;
 }
 
 .menu-divider {
   height: 1px;
   margin: 0.2rem 0.35rem;
-  background: #f0ebde;
+  background: var(--agent-line-2);
 }
 
 .menu-item {
@@ -363,7 +364,7 @@ onBeforeUnmount(unbind)
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #111827;
+  color: var(--agent-ink);
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -372,19 +373,19 @@ onBeforeUnmount(unbind)
 }
 
 .menu-item:hover {
-  background: #f4efe3;
+  background: var(--agent-paper-2);
 }
 
 .menu-item.danger {
-  color: #b1431b;
+  color: var(--agent-alert);
 }
 
 .menu-item.danger:hover {
-  background: #fbe9df;
+  background: var(--agent-alert-bg);
 }
 
 .menu-icon {
-  color: #6b7280;
+  color: var(--agent-ink-3);
   display: inline-flex;
 }
 

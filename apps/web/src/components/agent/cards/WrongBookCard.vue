@@ -98,9 +98,12 @@ async function startReview() {
   display: grid;
   gap: 0.85rem;
   padding: 0.95rem;
-  border: 1px solid rgba(234, 88, 12, 0.16);
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--agent-wrong) 20%, var(--agent-line));
+  border-left: 3px solid var(--agent-wrong);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-white);
+  color: var(--agent-ink);
+  box-shadow: var(--agent-shadow-card);
 }
 
 .card-head {
@@ -111,16 +114,18 @@ async function startReview() {
 
 .card-kicker {
   margin: 0;
-  color: #64748b;
+  color: var(--agent-wrong);
+  font-family: var(--agent-font-mono);
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .card-head h3 {
   margin: 0.12rem 0 0;
-  color: #0f172a;
+  color: var(--agent-ink);
+  font-family: var(--agent-font-display);
   font-size: 1.04rem;
   line-height: 1.35;
 }
@@ -131,8 +136,8 @@ async function startReview() {
   min-height: 1.8rem;
   padding: 0 0.62rem;
   border-radius: 999px;
-  background: #f8fafc;
-  color: #64748b;
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
   font-size: 0.82rem;
   font-weight: 800;
 }
@@ -147,13 +152,13 @@ async function startReview() {
   display: grid;
   gap: 0.16rem;
   padding: 0.75rem 0.8rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 8px;
-  background: #f8fafc;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-wrong-bg);
 }
 
 .summary-grid span {
-  color: #0f172a;
+  color: var(--agent-wrong);
   font-size: 1.18rem;
   font-weight: 850;
 }
@@ -162,16 +167,16 @@ async function startReview() {
 .summary-line,
 .empty-tip {
   margin: 0;
-  color: #64748b;
+  color: var(--agent-ink-3);
   font-size: 0.84rem;
   line-height: 1.5;
 }
 
 .empty-tip {
   padding: 0.7rem 0.75rem;
-  border: 1px dashed rgba(148, 163, 184, 0.24);
-  border-radius: 8px;
-  background: #f8fafc;
+  border: 1px dashed color-mix(in srgb, var(--agent-line) 70%, var(--agent-ink-4));
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-paper);
 }
 
 .card-foot {
@@ -183,19 +188,19 @@ async function startReview() {
 .primary-btn {
   min-height: 2.45rem;
   padding: 0 0.95rem;
-  border: 1px solid rgba(37, 99, 235, 0.2);
-  border-radius: 8px;
-  background: #2563eb;
-  color: #ffffff;
+  border: 1px solid rgba(99, 153, 34, 0.22);
+  border-radius: 999px;
+  background: var(--agent-wrong);
+  color: var(--agent-white);
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .primary-btn.tone-ghost {
-  border-color: rgba(148, 163, 184, 0.28);
-  background: #ffffff;
-  color: #334155;
+  border-color: var(--agent-line);
+  background: var(--agent-white);
+  color: var(--agent-ink-2);
 }
 
 .primary-btn[data-due='false'] {
@@ -209,7 +214,7 @@ async function startReview() {
 
 .inline-error {
   margin: 0;
-  color: #991b1b;
+  color: var(--agent-alert);
   font-size: 0.82rem;
 }
 

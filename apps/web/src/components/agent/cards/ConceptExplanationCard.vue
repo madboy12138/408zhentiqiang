@@ -91,9 +91,12 @@ function toggleHelpful() {
   display: grid;
   gap: 0.8rem;
   padding: 0.95rem;
-  border: 1px solid rgba(37, 99, 235, 0.16);
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--agent-video) 18%, var(--agent-line));
+  border-left: 3px solid var(--agent-video);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-white);
+  color: var(--agent-ink);
+  box-shadow: var(--agent-shadow-card);
 }
 
 .card-head {
@@ -108,16 +111,18 @@ function toggleHelpful() {
 
 .card-kicker {
   margin: 0;
-  color: #64748b;
+  color: var(--agent-video);
+  font-family: var(--agent-font-mono);
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .card-head h3 {
   margin: 0.12rem 0 0;
-  color: #0f172a;
+  color: var(--agent-ink);
+  font-family: var(--agent-font-display);
   font-size: 1.04rem;
   line-height: 1.35;
 }
@@ -127,7 +132,7 @@ function toggleHelpful() {
   flex-wrap: wrap;
   gap: 0.35rem 0.55rem;
   margin: 0.28rem 0 0;
-  color: #64748b;
+  color: var(--agent-ink-3);
   font-size: 0.82rem;
 }
 
@@ -144,21 +149,21 @@ function toggleHelpful() {
   min-height: 1.75rem;
   padding: 0 0.62rem;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--agent-video-bg);
+  color: var(--agent-video);
   font-size: 0.8rem;
   font-weight: 800;
   white-space: nowrap;
 }
 
 .state-badge.tone-plan {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--agent-plan-bg);
+  color: var(--agent-plan);
 }
 
 .state-badge.tone-shared {
-  background: #f8fafc;
-  color: #475569;
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
 }
 
 .card-foot {
@@ -172,28 +177,28 @@ function toggleHelpful() {
 .secondary-btn {
   min-height: 2.45rem;
   padding: 0 0.95rem;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 700;
 }
 
 .primary-btn {
-  border: 1px solid rgba(37, 99, 235, 0.2);
-  background: #2563eb;
-  color: #ffffff;
+  border: 1px solid rgba(29, 158, 117, 0.22);
+  background: var(--agent-video);
+  color: var(--agent-white);
 }
 
 .secondary-btn {
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: #ffffff;
-  color: #334155;
+  border: 1px solid var(--agent-line);
+  background: var(--agent-white);
+  color: var(--agent-ink-2);
   cursor: pointer;
 }
 
 .secondary-btn[aria-pressed='true'] {
-  border-color: rgba(37, 99, 235, 0.28);
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: rgba(29, 158, 117, 0.28);
+  background: var(--agent-video-bg);
+  color: var(--agent-video);
 }
 
 .primary-btn:disabled {

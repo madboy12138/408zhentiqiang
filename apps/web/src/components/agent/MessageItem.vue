@@ -104,19 +104,19 @@ const emit = defineEmits(['select-chip', 'close-followup'])
 }
 
 .message-row.flashing {
-  border-radius: 12px;
+  border-radius: var(--agent-radius-lg);
   animation: message-row-highlight 2s ease;
 }
 
 @keyframes message-row-highlight {
   0% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.22);
-    background: rgba(234, 242, 254, 0.9);
+    box-shadow: 0 0 0 0 rgba(239, 159, 39, 0.24);
+    background: rgba(250, 238, 218, 0.95);
   }
 
   55% {
-    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.08);
-    background: rgba(234, 242, 254, 0.55);
+    box-shadow: 0 0 0 5px rgba(239, 159, 39, 0.1);
+    background: rgba(250, 238, 218, 0.6);
   }
 
   100% {
@@ -129,17 +129,20 @@ const emit = defineEmits(['select-chip', 'close-followup'])
   display: grid;
   gap: 0.55rem;
   width: min(760px, 92%);
-  padding: 0.8rem 0.9rem;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 8px;
-  background: #ffffff;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-white);
+  color: var(--agent-ink);
+  box-shadow: 0 10px 28px -26px rgba(26, 24, 20, 0.4);
 }
 
 .message-row[data-role='user'] .message-bubble {
   width: fit-content;
   max-width: min(520px, 78%);
-  background: #eff6ff;
-  border-color: rgba(37, 99, 235, 0.16);
+  background: var(--agent-ink);
+  border-color: var(--agent-ink);
+  color: var(--agent-paper);
   border-radius: 14px 14px 4px 14px;
 }
 
@@ -149,17 +152,35 @@ const emit = defineEmits(['select-chip', 'close-followup'])
 
 .message-role {
   margin: 0;
-  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  color: var(--agent-ink-4);
+  font-family: var(--agent-font-mono);
   font-size: 0.74rem;
   font-weight: 800;
   text-transform: uppercase;
+}
+
+.message-role::before {
+  content: 'L';
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: var(--agent-ink);
+  color: var(--agent-paper);
+  font-family: var(--agent-font-display);
+  font-size: 0.65rem;
+  font-style: italic;
 }
 
 .user-text {
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
-  color: #0f172a;
+  color: inherit;
   font-family: inherit;
   font-size: 0.93rem;
   line-height: 1.6;
@@ -177,7 +198,7 @@ const emit = defineEmits(['select-chip', 'close-followup'])
 }
 
 .typing-dot {
-  color: #64748b;
+  color: var(--agent-ink-3);
   font-size: 0.82rem;
 }
 
@@ -188,8 +209,8 @@ const emit = defineEmits(['select-chip', 'close-followup'])
   padding: 0 0.55rem;
   min-height: 1.55rem;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--agent-line-2);
+  color: var(--agent-ink-3);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -197,9 +218,9 @@ const emit = defineEmits(['select-chip', 'close-followup'])
 .inline-error {
   margin: 0;
   padding: 0.72rem 0.78rem;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-alert-bg);
+  color: var(--agent-alert);
   font-size: 0.86rem;
 }
 

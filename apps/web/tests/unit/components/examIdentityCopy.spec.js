@@ -36,7 +36,8 @@ describe('exam identity copy', () => {
       examTitle: '408 计科'
     })
 
-    expect(container.textContent).toContain('登录你的 408 计科账号')
+    expect(container.textContent).toContain('继续你的学习')
+    expect(container.textContent).toContain('回到你的 408 计科学习环境')
     app.unmount()
   })
 
@@ -48,7 +49,8 @@ describe('exam identity copy', () => {
       examTitle: '396 经综'
     })
 
-    expect(container.textContent).toContain('注册你的 396 经综账号')
+    expect(container.textContent).toContain('创建学习档案')
+    expect(container.textContent).toContain('创建你的 396 经综学习账号')
     app.unmount()
   })
 })

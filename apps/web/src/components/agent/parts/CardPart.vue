@@ -70,10 +70,10 @@ function toggleExpanded() {
 
 .unsupported-card {
   padding: 0.75rem 0.8rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #475569;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
   font-size: 0.88rem;
 }
 
@@ -85,9 +85,10 @@ function toggleExpanded() {
   display: grid;
   gap: 0.55rem;
   padding: 0.6rem 0.7rem 0.75rem;
-  border: 1px solid #ebe5dc;
-  border-radius: 12px;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-lg);
   background: #fffdf8;
+  box-shadow: var(--agent-shadow-card);
 }
 
 .card-expand-bar {
@@ -98,16 +99,16 @@ function toggleExpanded() {
 .card-expand-close {
   min-height: 1.9rem;
   padding: 0 0.65rem;
-  border: 1px solid #d8d1c7;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #111827;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-white);
+  color: var(--agent-ink);
   font-size: 0.78rem;
   font-weight: 800;
   cursor: pointer;
 }
 
 .card-expand-close:hover {
-  border-color: #111827;
+  border-color: var(--agent-ink);
 }
 </style>

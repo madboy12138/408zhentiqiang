@@ -39,38 +39,39 @@ const { label, tone, detail: detailText } = useConnectionBadge(toRef(props, 'sta
   padding: 0 0.55rem;
   border: 1px solid transparent;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-family: var(--agent-font-mono);
+  font-size: 0.72rem;
   font-weight: 700;
 }
 
 .status-pill[data-tone='success'] {
-  color: #166534;
-  background: #f0fdf4;
-  border-color: rgba(34, 197, 94, 0.2);
+  color: var(--agent-video);
+  background: var(--agent-video-bg);
+  border-color: rgba(29, 158, 117, 0.2);
 }
 
 .status-pill[data-tone='warning'] {
-  color: #92400e;
-  background: #fffbeb;
-  border-color: rgba(245, 158, 11, 0.22);
+  color: var(--agent-warn);
+  background: var(--agent-warn-bg);
+  border-color: rgba(239, 159, 39, 0.24);
 }
 
 .status-pill[data-tone='danger'] {
-  color: #991b1b;
-  background: #fef2f2;
-  border-color: rgba(239, 68, 68, 0.18);
+  color: var(--agent-alert);
+  background: var(--agent-alert-bg);
+  border-color: rgba(226, 75, 74, 0.2);
 }
 
 .status-pill[data-tone='muted'] {
-  color: #475569;
-  background: #f8fafc;
-  border-color: rgba(148, 163, 184, 0.18);
+  color: var(--agent-ink-3);
+  background: var(--agent-paper);
+  border-color: var(--agent-line);
 }
 
 .status-detail {
   max-width: 22rem;
   font-size: 0.82rem;
-  color: #64748b;
+  color: var(--agent-ink-3);
   text-align: right;
 }
 

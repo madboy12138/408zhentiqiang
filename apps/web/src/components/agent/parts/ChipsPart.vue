@@ -57,10 +57,10 @@ function pick(chip) {
 .chip {
   min-height: 2rem;
   padding: 0 0.85rem;
-  border: 1px solid rgba(148, 163, 184, 0.36);
+  border: 1px solid var(--agent-line);
   border-radius: 999px;
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--agent-white);
+  color: var(--agent-ink);
   font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
@@ -68,9 +68,9 @@ function pick(chip) {
 }
 
 .chip:hover:not(:disabled) {
-  border-color: rgba(37, 99, 235, 0.42);
-  background: #eff6ff;
-  color: #1d4ed8;
+  border-color: color-mix(in srgb, var(--agent-plan) 32%, var(--agent-line));
+  background: var(--agent-plan-bg);
+  color: var(--agent-plan);
 }
 
 .chip:disabled {

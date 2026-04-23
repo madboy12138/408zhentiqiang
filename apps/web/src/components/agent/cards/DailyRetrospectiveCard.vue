@@ -262,9 +262,12 @@ watch(
   display: grid;
   gap: 0.85rem;
   padding: 0.95rem;
-  border: 1px solid rgba(30, 64, 175, 0.16);
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--agent-warn) 18%, var(--agent-line));
+  border-left: 3px solid var(--agent-warn);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-white);
+  color: var(--agent-ink);
+  box-shadow: var(--agent-shadow-card);
 }
 
 .card-head,
@@ -276,21 +279,23 @@ watch(
 
 .card-kicker {
   margin: 0;
-  color: #64748b;
+  color: var(--agent-warn);
+  font-family: var(--agent-font-mono);
   font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .card-head h3,
 .section-head h4 {
   margin: 0.1rem 0 0;
-  color: #0f172a;
+  color: var(--agent-ink);
   line-height: 1.35;
 }
 
 .card-head h3 {
+  font-family: var(--agent-font-display);
   font-size: 1.02rem;
 }
 
@@ -304,22 +309,22 @@ watch(
   min-height: 1.75rem;
   padding: 0 0.62rem;
   border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: var(--agent-warn-bg);
+  color: var(--agent-warn);
   font-size: 0.8rem;
   font-weight: 800;
 }
 
 .state-badge.tone-error {
-  background: #fef2f2;
-  color: #991b1b;
+  background: var(--agent-alert-bg);
+  color: var(--agent-alert);
 }
 
 .summary-strip {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem 0.65rem;
-  color: #475569;
+  color: var(--agent-ink-3);
   font-size: 0.82rem;
   font-weight: 700;
 }
@@ -328,7 +333,7 @@ watch(
   display: grid;
   gap: 0.5rem;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  border-top: 1px solid var(--agent-line);
 }
 
 .section-grid {
@@ -357,25 +362,25 @@ watch(
   min-height: 1.5rem;
   padding: 0 0.5rem;
   border-radius: 999px;
-  background: #f8fafc;
-  color: #334155;
+  background: var(--agent-paper);
+  color: var(--agent-ink-2);
   font-size: 0.74rem;
   font-weight: 800;
 }
 
 .task-status[data-status='done'] {
-  background: #ecfdf5;
-  color: #047857;
+  background: var(--agent-video-bg);
+  color: var(--agent-video);
 }
 
 .task-status[data-status='partial'] {
-  background: #fffbeb;
-  color: #b45309;
+  background: var(--agent-warn-bg);
+  color: var(--agent-warn);
 }
 
 .task-status[data-status='skipped'] {
-  background: #f8fafc;
-  color: #64748b;
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
 }
 
 .task-title,
@@ -390,7 +395,7 @@ watch(
 }
 
 .task-title {
-  color: #0f172a;
+  color: var(--agent-ink);
   font-size: 0.84rem;
 }
 
@@ -398,27 +403,27 @@ watch(
 .body-copy,
 .meta-copy,
 .completed-copy {
-  color: #64748b;
+  color: var(--agent-ink-3);
   font-size: 0.8rem;
 }
 
 .summary-block {
-  background: #f8fafc;
+  background: var(--agent-paper);
 }
 
 .summary-copy {
-  color: #334155;
+  color: var(--agent-ink-2);
   font-size: 0.84rem;
 }
 
 .suggestion-list {
   padding-left: 1rem;
-  color: #1d4ed8;
+  color: var(--agent-plan);
   font-size: 0.82rem;
 }
 
 .reflection-block {
-  background: #f8fafc;
+  background: var(--agent-paper);
 }
 
 .reflection-input {
@@ -426,10 +431,10 @@ watch(
   width: 100%;
   resize: vertical;
   padding: 0.65rem 0.75rem;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  border-radius: 8px;
-  background: #ffffff;
-  color: #0f172a;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-white);
+  color: var(--agent-ink);
   font: inherit;
   line-height: 1.5;
 }
@@ -450,23 +455,23 @@ watch(
 .ghost-btn {
   min-height: 2.45rem;
   padding: 0 0.95rem;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .primary-btn {
-  border: 1px solid rgba(37, 99, 235, 0.2);
-  background: #2563eb;
-  color: #ffffff;
+  border: 1px solid rgba(239, 159, 39, 0.22);
+  background: var(--agent-warn);
+  color: var(--agent-white);
 }
 
 .secondary-btn,
 .ghost-btn {
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: #ffffff;
-  color: #334155;
+  border: 1px solid var(--agent-line);
+  background: var(--agent-white);
+  color: var(--agent-ink-2);
 }
 
 .primary-btn:disabled,
@@ -478,7 +483,7 @@ watch(
 }
 
 .error-copy {
-  color: #991b1b;
+  color: var(--agent-alert);
   font-size: 0.82rem;
 }
 

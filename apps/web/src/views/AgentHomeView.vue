@@ -576,18 +576,23 @@ onBeforeUnmount(() => {
 .agent-page {
   min-height: 100vh;
   min-height: 100dvh;
-  color: #111827;
-  background: #f3efe2;
+  color: var(--agent-ink);
+  background:
+    radial-gradient(circle at 14% 10%, rgba(24, 95, 165, 0.05), transparent 34%),
+    radial-gradient(circle at 86% 82%, rgba(216, 90, 48, 0.045), transparent 36%),
+    linear-gradient(180deg, var(--agent-paper) 0%, var(--agent-paper-2) 100%);
+  font-family: var(--agent-font-body);
 }
 
 .agent-workspace {
-  width: min(1180px, 100%);
-  min-height: 38rem;
+  width: min(1220px, 100%);
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 1.4rem;
+  padding: 1.35rem;
   display: grid;
-  grid-template-columns: 268px minmax(0, 1fr);
-  gap: 0.95rem;
+  grid-template-columns: 272px minmax(0, 1fr);
+  gap: 1rem;
 }
 
 .agent-chat-shell {
@@ -595,10 +600,11 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  border: 1px solid #ece6da;
-  border-radius: 14px;
-  background: #ffffff;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-lg);
+  background: var(--agent-white);
   overflow: hidden;
+  box-shadow: var(--agent-shadow-soft);
 }
 
 .chat-header {
@@ -606,9 +612,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.95rem 1.2rem;
-  border-bottom: 1px solid #ece6da;
-  background: #ffffff;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--agent-line);
+  background: linear-gradient(180deg, var(--agent-white) 0%, rgba(250, 247, 240, 0.62) 100%);
 }
 
 .chat-title {
@@ -617,11 +623,12 @@ onBeforeUnmount(() => {
 
 .chat-title h1 {
   margin: 0;
-  color: #111827;
-  font-size: 1.05rem;
-  font-weight: 800;
+  color: var(--agent-ink);
+  font-family: var(--agent-font-display);
+  font-size: 1.26rem;
+  font-weight: 600;
   line-height: 1.25;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
 }
 
 .subline {
@@ -630,12 +637,12 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.6rem;
-  color: #6b7280;
+  color: var(--agent-ink-3);
   font-size: 0.78rem;
 }
 
 .dot-sep {
-  color: #cbd5e1;
+  color: var(--agent-line);
 }
 
 .header-pill {
@@ -656,9 +663,9 @@ onBeforeUnmount(() => {
   min-height: 2rem;
   padding: 0 0.85rem;
   border-radius: 999px;
-  border: 1px solid #ece6da;
-  background: #f9f6ee;
-  color: #111827;
+  border: 1px solid var(--agent-line);
+  background: var(--agent-paper);
+  color: var(--agent-ink);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
@@ -667,7 +674,7 @@ onBeforeUnmount(() => {
 
 .pill-btn:hover:not(:disabled),
 .icon-btn:hover:not(:disabled) {
-  background: #f1ecdf;
+  background: var(--agent-paper-2);
   transform: translateY(-1px);
 }
 
@@ -688,9 +695,10 @@ onBeforeUnmount(() => {
   overflow: auto;
   display: grid;
   align-content: start;
-  gap: 1.4rem;
+  gap: 1.15rem;
   padding: 1.1rem 1.4rem 1.2rem;
-  background: #ffffff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(250, 247, 240, 0.42) 100%);
 }
 
 .empty-state {
@@ -698,10 +706,10 @@ onBeforeUnmount(() => {
   gap: 0.25rem;
   align-content: center;
   min-height: 16rem;
-  border: 1px dashed #e3dccd;
-  border-radius: 12px;
-  background: #fbf8f1;
-  color: #6b7280;
+  border: 1px dashed color-mix(in srgb, var(--agent-line) 70%, var(--agent-ink-4));
+  border-radius: var(--agent-radius-lg);
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
   text-align: center;
 }
 
@@ -714,7 +722,7 @@ onBeforeUnmount(() => {
 }
 
 .empty-title {
-  color: #111827;
+  color: var(--agent-ink);
   font-size: 0.96rem;
   font-weight: 800;
 }
@@ -726,9 +734,9 @@ onBeforeUnmount(() => {
 .inline-error,
 .composer-error {
   padding: 0.7rem 0.85rem;
-  border-radius: 10px;
-  background: #fef2f2;
-  color: #991b1b;
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-alert-bg);
+  color: var(--agent-alert);
   font-size: 0.86rem;
 }
 
@@ -736,8 +744,8 @@ onBeforeUnmount(() => {
   display: grid;
   gap: 0.45rem;
   padding: 0.85rem 1.2rem 1rem;
-  border-top: 1px solid #ece6da;
-  background: #ffffff;
+  border-top: 1px solid var(--agent-line);
+  background: var(--agent-white);
 }
 
 .composer-bar {
@@ -746,16 +754,16 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.4rem;
   padding: 0.45rem 0.55rem 0.45rem 0.8rem;
-  border: 1px solid #ece6da;
+  border: 1px solid var(--agent-line);
   border-radius: 999px;
-  background: #faf7ef;
+  background: var(--agent-paper);
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .composer-bar:focus-within {
-  border-color: #c7dcfb;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: color-mix(in srgb, var(--agent-plan) 34%, var(--agent-line));
+  background: var(--agent-white);
+  box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.1);
 }
 
 .composer-icon {
@@ -767,13 +775,13 @@ onBeforeUnmount(() => {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: #6b7280;
+  color: var(--agent-ink-3);
   cursor: default;
 }
 
 .composer-icon:hover {
-  color: #111827;
-  background: #efeadf;
+  color: var(--agent-ink);
+  background: var(--agent-paper-2);
 }
 
 .home-composer textarea {
@@ -784,7 +792,7 @@ onBeforeUnmount(() => {
   padding: 0.32rem 0.2rem;
   border: 0;
   background: transparent;
-  color: #111827;
+  color: var(--agent-ink);
   font: inherit;
   font-size: 0.94rem;
   line-height: 1.45;
@@ -795,7 +803,7 @@ onBeforeUnmount(() => {
 }
 
 .home-composer textarea::placeholder {
-  color: #9ca3af;
+  color: var(--agent-ink-4);
 }
 
 .home-composer textarea:disabled {
@@ -810,8 +818,8 @@ onBeforeUnmount(() => {
   height: 2.05rem;
   border: 0;
   border-radius: 999px;
-  background: #111827;
-  color: #ffffff;
+  background: var(--agent-ink);
+  color: var(--agent-paper);
   cursor: pointer;
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
@@ -826,12 +834,12 @@ onBeforeUnmount(() => {
 }
 
 .send-btn.stop-state {
-  background: #d97706;
+  background: var(--agent-warn);
 }
 
 .composer-hint {
   text-align: center;
-  color: #94a3b8;
+  color: var(--agent-ink-4);
   font-size: 0.74rem;
 }
 
@@ -843,7 +851,8 @@ onBeforeUnmount(() => {
   }
 
   .agent-chat-shell {
-    min-height: 42rem;
+    min-height: calc(100vh - 1.7rem);
+    min-height: calc(100dvh - 1.7rem);
   }
 
   .chat-header,

@@ -220,8 +220,11 @@ onBeforeUnmount(() => {
   min-height: 100vh;
   min-height: 100dvh;
   padding: 1.1rem;
-  color: #0f172a;
-  background: #f8fafc;
+  color: var(--agent-ink);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(29, 158, 117, 0.055), transparent 32%),
+    linear-gradient(180deg, var(--agent-paper) 0%, var(--agent-paper-2) 100%);
+  font-family: var(--agent-font-body);
 }
 
 .inline-header,
@@ -244,9 +247,11 @@ onBeforeUnmount(() => {
 
 .header-copy h1 {
   margin: 0.15rem 0 0;
+  color: var(--agent-ink);
+  font-family: var(--agent-font-display);
   font-size: 1.35rem;
   line-height: 1.35;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
 }
 
 .eyebrow,
@@ -254,9 +259,10 @@ onBeforeUnmount(() => {
   margin: 0;
   font-size: 0.76rem;
   font-weight: 700;
-  letter-spacing: 0;
+  font-family: var(--agent-font-mono);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #64748b;
+  color: var(--agent-video);
 }
 
 .subline {
@@ -265,7 +271,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 0.6rem 1rem;
   font-size: 0.9rem;
-  color: #475569;
+  color: var(--agent-ink-3);
 }
 
 .header-actions {
@@ -278,22 +284,22 @@ onBeforeUnmount(() => {
 .primary-btn {
   min-height: 2.45rem;
   padding: 0 0.9rem;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .ghost-btn {
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: #ffffff;
-  color: #0f172a;
+  border: 1px solid var(--agent-line);
+  background: var(--agent-white);
+  color: var(--agent-ink);
 }
 
 .primary-btn {
-  border: 1px solid rgba(37, 99, 235, 0.2);
-  background: #2563eb;
-  color: #ffffff;
+  border: 1px solid rgba(29, 158, 117, 0.24);
+  background: var(--agent-video);
+  color: var(--agent-white);
 }
 
 .ghost-btn:disabled,
@@ -303,10 +309,10 @@ onBeforeUnmount(() => {
 }
 
 .panel {
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-lg);
+  background: var(--agent-white);
+  box-shadow: var(--agent-shadow-soft);
 }
 
 .feed-panel {
@@ -323,6 +329,8 @@ onBeforeUnmount(() => {
 
 .panel-head h2 {
   margin: 0.1rem 0 0;
+  color: var(--agent-ink);
+  font-family: var(--agent-font-display);
   font-size: 1.05rem;
   line-height: 1.3;
 }
@@ -341,18 +349,18 @@ onBeforeUnmount(() => {
   gap: 0.25rem;
   align-content: center;
   min-height: 15rem;
-  color: #64748b;
+  color: var(--agent-ink-3);
   text-align: center;
-  border: 1px dashed rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  background: #f8fafc;
+  border: 1px dashed color-mix(in srgb, var(--agent-line) 70%, var(--agent-ink-4));
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-paper);
 }
 
 .empty-title {
   margin: 0;
   font-size: 0.95rem;
   font-weight: 700;
-  color: #334155;
+  color: var(--agent-ink);
 }
 
 .empty-body {
@@ -362,17 +370,17 @@ onBeforeUnmount(() => {
 .stop-btn {
   min-height: 2.45rem;
   padding: 0 0.95rem;
-  border-radius: 8px;
-  border: 1px solid rgba(220, 38, 38, 0.3);
-  background: #fee2e2;
-  color: #991b1b;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 75, 74, 0.28);
+  background: var(--agent-alert-bg);
+  color: var(--agent-alert);
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .stop-btn:hover:not(:disabled) {
-  background: #fecaca;
+  background: color-mix(in srgb, var(--agent-alert-bg) 74%, var(--agent-alert));
 }
 
 .stop-btn:disabled {
@@ -391,9 +399,10 @@ onBeforeUnmount(() => {
   min-height: 5rem;
   resize: vertical;
   padding: 0.75rem 0.8rem;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  border-radius: 8px;
-  color: #0f172a;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-paper);
+  color: var(--agent-ink);
   font: inherit;
   line-height: 1.5;
 }
@@ -407,16 +416,16 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  color: #64748b;
+  color: var(--agent-ink-3);
   font-size: 0.82rem;
 }
 
 .inline-error {
   margin: 0;
   padding: 0.72rem 0.78rem;
-  border-radius: 8px;
-  background: #fef2f2;
-  color: #991b1b;
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-alert-bg);
+  color: var(--agent-alert);
   font-size: 0.86rem;
 }
 
