@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AgentAppHeader from '../components/agent/AgentAppHeader.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import CardPart from '../components/agent/parts/CardPart.vue'
 import FollowupActionsBar from '../components/agent/parts/FollowupActionsBar.vue'
@@ -126,7 +125,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="agent-inline-page">
-    <AgentAppHeader />
     <header class="inline-header">
       <button type="button" class="ghost-btn back-btn" @click="backToQuestion">
         {{ contextSnapshot?.source === 'home' ? '返回首页' : '返回题目' }}

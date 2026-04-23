@@ -22,6 +22,10 @@ const props = defineProps({
     type: Boolean,
     default: true
   },
+  showUserActions: {
+    type: Boolean,
+    default: true
+  },
   isLoggedIn: {
     type: Boolean,
     default: false
@@ -102,8 +106,9 @@ function switchMode(mode) {
 
     <div class="top-actions">
       <ExamCountdownBadge v-if="examCode" :exam-code="examCode" class="topbar-countdown" />
-      <button v-if="!isLoggedIn" type="button" class="login-link" @click="emit('login-click')">登录</button>
-      <div v-else class="user-actions">
+      <template v-if="showUserActions">
+        <button v-if="!isLoggedIn" type="button" class="login-link" @click="emit('login-click')">登录</button>
+        <div v-else class="user-actions">
         <button
           v-if="showCurrentExamEntry"
           type="button"
@@ -124,7 +129,8 @@ function switchMode(mode) {
             <path d="M15 12H3" />
           </svg>
         </button>
-      </div>
+        </div>
+      </template>
     </div>
   </header>
 </template>

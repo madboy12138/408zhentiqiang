@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import AgentAppHeader from '../components/agent/AgentAppHeader.vue'
+import { useRoute, useRouter } from 'vue-router'
 import AgentHomeTimelineSidebar from '../components/agent/home/AgentHomeTimelineSidebar.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import CardPart from '../components/agent/parts/CardPart.vue'
@@ -11,6 +10,7 @@ import TextPart from '../components/agent/parts/TextPart.vue'
 import ToolCallPart from '../components/agent/parts/ToolCallPart.vue'
 import { groupMessageParts } from '../components/agent/messageBlocks'
 import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
+import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
 
 const HIDDEN_HOME_CARD_TYPES = new Set([
   'greeting',
@@ -35,6 +35,7 @@ const CARD_META = {
 
 const COMPLETED_CARD_STATES = new Set(['completed', 'archived', 'cancelled', 'expired'])
 
+const route = useRoute()
 const router = useRouter()
 
 const {
@@ -45,6 +46,9 @@ const {
   homeComposerErrorText,
   homeComposerSending,
   isLoggedIn,
+  logout,
+  openAvatarDialog,
+  openLoginDialog,
   reconnectAgentStream,
   sendHomeComposerText,
   startPracticeTask,
@@ -52,8 +56,11 @@ const {
   stopHomeTurn,
   submitCardAction,
   userAccount,
+  userAvatar,
   userName
 } = useAgentHomePage()
+
+const { currentExamTitle } = useCurrentExamIdentity(route)
 
 const threadLoading = agentHomeStore.threadLoading
 const threadErrorText = agentHomeStore.threadErrorText
@@ -71,8 +78,9 @@ const activeTimelineItemId = ref('')
 const flashMessageId = ref('')
 let flashTimer = 0
 
-const accountLabel = computed(() => {
-  return isLoggedIn.value ? `${userName.value} · ${userAccount.value}` : '未登录'
+const identityLabel = computed(() => {
+  const exam = String(currentExamTitle.value || '').trim()
+  return exam ? `${exam} · 当前` : '考研 · 当前'
 })
 
 const canSendHomeQuestion = computed(() => {
@@ -132,6 +140,8 @@ const timelineItems = computed(() => {
       }
       const date = resolveCardDate(card, message)
       const state = String(card?.state || '').toLowerCase()
+      const isPinnedFirstPlan =
+        String(card.card_type || '') === 'plan_card' && card?.meta?.is_first_plan === true
       items.push({
         id: `${message.id}-${card.card_id || cardIndex}`,
         cardId: String(card.card_id || ''),
@@ -139,7 +149,8 @@ const timelineItems = computed(() => {
         cardState: state,
         completed: COMPLETED_CARD_STATES.has(state),
         filter: meta.filter,
-        groupLabel: formatGroupLabel(date),
+        groupLabel: isPinnedFirstPlan ? '建档' : formatGroupLabel(date),
+        isPinned: isPinnedFirstPlan,
         messageId: String(message.id || ''),
         searchText: normalizeSearchText([
           card.card_type,
@@ -165,6 +176,13 @@ const activeCardCount = computed(() => {
   return timelineItems.value.reduce((sum, item) => sum + (item.completed ? 0 : 1), 0)
 })
 
+const todayProgressPercent = computed(() => {
+  const todayItems = timelineItems.value.filter((item) => String(item.groupLabel || '').startsWith('今天'))
+  if (!todayItems.length) return 0
+  const completed = todayItems.reduce((sum, item) => sum + (item.completed ? 1 : 0), 0)
+  return Math.round((completed / todayItems.length) * 100)
+})
+
 const workspaceTitle = computed(() => {
   const planItem = timelineItems.value.find((item) => item.cardType === 'plan_card')
   if (planItem?.title) return planItem.title
@@ -176,7 +194,7 @@ const workspaceSubtitle = computed(() => {
   const totalCards = timelineItems.value.length
   if (!totalCards) return '等待首条卡片'
   const active = activeCardCount.value
-  return `${active} 个活跃卡片 · 共 ${totalCards} 张归档`
+  return `${active} 个活跃卡片 · 今日进度 ${todayProgressPercent.value}%`
 })
 
 const visibleTimelineItems = computed(() => {
@@ -189,10 +207,25 @@ const visibleTimelineItems = computed(() => {
 })
 
 const timelineGroups = computed(() => {
-  const groups = []
+  const pinnedItems = []
+  const regularItems = []
   visibleTimelineItems.value.forEach((item) => {
+    if (item.isPinned) pinnedItems.push(item)
+    else regularItems.push(item)
+  })
+
+  const groups = []
+  if (pinnedItems.length) {
+    groups.push({
+      label: pinnedItems[0].groupLabel || '建档',
+      items: pinnedItems,
+      pinned: true
+    })
+  }
+
+  regularItems.forEach((item) => {
     const lastGroup = groups[groups.length - 1]
-    if (!lastGroup || lastGroup.label !== item.groupLabel) {
+    if (!lastGroup || lastGroup.pinned || lastGroup.label !== item.groupLabel) {
       groups.push({
         label: item.groupLabel,
         items: [item]
@@ -395,7 +428,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="agent-page">
-    <AgentAppHeader />
     <main class="agent-workspace">
       <AgentHomeTimelineSidebar
         v-model:filter-type="timelineFilterType"
@@ -404,10 +436,17 @@ onBeforeUnmount(() => {
         :groups="timelineGroups"
         :is-logged-in="isLoggedIn"
         :loading="threadLoading"
-        :user-label="accountLabel"
+        :user-name="userName"
+        :user-account="userAccount"
+        :user-avatar="userAvatar"
+        :user-identity-label="identityLabel"
         @reconnect="reconnectAgentStream"
         @new-conversation="startNewConversation"
         @select="selectTimelineItem"
+        @login="openLoginDialog"
+        @add-account="openLoginDialog"
+        @open-settings="openAvatarDialog"
+        @logout="logout"
       />
 
       <section class="agent-chat-shell" aria-label="Agent 工作台">
@@ -586,8 +625,6 @@ onBeforeUnmount(() => {
 .agent-page {
   min-height: 100vh;
   min-height: 100dvh;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
   color: #111827;
   background: #f3efe2;
 }

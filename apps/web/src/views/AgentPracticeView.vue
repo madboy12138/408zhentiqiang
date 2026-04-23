@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AgentAppHeader from '../components/agent/AgentAppHeader.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import MessageItem from '../components/agent/MessageItem.vue'
 import { useAgentPracticePage } from '../composables/agent/useAgentPracticePage'
@@ -52,7 +51,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="agent-practice-page">
-    <AgentAppHeader />
     <header class="practice-header">
       <div class="header-copy">
         <p class="eyebrow">Practice</p>

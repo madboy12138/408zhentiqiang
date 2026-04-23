@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import AgentSidebarAccountDock from './AgentSidebarAccountDock.vue'
 
 const props = defineProps({
   activeItemId: {
@@ -26,9 +27,21 @@ const props = defineProps({
     type: String,
     default: ''
   },
-  userLabel: {
+  userName: {
     type: String,
-    default: '未登录'
+    default: ''
+  },
+  userAccount: {
+    type: String,
+    default: ''
+  },
+  userAvatar: {
+    type: String,
+    default: ''
+  },
+  userIdentityLabel: {
+    type: String,
+    default: ''
   }
 })
 
@@ -37,7 +50,11 @@ const emit = defineEmits([
   'update:filterType',
   'update:query',
   'reconnect',
-  'new-conversation'
+  'new-conversation',
+  'login',
+  'add-account',
+  'open-settings',
+  'logout'
 ])
 
 const iconFilters = [
@@ -137,8 +154,20 @@ function updateQuery(event) {
     <div class="timeline-list learn-soft-scroll">
       <p v-if="!itemCount" class="timeline-empty">当前会话暂无可归档卡片</p>
 
-      <section v-for="group in groups" :key="group.label" class="timeline-group">
-        <h3>{{ group.label }}</h3>
+      <section
+        v-for="group in groups"
+        :key="group.label"
+        class="timeline-group"
+        :data-pinned="group.pinned ? 'true' : 'false'"
+      >
+        <h3>
+          <span v-if="group.pinned" class="group-pin" aria-label="已锚定">
+            <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+              <path d="M10.6 1.8 13.4 4.6 11 6 10.2 10 8.2 8 4.6 11.6 3.2 10.2 6.8 6.6 4.8 4.6 8.8 3.8 Z" fill="currentColor" />
+            </svg>
+          </span>
+          {{ group.label }}
+        </h3>
         <button
           v-for="item in group.items"
           :key="item.id"
@@ -192,13 +221,18 @@ function updateQuery(event) {
       </section>
     </div>
 
-    <section class="sidebar-user" aria-label="当前账号">
-      <span class="user-dot" :data-active="isLoggedIn"></span>
-      <div>
-        <p>{{ userLabel }}</p>
-        <span>{{ itemCount }} 张卡片</span>
-      </div>
-    </section>
+    <AgentSidebarAccountDock
+      class="sidebar-account-dock"
+      :is-logged-in="isLoggedIn"
+      :user-name="userName"
+      :user-account="userAccount"
+      :user-avatar="userAvatar"
+      :identity-label="userIdentityLabel"
+      @login="emit('login')"
+      @add-account="emit('add-account')"
+      @open-settings="emit('open-settings')"
+      @logout="emit('logout')"
+    />
   </aside>
 </template>
 
@@ -383,6 +417,9 @@ function updateQuery(event) {
 }
 
 .timeline-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   position: sticky;
   top: 0;
   z-index: 1;
@@ -393,6 +430,27 @@ function updateQuery(event) {
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.01em;
+}
+
+.timeline-group[data-pinned='true'] {
+  padding: 0.35rem 0.45rem 0.55rem;
+  margin-bottom: 0.3rem;
+  border-left: 3px solid #2563eb;
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.06) 0%, rgba(37, 99, 235, 0) 80%);
+  border-radius: 0 8px 8px 0;
+}
+
+.timeline-group[data-pinned='true'] h3 {
+  background: transparent;
+  color: #1d4ed8;
+  letter-spacing: 0.04em;
+}
+
+.group-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb;
 }
 
 .timeline-item {
@@ -527,41 +585,10 @@ function updateQuery(event) {
   white-space: nowrap;
 }
 
-.sidebar-user {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid #ece6da;
-  border-radius: 10px;
-  background: #fbf8f1;
-}
-
-.user-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: #9ca3af;
-}
-
-.user-dot[data-active='true'] {
-  background: #1d9e75;
-}
-
-.sidebar-user p {
-  margin: 0;
-  color: #111827;
-  font-size: 0.82rem;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.sidebar-user span:not(.user-dot) {
-  color: #94a3b8;
-  font-size: 0.72rem;
+.sidebar-account-dock {
+  margin-top: 0.1rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid #f0ebde;
 }
 
 @media (max-width: 960px) {

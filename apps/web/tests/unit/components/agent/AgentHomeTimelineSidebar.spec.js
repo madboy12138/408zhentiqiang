@@ -15,7 +15,10 @@ function mountComponent(props = {}) {
         isLoggedIn: true,
         loading: false,
         query: '',
-        userLabel: '测试用户',
+        userName: '测试用户',
+        userAccount: '13800000000',
+        userAvatar: '',
+        userIdentityLabel: '408 · 当前',
         ...props
       })
     }
@@ -62,7 +65,8 @@ describe('AgentHomeTimelineSidebar', () => {
 
     expect(wrapper.host.textContent).toContain('学习助手')
     expect(wrapper.host.textContent).toContain('期末 3 日冲刺')
-    expect(wrapper.host.textContent).toContain('1 张卡片')
+    expect(wrapper.host.textContent).toContain('测试用户')
+    expect(wrapper.host.textContent).toContain('408 · 当前')
 
     const input = wrapper.host.querySelector('input[type="search"]')
     input.value = '期末'
@@ -83,6 +87,50 @@ describe('AgentHomeTimelineSidebar', () => {
       title: '期末 3 日冲刺'
     }))
 
+    wrapper.unmount()
+  })
+
+  it('marks pinned groups with data-pinned and renders a pin glyph', () => {
+    const wrapper = mountComponent({
+      groups: [
+        {
+          label: '建档',
+          pinned: true,
+          items: [
+            {
+              id: 'plan-pinned',
+              title: '考研 2026 · 首份计划',
+              subtitle: '14 天保底模板',
+              timeLabel: '#1',
+              tone: 'plan',
+              typeLabel: '计划'
+            }
+          ]
+        },
+        {
+          label: '今天',
+          items: [
+            {
+              id: 'item-test',
+              title: '数据结构练习 8 题',
+              subtitle: '练习',
+              timeLabel: '14:00',
+              tone: 'test',
+              typeLabel: '测试'
+            }
+          ]
+        }
+      ]
+    })
+
+    const sections = wrapper.host.querySelectorAll('.timeline-group')
+    expect(sections.length).toBe(2)
+    expect(sections[0].dataset.pinned).toBe('true')
+    expect(sections[0].querySelector('.group-pin')).not.toBeNull()
+    expect(sections[0].textContent).toContain('建档')
+    expect(sections[0].textContent).toContain('考研 2026 · 首份计划')
+    expect(sections[1].dataset.pinned).toBe('false')
+    expect(sections[1].querySelector('.group-pin')).toBeNull()
     wrapper.unmount()
   })
 })

@@ -240,6 +240,8 @@ export function useAgentHomePage() {
     homeComposerErrorText,
     homeComposerSending,
     isLoggedIn,
+    logout: auth.logout,
+    openAvatarDialog: auth.openAvatarDialog,
     openLoginDialog: auth.openLoginDialog,
     reconnectAgentStream,
     sendHomeComposerText,
@@ -248,6 +250,7 @@ export function useAgentHomePage() {
     stopHomeTurn,
     submitCardAction,
     userAccount: auth.userAccount,
+    userAvatar: auth.userAvatar,
     userName: auth.userName
   }
 }
