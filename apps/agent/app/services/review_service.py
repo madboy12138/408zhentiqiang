@@ -301,6 +301,7 @@ def maybe_sync_wrong_book_card_on_home(
     *,
     user_id: int,
     apply_existing_patch: bool = False,
+    recent_added_count: int = 0,
 ) -> dict | None:
     home = db.scalar(select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).with_for_update())
     if home is None:
@@ -313,7 +314,11 @@ def maybe_sync_wrong_book_card_on_home(
     if existing is not None:
         patch = {
             "state": "active" if open_total > 0 else "dismissed",
-            "payload": {"due_today_count": due, "total_open_count": open_total},
+            "payload": {
+                "due_today_count": due,
+                "total_open_count": open_total,
+                "recent_added_count": max(int(recent_added_count or 0), 0),
+            },
             "actions": [
                 {"action_id": "start_review", "label": "开始复习", "kind": "primary", "handler": "server"}
             ]
@@ -333,7 +338,13 @@ def maybe_sync_wrong_book_card_on_home(
     emit_assistant_message(
         db,
         thread=home,
-        content=[build_wrong_book_card(due_today_count=due, total_open_count=open_total)],
+        content=[
+            build_wrong_book_card(
+                due_today_count=due,
+                total_open_count=open_total,
+                recent_added_count=recent_added_count,
+            )
+        ],
     )
     return None
 

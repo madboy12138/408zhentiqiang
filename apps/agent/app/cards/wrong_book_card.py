@@ -7,7 +7,12 @@ WRONG_BOOK_CARD_TYPE = "wrong_book_card"
 WRONG_BOOK_CARD_VERSION = "1.0"
 
 
-def build_wrong_book_card(*, due_today_count: int, total_open_count: int) -> dict:
+def build_wrong_book_card(
+    *,
+    due_today_count: int,
+    total_open_count: int,
+    recent_added_count: int = 0,
+) -> dict:
     state = "active" if int(total_open_count or 0) > 0 else "dismissed"
     actions = []
     if state == "active":
@@ -29,6 +34,7 @@ def build_wrong_book_card(*, due_today_count: int, total_open_count: int) -> dic
         "payload": {
             "due_today_count": int(due_today_count or 0),
             "total_open_count": int(total_open_count or 0),
+            "recent_added_count": max(int(recent_added_count or 0), 0),
         },
         "actions": actions,
         "meta": {"source": "system", "journey": "journey_6_wrong_review"},

@@ -341,6 +341,7 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     wrong_book_card = _latest_card(SessionLocal, card_type="wrong_book_card")
     assert wrong_book_card["payload"]["due_today_count"] == 0
     assert wrong_book_card["payload"]["total_open_count"] == 5
+    assert wrong_book_card["payload"]["recent_added_count"] == 5
 
     with SessionLocal() as db:
         session = db.scalar(select(PracticeSession).where(PracticeSession.plan_task_id == task.id))

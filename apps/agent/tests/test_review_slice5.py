@@ -264,6 +264,7 @@ def test_wrong_book_card_starts_review_and_submit_finishes_session(app_client, s
     assert summary_card["payload"]["mastered_added"] == 1
     assert wrong_book_card_after["payload"]["due_today_count"] == 0
     assert wrong_book_card_after["payload"]["total_open_count"] == 1
+    assert wrong_book_card_after["payload"]["recent_added_count"] == 0
 
     with SessionLocal() as db:
         session = db.scalar(select(ReviewSession).where(ReviewSession.thread_id == UUID(review_thread_id)))

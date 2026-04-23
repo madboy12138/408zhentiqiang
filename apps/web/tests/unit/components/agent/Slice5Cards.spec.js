@@ -42,7 +42,8 @@ describe('Slice 5 agent cards', () => {
         state: 'active',
         payload: {
           due_today_count: 7,
-          total_open_count: 23
+          total_open_count: 23,
+          recent_added_count: 3
         }
       },
       submitAction
@@ -50,6 +51,8 @@ describe('Slice 5 agent cards', () => {
 
     await nextTick()
     expect(wrapper.host.textContent).toContain('今日到期')
+    expect(wrapper.host.textContent).toContain('+3 新')
+    expect(wrapper.host.querySelector('button.primary-btn').textContent).toContain('开始复习')
     wrapper.host.querySelector('button.primary-btn').click()
     await nextTick()
     await Promise.resolve()
@@ -59,6 +62,30 @@ describe('Slice 5 agent cards', () => {
       actionId: 'start_review',
       payload: {}
     })
+    wrapper.unmount()
+  })
+
+  it('keeps the wrong book entry visible when no review is due', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountComponent(WrongBookCard, {
+      card: {
+        card_id: 'wrong-book-card',
+        state: 'active',
+        payload: {
+          due_today_count: 0,
+          total_open_count: 12
+        }
+      },
+      submitAction
+    })
+
+    await nextTick()
+    expect(wrapper.host.textContent).toContain('今天暂无到期')
+    expect(wrapper.host.textContent).toContain('当前没有到期错题')
+    const button = wrapper.host.querySelector('button.primary-btn')
+    expect(button.textContent).toContain('暂无到期')
+    expect(button.disabled).toBe(false)
+
     wrapper.unmount()
   })
 

@@ -18,15 +18,39 @@ const errorText = ref('')
 const payload = computed(() => props.card?.payload || {})
 const dueTodayCount = computed(() => Number(payload.value.due_today_count || 0))
 const totalOpenCount = computed(() => Number(payload.value.total_open_count || 0))
+const recentAddedCount = computed(() => Number(payload.value.recent_added_count || payload.value.new_count || 0))
 const isDismissed = computed(() => props.card?.state === 'dismissed')
 const isActive = computed(() => props.card?.state === 'active')
+const hasWrongItems = computed(() => totalOpenCount.value > 0)
+const hasDueItems = computed(() => dueTodayCount.value > 0)
+const hasRecentAdded = computed(() => recentAddedCount.value > 0)
+
+const stateLabel = computed(() => {
+  if (isDismissed.value || !hasWrongItems.value) return '已归档'
+  if (hasDueItems.value) return '到期'
+  return '等待到期'
+})
+
+const statusTitle = computed(() => {
+  if (hasDueItems.value) return `${dueTodayCount.value} 道今日到期`
+  if (hasWrongItems.value) return '今天暂无到期'
+  return '暂无错题'
+})
+
+const statusText = computed(() => {
+  if (hasDueItems.value) return '建议优先完成今日复习。'
+  if (hasWrongItems.value) return '错题已归档，等到期后再复习。'
+  return '完成练习后，答错题会自动进入这里。'
+})
 
 const buttonLabel = computed(() => {
   if (busyAction.value === 'start_review') return '创建中...'
+  if (!hasWrongItems.value) return '暂无错题'
+  if (!hasDueItems.value) return '暂无到期'
   return '开始复习'
 })
 
-const buttonTone = computed(() => (dueTodayCount.value > 0 ? 'primary' : 'ghost'))
+const buttonTone = computed(() => (hasDueItems.value ? 'primary' : 'ghost'))
 
 async function startReview() {
   if (!props.submitAction || busyAction.value || isDismissed.value) return
@@ -47,14 +71,26 @@ async function startReview() {
 </script>
 
 <template>
-  <article class="wrong-book-card" :data-state="card.state">
+  <article class="wrong-book-card" :data-state="card.state" :data-due="hasDueItems">
     <header class="card-head">
-      <div>
-        <p class="card-kicker">Review</p>
-        <h3>错题本概览</h3>
+      <div class="card-identity">
+        <span class="card-icon" aria-hidden="true">❌</span>
+        <div>
+          <p class="card-kicker">WRONG BOOK</p>
+          <h3>错题本 · 复习入口</h3>
+        </div>
       </div>
-      <span v-if="isDismissed" class="state-badge">已归档</span>
+      <span v-if="hasRecentAdded" class="state-badge tone-new">+{{ recentAddedCount }} 新</span>
+      <span v-else class="state-badge" :data-tone="hasDueItems ? 'due' : 'quiet'">{{ stateLabel }}</span>
     </header>
+
+    <section class="review-status" :data-tone="hasDueItems ? 'due' : 'quiet'">
+      <div>
+        <strong>{{ statusTitle }}</strong>
+        <p>{{ statusText }}</p>
+      </div>
+      <span class="status-dot" aria-hidden="true"></span>
+    </section>
 
     <div class="summary-grid">
       <section>
@@ -68,7 +104,8 @@ async function startReview() {
     </div>
 
     <p class="summary-line">
-      <span v-if="isActive">当前错题本可直接开始复习。</span>
+      <span v-if="isActive && hasDueItems">复习会从到期错题中选取，保持当天任务可控。</span>
+      <span v-else-if="isActive">当前没有到期错题，仍保留手动入口。</span>
       <span v-else>错题本已收起，仅保留只读信息。</span>
     </p>
 
@@ -83,7 +120,7 @@ async function startReview() {
         type="button"
         class="primary-btn"
         :class="`tone-${buttonTone}`"
-        :data-due="dueTodayCount > 0"
+        :data-due="hasDueItems"
         :disabled="Boolean(busyAction) || !submitAction"
         @click="startReview"
       >
@@ -96,20 +133,42 @@ async function startReview() {
 <style scoped>
 .wrong-book-card {
   display: grid;
-  gap: 0.85rem;
-  padding: 0.95rem;
-  border: 1px solid color-mix(in srgb, var(--agent-wrong) 20%, var(--agent-line));
-  border-left: 3px solid var(--agent-wrong);
+  gap: 0.8rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--agent-wrong) 22%, var(--agent-line));
+  border-left: 4px solid var(--agent-wrong);
   border-radius: var(--agent-radius-md);
-  background: var(--agent-white);
+  background:
+    linear-gradient(180deg, rgba(234, 243, 222, 0.42) 0%, rgba(255, 255, 255, 0.96) 38%),
+    var(--agent-white);
   color: var(--agent-ink);
   box-shadow: var(--agent-shadow-card);
 }
 
 .card-head {
   display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.card-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.62rem;
+  min-width: 0;
+}
+
+.card-icon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.55rem;
+  background: var(--agent-wrong);
+  color: var(--agent-white);
+  font-size: 0.95rem;
 }
 
 .card-kicker {
@@ -126,20 +185,70 @@ async function startReview() {
   margin: 0.12rem 0 0;
   color: var(--agent-ink);
   font-family: var(--agent-font-display);
-  font-size: 1.04rem;
+  font-size: 1.02rem;
   line-height: 1.35;
 }
 
 .state-badge {
   display: inline-flex;
   align-items: center;
-  min-height: 1.8rem;
-  padding: 0 0.62rem;
+  flex: 0 0 auto;
+  min-height: 1.65rem;
+  padding: 0 0.58rem;
   border-radius: 999px;
   background: var(--agent-paper);
   color: var(--agent-ink-3);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 800;
+}
+
+.state-badge[data-tone='due'],
+.state-badge.tone-new {
+  background: var(--agent-wrong-bg);
+  color: var(--agent-wrong);
+}
+
+.review-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.78rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--agent-wrong) 22%, var(--agent-line));
+  border-radius: var(--agent-radius-sm);
+  background: color-mix(in srgb, var(--agent-wrong-bg) 72%, var(--agent-white));
+}
+
+.review-status[data-tone='quiet'] {
+  border-color: var(--agent-line);
+  background: color-mix(in srgb, var(--agent-paper) 72%, var(--agent-white));
+}
+
+.review-status strong {
+  display: block;
+  color: var(--agent-ink);
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.review-status p {
+  margin: 0.18rem 0 0;
+  color: var(--agent-ink-3);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.status-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--agent-wrong);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--agent-wrong) 14%, transparent);
+}
+
+.review-status[data-tone='quiet'] .status-dot {
+  background: var(--agent-ink-4);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--agent-line) 62%, transparent);
 }
 
 .summary-grid {
@@ -151,15 +260,16 @@ async function startReview() {
 .summary-grid section {
   display: grid;
   gap: 0.16rem;
-  padding: 0.75rem 0.8rem;
+  padding: 0.68rem 0.78rem;
   border: 1px solid var(--agent-line);
   border-radius: var(--agent-radius-sm);
-  background: var(--agent-wrong-bg);
+  background: rgba(255, 255, 255, 0.72);
 }
 
 .summary-grid span {
   color: var(--agent-wrong);
-  font-size: 1.18rem;
+  font-size: 1.22rem;
+  line-height: 1;
   font-weight: 850;
 }
 
@@ -187,7 +297,7 @@ async function startReview() {
 
 .primary-btn {
   min-height: 2.45rem;
-  padding: 0 0.95rem;
+  padding: 0 1rem;
   border: 1px solid rgba(99, 153, 34, 0.22);
   border-radius: 999px;
   background: var(--agent-wrong);
@@ -195,16 +305,21 @@ async function startReview() {
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 
 .primary-btn.tone-ghost {
-  border-color: var(--agent-line);
+  border-color: color-mix(in srgb, var(--agent-wrong) 24%, var(--agent-line));
   background: var(--agent-white);
-  color: var(--agent-ink-2);
+  color: var(--agent-wrong);
 }
 
 .primary-btn[data-due='false'] {
-  opacity: 0.8;
+  opacity: 0.78;
 }
 
 .primary-btn:disabled {
