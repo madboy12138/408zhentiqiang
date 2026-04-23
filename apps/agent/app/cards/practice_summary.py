@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from app.cards.session_summary import SESSION_SUMMARY_CARD_TYPE, SESSION_SUMMARY_CARD_VERSION
 
+
+# v2.3 附录 B.5：practice_summary 已合并到 session_summary，常量保留作历史归档检索使用。
 PRACTICE_SUMMARY_CARD_TYPE = "practice_summary"
 PRACTICE_SUMMARY_CARD_VERSION = "1.0"
 
@@ -22,10 +25,11 @@ def build_practice_summary_card(
     return {
         "type": "card",
         "card_id": str(uuid4()),
-        "card_type": PRACTICE_SUMMARY_CARD_TYPE,
-        "card_version": PRACTICE_SUMMARY_CARD_VERSION,
+        "card_type": SESSION_SUMMARY_CARD_TYPE,
+        "card_version": SESSION_SUMMARY_CARD_VERSION,
         "state": "active",
         "payload": {
+            "mode": "practice_summary",
             "session_id": session_id,
             "plan_task_id": plan_task_id,
             "plan_task_title": plan_task_title,

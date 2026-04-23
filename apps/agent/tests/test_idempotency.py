@@ -27,7 +27,8 @@ def test_card_action_reuses_cached_idempotency_response_without_duplicate_writes
         update_count = db.scalar(select(func.count()).select_from(ThreadEvent).where(ThreadEvent.event_name == "card.update"))
         key_count = db.scalar(select(func.count()).select_from(IdempotencyKey))
     assert activity_count == 1
-    assert update_count == 2
+    # v2.3 E2: onboarding_welcome 已下线，self_assessment.submit 仅产生 1 条 card.update。
+    assert update_count == 1
     assert key_count == 1
 
 

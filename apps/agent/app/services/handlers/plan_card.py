@@ -3,7 +3,6 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.cards.onboarding_welcome import ONBOARDING_WELCOME_CARD_TYPE, build_onboarding_progress_payload
 from app.cards.plan_card import PLAN_CARD_TYPE, EmptyPlanActionPayload
 from app.core.config import settings
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
@@ -37,16 +36,6 @@ class PlanCardAdoptHandler(CardActionHandler):
             response_result=result,
             card_patch={"state": "completed", "actions": [], "payload": {"adopted_at": result.get("adopted_at")}},
             idempotency_action="plan_card.adopt",
-            follow_up_card_type_patches=[
-                (
-                    ONBOARDING_WELCOME_CARD_TYPE,
-                    {
-                        "state": "archived",
-                        "payload": build_onboarding_progress_payload("completed"),
-                        "actions": [],
-                    },
-                )
-            ],
         )
 
 

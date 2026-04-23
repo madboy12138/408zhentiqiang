@@ -23,10 +23,11 @@ def test_initial_home_messages_include_welcome_and_active_self_assessment(app_cl
     assert card["actions"][0]["action_id"] == "submit"
 
     replay_text = read_thread_stream(app_client, thread_id=thread["id"])
-    assert "id: 10" not in replay_text
+    assert "id: 7" not in replay_text
     with SessionLocal() as db:
         stored_thread = db.scalar(select(Thread).where(Thread.id == UUID(thread["id"])))
-    assert stored_thread.last_event_seq == 9
+    # v2.3 E2: onboarding_welcome 不再以卡片 emit；初始流剩 WELCOME_TEXT + self_assessment = 6 条事件。
+    assert stored_thread.last_event_seq == 6
 
 
 def test_initial_home_messages_restore_completed_self_assessment_card(app_client, sqlite_engine) -> None:
@@ -62,7 +63,8 @@ def test_initial_home_messages_restore_completed_self_assessment_card(app_client
 def test_initial_home_messages_do_not_repeat_after_backend_restart_like_reconnect(app_client) -> None:
     thread = create_home_thread(app_client)
     first_stream = read_thread_stream(app_client, thread_id=thread["id"])
-    reconnect_stream = read_thread_stream(app_client, thread_id=thread["id"], last_event_id="9")
+    # v2.3 E2: onboarding_welcome card 被移出后，重连基线事件 ID 从 9 变成 6。
+    reconnect_stream = read_thread_stream(app_client, thread_id=thread["id"], last_event_id="6")
 
     assert "欢迎使用 408 备考 Agent" in first_stream
     assert reconnect_stream == ""

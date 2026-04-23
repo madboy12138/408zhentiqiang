@@ -290,7 +290,7 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     practice_thread_id = practice_response.json()["id"]
     read_thread_stream(app_client, thread_id=practice_thread_id)
 
-    first_card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+    first_card = _latest_card(SessionLocal, card_type="question_card", state="active")
     idempotency_key = uuid4()
     first_submit = post_card_action(
         app_client,
@@ -316,12 +316,12 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     assert cached_submit.status_code == 200
     assert duplicate_submit.status_code == 409
     assert duplicate_submit.json()["detail"]["code"] == "card_state_invalid"
-    submitted_card = _latest_card(SessionLocal, card_type="practice_question", state="submitted")
+    submitted_card = _latest_card(SessionLocal, card_type="question_card", state="submitted")
     assert submitted_card["payload"]["submitted"] is True
     assert submitted_card["payload"]["time_spent_ms"] == 100
 
     for _ in range(9):
-        card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+        card = _latest_card(SessionLocal, card_type="question_card", state="active")
         response = post_card_action(
             app_client,
             card_id=card["card_id"],
@@ -330,7 +330,7 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
         )
         assert response.status_code == 200
 
-    summary_card = _latest_card(SessionLocal, card_type="practice_summary")
+    summary_card = _latest_card(SessionLocal, card_type="session_summary")
     plan_card = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
 
     assert summary_card["state"] == "active"
@@ -373,7 +373,7 @@ def test_practice_submit_rejects_finished_session_with_card_state_invalid(app_cl
     practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
     assert practice_response.status_code == 200
     read_thread_stream(app_client, thread_id=practice_response.json()["id"])
-    card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+    card = _latest_card(SessionLocal, card_type="question_card", state="active")
 
     with SessionLocal() as db:
         session = db.scalar(select(PracticeSession).where(PracticeSession.id == UUID(card["payload"]["session_id"])))
@@ -428,7 +428,7 @@ def test_practice_wrong_book_keeps_metadata_and_mastery_confidence(app_client, s
     practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
     assert practice_response.status_code == 200
     read_thread_stream(app_client, thread_id=practice_response.json()["id"])
-    card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+    card = _latest_card(SessionLocal, card_type="question_card", state="active")
 
     response = post_card_action(
         app_client,
@@ -463,7 +463,7 @@ def test_practice_submit_forced_error_rolls_back_attempt_and_card(app_client, sq
     practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
     assert practice_response.status_code == 200
     read_thread_stream(app_client, thread_id=practice_response.json()["id"])
-    card = _latest_card(SessionLocal, card_type="practice_question", state="active")
+    card = _latest_card(SessionLocal, card_type="question_card", state="active")
 
     monkeypatch.setattr(settings, "agent_force_action_error", "practice_question.submit")
     response = post_card_action(

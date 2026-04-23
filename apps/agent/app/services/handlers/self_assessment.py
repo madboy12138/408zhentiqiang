@@ -8,7 +8,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE, SelfAssessmentSubmitPayload
-from app.cards.onboarding_welcome import ONBOARDING_WELCOME_CARD_TYPE, build_onboarding_progress_payload
 from app.core.config import settings
 from app.models import LearningActivity, SelfAssessment
 from app.services.diagnostic_service import build_diagnostic_card
@@ -154,11 +153,5 @@ class SelfAssessmentSubmitHandler(CardActionHandler):
                 "actions": [],
             },
             idempotency_action="self_assessment.submit",
-            follow_up_card_type_patches=[
-                (
-                    ONBOARDING_WELCOME_CARD_TYPE,
-                    {"payload": build_onboarding_progress_payload("diagnostic")},
-                )
-            ],
             follow_up_messages=[[diagnostic_card]],
         )

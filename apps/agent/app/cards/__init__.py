@@ -11,6 +11,12 @@ from app.cards.onboarding_welcome import ONBOARDING_WELCOME_CARD_TYPE, build_onb
 from app.cards.plan_card import PLAN_CARD_TYPE, EmptyPlanActionPayload
 from app.cards.practice_question import PRACTICE_QUESTION_CARD_TYPE, PracticeQuestionSubmitPayload
 from app.cards.practice_summary import PRACTICE_SUMMARY_CARD_TYPE
+from app.cards.question_card import (
+    QUESTION_CARD_TYPE,
+    QUESTION_CARD_VERSION,
+    QuestionCardSubmitPayload,
+)
+from app.cards.session_summary import SESSION_SUMMARY_CARD_TYPE, SESSION_SUMMARY_CARD_VERSION
 from app.cards.self_assessment import (
     LEVELS,
     SECTIONS,
@@ -38,5 +44,10 @@ __all__ = [
     "PRACTICE_QUESTION_CARD_TYPE",
     "PRACTICE_SUMMARY_CARD_TYPE",
     "PracticeQuestionSubmitPayload",
+    "QUESTION_CARD_TYPE",
+    "QUESTION_CARD_VERSION",
+    "QuestionCardSubmitPayload",
+    "SESSION_SUMMARY_CARD_TYPE",
+    "SESSION_SUMMARY_CARD_VERSION",
     "build_onboarding_progress_payload",
 ]

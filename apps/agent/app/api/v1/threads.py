@@ -24,6 +24,7 @@ from app.services.inline.thread_io import (
     has_in_progress_turn,
     write_user_message,
 )
+from app.services.home_context_service import build_home_context_snapshot
 from app.services.inline_service import run_inline_streaming_turn, run_orchestrated_turn
 from app.services.thread_service import (
     build_thread_stream,
@@ -155,14 +156,21 @@ def post_inline_message(
         )
         if thread is None:
             raise api_error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
-        if thread.kind != "inline":
+        if thread.kind not in ("inline", "home"):
             raise api_error(status.HTTP_409_CONFLICT, "thread_kind_invalid", "当前会话不支持自由追问")
         if has_in_progress_turn(db, thread_id=thread.id):
             raise api_error(status.HTTP_409_CONFLICT, "inline_turn_in_progress", "上一轮回复尚未结束")
 
         text = extract_inline_text(payload.content)
-        context_snapshot = load_context_snapshot(db, thread_id=thread.id)
-        is_home_origin_inline = str(context_snapshot.get("source") or "") == "home"
+        if thread.kind == "home":
+            context_snapshot = build_home_context_snapshot(db, user_id=current_user.user_id)
+            context_snapshot["parent_thread_id"] = str(thread.id)
+            context_snapshot["card_id"] = "home_sticky_composer"
+            context_snapshot["source"] = "home"
+            is_home_origin_inline = True
+        else:
+            context_snapshot = load_context_snapshot(db, thread_id=thread.id)
+            is_home_origin_inline = str(context_snapshot.get("source") or "") == "home"
         user_message = write_user_message(db, thread=thread, text=text, context_snapshot=context_snapshot)
         response = {"message_id": str(user_message.id), "thread_id": str(thread.id)}
         cache_inline_response(db, user_id=current_user.user_id, key=key, response=response)
@@ -196,7 +204,7 @@ def cancel_inline_turn(
     )
     if thread is None:
         raise api_error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
-    if thread.kind != "inline":
+    if thread.kind not in ("inline", "home"):
         raise api_error(status.HTTP_409_CONFLICT, "thread_kind_invalid", "当前会话不支持取消回复")
     if not has_in_progress_turn(db, thread_id=thread.id):
         raise api_error(status.HTTP_409_CONFLICT, "no_in_progress_turn", "当前没有正在进行的回复")

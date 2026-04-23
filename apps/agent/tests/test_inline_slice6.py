@@ -13,14 +13,15 @@ from tests.helpers import auth_headers, patch_inline_session_local, post_card_ac
 
 
 def _submitted_question_card(*, card_id: str | None = None, source: str = "practice", wrong_book_item_id: int | None = None) -> dict:
-    card_type = "review_question" if source == "review" else "practice_question"
     return {
         "type": "card",
         "card_id": card_id or str(uuid4()),
-        "card_type": card_type,
+        "card_type": "question_card",
         "card_version": "1.0",
         "state": "submitted",
         "payload": {
+            "context": "review" if source == "review" else "practice",
+            "mode": "practice",
             "session_id": str(uuid4()),
             "plan_task_id": str(uuid4()),
             "wrong_book_item_id": wrong_book_item_id,

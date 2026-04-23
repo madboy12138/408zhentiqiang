@@ -3,7 +3,6 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 from app.cards.diagnostic_test import DIAGNOSTIC_TEST_CARD_TYPE, DiagnosticSubmitPayload
-from app.cards.onboarding_welcome import ONBOARDING_WELCOME_CARD_TYPE, build_onboarding_progress_payload
 from app.core.config import settings
 from app.services.diagnostic_service import handle_diagnostic_submit
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
@@ -34,9 +33,6 @@ class DiagnosticTestSubmitHandler(CardActionHandler):
             response_result=result.response_result,
             card_patch={"state": "completed", "payload": result.completed_payload, "actions": []},
             idempotency_action="diagnostic_test.submit",
-            follow_up_card_type_patches=[
-                (ONBOARDING_WELCOME_CARD_TYPE, {"payload": build_onboarding_progress_payload("plan")})
-            ],
             follow_up_messages=[[plan_card]],
             post_commit=lambda: submit_plan_generation(
                 user_id=context.user_id,

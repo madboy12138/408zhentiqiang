@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import status
+from fastapi import HTTPException, status
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
@@ -174,7 +174,10 @@ def extract_inline_text(content: list[dict]) -> str:
 
 
 def write_user_message(db: Session, *, thread: Thread, text: str, context_snapshot: dict) -> Message:
-    system_message = _get_system_message(db, thread_id=thread.id)
+    try:
+        system_message = _get_system_message(db, thread_id=thread.id)
+    except HTTPException:
+        system_message = None
     has_prior_user_message = (
         db.scalar(
             select(Message.id)
@@ -184,11 +187,10 @@ def write_user_message(db: Session, *, thread: Thread, text: str, context_snapsh
         )
         is not None
     )
-    context_meta = (
-        {"context_snapshot_ref": str(system_message.id)}
-        if has_prior_user_message
-        else {"context_snapshot": context_snapshot}
-    )
+    if has_prior_user_message and system_message is not None:
+        context_meta = {"context_snapshot_ref": str(system_message.id)}
+    else:
+        context_meta = {"context_snapshot": context_snapshot}
     message = Message(
         thread_id=thread.id,
         user_id=int(thread.user_id),

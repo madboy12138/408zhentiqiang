@@ -15,6 +15,7 @@ from app.db.session import SessionLocal
 from app.models import LearningActivity, Message, Thread
 from app.services import deepseek
 from app.services import turn_cancellation
+from app.services.home_context_service import build_home_context_snapshot
 from app.services.inline.context import _get_system_snapshot
 from app.services.inline.events import (
     _append_event,
@@ -113,9 +114,15 @@ def _is_force_inline_stream_error() -> bool:
 
 def _load_prompt_inputs(db: Session, *, thread_id, user_id: int) -> tuple[dict, list[Message]]:
     thread = db.scalar(select(Thread).where(and_(Thread.id == thread_id, Thread.user_id == user_id)))
-    if thread is None or thread.kind != "inline":
+    if thread is None or thread.kind not in ("inline", "home"):
         raise api_error(status.HTTP_404_NOT_FOUND, "thread_not_found", "会话不存在")
-    snapshot = _get_system_snapshot(db, thread_id=thread.id)
+    if thread.kind == "home":
+        snapshot = build_home_context_snapshot(db, user_id=user_id)
+        snapshot["parent_thread_id"] = str(thread.id)
+        snapshot["card_id"] = "home_sticky_composer"
+        snapshot["source"] = "home"
+    else:
+        snapshot = _get_system_snapshot(db, thread_id=thread.id)
     messages = db.scalars(
         select(Message)
         .where(and_(Message.thread_id == thread.id, Message.role.in_(("user", "assistant"))))

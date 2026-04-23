@@ -80,8 +80,15 @@ def build_greeting_card(streak: UserActivityStreak) -> dict:
     }
 
 
-def maybe_build_daily_greeting_card(db: Session, *, user_id: int, today: date | None = None) -> dict | None:
+def record_daily_home_visit(db: Session, *, user_id: int, today: date | None = None) -> UserActivityStreak | None:
+    """v2.3 附录 B.9.1: greeting card 已下线，但每日首访的连续天数副作用仍需保留，
+    供首页 Header 等非卡片 UI 组件读取。返回值在未推进 streak（同日重复访问）时为 None。"""
     streak, changed = _upsert_streak(db, user_id=user_id, today=today or _today())
-    if not changed:
+    return streak if changed else None
+
+
+def maybe_build_daily_greeting_card(db: Session, *, user_id: int, today: date | None = None) -> dict | None:
+    streak = record_daily_home_visit(db, user_id=user_id, today=today)
+    if streak is None:
         return None
     return build_greeting_card(streak)

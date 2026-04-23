@@ -2,24 +2,34 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session
 
-from app.cards.practice_question import PRACTICE_QUESTION_CARD_TYPE, PracticeQuestionSubmitPayload
+from app.cards.question_card import QUESTION_CARD_TYPE, QuestionCardSubmitPayload
 from app.core.config import settings
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 from app.services.inline.thread_io import create_or_get_inline_thread
 from app.services.practice_service import handle_practice_question_submit
+from app.services.review_service import handle_review_question_submit
 
 
-class PracticeQuestionSubmitHandler(CardActionHandler):
-    card_type = PRACTICE_QUESTION_CARD_TYPE
+def _resolve_context(card: dict) -> str:
+    payload = card.get("payload") if isinstance(card.get("payload"), dict) else {}
+    return str(payload.get("context") or "practice")
+
+
+class QuestionCardSubmitHandler(CardActionHandler):
+    card_type = QUESTION_CARD_TYPE
     action_id = "submit"
     allowed_states = {"active"}
 
     def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
-        if settings.agent_force_action_error == "practice_question.submit":
-            raise RuntimeError("forced practice_question.submit error")
+        card_context = _resolve_context(context.card)
+        is_review = card_context == "review"
+        force_key = "review_question.submit" if is_review else "practice_question.submit"
+        if settings.agent_force_action_error == force_key:
+            raise RuntimeError(f"forced {force_key} error")
 
-        parsed = PracticeQuestionSubmitPayload.model_validate(payload)
-        result = handle_practice_question_submit(
+        parsed = QuestionCardSubmitPayload.model_validate(payload)
+        submit_fn = handle_review_question_submit if is_review else handle_practice_question_submit
+        result = submit_fn(
             db,
             user_id=context.user_id,
             card_id=context.card_id,
@@ -29,20 +39,23 @@ class PracticeQuestionSubmitHandler(CardActionHandler):
         return HandlerResult(
             response_result=result.response_result,
             card_patch=result.card_patch,
-            idempotency_action="practice_question.submit",
+            idempotency_action=force_key,
             follow_up_messages=result.follow_up_messages,
             follow_up_card_type_patches=result.follow_up_card_type_patches,
         )
 
 
-class PracticeQuestionAskAgentHandler(CardActionHandler):
-    card_type = PRACTICE_QUESTION_CARD_TYPE
+class QuestionCardAskAgentHandler(CardActionHandler):
+    card_type = QUESTION_CARD_TYPE
     action_id = "ask_agent"
     allowed_states = {"submitted"}
 
     def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
-        if settings.agent_force_action_error == "practice_question.ask_agent":
-            raise RuntimeError("forced practice_question.ask_agent error")
+        card_context = _resolve_context(context.card)
+        source = "review" if card_context == "review" else "practice"
+        force_key = f"{source}_question.ask_agent"
+        if settings.agent_force_action_error == force_key:
+            raise RuntimeError(f"forced {force_key} error")
 
         thread = create_or_get_inline_thread(
             db,
@@ -50,10 +63,10 @@ class PracticeQuestionAskAgentHandler(CardActionHandler):
             parent_thread_id=context.thread_id,
             card_id=context.card_id,
             card=context.card,
-            source="practice",
+            source=source,
         )
         return HandlerResult(
             response_result={"thread_id": str(thread.id)},
             card_patch=None,
-            idempotency_action="practice_question.ask_agent",
+            idempotency_action=force_key,
         )

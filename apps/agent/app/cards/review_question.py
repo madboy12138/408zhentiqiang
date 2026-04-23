@@ -1,22 +1,20 @@
 from __future__ import annotations
 
-from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
-
+from app.cards.question_card import (
+    QUESTION_CARD_TYPE,
+    QUESTION_CARD_VERSION,
+    QuestionCardSubmitPayload,
+)
 from app.models import Question, ReviewSession, WrongBookItem
 
 
+# v2.3 附录 B.4：review_question 已合并到 question_card，常量保留作历史归档检索使用。
 REVIEW_QUESTION_CARD_TYPE = "review_question"
 REVIEW_QUESTION_CARD_VERSION = "1.0"
 
-
-class ReviewQuestionSubmitPayload(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    selected: Literal["A", "B", "C", "D"]
-    time_spent_ms: int = Field(default=0, ge=0)
+ReviewQuestionSubmitPayload = QuestionCardSubmitPayload
 
 
 def build_review_question_card(
@@ -30,10 +28,12 @@ def build_review_question_card(
     return {
         "type": "card",
         "card_id": str(uuid4()),
-        "card_type": REVIEW_QUESTION_CARD_TYPE,
-        "card_version": REVIEW_QUESTION_CARD_VERSION,
+        "card_type": QUESTION_CARD_TYPE,
+        "card_version": QUESTION_CARD_VERSION,
         "state": "active",
         "payload": {
+            "context": "review",
+            "mode": "practice",
             "session_id": str(session.id),
             "plan_task_id": str(session.plan_task_id) if session.plan_task_id else None,
             "wrong_book_item_id": int(wrong_book_item.id),

@@ -49,7 +49,9 @@ def test_card_action_submit_writes_assessments_activity_card_patch_and_event(app
     assert len(activities) == 1
     assert activities[0].type == "self_assessment"
     assert activities[0].ref_type == "self_assessment"
-    assert len(card_updates) == 2
+    # v2.3 E2: onboarding_welcome 已下线，self_assessment.submit 不再追加 follow_up_card_type_patches，
+    # 仅保留 self_assessment 自身的 state→completed 这一条 card.update。
+    assert len(card_updates) == 1
     assert card_updates[0].payload["patch"]["state"] == "completed"
 
     patched_cards = [

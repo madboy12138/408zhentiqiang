@@ -7,7 +7,12 @@ from sqlalchemy import select
 
 from app.db.session import SessionLocal
 from app.models import ThreadEvent
-from app.services.thread_service import StreamEvent, format_sse_event
+from app.services.thread_service import (
+    StreamEvent,
+    format_sse_event,
+    hydrate_thread_event_payload,
+    load_message_roles_for_events,
+)
 
 
 def iter_thread_stream(
@@ -35,8 +40,13 @@ def iter_thread_stream(
                 .where(ThreadEvent.seq > last_seq)
                 .order_by(ThreadEvent.seq.asc())
             ).all()
+            role_by_message_id = load_message_roles_for_events(db, rows)
         for row in rows:
             last_seq = int(row.seq)
-            yield format_sse_event(seq=row.seq, event_name=row.event_name, payload=row.payload)
+            yield format_sse_event(
+                seq=row.seq,
+                event_name=row.event_name,
+                payload=hydrate_thread_event_payload(row, role_by_message_id),
+            )
         if not rows:
             yield ": ping\n\n"

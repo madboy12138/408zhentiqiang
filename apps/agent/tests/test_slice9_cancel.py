@@ -82,11 +82,11 @@ def test_cancel_endpoint_returns_404_for_unknown_thread(app_client) -> None:
     assert response.json()["detail"]["code"] == "thread_not_found"
 
 
-def test_cancel_endpoint_rejects_home_thread(app_client) -> None:
+def test_cancel_endpoint_accepts_home_thread_when_idle(app_client) -> None:
     home = create_home_thread(app_client)
     response = app_client.post(f"/api/v1/threads/{home['id']}/turns:cancel", headers=auth_headers())
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "thread_kind_invalid"
+    assert response.json()["detail"]["code"] == "no_in_progress_turn"
 
 
 def test_cancel_endpoint_rejects_when_no_in_progress_turn(app_client, sqlite_engine, monkeypatch) -> None:

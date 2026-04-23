@@ -11,14 +11,13 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.cards.home_ask_agent_card import HOME_ASK_AGENT_CARD_TYPE, build_home_ask_agent_card
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.core.errors import api_error
 from app.core.ids import coerce_uuid
 from app.models import Message, PlanTask, PracticeSession, SelfAssessment, Thread, ThreadEvent
 from app.services.diagnostic_service import build_diagnostic_card
-from app.services.greeting_service import maybe_build_daily_greeting_card
-from app.services.onboarding_service import build_onboarding_welcome_card, derive_onboarding_stage
+from app.services.greeting_service import record_daily_home_visit
+from app.services.onboarding_service import derive_onboarding_stage
 from app.services.plan_service import load_latest_plan_card
 from app.services.practice_service import (
     build_next_practice_question_card,
@@ -33,7 +32,6 @@ from app.services.review_service import (
     maybe_sync_wrong_book_card_on_home,
 )
 from app.services.retrospective_service import try_build_daily_retrospective
-from app.services.thread_events import find_latest_card_by_type
 
 
 WELCOME_TEXT = "欢迎使用 408 备考 Agent。先用 30 秒做个自评，让我了解你的基础。"
@@ -356,32 +354,26 @@ def ensure_initial_home_messages(
     stage = derive_onboarding_stage(db, user_id=user_id)
 
     if stage.name == "completed":
+        # v2.3 附录 B.9: greeting / home_ask_agent_card 已转为非卡片 UI 组件（首页 Header / 底部 composer），
+        # 这里不再向 home thread 追加；维持 daily_retrospective 与 wrong_book_card 的派生流程，
+        # streak 副作用脱钩 greeting card，单独由 record_daily_home_visit 维护，供首页 Header 读取。
         events: list[StreamEvent] = []
+        record_daily_home_visit(db, user_id=user_id)
         retrospective = try_build_daily_retrospective(db, user_id=user_id)
         if retrospective is not None:
             events.extend(_emit_assistant_message(db, thread=thread, content=[retrospective.card]))
             if post_commit_callbacks is not None:
                 post_commit_callbacks.append(retrospective.post_commit)
-        greeting_card = maybe_build_daily_greeting_card(db, user_id=user_id)
-        if greeting_card is not None:
-            events.extend(_emit_assistant_message(db, thread=thread, content=[greeting_card]))
         maybe_sync_wrong_book_card_on_home(db, user_id=user_id, apply_existing_patch=True)
-        if find_latest_card_by_type(db, user_id=user_id, card_type=HOME_ASK_AGENT_CARD_TYPE) is None:
-            events.extend(_emit_assistant_message(db, thread=thread, content=[build_home_ask_agent_card(user_id=user_id)]))
         return events
 
     if int(thread.last_event_seq or 0) > 0:
         return []
 
+    # v2.3 附录 B.9.2: onboarding_welcome 已转为 OnboardingFlowStep（流程页），
+    # 不再当作 thread 内卡片 emit；保留 WELCOME_TEXT 作为首条引导文本。
     events: list[StreamEvent] = []
     events.extend(_emit_assistant_message(db, thread=thread, content=[{"type": "text", "text": WELCOME_TEXT}]))
-    events.extend(
-        _emit_assistant_message(
-            db,
-            thread=thread,
-            content=[build_onboarding_welcome_card(stage.name)],
-        )
-    )
 
     if stage.name == "diagnostic":
         events.extend(_emit_assistant_message(db, thread=thread, content=[build_diagnostic_card(db, user_id=user_id)]))
@@ -441,7 +433,35 @@ def collect_stream_events(
         .order_by(ThreadEvent.seq.asc())
     )
     rows = db.scalars(query).all()
-    return [StreamEvent(seq=row.seq, event_name=row.event_name, payload=row.payload) for row in rows]
+    role_by_message_id = load_message_roles_for_events(db, rows)
+    return [
+        StreamEvent(seq=row.seq, event_name=row.event_name, payload=hydrate_thread_event_payload(row, role_by_message_id))
+        for row in rows
+    ]
+
+
+def _event_needs_role_hydration(row: ThreadEvent) -> bool:
+    if row.event_name != "message.start" or row.message_id is None:
+        return False
+    payload = row.payload if isinstance(row.payload, dict) else {}
+    return not str(payload.get("role") or "").strip()
+
+
+def load_message_roles_for_events(db: Session, rows: list[ThreadEvent]) -> dict:
+    message_ids = {row.message_id for row in rows if _event_needs_role_hydration(row)}
+    if not message_ids:
+        return {}
+    result = db.execute(select(Message.id, Message.role).where(Message.id.in_(message_ids)))
+    return {message_id: role for message_id, role in result}
+
+
+def hydrate_thread_event_payload(row: ThreadEvent, role_by_message_id: dict | None = None) -> dict:
+    payload = dict(row.payload or {}) if isinstance(row.payload, dict) else {}
+    if _event_needs_role_hydration(row):
+        role = (role_by_message_id or {}).get(row.message_id)
+        if role:
+            payload["role"] = role
+    return payload
 
 
 def format_sse_event(*, seq: int | None = None, event_name: str, payload: dict) -> str:

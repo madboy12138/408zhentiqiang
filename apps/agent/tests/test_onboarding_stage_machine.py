@@ -9,7 +9,7 @@ from app.models import Message, StudyPlan, Thread, ThreadEvent, UserActivityStre
 from tests.helpers import create_home_thread, read_thread_stream
 
 
-def test_completed_stage_still_emits_daily_greeting_when_thread_has_events(app_client, sqlite_engine) -> None:
+def test_completed_stage_increments_streak_without_emitting_deprecated_cards(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     thread = create_home_thread(app_client)
     thread_id = UUID(thread["id"])
@@ -57,11 +57,14 @@ def test_completed_stage_still_emits_daily_greeting_when_thread_has_events(app_c
 
     stream_text = read_thread_stream(app_client, thread_id=thread["id"])
 
-    assert '"card_type":"greeting"' in stream_text
-    assert '"card_type":"home_ask_agent_card"' in stream_text
-    assert "连续学习 2 天" in stream_text
+    # v2.3 附录 B.9: greeting / home_ask_agent_card 已下线为 UI 组件，
+    # home thread 不再追加这两类卡片，stream 上不应再出现它们的 card_type。
+    assert '"card_type":"greeting"' not in stream_text
+    assert '"card_type":"home_ask_agent_card"' not in stream_text
     with SessionLocal() as db:
         streak = db.get(UserActivityStreak, 42)
         stored_thread = db.get(Thread, thread_id)
+    # 副作用：首访仍要推进连续学习天数，供首页 Header 使用。
     assert streak.current_streak_days == 2
-    assert stored_thread.last_event_seq == 7
+    # 没有新增 emission，last_event_seq 维持在前置数据写入的 1。
+    assert stored_thread.last_event_seq == 1

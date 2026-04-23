@@ -218,7 +218,7 @@ def test_wrong_book_card_starts_review_and_submit_finishes_session(app_client, s
     assert start_response.status_code == 200
     review_thread_id = start_response.json()["result"]["thread_id"]
     read_thread_stream(app_client, thread_id=review_thread_id)
-    first_card = _latest_card(SessionLocal, card_type="review_question", state="active")
+    first_card = _latest_card(SessionLocal, card_type="question_card", state="active")
 
     idempotency_key = uuid4()
     first_submit = post_card_action(
@@ -247,7 +247,7 @@ def test_wrong_book_card_starts_review_and_submit_finishes_session(app_client, s
     assert duplicate_submit.status_code == 409
     assert duplicate_submit.json()["detail"]["code"] == "card_state_invalid"
 
-    second_card = _latest_card(SessionLocal, card_type="review_question", state="active")
+    second_card = _latest_card(SessionLocal, card_type="question_card", state="active")
     second_submit = post_card_action(
         app_client,
         card_id=second_card["card_id"],
@@ -256,7 +256,7 @@ def test_wrong_book_card_starts_review_and_submit_finishes_session(app_client, s
     )
     assert second_submit.status_code == 200
 
-    summary_card = _latest_card(SessionLocal, card_type="review_summary")
+    summary_card = _latest_card(SessionLocal, card_type="session_summary")
     wrong_book_card_after = _latest_card(SessionLocal, card_type="wrong_book_card")
 
     assert summary_card["payload"]["correct"] == 1
@@ -316,7 +316,7 @@ def test_review_submit_correct_keeps_review_count_and_uses_current_interval(app_
     assert start_response.status_code == 200
     review_thread_id = start_response.json()["result"]["thread_id"]
     read_thread_stream(app_client, thread_id=review_thread_id)
-    card = _latest_card(SessionLocal, card_type="review_question", state="active")
+    card = _latest_card(SessionLocal, card_type="question_card", state="active")
     submit_response = post_card_action(
         app_client,
         card_id=card["card_id"],
@@ -324,7 +324,7 @@ def test_review_submit_correct_keeps_review_count_and_uses_current_interval(app_
         payload={"selected": "A", "time_spent_ms": 100},
     )
     assert submit_response.status_code == 200
-    summary_card = _latest_card(SessionLocal, card_type="review_summary")
+    summary_card = _latest_card(SessionLocal, card_type="session_summary")
 
     with SessionLocal() as db:
         session = db.scalar(select(ReviewSession).where(ReviewSession.thread_id == UUID(review_thread_id)))
@@ -363,7 +363,7 @@ def test_review_thread_from_plan_task_finishes_and_patches_plan_card(app_client,
     assert response.status_code == 200
     review_thread_id = response.json()["id"]
     read_thread_stream(app_client, thread_id=review_thread_id)
-    card = _latest_card(SessionLocal, card_type="review_question", state="active")
+    card = _latest_card(SessionLocal, card_type="question_card", state="active")
     submit_response = post_card_action(
         app_client,
         card_id=card["card_id"],
@@ -402,7 +402,7 @@ def test_review_submit_forced_error_rolls_back_attempt_and_srs_state(app_client,
     assert start_response.status_code == 200
     review_thread_id = start_response.json()["result"]["thread_id"]
     read_thread_stream(app_client, thread_id=review_thread_id)
-    card = _latest_card(SessionLocal, card_type="review_question", state="active")
+    card = _latest_card(SessionLocal, card_type="question_card", state="active")
 
     monkeypatch.setattr(settings, "agent_force_action_error", "review_question.submit")
     response = post_card_action(

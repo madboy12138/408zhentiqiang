@@ -126,7 +126,8 @@ def test_activity_day_generates_pending_retrospective_before_greeting(app_client
     thread = create_home_thread(app_client)
     stream_text = read_thread_stream(app_client, thread_id=thread["id"])
 
-    assert stream_text.index('"card_type":"daily_retrospective"') < stream_text.index('"card_type":"greeting"')
+    # v2.3 附录 B.9.1: greeting 已下线为首页 Header；只验证 daily_retrospective 正常 emit。
+    assert '"card_type":"daily_retrospective"' in stream_text
     card = find_first_card(SessionLocal, card_type=DAILY_RETROSPECTIVE_CARD_TYPE)
     assert card["state"] == "pending"
     assert card["payload"]["status"] == "pending"

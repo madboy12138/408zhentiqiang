@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
 
 from jose import jwt
 
 from app.core.config import settings
+from app.models import Message, Thread, ThreadEvent
 
 
 def _make_token(account: str) -> str:
@@ -59,10 +61,11 @@ def test_stream_replays_and_creates_initial_messages_once(app_client) -> None:
         assert response.status_code == 200
         iterator = response.iter_text()
         chunks = []
-        for _ in range(9):
+        # v2.3 E2: onboarding_welcome 卡片下线后，初始 home 流剩 WELCOME_TEXT + self_assessment = 6 个事件。
+        for _ in range(6):
             chunks.append(next(iterator))
             joined = "".join(chunks)
-            if joined.count("event:") >= 9:
+            if joined.count("event:") >= 6:
                 break
         first = "".join(chunks)
 
@@ -85,15 +88,70 @@ def test_stream_replays_and_creates_initial_messages_once(app_client) -> None:
         assert response.status_code == 200
         iterator = response.iter_text()
         chunks = []
-        for _ in range(9):
+        # v2.3 E2: onboarding_welcome 卡片下线后，初始 home 流剩 6 个事件。
+        for _ in range(6):
             chunks.append(next(iterator))
-            if "".join(chunks).count("event:") >= 9:
+            if "".join(chunks).count("event:") >= 6:
                 break
         first = "".join(chunks)
 
     assert "event: message.start" in first
     assert "欢迎使用 408 备考 Agent" in first
-    assert "id: 10" not in first
+    assert "id: 7" not in first
+
+
+def test_stream_hydrates_missing_message_start_role_from_message_row(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    thread_id = uuid4()
+    message_id = uuid4()
+    with SessionLocal() as db:
+        thread = Thread(id=thread_id, user_id=42, kind="home", parent_thread_id=None, title=None, last_event_seq=3)
+        message = Message(
+            id=message_id,
+            thread_id=thread_id,
+            user_id=42,
+            role="user",
+            content=[{"type": "text", "text": "我今天有什么计划"}],
+            meta={},
+        )
+        db.add(thread)
+        db.flush()
+        db.add(message)
+        db.flush()
+        db.add(
+            ThreadEvent(
+                thread_id=thread_id,
+                seq=1,
+                message_id=message_id,
+                event_name="message.start",
+                payload={"message_id": str(message_id)},
+            )
+        )
+        db.add(
+            ThreadEvent(
+                thread_id=thread_id,
+                seq=2,
+                message_id=message_id,
+                event_name="content.delta",
+                payload={"message_id": str(message_id), "index": 0, "type": "text", "text_delta": "我今天有什么计划"},
+            )
+        )
+        db.add(
+            ThreadEvent(
+                thread_id=thread_id,
+                seq=3,
+                message_id=message_id,
+                event_name="message.end",
+                payload={"message_id": str(message_id), "stop_reason": "complete"},
+            )
+        )
+        db.commit()
+
+    response = app_client.get(f"/api/v1/threads/{thread_id}/stream", headers=_auth_headers())
+
+    assert response.status_code == 200
+    assert f'data: {{"message_id":"{message_id}","role":"user"}}' in response.text
+    assert "我今天有什么计划" in response.text
 
 
 def test_stream_404_for_other_user(app_client) -> None:
