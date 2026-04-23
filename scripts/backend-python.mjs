@@ -17,14 +17,15 @@ export function resolveAgentDir(agentDir = defaultAgentDir) {
   return path.resolve(agentDir)
 }
 
-function getPythonCandidates(workspaceDir) {
+function getPythonCandidates(workspaceDir, extraCandidates = []) {
   return [
     path.join(workspaceDir, '.venv', 'Scripts', 'python.exe'),
     path.join(workspaceDir, '.venv', 'bin', 'python'),
+    ...extraCandidates,
   ]
 }
 
-function formatMissingPythonMessage(workspaceDir, overridePath, envVarName, serviceLabel, fallbackCommands = []) {
+function formatMissingPythonMessage(workspaceDir, overridePath, envVarName, serviceLabel, fallbackCommands = [], extraCandidates = []) {
   const lines = []
 
   if (overridePath) {
@@ -34,7 +35,7 @@ function formatMissingPythonMessage(workspaceDir, overridePath, envVarName, serv
   }
 
   lines.push('Checked paths:')
-  for (const candidate of getPythonCandidates(workspaceDir)) {
+  for (const candidate of getPythonCandidates(workspaceDir, extraCandidates)) {
     lines.push(`- ${candidate}`)
   }
   if (fallbackCommands.length > 0) {
@@ -49,7 +50,8 @@ export function resolveBackendPython(apiDir = defaultApiDir, options = {}) {
   const {
     envVarName = 'API_PYTHON',
     serviceLabel = 'Backend Python interpreter',
-    fallbackCommands = []
+    fallbackCommands = [],
+    extraCandidates = []
   } = options
   const resolvedApiDir = resolveApiDir(apiDir)
   const overridePath = String(process.env[envVarName] || '').trim()
@@ -60,10 +62,10 @@ export function resolveBackendPython(apiDir = defaultApiDir, options = {}) {
       return resolvedOverride
     }
 
-    throw new Error(formatMissingPythonMessage(resolvedApiDir, resolvedOverride, envVarName, serviceLabel, fallbackCommands))
+    throw new Error(formatMissingPythonMessage(resolvedApiDir, resolvedOverride, envVarName, serviceLabel, fallbackCommands, extraCandidates))
   }
 
-  for (const candidate of getPythonCandidates(resolvedApiDir)) {
+  for (const candidate of getPythonCandidates(resolvedApiDir, extraCandidates)) {
     if (fs.existsSync(candidate)) {
       return candidate
     }
@@ -73,15 +75,20 @@ export function resolveBackendPython(apiDir = defaultApiDir, options = {}) {
     return fallbackCommands[0]
   }
 
-  throw new Error(formatMissingPythonMessage(resolvedApiDir, '', envVarName, serviceLabel, fallbackCommands))
+  throw new Error(formatMissingPythonMessage(resolvedApiDir, '', envVarName, serviceLabel, fallbackCommands, extraCandidates))
 }
 
 export function resolveAgentPython(agentDir = defaultAgentDir) {
   const fallbackCommands = process.platform === 'win32' ? ['py'] : ['python3', 'python']
+  const extraCandidates = [
+    path.join(repoRoot, '.venv', 'Scripts', 'python.exe'),
+    path.join(repoRoot, '.venv', 'bin', 'python'),
+  ]
   return resolveBackendPython(agentDir, {
     envVarName: 'AGENT_PYTHON',
     serviceLabel: 'Agent Python interpreter',
-    fallbackCommands
+    fallbackCommands,
+    extraCandidates
   })
 }
 
