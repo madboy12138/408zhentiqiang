@@ -52,7 +52,6 @@ const props = reactive({
   questionTypeLabel: draft.questionTypeLabel,
   sectionLabel: draft.sectionLabel,
   get gradingRubricWarnings() { return rubric.gradingRubricWarnings },
-  get gradingRubricDebug() { return rubric.gradingRubricDebug },
   get gradingRubricReviewWarnings() { return rubric.gradingRubricReviewWarnings },
   togglePoint: draft.togglePoint,
   ensureAnswerStillValid: draft.ensureAnswerStillValid,

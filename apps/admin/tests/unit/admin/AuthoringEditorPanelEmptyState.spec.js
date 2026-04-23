@@ -48,7 +48,6 @@ function createGroupedModels({ initialSubQuestionText = '', props = {} } = {}) {
     questionTypeLabel: (_examCode, value) => value,
     sectionLabel: (_examCode, value) => value,
     gradingRubricWarnings: [],
-    gradingRubricDebug: null,
     gradingRubricReviewWarnings: [],
     ensureAnswerStillValid: () => {},
     addOption: () => {},
@@ -110,7 +109,6 @@ function createGroupedModels({ initialSubQuestionText = '', props = {} } = {}) {
     }),
     rubricModel: reactive({
       generatingRubric: false,
-      gradingRubricDebug: legacy.gradingRubricDebug,
       gradingRubricReviewWarnings: legacy.gradingRubricReviewWarnings,
       gradingRubricWarnings: legacy.gradingRubricWarnings,
       publishedRubric: legacy.form.gradingRubric,
@@ -122,7 +120,6 @@ function createGroupedModels({ initialSubQuestionText = '', props = {} } = {}) {
       hasPublishedContent: false,
       hasDraftContent: false,
       formatStatus: () => '未生成',
-      formatDebug: (value) => JSON.stringify(value, null, 2),
       joinLineValues: (values) => (Array.isArray(values) ? values.join('\n') : ''),
       setEssayTextList: () => {},
       setEssayExpectedSections: () => {},

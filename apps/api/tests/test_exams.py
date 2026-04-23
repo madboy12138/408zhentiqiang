@@ -1027,7 +1027,7 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(submit_response.status_code, 200)
 
         grading_payload = {
-            "parsedJson": {
+            "parsed": {
                 "totalScore": 15,
                 "overallFeedback": "判分完成",
                 "strengths": [],
@@ -1051,10 +1051,6 @@ class ExamsApiTestCase(unittest.TestCase):
                     }
                 ],
             },
-            "rawResponseText": "{}",
-            "model": "mock-model",
-            "baseUrl": "http://mock.local",
-            "requestId": "mock-request",
         }
 
         with (
@@ -1324,7 +1320,7 @@ class ExamsApiTestCase(unittest.TestCase):
         self.assertEqual(submit_response.status_code, 200)
 
         grading_payload = {
-            "parsedJson": {
+            "parsed": {
                 "totalScore": 18,
                 "overallFeedback": "立意明确，结构完整。",
                 "strengths": ["中心观点明确"],
@@ -1396,10 +1392,6 @@ class ExamsApiTestCase(unittest.TestCase):
                     },
                 ],
             },
-            "rawResponseText": "{}",
-            "model": "mock-model",
-            "baseUrl": "http://mock.local",
-            "requestId": "mock-request",
         }
 
         with (

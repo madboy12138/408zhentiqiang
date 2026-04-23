@@ -42,7 +42,6 @@ def build_scoring_result_contract(
     question_type_code: str,
     max_score: int,
     status: str = "graded",
-    debug: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     total_score = float(legacy_result.get("totalScore") or 0.0)
     summary = str(legacy_result.get("overallFeedback") or "").strip()
@@ -68,6 +67,4 @@ def build_scoring_result_contract(
         "overallFeedback": summary,
         "subQuestionResults": legacy_result.get("subQuestionResults") or [],
     }
-    if debug:
-        contract["debug"] = debug
     return contract

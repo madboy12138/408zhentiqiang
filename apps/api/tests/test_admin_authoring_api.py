@@ -588,7 +588,6 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
                     ],
                 },
                 [],
-                {"model": "mock"},
             )
 
             response = self.client.post(
@@ -665,7 +664,6 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
                     ],
                 },
                 [],
-                {"model": "mock"},
             )
 
             response = self.client.post(

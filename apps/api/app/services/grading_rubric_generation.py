@@ -436,7 +436,7 @@ def generate_grading_rubric(
     stem: str,
     answer: str,
     analysis: str,
-) -> tuple[list[dict[str, Any]], dict[str, Any], list[str], dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], dict[str, Any], list[str]]:
     if not settings.rubric_generation_api_key:
         raise RuntimeError("后端尚未配置 RUBRIC_GENERATION_API_KEY。")
 
@@ -503,10 +503,4 @@ def generate_grading_rubric(
         raw_warnings=parsed.get("reviewWarnings"),
         exam_context=exam_context,
     )
-    return sub_questions, grading_rubric_draft, review_warnings, {
-        "parsedJson": parsed,
-        "rawResponseText": raw_text,
-        "model": settings.rubric_generation_model,
-        "baseUrl": settings.rubric_generation_base_url,
-        "requestId": response.headers.get("x-request-id", ""),
-    }
+    return sub_questions, grading_rubric_draft, review_warnings

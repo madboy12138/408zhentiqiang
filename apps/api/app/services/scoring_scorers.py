@@ -24,7 +24,7 @@ def _score_with_rubric(
         grading_rubric=grading_rubric,
         answer_text=answer_text,
     )
-    coerced = coerce_grading_output(model_result["parsedJson"], grading_rubric)
+    coerced = coerce_grading_output(model_result["parsed"], grading_rubric)
     return build_scoring_result_contract(
         legacy_result=coerced,
         scorer_key=scorer_key,
@@ -33,11 +33,6 @@ def _score_with_rubric(
         result_view_key=result_view_key,
         question_type_code=str(question.question_type or "").strip(),
         max_score=item_score,
-        debug={
-            "model": model_result.get("model"),
-            "baseUrl": model_result.get("baseUrl"),
-            "requestId": model_result.get("requestId"),
-        },
     )
 
 

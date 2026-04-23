@@ -21,7 +21,6 @@ export function useAuthoringRubricModel({
   handleAuthFailure
 }) {
   const generatingRubric = ref(false)
-  const gradingRubricDebug = ref(null)
   const gradingRubricReviewWarnings = ref([])
 
   const publishedRubric = computed({
@@ -52,7 +51,6 @@ export function useAuthoringRubricModel({
   const draftSummary = computed(() => summarize(draftRubric.value, 'draft'))
 
   function clearRubricArtifacts() {
-    gradingRubricDebug.value = null
     gradingRubricReviewWarnings.value = []
   }
 
@@ -113,11 +111,6 @@ export function useAuthoringRubricModel({
     item.scoringPoints.splice(index, 1)
   }
 
-  function formatDebug(debugData) {
-    if (!debugData) return ''
-    return JSON.stringify(debugData, null, 2)
-  }
-
   function summarize(rawValue, fallback = 'published') {
     return summarizeRubricVersion(
       fallback === 'draft'
@@ -176,7 +169,6 @@ export function useAuthoringRubricModel({
       const response = await generateGradingRubricDraft(draftModel.buildPayload(), auth.accessToken.value)
       draftModel.setSubQuestionsFromItems(response?.subQuestions)
       draftRubric.value = normalizeGradingRubricDraft(response?.gradingRubricDraft, { questionType: draftModel.form.questionType })
-      gradingRubricDebug.value = response?.debug || null
       gradingRubricReviewWarnings.value = Array.isArray(response?.reviewWarnings) ? response.reviewWarnings : []
       setMessage('success', response?.message || '已自动识别整题小问并生成评分依据草稿')
     } catch (error) {
@@ -194,7 +186,6 @@ export function useAuthoringRubricModel({
 
   return reactive({
     generatingRubric,
-    gradingRubricDebug,
     gradingRubricReviewWarnings,
     gradingRubricWarnings,
     publishedRubric,
@@ -206,7 +197,6 @@ export function useAuthoringRubricModel({
     isBlankMode,
     hasPublishedContent,
     hasDraftContent,
-    formatDebug,
     formatStatus,
     clearRubricArtifacts,
     setAliasList,

@@ -150,7 +150,7 @@ def generate_question_grading_rubric(payload: QuestionRubricGenerationInput) -> 
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="只有主观题支持生成评分依据。")
 
     try:
-        sub_questions, grading_rubric_draft, review_warnings, debug = generate_grading_rubric(
+        sub_questions, grading_rubric_draft, review_warnings = generate_grading_rubric(
             exam_code=payload.examCode,
             section=payload.section,
             question_type=payload.questionType,
@@ -175,7 +175,6 @@ def generate_question_grading_rubric(payload: QuestionRubricGenerationInput) -> 
         "subQuestions": sub_questions,
         "gradingRubricDraft": grading_rubric_draft,
         "reviewWarnings": review_warnings,
-        "debug": debug,
     }
 
 

@@ -215,11 +215,7 @@ def call_subjective_grading_model(*, question: Question, grading_rubric: dict[st
         raw_text = str(((choices[0] or {}).get("message") or {}).get("content") or "")
     parsed = extract_json_object(raw_text)
     return {
-        "parsedJson": parsed,
-        "rawResponseText": raw_text,
-        "model": settings.subjective_grading_model,
-        "baseUrl": settings.subjective_grading_base_url,
-        "requestId": response.headers.get("x-request-id", ""),
+        "parsed": parsed,
     }
 
 

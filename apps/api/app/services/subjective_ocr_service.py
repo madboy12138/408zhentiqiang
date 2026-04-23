@@ -121,5 +121,4 @@ def call_subjective_ocr_model(
         "recognizedText": str(parsed.get("transcribed_text") or "").strip(),
         "warnings": [str(item).strip() for item in (parsed.get("ocr_warnings") or []) if str(item).strip()],
         "confidenceNote": str(parsed.get("confidence_note") or "").strip(),
-        "rawResponseText": raw_text,
     }

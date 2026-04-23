@@ -57,7 +57,6 @@ function createGroupedModels({ initialFocusSection = '', initialSubQuestionText 
     questionTypeLabel: (_examCode, value) => value,
     sectionLabel: (_examCode, value) => value,
     gradingRubricWarnings: [],
-    gradingRubricDebug: null,
     gradingRubricReviewWarnings: [],
     togglePoint: () => {},
     ensureAnswerStillValid: () => {},
@@ -120,7 +119,6 @@ function createGroupedModels({ initialFocusSection = '', initialSubQuestionText 
 
   const rubricModel = reactive({
     generatingRubric: legacy.generatingRubric,
-    gradingRubricDebug: legacy.gradingRubricDebug,
     gradingRubricReviewWarnings: legacy.gradingRubricReviewWarnings,
     gradingRubricWarnings: legacy.gradingRubricWarnings,
     publishedRubric: legacy.form.gradingRubric,
@@ -132,7 +130,6 @@ function createGroupedModels({ initialFocusSection = '', initialSubQuestionText 
     hasPublishedContent: false,
     hasDraftContent: false,
     formatStatus: () => '未生成',
-    formatDebug: (value) => JSON.stringify(value, null, 2),
     joinLineValues: (values) => (Array.isArray(values) ? values.join('\n') : ''),
     setEssayTextList: () => {},
     setEssayExpectedSections: () => {},
