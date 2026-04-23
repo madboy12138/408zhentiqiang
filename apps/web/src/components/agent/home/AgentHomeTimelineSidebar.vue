@@ -247,7 +247,9 @@ function updateQuery(event) {
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   gap: 0.7rem;
+  height: 100%;
   min-height: 0;
+  overflow: hidden;
   padding: 1rem 0.9rem 0.9rem;
   border: 1px solid var(--agent-line);
   border-radius: var(--agent-radius-lg);
@@ -448,6 +450,7 @@ function updateQuery(event) {
 .timeline-list {
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 0.05rem 0.05rem 0.25rem;
 }
 
@@ -645,11 +648,11 @@ function updateQuery(event) {
 
 @media (max-width: 960px) {
   .agent-timeline-sidebar {
-    grid-template-rows: auto auto auto auto auto;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   }
 
   .timeline-list {
-    max-height: 18rem;
+    max-height: none;
   }
 }
 </style>

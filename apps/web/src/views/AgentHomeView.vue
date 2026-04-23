@@ -574,8 +574,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .agent-page {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   color: var(--agent-ink);
   background:
     radial-gradient(circle at 14% 10%, rgba(24, 95, 165, 0.05), transparent 34%),
@@ -586,18 +588,21 @@ onBeforeUnmount(() => {
 
 .agent-workspace {
   width: min(1220px, 100%);
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   margin: 0 auto;
   padding: 1.35rem;
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
   gap: 1rem;
+  overflow: hidden;
 }
 
 .agent-chat-shell {
   min-width: 0;
   min-height: 0;
+  height: 100%;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   border: 1px solid var(--agent-line);
@@ -693,6 +698,7 @@ onBeforeUnmount(() => {
 .chat-feed {
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   display: grid;
   align-content: start;
   gap: 1.15rem;
@@ -741,6 +747,8 @@ onBeforeUnmount(() => {
 }
 
 .home-composer {
+  position: relative;
+  z-index: 1;
   display: grid;
   gap: 0.45rem;
   padding: 0.85rem 1.2rem 1rem;
@@ -846,13 +854,13 @@ onBeforeUnmount(() => {
 @media (max-width: 960px) {
   .agent-workspace {
     padding: 0.85rem;
-    min-height: 0;
     grid-template-columns: 1fr;
+    grid-template-rows: clamp(13rem, 32vh, 20rem) minmax(0, 1fr);
+    grid-template-rows: clamp(13rem, 32dvh, 20rem) minmax(0, 1fr);
   }
 
   .agent-chat-shell {
-    min-height: calc(100vh - 1.7rem);
-    min-height: calc(100dvh - 1.7rem);
+    min-height: 0;
   }
 
   .chat-header,
@@ -870,6 +878,8 @@ onBeforeUnmount(() => {
     width: 100%;
     padding: 0;
     gap: 0;
+    grid-template-rows: clamp(11.5rem, 28vh, 15rem) minmax(0, 1fr);
+    grid-template-rows: clamp(11.5rem, 28dvh, 15rem) minmax(0, 1fr);
   }
 
   .agent-chat-shell,
