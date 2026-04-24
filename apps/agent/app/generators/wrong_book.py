@@ -74,10 +74,15 @@ class WrongBookGenerator:
         return self._validated(card)
 
     def generate_patch(self, data: WrongBookInput, *, current_card: dict | None = None) -> dict:
+        origin = data.origin or OriginAssembler.for_wrong_book(
+            due_item_ids=list(data.due_item_ids),
+            due_today_count=data.due_today_count,
+        )
         patch = {
             "state": data.state,
             "payload": self.payload(data).model_dump(mode="json"),
             "actions": [action.model_dump(mode="json") for action in self.actions(data.state)],
+            "origin": origin.model_dump(mode="json", exclude_none=True),
         }
         if current_card is not None:
             validate_card_patch(current_card, patch)

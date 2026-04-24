@@ -177,4 +177,110 @@ describe('useAgentHomeStore', () => {
     expect(card.payload.next_day_suggestions).toEqual(['先复习错题'])
     expect(card.payload.segments.header.total_minutes).toBe(92)
   })
+
+  it('preserves origin on a freshly delivered card so breadcrumbs can render', () => {
+    store.handleStreamEvent('message.start', { message_id: 'message-origin', role: 'assistant' }, { eventId: '10' })
+    store.handleStreamEvent(
+      'content.delta',
+      {
+        index: 0,
+        type: 'card',
+        card: {
+          type: 'card',
+          card_id: 'plan-1',
+          card_type: 'plan_card',
+          card_version: '1.0',
+          state: 'active',
+          payload: { plan_id: 'plan-1', rationale: 'x', tasks: [] },
+          actions: [],
+          meta: { source: 'system' },
+          origin: {
+            type: 'single',
+            refs: [
+              { ref_type: 'diagnostic_test', ref_id: 'dt-1', label: '诊断结果', navigable: true }
+            ],
+            label: null
+          }
+        }
+      },
+      { eventId: '11' }
+    )
+
+    const card = store.messages.value[0].parts[0]
+    expect(card.origin).toBeTruthy()
+    expect(card.origin.type).toBe('single')
+    expect(card.origin.refs).toHaveLength(1)
+    expect(card.origin.refs[0]).toEqual({
+      ref_type: 'diagnostic_test',
+      ref_id: 'dt-1',
+      label: '诊断结果',
+      navigable: true
+    })
+  })
+
+  it('applies card.update patches that include origin so breadcrumbs stay in sync', () => {
+    store.handleStreamEvent('message.start', { message_id: 'message-origin-patch', role: 'assistant' }, { eventId: '20' })
+    store.handleStreamEvent(
+      'content.delta',
+      {
+        index: 0,
+        type: 'card',
+        card: {
+          type: 'card',
+          card_id: 'wrong-1',
+          card_type: 'wrong_book_card',
+          card_version: '1.0',
+          state: 'active',
+          payload: { due_today_count: 0, total_open_count: 1, recent_added_count: 0 },
+          actions: [{ action_id: 'start_review' }],
+          meta: { source: 'system' },
+          origin: { type: 'analytical', refs: [], label: '错题本' }
+        }
+      },
+      { eventId: '21' }
+    )
+
+    store.handleStreamEvent(
+      'card.update',
+      {
+        card_id: 'wrong-1',
+        patch: {
+          payload: { due_today_count: 7, total_open_count: 7 },
+          origin: { type: 'analytical', refs: [], label: '今日待复习 7 条错题' }
+        }
+      },
+      { eventId: '22' }
+    )
+
+    const card = store.messages.value[0].parts[0]
+    expect(card.payload.due_today_count).toBe(7)
+    expect(card.origin.label).toBe('今日待复习 7 条错题')
+  })
+
+  it('coerces non-object origin on a card to null rather than dropping the field', () => {
+    store.handleStreamEvent('message.start', { message_id: 'message-origin-null', role: 'assistant' }, { eventId: '30' })
+    store.handleStreamEvent(
+      'content.delta',
+      {
+        index: 0,
+        type: 'card',
+        card: {
+          type: 'card',
+          card_id: 'noorig-1',
+          card_type: 'plan_card',
+          card_version: '1.0',
+          state: 'active',
+          payload: { plan_id: 'p1', rationale: 'x', tasks: [] },
+          actions: [],
+          meta: {},
+          origin: 'not-an-object'
+        }
+      },
+      { eventId: '31' }
+    )
+
+    const card = store.messages.value[0].parts[0]
+    expect(card).toHaveProperty('origin')
+    expect(card.origin).toBeNull()
+  })
 })
