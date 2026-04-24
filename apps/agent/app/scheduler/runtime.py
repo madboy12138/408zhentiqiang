@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
+from apscheduler.triggers.interval import IntervalTrigger
 
 from app.core.config import settings
 from app.scheduler import jobs
@@ -74,6 +75,17 @@ class SchedulerService:
                 self._recorded("plan_expiry_0010", jobs.run_plan_expiry_job),
                 CronTrigger(hour=0, minute=10, timezone=timezone),
                 id="plan_expiry_0010",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
+            scheduler.add_job(
+                self._recorded("proactive_scan", jobs.run_proactive_scan_job),
+                IntervalTrigger(
+                    seconds=max(30, int(settings.proactive_scan_interval_seconds or 300)),
+                    timezone=timezone,
+                ),
+                id="proactive_scan",
                 replace_existing=True,
                 max_instances=1,
                 coalesce=True,

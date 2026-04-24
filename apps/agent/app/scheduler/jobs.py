@@ -28,6 +28,7 @@ from app.models import (
     WrongBookItem,
 )
 from app.orchestrator.graph import build_agent_graph
+from app.proactive.engine import ProactiveEngine
 from app.services.plan_service import compute_plan_confidence, is_first_plan_for_user, submit_plan_generation
 from app.services.retrospective_service import aggregate_previous_day_evidence
 from app.services.review_selection import (
@@ -476,3 +477,24 @@ def run_plan_expiry_job(
             errors.append({"user_id": user_id, "error": type(exc).__name__, "message": str(exc)})
 
     return JobResult(scanned_users=scanned, triggered_users=triggered, skipped_users=skipped, errors=errors)
+
+
+def run_proactive_scan_job(
+    *,
+    now: datetime | None = None,
+    session_factory: sessionmaker | None = None,
+    graph_factory: GraphFactory | None = None,
+    cooldown_store=None,
+) -> JobResult:
+    result = ProactiveEngine(
+        session_factory=session_factory,
+        graph_factory=graph_factory,
+        cooldown_store=cooldown_store,
+    ).scan(now=now)
+    return JobResult(
+        scanned_users=result.scanned_users,
+        triggered_users=result.triggered_users,
+        skipped_users=result.skipped_users,
+        errors=result.errors,
+        details=result.details,
+    )

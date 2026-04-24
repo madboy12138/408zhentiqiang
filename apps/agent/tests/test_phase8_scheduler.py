@@ -80,7 +80,12 @@ def test_scheduler_service_registers_jobs_and_last_run(monkeypatch) -> None:
     try:
         health = service.health()
         job_ids = {job["id"] for job in health["jobs"]}
-        assert {"daily_retrospective_2230", "wrong_book_due_0000", "plan_expiry_0010"} <= job_ids
+        assert {
+            "daily_retrospective_2230",
+            "wrong_book_due_0000",
+            "plan_expiry_0010",
+            "proactive_scan",
+        } <= job_ids
 
         service._recorded("probe", lambda: jobs.JobResult(scanned_users=1, triggered_users=1))()
         last_runs = service.health()["last_runs"]

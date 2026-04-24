@@ -593,8 +593,8 @@ async def generate_plan(
 - [x] `22:30` 每日任务：按用户时区扫未复盘 → 调用 LangGraph Orchestrator 入口
 - [x] `00:00` 每日任务：错题到期计算（SQL 到期 + 规则毕业；LLM 批量判定预留 hook）
 - [x] `00:10` 每日任务：长期计划整体到期 → pending PlanCard
-- [ ] `ProactiveEngine`：长时间静默检测、薄弱点积累检测、计划阶段切换
-- [ ] 所有触发都走 LangGraph，**禁止调度器直接生成卡片**
+- [x] `ProactiveEngine`：长时间静默检测、薄弱点积累检测、计划阶段切换
+- [x] 所有触发都走 LangGraph，**禁止调度器直接生成卡片**
 - [x] 集成测试：mock 时间推进，验证 22:30 行为
 
 **交付物**：调度器在开发环境连跑 72 小时无故障。
