@@ -16,6 +16,7 @@ from app.generators.summary import (
     SessionSummaryPayload,
     SummaryGenerator,
 )
+from app.generators.wrong_book import WrongBookCard, WrongBookGenerator, WrongBookInput, WrongBookPayload
 
 __all__ = [
     "PendingPlanInput",
@@ -30,4 +31,8 @@ __all__ = [
     "SessionSummaryCard",
     "SessionSummaryPayload",
     "SummaryGenerator",
+    "WrongBookCard",
+    "WrongBookGenerator",
+    "WrongBookInput",
+    "WrongBookPayload",
 ]

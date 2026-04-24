@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.cards.review_question import ReviewQuestionSubmitPayload, build_review_question_card
 from app.cards.review_summary import build_review_summary_card
-from app.cards.wrong_book_card import WRONG_BOOK_CARD_TYPE, build_wrong_book_card
+from app.cards.wrong_book_card import WRONG_BOOK_CARD_TYPE, build_wrong_book_card, build_wrong_book_card_patch
 from app.core.config import settings
 from app.core.errors import api_error
 from app.core.ids import coerce_uuid
@@ -312,19 +312,26 @@ def maybe_sync_wrong_book_card_on_home(
     existing = find_latest_card_by_type(db, user_id=user_id, card_type=WRONG_BOOK_CARD_TYPE)
 
     if existing is not None:
-        patch = {
-            "state": "active" if open_total > 0 else "dismissed",
-            "payload": {
-                "due_today_count": due,
-                "total_open_count": open_total,
-                "recent_added_count": max(int(recent_added_count or 0), 0),
-            },
-            "actions": [
-                {"action_id": "start_review", "label": "开始复习", "kind": "primary", "handler": "server"}
-            ]
-            if open_total > 0
-            else [],
-        }
+        if existing.card.get("state") == "dismissed" and open_total > 0:
+            emit_assistant_message(
+                db,
+                thread=home,
+                content=[
+                    build_wrong_book_card(
+                        due_today_count=due,
+                        total_open_count=open_total,
+                        recent_added_count=recent_added_count,
+                    )
+                ],
+            )
+            return None
+
+        patch = build_wrong_book_card_patch(
+            due_today_count=due,
+            total_open_count=open_total,
+            recent_added_count=recent_added_count,
+            current_card=existing.card,
+        )
         if apply_existing_patch:
             card_id = UUID(str(existing.card["card_id"]))
             patch_message_card(existing.message, card_id=card_id, patch=patch)

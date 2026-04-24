@@ -1,0 +1,78 @@
+[
+  {
+    "name": "empty_wrong_book_dismissed",
+    "kind": "card",
+    "input": {"due_today_count": 0, "total_open_count": 0, "recent_added_count": 0},
+    "expect": {"state": "dismissed", "due_today_count": 0, "total_open_count": 0, "recent_added_count": 0, "action_ids": []}
+  },
+  {
+    "name": "due_today_active",
+    "kind": "card",
+    "input": {"due_today_count": 3, "total_open_count": 7, "recent_added_count": 0},
+    "expect": {"state": "active", "due_today_count": 3, "total_open_count": 7, "recent_added_count": 0, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "recently_added_active",
+    "kind": "card",
+    "input": {"due_today_count": 0, "total_open_count": 5, "recent_added_count": 5},
+    "expect": {"state": "active", "due_today_count": 0, "total_open_count": 5, "recent_added_count": 5, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "open_backlog_active",
+    "kind": "card",
+    "input": {"due_today_count": 0, "total_open_count": 2, "recent_added_count": 0},
+    "expect": {"state": "active", "due_today_count": 0, "total_open_count": 2, "recent_added_count": 0, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "patch_after_review_reduces_due",
+    "kind": "patch",
+    "base": {"due_today_count": 2, "total_open_count": 2, "recent_added_count": 0},
+    "input": {"due_today_count": 0, "total_open_count": 1, "recent_added_count": 0},
+    "expect": {"state": "active", "due_today_count": 0, "total_open_count": 1, "recent_added_count": 0, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "patch_after_all_mastered_dismisses",
+    "kind": "patch",
+    "base": {"due_today_count": 1, "total_open_count": 1, "recent_added_count": 0},
+    "input": {"due_today_count": 0, "total_open_count": 0, "recent_added_count": 0},
+    "expect": {"state": "dismissed", "due_today_count": 0, "total_open_count": 0, "recent_added_count": 0, "action_ids": []}
+  },
+  {
+    "name": "patch_new_wrong_items",
+    "kind": "patch",
+    "base": {"due_today_count": 0, "total_open_count": 1, "recent_added_count": 0},
+    "input": {"due_today_count": 0, "total_open_count": 4, "recent_added_count": 4},
+    "expect": {"state": "active", "due_today_count": 0, "total_open_count": 4, "recent_added_count": 4, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "card_due_equals_open",
+    "kind": "card",
+    "input": {"due_today_count": 8, "total_open_count": 8, "recent_added_count": 1},
+    "expect": {"state": "active", "due_today_count": 8, "total_open_count": 8, "recent_added_count": 1, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "card_due_can_exceed_open_snapshot",
+    "kind": "card",
+    "input": {"due_today_count": 5, "total_open_count": 3, "recent_added_count": 0},
+    "expect": {"state": "active", "due_today_count": 5, "total_open_count": 3, "recent_added_count": 0, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "patch_preserves_recent_zero",
+    "kind": "patch",
+    "base": {"due_today_count": 0, "total_open_count": 5, "recent_added_count": 5},
+    "input": {"due_today_count": 0, "total_open_count": 5, "recent_added_count": 0},
+    "expect": {"state": "active", "due_today_count": 0, "total_open_count": 5, "recent_added_count": 0, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "single_open_item_active",
+    "kind": "card",
+    "input": {"due_today_count": 1, "total_open_count": 1, "recent_added_count": 0},
+    "expect": {"state": "active", "due_today_count": 1, "total_open_count": 1, "recent_added_count": 0, "action_ids": ["start_review"]}
+  },
+  {
+    "name": "large_counts_active",
+    "kind": "card",
+    "input": {"due_today_count": 12, "total_open_count": 42, "recent_added_count": 6},
+    "expect": {"state": "active", "due_today_count": 12, "total_open_count": 42, "recent_added_count": 6, "action_ids": ["start_review"]}
+  }
+]
