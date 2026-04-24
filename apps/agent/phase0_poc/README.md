@@ -16,7 +16,7 @@ v1.4 曾存在的 `anthropic_stability_check.py`（24h Anthropic 稳定性打卡
 ```bash
 python -m venv .venv
 source .venv/bin/activate  # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install langgraph langchain-deepseek pydantic "psycopg[binary]"
+pip install langgraph langchain-deepseek langgraph-checkpoint-postgres pydantic "psycopg[binary]"
 ```
 
 需要的环境变量：
@@ -57,7 +57,7 @@ python apps/agent/phase0_poc/langgraph_deepseek_poc.py
 预期输出顺序：
 
 1. **Provider 冒烟**：deepseek-v4-flash 和 deepseek-v4-pro 各调用一次，都返回 ✅
-2. **Test 1**：输入"我要考研 408，给我做 30 天计划" → router 判 generate_plan → v4-pro 生成 MinimalPlanPayload → persist
+2. **Test 1**：输入"我要考研 408，给我做 30 天计划" → router 判 generate_plan → v4-pro 用 JSON mode 生成 MinimalPlanPayload → persist
 3. **Test 2**：输入"你觉得考研数据结构难吗" → router 判 chat → v4-pro 回复 → persist
 4. **Test 3**：Checkpoint 持久化验证（从 Postgres 读刚才存的 state）
 

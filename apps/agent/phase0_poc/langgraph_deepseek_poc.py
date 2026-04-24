@@ -17,7 +17,7 @@ Phase 0 POC: LangGraph + DeepSeek V4 + PostgresSaver
     export DEEPSEEK_API_KEY=sk-...
     export POC_POSTGRES_URL=postgresql://user:pass@localhost:5432/kaoyan_agent_poc
 
-    pip install langgraph langchain-deepseek pydantic "psycopg[binary]"
+    pip install langgraph langchain-deepseek langgraph-checkpoint-postgres pydantic "psycopg[binary]"
 
     python apps/agent/phase0_poc/langgraph_deepseek_poc.py
 
@@ -110,13 +110,18 @@ def router_node(state: AgentState) -> dict:
 
 def plan_generator_node(state: AgentState) -> dict:
     """v4-pro + structured output 生成 plan payload"""
-    llm = get_generator_llm().with_structured_output(MinimalPlanPayload)
+    llm = get_generator_llm().with_structured_output(MinimalPlanPayload, method="json_mode")
 
-    prompt = f"""为用户 {state['user_id']} 生成一份最小学习计划。
+    prompt = f"""为用户 {state['user_id']} 生成一份最小学习计划，并只输出 JSON object。
 
 用户诉求：{state['user_message']}
 
-要求：plan_id 用 uuid 格式；tasks 给 3-5 条；rationale 说明为何这样安排。"""
+JSON 字段：
+- plan_id：uuid 格式字符串
+- tasks：3-5 条学习任务字符串
+- rationale：说明为何这样安排
+
+禁止输出 Markdown、代码块或 JSON 之外的解释。"""
 
     payload: MinimalPlanPayload = llm.invoke(prompt)
     print(f"[generator] plan_id={payload.plan_id}, tasks={len(payload.tasks)}")
