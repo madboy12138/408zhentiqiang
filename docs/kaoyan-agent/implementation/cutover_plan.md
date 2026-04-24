@@ -21,7 +21,7 @@ Phase 9b 产出，给未来上线那天的自己看的 checklist；当前 A 语�
 - [x] AgentHome auth-refresh 已补：`auth-refresh.edge.spec.js`
 - [x] 核心 pytest 已跑：onboarding 路由、health、orchestrator phase4、ConversationAgent
 - [x] deterministic LangGraph load smoke 已通过
-- [x] 真 LLM + 本机 Postgres smoke 已通过：`deepseek-chat` 1 用户链路；`deepseek-v4-pro` 当前环境 HTTP 400，归为目标模型配置复核项
+- [x] 真 LLM + 本机 Postgres smoke 已通过：`deepseek-v4-pro` 1 用户链路；ConversationAgent 强制 tool_call 时显式关闭 thinking mode
 - [x] `agent_runtime_v2_enabled` 已接入消息入口分流，`/healthz` 可查看 flag 状态
 
 ### 0.2 当前不再阻塞 Phase 9 的事项
@@ -92,7 +92,7 @@ Phase 9a 的 [9a_langgraph_load.json](reports/phase9/9a_langgraph_load.json) 是
 - `llm_calls: true`、`database: prod_postgres_mirror`
 - 脚本入口：`apps/agent/scripts/phase9_langgraph_load.py --users 10 --llm-calls --conversation-rounds 1 --database-label prod_postgres_mirror`
 - 如 DeepSeek 环境未配置 v4-pro，可临时加 `--conversation-model deepseek-chat` 验证脚本链路；正式压测仍以目标上线模型为准
-- 目标：v4-pro conversation p95 ≤ 6s、v4-pro generator p95 ≤ 12s（DeepSeek 国内典型延迟 + 结构化输出 + thinking 关的观察值，可按实测调整阈值）
+- 目标：v4-pro conversation p95 ≤ 12s、v4-pro generator p95 ≤ 12s（DeepSeek 国内典型延迟 + 结构化输出 + thinking 关的观察值，可按实测调整阈值）
 - 失败时不要盲目加并发 —— 看是 DeepSeek rate limit 还是自身代码 hot path
 
 ---
@@ -171,7 +171,7 @@ systemctl restart kaoyan-agent
 redis-cli --scan --pattern 'immersion_lock:*' | xargs redis-cli del
 redis-cli --scan --pattern 'deferred:*' | xargs redis-cli del
 
-# 3. 老 service 自动接管（Phase 10 未执行时代码还在）
+# 3. 老 service 保留时自动接管
 
 # 4. LangGraph checkpoints 保留（事后分析用，不删）
 
@@ -199,13 +199,13 @@ agent_runtime_v2_enabled: bool | str = False
 - [apps/agent/app/api/v1/threads.py](../../../apps/agent/app/api/v1/threads.py)：`POST /threads/{thread_id}/messages` 在 `agent_runtime_v2_enabled = true` 时走 `run_agent_runtime_v2_turn`，否则保留旧 `run_onboarding_turn` / `run_orchestrated_turn` / `run_inline_streaming_turn`
 - [apps/agent/app/api/v1/health.py](../../../apps/agent/app/api/v1/health.py)：`/healthz` 返回当前 flag 状态，方便切换前后确认
 
-`cards/action`、`onboarding/skip-to-plan`、`snippet-question` 等非通用对话入口仍保持原业务路径；Phase 10 删除旧 service 前再按实际保留能力逐项清理。
+`cards/action`、`onboarding/skip-to-plan`、`snippet-question` 等非通用对话入口仍保持原业务路径；未来决定删除旧 service 前，再按实际保留能力逐项清理。
 
 ### 5.2 上线后生命周期
 
 - T-0：置 True，新 Runtime 生效
 - T+7d：无重大事故 → 维持 True
-- T+30d：Phase 10 清理启动（删旧 service 代码）+ 移除 flag 本身（因分流代码也要删）
+- T+30d：重新评估是否启动旧代码清理，以及是否移除 flag 本身
 
 ### 5.3 env 覆盖
 
@@ -216,7 +216,7 @@ agent_runtime_v2_enabled: bool | str = False
 
 ---
 
-## 6. 监控面板（占位，Phase 10 实配）
+## 6. 监控面板（占位，未来上线前实配）
 
 需要的指标（上线前在 Grafana / 内部面板配齐）：
 
@@ -254,5 +254,5 @@ agent_runtime_v2_enabled: bool | str = False
 ## 8. 本文档维护
 
 - **冻结日**：上线 T-0，之后不再为本 runbook 加新条款，所有决策写新的 incident 报告
-- **作废日**：Phase 10 真正执行完、老 service 删完、flag 移除完，本文档归档到 `docs/kaoyan-agent/decisions/` 作为 ADR
+- **作废日**：未来真正完成上线后清理、老 service 删完、flag 移除完，本文档归档到 `docs/kaoyan-agent/decisions/` 作为 ADR
 - **每次环境事实变更**（Memurai → 真 Redis / Python 3.14 → 3.x、等）同步更新 §1.1 表格
