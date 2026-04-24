@@ -1,0 +1,170 @@
+[
+  {
+    "name": "practice_card_without_plan_task",
+    "kind": "question_card",
+    "input": {
+      "context": "practice",
+      "mode": "practice",
+      "session_id": "practice-session-001",
+      "plan_task_id": null,
+      "sequence_number": 1,
+      "total_questions": 3,
+      "question_uid": "q-practice-001",
+      "exam_code": "408",
+      "section": "ds",
+      "title": "线性表",
+      "stem": "线性表的特点是？",
+      "options": [{"key": "A", "text": "一对一"}],
+      "point_ids": ["408-DS-1"],
+      "journey": "journey_5_practice"
+    },
+    "expect": {"card_type": "question_card", "state": "active", "context": "practice", "section": "DS", "action_ids": ["submit"], "has_plan_task_key": true}
+  },
+  {
+    "name": "practice_card_with_plan_task",
+    "kind": "question_card",
+    "input": {
+      "context": "practice",
+      "mode": "practice",
+      "session_id": "practice-session-002",
+      "plan_task_id": "task-001",
+      "sequence_number": 2,
+      "total_questions": 5,
+      "question_uid": "q-practice-002",
+      "exam_code": "408",
+      "section": "OS",
+      "title": "进程调度",
+      "stem": "短作业优先可能导致什么？",
+      "options": [{"key": "A", "text": "饥饿"}],
+      "point_ids": ["408-OS-1"],
+      "journey": "journey_5_practice"
+    },
+    "expect": {"context": "practice", "sequence_number": 2, "plan_task_id": "task-001"}
+  },
+  {
+    "name": "review_card_with_previous_attempt",
+    "kind": "question_card",
+    "input": {
+      "context": "review",
+      "mode": "practice",
+      "session_id": "review-session-001",
+      "plan_task_id": "task-review-001",
+      "wrong_book_item_id": 17,
+      "sequence_number": 1,
+      "total_questions": 2,
+      "question_uid": "q-review-001",
+      "exam_code": "408",
+      "section": "CN",
+      "title": "TCP",
+      "stem": "TCP 使用什么保证可靠传输？",
+      "options": [{"key": "A", "text": "确认与重传"}],
+      "point_ids": ["408-CN-1"],
+      "previous_attempt": {"selected": "B", "correct": false},
+      "journey": "journey_6_wrong_review",
+      "include_review_placeholders": true
+    },
+    "expect": {"context": "review", "wrong_book_item_id": 17, "submitted": false, "selected": null, "action_ids": ["submit"]}
+  },
+  {
+    "name": "mock_exam_question_card",
+    "kind": "question_card",
+    "input": {
+      "context": "mock_exam",
+      "mode": "mock_exam",
+      "session_id": "mock-session-001",
+      "sequence_number": 10,
+      "total_questions": 40,
+      "question_uid": "q-mock-010",
+      "exam_code": "408",
+      "section": "CO",
+      "title": "Cache",
+      "stem": "Cache 命中率提高会减少什么？",
+      "options": [{"key": "A", "text": "平均访存时间"}],
+      "point_ids": ["408-CO-1"],
+      "journey": "journey_9_mock_exam"
+    },
+    "expect": {"context": "mock_exam", "mode": "mock_exam", "sequence_number": 10}
+  },
+  {
+    "name": "practice_submit_correct_patch",
+    "kind": "submit_patch",
+    "base": "practice",
+    "input": {"selected": "A", "correct": true, "correct_answer": "A", "analysis": "A 正确。", "time_spent_ms": 100, "submitted_at": "2026-04-24T08:30:00+00:00"},
+    "expect": {"state": "submitted", "selected": "A", "correct": true, "answer": "A", "time_spent_ms": 100, "action_ids": ["ask_agent"]}
+  },
+  {
+    "name": "practice_submit_wrong_patch",
+    "kind": "submit_patch",
+    "base": "practice",
+    "input": {"selected": "B", "correct": false, "correct_answer": "A", "analysis": "应选择 A。", "time_spent_ms": 200, "submitted_at": "2026-04-24T08:31:00+00:00"},
+    "expect": {"state": "submitted", "selected": "B", "correct": false, "answer": "A", "time_spent_ms": 200, "action_ids": ["ask_agent"]}
+  },
+  {
+    "name": "review_submit_mastered_patch",
+    "kind": "submit_patch",
+    "base": "review",
+    "input": {"selected": "C", "correct": true, "correct_answer": "C", "analysis": "C 正确。", "time_spent_ms": 300, "submitted_at": "2026-04-24T08:32:00+00:00", "mastered": true},
+    "expect": {"state": "submitted", "selected": "C", "correct": true, "mastered": true, "action_ids": ["ask_agent"]}
+  },
+  {
+    "name": "diagnostic_active_card",
+    "kind": "diagnostic_card",
+    "input": {
+      "diagnostic_test_id": "diag-001",
+      "questions": [{"sequence_number": 1, "question_uid": "q-diag-001", "section": "DS", "difficulty": "basic", "title": "栈", "stem": "栈的特点是？", "options": [{"key": "A", "text": "后进先出"}], "point_ids": ["408-DS-2"]}]
+    },
+    "expect": {"card_type": "diagnostic_test", "state": "active", "phase": "basic", "question_count": 1, "action_ids": ["submit"]}
+  },
+  {
+    "name": "diagnostic_completed_patch",
+    "kind": "diagnostic_completed_patch",
+    "input": {
+      "diagnostic_test_id": "diag-002",
+      "questions": [{"sequence_number": 1, "question_uid": "q-diag-002", "section": "OS", "difficulty": "basic", "title": "进程", "stem": "进程是什么？", "options": [{"key": "A", "text": "程序的一次执行"}], "point_ids": ["408-OS-1"]}],
+      "answers": {"q-diag-002": {"selected": "A", "correct": true, "correct_answer": "A"}},
+      "stats": {"correct_count": 1, "question_count": 1, "score": 100.0},
+      "submitted_at": "2026-04-24T08:33:00+00:00"
+    },
+    "expect": {"card_type": "diagnostic_test", "state": "completed", "answer_count": 1, "score": 100.0, "action_ids": []}
+  },
+  {
+    "name": "invalid_review_without_wrong_book_item",
+    "kind": "invalid_question",
+    "input": {
+      "context": "review",
+      "mode": "practice",
+      "session_id": "review-session-002",
+      "sequence_number": 1,
+      "total_questions": 2,
+      "question_uid": "q-review-invalid",
+      "exam_code": "408",
+      "section": "DS",
+      "stem": "缺少 wrong_book_item_id",
+      "options": [{"key": "A", "text": "A"}]
+    },
+    "expect": {"rejected": true}
+  },
+  {
+    "name": "invalid_sequence_rejected",
+    "kind": "invalid_question",
+    "input": {
+      "context": "practice",
+      "mode": "practice",
+      "session_id": "practice-session-003",
+      "sequence_number": 0,
+      "total_questions": 2,
+      "question_uid": "q-invalid-seq",
+      "exam_code": "408",
+      "section": "DS",
+      "stem": "题干",
+      "options": [{"key": "A", "text": "A"}]
+    },
+    "expect": {"rejected": true}
+  },
+  {
+    "name": "invalid_empty_diagnostic_questions",
+    "kind": "invalid_diagnostic",
+    "input": {"diagnostic_test_id": "diag-empty", "questions": []},
+    "expect": {"rejected": true}
+  }
+]

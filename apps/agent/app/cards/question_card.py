@@ -8,8 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field
 QUESTION_CARD_TYPE = "question_card"
 QUESTION_CARD_VERSION = "1.0"
 
-QUESTION_CONTEXTS = ("practice", "review", "diagnostic_inline")
-QUESTION_MODES = ("practice", "timed", "mock")
+QUESTION_CONTEXTS = ("practice", "review", "diagnostic", "diagnostic_inline", "mock_exam")
+QUESTION_MODES = ("practice", "review", "diagnostic", "mock_exam", "timed", "mock")
 
 
 class QuestionCardSubmitPayload(BaseModel):

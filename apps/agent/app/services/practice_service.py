@@ -15,6 +15,7 @@ from app.cards.practice_summary import build_practice_summary_card
 from app.core.config import settings
 from app.core.errors import api_error
 from app.core.time import now_utc
+from app.generators.question import QuestionGenerator, QuestionSubmitPatchInput
 from app.models import (
     LearningActivity,
     PlanTask,
@@ -25,7 +26,6 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
-from app.services.inline_service import ASK_AGENT_ACTION
 from app.services.plan_service import patch_plan_card_task_completed
 from app.services.practice_selection import select_practice_questions
 
@@ -352,20 +352,17 @@ def handle_practice_question_submit(
         _upsert_wrong_book(db, user_id=user_id, question=question, now=now)
     _upsert_mastery(db, user_id=user_id, question=question, correct=correct, now=now)
 
-    card_patch = {
-        "state": "submitted",
-        "payload": {
-            "submitted": True,
-            "selected": selected,
-            "correct": correct,
-            "correct_answer": correct_answer,
-            "answer": correct_answer,
-            "analysis": question.analysis,
-            "time_spent_ms": int(payload.time_spent_ms or 0),
-            "submitted_at": now.isoformat(),
-        },
-        "actions": [ASK_AGENT_ACTION],
-    }
+    card_patch = QuestionGenerator().generate_submit_patch(
+        QuestionSubmitPatchInput(
+            selected=selected,
+            correct=correct,
+            correct_answer=correct_answer,
+            analysis=question.analysis,
+            time_spent_ms=int(payload.time_spent_ms or 0),
+            submitted_at=now,
+        ),
+        current_card=card,
+    )
 
     next_card = build_next_practice_question_card(db, session=session)
     follow_up_messages: list[list[dict]] = []

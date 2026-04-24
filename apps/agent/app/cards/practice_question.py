@@ -1,12 +1,7 @@
 from __future__ import annotations
 
-from uuid import uuid4
-
-from app.cards.question_card import (
-    QUESTION_CARD_TYPE,
-    QUESTION_CARD_VERSION,
-    QuestionCardSubmitPayload,
-)
+from app.cards.question_card import QuestionCardSubmitPayload
+from app.generators.question import QuestionGenerator, QuestionInput
 from app.models import PracticeSession, Question
 
 
@@ -23,27 +18,6 @@ def build_practice_question_card(
     question: Question,
     sequence_number: int,
 ) -> dict:
-    return {
-        "type": "card",
-        "card_id": str(uuid4()),
-        "card_type": QUESTION_CARD_TYPE,
-        "card_version": QUESTION_CARD_VERSION,
-        "state": "active",
-        "payload": {
-            "context": "practice",
-            "mode": "practice",
-            "session_id": str(session.id),
-            "plan_task_id": str(session.plan_task_id) if session.plan_task_id else None,
-            "sequence_number": int(sequence_number),
-            "total_questions": int(session.total_questions),
-            "question_uid": question.question_uid,
-            "exam_code": question.exam_code,
-            "section": str(question.section or "").upper(),
-            "title": question.title,
-            "stem": question.stem,
-            "options": question.options or [],
-            "point_ids": question.point_ids or [],
-        },
-        "actions": [{"action_id": "submit", "label": "提交", "kind": "primary", "handler": "server"}],
-        "meta": {"source": "system", "journey": "journey_5_practice", "exam_code": question.exam_code},
-    }
+    return QuestionGenerator().generate_practice_card(
+        QuestionInput.from_practice(session=session, question=question, sequence_number=sequence_number)
+    )

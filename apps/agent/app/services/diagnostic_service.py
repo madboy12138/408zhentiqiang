@@ -3,31 +3,27 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from uuid import uuid4
 
 from fastapi import status
 from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.cards.diagnostic_test import DIAGNOSTIC_TEST_CARD_TYPE, DIAGNOSTIC_TEST_CARD_VERSION, DiagnosticSubmitPayload
+from app.cards.diagnostic_test import DiagnosticSubmitPayload
 from app.core.errors import api_error
 from app.core.time import now_utc
+from app.generators.question import DiagnosticCardInput, DiagnosticQuestionInput, QuestionGenerator
 from app.models import DiagnosticAnswer, DiagnosticTest, Question, UserKnowledgeState
 from app.services.diagnostic_seed import load_seed_questions
 
 
+_QUESTION_GENERATOR = QuestionGenerator()
+
+
 def _question_payload(sequence_number: int, question: Question, *, difficulty: str) -> dict:
-    return {
-        "sequence_number": sequence_number,
-        "question_uid": question.question_uid,
-        "section": str(question.section or "").upper(),
-        "difficulty": difficulty,
-        "title": question.title,
-        "stem": question.stem,
-        "options": question.options or [],
-        "point_ids": question.point_ids or [],
-    }
+    return _QUESTION_GENERATOR.diagnostic_question_payload(
+        DiagnosticQuestionInput.from_question(sequence_number=sequence_number, question=question, difficulty=difficulty)
+    )
 
 
 def build_diagnostic_card(db: Session, *, user_id: int) -> dict:
@@ -36,29 +32,12 @@ def build_diagnostic_card(db: Session, *, user_id: int) -> dict:
     db.flush()
 
     questions = [
-        _question_payload(item.sequence_number, question, difficulty=item.difficulty)
+        DiagnosticQuestionInput.from_question(sequence_number=item.sequence_number, question=question, difficulty=item.difficulty)
         for item, question in load_seed_questions(db)
     ]
-    return {
-        "type": "card",
-        "card_id": str(uuid4()),
-        "card_type": DIAGNOSTIC_TEST_CARD_TYPE,
-        "card_version": DIAGNOSTIC_TEST_CARD_VERSION,
-        "state": "active",
-        "payload": {
-            "phase": "basic",
-            "diagnostic_test_id": str(test.id),
-            "questions": questions,
-            "answers": {},
-        },
-        "actions": [{"action_id": "submit", "label": "提交诊断", "kind": "primary", "handler": "server"}],
-        "meta": {
-            "source": "system",
-            "journey": "journey_1_onboarding",
-            "context": "diagnostic_inline",
-            "exam_code": "408",
-        },
-    }
+    return _QUESTION_GENERATOR.generate_diagnostic_card(
+        DiagnosticCardInput(diagnostic_test_id=str(test.id), questions=questions)
+    )
 
 
 def _normalize_selected(value: str) -> str:
@@ -188,17 +167,22 @@ def handle_diagnostic_submit(db: Session, *, user_id: int, payload: DiagnosticSu
     db.flush()
     return DiagnosticSubmitResult(
         response_result={"diagnostic_test_id": str(test.id), "score": float(score), "correct_count": correct_count},
-        completed_payload={
-            "phase": "basic",
-            "diagnostic_test_id": str(test.id),
-            "questions": [
-                _question_payload(item.sequence_number, question, difficulty=item.difficulty)
-                for item, question in seed_rows
-            ],
-            "answers": completed_answers,
-            "stats": stats,
-            "submitted_at": now.isoformat(),
-        },
+        completed_payload=_QUESTION_GENERATOR.diagnostic_payload(
+            DiagnosticCardInput(
+                diagnostic_test_id=str(test.id),
+                questions=[
+                    DiagnosticQuestionInput.from_question(
+                        sequence_number=item.sequence_number,
+                        question=question,
+                        difficulty=item.difficulty,
+                    )
+                    for item, question in seed_rows
+                ],
+                answers=completed_answers,
+                stats=stats,
+                submitted_at=now.isoformat(),
+            )
+        ).model_dump(mode="json", exclude_none=True),
         diagnostic_test_id=str(test.id),
         stats=stats,
     )

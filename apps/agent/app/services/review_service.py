@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.errors import api_error
 from app.core.ids import coerce_uuid
 from app.core.time import now_utc
+from app.generators.question import QuestionGenerator, QuestionSubmitPatchInput
 from app.models import (
     LearningActivity,
     PlanTask,
@@ -26,7 +27,6 @@ from app.models import (
     Thread,
     WrongBookItem,
 )
-from app.services.inline_service import ASK_AGENT_ACTION
 from app.services.plan_service import patch_plan_card_task_completed
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
@@ -501,21 +501,18 @@ def handle_review_question_submit(
     session.correct_count = int(session.correct_count or 0) + (1 if correct else 0)
     session.total_time_ms = int(session.total_time_ms or 0) + int(payload.time_spent_ms or 0)
 
-    card_patch = {
-        "state": "submitted",
-        "payload": {
-            "submitted": True,
-            "selected": selected,
-            "correct": correct,
-            "correct_answer": correct_answer,
-            "answer": correct_answer,
-            "analysis": question.analysis,
-            "time_spent_ms": int(payload.time_spent_ms or 0),
-            "submitted_at": now.isoformat(),
-            "mastered": mastered_after,
-        },
-        "actions": [ASK_AGENT_ACTION],
-    }
+    card_patch = QuestionGenerator().generate_submit_patch(
+        QuestionSubmitPatchInput(
+            selected=selected,
+            correct=correct,
+            correct_answer=correct_answer,
+            analysis=question.analysis,
+            time_spent_ms=int(payload.time_spent_ms or 0),
+            submitted_at=now,
+            mastered=mastered_after,
+        ),
+        current_card=card,
+    )
 
     next_card = build_next_review_question_card(db, session=session)
     follow_up_messages: list[list[dict]] = []

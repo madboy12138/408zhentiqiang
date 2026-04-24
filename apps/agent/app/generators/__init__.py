@@ -10,6 +10,16 @@ from app.generators.plan import (
     PlanGenerator,
     PlanTaskInput,
 )
+from app.generators.question import (
+    DiagnosticCard,
+    DiagnosticCardInput,
+    DiagnosticQuestionInput,
+    QuestionCard,
+    QuestionGenerator,
+    QuestionInput,
+    QuestionPayload,
+    QuestionSubmitPatchInput,
+)
 from app.generators.retrospective import (
     RetrospectiveCard,
     RetrospectiveGenerator,
@@ -45,7 +55,15 @@ __all__ = [
     "PlanGenerationResultPatchInput",
     "PlanGenerator",
     "PlanTaskInput",
+    "DiagnosticCard",
+    "DiagnosticCardInput",
+    "DiagnosticQuestionInput",
     "CompletedSelfAssessmentInput",
+    "QuestionCard",
+    "QuestionGenerator",
+    "QuestionInput",
+    "QuestionPayload",
+    "QuestionSubmitPatchInput",
     "PracticeSummaryInput",
     "ReviewSummaryInput",
     "RetrospectiveCard",

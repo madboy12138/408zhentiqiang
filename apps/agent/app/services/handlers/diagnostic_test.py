@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.cards.diagnostic_test import DIAGNOSTIC_TEST_CARD_TYPE, DiagnosticSubmitPayload
 from app.core.config import settings
+from app.generators.question import DiagnosticCardInput, QuestionGenerator
 from app.services.diagnostic_service import handle_diagnostic_submit
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 from app.services.plan_service import create_pending_plan_card, submit_plan_generation
@@ -31,7 +32,10 @@ class DiagnosticTestSubmitHandler(CardActionHandler):
 
         return HandlerResult(
             response_result=result.response_result,
-            card_patch={"state": "completed", "payload": result.completed_payload, "actions": []},
+            card_patch=QuestionGenerator().generate_diagnostic_completed_patch(
+                DiagnosticCardInput.model_validate(result.completed_payload),
+                current_card=context.card,
+            ),
             idempotency_action="diagnostic_test.submit",
             follow_up_messages=[[plan_card]],
             post_commit=lambda: submit_plan_generation(
