@@ -22,6 +22,7 @@ CoachPersona = Literal["gentle", "sparring", "balanced"]
 
 DEFAULT_COACH_PERSONA: CoachPersona = "balanced"
 CONVERSATION_TOOL_CHOICE = "required"
+CONVERSATION_THINKING_DISABLED = {"type": "disabled"}
 
 PERSONA_PROMPTS: dict[CoachPersona, str] = {
     "gentle": (
@@ -172,6 +173,12 @@ def _load_coach_persona(state: AgentState) -> CoachPersona:
     return _normalize_persona(state.get("coach_persona"))
 
 
+def _conversation_thinking(model: str) -> dict[str, str] | None:
+    if model in {"deepseek-v4-pro", "deepseek-reasoner"}:
+        return CONVERSATION_THINKING_DISABLED
+    return None
+
+
 def _system_prompt(persona: CoachPersona) -> str:
     persona_prompt = PERSONA_PROMPTS.get(persona) or PERSONA_PROMPTS[DEFAULT_COACH_PERSONA]
     return (
@@ -299,13 +306,15 @@ def _tool_update(state: AgentState, *, tool_name: str, arguments: dict[str, Any]
 
 async def converse_with_llm(state: AgentState) -> dict[str, Any]:
     persona = _load_coach_persona(state)
+    model = settings.deepseek_conversation_model
     tool_call = await deepseek.chat_completion_tool(
         messages=_conversation_messages(state, persona=persona),
         timeout_seconds=int(settings.llm_plan_timeout_seconds),
         temperature=0.2,
-        model=settings.deepseek_conversation_model,
+        model=model,
         tools=CONVERSATION_TOOL_SCHEMA,
         tool_choice=CONVERSATION_TOOL_CHOICE,
+        thinking=_conversation_thinking(model),
     )
     update = _tool_update(state, tool_name=tool_call.name, arguments=tool_call.arguments)
     update["coach_persona"] = persona

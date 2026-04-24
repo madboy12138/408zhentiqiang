@@ -315,6 +315,12 @@ def _assert_live_llm_result(result: dict[str, Any]) -> None:
         raise RuntimeError(f"live LLM call fell back: {reason or 'unknown'}")
 
 
+def _conversation_threshold_ms(model: str) -> int:
+    if model in {"deepseek-v4-pro", "deepseek-reasoner"}:
+        return 12000
+    return 6000
+
+
 def _database_label(*, database_url: str | None, explicit_label: str | None, llm_calls: bool) -> str:
     if explicit_label:
         return explicit_label
@@ -357,6 +363,7 @@ def run_load(
             engine, SessionLocal = _build_temp_session_factory(db_path)
         _patch_runtime(SessionLocal)
         thread_ids, seeded_user_ids = _seed_users(SessionLocal, users=users, run_id=run_id)
+        active_conversation_model = conversation_model or settings.deepseek_conversation_model
         scenarios = []
         if llm_calls:
             rounds = max(1, min(int(conversation_rounds or 1), 5))
@@ -367,7 +374,7 @@ def run_load(
                         users=users,
                         thread_ids=thread_ids,
                         state_factory=_llm_chat_state(round_index),
-                        threshold_ms=6000,
+                        threshold_ms=_conversation_threshold_ms(active_conversation_model),
                         result_validator=_assert_live_llm_result,
                     )
                 )
@@ -401,7 +408,7 @@ def run_load(
                 llm_calls=llm_calls,
             ),
             "conversation_rounds": max(1, min(int(conversation_rounds or 1), 5)) if llm_calls else 0,
-            "conversation_model": conversation_model or (settings.deepseek_conversation_model if llm_calls else ""),
+            "conversation_model": active_conversation_model if llm_calls else "",
             "seeded_user_count": len(seeded_user_ids),
             "seeded_data_cleanup": bool(database_url and cleanup_seeded_data),
             "scenarios": [scenario.to_dict() for scenario in scenarios],

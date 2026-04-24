@@ -611,7 +611,7 @@ async def generate_plan(
 - [x] Playwright E2E 当前套件全绿：AgentHome 布局、卡片 surface、认证错误态、账号恢复、AgentHome auth-refresh
 - [x] 核心后端 pytest 通过：onboarding 路由、health、orchestrator phase4、ConversationAgent
 - [x] deterministic LangGraph load smoke 通过，确认本地编排 + persist 基线无回归
-- [x] 真 LLM + 本机 Postgres smoke 通过：`deepseek-chat` 1 用户链路可跑通；`deepseek-v4-pro` 当前环境返回 HTTP 400，归为模型/账号配置问题，不阻塞 A 语境验收
+- [x] 真 LLM + 本机 Postgres smoke 通过：`deepseek-v4-pro` 1 用户链路可跑通；ConversationAgent 对强制 tool_call 显式关闭 thinking mode，避免 `tool_choice="required"` 被 reasoner 路径拒绝
 - [x] `account-recovery.edge.spec.js` 从 known-fail 恢复，`.dev-code-tip` 正常渲染
 - [x] `auth-refresh.edge.spec.js` 已按 AgentHome 新路径重写
 - [x] `agent_runtime_v2_enabled` 已接入消息入口分流，并在 `/healthz` 暴露当前状态
