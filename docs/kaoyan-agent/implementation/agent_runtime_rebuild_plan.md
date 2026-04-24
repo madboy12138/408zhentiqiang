@@ -522,7 +522,7 @@ async def generate_plan(
 **目标**：沉浸期硬栏生效，Proactive / 延迟事件能正确排队。
 
 **任务**：
-- [ ] `apps/agent/state/redis_client.py`：SessionState 抽象（immersion_lock 读写）
+- [x] `apps/agent/state/redis_client.py`：SessionState 抽象（immersion_lock 读写）
 - [ ] `apps/agent/orchestrator/nodes/immersion.py`：immersion_check 节点
 - [ ] `apps/agent/orchestrator/deferred_queue.py`：Redis list + pub/sub 实现的延迟队列
 - [ ] `apps/agent/orchestrator/nodes/defer.py`：defer 节点

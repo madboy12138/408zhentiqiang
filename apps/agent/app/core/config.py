@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     database_url: str = DEFAULT_DATABASE_URL
     database_schema: str = "kaoyan_agent"
     langgraph_checkpoint_schema: str = "langgraph_checkpoints"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    immersion_lock_ttl_seconds: int = 7200
 
     secret_key: str = DEFAULT_SECRET_KEY
     jwt_algorithm: str = "HS256"

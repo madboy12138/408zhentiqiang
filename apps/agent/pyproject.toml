@@ -18,7 +18,8 @@ dependencies = [
   "jsonschema>=4.21.0",
   "python-multipart>=0.0.9",
   "langgraph>=1.1.0",
-  "langgraph-checkpoint-postgres>=3.0.0"
+  "langgraph-checkpoint-postgres>=3.0.0",
+  "redis>=5.0"
 ]
 
 [project.optional-dependencies]
