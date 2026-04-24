@@ -1,16 +1,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from uuid import uuid4
-
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from app.cards.onboarding_welcome import (
-    ONBOARDING_WELCOME_CARD_TYPE,
-    ONBOARDING_WELCOME_CARD_VERSION,
-    build_onboarding_progress_payload,
-)
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.models import DiagnosticTest, PlanGeneration, SelfAssessment, StudyPlan
 
@@ -65,16 +58,3 @@ def derive_onboarding_stage(db: Session, *, user_id: int) -> OnboardingStage:
         has_diagnostic_completed=has_diagnostic_completed,
         has_active_plan=has_active_plan,
     )
-
-
-def build_onboarding_welcome_card(stage: str) -> dict:
-    return {
-        "type": "card",
-        "card_id": str(uuid4()),
-        "card_type": ONBOARDING_WELCOME_CARD_TYPE,
-        "card_version": ONBOARDING_WELCOME_CARD_VERSION,
-        "state": "archived" if stage == "completed" else "active",
-        "payload": build_onboarding_progress_payload(stage),
-        "actions": [],
-        "meta": {"source": "system", "journey": "journey_1_onboarding", "exam_code": "408"},
-    }

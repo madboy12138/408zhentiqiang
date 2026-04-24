@@ -8,18 +8,10 @@ import ExamCountdownBadge from '../components/countdown/ExamCountdownBadge.vue'
 import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
 import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
 
-const HIDDEN_HOME_CARD_TYPES = new Set([
-  'greeting',
-  'home_ask_agent_card',
-  'onboarding_welcome'
-])
-
 const CARD_META = {
   concept_explanation_card: { label: '网课', tone: 'reading', filter: 'reading' },
   daily_retrospective: { label: '复盘', tone: 'review', filter: 'review' },
   diagnostic_test: { label: '测试', tone: 'test', filter: 'test' },
-  greeting: { label: '消息', tone: 'reading', filter: 'reading' },
-  onboarding_welcome: { label: '引导', tone: 'plan', filter: 'plan' },
   plan_card: { label: '计划', tone: 'plan', filter: 'plan' },
   practice_question: { label: '测试', tone: 'test', filter: 'test' },
   practice_summary: { label: '测试', tone: 'test', filter: 'test' },
@@ -238,12 +230,8 @@ function firstText(...values) {
   return ''
 }
 
-function shouldHideHomePart(part) {
-  return part?.type === 'card' && HIDDEN_HOME_CARD_TYPES.has(String(part.card_type || ''))
-}
-
 function visibleHomeMessageParts(parts) {
-  return (Array.isArray(parts) ? parts : []).filter((part) => !shouldHideHomePart(part))
+  return Array.isArray(parts) ? parts : []
 }
 
 function cardTitle(card) {
@@ -255,8 +243,6 @@ function cardTitle(card) {
     concept_explanation_card: '概念解释',
     daily_retrospective: '今日复盘',
     diagnostic_test: '8 题基础诊断',
-    greeting: '今日问候',
-    onboarding_welcome: '开始学习助手',
     plan_card: '学习计划',
     practice_question: '练习题',
     practice_summary: '练习总结',

@@ -70,8 +70,5 @@ describe('agent card registry', () => {
       'session_summary',
       'wrong_book_card'
     ])
-    expect(resolveCardRenderer({ card_type: 'greeting', card_version: '1.0' })).toBeNull()
-    expect(resolveCardRenderer({ card_type: 'home_ask_agent_card', card_version: '1.0' })).toBeNull()
-    expect(resolveCardRenderer({ card_type: 'onboarding_welcome', card_version: '1.0' })).toBeNull()
   })
 })

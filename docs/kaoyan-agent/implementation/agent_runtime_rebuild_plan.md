@@ -640,8 +640,8 @@ async def generate_plan(
 
 - [ ] README / architecture 文档更新：记录 Agent Runtime 当前入口、验证命令、feature flag 用法
 - [ ] LangGraph / LangChain / DeepSeek 相关依赖版本锁定：记录当前可用组合，升级单独评估
-- [ ] 无引用扫描：列出候选旧 service / card schema / 前端 view，但不批量删除
-- [ ] 老 card schema 清理：只删除确认无运行期引用、无历史渲染价值的文件
+- [x] 无引用扫描：第一批确认 deprecated home cards 与 legacy draft migration 可删除；旧 service / 旧学习端路由继续保留
+- [x] 老 card schema 清理：删除 `greeting` / `home_ask_agent_card` / `onboarding_welcome` 后端兼容代码与前端旧分类残留
 - [ ] `cutover_plan.md` 明确标记为未来上线参考，不作为当前执行计划
 
 **当前明确不做**：

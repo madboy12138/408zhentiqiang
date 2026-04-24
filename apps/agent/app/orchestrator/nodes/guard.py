@@ -96,22 +96,6 @@ class DiagnosticTestPayload(_PayloadModel):
     answers: dict
 
 
-class HomeAskAgentPayload(_PayloadModel):
-    title: str
-    hint: str
-
-
-class OnboardingWelcomePayload(_PayloadModel):
-    current_step: str
-    steps: list[dict]
-
-
-class GreetingPayload(_PayloadModel):
-    title: str
-    message: str
-    streak_days: int
-
-
 SYSTEM_FIELD_DENY_LIST: dict[str, frozenset[str]] = {
     "question_card": frozenset(
         {
@@ -229,9 +213,6 @@ PAYLOAD_MODELS: dict[str, type[_PayloadModel]] = {
     "daily_retrospective": DailyRetrospectivePayload,
     "self_assessment": SelfAssessmentPayload,
     "diagnostic_test": DiagnosticTestPayload,
-    "home_ask_agent_card": HomeAskAgentPayload,
-    "onboarding_welcome": OnboardingWelcomePayload,
-    "greeting": GreetingPayload,
 }
 
 
@@ -317,22 +298,6 @@ PAYLOAD_JSON_SCHEMAS: dict[str, dict] = {
             "diagnostic_test_id": {"type": "string", "minLength": 1},
             "questions": {"type": "array", "minItems": 1},
             "answers": {"type": "object"},
-        },
-    ),
-    "home_ask_agent_card": _object_schema(
-        ["title", "hint"],
-        {"title": {"type": "string", "minLength": 1}, "hint": {"type": "string"}},
-    ),
-    "onboarding_welcome": _object_schema(
-        ["current_step", "steps"],
-        {"current_step": {"type": "string", "minLength": 1}, "steps": {"type": "array"}},
-    ),
-    "greeting": _object_schema(
-        ["title", "message", "streak_days"],
-        {
-            "title": {"type": "string", "minLength": 1},
-            "message": {"type": "string"},
-            "streak_days": {"type": "integer", "minimum": 0},
         },
     ),
 }

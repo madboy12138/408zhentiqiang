@@ -23,15 +23,7 @@ CardType = Literal[
     "review_question",
     "practice_summary",
     "review_summary",
-    # Legacy / deprecated card types kept for 90 days of historical rendering.
-    "home_ask_agent_card",
-    "onboarding_welcome",
-    "greeting",
 ]
-
-DEPRECATED_CARD_TYPES: frozenset[str] = frozenset(
-    {"home_ask_agent_card", "onboarding_welcome", "greeting"}
-)
 
 CardState = Literal["pending", "active", "in_progress", "submitted", "completed", "dismissed", "error", "failed", "archived"]
 CardActionKind = Literal["primary", "secondary", "danger", "ghost"]
@@ -49,8 +41,6 @@ DAILY_RETROSPECTIVE_ACTIONS = frozenset(
 )
 SELF_ASSESSMENT_ACTIONS = frozenset({"submit", "retake", "dismiss"})
 DIAGNOSTIC_TEST_ACTIONS = frozenset({"submit", "dismiss"})
-LEGACY_HOME_ACTIONS = frozenset({"ask_agent", "dismiss"})
-LEGACY_PASSIVE_ACTIONS = frozenset({"dismiss"})
 
 CARD_ACTION_WHITELIST: dict[str, frozenset[str]] = {
     "plan_card": PLAN_CARD_ACTIONS,
@@ -65,9 +55,6 @@ CARD_ACTION_WHITELIST: dict[str, frozenset[str]] = {
     "review_question": QUESTION_CARD_ACTIONS,
     "practice_summary": SESSION_SUMMARY_ACTIONS,
     "review_summary": SESSION_SUMMARY_ACTIONS,
-    "home_ask_agent_card": LEGACY_HOME_ACTIONS,
-    "onboarding_welcome": LEGACY_PASSIVE_ACTIONS,
-    "greeting": LEGACY_PASSIVE_ACTIONS,
 }
 
 

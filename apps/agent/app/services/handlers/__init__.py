@@ -7,7 +7,6 @@ from app.services.handlers.daily_retrospective import (
     DailyRetrospectiveSkipNextPlanHandler,
 )
 from app.services.handlers.diagnostic_test import DiagnosticTestSubmitHandler
-from app.services.handlers.home_ask_agent_card import HomeAskAgentCardAskAgentHandler
 from app.services.handlers.plan_card import PlanCardAdoptHandler, PlanCardRegenerateHandler
 from app.services.handlers.question_card import QuestionCardAskAgentHandler, QuestionCardSubmitHandler
 from app.services.handlers.self_assessment import SelfAssessmentSubmitHandler
@@ -33,7 +32,6 @@ register(DiagnosticTestSubmitHandler())
 register(PlanCardAdoptHandler())
 register(PlanCardRegenerateHandler())
 register(WrongBookCardStartReviewHandler())
-register(HomeAskAgentCardAskAgentHandler())
 register(DailyRetrospectiveAddReflectionHandler())
 register(DailyRetrospectiveSkipNextPlanHandler())
 register(DailyRetrospectiveGenerateNextDayPlanHandler())

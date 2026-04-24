@@ -7,14 +7,12 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 
-from app.cards.home_ask_agent_card import build_home_ask_agent_card
 from app.core.config import settings
-from app.models import AdHocIntent, LearningActivity, Message, PlanTask, StudyPlan, Thread, ThreadEvent
+from app.models import AdHocIntent, LearningActivity, Message, PlanTask, StudyPlan, ThreadEvent
 from app.services import background_tasks, concept_service, deepseek
 from app.services.inline import tool_runner
-from app.services.thread_events import emit_assistant_message
 from app.services.tools import classify_ad_hoc_intent
-from tests.helpers import auth_headers, create_home_thread, find_first_card, patch_inline_session_local, post_card_action, read_thread_stream
+from tests.helpers import auth_headers, create_home_thread, patch_inline_session_local, read_thread_stream
 
 
 def _create_active_plan(SessionLocal) -> None:
@@ -46,23 +44,13 @@ def _create_active_plan(SessionLocal) -> None:
         db.commit()
 
 
-def _seed_home_ask_agent_card(SessionLocal, *, home_thread_id: str) -> None:
-    # v2.3 附录 B.9.3: home_ask_agent_card 不再自动 emit；测试需要触发 ask_agent action 时手动注入历史卡。
-    with SessionLocal() as db:
-        thread = db.scalar(select(Thread).where(Thread.id == UUID(home_thread_id)))
-        emit_assistant_message(db, thread=thread, content=[build_home_ask_agent_card(user_id=42)])
-        db.commit()
-
-
 def _open_inline_thread(app_client, SessionLocal) -> str:
     _create_active_plan(SessionLocal)
     home = create_home_thread(app_client)
     read_thread_stream(app_client, thread_id=home["id"])
-    _seed_home_ask_agent_card(SessionLocal, home_thread_id=home["id"])
-    card = find_first_card(SessionLocal, card_type="home_ask_agent_card")
-    response = post_card_action(app_client, card_id=card["card_id"], action_id="ask_agent")
+    response = app_client.post(f"/api/v1/threads/{home['id']}/inline", headers=auth_headers())
     assert response.status_code == 200
-    return response.json()["result"]["thread_id"]
+    return response.json()["id"]
 
 
 def test_orchestration_three_tool_chain_emits_card_delta_and_side_effects(app_client, sqlite_engine, monkeypatch) -> None:

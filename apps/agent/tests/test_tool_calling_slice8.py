@@ -7,14 +7,12 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 
-from app.cards.home_ask_agent_card import build_home_ask_agent_card
 from app.core.config import settings
 from app.models import Message, PlanTask, StudyPlan, Thread, ThreadEvent, UserKnowledgeState
 from app.services import background_tasks, deepseek
 from app.services.inline import tool_runner
-from app.services.thread_events import emit_assistant_message
 from app.services.tools import lookup, to_deepseek_tools
-from tests.helpers import auth_headers, create_home_thread, find_first_card, patch_inline_session_local, post_card_action, read_thread_stream
+from tests.helpers import auth_headers, create_home_thread, patch_inline_session_local, read_thread_stream
 
 
 def _today():
@@ -82,23 +80,13 @@ def _run_background_orchestrator(monkeypatch, SessionLocal, fake_stream) -> None
     monkeypatch.setattr(deepseek, "stream_chat_completion", fake_stream)
 
 
-def _seed_home_ask_agent_card(SessionLocal, *, home_thread_id: str, user_id: int = 42) -> None:
-    # v2.3 附录 B.9.3: home_ask_agent_card 不再自动 emit；测试需要触发 ask_agent 时手动注入历史卡。
-    with SessionLocal() as db:
-        thread = db.scalar(select(Thread).where(Thread.id == UUID(home_thread_id)))
-        emit_assistant_message(db, thread=thread, content=[build_home_ask_agent_card(user_id=user_id)])
-        db.commit()
-
-
 def _open_home_inline(app_client, SessionLocal) -> str:
     _create_active_plan(SessionLocal)
     home = create_home_thread(app_client)
     read_thread_stream(app_client, thread_id=home["id"])
-    _seed_home_ask_agent_card(SessionLocal, home_thread_id=home["id"])
-    card = find_first_card(SessionLocal, card_type="home_ask_agent_card")
-    response = post_card_action(app_client, card_id=card["card_id"], action_id="ask_agent")
+    response = app_client.post(f"/api/v1/threads/{home['id']}/inline", headers=auth_headers())
     assert response.status_code == 200
-    return response.json()["result"]["thread_id"]
+    return response.json()["id"]
 
 
 def _post_inline(app_client, inline_thread_id: str, text: str = "我今天有什么计划"):
@@ -129,38 +117,6 @@ def test_tool_registry_exports_two_read_only_tools() -> None:
     assert lookup("get_mastery_summary").is_side_effect is False
     assert tools[0]["type"] == "function"
     assert "parameters" in tools[0]["function"]
-
-
-def test_home_ask_agent_card_creates_reuses_thread_and_forced_error(app_client, sqlite_engine, monkeypatch) -> None:
-    _, SessionLocal = sqlite_engine
-    _create_active_plan(SessionLocal)
-    home = create_home_thread(app_client)
-    read_thread_stream(app_client, thread_id=home["id"])
-    _seed_home_ask_agent_card(SessionLocal, home_thread_id=home["id"])
-    card = find_first_card(SessionLocal, card_type="home_ask_agent_card")
-
-    first = post_card_action(app_client, card_id=card["card_id"], action_id="ask_agent")
-    second = post_card_action(app_client, card_id=card["card_id"], action_id="ask_agent")
-
-    assert first.status_code == 200
-    assert second.status_code == 200
-    assert second.json()["result"]["thread_id"] == first.json()["result"]["thread_id"]
-    with SessionLocal() as db:
-        system_message = db.scalar(
-            select(Message).where(Message.thread_id == UUID(first.json()["result"]["thread_id"]), Message.role == "system")
-        )
-        inline_count = db.scalar(select(func.count()).select_from(Thread).where(Thread.kind == "inline"))
-    snapshot = system_message.meta["context_snapshot"]
-    assert snapshot["source"] == "home"
-    assert snapshot["user_profile"]["exam_code"] is None
-    assert inline_count == 1
-
-    monkeypatch.setattr(settings, "agent_force_action_error", "home_ask_agent_card.ask_agent")
-    forced = post_card_action(app_client, card_id=card["card_id"], action_id="ask_agent")
-    assert forced.status_code == 500
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(Thread).where(Thread.kind == "inline")) == 1
-    monkeypatch.setattr(settings, "agent_force_action_error", "")
 
 
 def test_home_sticky_composer_endpoint_creates_reuses_home_inline(app_client, sqlite_engine) -> None:
