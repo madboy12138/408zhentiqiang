@@ -4,10 +4,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-from app.api.v1 import cards, health, me, onboarding, snippet, threads
+from app.api.v1 import cards, health, me, onboarding, scheduler, snippet, threads
 from app.core.config import settings
 from app.db.bootstrap import load_model_modules
 from app.db.session import SessionLocal
+from app.scheduler.runtime import get_scheduler_service
 from app.services.card_service import cleanup_expired_idempotency_keys
 from app.services.diagnostic_seed import validate_diagnostic_seed
 
@@ -22,7 +23,12 @@ async def lifespan(_app: FastAPI):
         validate_diagnostic_seed(db)
     finally:
         db.close()
-    yield
+    scheduler_service = get_scheduler_service()
+    scheduler_service.start()
+    try:
+        yield
+    finally:
+        scheduler_service.shutdown()
 
 
 app = FastAPI(
@@ -46,3 +52,4 @@ app.include_router(threads.router, prefix="/api/v1", tags=["agent"])
 app.include_router(cards.router, prefix="/api/v1", tags=["agent"])
 app.include_router(onboarding.router, prefix="/api/v1", tags=["agent"])
 app.include_router(snippet.router, prefix="/api/v1", tags=["agent"])
+app.include_router(scheduler.router, prefix="/api/v1", tags=["scheduler"])

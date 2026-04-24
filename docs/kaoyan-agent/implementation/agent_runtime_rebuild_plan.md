@@ -175,7 +175,7 @@ Gap 分析显示：
 | **ConversationAgent** | 主对话回应、coach_persona 语气落地、tool-calling 触发卡片生成 | LangGraph 节点（deepseek-v4-pro）| 不直接写硬数据 |
 | **Generators** | 按 card_type 生成合法 payload；接受 Orchestrator 注入的硬数据 | Pydantic AI 结构化输出 + LangGraph 节点包装 | 不决定何时生成、不跨卡调度 |
 | **State Store** | 状态真相源，所有模块读同一份 | PostgreSQL + Redis + LangGraph Checkpointer | 不做业务逻辑 |
-| **Scheduler** | 时间触发（22:30 复盘、到期批处理）| APScheduler（独立进程）| 不绕过 Orchestrator 直接推卡 |
+| **Scheduler** | 时间触发（22:30 复盘、到期批处理）| APScheduler（独立于 LangGraph 的同进程线程池）| 不绕过 Orchestrator 直接推卡 |
 | **ProactiveEngine** | 监测推送机会，走标准 Orchestrator 入口 | 独立 Python 服务调用 LangGraph | 不做硬编码推送 |
 
 **最重要的铁律**：**所有卡片生成路径必须经过 LangGraph Orchestrator**。没有旁路、没有后门。旧 service 里"service 直接 emit 卡片"的模式一律废除。
@@ -235,11 +235,12 @@ Gap 分析显示：
 
 ### 2.3 任务调度
 
-**APScheduler**（独立于 LangGraph），按 user 时区调度。任务类型：
+**APScheduler**（独立于 LangGraph 的同进程线程池），按 user 时区调度。任务类型：
 
 - 每日 22:30 检查未复盘用户 → 调用 LangGraph Orchestrator 入口
-- 每日 00:00 错题到期批处理（调用模型批量判定）
-- 每周 / 每阶段的长期计划节奏检查
+- 每日 00:00 错题到期批处理（SQL 到期 + 规则毕业；LLM 批量判定预留 hook）
+- 每日 00:10 检查长期计划整体到期 → 生成下一份 pending PlanCard
+- 每周 / 每阶段的长期计划节奏检查由 ProactiveEngine 监测
 
 **不引入 Celery/RQ** —— MVP 阶段 APScheduler 足够，未来扩容再换重量级方案。
 
@@ -588,12 +589,13 @@ async def generate_plan(
 **目标**：22:30 兜底、错题到期批处理、主动推送机制全部上线。
 
 **任务**：
-- [ ] APScheduler 集成 + 健康检查端点
-- [ ] `22:30` 每日任务：按用户时区扫未复盘 → 调用 LangGraph Orchestrator 入口
-- [ ] `00:00` 每日任务：错题到期计算（调用模型批量判定）
+- [x] APScheduler 集成 + 健康检查端点
+- [x] `22:30` 每日任务：按用户时区扫未复盘 → 调用 LangGraph Orchestrator 入口
+- [x] `00:00` 每日任务：错题到期计算（SQL 到期 + 规则毕业；LLM 批量判定预留 hook）
+- [x] `00:10` 每日任务：长期计划整体到期 → pending PlanCard
 - [ ] `ProactiveEngine`：长时间静默检测、薄弱点积累检测、计划阶段切换
 - [ ] 所有触发都走 LangGraph，**禁止调度器直接生成卡片**
-- [ ] 集成测试：mock 时间推进，验证 22:30 行为
+- [x] 集成测试：mock 时间推进，验证 22:30 行为
 
 **交付物**：调度器在开发环境连跑 72 小时无故障。
 

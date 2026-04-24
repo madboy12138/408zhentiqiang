@@ -61,6 +61,15 @@ class Settings(BaseSettings):
     langgraph_checkpoint_schema: str = "langgraph_checkpoints"
     redis_url: str = "redis://127.0.0.1:6379/0"
     immersion_lock_ttl_seconds: int = 7200
+    scheduler_enabled: bool | str = True
+    scheduler_timezone: str = "Asia/Shanghai"
+    scheduler_wrong_book_batch_size: int = 200
+    scheduler_wrong_book_sleep_seconds: float = 0.0
+    proactive_scan_interval_seconds: int = 300
+    proactive_cooldown_seconds: int = 86400
+    proactive_silence_hours: int = 24
+    proactive_weak_point_threshold: float = 0.45
+    proactive_weak_point_min_count: int = 3
 
     secret_key: str = DEFAULT_SECRET_KEY
     jwt_algorithm: str = "HS256"

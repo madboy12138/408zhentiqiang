@@ -19,6 +19,7 @@ dependencies = [
   "python-multipart>=0.0.9",
   "langgraph>=1.1.0",
   "langgraph-checkpoint-postgres>=3.0.0",
+  "apscheduler>=3.10",
   "redis>=5.0"
 ]
 
