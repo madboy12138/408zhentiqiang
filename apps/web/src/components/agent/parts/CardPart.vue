@@ -5,6 +5,7 @@ import CardSkeleton from '../cards/_shared/CardSkeleton.vue'
 import CardOpenSurface from '../cards/_shared/CardOpenSurface.vue'
 import CardSummaryTile from '../cards/_shared/CardSummaryTile.vue'
 import { getCardSummary } from '../cards/_shared/cardSummary'
+import { useSurfaceMode } from '../../../composables/agent/useSurfaceMode'
 
 const props = defineProps({
   part: {
@@ -28,38 +29,29 @@ const props = defineProps({
 const renderer = computed(() => resolveCardRenderer(props.part))
 const summary = computed(() => getCardSummary(props.part))
 const surfaceOpen = ref(false)
-const surfaceMode = ref('modal')
-
-const defaultSurfaceMode = computed(() => {
-  return 'modal'
-})
+const {
+  defaultMode: defaultSurfaceMode,
+  effectiveMode: surfaceMode,
+  resetMode: resetSurfaceMode,
+  setMode: setSurfaceMode
+} = useSurfaceMode(computed(() => props.part))
 
 watch(
   () => props.part?.card_id,
   () => {
     surfaceOpen.value = false
-    surfaceMode.value = defaultSurfaceMode.value
+    resetSurfaceMode()
   }
 )
 
-watch(
-  defaultSurfaceMode,
-  (mode) => {
-    if (!surfaceOpen.value) {
-      surfaceMode.value = mode
-    }
-  },
-  { immediate: true }
-)
-
 function openSurface() {
-  surfaceMode.value = defaultSurfaceMode.value
+  resetSurfaceMode()
   surfaceOpen.value = true
 }
 
 function closeSurface() {
   surfaceOpen.value = false
-  surfaceMode.value = defaultSurfaceMode.value
+  resetSurfaceMode()
 }
 </script>
 
@@ -76,7 +68,7 @@ function closeSurface() {
         @toggle="openSurface"
       />
       <CardOpenSurface
-        v-model:mode="surfaceMode"
+        :mode="surfaceMode"
         :open="surfaceOpen"
         :default-mode="defaultSurfaceMode"
         :card="part"
@@ -85,6 +77,7 @@ function closeSurface() {
         :submit-action="submitAction"
         :start-practice-task="startPracticeTask"
         :start-review-task="startReviewTask"
+        @update:mode="setSurfaceMode"
         @close="closeSurface"
       />
     </template>

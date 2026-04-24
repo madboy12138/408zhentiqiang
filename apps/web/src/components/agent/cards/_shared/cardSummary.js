@@ -327,6 +327,14 @@ function resolveMeta(card) {
   const cardType = String(card?.card_type || '')
   const base = TYPE_META[cardType] || DEFAULT_META
   if (cardType === 'question_card') {
+    if (String(card?.state || '') === 'submitted') {
+      return {
+        ...base,
+        tone: String(card?.payload?.context || '') === 'review' ? 'wrong' : base.tone,
+        ctaLabel: '查看解析',
+        ctaTone: 'primary'
+      }
+    }
     const context = String(card?.payload?.context || 'practice')
     if (context === 'review') return { ...base, tone: 'wrong', ctaLabel: '开始复习' }
     return base

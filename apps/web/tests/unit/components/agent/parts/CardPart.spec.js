@@ -109,6 +109,20 @@ function makeQuestionCard() {
   }
 }
 
+function makeSubmittedQuestionCard() {
+  return {
+    ...makeQuestionCard(),
+    state: 'submitted',
+    payload: {
+      ...makeQuestionCard().payload,
+      selected: 'A',
+      correct: true,
+      correct_answer: 'A',
+      analysis: '单链表只能顺序访问。'
+    }
+  }
+}
+
 function makeDiagnosticCard() {
   return {
     card_id: 'diagnostic-card',
@@ -134,26 +148,30 @@ function makeDiagnosticCard() {
 
 describe('CardPart open surface', () => {
   afterEach(() => {
+    vi.useRealTimers()
     while (wrappers.length > 0) {
       wrappers.pop().unmount()
     }
     document.body.innerHTML = ''
     document.body.style.overflow = ''
     routerPush.mockReset()
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+    window.dispatchEvent(new Event('resize'))
   })
 
-  it('opens plan cards in a modal surface', async () => {
+  it('opens plan cards in a canvas surface', async () => {
     const wrapper = mountCardPart({ part: makePlanCard() })
 
     await openSummary(wrapper)
 
     expect(surface()).not.toBeNull()
-    expect(surface().dataset.mode).toBe('modal')
+    expect(surface().dataset.mode).toBe('canvas')
     expect(document.body.textContent).toContain('学习计划')
     expect(document.body.style.overflow).toBe('hidden')
+    expect(document.body.querySelector('.canvas-chat')).not.toBeNull()
   })
 
-  it('opens wrong book cards in a modal and keeps start review action', async () => {
+  it('opens wrong book cards in canvas and keeps start review action', async () => {
     const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
     const wrapper = mountCardPart({
       part: makeWrongBookCard(),
@@ -161,7 +179,7 @@ describe('CardPart open surface', () => {
     })
 
     await openSummary(wrapper)
-    expect(surface().dataset.mode).toBe('modal')
+    expect(surface().dataset.mode).toBe('canvas')
 
     document.body.querySelector('.wrong-book-card .primary-btn').click()
     await flushUi()
@@ -173,17 +191,17 @@ describe('CardPart open surface', () => {
     })
   })
 
-  it('opens diagnostic test cards in a modal', async () => {
+  it('opens diagnostic test cards in immersive mode', async () => {
     const wrapper = mountCardPart({ part: makeDiagnosticCard() })
 
     await openSummary(wrapper)
 
     expect(surface()).not.toBeNull()
-    expect(surface().dataset.mode).toBe('modal')
+    expect(surface().dataset.mode).toBe('immersive')
     expect(document.body.textContent).toContain('8 题基础诊断')
   })
 
-  it('opens question cards in a modal and keeps answer submission', async () => {
+  it('opens active question cards in immersive mode and keeps answer submission', async () => {
     const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
     const wrapper = mountCardPart({
       part: makeQuestionCard(),
@@ -191,7 +209,7 @@ describe('CardPart open surface', () => {
     })
 
     await openSummary(wrapper)
-    expect(surface().dataset.mode).toBe('modal')
+    expect(surface().dataset.mode).toBe('immersive')
 
     const input = document.body.querySelector('.practice-question-card input[value="A"]')
     input.checked = true
@@ -210,21 +228,47 @@ describe('CardPart open surface', () => {
     })
   })
 
-  it('upgrades to fullscreen and restores to the default surface mode', async () => {
+  it('opens submitted question cards in modal mode', async () => {
+    const wrapper = mountCardPart({ part: makeSubmittedQuestionCard() })
+
+    await openSummary(wrapper)
+
+    expect(surface()).not.toBeNull()
+    expect(surface().dataset.mode).toBe('modal')
+    expect(document.body.textContent).toContain('查看解析')
+  })
+
+  it('downgrades canvas to modal on narrow screens while keeping immersive mode', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 640 })
+    window.dispatchEvent(new Event('resize'))
+
+    const planWrapper = mountCardPart({ part: makePlanCard() })
+    await openSummary(planWrapper)
+    expect(surface().dataset.mode).toBe('modal')
+    planWrapper.unmount()
+    wrappers.pop()
+
+    const questionWrapper = mountCardPart({ part: makeQuestionCard() })
+    await openSummary(questionWrapper)
+    expect(surface().dataset.mode).toBe('immersive')
+  })
+
+  it('switches canvas to modal and back to discussion mode', async () => {
     const wrapper = mountCardPart({ part: makePlanCard() })
 
     await openSummary(wrapper)
-    document.body.querySelector('button[aria-label="升级为全屏"]').click()
-    await nextTick()
-    expect(surface().dataset.mode).toBe('fullscreen')
-
-    document.body.querySelector('button[aria-label="还原打开形态"]').click()
+    expect(surface().dataset.mode).toBe('canvas')
+    document.body.querySelector('button[aria-label="切换为浮层"]').click()
     await nextTick()
     expect(surface().dataset.mode).toBe('modal')
+
+    document.body.querySelector('button[aria-label="切回讨论"]').click()
+    await nextTick()
+    expect(surface().dataset.mode).toBe('canvas')
   })
 
   it('closes from button, backdrop, and Escape', async () => {
-    const wrapper = mountCardPart({ part: makePlanCard() })
+    const wrapper = mountCardPart({ part: makeSubmittedQuestionCard() })
 
     await openSummary(wrapper)
     document.body.querySelector('button[aria-label="关闭卡片"]').click()
@@ -241,5 +285,37 @@ describe('CardPart open surface', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await nextTick()
     expect(overlay()).toBeNull()
+  })
+
+  it('cancels delayed canvas first message when the user sends a message first', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountCardPart({ part: makePlanCard() })
+
+    await openSummary(wrapper)
+    const input = document.body.querySelector('.canvas-composer textarea')
+    input.value = '我想先改一下计划'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    document.body.querySelector('.canvas-send').click()
+    await nextTick()
+
+    vi.advanceTimersByTime(2600)
+    await nextTick()
+
+    expect(document.body.textContent).toContain('我想先改一下计划')
+    expect(document.body.textContent).not.toContain('我先等你看完')
+  })
+
+  it('shows delayed canvas first message when the user does not interrupt it', async () => {
+    vi.useFakeTimers()
+    const wrapper = mountCardPart({ part: makePlanCard() })
+
+    await openSummary(wrapper)
+    expect(document.body.textContent).not.toContain('我先等你看完')
+
+    vi.advanceTimersByTime(2500)
+    await nextTick()
+
+    expect(document.body.textContent).toContain('我先等你看完')
   })
 })

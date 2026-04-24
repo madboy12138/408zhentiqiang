@@ -1,7 +1,7 @@
 <script setup>
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-const SURFACE_MODES = new Set(['modal', 'fullscreen'])
+const SURFACE_MODES = new Set(['canvas', 'immersive', 'modal'])
 
 const props = defineProps({
   open: {
@@ -28,6 +28,10 @@ const props = defineProps({
     type: Object,
     default: () => ({})
   },
+  firstMessageDelayMs: {
+    type: Number,
+    default: 2500
+  },
   submitAction: {
     type: Function,
     default: null
@@ -42,10 +46,16 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['close', 'update:mode'])
+const emit = defineEmits(['close', 'update:mode', 'canvas-user-message'])
 
 let previousBodyOverflow = ''
 let scrollLocked = false
+let firstMessageTimer = 0
+
+const canvasDraft = ref('')
+const canvasMessages = ref([])
+const showDelayedFirstMessage = ref(false)
+const canvasInputRef = ref(null)
 
 const safeMode = computed(() => {
   return SURFACE_MODES.has(props.mode) ? props.mode : 'modal'
@@ -55,11 +65,26 @@ const safeDefaultMode = computed(() => {
   return SURFACE_MODES.has(props.defaultMode) ? props.defaultMode : 'modal'
 })
 
-const isFullscreen = computed(() => safeMode.value === 'fullscreen')
+const isCanvas = computed(() => safeMode.value === 'canvas')
+const isImmersive = computed(() => safeMode.value === 'immersive')
 const surfaceTone = computed(() => props.summary?.tone || 'muted')
 const title = computed(() => props.summary?.title || '学习卡片')
 const kicker = computed(() => props.summary?.kicker || '卡片')
-const modeActionLabel = computed(() => (isFullscreen.value ? '还原打开形态' : '升级为全屏'))
+const modeToggleTarget = computed(() => {
+  if (isImmersive.value) return ''
+  if (isCanvas.value) return 'modal'
+  if (safeDefaultMode.value === 'canvas') return 'canvas'
+  return ''
+})
+const modeActionLabel = computed(() => {
+  if (modeToggleTarget.value === 'modal') return '切换为浮层'
+  if (modeToggleTarget.value === 'canvas') return '切回讨论'
+  return ''
+})
+const delayedFirstMessage = computed(() => {
+  const label = title.value || '这张卡'
+  return `我先等你看完 ${label}，需要调整时直接告诉我。`
+})
 
 function lockBodyScroll() {
   if (scrollLocked || typeof document === 'undefined') return
@@ -75,12 +100,33 @@ function unlockBodyScroll() {
   scrollLocked = false
 }
 
+function clearFirstMessageTimer() {
+  if (!firstMessageTimer) return
+  window.clearTimeout(firstMessageTimer)
+  firstMessageTimer = 0
+}
+
+function cancelDelayedFirstMessage() {
+  clearFirstMessageTimer()
+  showDelayedFirstMessage.value = false
+}
+
+function scheduleDelayedFirstMessage() {
+  cancelDelayedFirstMessage()
+  if (!props.open || !isCanvas.value || typeof window === 'undefined') return
+  firstMessageTimer = window.setTimeout(() => {
+    firstMessageTimer = 0
+    showDelayedFirstMessage.value = true
+  }, Math.max(Number(props.firstMessageDelayMs || 0), 0))
+}
+
 function closeSurface() {
   emit('close')
 }
 
-function toggleFullscreen() {
-  emit('update:mode', isFullscreen.value ? safeDefaultMode.value : 'fullscreen')
+function toggleMode() {
+  if (!modeToggleTarget.value) return
+  emit('update:mode', modeToggleTarget.value)
 }
 
 function handleKeydown(event) {
@@ -88,6 +134,26 @@ function handleKeydown(event) {
     event.preventDefault()
     closeSurface()
   }
+}
+
+async function focusCanvasInput() {
+  await nextTick()
+  canvasInputRef.value?.focus?.()
+}
+
+function sendCanvasMessage() {
+  const text = canvasDraft.value.trim()
+  if (!text) return
+  cancelDelayedFirstMessage()
+  canvasMessages.value.push({ role: 'user', text })
+  canvasDraft.value = ''
+  emit('canvas-user-message', { cardId: props.card?.card_id, text })
+}
+
+function handleCanvasKeydown(event) {
+  if (event.key !== 'Enter' || event.shiftKey) return
+  event.preventDefault()
+  sendCanvasMessage()
 }
 
 watch(
@@ -105,7 +171,23 @@ watch(
   { immediate: true }
 )
 
+watch(
+  () => [props.open, safeMode.value, props.card?.card_id],
+  () => {
+    canvasMessages.value = []
+    canvasDraft.value = ''
+    if (props.open && isCanvas.value) {
+      scheduleDelayedFirstMessage()
+      void focusCanvasInput()
+      return
+    }
+    cancelDelayedFirstMessage()
+  },
+  { immediate: true }
+)
+
 onBeforeUnmount(() => {
+  cancelDelayedFirstMessage()
   unlockBodyScroll()
   if (typeof document !== 'undefined') {
     document.removeEventListener('keydown', handleKeydown)
@@ -120,7 +202,7 @@ onBeforeUnmount(() => {
       class="card-open-overlay"
       :data-mode="safeMode"
       :data-tone="surfaceTone"
-      @click.self="closeSurface"
+      @click.self="safeMode === 'modal' ? closeSurface() : null"
     >
       <section
         class="card-open-surface"
@@ -136,30 +218,17 @@ onBeforeUnmount(() => {
             <h2 class="surface-title">{{ title }}</h2>
           </div>
           <div class="surface-actions">
-            <span class="surface-disabled-tooltip" title="钉住稍后支持">
-              <button
-                type="button"
-                class="surface-icon-button"
-                disabled
-                aria-label="钉住稍后支持"
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M14 3l7 7-3 1.2-4.8 4.8.3 4.5-1 1L8 17l-4.5 4.5-1-1L7 16 2.5 11.5l1-1L8 10.8 12.8 6 14 3z" />
-                </svg>
-              </button>
-            </span>
             <button
+              v-if="modeActionLabel"
               type="button"
               class="surface-icon-button"
               :aria-label="modeActionLabel"
               :title="modeActionLabel"
-              @click="toggleFullscreen"
+              @click="toggleMode"
             >
-              <svg v-if="isFullscreen" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M9 3v6H3V7h2.6L3.8 5.2l1.4-1.4L7 5.6V3h2zm6 0h2v2.6l1.8-1.8 1.4 1.4L18.4 7H21v2h-6V3zM3 15h6v6H7v-2.6l-1.8 1.8-1.4-1.4L5.6 17H3v-2zm12 0h6v2h-2.6l1.8 1.8-1.4 1.4-1.8-1.8V21h-2v-6z" />
-              </svg>
-              <svg v-else viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 3h7v2H6.4l4.3 4.3-1.4 1.4L5 6.4V10H3V3zm11 0h7v7h-2V6.4l-4.3 4.3-1.4-1.4L17.6 5H14V3zM5 17.6l4.3-4.3 1.4 1.4L6.4 19H10v2H3v-7h2v3.6zm14 0V14h2v7h-7v-2h3.6l-4.3-4.3 1.4-1.4 4.3 4.3z" />
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path v-if="modeToggleTarget === 'modal'" d="M5 5h14v14H5V5zm2 2v10h10V7H7zm2 2h6v2H9V9z" />
+                <path v-else d="M4 5h16v14H4V5zm2 2v10h5V7H6zm7 0v10h5V7h-5z" />
               </svg>
             </button>
             <button
@@ -175,7 +244,52 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </header>
-        <div class="surface-content">
+
+        <div v-if="isCanvas" class="surface-content canvas-layout">
+          <aside class="canvas-chat" aria-label="卡片讨论">
+            <div class="canvas-thread learn-soft-scroll">
+              <p v-if="showDelayedFirstMessage" class="canvas-message" data-role="assistant">
+                {{ delayedFirstMessage }}
+              </p>
+              <p
+                v-for="(message, index) in canvasMessages"
+                :key="`${index}-${message.text}`"
+                class="canvas-message"
+                :data-role="message.role"
+              >
+                {{ message.text }}
+              </p>
+            </div>
+            <form class="canvas-composer" @submit.prevent="sendCanvasMessage">
+              <textarea
+                ref="canvasInputRef"
+                v-model="canvasDraft"
+                rows="2"
+                aria-label="继续讨论这张卡"
+                placeholder="继续聊这张卡"
+                @keydown="handleCanvasKeydown"
+              />
+              <button type="submit" class="canvas-send" :disabled="!canvasDraft.trim()" aria-label="发送">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M8 13 V3.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                  <path d="M4.4 6.8 L8 3.2 L11.6 6.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </form>
+          </aside>
+          <main class="surface-card-pane learn-soft-scroll">
+            <component
+              :is="renderer"
+              :card="card"
+              :submit-action="submitAction"
+              :start-practice-task="startPracticeTask"
+              :start-review-task="startReviewTask"
+              @request-close="closeSurface"
+            />
+          </main>
+        </div>
+
+        <div v-else class="surface-content">
           <component
             :is="renderer"
             :card="card"
@@ -207,10 +321,16 @@ onBeforeUnmount(() => {
   justify-content: center;
 }
 
-.card-open-overlay[data-mode='fullscreen'] {
+.card-open-overlay[data-mode='canvas'],
+.card-open-overlay[data-mode='immersive'] {
   align-items: stretch;
   justify-content: stretch;
   padding: 0;
+}
+
+.card-open-overlay[data-mode='canvas'] {
+  background: var(--agent-paper);
+  backdrop-filter: none;
 }
 
 .card-open-surface {
@@ -231,7 +351,8 @@ onBeforeUnmount(() => {
   border-radius: var(--agent-radius-lg);
 }
 
-.card-open-surface[data-mode='fullscreen'] {
+.card-open-surface[data-mode='canvas'],
+.card-open-surface[data-mode='immersive'] {
   width: 100vw;
   height: 100dvh;
   border: 0;
@@ -337,21 +458,10 @@ onBeforeUnmount(() => {
   box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.14);
 }
 
-.surface-icon-button:disabled {
-  color: var(--agent-ink-3);
-  cursor: not-allowed;
-  opacity: 0.58;
-}
-
 .surface-icon-button svg {
   width: 1rem;
   height: 1rem;
   fill: currentColor;
-}
-
-.surface-disabled-tooltip {
-  display: inline-grid;
-  place-items: center;
 }
 
 .surface-content {
@@ -361,9 +471,115 @@ onBeforeUnmount(() => {
   padding: 0.85rem;
 }
 
-.card-open-surface[data-mode='fullscreen'] .surface-content {
+.card-open-surface[data-mode='immersive'] .surface-content {
   width: min(1040px, 100%);
   margin: 0 auto;
+}
+
+.canvas-layout {
+  display: grid;
+  grid-template-columns: minmax(18rem, 45fr) minmax(24rem, 55fr);
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.canvas-chat {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  border-right: 1px solid var(--agent-line);
+  background: var(--agent-white);
+}
+
+.canvas-thread {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  padding: 1rem;
+}
+
+.canvas-message {
+  width: fit-content;
+  max-width: 88%;
+  margin: 0;
+  padding: 0.68rem 0.78rem;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-paper);
+  color: var(--agent-ink);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.canvas-message[data-role='user'] {
+  justify-self: end;
+  background: var(--agent-ink);
+  border-color: var(--agent-ink);
+  color: var(--agent-paper);
+}
+
+.canvas-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border-top: 1px solid var(--agent-line);
+  background: var(--agent-white);
+}
+
+.canvas-composer textarea {
+  width: 100%;
+  min-height: 2.8rem;
+  max-height: 8rem;
+  resize: vertical;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-paper);
+  color: var(--agent-ink);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.canvas-composer textarea:focus {
+  outline: none;
+  border-color: var(--agent-plan);
+  box-shadow: 0 0 0 3px rgba(24, 95, 165, 0.1);
+}
+
+.canvas-send {
+  width: 2.45rem;
+  height: 2.45rem;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--agent-ink);
+  color: var(--agent-paper);
+  cursor: pointer;
+}
+
+.canvas-send:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.canvas-send svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.surface-card-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem;
+  background: var(--agent-paper);
 }
 
 .surface-content :deep(.plan-card),
