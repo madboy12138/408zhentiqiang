@@ -10,8 +10,15 @@ class AgentState(TypedDict, total=False):
     user_id: int
     thread_id: str
     source: str
+    event_type: str
+    source_card_id: str
     input_text: str
     event: dict[str, Any]
+    immersion_lock: dict[str, Any] | None
+    deferred: bool
+    deferred_reason: str
+    deferred_event: dict[str, Any]
+    defer_stubbed: bool
     route: dict[str, Any] | str
     route_kind: RouteKind
     target_card_type: str
