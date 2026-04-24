@@ -1,0 +1,140 @@
+[
+  {
+    "name": "pending_card_hard_segments",
+    "kind": "card",
+    "input": {
+      "retrospective_id": "11111111-1111-4111-8111-111111111111",
+      "local_date": "2026-04-23",
+      "status": "pending",
+      "total_minutes": 90,
+      "activity_count": 3,
+      "plan_completion_rate": 0.5,
+      "plan_tasks_snapshot": [{"title": "线性表练习"}],
+      "evidence": {"practice": {"total": 10}},
+      "deviation": {"aligned_pct": 0.8},
+      "mastery": {"top_improved": []},
+      "wrong_book": {"added_count": 2},
+      "streak": {"current_streak_days": 4},
+      "agent_summary": null,
+      "next_day_suggestions": []
+    },
+    "expect": {"state": "pending", "status": "pending", "total_minutes": 90, "activity_count": 3, "action_ids": [], "agent_summary": null}
+  },
+  {
+    "name": "active_card_with_summary",
+    "kind": "card",
+    "input": {
+      "retrospective_id": "22222222-2222-4222-8222-222222222222",
+      "local_date": "2026-04-23",
+      "status": "active",
+      "total_minutes": 120,
+      "activity_count": 5,
+      "plan_completion_rate": 0.75,
+      "agent_summary": {"affirmation": "完成较好", "issue": "错题偏多", "suggestion": "先复习 OS"},
+      "next_day_suggestions": ["复习 OS", "练 DS"]
+    },
+    "expect": {"state": "active", "status": "active", "action_ids": ["generate_next_day_plan", "skip_next_plan", "add_reflection"], "suggestion_count": 2}
+  },
+  {
+    "name": "completed_card_with_next_plan_summary",
+    "kind": "card",
+    "input": {
+      "retrospective_id": "33333333-3333-4333-8333-333333333333",
+      "local_date": "2026-04-23",
+      "status": "completed",
+      "total_minutes": 60,
+      "activity_count": 2,
+      "next_plan_tasks_added": 3,
+      "next_plan_generated_at": "2026-04-24T08:30:00+00:00"
+    },
+    "expect": {"state": "completed", "status": "completed", "tasks_added": 3, "action_ids": []}
+  },
+  {
+    "name": "summary_success_patch",
+    "kind": "summary_patch",
+    "input": {
+      "summary": {"affirmation": "完成 1 项学习活动。", "issue": "计划完成度可提高。", "suggestion": "明天先复习错题。"},
+      "suggestions": ["复习错题", "做一组练习"],
+      "error_message": null
+    },
+    "expect": {"state": "active", "status": "active", "agent_suggestion": "明天先复习错题。", "suggestion_count": 2, "summary_error": null}
+  },
+  {
+    "name": "summary_failure_patch",
+    "kind": "summary_patch",
+    "input": {
+      "summary": {"affirmation": "昨天完成了 50% 的计划。", "issue": "Agent 暂时无法生成个性化评价，请先参考下方数据继续安排学习。", "suggestion": "可以点击生成明日计划。"},
+      "suggestions": [],
+      "error_message": "DeepSeek 请求超时"
+    },
+    "expect": {"state": "active", "status": "active", "summary_error": "DeepSeek 请求超时", "suggestion_count": 0}
+  },
+  {
+    "name": "reflection_patch",
+    "kind": "reflection_patch",
+    "input": {"text": "昨天复习效率不错"},
+    "expect": {"state": "active", "user_reflection_text": "昨天复习效率不错"}
+  },
+  {
+    "name": "skip_completed_patch",
+    "kind": "completed_patch",
+    "input": {},
+    "expect": {"state": "completed", "status": "completed", "action_ids": []}
+  },
+  {
+    "name": "next_plan_completed_patch",
+    "kind": "next_plan_patch",
+    "input": {"tasks_added": 2, "rolled_count": 1},
+    "expect": {"state": "completed", "status": "completed", "tasks_added": 2, "rolled_from_yesterday": 1, "action_ids": []}
+  },
+  {
+    "name": "summary_error_from_row",
+    "kind": "card_with_summary_error",
+    "input": {
+      "retrospective_id": "44444444-4444-4444-8444-444444444444",
+      "local_date": "2026-04-23",
+      "status": "active",
+      "total_minutes": 20,
+      "activity_count": 1,
+      "agent_summary": {"affirmation": "完成了复盘", "issue": "偏离较少", "suggestion": "保持节奏"}
+    },
+    "summary_error": "模型超时",
+    "expect": {"state": "active", "summary_error": "模型超时"}
+  },
+  {
+    "name": "llm_system_fields_rejected",
+    "kind": "llm_system_fields",
+    "input": {
+      "retrospective_id": "55555555-5555-4555-8555-555555555555",
+      "local_date": "2026-04-23",
+      "status": "active",
+      "total_minutes": 30,
+      "activity_count": 1
+    },
+    "expect": {"rejected": true}
+  },
+  {
+    "name": "invalid_negative_minutes_rejected",
+    "kind": "invalid",
+    "input": {
+      "retrospective_id": "66666666-6666-4666-8666-666666666666",
+      "local_date": "2026-04-23",
+      "status": "active",
+      "total_minutes": -1,
+      "activity_count": 1
+    },
+    "expect": {"rejected": true}
+  },
+  {
+    "name": "invalid_state_rejected",
+    "kind": "invalid",
+    "input": {
+      "retrospective_id": "77777777-7777-4777-8777-777777777777",
+      "local_date": "2026-04-23",
+      "status": "archived",
+      "total_minutes": 30,
+      "activity_count": 1
+    },
+    "expect": {"rejected": true}
+  }
+]

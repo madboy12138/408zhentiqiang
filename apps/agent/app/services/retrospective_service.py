@@ -5,7 +5,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import status
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -13,11 +13,11 @@ from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.cards.daily_retrospective import DAILY_RETROSPECTIVE_CARD_TYPE, DAILY_RETROSPECTIVE_CARD_VERSION
 from app.core.config import settings
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.db.session import SessionLocal
+from app.generators.retrospective import SUMMARY_ERROR_KEY, RetrospectiveGenerator, RetrospectiveInput
 from app.models import (
     DailyRetrospective,
     LearningActivity,
@@ -38,9 +38,9 @@ from app.services.plan_service import load_latest_plan_card
 from app.services.thread_events import append_card_update_event, find_owned_card, patch_message_card
 
 
-SUMMARY_ERROR_KEY = "_error"
 PRACTICE_MASTERY_DELTA_WEIGHT = 0.05
 REVIEW_MASTERY_DELTA_WEIGHT = 0.04
+_RETROSPECTIVE_GENERATOR = RetrospectiveGenerator()
 
 
 @dataclass(frozen=True)
@@ -115,69 +115,19 @@ def _json_dumps(value: dict) -> str:
 
 
 def _summary_and_error(agent_summary_json: dict | None) -> tuple[dict | None, str | None]:
-    if not isinstance(agent_summary_json, dict):
-        return None, None
-    summary = {key: agent_summary_json.get(key) for key in ("affirmation", "issue", "suggestion")}
-    if not any(summary.values()):
-        summary = None
-    error = agent_summary_json.get(SUMMARY_ERROR_KEY)
-    if isinstance(error, dict):
-        return summary, str(error.get("message") or error.get("code") or "")
-    return summary, None
+    return _RETROSPECTIVE_GENERATOR.summary_and_error(agent_summary_json)
 
 
 def _retrospective_actions(row: DailyRetrospective) -> list[dict]:
-    if row.status != "active":
-        return []
-    return [
-        {"action_id": "generate_next_day_plan", "label": "生成明日计划", "kind": "primary", "handler": "server"},
-        {"action_id": "skip_next_plan", "label": "自己调", "kind": "secondary", "handler": "server"},
-        {"action_id": "add_reflection", "label": "补一段反思", "kind": "ghost", "handler": "server"},
-    ]
+    return [action.model_dump(mode="json") for action in _RETROSPECTIVE_GENERATOR.actions(row.status)]
 
 
 def build_daily_retrospective_card(row: DailyRetrospective) -> dict:
-    agent_summary, summary_error = _summary_and_error(row.agent_summary_json)
-    payload = {
-        "retrospective_id": str(row.id),
-        "local_date": row.local_date.isoformat(),
-        "status": row.status,
-        "summary_error": summary_error,
-        "segments": {
-            "header": {
-                "total_minutes": int(row.total_minutes or 0),
-                "activity_count": int(row.activity_count or 0),
-            },
-            "plan_completion": {
-                "rate": float(row.plan_completion_rate or 0.0),
-                "tasks": row.plan_tasks_snapshot_json or [],
-            },
-            "evidence": row.evidence_json or {},
-            "deviation": row.alignment_breakdown_json or {},
-            "mastery": row.mastery_delta_json or {},
-            "wrong_book": row.wrong_book_delta_json or {},
-            "streak": row.streak_snapshot_json or {},
-        },
-        "agent_summary": agent_summary,
-        "next_day_suggestions": row.next_day_suggestions_json or [],
-        "user_reflection_text": row.user_reflection_text,
-        "next_plan_summary": {
-            "tasks_added": int(row.next_plan_tasks_added or 0),
-            "generated_at": row.next_plan_generated_at.isoformat() if row.next_plan_generated_at else None,
-        }
-        if row.next_plan_generated_at
-        else None,
-    }
-    return {
-        "type": "card",
-        "card_id": str(uuid4()),
-        "card_type": DAILY_RETROSPECTIVE_CARD_TYPE,
-        "card_version": DAILY_RETROSPECTIVE_CARD_VERSION,
-        "state": row.status,
-        "payload": payload,
-        "actions": _retrospective_actions(row),
-        "meta": {"source": "system", "journey": "journey_8_daily_retrospective"},
-    }
+    _agent_summary, summary_error = _summary_and_error(row.agent_summary_json)
+    return _RETROSPECTIVE_GENERATOR.generate_card(
+        RetrospectiveInput.from_record(row),
+        summary_error=summary_error,
+    )
 
 
 def _activities_for_day(db: Session, *, user_id: int, local_date: date) -> list[LearningActivity]:
@@ -637,16 +587,11 @@ async def run_retrospective_summary_generation(*, retrospective_id: str, card_id
             row.status = "active"
             row.agent_summary_json = {**summary, **({SUMMARY_ERROR_KEY: error_payload} if error_payload else {})}
             row.next_day_suggestions_json = suggestions
-            patch = {
-                "state": "active",
-                "payload": {
-                    "status": "active",
-                    "agent_summary": summary,
-                    "next_day_suggestions": suggestions,
-                    "summary_error": error_payload.get("message") if error_payload else None,
-                },
-                "actions": _retrospective_actions(row),
-            }
+            patch = _RETROSPECTIVE_GENERATOR.generate_summary_patch(
+                summary=summary,
+                suggestions=suggestions,
+                error_message=error_payload.get("message") if error_payload else None,
+            )
             _patch_retrospective_card(db, user_id=int(row.user_id), card_id=card_id, patch=patch)
             db.commit()
         except Exception:

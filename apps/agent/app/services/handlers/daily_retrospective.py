@@ -11,12 +11,16 @@ from app.cards.daily_retrospective import (
     EmptyDailyRetrospectiveActionPayload,
 )
 from app.core.config import settings
+from app.generators.retrospective import RetrospectiveGenerator
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 from app.services.retrospective_service import (
     regenerate_next_day_plan,
     skip_next_plan,
     update_retrospective_reflection,
 )
+
+
+_RETROSPECTIVE_GENERATOR = RetrospectiveGenerator()
 
 
 def _retrospective_id(card: dict) -> str:
@@ -56,7 +60,10 @@ class DailyRetrospectiveAddReflectionHandler(CardActionHandler):
         )
         return HandlerResult(
             response_result=result,
-            card_patch={"payload": {"user_reflection_text": result["user_reflection_text"]}},
+            card_patch=_RETROSPECTIVE_GENERATOR.generate_reflection_patch(
+                result["user_reflection_text"],
+                current_card=context.card,
+            ),
             idempotency_action="daily_retrospective.add_reflection",
         )
 
@@ -74,7 +81,7 @@ class DailyRetrospectiveSkipNextPlanHandler(CardActionHandler):
         result = skip_next_plan(db, user_id=context.user_id, retrospective_id=_retrospective_id(context.card))
         return HandlerResult(
             response_result=result,
-            card_patch={"state": "completed", "actions": [], "payload": {"status": "completed"}},
+            card_patch=_RETROSPECTIVE_GENERATOR.generate_completed_patch(current_card=context.card),
             idempotency_action="daily_retrospective.skip_next_plan",
         )
 
@@ -94,10 +101,6 @@ class DailyRetrospectiveGenerateNextDayPlanHandler(CardActionHandler):
             user_id=context.user_id,
             retrospective_id=_retrospective_id(context.card),
         )
-        next_plan_summary = {
-            "tasks_added": int(result["next_plan_tasks_added"] or 0),
-            "rolled_from_yesterday": int(result["rolled_count"] or 0),
-        }
         follow_up_patches = []
         if result.get("plan_card_patch"):
             follow_up_patches.append(("plan_card", result["plan_card_patch"]))
@@ -107,11 +110,11 @@ class DailyRetrospectiveGenerateNextDayPlanHandler(CardActionHandler):
                 "rolled_count": int(result["rolled_count"] or 0),
                 "target_date": result.get("target_date"),
             },
-            card_patch={
-                "state": "completed",
-                "actions": [],
-                "payload": {"status": "completed", "next_plan_summary": next_plan_summary},
-            },
+            card_patch=_RETROSPECTIVE_GENERATOR.generate_next_plan_completed_patch(
+                tasks_added=int(result["next_plan_tasks_added"] or 0),
+                rolled_count=int(result["rolled_count"] or 0),
+                current_card=context.card,
+            ),
             idempotency_action="daily_retrospective.generate_next_day_plan",
             follow_up_card_type_patches=follow_up_patches,
         )

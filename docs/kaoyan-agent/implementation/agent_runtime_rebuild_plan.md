@@ -462,7 +462,7 @@ app = graph.compile(checkpointer=checkpointer)
 - [x] `SummaryGenerator`（同上 4 mode，payload 不依赖 LLM，可直接从 session 数据计算）
 - [x] `ExplanationGenerator`（含 curated 锚点注入 + 模型演绎分离）
 - [x] `WrongBookGenerator`（4 variant）
-- [ ] `RetrospectiveGenerator`（硬数据只读注入 + 模型叙事生成两段分离）
+- [x] `RetrospectiveGenerator`（硬数据只读注入 + 模型叙事生成两段分离）
 - [x] `SelfAssessmentGenerator`（支持对话-结构同步推断）
 - [ ] 每个 Generator 的 golden eval（50 样本）
 
