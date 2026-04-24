@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from app.api.v1 import threads as threads_api
 from app.models import Message, Thread
-from app.services import background_tasks, inline_service, turn_cancellation
+from app.services import background_tasks, turn_cancellation
 from tests.helpers import auth_headers, create_home_thread, patch_inline_session_local
 
 

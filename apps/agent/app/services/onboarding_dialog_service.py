@@ -453,12 +453,16 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
             if parsed.target_intent == "skip_to_plan":
                 try:
                     _plan_card, card_id, generation_id = ensure_skip_to_plan_card(db, user_id=user_id)
-                    post_commit = lambda: submit_plan_generation(
-                        user_id=user_id,
-                        card_id=card_id,
-                        generation_id=generation_id,
-                        diagnostic_test_id=None,
-                    )
+
+                    def submit_pending_plan_generation() -> None:
+                        submit_plan_generation(
+                            user_id=user_id,
+                            card_id=card_id,
+                            generation_id=generation_id,
+                            diagnostic_test_id=None,
+                        )
+
+                    post_commit = submit_pending_plan_generation
                 except HTTPException as exc:
                     emit_assistant_message(db, thread=thread, content=[{"type": "text", "text": _skip_error_reply(exc)}])
             elif (refreshed.name == "diagnostic" or parsed.ready_for_diagnostic) and refreshed.has_self_assessment:

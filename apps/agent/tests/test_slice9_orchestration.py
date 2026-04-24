@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.cards.home_ask_agent_card import build_home_ask_agent_card
 from app.core.config import settings
 from app.models import AdHocIntent, LearningActivity, Message, PlanTask, StudyPlan, Thread, ThreadEvent
-from app.services import background_tasks, concept_service, deepseek, inline_service
+from app.services import background_tasks, concept_service, deepseek
 from app.services.inline import tool_runner
 from app.services.thread_events import emit_assistant_message
 from app.services.tools import classify_ad_hoc_intent

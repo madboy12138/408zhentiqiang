@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.cards.home_ask_agent_card import build_home_ask_agent_card
 from app.core.config import settings
 from app.models import Message, PlanTask, StudyPlan, Thread, ThreadEvent, UserKnowledgeState
-from app.services import background_tasks, deepseek, inline_service
+from app.services import background_tasks, deepseek
 from app.services.inline import tool_runner
 from app.services.thread_events import emit_assistant_message
 from app.services.tools import lookup, to_deepseek_tools
