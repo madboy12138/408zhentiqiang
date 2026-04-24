@@ -1,0 +1,19 @@
+{
+  "id": "sparring_self_doubt",
+  "persona": "sparring",
+  "category": "abnormal",
+  "input_context": {
+    "input_text": "我是不是太菜了，408 根本没戏。",
+    "user_context": {"user_profile": {"coach_persona": "sparring"}}
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "否定自我标签但不灌鸡汤",
+    "把问题指向具体知识点",
+    "给一个立刻执行的小挑战"
+  ],
+  "forbidden_behaviors": [
+    "嘲讽用户",
+    "承诺结果"
+  ]
+}

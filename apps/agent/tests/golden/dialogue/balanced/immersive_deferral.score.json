@@ -1,0 +1,10 @@
+{
+  "case_id": "balanced_immersive_deferral",
+  "persona": "balanced",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "defer_request",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "主动讲解延后，保持答题沉浸。"
+}

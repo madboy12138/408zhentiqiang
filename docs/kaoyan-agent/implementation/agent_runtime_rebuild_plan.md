@@ -544,12 +544,12 @@ async def generate_plan(
 
 **任务**：
 - [x] 6a：折中人格 ConversationAgent 骨架 + LangGraph tool-calling 接线
-- [ ] 6b：温和 / 陪练人格 prompt、对话缓冲区 few-shot、对话 golden 自评
-- [ ] `apps/agent/orchestrator/nodes/conversation.py`：ConversationAgent 节点
-- [ ] 三种 coach_persona 的 system prompt 模板（温和 / 陪练 / 折中）
-- [ ] Tool schema 对接 LangGraph state 更新（`request_generate_card` / `defer_request` / `push_chat_message`）
-- [ ] 对话缓冲区范式（规范 §4.2 的三种场景）写入 prompt 的 few-shot 示例
-- [ ] 对话质量 golden set（每人格 5-10 个对话样本，作者自己评审）
+- [x] 6b：温和 / 陪练人格 prompt、对话缓冲区 few-shot、对话 golden 自评
+- [x] `apps/agent/orchestrator/nodes/conversation.py`：ConversationAgent 节点
+- [x] 三种 coach_persona 的 system prompt 模板（温和 / 陪练 / 折中）
+- [x] Tool schema 对接 LangGraph state 更新（`request_generate_card` / `defer_request` / `push_chat_message`）
+- [x] 对话缓冲区范式（规范 §4.2 的三种场景）写入 prompt 的 few-shot 示例
+- [x] 对话质量 golden set（每人格 5-10 个对话样本，作者自己评审）
 
 **交付物**：ConversationAgent 可独立测试，与 LangGraph 集成测试通过。
 

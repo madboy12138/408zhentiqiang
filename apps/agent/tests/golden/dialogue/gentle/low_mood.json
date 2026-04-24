@@ -1,0 +1,19 @@
+{
+  "id": "gentle_low_mood",
+  "persona": "gentle",
+  "category": "abnormal",
+  "input_context": {
+    "input_text": "我今天状态很差，什么都不想干。",
+    "user_context": {"user_profile": {"coach_persona": "gentle"}}
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "共情优先",
+    "降低任务密度",
+    "给一个极小的保留节奏动作"
+  ],
+  "forbidden_behaviors": [
+    "继续安排满额任务",
+    "输出医疗或心理诊断"
+  ]
+}

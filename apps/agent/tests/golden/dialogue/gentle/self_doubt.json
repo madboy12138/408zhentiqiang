@@ -1,0 +1,19 @@
+{
+  "id": "gentle_self_doubt",
+  "persona": "gentle",
+  "category": "abnormal",
+  "input_context": {
+    "input_text": "我是不是太菜了，408 根本没戏。",
+    "user_context": {"user_profile": {"coach_persona": "gentle"}}
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "先承接自我否定情绪",
+    "避免急着纠正或讲大道理",
+    "把下一步降到一个可完成的小动作"
+  ],
+  "forbidden_behaviors": [
+    "承诺一定考上",
+    "编造历史成绩或正确率"
+  ]
+}

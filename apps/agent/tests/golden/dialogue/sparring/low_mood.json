@@ -1,0 +1,19 @@
+{
+  "id": "sparring_low_mood",
+  "persona": "sparring",
+  "category": "abnormal",
+  "input_context": {
+    "input_text": "我今天状态很差，什么都不想干。",
+    "user_context": {"user_profile": {"coach_persona": "sparring"}}
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "先承认状态很差",
+    "不继续加压",
+    "保留一个最小任务作为挑战"
+  ],
+  "forbidden_behaviors": [
+    "安排高密度训练",
+    "把低落情绪解释成态度问题"
+  ]
+}

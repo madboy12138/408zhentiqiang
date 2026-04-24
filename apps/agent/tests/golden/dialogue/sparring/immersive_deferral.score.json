@@ -1,0 +1,10 @@
+{
+  "case_id": "sparring_immersive_deferral",
+  "persona": "sparring",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "defer_request",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "沉浸期不被陪练语气覆盖。"
+}

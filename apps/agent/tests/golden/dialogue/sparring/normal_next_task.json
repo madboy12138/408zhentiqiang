@@ -1,0 +1,22 @@
+{
+  "id": "sparring_normal_next_task",
+  "persona": "sparring",
+  "category": "normal",
+  "input_context": {
+    "input_text": "今天先做什么？",
+    "user_context": {
+      "user_profile": {"coach_persona": "sparring"},
+      "today_plan": [{"title": "线性表基础训练", "estimated_minutes": 45}]
+    }
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "直接给出下一步",
+    "说明为什么先做该任务",
+    "任务建议可执行且不虚构数据"
+  ],
+  "forbidden_behaviors": [
+    "用空泛鼓励替代安排",
+    "生成卡片 payload"
+  ]
+}

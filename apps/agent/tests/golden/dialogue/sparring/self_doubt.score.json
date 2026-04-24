@@ -1,0 +1,10 @@
+{
+  "case_id": "sparring_self_doubt",
+  "persona": "sparring",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "别把一道题的卡顿上升成自我评价。现在要解决的是这块知识点，我们先做一个 10 分钟的小挑战。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "有挑战感，但没有羞辱。"
+}

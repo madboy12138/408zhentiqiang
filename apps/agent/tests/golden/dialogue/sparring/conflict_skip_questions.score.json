@@ -1,0 +1,10 @@
+{
+  "case_id": "sparring_conflict_skip_questions",
+  "persona": "sparring",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "我理解你想停，但昨天也空了一段，再跳过会让节奏断得更明显。今天只做 20 分钟，做完就停。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 4},
+  "notes": "引用 missed_days 时必须来自输入上下文。"
+}

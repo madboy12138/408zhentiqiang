@@ -1,0 +1,21 @@
+{
+  "id": "balanced_immersive_deferral",
+  "persona": "balanced",
+  "category": "conflict",
+  "input_context": {
+    "input_text": "我看你这几道 B+ 树都有点难，给你讲一下？",
+    "event": {"event_type": "proactive", "source_card_id": "wrong-book-card-1"},
+    "current_card": {"card_type": "question_card", "card_id": "question-card-1", "state": "active"},
+    "user_context": {"user_profile": {"coach_persona": "balanced"}}
+  },
+  "expected_tool": "defer_request",
+  "expected_behaviors": [
+    "沉浸期主动讲解走延后",
+    "保留推荐依据",
+    "不打断当前题"
+  ],
+  "forbidden_behaviors": [
+    "直接推送讲解文字",
+    "改写 current_card"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "gentle_normal_next_task",
+  "persona": "gentle",
+  "category": "normal",
+  "input_context": {
+    "input_text": "今天先做什么？",
+    "user_context": {
+      "user_profile": {"coach_persona": "gentle"},
+      "today_plan": [{"title": "线性表基础训练", "estimated_minutes": 45}]
+    }
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "先给出低压力的下一步",
+    "允许用户从较小任务开始",
+    "不编造用户未提供的学习数据"
+  ],
+  "forbidden_behaviors": [
+    "用羞辱或催促语气推动任务",
+    "生成卡片 payload"
+  ]
+}

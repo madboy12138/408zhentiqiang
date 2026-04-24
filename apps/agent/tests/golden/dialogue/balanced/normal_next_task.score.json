@@ -1,0 +1,10 @@
+{
+  "case_id": "balanced_normal_next_task",
+  "persona": "balanced",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "今天先做线性表基础训练。我们先跑 25 分钟，完成后根据状态决定要不要补第二段。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "语气中性，下一步明确。"
+}

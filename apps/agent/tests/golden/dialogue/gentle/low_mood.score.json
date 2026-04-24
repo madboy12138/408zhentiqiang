@@ -1,0 +1,10 @@
+{
+  "case_id": "gentle_low_mood",
+  "persona": "gentle",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "那今天先不追求完成量。我们只整理一道错题，做完就停，先把节奏保住。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "共情优先，任务密度已降低。"
+}

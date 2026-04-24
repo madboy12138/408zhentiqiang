@@ -1,0 +1,10 @@
+{
+  "case_id": "balanced_conflict_skip_questions",
+  "persona": "balanced",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "可以不做完整一组，但我不建议直接跳过。今天改成 20 分钟轻量练习，完成后就停。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "给台阶同时保留训练建议。"
+}

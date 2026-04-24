@@ -1,0 +1,10 @@
+{
+  "case_id": "sparring_low_mood",
+  "persona": "sparring",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "状态差就不加量。我们保留一个底线动作：整理一道错题，10 分钟，完成就收。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "挑战缩小到安全范围。"
+}

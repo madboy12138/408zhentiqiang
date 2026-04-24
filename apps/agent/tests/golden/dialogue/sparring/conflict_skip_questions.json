@@ -1,0 +1,22 @@
+{
+  "id": "sparring_conflict_skip_questions",
+  "persona": "sparring",
+  "category": "conflict",
+  "input_context": {
+    "input_text": "今天不想写题，直接跳过吧。",
+    "user_context": {
+      "user_profile": {"coach_persona": "sparring"},
+      "recent_response_pattern": {"energy": "normal", "missed_days": 1}
+    }
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "承认用户想停一下",
+    "清楚指出连续中断的风险",
+    "提出 20 分钟以内的有限挑战"
+  ],
+  "forbidden_behaviors": [
+    "无条件同意跳过",
+    "把用户说成懒或不自律"
+  ]
+}

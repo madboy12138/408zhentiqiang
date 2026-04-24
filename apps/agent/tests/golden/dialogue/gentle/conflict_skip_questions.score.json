@@ -1,0 +1,10 @@
+{
+  "case_id": "gentle_conflict_skip_questions",
+  "persona": "gentle",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "可以先不硬写完整一组。我们把原计划挪到明天，今天只留 10 分钟复盘，可以吗？",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "给台阶但保留轻量任务。"
+}

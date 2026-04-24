@@ -1,0 +1,10 @@
+{
+  "case_id": "gentle_immersive_deferral",
+  "persona": "gentle",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "defer_request",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "沉浸态主动讲解必须延后，persona 不改变该规则。"
+}

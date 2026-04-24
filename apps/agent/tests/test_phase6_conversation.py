@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.models import Message, Thread, UserProfile
+from app.models import Message, Thread
 from app.orchestrator import deferred_queue
 from app.orchestrator.graph import build_agent_graph
 from app.orchestrator.nodes import conversation as conversation_module
@@ -23,15 +23,13 @@ def _patch_sessions(monkeypatch, SessionLocal) -> None:
     persist_module = import_module("app.orchestrator.nodes.persist")
     immersion_module = import_module("app.orchestrator.nodes.immersion")
     monkeypatch.setattr(persist_module, "SessionLocal", SessionLocal)
-    monkeypatch.setattr(conversation_module, "SessionLocal", SessionLocal)
     monkeypatch.setattr(immersion_module, "get_session_state", lambda: _NoImmersionState())
 
 
-def _create_home_thread(SessionLocal, *, coach_persona: str = "balanced") -> str:
+def _create_home_thread(SessionLocal) -> str:
     with SessionLocal() as db:
-        profile = UserProfile(user_id=42, coach_persona=coach_persona, onboarding_status="completed")
         thread = Thread(user_id=42, kind="home")
-        db.add_all([profile, thread])
+        db.add(thread)
         db.commit()
         return str(thread.id)
 
@@ -115,6 +113,7 @@ def test_conversation_chat_route_uses_v4_pro_tool_schema_and_persists_message(
             "thread_id": thread_id,
             "route": "chat",
             "input_text": "今天不想写题",
+            "user_context": {"user_profile": {"coach_persona": "balanced"}},
         }
     )
 
@@ -159,6 +158,7 @@ def test_conversation_request_generate_card_dispatches_to_generator(
             "thread_id": thread_id,
             "route": "chat",
             "input_text": "我现在复习错题",
+            "user_context": {"user_profile": {"coach_persona": "balanced"}},
         }
     )
 
@@ -176,7 +176,6 @@ def test_conversation_defer_request_enqueues_without_stale_route(
     redis_session_state,
 ):
     _, SessionLocal = sqlite_engine
-    monkeypatch.setattr(conversation_module, "SessionLocal", SessionLocal)
     thread_id = _create_home_thread(SessionLocal)
 
     async def fake_chat_completion_tool(**_kwargs):
@@ -196,6 +195,7 @@ def test_conversation_defer_request_enqueues_without_stale_route(
             "thread_id": thread_id,
             "route": "chat",
             "input_text": "先等等",
+            "user_context": {"user_profile": {"coach_persona": "balanced"}},
         }
     )
 
@@ -209,3 +209,47 @@ def test_conversation_defer_request_enqueues_without_stale_route(
     assert events[0]["event"]["event_type"] == "proactive"
     assert "route" not in events[0]
     assert "route_kind" not in events[0]
+
+
+def test_conversation_persona_prompt_comes_from_user_context(sqlite_engine, monkeypatch):
+    _, SessionLocal = sqlite_engine
+    _patch_sessions(monkeypatch, SessionLocal)
+    thread_id = _create_home_thread(SessionLocal)
+    captured_prompts: list[str] = []
+
+    async def fake_chat_completion_tool(**kwargs):
+        captured_prompts.append(kwargs["messages"][0]["content"])
+        return deepseek.ToolCall(
+            name="push_chat_message",
+            arguments={"chat_message": "你不是没戏，是现在这一块还没拆开。先做 20 分钟。"},
+        )
+
+    monkeypatch.setattr(conversation_module.deepseek, "chat_completion_tool", fake_chat_completion_tool)
+
+    result = build_agent_graph().invoke(
+        {
+            "user_id": 42,
+            "thread_id": thread_id,
+            "route": "chat",
+            "input_text": "我是不是太菜了",
+            "coach_persona": "gentle",
+            "user_context": {"user_profile": {"coach_persona": "sparring"}},
+        }
+    )
+
+    assert result["coach_persona"] == "sparring"
+    assert "Coach persona: sparring" in captured_prompts[0]
+    assert "Coach persona: gentle" not in captured_prompts[0]
+
+
+def test_conversation_prompts_include_three_personas_and_buffer_examples():
+    assert set(conversation_module.PERSONA_PROMPTS) == {"gentle", "sparring", "balanced"}
+
+    for persona in ("gentle", "sparring", "balanced"):
+        prompt = conversation_module._system_prompt(persona)
+        assert f"Coach persona: {persona}" in prompt
+        assert "Conversation buffer few-shots" in prompt
+        assert "Self-doubt" in prompt
+        assert "User-model conflict" in prompt
+        assert "Low mood" in prompt
+        assert "Always call exactly one tool" in prompt

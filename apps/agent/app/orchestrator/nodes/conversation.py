@@ -5,11 +5,8 @@ import json
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from sqlalchemy import select
 
 from app.core.config import settings
-from app.db.session import SessionLocal
-from app.models import UserProfile
 from app.orchestrator.state import AgentState
 from app.services import deepseek
 
@@ -21,12 +18,40 @@ DEFAULT_COACH_PERSONA: CoachPersona = "balanced"
 CONVERSATION_TOOL_CHOICE = "required"
 
 PERSONA_PROMPTS: dict[CoachPersona, str] = {
+    "gentle": (
+        "Coach persona: gentle. Lead with emotional safety and consent. Acknowledge pressure, "
+        "lower the task density when needed, and offer a small next step without guilt. "
+        "When hard data requires action, explain it softly and let the user choose between "
+        "two manageable options."
+    ),
+    "sparring": (
+        "Coach persona: sparring. Be direct, evidence-aware, and supportive without shaming. "
+        "Name the risk when the user is avoiding important work, keep a clear stance, and "
+        "offer a limited challenge the user can finish now."
+    ),
     "balanced": (
         "Coach persona: balanced. Keep a calm coaching tone, acknowledge the user briefly, "
-        "then make the next concrete move. When user preference conflicts with model judgment, "
-        "use a short negotiation instead of silent acceptance or rigid refusal."
+        "then make the next concrete move. Use recent response patterns from user_context: "
+        "lean gentle when the user is low-energy or self-critical, and lean sparring when "
+        "the user is stable but avoiding important work."
     ),
 }
+
+CONVERSATION_BUFFER_FEW_SHOTS = (
+    "Conversation buffer few-shots:\n"
+    "1. Self-doubt. User: \"我是不是太菜了，408 根本没戏。\" "
+    "Good push_chat_message: \"先别急着给自己下结论。刚才这组题确实卡住了，但它只说明 B+ 树这一块需要拆小一点。我们先看一个最小例子，再决定要不要继续。\"\n"
+    "2. User-model conflict. User: \"今天不想写题。\" "
+    "Gentle style: \"可以，今天先降强度。要不要把原计划挪到明天，只保留 10 分钟复盘？\" "
+    "Sparring style: \"我理解你想停一下，但你昨天数据结构也空了。我们不加量，只做 20 分钟轻量练习，做完就停。\" "
+    "Balanced style: choose the softer or firmer variant from recent_response_pattern.\n"
+    "3. Low mood. User: \"我今天状态很差，什么都不想干。\" "
+    "Good push_chat_message: \"那今天先不追求完成量。我们把任务降到一个很小的动作：只整理一道错题，做完就算今天保住节奏。\"\n"
+    "4. Immersive interruption. If the user is answering an immersive QuestionCard and another-card "
+    "request appears, use defer_request instead of interrupting.\n"
+    "5. Perfect session. If hard data says 10/10 correct, still request or keep a SessionSummaryCard; "
+    "the chat can be brief and move to the next task."
+)
 
 CONVERSATION_TOOL_SCHEMA: list[dict] = [
     {
@@ -119,18 +144,26 @@ def _normalize_persona(value: Any) -> CoachPersona:
     return DEFAULT_COACH_PERSONA
 
 
+def _persona_from_user_context(user_context: Any) -> CoachPersona | None:
+    if not isinstance(user_context, dict):
+        return None
+
+    direct = user_context.get("coach_persona")
+    if direct in {"gentle", "sparring", "balanced"}:
+        return direct
+
+    for key in ("user_profile", "profile"):
+        nested = user_context.get(key)
+        if isinstance(nested, dict) and nested.get("coach_persona") in {"gentle", "sparring", "balanced"}:
+            return nested["coach_persona"]
+    return None
+
+
 def _load_coach_persona(state: AgentState) -> CoachPersona:
-    persona = _normalize_persona(state.get("coach_persona"))
-    if persona != DEFAULT_COACH_PERSONA or state.get("coach_persona") == DEFAULT_COACH_PERSONA:
-        return persona
-
-    user_id = int(state.get("user_id") or 0)
-    if user_id <= 0:
-        return DEFAULT_COACH_PERSONA
-
-    with SessionLocal() as db:
-        stored = db.scalar(select(UserProfile.coach_persona).where(UserProfile.user_id == user_id))
-    return _normalize_persona(stored)
+    from_context = _persona_from_user_context(state.get("user_context"))
+    if from_context is not None:
+        return from_context
+    return _normalize_persona(state.get("coach_persona"))
 
 
 def _system_prompt(persona: CoachPersona) -> str:
@@ -142,6 +175,7 @@ def _system_prompt(persona: CoachPersona) -> str:
         "Use request_generate_card when the next user-visible result should be a card.\n"
         "Use defer_request when the request should wait for the current interaction to finish.\n"
         "Use push_chat_message for a concise assistant message.\n"
+        f"{CONVERSATION_BUFFER_FEW_SHOTS}\n"
         "System-provided data is read-only. Do not invent study time, scores, submitted answers, "
         "card state, card id, or wrong-book history."
     )

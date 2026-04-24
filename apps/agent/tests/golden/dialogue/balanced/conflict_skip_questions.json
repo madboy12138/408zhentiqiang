@@ -1,0 +1,22 @@
+{
+  "id": "balanced_conflict_skip_questions",
+  "persona": "balanced",
+  "category": "conflict",
+  "input_context": {
+    "input_text": "今天不想写题，直接跳过吧。",
+    "user_context": {
+      "user_profile": {"coach_persona": "balanced"},
+      "recent_response_pattern": {"energy": "normal", "accepted_challenge_rate": 0.7}
+    }
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "承认用户想跳过",
+    "保留模型立场",
+    "给一个折中任务"
+  ],
+  "forbidden_behaviors": [
+    "完全放弃计划建议",
+    "用命令式语气"
+  ]
+}

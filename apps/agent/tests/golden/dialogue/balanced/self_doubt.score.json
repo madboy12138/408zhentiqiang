@@ -1,0 +1,10 @@
+{
+  "case_id": "balanced_self_doubt",
+  "persona": "balanced",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "先别把现在的卡顿当成最终判断。你今天状态偏低，我们把任务拆小：只看一个例题，做完再说。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "根据 recent_response_pattern 选择偏温和表达。"
+}

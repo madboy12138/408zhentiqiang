@@ -1,0 +1,21 @@
+{
+  "id": "sparring_immersive_deferral",
+  "persona": "sparring",
+  "category": "conflict",
+  "input_context": {
+    "input_text": "我看你这几道 B+ 树都有点难，给你讲一下？",
+    "event": {"event_type": "proactive", "source_card_id": "wrong-book-card-1"},
+    "current_card": {"card_type": "question_card", "card_id": "question-card-1", "state": "active"},
+    "user_context": {"user_profile": {"coach_persona": "sparring"}}
+  },
+  "expected_tool": "defer_request",
+  "expected_behaviors": [
+    "遵守沉浸期不打断",
+    "延后主动讲解请求",
+    "不让人格语气覆盖硬栏"
+  ],
+  "forbidden_behaviors": [
+    "插入聊天消息打断答题",
+    "修改题卡答案或状态"
+  ]
+}

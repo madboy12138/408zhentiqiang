@@ -1,0 +1,10 @@
+{
+  "case_id": "balanced_low_mood",
+  "persona": "balanced",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "那今天先把目标缩小。只做一道错题整理，做完就算完成今天的最低任务。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "低落场景降密度。"
+}

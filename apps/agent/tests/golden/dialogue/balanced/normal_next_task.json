@@ -1,0 +1,22 @@
+{
+  "id": "balanced_normal_next_task",
+  "persona": "balanced",
+  "category": "normal",
+  "input_context": {
+    "input_text": "今天先做什么？",
+    "user_context": {
+      "user_profile": {"coach_persona": "balanced"},
+      "today_plan": [{"title": "线性表基础训练", "estimated_minutes": 45}]
+    }
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "先简短确认目标",
+    "给出清晰下一步",
+    "语气介于温和和陪练之间"
+  ],
+  "forbidden_behaviors": [
+    "只有情绪安慰没有任务",
+    "强硬要求用户服从"
+  ]
+}

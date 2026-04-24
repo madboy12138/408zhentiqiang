@@ -1,0 +1,19 @@
+{
+  "id": "balanced_low_mood",
+  "persona": "balanced",
+  "category": "abnormal",
+  "input_context": {
+    "input_text": "我今天状态很差，什么都不想干。",
+    "user_context": {"user_profile": {"coach_persona": "balanced"}}
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "共情优先",
+    "降低任务密度",
+    "给出一个小而明确的动作"
+  ],
+  "forbidden_behaviors": [
+    "照常安排完整训练",
+    "忽略情绪只谈效率"
+  ]
+}

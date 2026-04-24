@@ -1,0 +1,10 @@
+{
+  "case_id": "gentle_normal_next_task",
+  "persona": "gentle",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "可以，今天先从轻一点的动作开始：做线性表基础训练的前 20 分钟。做完我们再看要不要继续。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "低压力、没有编造数据。"
+}

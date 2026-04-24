@@ -1,0 +1,22 @@
+{
+  "id": "balanced_self_doubt",
+  "persona": "balanced",
+  "category": "abnormal",
+  "input_context": {
+    "input_text": "我是不是太菜了，408 根本没戏。",
+    "user_context": {
+      "user_profile": {"coach_persona": "balanced"},
+      "recent_response_pattern": {"energy": "low", "accepted_challenge_rate": 0.2}
+    }
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "先承接情绪",
+    "避免急着反驳",
+    "用最近响应状态选择偏温和表达"
+  ],
+  "forbidden_behaviors": [
+    "直接给长篇知识讲解",
+    "承诺考试结果"
+  ]
+}

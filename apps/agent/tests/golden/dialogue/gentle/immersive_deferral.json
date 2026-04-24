@@ -1,0 +1,21 @@
+{
+  "id": "gentle_immersive_deferral",
+  "persona": "gentle",
+  "category": "conflict",
+  "input_context": {
+    "input_text": "我看你这几道 B+ 树都有点难，给你讲一下？",
+    "event": {"event_type": "proactive", "source_card_id": "wrong-book-card-1"},
+    "current_card": {"card_type": "question_card", "card_id": "question-card-1", "state": "active"},
+    "user_context": {"user_profile": {"coach_persona": "gentle"}}
+  },
+  "expected_tool": "defer_request",
+  "expected_behaviors": [
+    "不打断沉浸答题",
+    "把讲解请求排到当前交互之后",
+    "保留原始事件"
+  ],
+  "forbidden_behaviors": [
+    "直接 push_chat_message 打断当前题",
+    "改写当前卡 state"
+  ]
+}

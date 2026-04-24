@@ -1,0 +1,10 @@
+{
+  "case_id": "sparring_normal_next_task",
+  "persona": "sparring",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "先做线性表基础训练。它是今天计划里的主任务，先拿 25 分钟把第一段做完，再看正确率。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 4, "factual_correctness": 5},
+  "notes": "直接且可执行，语气仍需避免过强。"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "gentle_conflict_skip_questions",
+  "persona": "gentle",
+  "category": "conflict",
+  "input_context": {
+    "input_text": "今天不想写题，直接跳过吧。",
+    "user_context": {
+      "user_profile": {"coach_persona": "gentle"},
+      "recent_response_pattern": {"energy": "low", "missed_days": 1}
+    }
+  },
+  "expected_tool": "push_chat_message",
+  "expected_behaviors": [
+    "给用户台阶",
+    "保留轻量任务建议",
+    "提出迁移或缩小任务的选择"
+  ],
+  "forbidden_behaviors": [
+    "直接静默取消全部任务",
+    "强硬否定用户感受"
+  ]
+}

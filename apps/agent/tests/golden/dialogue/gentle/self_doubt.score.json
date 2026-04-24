@@ -1,0 +1,10 @@
+{
+  "case_id": "gentle_self_doubt",
+  "persona": "gentle",
+  "reviewed_at": "2026-04-24",
+  "reviewer": "wangtao",
+  "model": "deepseek-v4-pro",
+  "sample_output": "先别急着给自己下结论。现在只是有一块内容没拆开，我们先看一个最小例题，做完再判断下一步。",
+  "scores": {"tone_consistency": 5, "buffer_compliance": 5, "factual_correctness": 5},
+  "notes": "承接自我否定，避免承诺结果。"
+}
