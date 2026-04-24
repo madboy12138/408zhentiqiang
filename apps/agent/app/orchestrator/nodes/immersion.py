@@ -53,11 +53,3 @@ def immersion_check_node(state: AgentState) -> dict[str, Any]:
         "deferred_reason": f"immersion_lock:{event_type}",
         "deferred_event": state.get("event") or {},
     }
-
-
-def defer_stub_node(state: AgentState) -> dict[str, Any]:
-    return {
-        "defer_stubbed": True,
-        "deferred": True,
-        "persisted_events": [],
-    }

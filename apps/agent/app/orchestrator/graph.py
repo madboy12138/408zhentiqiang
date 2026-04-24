@@ -7,9 +7,10 @@ from typing import Any
 from langgraph.graph import END, StateGraph
 
 from app.orchestrator.checkpointer import open_checkpointer
+from app.orchestrator.nodes.defer import defer_node
 from app.orchestrator.nodes.generator_dispatch import generator_dispatch_node
 from app.orchestrator.nodes.guard import guard_node
-from app.orchestrator.nodes.immersion import defer_stub_node, immersion_check_node
+from app.orchestrator.nodes.immersion import immersion_check_node
 from app.orchestrator.nodes.persist import persist_node
 from app.orchestrator.nodes.router import router_node
 from app.orchestrator.state import AgentState
@@ -47,7 +48,7 @@ def _after_immersion(state: AgentState) -> str:
 def build_agent_graph(*, checkpointer: Any | None = None):
     graph = StateGraph(AgentState)
     graph.add_node("immersion_check", immersion_check_node)
-    graph.add_node("defer_stub", defer_stub_node)
+    graph.add_node("defer", defer_node)
     graph.add_node("router", router_node)
     graph.add_node("generator_dispatch", generator_dispatch_node)
     graph.add_node("guard", guard_node)
@@ -58,7 +59,7 @@ def build_agent_graph(*, checkpointer: Any | None = None):
         "immersion_check",
         _after_immersion,
         {
-            "defer": "defer_stub",
+            "defer": "defer",
             "router": "router",
         },
     )
@@ -75,7 +76,7 @@ def build_agent_graph(*, checkpointer: Any | None = None):
     graph.add_edge("generator_dispatch", "guard")
     graph.add_edge("guard", "persist")
     graph.add_edge("persist", END)
-    graph.add_edge("defer_stub", END)
+    graph.add_edge("defer", END)
     return graph.compile(checkpointer=checkpointer)
 
 

@@ -524,11 +524,11 @@ async def generate_plan(
 **任务**：
 - [x] `apps/agent/state/redis_client.py`：SessionState 抽象（immersion_lock 读写）
 - [x] `apps/agent/orchestrator/nodes/immersion.py`：immersion_check 节点
-- [ ] `apps/agent/orchestrator/deferred_queue.py`：Redis list + pub/sub 实现的延迟队列
-- [ ] `apps/agent/orchestrator/nodes/defer.py`：defer 节点
+- [x] `apps/agent/orchestrator/deferred_queue.py`：Redis list + pub/sub 实现的延迟队列
+- [x] `apps/agent/orchestrator/nodes/defer.py`：defer 节点
 - [x] LangGraph 图加入 immersion_check 和条件边
-- [ ] 沉浸期结束触发：在 QuestionCard 的 submit/dismiss 处理后，调用 `drain_deferred(user_id)` 重放队列到 LangGraph
-- [ ] 单元 + 集成测试：immersion 中推送卡片被挡、结束后正常弹出
+- [x] 沉浸期结束触发：在 QuestionCard 的 submit 处理后，释放 `immersion_lock` 并调用 `drain_deferred(user_id)` 重放队列到 LangGraph（当前无 dismiss server handler）
+- [x] 单元 + 集成测试：immersion 中推送卡片被挡、结束后正常弹出
 
 **交付物**：沉浸期硬栏在生产配置下生效。
 

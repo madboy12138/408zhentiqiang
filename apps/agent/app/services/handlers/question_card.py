@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.cards.question_card import QUESTION_CARD_TYPE, QuestionCardSubmitPayload
 from app.core.config import settings
+from app.orchestrator.deferred_queue import release_immersion_and_drain_deferred
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 from app.services.inline.thread_io import create_or_get_inline_thread
 from app.services.practice_service import handle_practice_question_submit
@@ -42,6 +43,7 @@ class QuestionCardSubmitHandler(CardActionHandler):
             idempotency_action=force_key,
             follow_up_messages=result.follow_up_messages,
             follow_up_card_type_patches=result.follow_up_card_type_patches,
+            post_commit=lambda: release_immersion_and_drain_deferred(context.user_id),
         )
 
 

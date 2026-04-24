@@ -18,7 +18,7 @@ class AgentState(TypedDict, total=False):
     deferred: bool
     deferred_reason: str
     deferred_event: dict[str, Any]
-    defer_stubbed: bool
+    deferred_queue_depth: int
     route: dict[str, Any] | str
     route_kind: RouteKind
     target_card_type: str
