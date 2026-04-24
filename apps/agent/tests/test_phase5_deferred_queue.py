@@ -189,6 +189,64 @@ def test_graph_defer_enqueues_two_blocked_events_in_original_order(redis_session
     ]
 
 
+def test_defer_node_emits_sse_notification_for_system_push(redis_session_state):
+    from app.state.redis_client import ImmersionLock
+
+    redis_session_state.set_immersion_lock(
+        ImmersionLock(user_id=42, card_id="question-card-1", thread_id="thread-1")
+    )
+    graph = build_agent_graph()
+
+    result = graph.invoke(
+        {
+            "user_id": 42,
+            "thread_id": "home-thread-1",
+            "event_type": "proactive",
+            "source": "proactive",
+            "target_card_type": "concept_explanation_card",
+            "chat_message": "system wants to push a concept card",
+        }
+    )
+
+    assert result["deferred"] is True
+    events = result.get("persisted_events") or []
+    assert len(events) == 1
+    notification = events[0]
+    assert notification["event_name"] == "card.deferred"
+    payload = notification["payload"]
+    assert payload["user_id"] == 42
+    assert payload["queue_depth"] == 1
+    assert payload["target_card_type"] == "concept_explanation_card"
+    assert payload["blocking_card_id"] == "question-card-1"
+    assert payload["reason"].startswith("immersion_lock")
+    assert "deferred_at" in payload
+
+
+def test_defer_node_emits_queued_event_for_user_action(redis_session_state):
+    from app.state.redis_client import ImmersionLock
+
+    redis_session_state.set_immersion_lock(
+        ImmersionLock(user_id=42, card_id="question-card-1", thread_id="thread-1")
+    )
+    graph = build_agent_graph()
+
+    result = graph.invoke(
+        {
+            "user_id": 42,
+            "thread_id": "home-thread-1",
+            "source": "user_action",
+            "event_type": "card_action",
+            "source_card_id": "some-other-card",
+            "chat_message": "please help me review wrong book",
+        }
+    )
+
+    events = result.get("persisted_events") or []
+    assert len(events) == 1
+    assert events[0]["event_name"] == "card.queued"
+    assert events[0]["payload"]["source"] == "user_action"
+
+
 def test_deferred_queue_drain_continues_after_replay_failure(redis_session_state):
     calls = []
 

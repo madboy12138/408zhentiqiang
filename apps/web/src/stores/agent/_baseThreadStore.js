@@ -1,5 +1,7 @@
 import { computed, ref } from 'vue'
 
+const DEFERRED_NOTIFICATION_LIMIT = 20
+
 export function createThreadState() {
   const thread = ref(null)
   const messages = ref([])
@@ -12,6 +14,7 @@ export function createThreadState() {
   const lastEventId = ref('')
   const currentUserId = ref(0)
   const currentUserAccount = ref('')
+  const deferredNotifications = ref([])
 
   const hasInProgressTurn = computed(() => {
     return messages.value.some(
@@ -29,6 +32,21 @@ export function createThreadState() {
     threadErrorText.value = ''
     activeMessageId.value = ''
     lastEventId.value = ''
+    deferredNotifications.value = []
+  }
+
+  function recordDeferredNotification(eventName, payload) {
+    const entry = {
+      kind: eventName === 'card.queued' ? 'queued' : 'deferred',
+      event_name: String(eventName || ''),
+      payload: payload || {},
+      received_at: new Date().toISOString()
+    }
+    const next = deferredNotifications.value.concat([entry])
+    if (next.length > DEFERRED_NOTIFICATION_LIMIT) {
+      next.splice(0, next.length - DEFERRED_NOTIFICATION_LIMIT)
+    }
+    deferredNotifications.value = next
   }
 
   function resetForSessionChange() {
@@ -431,6 +449,11 @@ export function createThreadState() {
       return
     }
 
+    if (eventName === 'card.queued' || eventName === 'card.deferred') {
+      recordDeferredNotification(eventName, payload || {})
+      return
+    }
+
     if (eventName === 'message.end') {
       finishMessage(payload || {}, meta?.eventId)
     }
@@ -449,6 +472,7 @@ export function createThreadState() {
     currentUserId,
     currentUserAccount,
     hasInProgressTurn,
+    deferredNotifications,
     resetConversation,
     resetForSessionChange,
     setActiveUser,
