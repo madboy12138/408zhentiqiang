@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-04-24T08:47:07.044364+00:00",
+  "users": 50,
+  "mode": "deterministic_local_langgraph",
+  "llm_calls": false,
+  "database": "temp_sqlite",
+  "scenarios": [
+    {
+      "name": "conversation_push_chat_message",
+      "users": 50,
+      "ok_count": 50,
+      "error_count": 0,
+      "p50_ms": 338,
+      "p95_ms": 805,
+      "max_ms": 1169,
+      "threshold_ms": 2000,
+      "threshold_met": true,
+      "errors": []
+    },
+    {
+      "name": "generator_wrong_book_card",
+      "users": 50,
+      "ok_count": 50,
+      "error_count": 0,
+      "p50_ms": 312,
+      "p95_ms": 750,
+      "max_ms": 923,
+      "threshold_ms": 5000,
+      "threshold_met": true,
+      "errors": []
+    }
+  ],
+  "passed": true
+}

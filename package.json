@@ -27,6 +27,8 @@
     "build:admin": "npm --workspace apps/admin run build",
     "test:api": "node ./scripts/test-api.mjs",
     "test:agent": "node ./scripts/test-agent.mjs",
+    "test:phase9:agent": "node ./scripts/phase9-agent-9a.mjs",
+    "test:phase9:agent:playwright": "node ./scripts/phase9-agent-9a.mjs --with-playwright",
     "test:web": "npm --workspace apps/web run test:all",
     "test:admin": "npm --workspace apps/admin run test:all",
     "test": "npm run test:api && npm run test:agent && npm run test:web && npm run test:admin"
