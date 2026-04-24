@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.cards.concept_explanation_card import CONCEPT_EXPLANATION_CARD_TYPE, CONCEPT_EXPLANATION_CARD_VERSION
 from app.cards.contracts import CardOrigin
 from app.orchestrator.nodes.guard import validate_card_part
+from app.orchestrator.origin_assembler import OriginAssembler
 
 
 # Hard data such as point_id, subject, chapter, alignment, and origin is injected by services;
@@ -31,6 +32,8 @@ class ExplanationInput(BaseModel):
     is_shared: bool = True
     related_questions: list[dict] = Field(default_factory=list)
     origin: CardOrigin | None = None
+    source_card_id: str | None = None
+    trigger: Literal["inline_ask", "direct_request", "related_practice"] = "direct_request"
 
 
 class ExplanationPayload(BaseModel):
@@ -76,7 +79,11 @@ class ExplanationCard(BaseModel):
 
 class ExplanationGenerator:
     def generate_card(self, data: ExplanationInput) -> dict:
-        origin = data.origin or self.direct_request_origin()
+        origin = data.origin or OriginAssembler.for_concept_explanation(
+            concept_point_id=data.point_id,
+            source_card_id=data.source_card_id,
+            trigger=data.trigger,
+        )
         card = ExplanationCard(
             card_id=self.card_id(data.concept_explanation_id),
             payload=self.payload(data),

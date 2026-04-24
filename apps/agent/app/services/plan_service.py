@@ -143,6 +143,9 @@ def build_plan_card_from_plan(
     confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
     is_first_plan: bool = False,
 ) -> dict:
+    generation_context = plan.generation_context_json or {}
+    diagnostic_test_id = generation_context.get("diagnostic_test_id")
+    previous_plan_id = generation_context.get("previous_plan_id")
     return _PLAN_GENERATOR.generate_plan_card(
         PlanCardInput(
             plan_id=str(plan.id),
@@ -152,9 +155,11 @@ def build_plan_card_from_plan(
             state=state,
             scope=scope,
             confidence_level=confidence_level,
-            rationale=(plan.generation_context_json or {}).get("rationale") or "已生成 14 天学习计划。",
+            rationale=generation_context.get("rationale") or "已生成 14 天学习计划。",
             tasks=[PlanTaskInput.from_record(task) for task in tasks],
             is_first_plan=is_first_plan,
+            diagnostic_test_id=str(diagnostic_test_id) if diagnostic_test_id else None,
+            previous_plan_id=str(previous_plan_id) if previous_plan_id else None,
         )
     )
 

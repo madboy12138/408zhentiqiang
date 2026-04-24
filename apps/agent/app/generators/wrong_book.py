@@ -5,8 +5,10 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.cards.contracts import CardOrigin
 from app.cards.wrong_book_card import WRONG_BOOK_CARD_TYPE, WRONG_BOOK_CARD_VERSION
 from app.orchestrator.nodes.guard import validate_card_part, validate_card_patch
+from app.orchestrator.origin_assembler import OriginAssembler
 
 
 WrongBookCardState = Literal["active", "dismissed"]
@@ -18,6 +20,8 @@ class WrongBookInput(BaseModel):
     due_today_count: int = Field(ge=0)
     total_open_count: int = Field(ge=0)
     recent_added_count: int = Field(default=0, ge=0)
+    due_item_ids: list[str] = Field(default_factory=list)
+    origin: CardOrigin | None = None
 
     @property
     def state(self) -> WrongBookCardState:
@@ -52,6 +56,7 @@ class WrongBookCard(BaseModel):
     payload: WrongBookPayload
     actions: list[WrongBookAction]
     meta: dict
+    origin: CardOrigin
 
 
 class WrongBookGenerator:
@@ -61,6 +66,10 @@ class WrongBookGenerator:
             payload=self.payload(data),
             actions=self.actions(data.state),
             meta={"source": "system", "journey": "journey_6_wrong_review"},
+            origin=data.origin or OriginAssembler.for_wrong_book(
+                due_item_ids=list(data.due_item_ids),
+                due_today_count=data.due_today_count,
+            ),
         )
         return self._validated(card)
 

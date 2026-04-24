@@ -6,9 +6,11 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.cards.contracts import CardOrigin
 from app.cards.diagnostic_test import DIAGNOSTIC_TEST_CARD_TYPE, DIAGNOSTIC_TEST_CARD_VERSION
 from app.cards.question_card import QUESTION_CARD_TYPE, QUESTION_CARD_VERSION
 from app.orchestrator.nodes.guard import validate_card_part, validate_card_patch
+from app.orchestrator.origin_assembler import OriginAssembler
 
 
 QuestionContext = Literal["practice", "review", "diagnostic", "diagnostic_inline", "mock_exam"]
@@ -35,6 +37,7 @@ class QuestionInput(BaseModel):
     previous_attempt: dict | None = None
     journey: str = "journey_5_practice"
     include_review_placeholders: bool = False
+    origin: CardOrigin | None = None
 
     @classmethod
     def from_practice(cls, *, session: Any, question: Any, sequence_number: int) -> "QuestionInput":
@@ -141,6 +144,7 @@ class QuestionCard(BaseModel):
     payload: QuestionPayload
     actions: list[QuestionAction]
     meta: dict
+    origin: CardOrigin
 
 
 class QuestionSubmitPatchInput(BaseModel):
@@ -190,6 +194,7 @@ class DiagnosticCardInput(BaseModel):
     answers: dict = Field(default_factory=dict)
     stats: dict | None = None
     submitted_at: str | None = None
+    origin: CardOrigin | None = None
 
 
 class DiagnosticPayload(BaseModel):
@@ -223,6 +228,7 @@ class DiagnosticCard(BaseModel):
     payload: DiagnosticPayload
     actions: list[DiagnosticAction]
     meta: dict
+    origin: CardOrigin
 
 
 class QuestionGenerator:
@@ -237,6 +243,12 @@ class QuestionGenerator:
             payload=self.question_payload(data),
             actions=[QuestionAction(action_id="submit", label="提交", kind="primary", handler="server")],
             meta={"source": "system", "journey": data.journey, "exam_code": data.exam_code},
+            origin=data.origin or OriginAssembler.for_question(
+                session_id=data.session_id,
+                plan_task_id=data.plan_task_id,
+                wrong_book_item_id=data.wrong_book_item_id,
+                context=data.context,
+            ),
         )
         return self._validated_question(card, include_review_placeholders=data.include_review_placeholders)
 
@@ -269,6 +281,7 @@ class QuestionGenerator:
                 "context": "diagnostic_inline",
                 "exam_code": "408",
             },
+            origin=data.origin or OriginAssembler.for_diagnostic(),
         )
         output = card.model_dump(mode="json", exclude_none=True)
         validate_card_part(output)
