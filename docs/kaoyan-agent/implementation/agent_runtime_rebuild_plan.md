@@ -1,0 +1,950 @@
+# Agent Runtime 重构迁移计划 v1.1
+
+本文档配套规范：[../ui/card-system.md](../ui/card-system.md)
+Gap 分析：见本目录 README / 上游讨论记录
+决策：采用**重构派 + LangGraph 框架集成** —— 以 LangGraph StateGraph 为编排骨架、Pydantic AI 承接 Generator，重新设计 Agent Runtime，替换现有 `service 决定 → emit 卡片` 的散布式决策模式。
+
+**v1.0 → v1.1 变更**：引入 LangGraph 替代自研 Orchestrator/Router/EventQueue；引入 Pydantic AI 替代自研 Generator 框架；总工期从 8-10 周缩短至 **7-9 周**。
+
+---
+
+## 0. 背景与目标
+
+### 0.1 为什么重构而不是演进
+
+Gap 分析显示：
+
+- 基础设施（FastAPI / SQLAlchemy / PostgreSQL / SSE）健康，**可全量保留**
+- 但**控制流方向反了**：现状是 `diagnostic_service / plan_service / ...` 各自决定何时推卡片，规范要求"LLM 决策 → Orchestrator 分发 → Generator 生成"
+- 演进派（逐模块替换）的问题：旧 service 的"决策+生成"耦合深，每替一个都要同步改 LLM prompt 和前端渲染，中间态极不稳定
+- 重构派一次性建立新的 Agent Runtime，旧 service 整体退役，**过渡期更短、最终状态更干净**
+
+**代价**：重构期间业务迭代放缓，约 7-9 周只做地基；但考虑到当前处于 Web-first pivot 阶段（桌面刚删、前端就地改造），这是上重构的最佳时机。
+
+### 0.2 为什么引入 LangGraph + Pydantic AI
+
+如果从零搓 Orchestrator / Router / EventQueue / State checkpointing / Streaming 整套机制，自研成本约 2-3 周，且容易在边缘场景（断线恢复、人机协作、多步骤回滚）掉坑。
+
+**LangGraph** 是 LangChain 出品的 graph-based agent 编排库，正好覆盖：
+
+- **StateGraph**：以状态机方式组织 agent 流程，节点（LLM 调用 / 工具调用 / 规则判断）+ 边（条件路由）
+- **Checkpointing**：PostgreSQL 后端存 agent 状态，断线重连 / 长会话恢复开箱即用
+- **Streaming**：原生支持 SSE / WebSocket 流式输出
+- **Human-in-the-loop**：interrupt 机制，我们"用户承诺动作"语义天然 fit
+- **多 LLM 编排**：不同节点用不同模型（Router=Haiku、Generator=Sonnet、Conversation=Opus）
+
+**Pydantic AI** 负责 Generator 的结构化输出——payload 字段级类型安全 + schema 校验，替代自研 jsonschema 校验层。
+
+**业务规则仍然自研**：硬栏、对话缓冲区、coach_persona 适配、沉浸期规则、对话-结构同步这些**规范层的契约**由我们写在 LangGraph 节点和 prompt 里，框架不碰。
+
+### 0.3 重构的目标状态
+
+一句话：**前端和后端都是 LLM 的渲染端**——前端渲染 UI，后端渲染业务能力（题库、数据、规则），**真正的决策全部由 Agent Runtime 承接**。
+
+具体要达到的能力（对齐 [card-system.md](../ui/card-system.md) §4）：
+
+- 12 种 card_type 的 payload schema 运行时强校验
+- LLM 通过 tool-calling 而非自由文本生成卡片指令
+- 沉浸期阻塞与优先级调度（LangGraph 节点 + Redis 延迟队列）
+- Router / Generator / Conversation 三层模型调用分级（Haiku / Sonnet / Opus 各司其职）
+- 硬数据由后端只读注入，模型不得直接写
+- 溯源线、coach_persona、对话-结构同步、22:30 兜底、主动推送全部上线
+
+---
+
+## 1. 目标架构
+
+### 1.1 架构总览
+
+```
+┌─────────── Frontend (apps/web) ─────────────────────┐
+│                                                      │
+│  MessageStream · CardPart · CardOpenSurface          │
+│  ├─ canvas mode (split: chat | card)                 │
+│  ├─ immersive mode (card only + selection popover)   │
+│  └─ modal mode (overlay)                             │
+│                                                      │
+│  Cross-cutting primitives:                           │
+│  · useSelectionAskAI · OriginTrail · DraftStore      │
+│  · DialogueStructureSync · MarginaliaLayer           │
+│                                                      │
+└──────────────────────┬───────────────────────────────┘
+                       │ SSE / WebSocket（双向事件流）
+┌──────────────────────┴───────────────────────────────┐
+│                Agent Runtime (apps/api)              │
+│                                                      │
+│  ┌──────── Orchestrator (LangGraph StateGraph) ────┐ │
+│  │                                                  │ │
+│  │   [immersion_check] ─────→ (if blocked) [defer]  │ │
+│  │         ↓                                        │ │
+│  │      [router]  ─── Haiku 4.5                     │ │
+│  │         │                                        │ │
+│  │    ┌────┴──────────┬─────────────┐               │ │
+│  │    ↓               ↓             ↓               │ │
+│  │ [conversation]  [generator]   [update_card]      │ │
+│  │   Opus 4.7      Sonnet 4.6                       │ │
+│  │    │               ↓                             │ │
+│  │    │          [guard_post]                       │ │
+│  │    └──────→   [persist] ──→ [emit_sse]           │ │
+│  │                                                  │ │
+│  │  · Checkpointer: PostgresSaver（LangGraph 官方） │ │
+│  │  · Deferred: Redis 延迟队列（沉浸期阻塞事件）     │ │
+│  └──────────────────────────────────────────────────┘ │
+│                                                      │
+│  ┌──────────────── LLM 调用层 ────────────────────┐  │
+│  │                                                │  │
+│  │  Provider 抽象通过 langchain-core BaseChatModel：│  │
+│  │  · langchain-anthropic   (Haiku / Sonnet / Opus)│  │
+│  │  · langchain-deepseek    (fallback / 成本敏感)  │  │
+│  │                                                │  │
+│  │  节点内直接调用，不再自研 Provider 封装          │  │
+│  │                                                │  │
+│  │  Generators (Pydantic AI)                      │  │
+│  │  ├─ Plan · Question · Summary · Explanation    │  │
+│  │  └─ WrongBook · Retrospective · SelfAssessment │  │
+│  │                                                │  │
+│  └────────────────────────────────────────────────┘  │
+│                                                      │
+│  ┌──────────────── 状态与记忆 ────────────────────┐  │
+│  │                                                │  │
+│  │  UserProfile (含 coach_persona · 自评历史)     │  │
+│  │  SessionState (含 immersion_lock)              │  │
+│  │  PlanState (long/mid/today 版本链)             │  │
+│  │  WrongBookState (含偏好信号)                   │  │
+│  │  CardHistory (含 origin 追踪)                  │  │
+│  │  RetrospectiveArchive                          │  │
+│  │                                                │  │
+│  └────────────────────────────────────────────────┘  │
+│                                                      │
+│  ┌──────────────── 后台服务 ──────────────────────┐  │
+│  │                                                │  │
+│  │  Scheduler (APScheduler · 独立于 LangGraph)    │  │
+│  │  ├─ 22:30 兜底复盘                             │  │
+│  │  ├─ 错题毕业/到期批处理                         │  │
+│  │  └─ 长期计划阶段切换触发                        │  │
+│  │                                                │  │
+│  │  ProactiveEngine                               │  │
+│  │  └─ 监测推送时机 → 统一走 LangGraph 入口         │  │
+│  │                                                │  │
+│  └────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────┘
+                        │
+┌──────────────────────┴───────────────────────────────┐
+│              数据层 (PostgreSQL + Redis)             │
+│                                                      │
+│  PostgreSQL (学习数据 · 卡片历史 · 用户画像 · checkpoints)│
+│  Redis (会话状态 · 延迟队列 · SSE 连接映射)           │
+└──────────────────────────────────────────────────────┘
+```
+
+### 1.2 分层职责
+
+**实现约定**：Orchestrator、Router、Guard（部分）、immersion 检查统一实现为 **LangGraph 节点**；Generators 通过 **Pydantic AI** 产出结构化 payload；LLM provider 通过 `langchain-core` 的 `BaseChatModel` 抽象，**不再自研 Provider 封装层**。
+
+| 层 | 职责 | 实现 | 禁止 |
+|---|---|---|---|
+| **Orchestrator** | 接收用户 action 或系统触发，编排下一步（对话/生成/延后）| LangGraph StateGraph | 不直接生成 payload 内容 |
+| **Router** | 快速决策：这个输入需要什么类型的响应（Haiku 级决策）| LangGraph 节点 + 条件边 | 不参与内容生成 |
+| **Guard** | schema 校验、action 白名单、state 转换合法性 | 独立 Python 模块 + Pydantic + jsonschema | 不做业务决策 |
+| **Immersion 检查** | 检查 immersion_lock，决定 defer | LangGraph 节点 | 不做决策，只按规则判断 |
+| **Deferred Queue** | 沉浸期延迟事件的队列与重放 | Redis (独立于 LangGraph) | 不做决策，只按规则调度 |
+| **ConversationAgent** | 主对话回应、coach_persona 语气落地、tool-calling 触发卡片生成 | LangGraph 节点（Opus 4.7）| 不直接写硬数据 |
+| **Generators** | 按 card_type 生成合法 payload；接受 Orchestrator 注入的硬数据 | Pydantic AI 结构化输出 + LangGraph 节点包装 | 不决定何时生成、不跨卡调度 |
+| **State Store** | 状态真相源，所有模块读同一份 | PostgreSQL + Redis + LangGraph Checkpointer | 不做业务逻辑 |
+| **Scheduler** | 时间触发（22:30 复盘、到期批处理）| APScheduler（独立进程）| 不绕过 Orchestrator 直接推卡 |
+| **ProactiveEngine** | 监测推送机会，走标准 Orchestrator 入口 | 独立 Python 服务调用 LangGraph | 不做硬编码推送 |
+
+**最重要的铁律**：**所有卡片生成路径必须经过 LangGraph Orchestrator**。没有旁路、没有后门。旧 service 里"service 直接 emit 卡片"的模式一律废除。
+
+### 1.3 核心组件清单（新建 / 扩展）
+
+| 模块路径（建议）| 职责 | 估工 |
+|---|---|---|
+| `apps/api/orchestrator/graph.py` | LangGraph StateGraph 定义 | 0.5 周 |
+| `apps/api/orchestrator/state.py` | AgentState TypedDict | 0.2 周 |
+| `apps/api/orchestrator/nodes/immersion.py` | immersion_check 节点 | 0.3 周 |
+| `apps/api/orchestrator/nodes/router.py` | Router 节点（Haiku 调用）| 0.3 周 |
+| `apps/api/orchestrator/nodes/conversation.py` | ConversationAgent 节点 | 0.8 周 |
+| `apps/api/orchestrator/nodes/generator_dispatch.py` | 按 card_type 分发到具体 Generator | 0.2 周 |
+| `apps/api/orchestrator/nodes/guard.py` | Guard 节点 + Pydantic + jsonschema | 0.4 周 |
+| `apps/api/orchestrator/nodes/persist.py` | 持久化 + SSE emit 节点 | 0.3 周 |
+| `apps/api/orchestrator/deferred_queue.py` | Redis 延迟队列（沉浸期事件）| 0.3 周 |
+| `apps/api/generators/` | 7 个 Generator（Pydantic AI） | 2.5 周 |
+| `apps/api/llm/` | langchain-anthropic + langchain-deepseek 配置 | 0.3 周 |
+| `apps/api/scheduler/` | APScheduler 封装 | 0.5 周 |
+| `apps/api/proactive/` | Proactive Engine | 1 周 |
+| `apps/api/state/redis_client.py` | Redis 接入 + SessionState 抽象 | 0.5 周 |
+| `apps/api/models/card.py`（扩展）| origin 字段、版本链 | 0.3 周 |
+| `apps/api/models/user_profile.py`（新增）| coach_persona + 历史 | 0.3 周 |
+
+---
+
+## 2. 技术栈决策
+
+### 2.1 LLM 分级与 Provider
+
+| 角色 | 模型 | 说明 |
+|---|---|---|
+| **Router / Trigger Judge** | Haiku 4.5 | 快决策、低成本、P95 < 800ms |
+| **Generators（多数）** | Sonnet 4.6 | 结构化生成，tool-calling 稳定 |
+| **Generators（高价值）**：PlanGenerator, ExplanationGenerator | Opus 4.7 可选 | 长期计划和讲解质量要求高 |
+| **ConversationAgent** | Opus 4.7 | 主对话质量决定产品体感 |
+
+**Provider 抽象**：直接用 `langchain-core` 的 `BaseChatModel` 接口，无需自研。
+
+- **`langchain-anthropic`**（推荐主力）：Haiku/Sonnet/Opus 都有，tool-calling 成熟
+- **`langchain-deepseek`**：保留作为成本敏感场景的 fallback
+- LangGraph 节点内部直接 `ChatAnthropic(model="claude-opus-4-7").invoke(...)` 调用，按角色配置
+
+### 2.2 存储
+
+| 存储 | 用途 | 新增/复用 |
+|---|---|---|
+| PostgreSQL | 长期数据（用户、卡片历史、计划版本链、错题本、复盘档案）+ **LangGraph checkpoints** | 复用 + 扩展 schema |
+| Redis | 会话状态（immersion_lock、延迟队列、SSE 连接映射）| **新增依赖** |
+| 本地存储（前端）| session 草稿（`agent:card-draft:<type>:<id>`）、coach_persona 缓存 | 新增约定 |
+
+**LangGraph Checkpointer**：用官方 `langgraph.checkpoint.postgres.PostgresSaver`，checkpoints 表由 LangGraph 自动管理，和我们业务表同库不同 schema（`langgraph_checkpoints`）。
+
+**为什么加 Redis**：LangGraph 的 state 在单次调用内共享，但**跨调用的延迟队列**（沉浸期阻塞的事件）需要独立持久化；用 Postgres 做这个太重，用 Redis list + pub/sub 更合适。
+
+### 2.3 任务调度
+
+**APScheduler**（独立于 LangGraph），按 user 时区调度。任务类型：
+
+- 每日 22:30 检查未复盘用户 → 调用 LangGraph Orchestrator 入口
+- 每日 00:00 错题到期批处理（调用模型批量判定）
+- 每周 / 每阶段的长期计划节奏检查
+
+**不引入 Celery/RQ** —— MVP 阶段 APScheduler 足够，未来扩容再换重量级方案。
+
+### 2.4 前端状态管理
+
+- **Pinia** 管卡片渲染状态、用户画像缓存、immersion 本地副本
+- 卡片注册表（[apps/web/src/components/agent/cards/registry.js](../../../apps/web/src/components/agent/cards/registry.js)）收敛到 12 种
+- 新增 `useSurfaceMode` composable 管 canvas/immersive/modal 切换
+- `CardOpenSurface.vue` 重构：新增 canvas 形态实现（左对话右卡）
+
+### 2.5 测试与 Eval 工具链
+
+- **pytest** 继续作为后端单元 / 集成测试主框架
+- **LangSmith**（可选）：LangGraph 配套的 tracing / eval 工具，用于开发期调试节点跑到哪步。生产环境可以关闭
+- **LLM Eval**：每个 Generator 独立 golden set（~50 个输入样本 × 预期 payload 约束），用 `pytest + anthropic evals` 或自建简单评分器
+- **对话质量回归**：ConversationAgent 针对 3 种 coach_persona 各维护 20-30 个对话 golden，切换语气前后对比
+- **E2E**：Playwright（已有 plugin），覆盖 onboarding 完整流、日常练习闭环、复盘闭环
+
+### 2.6 LangGraph 集成说明
+
+**StateGraph 核心状态（简化版）**：
+
+```python
+from typing import TypedDict, Literal
+from typing_extensions import NotRequired
+
+class AgentState(TypedDict):
+    # 输入
+    user_id: str
+    session_id: str
+    user_action: NotRequired[dict]      # 用户触发
+    trigger_type: NotRequired[str]      # 系统触发（scheduler / proactive）
+
+    # 上下文快照（每次从 DB/Redis 注入）
+    immersion_lock: NotRequired[dict]   # 当前沉浸态卡（如有）
+    coach_persona: str                  # temperate / rigorous / adaptive
+    user_context: dict                  # 计划 / 错题本 / 今日进度 等
+
+    # 决策结果
+    router_decision: NotRequired[Literal["generate_card", "chat", "update", "defer", "noop"]]
+    target_card_type: NotRequired[str]
+    generation_hints: NotRequired[dict]
+
+    # 输出
+    generated_payload: NotRequired[dict]
+    chat_message: NotRequired[str]
+    deferred: bool                      # 是否被 immersion 延后
+```
+
+**核心节点流程**：
+
+```python
+graph = StateGraph(AgentState)
+
+graph.add_node("immersion_check", check_immersion)
+graph.add_node("router", run_router)          # Haiku 调用
+graph.add_node("conversation", run_conversation)  # Opus 调用
+graph.add_node("generator_dispatch", dispatch_generator)
+graph.add_node("guard_post", validate_payload)
+graph.add_node("persist", persist_and_emit)
+graph.add_node("defer", enqueue_deferred)
+
+graph.set_entry_point("immersion_check")
+graph.add_conditional_edges(
+    "immersion_check",
+    lambda s: "defer" if s.get("deferred") else "router",
+    {"defer": "defer", "router": "router"},
+)
+graph.add_conditional_edges(
+    "router",
+    lambda s: s["router_decision"],
+    {
+        "generate_card": "generator_dispatch",
+        "chat": "conversation",
+        "update": "generator_dispatch",  # 带 existing_card_id
+        "defer": "defer",
+        "noop": END,
+    },
+)
+graph.add_edge("generator_dispatch", "guard_post")
+graph.add_edge("guard_post", "persist")
+graph.add_edge("conversation", "persist")
+graph.add_edge("persist", END)
+graph.add_edge("defer", END)
+
+# Checkpointer
+from langgraph.checkpoint.postgres import PostgresSaver
+checkpointer = PostgresSaver.from_conn_string(POSTGRES_URL)
+app = graph.compile(checkpointer=checkpointer)
+```
+
+**沉浸期阻塞**：`check_immersion` 节点检查 Redis 里的 `immersion_lock:<user_id>`，若非空且当前事件不是来自该沉浸卡（如用户的 submit），则 state 的 `deferred` 置 true，走 defer 节点把事件推到 Redis list `deferred:<user_id>`。沉浸期结束时（session submit / dismissed），Orchestrator 的 `post_immersion_drain` hook 把队列重放回 LangGraph 入口。
+
+**DeepSeek 接入**：通过 `langchain-deepseek` 包（pip install langchain-deepseek），在节点内根据 `MODEL_ROUTER_CONFIG` 选择 `ChatAnthropic` 或 `ChatDeepSeek`。
+
+---
+
+## 3. 迁移策略
+
+### 3.1 总体策略：**并行搭建 + 一次性切换**
+
+```
+[当前架构] ───────────────────────────────────────[弃用]
+    │                                               ↑
+    │ 数据只读迁移                                  │
+    ↓                                               │
+[新 Runtime 骨架]────[逐卡接入]────[全部就绪]────[切换]
+(LangGraph + Pydantic AI)                           ↓
+                                              [新架构生产]
+```
+
+**不走灰度用户分流**的理由：
+- 当前处于 pivot 期，用户规模小、可控
+- 并行灰度的复杂度（两套 Runtime 同时维护 + 数据双写）超过收益
+- 一次性切换更干净，7-9 周内完成
+
+**数据连续性**：
+- DB schema 向前兼容（新字段 nullable），切换不需要 dump-and-restore
+- 切换前 24 小时暂停后端变更，做最终数据快照备份
+
+### 3.2 数据兼容性原则
+
+| 数据 | 兼容策略 |
+|---|---|
+| 现有 `cards` 表行 | 加 `origin JSONB NULL` 字段，老行 NULL；读时 `origin || {}` |
+| 现有 `users` 表行 | 加 `coach_persona VARCHAR(16) NULL`；切换后为老用户默认值"折中自适应" |
+| 现有 `messages` 表 | 无需改动（消息流语义不变）|
+| 现有 `plans` 表 | 加 `previous_version_id UUID NULL`、`version INT DEFAULT 1` |
+| 已退役卡片（Greeting/HomeAsk/OnboardingWelcome）| 渲染器保留 90 天支持回溯，不再生成新行 |
+| LangGraph checkpoints 表 | 新建独立 schema `langgraph_checkpoints`，由 LangGraph 自治 |
+
+### 3.3 Feature Flag
+
+切换前可用 `feature_flags.agent_runtime_v2 = false/true` 控制，切换后保留 flag 一周用于应急回滚。
+
+---
+
+## 4. 分期实施计划
+
+总计 **7-9 周**，10 个 Phase，每个 Phase 有明确可验收交付物。
+
+### Phase 0 · 准备期（1 周）
+
+**目标**：所有决策和依赖就位，团队对齐，关键技术栈打通。
+
+**任务**：
+- [ ] 本文档终审，产品与前后端各一位 owner 签字
+- [ ] **LangGraph + DeepSeek + Anthropic 三方连通 POC**（2 天）
+  - 跑通 `langgraph-postgres` checkpointer 连 Postgres
+  - 跑通 `langchain-anthropic` 调用 Haiku/Sonnet/Opus
+  - 跑通 `langchain-deepseek` 调用 DeepSeek
+  - 写一个最小 Demo：一个 StateGraph 有 3 个节点（route / generate / persist），输入用户 action，输出 card payload
+- [ ] Anthropic API 中国访问稳定性验证（连续 24 小时脚本打卡每小时 1 次）
+- [ ] Redis 开发环境起盘（docker-compose 加入）
+- [ ] 创建 `feature/agent-runtime-v2` 分支
+- [ ] 12 种 card_type 的 JSON Schema 审查（补齐字段约束）
+- [ ] 排期甘特图出炉，与产品确认 7-9 周内无阻塞性需求插入
+
+**交付物**：
+- 本文档 v1.2（含签字）
+- POC 代码 push 到 `feature/agent-runtime-v2`（可运行）
+- Anthropic 稳定性报告
+- card schema v2 定稿
+
+**风险**：若 Anthropic API 中国访问不稳定，退回 DeepSeek 主力方案，但需额外验证 DeepSeek 的 LangGraph tool-calling 能力是否达 Sonnet 4.6 水平；若不达，Phase 3-6 的 Generator Eval 通过率门槛下调至 85%。
+
+---
+
+### Phase 1 · 数据层扩展（1 周）
+
+**目标**：数据库支持新架构所需的所有字段，可双向读写但不激活。
+
+**任务**：
+- [ ] Alembic 迁移 1：`cards` 表加 `origin JSONB`、`surface_mode VARCHAR(16)`、`attention_mode VARCHAR(16)`
+- [ ] Alembic 迁移 2：`users` 表加 `coach_persona`、`onboarding_completed_at`
+- [ ] Alembic 迁移 3：新建 `card_versions` 表（同卡不同版本的 payload 快照）
+- [ ] Alembic 迁移 4：新建 `user_profiles` 表（扩展 users 无法放下的画像字段）
+- [ ] LangGraph Checkpointer schema 初始化（`langgraph_checkpoints` 独立 schema）
+- [ ] SQLAlchemy model 同步扩展
+- [ ] 对应 Pydantic model 同步（12 种 card_type 各一个，含 action_id 白名单 enum）
+
+**交付物**：所有 schema 变更 merge 到主分支（向前兼容，旧代码不受影响）。
+
+**验收**：旧 API 跑通所有现有测试，新字段均有默认 NULL。
+
+---
+
+### Phase 2 · Guard 层与 Schema 校验（1 周）
+
+**目标**：所有卡片生成路径开始走 Guard 校验，不合规直接拒绝。
+
+**任务**：
+- [ ] 新建 `apps/api/orchestrator/nodes/guard.py`
+  - `validate_card_payload(card_type, payload)` — Pydantic + jsonschema 双校验
+  - `validate_action(card_type, action_id)` — 白名单
+  - `validate_state_transition(from, to)` — 状态机
+- [ ] 在所有现有 `*_service.py` 的 card emit 点前插入 Guard 调用（**这是过渡期的双保险**，切换时 service 将全部下线）
+- [ ] 硬数据字段标记机制：`payload.system_fields` 列表，LLM 输出若包含这些字段一律 reject
+- [ ] 单元测试：每种 card_type 的合法 / 非法 payload 各 5 个样本
+
+**交付物**：Guard 层上线，旧架构已受 Guard 保护。
+
+**验收**：所有旧单元测试通过；Guard 拒绝率在生产日志里可观测。
+
+---
+
+### Phase 3 · Generator 拆分（2 周，可并行）
+
+**目标**：7 种核心 Generator 用 Pydantic AI 实现，每个独立 prompt + 类型化输出 + 单元测试。
+
+**任务**：
+- [ ] `PlanGenerator`（mode: long_term / mid_term / today）
+- [ ] `QuestionGenerator`（mode: practice / review / diagnostic / mock_exam）
+- [ ] `SummaryGenerator`（同上 4 mode，payload 不依赖 LLM，可直接从 session 数据计算）
+- [ ] `ExplanationGenerator`（含 curated 锚点注入 + 模型演绎分离）
+- [ ] `WrongBookGenerator`（4 variant）
+- [ ] `RetrospectiveGenerator`（硬数据只读注入 + 模型叙事生成两段分离）
+- [ ] `SelfAssessmentGenerator`（支持对话-结构同步推断）
+- [ ] 每个 Generator 的 golden eval（50 样本）
+
+**Generator 统一接口（Pydantic AI）**：
+
+```python
+from pydantic_ai import Agent
+from apps.api.models.cards import PlanCardPayload  # Pydantic model
+
+plan_agent = Agent(
+    "claude-opus-4-7",
+    result_type=PlanCardPayload,
+    system_prompt=PLAN_GENERATOR_SYSTEM_PROMPT,
+)
+
+async def generate_plan(
+    context: GenerationContext,
+    system_data: dict,
+) -> PlanCardPayload:
+    result = await plan_agent.run(
+        user_prompt=build_user_prompt(context),
+        message_history=context.recent_turns,
+    )
+    return result.data  # 已是校验通过的 Pydantic 对象
+```
+
+**交付物**：7 个 Generator 独立可调用，golden eval 通过率 ≥ 85%。
+
+**验收**：各自 CLI 入口可手动触发生成，输出通过 Guard 校验。
+
+---
+
+### Phase 4 · LangGraph Orchestrator（0.5 周）
+
+**目标**：LangGraph StateGraph 定义完毕，能跑通"用户 action → Router → Generator/Conversation → persist"完整路径。**暂不含沉浸期阻塞**。
+
+**任务**：
+- [ ] `apps/api/orchestrator/state.py`：AgentState TypedDict 定义
+- [ ] `apps/api/orchestrator/graph.py`：StateGraph 装配（不含 immersion / defer 节点）
+- [ ] `apps/api/orchestrator/nodes/router.py`：Router 节点 prompt + tool schema（`generate_card` / `push_chat_message` / `update_existing_card` / `noop`）
+- [ ] `apps/api/orchestrator/nodes/generator_dispatch.py`：按 `target_card_type` 分发到具体 Generator
+- [ ] `apps/api/orchestrator/nodes/persist.py`：写 DB + emit SSE
+- [ ] PostgresSaver checkpointer 挂载
+- [ ] 端到端集成测试：5 种典型场景（诊断提交 / 计划采纳 / 练习提交 / 错题踢出 / 主动复盘触发）
+- [ ] LangSmith tracing 开发环境接入（可选）
+
+**交付物**：LangGraph Orchestrator 可在测试环境跑通端到端。
+
+**验收**：5 种典型场景的集成测试通过；checkpoint 能跨调用持久化和恢复。
+
+**相比 v1.0 的工时减少理由**：v1.0 自研 Orchestrator/Router/EventQueue 需 1.5 周，这里 LangGraph 提供 StateGraph + Checkpointer + 条件路由，自研工作只剩节点函数本身和 prompt。
+
+---
+
+### Phase 5 · 沉浸期阻塞 + Redis 延迟队列（0.5 周）
+
+**目标**：沉浸期硬栏生效，Proactive / 延迟事件能正确排队。
+
+**任务**：
+- [ ] `apps/api/state/redis_client.py`：SessionState 抽象（immersion_lock 读写）
+- [ ] `apps/api/orchestrator/nodes/immersion.py`：immersion_check 节点
+- [ ] `apps/api/orchestrator/deferred_queue.py`：Redis list + pub/sub 实现的延迟队列
+- [ ] `apps/api/orchestrator/nodes/defer.py`：defer 节点
+- [ ] LangGraph 图加入 immersion_check 和条件边
+- [ ] 沉浸期结束触发：在 QuestionCard 的 submit/dismiss 处理后，调用 `drain_deferred(user_id)` 重放队列到 LangGraph
+- [ ] 单元 + 集成测试：immersion 中推送卡片被挡、结束后正常弹出
+
+**交付物**：沉浸期硬栏在生产配置下生效。
+
+**验收**：模拟用户在 QuestionCard immersive 期间，Proactive Engine 推送 ConceptExplanation——被延后到 session 结束后才到达前端。
+
+**相比 v1.0 的工时减少理由**：v1.0 需要自研 Event Queue + 状态机 1 周，这里 LangGraph state 已经处理了"单次调用内的状态传递"，延迟队列只需 Redis list 即可。
+
+---
+
+### Phase 6 · ConversationAgent（1 周）
+
+**目标**：主对话能力上线，含 coach_persona 三种人格语气、tool-calling 卡片生成、对话缓冲区协商。
+
+**任务**：
+- [ ] `apps/api/orchestrator/nodes/conversation.py`：ConversationAgent 节点
+- [ ] 三种 coach_persona 的 system prompt 模板（温和 / 陪练 / 折中）
+- [ ] Tool schema 对接 LangGraph state 更新（`request_generate_card` / `defer_request` / `push_chat_message`）
+- [ ] 对话缓冲区范式（规范 §4.2 的三种场景）写入 prompt 的 few-shot 示例
+- [ ] 对话质量 golden set（每人格 25 个对话样本）
+- [ ] A/B 对比：新 ConversationAgent vs 旧对话逻辑
+
+**交付物**：ConversationAgent 可独立测试，与 LangGraph 集成测试通过。
+
+**验收**：三种人格在相同场景下的措辞差异可辨识（人工 review），且均不违反对话缓冲区原则。
+
+---
+
+### Phase 7 · 前端 Attention Mode 对齐（2 周）
+
+**目标**：前端渲染端完全对齐规范，canvas / immersive / modal 三种 surface mode 可用。
+
+**任务**：
+- [ ] `CardOpenSurface.vue` 重构：`mode: 'canvas' | 'immersive' | 'modal'`
+- [ ] Canvas 模式实现：左对话 45% + 右卡片 55% 分屏
+- [ ] Immersive 模式实现：全屏卡片 + 划选问 AI 浮层（useSelectionAskAI composable）
+- [ ] 窄屏降级规则（canvas → modal、immersive 保持）
+- [ ] `CardSummaryTile.vue` 新增 origin breadcrumb slot
+- [ ] `cardSummary.js` 更新：读取 origin 字段生成 breadcrumb 文案
+- [ ] 卡片注册表收敛到 12 种（删除 3 张 deprecated 的注册）
+- [ ] 本地草稿标准迁移：旧的 `agent:diagnostic:draft:*` 迁到 `agent:card-draft:<type>:<id>`
+- [ ] 2-3 秒延迟首句：session submit 触发后 canvas 开启，Agent 首句延迟定时器
+- [ ] 对话-结构同步 UI：SelfAssessmentCard 表单字段的"✨ Agent 推断"chip + 覆盖交互
+- [ ] ConceptExplanationCard 批注与追加：划线高亮组件 + 底部"我的补充"编辑器
+
+**交付物**：所有 7 种核心卡 + 3 种 deprecated 卡在新前端上正常渲染。
+
+**验收**：Playwright E2E 覆盖每种 surface mode 的主要交互路径。
+
+**注意**：若前端只有 1 人，本阶段可能需延长至 2.5-3 周；建议前端在 Phase 6 期间开始并行，或临时增援 1 人。
+
+---
+
+### Phase 8 · 调度器 + Proactive Engine（1 周）
+
+**目标**：22:30 兜底、错题到期批处理、主动推送机制全部上线。
+
+**任务**：
+- [ ] APScheduler 集成 + 健康检查端点
+- [ ] `22:30` 每日任务：按用户时区扫未复盘 → 调用 LangGraph Orchestrator 入口
+- [ ] `00:00` 每日任务：错题到期计算（调用模型批量判定）
+- [ ] `ProactiveEngine`：长时间静默检测、薄弱点积累检测、计划阶段切换
+- [ ] 所有触发都走 LangGraph，**禁止调度器直接生成卡片**
+- [ ] 集成测试：mock 时间推进，验证 22:30 行为
+
+**交付物**：调度器在开发环境连跑 72 小时无故障。
+
+**验收**：22:30 兜底复盘卡在未复盘用户账号下按时出现。
+
+---
+
+### Phase 9 · Eval + 切换上线（1 周）
+
+**目标**：整体 Eval 通过、数据迁移演练完成、切换上线。
+
+**任务**：
+- [ ] 跑全量 Generator Eval（累计 350+ 样本），通过率 ≥ 90%
+- [ ] 对话 golden 回归 3 种人格
+- [ ] Playwright E2E 全套通过
+- [ ] 负载测试：50 并发用户下的 LangGraph P95 延迟
+- [ ] 数据迁移演练：生产数据快照拉到 staging 跑一遍 feature_flag 切换
+- [ ] 切换计划文档（切换时点、监控指标、回滚预案）
+- [ ] **正式切换**：`feature_flags.agent_runtime_v2 = true`，旧 service 下线（保留代码一个月后 GC）
+- [ ] 切换后 48 小时专人值守，指标面板监控
+
+**交付物**：生产环境切换完成，新架构上线。
+
+**验收**（对应 §10）：所有验收标准达成。
+
+---
+
+### Phase 10 · 退役与清理（1 周，切换后）
+
+- [ ] 旧 `*_service.py` 文件物理删除
+- [ ] 老 card schema 文件（如有冗余）清理
+- [ ] Feature flag 移除
+- [ ] 前端 `cards/registry.js` 清理 3 张 deprecated 卡（90 天后）
+- [ ] README / architecture 文档更新
+- [ ] LangGraph 版本锁定（不自动升级，每季度专项评估）
+
+---
+
+## 5. 数据迁移
+
+### 5.1 数据库 Schema 变更（汇总）
+
+| 表 | 变更 | 兼容性 |
+|---|---|---|
+| `cards` | + `origin JSONB NULL`、`surface_mode VARCHAR(16)`、`attention_mode VARCHAR(16)` | 老行 NULL，读取时兜底 |
+| `users` | + `coach_persona VARCHAR(16) DEFAULT 'adaptive'`、`onboarding_completed_at TIMESTAMP NULL` | 老行默认值 |
+| `plans` | + `previous_version_id UUID NULL`、`version INT DEFAULT 1` | 老行 1 版本 |
+| `card_versions`（新）| 卡片版本链 | — |
+| `user_profiles`（新）| 扩展画像 | — |
+| `langgraph_checkpoints`（新 schema）| LangGraph 自治 | — |
+
+### 5.2 旧卡片数据的处理
+
+- 老 GreetingCard / HomeAskAgentCard / OnboardingWelcomeCard 行**保留**，`deprecated: true` 通过 cardSummary.js 元信息标记；前端渲染器保留 90 天
+- 其余 10 种 card_type 老行数据**直接兼容**（origin 为 NULL 不影响渲染）
+- 切换后 30 天做一次数据回溯统计，确认无业务异常再考虑清理老 deprecated 卡
+
+### 5.3 无破坏性操作原则
+
+- 所有 schema 变更均为 additive
+- 不删除任何既有字段
+- 不修改任何既有字段语义
+- 枚举值只加不删
+
+---
+
+## 6. 测试策略
+
+### 6.1 分层测试
+
+| 层 | 工具 | 覆盖重点 |
+|---|---|---|
+| 单元测试 | pytest | Guard / Generator 的独立逻辑 |
+| 节点测试 | pytest + LangGraph test utilities | 单个节点在给定 state 下的行为 |
+| 集成测试 | pytest + testcontainers | Postgres + Redis + LangGraph 联合场景（immersion queue、版本链）|
+| LLM Eval | 自建评分器（或 LangSmith evals）| 每个 Generator 的 golden set 通过率 |
+| 对话 Eval | 自建 + 人工 review | 3 种 coach_persona 的对话质量 |
+| E2E | Playwright | 关键用户流（onboarding、练习闭环、复盘闭环）|
+
+### 6.2 Generator Eval 最小标准
+
+每个 Generator 维护 ≥ 50 个样本：
+
+- **输入**：GenerationContext + system_data
+- **预期断言**：payload 通过 Guard 校验、关键字段在合理范围、无幻觉字段
+- **通过率门槛**：≥ 90% 才允许合入（Anthropic 主力）/ ≥ 85%（DeepSeek 主力 fallback）
+- **回归**：每次 prompt 改动强制跑 Eval
+
+### 6.3 对话 Eval
+
+每人格 25 对话样本，覆盖：
+
+- 常规场景（用户问计划、反馈计划）
+- 冲突场景（用户拒绝今日任务、模型想挑战）
+- 异常场景（用户情绪低落、用户自我否定）
+
+人工按 5 分制打分：**语气一致性、对话缓冲区合规性、事实正确性**。
+
+### 6.4 LangGraph 特有测试
+
+- **图结构测试**：节点 / 边的完整性（无死循环、无不可达节点）
+- **Checkpointer 恢复测试**：模拟中断，验证从 checkpoint 恢复后 state 一致
+- **状态隔离测试**：多用户并发，确认 thread_id 正确隔离
+
+---
+
+## 7. 切换与回滚
+
+### 7.1 切换前检查清单
+
+- [ ] 所有 Phase 的验收标准达成
+- [ ] Generator Eval 通过率 ≥ 90%（或 DeepSeek fallback 的 ≥ 85%）
+- [ ] 对话 Eval 人工评分 ≥ 4/5
+- [ ] Playwright E2E 全套 green
+- [ ] 生产环境负载测试 P95 < 2s（对话）、< 5s（卡生成）
+- [ ] 数据迁移演练成功
+- [ ] 监控面板上线（LangGraph QPS / Guard 拒绝率 / LLM 延迟 / checkpoint 大小 / 延迟队列深度）
+- [ ] 回滚预案文档化 + 演练一次
+
+### 7.2 切换流程
+
+```
+T-24h: 冻结后端变更，最终数据快照
+T-2h:  通知团队进入切换窗口
+T-0:   设置 feature_flags.agent_runtime_v2 = true
+T+5m:  冒烟测试（1 个测试账号走完 onboarding 流）
+T+15m: 冒烟通过 → 全量放开；冒烟失败 → 立即回滚
+T+48h: 专人值守结束，进入正常运维
+```
+
+### 7.3 回滚预案
+
+**回滚触发条件**：
+
+- 任何核心流程（onboarding / 做题闭环 / 复盘）出现大面积失败
+- LangGraph P95 延迟 > 10s 持续 15 分钟
+- LLM 调用错误率 > 20% 持续 10 分钟
+- 数据一致性异常（新老卡片混流导致错乱）
+- LangGraph checkpoint 增长异常（单用户 > 10MB）
+
+**回滚动作**：
+
+```
+1. feature_flags.agent_runtime_v2 = false
+2. 清理 Redis 里新 Runtime 写入的 immersion_lock / 延迟队列
+3. 老 service 接管（代码还在）
+4. LangGraph checkpoints 保留（用于事后分析，不清理）
+5. 事故报告：Phase 复盘 + 修复 + 重新切换
+```
+
+回滚不会损失用户数据，因为 schema 是 additive 的，新字段老代码视而不见。
+
+---
+
+## 8. 风险登记册
+
+| 优先级 | 风险 | 影响 | 缓解 |
+|---|---|---|---|
+| 🔴 | Anthropic API 在中国稳定性不足 | 主力 LLM 不可用 | Phase 0 前置验证；准备 DeepSeek + langchain-deepseek 兼容方案；Eval 门槛下调至 85% |
+| 🔴 | LLM 输出 tool_call 不稳定（Router 误判）| 卡片生成错乱 | Router 输出双重校验 + Eval 前置门槛 + fallback 到规则路由 |
+| 🔴 | LangGraph 单实例性能瓶颈 | 高并发卡住 | Router 用 Haiku + Generator 水平扩展 + LangGraph 的 async 模式全开 |
+| 🟡 | **LangGraph 破坏性更新**（0.x 版本期可能频发）| 升级成本高 | Phase 10 锁定版本；每季度专项升级演练；关注 changelog |
+| 🟡 | Pydantic AI 和 langchain-anthropic 版本冲突 | 依赖管理复杂 | requirements 严格锁版本 + dependency 扫描 |
+| 🟡 | 沉浸期 detection 遗漏边缘情况 | 硬栏被绕过 | 延迟队列审计日志 + 压力测试 + 前端双重检查 |
+| 🟡 | 老卡片数据兼容性问题 | 用户历史记录显示异常 | schema additive 原则 + 前端 null 兼容 + 灰度回滚 |
+| 🟡 | Generator Eval 覆盖不全 | 生产幻觉 | 每周扩充 golden set + 上线后一周每日 review 卡片样本 |
+| 🟡 | 对话质量 regress（相对旧系统）| 用户体感下降 | Opus 4.7 + Few-shot golden 回归 + A/B |
+| 🟢 | APScheduler 单机部署不稳 | 22:30 兜底偶尔漏触发 | 健康检查端点 + 幂等触发 + 告警 |
+| 🟢 | 前端 canvas 模式在低端机卡顿 | 体验下降 | 降级到 modal + 性能监控 |
+| 🟢 | 文档维护跟不上实现 | 后续扩展无依据 | 每个 Phase 结束同步更新 card-system.md 与本文档 |
+
+---
+
+## 9. 团队与时间
+
+### 9.1 人力估算（假设全职投入）
+
+| 角色 | 人数 | 参与 Phase |
+|---|---|---|
+| 后端架构师 | 1 | 全程 |
+| 后端开发 | 2 | Phase 1-9（Generator 并行）|
+| 前端开发 | 1-2 | Phase 7 为主；2 人可把 Phase 7 压到 2 周 |
+| Prompt / Eval 工程师 | 1 | Phase 3-6、9 |
+| 产品（ Decision owner）| 0.5 | 全程 review |
+| QA | 0.5 | Phase 9 集中 |
+
+**总计**：约 5-6 人 × 7-9 周 ≈ **40-50 人周**（相比 v1.0 的 50 人周节省 10-20%）。
+
+### 9.2 里程碑
+
+| 里程碑 | Phase | 时点（周）|
+|---|---|---|
+| POC 通过 + 签字 | 0 | W1 末 |
+| 数据层就绪 | 1-2 | W3 末 |
+| Generator 全绿 | 3 | W5 末 |
+| LangGraph Orchestrator 端到端跑通 | 4-5 | W6 初 |
+| 对话 + 前端对齐完成 | 6-7 | W8 末 |
+| 调度 + 主动上线 | 8 | W9 初 |
+| 生产切换 | 9 | W9 |
+
+### 9.3 外部依赖
+
+- Anthropic API 账号 + 配额（Phase 0 前置验证）
+- Redis 云服务或自建（Phase 1 前置）
+- 题库数据导入就绪（QuestionGenerator 依赖）
+- 考研知识点 curated 讲义锚点（ExplanationGenerator 依赖，若未就绪则 Phase 3 该 Generator 推迟至 Phase 6）
+- `langgraph`、`langchain-anthropic`、`langchain-deepseek`、`pydantic-ai` 包版本锁定（Phase 0 确定）
+
+---
+
+## 10. 验收标准
+
+迁移被认定为**完成**，当且仅当：
+
+- [ ] 生产环境运行新 Runtime ≥ 7 天无重大事故
+- [ ] 12 种 card_type 全部通过 LangGraph Orchestrator 生成（可在 LangGraph trace 中审计）
+- [ ] 老 `*_service.py` 下的"service 直接 emit 卡片"路径全部废除
+- [ ] 沉浸期硬栏在真实用户场景下生效（延迟队列审计日志至少 10 次阻挡事件）
+- [ ] 22:30 兜底复盘连续 3 天按用户时区准确触发
+- [ ] Generator Eval 通过率 ≥ 90%（Anthropic 主力）或 ≥ 85%（DeepSeek 主力）
+- [ ] 用户反馈无"卡片莫名出现 / 消失"类体验问题
+- [ ] [card-system.md](../ui/card-system.md) 规范的所有"硬栏"条款均有代码实现
+- [ ] 本文档 §5.2 的 deprecated 卡片仍可正确渲染历史数据
+- [ ] LangGraph checkpoint 存储增长线性可预测（单用户 < 1MB/天）
+
+---
+
+## 附录
+
+### A. 目录结构变化
+
+```
+apps/api/
+├── orchestrator/          # 新增（LangGraph）
+│   ├── __init__.py
+│   ├── graph.py           # StateGraph 装配
+│   ├── state.py           # AgentState TypedDict
+│   ├── nodes/
+│   │   ├── immersion.py   # 沉浸期检查
+│   │   ├── router.py      # Router（Haiku）
+│   │   ├── conversation.py# ConversationAgent（Opus）
+│   │   ├── generator_dispatch.py  # Generator 分发
+│   │   ├── guard.py       # Schema / 状态校验
+│   │   ├── persist.py     # DB + SSE
+│   │   └── defer.py       # 延迟排队
+│   └── deferred_queue.py  # Redis list + pub/sub
+├── generators/            # 新增（Pydantic AI）
+│   ├── __init__.py
+│   ├── base.py            # GenerationContext 等共享
+│   ├── plan_generator.py
+│   ├── question_generator.py
+│   ├── summary_generator.py
+│   ├── explanation_generator.py
+│   ├── wrongbook_generator.py
+│   ├── retrospective_generator.py
+│   └── self_assessment_generator.py
+├── llm/                   # 简化
+│   ├── __init__.py
+│   └── model_config.py    # 角色→模型映射（Haiku/Sonnet/Opus/DeepSeek）
+├── proactive/             # 新增
+│   ├── __init__.py
+│   └── engine.py
+├── scheduler/             # 新增
+│   ├── __init__.py
+│   └── jobs.py
+├── state/                 # 新增
+│   ├── __init__.py
+│   ├── session_state.py
+│   └── redis_client.py
+├── services/              # 逐步清空 → 最终删除
+│   ├── diagnostic_service.py  # 待迁移
+│   ├── plan_service.py        # 待迁移
+│   └── ...
+├── models/
+│   ├── card.py            # 扩展（origin / surface_mode）
+│   ├── user.py            # 扩展（coach_persona）
+│   ├── user_profile.py    # 新增
+│   └── cards/             # Pydantic payload models（12 种 card_type 各一）
+└── routers/               # 现有 API 路由基本保持不变
+
+apps/web/src/
+├── components/agent/
+│   ├── cards/
+│   │   ├── registry.js              # 收敛到 12 种
+│   │   └── _shared/
+│   │       ├── CardOpenSurface.vue  # 重构：加 canvas mode
+│   │       ├── OriginTrail.vue      # 新增
+│   │       └── DialogueStructureSync.vue  # 新增
+│   └── parts/
+│       └── CardPart.vue
+├── composables/
+│   ├── useSelectionAskAI.js   # 新增
+│   ├── useSurfaceMode.js      # 新增
+│   └── useCardDraft.js        # 新增（标准化草稿存储）
+└── stores/
+    └── userProfile.js         # 新增（coach_persona 等）
+```
+
+### B. Breaking Changes 清单
+
+**对前端的 breaking**：
+- `CardOpenSurface.vue` props 新增 `attentionMode`（必填）；传统用法需迁移到新 API
+- 卡片组件统一 emit `request-close` 以外新增 `request-surface-mode-change`
+
+**对后端的 breaking**：
+- 旧 `*_service.py` 中的 `emit_card()` 路径全部走 LangGraph Orchestrator
+- 卡片返回的 payload 必含 `origin` 字段（可为 null）
+- SSE 事件新增 `card_deferred` / `card_queued` 事件类型
+
+**对模型调用的 breaking**：
+- Prompt 从"生成对话文本"改为"生成 tool_call"（通过 LangGraph Router 节点结构化）
+- 硬数据字段列表由 Guard 配置而非 prompt 约定
+
+**新增依赖**（Phase 0 锁版本）：
+- `langgraph` ≥ 0.2（具体版本 Phase 0 确定）
+- `langchain-core` ≥ 0.3
+- `langchain-anthropic` ≥ 0.3
+- `langchain-deepseek` ≥ 0.1
+- `pydantic-ai` ≥ 0.0.15
+- `redis` ≥ 5.0
+- `apscheduler` ≥ 3.10
+
+### C. 开发者 Onboarding 指南
+
+新加入团队的开发者入门路径：
+
+1. 阅读 [../ui/card-system.md](../ui/card-system.md)（产品契约）
+2. 阅读本文档 §0-2（背景 + 目标架构 + 技术栈）+ §10（验收标准）
+3. **学 LangGraph 基础**：官方 quickstart + 一个 StateGraph 示例（约 1 个工作日）
+4. 跑通本地开发环境（docker-compose up + pnpm install + pnpm dev）
+5. 阅读 [../architecture/core_plugin_architecture.md](../architecture/core_plugin_architecture.md)（历史架构，理解为什么重构）
+6. 参与一个 Phase 的 PR review
+
+### D. 关键代码片段参考（供 Phase 0 POC 使用）
+
+**最小 LangGraph POC**：
+
+```python
+# apps/api/orchestrator/graph.py (Phase 0 POC 版本)
+from typing import TypedDict
+from langgraph.graph import StateGraph, END
+from langgraph.checkpoint.postgres import PostgresSaver
+from langchain_anthropic import ChatAnthropic
+
+class AgentState(TypedDict):
+    user_action: dict
+    router_decision: str | None
+    generated_card: dict | None
+
+def route(state: AgentState) -> AgentState:
+    # Haiku 决策
+    llm = ChatAnthropic(model="claude-haiku-4-5-20251001")
+    # ... tool-calling prompt，返回决策
+    return {"router_decision": "generate_card"}
+
+def generate(state: AgentState) -> AgentState:
+    # Sonnet 生成
+    llm = ChatAnthropic(model="claude-sonnet-4-6")
+    # ... 生成 payload
+    return {"generated_card": {...}}
+
+def persist(state: AgentState) -> AgentState:
+    # 写 DB + emit SSE
+    return state
+
+graph = StateGraph(AgentState)
+graph.add_node("route", route)
+graph.add_node("generate", generate)
+graph.add_node("persist", persist)
+graph.set_entry_point("route")
+graph.add_edge("route", "generate")
+graph.add_edge("generate", "persist")
+graph.add_edge("persist", END)
+
+checkpointer = PostgresSaver.from_conn_string(POSTGRES_URL)
+app = graph.compile(checkpointer=checkpointer)
+```
+
+---
+
+**文档版本**：v1.1
+**最近更新**：2026-04-24
+**owner**：待签字（架构 / 产品 / 前端 / 后端各一）
+**关联文档**：
+- [../ui/card-system.md](../ui/card-system.md) — 卡片系统规范
+- [kaoyan_agent_slice_plan.md](kaoyan_agent_slice_plan.md) — 原 slice 规划（本文档上线后冻结）
+- [../architecture/core_plugin_architecture.md](../architecture/core_plugin_architecture.md) — 旧架构参考

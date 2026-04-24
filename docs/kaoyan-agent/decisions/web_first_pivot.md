@@ -4,6 +4,15 @@ description: 2026-04-22 决定彻底把 kaoyan-agent 调整为 Web-first，删�
 type: project
 ---
 
+> **⚠️ 历史 ADR（2026-04-22）快照**
+>
+> 本文档记录 Web-first pivot 当时的决策。此后产品又经历了 Agent Runtime 重构（2026-04-24，引入 LangGraph + Pydantic AI）。当前完整方向以这两份为准：
+>
+> - [产品契约 · 卡片系统规范](../ui/card-system.md)
+> - [实施计划 · Agent Runtime 重构](../implementation/agent_runtime_rebuild_plan.md)
+>
+> 本 ADR 第 4、6 节引用的部分文档（`architecture/` `protocol/` `connectors/` `journeys/` `implementation/slices/` 及若干 `decisions/*.md`）已因后续清理不存在，仅保留本份作为决策档案。
+
 **决策日期：** 2026-04-22
 
 **背景：** 此前（2026-04-21）的决策链把 kaoyan-agent 定位为"桌面应用优先（Tauri）"，数据入口走"本地课程包 + 浏览器插件"双路，认证方案基于 Tauri 壳内"粘 token"的开发便利形态。进入 Walking Skeleton 设计阶段后，用户重新评估产品形态，确认 Web-first 才是匹配目标用户（考研备考学生）触达成本、分发摩擦、迭代速度的形态。

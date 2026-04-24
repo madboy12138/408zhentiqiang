@@ -22,6 +22,15 @@
 - [管理端应用说明](../apps/admin/README.md)
 - [后端应用说明](../apps/api/README.md)
 
+## Agent 系统
+
+`docs/kaoyan-agent/` 已收束到两份主文档，**开发前请先读这两份**：
+
+- [产品契约 · 卡片系统规范](kaoyan-agent/ui/card-system.md)
+- [实施计划 · Agent Runtime 重构](kaoyan-agent/implementation/agent_runtime_rebuild_plan.md)
+
+完整索引见 [kaoyan-agent/README.md](kaoyan-agent/README.md)。
+
 ## 当前实施
 
 - [策略文档索引](strategy/README.md)
