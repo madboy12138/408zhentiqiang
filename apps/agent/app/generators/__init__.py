@@ -1,5 +1,6 @@
 """Card generators for Agent Runtime."""
 
+from app.generators.explanation import ExplanationCard, ExplanationGenerator, ExplanationInput, ExplanationPayload
 from app.generators.plan import (
     PendingPlanInput,
     PlanCard,
@@ -27,6 +28,10 @@ from app.generators.summary import (
 from app.generators.wrong_book import WrongBookCard, WrongBookGenerator, WrongBookInput, WrongBookPayload
 
 __all__ = [
+    "ExplanationCard",
+    "ExplanationGenerator",
+    "ExplanationInput",
+    "ExplanationPayload",
     "PendingPlanInput",
     "PlanCard",
     "PlanCardInput",

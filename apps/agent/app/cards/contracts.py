@@ -71,6 +71,8 @@ class CardOriginRef(BaseModel):
     ref_type: str = Field(min_length=1, max_length=64)
     ref_id: str = Field(min_length=1, max_length=128)
     label: str | None = Field(default=None, max_length=200)
+    id: str | None = Field(default=None, max_length=128)
+    navigable: bool = False
 
 
 class CardOrigin(BaseModel):

@@ -48,10 +48,13 @@ def execute(
         force_refresh=bool(args.force_refresh),
     )
     alignment = compute_alignment(db, user_id=caller_user_id, point_ids=[args.point_id])
+    raw_text = str(tool_context.raw_user_text or "").strip()
+    origin_label = f"用户直接请求：{raw_text[:80]}" if raw_text else "用户直接请求概念讲解"
     card = build_concept_explanation_card(
         explanation=explanation,
         alignment="pending",
         in_today_plan=alignment == "aligned",
+        origin={"type": None, "refs": [], "label": origin_label},
     )
     emit_card_part(card)
     tool_context.remember_concept_card(card_id=card["card_id"], alignment=alignment)
