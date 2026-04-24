@@ -298,18 +298,6 @@ describe('cardSummary.getCardSummary', () => {
     })
   })
 
-  describe('deprecated non-card components', () => {
-    it.each([
-      ['greeting'],
-      ['home_ask_agent_card'],
-      ['onboarding_welcome']
-    ])('marks %s as deprecated with muted tone', (cardType) => {
-      const summary = getCardSummary({ card_type: cardType, payload: {} })
-      expect(summary.deprecated).toBe(true)
-      expect(summary.tone).toBe('muted')
-    })
-  })
-
   describe('merged types (forward-compat)', () => {
     it('question_card context=review uses wrong tone', () => {
       const summary = getCardSummary({

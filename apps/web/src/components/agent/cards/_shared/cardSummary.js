@@ -10,10 +10,7 @@ const TYPE_META = {
   review_summary: { kicker: '总结', tone: 'wrong', ctaLabel: '查看总结', ctaTone: 'primary' },
   wrong_book_card: { kicker: '错题', tone: 'wrong', ctaLabel: '查看错题', ctaTone: 'primary' },
   daily_retrospective: { kicker: '复盘', tone: 'review', ctaLabel: '查看复盘', ctaTone: 'primary' },
-  concept_explanation_card: { kicker: '讲解', tone: 'reading', ctaLabel: '查看讲解', ctaTone: 'primary' },
-  greeting: { kicker: '消息', tone: 'muted', ctaLabel: '展开', ctaTone: 'neutral', deprecated: true },
-  home_ask_agent_card: { kicker: '提问', tone: 'muted', ctaLabel: '展开对话', ctaTone: 'neutral', deprecated: true },
-  onboarding_welcome: { kicker: '引导', tone: 'muted', ctaLabel: '开始', ctaTone: 'neutral', deprecated: true }
+  concept_explanation_card: { kicker: '讲解', tone: 'reading', ctaLabel: '查看讲解', ctaTone: 'primary' }
 }
 
 const DEFAULT_META = { kicker: '卡片', tone: 'muted', ctaLabel: '展开', ctaTone: 'neutral' }
@@ -45,10 +42,7 @@ const FALLBACK_TITLES = {
   session_summary: '会话总结',
   wrong_book_card: '错题提醒',
   daily_retrospective: '今日复盘',
-  concept_explanation_card: '概念解释',
-  greeting: '今日问候',
-  home_ask_agent_card: '向 Agent 提问',
-  onboarding_welcome: '开始学习助手'
+  concept_explanation_card: '概念解释'
 }
 
 function firstText(...values) {

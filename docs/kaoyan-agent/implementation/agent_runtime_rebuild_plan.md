@@ -1,10 +1,23 @@
-# Agent Runtime 重构迁移计划 v1.1
+# Agent Runtime 重构迁移计划 v1.2
 
 本文档配套规范：[../ui/card-system.md](../ui/card-system.md)
 Gap 分析：见本目录 README / 上游讨论记录
 决策：采用**重构派 + LangGraph 框架集成** —— 以 LangGraph StateGraph 为编排骨架、Pydantic AI 承接 Generator，重新设计 Agent Runtime，替换现有 `service 决定 → emit 卡片` 的散布式决策模式。
 
-**v1.0 → v1.1 变更**：引入 LangGraph 替代自研 Orchestrator/Router/EventQueue；引入 Pydantic AI 替代自研 Generator 框架；总工期从 8-10 周缩短至 **7-9 周**。
+## 应用架构说明（v1.2 关键修正）
+
+仓库里有两个独立的后端应用，**本次重构只针对 `apps/agent`**：
+
+| 应用 | 职责 | 本次重构范围 |
+|---|---|---|
+| **`apps/api`** | 认证 / 题库 / 答题记录 / 错题本 / 笔记 / 讲解 / 评论 / 管理端 API | **不重构，长期保留**。Agent Runtime 会通过 HTTP 调用它读题库、写答题数据 |
+| **`apps/agent`** | Agent Runtime（卡片生成、对话、编排）| **重构目标**。现有 service-emit 模式将被 LangGraph + Pydantic AI 架构替代 |
+
+下文所有 `apps/agent/...` 路径指的是重构后的目录结构；所有 `apps/api/...` 路径则是保持现状的既有应用。
+
+**v1.0 → v1.2 变更**：
+- v1.1：引入 LangGraph 替代自研 Orchestrator/Router/EventQueue；引入 Pydantic AI 替代自研 Generator 框架；总工期从 8-10 周缩短至 **7-9 周**。
+- v1.2：修正 Agent Runtime 所在应用路径（`apps/api` → `apps/agent`）。原 v1.1 误以为 Agent 代码在 `apps/api`，实际 Agent 后端是独立应用 `apps/agent`。
 
 ---
 
@@ -160,22 +173,22 @@ Gap 分析显示：
 
 | 模块路径（建议）| 职责 | 估工 |
 |---|---|---|
-| `apps/api/orchestrator/graph.py` | LangGraph StateGraph 定义 | 0.5 周 |
-| `apps/api/orchestrator/state.py` | AgentState TypedDict | 0.2 周 |
-| `apps/api/orchestrator/nodes/immersion.py` | immersion_check 节点 | 0.3 周 |
-| `apps/api/orchestrator/nodes/router.py` | Router 节点（Haiku 调用）| 0.3 周 |
-| `apps/api/orchestrator/nodes/conversation.py` | ConversationAgent 节点 | 0.8 周 |
-| `apps/api/orchestrator/nodes/generator_dispatch.py` | 按 card_type 分发到具体 Generator | 0.2 周 |
-| `apps/api/orchestrator/nodes/guard.py` | Guard 节点 + Pydantic + jsonschema | 0.4 周 |
-| `apps/api/orchestrator/nodes/persist.py` | 持久化 + SSE emit 节点 | 0.3 周 |
-| `apps/api/orchestrator/deferred_queue.py` | Redis 延迟队列（沉浸期事件）| 0.3 周 |
-| `apps/api/generators/` | 7 个 Generator（Pydantic AI） | 2.5 周 |
-| `apps/api/llm/` | langchain-anthropic + langchain-deepseek 配置 | 0.3 周 |
-| `apps/api/scheduler/` | APScheduler 封装 | 0.5 周 |
-| `apps/api/proactive/` | Proactive Engine | 1 周 |
-| `apps/api/state/redis_client.py` | Redis 接入 + SessionState 抽象 | 0.5 周 |
-| `apps/api/models/card.py`（扩展）| origin 字段、版本链 | 0.3 周 |
-| `apps/api/models/user_profile.py`（新增）| coach_persona + 历史 | 0.3 周 |
+| `apps/agent/orchestrator/graph.py` | LangGraph StateGraph 定义 | 0.5 周 |
+| `apps/agent/orchestrator/state.py` | AgentState TypedDict | 0.2 周 |
+| `apps/agent/orchestrator/nodes/immersion.py` | immersion_check 节点 | 0.3 周 |
+| `apps/agent/orchestrator/nodes/router.py` | Router 节点（Haiku 调用）| 0.3 周 |
+| `apps/agent/orchestrator/nodes/conversation.py` | ConversationAgent 节点 | 0.8 周 |
+| `apps/agent/orchestrator/nodes/generator_dispatch.py` | 按 card_type 分发到具体 Generator | 0.2 周 |
+| `apps/agent/orchestrator/nodes/guard.py` | Guard 节点 + Pydantic + jsonschema | 0.4 周 |
+| `apps/agent/orchestrator/nodes/persist.py` | 持久化 + SSE emit 节点 | 0.3 周 |
+| `apps/agent/orchestrator/deferred_queue.py` | Redis 延迟队列（沉浸期事件）| 0.3 周 |
+| `apps/agent/generators/` | 7 个 Generator（Pydantic AI） | 2.5 周 |
+| `apps/agent/llm/` | langchain-anthropic + langchain-deepseek 配置 | 0.3 周 |
+| `apps/agent/scheduler/` | APScheduler 封装 | 0.5 周 |
+| `apps/agent/proactive/` | Proactive Engine | 1 周 |
+| `apps/agent/state/redis_client.py` | Redis 接入 + SessionState 抽象 | 0.5 周 |
+| `apps/agent/models/card.py`（扩展）| origin 字段、版本链 | 0.3 周 |
+| `apps/agent/models/user_profile.py`（新增）| coach_persona + 历史 | 0.3 周 |
 
 ---
 
@@ -407,7 +420,7 @@ app = graph.compile(checkpointer=checkpointer)
 **目标**：所有卡片生成路径开始走 Guard 校验，不合规直接拒绝。
 
 **任务**：
-- [ ] 新建 `apps/api/orchestrator/nodes/guard.py`
+- [ ] 新建 `apps/agent/orchestrator/nodes/guard.py`
   - `validate_card_payload(card_type, payload)` — Pydantic + jsonschema 双校验
   - `validate_action(card_type, action_id)` — 白名单
   - `validate_state_transition(from, to)` — 状态机
@@ -469,11 +482,11 @@ async def generate_plan(
 **目标**：LangGraph StateGraph 定义完毕，能跑通"用户 action → Router → Generator/Conversation → persist"完整路径。**暂不含沉浸期阻塞**。
 
 **任务**：
-- [ ] `apps/api/orchestrator/state.py`：AgentState TypedDict 定义
-- [ ] `apps/api/orchestrator/graph.py`：StateGraph 装配（不含 immersion / defer 节点）
-- [ ] `apps/api/orchestrator/nodes/router.py`：Router 节点 prompt + tool schema（`generate_card` / `push_chat_message` / `update_existing_card` / `noop`）
-- [ ] `apps/api/orchestrator/nodes/generator_dispatch.py`：按 `target_card_type` 分发到具体 Generator
-- [ ] `apps/api/orchestrator/nodes/persist.py`：写 DB + emit SSE
+- [ ] `apps/agent/orchestrator/state.py`：AgentState TypedDict 定义
+- [ ] `apps/agent/orchestrator/graph.py`：StateGraph 装配（不含 immersion / defer 节点）
+- [ ] `apps/agent/orchestrator/nodes/router.py`：Router 节点 prompt + tool schema（`generate_card` / `push_chat_message` / `update_existing_card` / `noop`）
+- [ ] `apps/agent/orchestrator/nodes/generator_dispatch.py`：按 `target_card_type` 分发到具体 Generator
+- [ ] `apps/agent/orchestrator/nodes/persist.py`：写 DB + emit SSE
 - [ ] PostgresSaver checkpointer 挂载
 - [ ] 端到端集成测试：5 种典型场景（诊断提交 / 计划采纳 / 练习提交 / 错题踢出 / 主动复盘触发）
 - [ ] LangSmith tracing 开发环境接入（可选）
@@ -491,10 +504,10 @@ async def generate_plan(
 **目标**：沉浸期硬栏生效，Proactive / 延迟事件能正确排队。
 
 **任务**：
-- [ ] `apps/api/state/redis_client.py`：SessionState 抽象（immersion_lock 读写）
-- [ ] `apps/api/orchestrator/nodes/immersion.py`：immersion_check 节点
-- [ ] `apps/api/orchestrator/deferred_queue.py`：Redis list + pub/sub 实现的延迟队列
-- [ ] `apps/api/orchestrator/nodes/defer.py`：defer 节点
+- [ ] `apps/agent/state/redis_client.py`：SessionState 抽象（immersion_lock 读写）
+- [ ] `apps/agent/orchestrator/nodes/immersion.py`：immersion_check 节点
+- [ ] `apps/agent/orchestrator/deferred_queue.py`：Redis list + pub/sub 实现的延迟队列
+- [ ] `apps/agent/orchestrator/nodes/defer.py`：defer 节点
 - [ ] LangGraph 图加入 immersion_check 和条件边
 - [ ] 沉浸期结束触发：在 QuestionCard 的 submit/dismiss 处理后，调用 `drain_deferred(user_id)` 重放队列到 LangGraph
 - [ ] 单元 + 集成测试：immersion 中推送卡片被挡、结束后正常弹出
@@ -512,7 +525,7 @@ async def generate_plan(
 **目标**：主对话能力上线，含 coach_persona 三种人格语气、tool-calling 卡片生成、对话缓冲区协商。
 
 **任务**：
-- [ ] `apps/api/orchestrator/nodes/conversation.py`：ConversationAgent 节点
+- [ ] `apps/agent/orchestrator/nodes/conversation.py`：ConversationAgent 节点
 - [ ] 三种 coach_persona 的 system prompt 模板（温和 / 陪练 / 折中）
 - [ ] Tool schema 对接 LangGraph state 更新（`request_generate_card` / `defer_request` / `push_chat_message`）
 - [ ] 对话缓冲区范式（规范 §4.2 的三种场景）写入 prompt 的 few-shot 示例
@@ -793,7 +806,7 @@ T+48h: 专人值守结束，进入正常运维
 ### A. 目录结构变化
 
 ```
-apps/api/
+apps/agent/
 ├── orchestrator/          # 新增（LangGraph）
 │   ├── __init__.py
 │   ├── graph.py           # StateGraph 装配
@@ -899,7 +912,7 @@ apps/web/src/
 **最小 LangGraph POC**：
 
 ```python
-# apps/api/orchestrator/graph.py (Phase 0 POC 版本)
+# apps/agent/orchestrator/graph.py (Phase 0 POC 版本)
 from typing import TypedDict
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.postgres import PostgresSaver

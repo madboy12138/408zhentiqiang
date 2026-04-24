@@ -1,7 +1,4 @@
 import DiagnosticTestCard from './DiagnosticTestCard.vue'
-import GreetingCard from './GreetingCard.vue'
-import HomeAskAgentCard from './HomeAskAgentCard.vue'
-import OnboardingWelcomeCard from './OnboardingWelcomeCard.vue'
 import PlanCard from './PlanCard.vue'
 import QuestionCard from './QuestionCard.vue'
 import ReviewQuestionCard from './ReviewQuestionCard.vue'
@@ -17,9 +14,6 @@ import ConceptExplanationCard from './ConceptExplanationCard.vue'
 const CARD_REGISTRY = new Map([
   ['concept_explanation_card:1', ConceptExplanationCard],
   ['diagnostic_test:1', DiagnosticTestCard],
-  ['greeting:1', GreetingCard],
-  ['home_ask_agent_card:1', HomeAskAgentCard],
-  ['onboarding_welcome:1', OnboardingWelcomeCard],
   ['plan_card:1', PlanCard],
   ['question_card:1', QuestionCard],
   ['review_question:1', ReviewQuestionCard],
