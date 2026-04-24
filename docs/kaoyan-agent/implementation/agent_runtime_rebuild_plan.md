@@ -459,7 +459,7 @@ app = graph.compile(checkpointer=checkpointer)
 **任务**：
 - [ ] `PlanGenerator`（mode: long_term / mid_term / today）
 - [ ] `QuestionGenerator`（mode: practice / review / diagnostic / mock_exam）
-- [ ] `SummaryGenerator`（同上 4 mode，payload 不依赖 LLM，可直接从 session 数据计算）
+- [x] `SummaryGenerator`（同上 4 mode，payload 不依赖 LLM，可直接从 session 数据计算）
 - [ ] `ExplanationGenerator`（含 curated 锚点注入 + 模型演绎分离）
 - [ ] `WrongBookGenerator`（4 variant）
 - [ ] `RetrospectiveGenerator`（硬数据只读注入 + 模型叙事生成两段分离）

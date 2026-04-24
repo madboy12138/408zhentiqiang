@@ -1,0 +1,188 @@
+[
+  {
+    "name": "practice_all_correct",
+    "kind": "practice",
+    "input": {
+      "session_id": "practice-session-001",
+      "plan_task_id": "task-001",
+      "plan_task_title": "Array basics",
+      "correct": 10,
+      "total": 10,
+      "time_spent_ms": 600000,
+      "wrong_question_uids": [],
+      "wrong_book_added": 0
+    },
+    "expect": {"mode": "practice_summary", "accuracy": 1.0, "wrong_book_added": 0}
+  },
+  {
+    "name": "practice_half_correct",
+    "kind": "practice",
+    "input": {
+      "session_id": "practice-session-002",
+      "plan_task_id": "task-002",
+      "plan_task_title": "Linked list insert",
+      "correct": 5,
+      "total": 10,
+      "time_spent_ms": 720000,
+      "wrong_question_uids": ["q1", "q2", "q3", "q4", "q5"],
+      "wrong_book_added": 5
+    },
+    "expect": {"mode": "practice_summary", "accuracy": 0.5, "wrong_book_added": 5}
+  },
+  {
+    "name": "practice_zero_total",
+    "kind": "practice",
+    "input": {
+      "session_id": "practice-session-003",
+      "plan_task_id": null,
+      "plan_task_title": null,
+      "correct": 0,
+      "total": 0,
+      "time_spent_ms": 0,
+      "wrong_question_uids": [],
+      "wrong_book_added": 0
+    },
+    "expect": {"mode": "practice_summary", "accuracy": 0.0, "wrong_book_added": 0}
+  },
+  {
+    "name": "practice_one_wrong",
+    "kind": "practice",
+    "input": {
+      "session_id": "practice-session-004",
+      "plan_task_id": "task-004",
+      "plan_task_title": "Stack queue",
+      "correct": 9,
+      "total": 10,
+      "time_spent_ms": 540000,
+      "wrong_question_uids": ["q9"],
+      "wrong_book_added": 1
+    },
+    "expect": {"mode": "practice_summary", "accuracy": 0.9, "wrong_book_added": 1}
+  },
+  {
+    "name": "practice_unplanned",
+    "kind": "practice",
+    "input": {
+      "session_id": "practice-session-005",
+      "plan_task_id": null,
+      "plan_task_title": null,
+      "correct": 3,
+      "total": 4,
+      "time_spent_ms": 180000,
+      "wrong_question_uids": ["q11"],
+      "wrong_book_added": 1
+    },
+    "expect": {"mode": "practice_summary", "accuracy": 0.75, "wrong_book_added": 1}
+  },
+  {
+    "name": "practice_long_session",
+    "kind": "practice",
+    "input": {
+      "session_id": "practice-session-006",
+      "plan_task_id": "task-006",
+      "plan_task_title": "OS scheduling",
+      "correct": 12,
+      "total": 15,
+      "time_spent_ms": 1500000,
+      "wrong_question_uids": ["q21", "q22", "q23"],
+      "wrong_book_added": 3
+    },
+    "expect": {"mode": "practice_summary", "accuracy": 0.8, "wrong_book_added": 3}
+  },
+  {
+    "name": "review_all_mastered",
+    "kind": "review",
+    "input": {
+      "session_id": "review-session-001",
+      "plan_task_id": "task-r001",
+      "plan_task_title": "Review due items",
+      "correct": 6,
+      "total": 6,
+      "time_spent_ms": 420000,
+      "mastered_added": 6,
+      "wrong_question_uids": [],
+      "new_next_review_summary": "All reviewed items are mastered."
+    },
+    "expect": {"mode": "review_summary", "accuracy": 1.0, "mastered_added": 6}
+  },
+  {
+    "name": "review_mixed",
+    "kind": "review",
+    "input": {
+      "session_id": "review-session-002",
+      "plan_task_id": null,
+      "plan_task_title": null,
+      "correct": 4,
+      "total": 6,
+      "time_spent_ms": 510000,
+      "mastered_added": 2,
+      "wrong_question_uids": ["q31", "q32"],
+      "new_next_review_summary": "Next review starts 2026-04-26."
+    },
+    "expect": {"mode": "review_summary", "accuracy": 0.6666666666666666, "mastered_added": 2}
+  },
+  {
+    "name": "review_none_correct",
+    "kind": "review",
+    "input": {
+      "session_id": "review-session-003",
+      "plan_task_id": "task-r003",
+      "plan_task_title": "OS weak items",
+      "correct": 0,
+      "total": 5,
+      "time_spent_ms": 300000,
+      "mastered_added": 0,
+      "wrong_question_uids": ["q41", "q42", "q43", "q44", "q45"],
+      "new_next_review_summary": "Review again tomorrow."
+    },
+    "expect": {"mode": "review_summary", "accuracy": 0.0, "mastered_added": 0}
+  },
+  {
+    "name": "review_single_item",
+    "kind": "review",
+    "input": {
+      "session_id": "review-session-004",
+      "plan_task_id": null,
+      "plan_task_title": null,
+      "correct": 1,
+      "total": 1,
+      "time_spent_ms": 60000,
+      "mastered_added": 1,
+      "wrong_question_uids": [],
+      "new_next_review_summary": "This item is mastered."
+    },
+    "expect": {"mode": "review_summary", "accuracy": 1.0, "mastered_added": 1}
+  },
+  {
+    "name": "review_many_wrong",
+    "kind": "review",
+    "input": {
+      "session_id": "review-session-005",
+      "plan_task_id": "task-r005",
+      "plan_task_title": "CN review",
+      "correct": 2,
+      "total": 8,
+      "time_spent_ms": 960000,
+      "mastered_added": 0,
+      "wrong_question_uids": ["q51", "q52", "q53", "q54", "q55", "q56"],
+      "new_next_review_summary": "Six items need another pass."
+    },
+    "expect": {"mode": "review_summary", "accuracy": 0.25, "mastered_added": 0}
+  },
+  {
+    "name": "review_ad_hoc",
+    "kind": "review",
+    "input": {
+      "session_id": "review-session-006",
+      "plan_task_id": null,
+      "plan_task_title": null,
+      "correct": 3,
+      "total": 4,
+      "time_spent_ms": 360000,
+      "mastered_added": 1,
+      "wrong_question_uids": ["q61"],
+      "new_next_review_summary": "One item remains open."
+    },
+    "expect": {"mode": "review_summary", "accuracy": 0.75, "mastered_added": 1}
+  }
+]
