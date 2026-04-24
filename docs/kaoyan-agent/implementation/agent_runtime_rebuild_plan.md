@@ -373,15 +373,24 @@ app = graph.compile(checkpointer=checkpointer)
 
 **目标**：所有决策和依赖就位，团队对齐，关键技术栈打通。
 
-**任务**：
-- [ ] 本文档终审，产品与前后端各一位 owner 签字
+**任务 · 技术验证**：
 - [ ] **LangGraph + DeepSeek + Anthropic 三方连通 POC**（2 天）
   - 跑通 `langgraph-postgres` checkpointer 连 Postgres
   - 跑通 `langchain-anthropic` 调用 Haiku/Sonnet/Opus
   - 跑通 `langchain-deepseek` 调用 DeepSeek
-  - 写一个最小 Demo：一个 StateGraph 有 3 个节点（route / generate / persist），输入用户 action，输出 card payload
-- [ ] Anthropic API 中国访问稳定性验证（连续 24 小时脚本打卡每小时 1 次）
+  - 最小 Demo：一个 StateGraph 有 3 个节点（route / generate / persist）
+  - 脚本已准备好：`apps/agent/phase0_poc/langgraph_three_provider_poc.py`
+- [ ] Anthropic API 中国访问稳定性验证（脚本 `apps/agent/phase0_poc/anthropic_stability_check.py`，连续 24 小时每小时 1 次，成功率 ≥ 95%、P95 延迟 < 5s）
 - [ ] Redis 开发环境起盘（docker-compose 加入）
+
+**任务 · 产品与架构前置澄清**（由 gap 分析发现，必须 Phase 1 前定清）：
+- [ ] **`coach_persona` 的来源口径**：来自诊断结果 / 自评分档 / 用户 onboarding 显式选择 / 还是综合判定？
+- [ ] **`immersion_lock` 存储方案**：Redis-only / DB-only / Redis 为主 + DB 审计后盾 — 三选一
+- [ ] **卡片版本链 `version` 递增语义**：每次重生成才递增 / 每次用户交互都递增 / 其他规则
+- [ ] **`apps/agent` ↔ `apps/api` HTTP 交互边界**：题库查询 / 掌握度同步 / 错题本同步等场景，由 agent 主动调用 api 还是 api 推事件给 agent，需要和 apps/api 团队对齐
+
+**任务 · 其他**：
+- [ ] 本文档终审，产品与前后端各一位 owner 签字
 - [ ] 创建 `feature/agent-runtime-v2` 分支
 - [ ] 12 种 card_type 的 JSON Schema 审查（补齐字段约束）
 - [ ] 排期甘特图出炉，与产品确认 7-9 周内无阻塞性需求插入
@@ -434,9 +443,11 @@ app = graph.compile(checkpointer=checkpointer)
 
 ---
 
-### Phase 3 · Generator 拆分（2 周，可并行）
+### Phase 3 · Generator 拆分（2 周，可并行，工作量偏紧）
 
 **目标**：7 种核心 Generator 用 Pydantic AI 实现，每个独立 prompt + 类型化输出 + 单元测试。
+
+**工作量注意**：根据 apps/agent 精确 gap 分析，5 个大 service 合计约 4400 行代码需要拆分（plan_service 399L / practice_service 392L / review_service 546L / retrospective_service 865L / inline_service 601L / onboarding_dialog_service 473L / thread_service 521L）。Generator 本体实现不重（现有 `apps/agent/app/cards/` 已有 builder 函数可复用），**主要负担在把决策逻辑从 service 里剥离**。2 周估算偏紧，允许延至 2.5 周。
 
 **任务**：
 - [ ] `PlanGenerator`（mode: long_term / mid_term / today）
@@ -554,6 +565,7 @@ async def generate_plan(
 - [ ] 2-3 秒延迟首句：session submit 触发后 canvas 开启，Agent 首句延迟定时器
 - [ ] 对话-结构同步 UI：SelfAssessmentCard 表单字段的"✨ Agent 推断"chip + 覆盖交互
 - [ ] ConceptExplanationCard 批注与追加：划线高亮组件 + 底部"我的补充"编辑器
+- [ ] **倒计时整合到 AgentHome 的 app-shell 常驻区**（顶栏或侧边栏角落）。复用既有 `useExamCountdown` composable 和 `components/countdown/`；不做成卡片（考生对"距考 X 天"的持续可见性需求例外于"无常驻入口"原则）
 
 **交付物**：所有 7 种核心卡 + 3 种 deprecated 卡在新前端上正常渲染。
 
@@ -606,24 +618,45 @@ async def generate_plan(
 - [ ] 旧 `*_service.py` 文件物理删除
 - [ ] 老 card schema 文件（如有冗余）清理
 - [ ] Feature flag 移除
-- [ ] 前端 `cards/registry.js` 清理 3 张 deprecated 卡（90 天后）
 - [ ] README / architecture 文档更新
 - [ ] LangGraph 版本锁定（不自动升级，每季度专项评估）
+
+**前端旧学习端路由退役**（**触发条件**：Agent 侧对应能力全部稳定上线）
+
+以下 View 及其相关 service / route / 组件在 Agent 能完整承接其功能前保留为生产 fallback，之后一次性删除：
+
+| 旧 View | Agent 替代条件 |
+| --- | --- |
+| `ExamSelectionView` / `ExamSessionView` / `ExamResultView` / `ExamReviewView` | QuestionCard (practice/diagnostic mode) + SessionSummaryCard 全部稳定 |
+| `MockExamView` | MockExamCard 正式上线（预留 card_type 实现） |
+| `WrongBookWorkspaceView` / `WrongBookReviewView` | WrongBookCard + ReviewQuestionCard 稳定 |
+| `PracticeWorkspaceView` | QuestionCard (practice mode) + 按年份/科目筛选能力 |
+| `SpecialPracticeView` | QuestionCard + ConceptExplanationCard（含批注追加）完整承接"专项练习 + 讲义 + 我的笔记" |
+
+退役动作顺序：
+1. 确认每条路由的 Agent 替代能力在生产稳定运行 ≥ 7 天
+2. 把路由从 `router/index.js` 移除
+3. 物理删除对应 Vue 文件、composables、route context、后端 service
+4. 清理 `cards/registry.js` 的 3 张 deprecated 卡（本次重构期间已仅退出渲染，90 天后清历史数据）
 
 ---
 
 ## 5. 数据迁移
 
-### 5.1 数据库 Schema 变更（汇总）
+### 5.1 数据库 Schema 变更（按 alembic migration 规划）
 
-| 表 | 变更 | 兼容性 |
-|---|---|---|
-| `cards` | + `origin JSONB NULL`、`surface_mode VARCHAR(16)`、`attention_mode VARCHAR(16)` | 老行 NULL，读取时兜底 |
-| `users` | + `coach_persona VARCHAR(16) DEFAULT 'adaptive'`、`onboarding_completed_at TIMESTAMP NULL` | 老行默认值 |
-| `plans` | + `previous_version_id UUID NULL`、`version INT DEFAULT 1` | 老行 1 版本 |
-| `card_versions`（新）| 卡片版本链 | — |
-| `user_profiles`（新）| 扩展画像 | — |
-| `langgraph_checkpoints`（新 schema）| LangGraph 自治 | — |
+基于 apps/agent 精确 gap 分析，真实的 schema 变更涉及 `message` / `user_profile` / `thread_events` 三张表（不是原 v1.1 误写的 `cards` / `plans`）。
+
+| Migration 版本 | 变更 | 涉及表 |
+| --- | --- | --- |
+| `0008_origin_persona_version` | + `message.origin JSONB NULL`、+ `message.coach_persona VARCHAR(16) NULL`、+ `message.previous_version_id UUID NULL` | `message` |
+| `0009_user_profile` | 新建 `user_profile` 表（coach_persona 当前值 / 自评历史快照数组 / onboarding 完成状态） | `user_profile`（新） |
+| `0010_session_state` | 新建 `session_state` 表作为 Redis `immersion_lock` 的持久化后盾（Redis 为主通道、DB 为审计）| `session_state`（新，可选） |
+| `0011_deferred_events` | + `thread_events.payload_schema_version INT`、+ `.deferred_at TIMESTAMP NULL`、+ `.deferred_reason VARCHAR NULL` | `thread_events` |
+
+LangGraph 的 checkpoint 表由 `PostgresSaver.setup()` 自动创建在独立 schema `langgraph_checkpoints`，**不走 alembic**。
+
+向前兼容：所有新字段 nullable，老行不受影响。
 
 ### 5.2 旧卡片数据的处理
 
@@ -737,6 +770,8 @@ T+48h: 专人值守结束，进入正常运维
 | 🔴 | LangGraph 单实例性能瓶颈 | 高并发卡住 | Router 用 Haiku + Generator 水平扩展 + LangGraph 的 async 模式全开 |
 | 🟡 | **LangGraph 破坏性更新**（0.x 版本期可能频发）| 升级成本高 | Phase 10 锁定版本；每季度专项升级演练；关注 changelog |
 | 🟡 | Pydantic AI 和 langchain-anthropic 版本冲突 | 依赖管理复杂 | requirements 严格锁版本 + dependency 扫描 |
+| 🟡 | apps/agent ↔ apps/api 无显式 HTTP client，交互边界未定 | Phase 3+ 服务协作混乱，数据同步漏洞 | Phase 0 前置澄清任务拍板；Phase 1 落实显式 HTTP 客户端模块 |
+| 🟡 | 5 个大 service（4400 行）拆分工作量可能超出 Phase 3 的 2 周估算 | Phase 3 延期 | 按 service 体量前瞻排期；允许 Phase 3 内部灵活分批合入 |
 | 🟡 | 沉浸期 detection 遗漏边缘情况 | 硬栏被绕过 | 延迟队列审计日志 + 压力测试 + 前端双重检查 |
 | 🟡 | 老卡片数据兼容性问题 | 用户历史记录显示异常 | schema additive 原则 + 前端 null 兼容 + 灰度回滚 |
 | 🟡 | Generator Eval 覆盖不全 | 生产幻觉 | 每周扩充 golden set + 上线后一周每日 review 卡片样本 |
