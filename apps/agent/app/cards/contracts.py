@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
+from typing import Literal, get_args
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 CoachPersona = Literal["gentle", "sparring", "balanced"]
 
 CardType = Literal[
+    # Active card types (12)
     "plan_card",
     "question_card",
     "session_summary",
@@ -22,10 +23,15 @@ CardType = Literal[
     "review_question",
     "practice_summary",
     "review_summary",
+    # Legacy / deprecated card types kept for 90 days of historical rendering.
     "home_ask_agent_card",
     "onboarding_welcome",
     "greeting",
 ]
+
+DEPRECATED_CARD_TYPES: frozenset[str] = frozenset(
+    {"home_ask_agent_card", "onboarding_welcome", "greeting"}
+)
 
 CardState = Literal["pending", "active", "in_progress", "submitted", "completed", "dismissed", "error", "failed", "archived"]
 CardActionKind = Literal["primary", "secondary", "danger", "ghost"]
@@ -63,6 +69,16 @@ CARD_ACTION_WHITELIST: dict[str, frozenset[str]] = {
     "onboarding_welcome": LEGACY_PASSIVE_ACTIONS,
     "greeting": LEGACY_PASSIVE_ACTIONS,
 }
+
+
+_CARD_TYPE_VALUES = frozenset(get_args(CardType))
+_missing_from_whitelist = _CARD_TYPE_VALUES - CARD_ACTION_WHITELIST.keys()
+_extra_in_whitelist = CARD_ACTION_WHITELIST.keys() - _CARD_TYPE_VALUES
+if _missing_from_whitelist or _extra_in_whitelist:
+    raise RuntimeError(
+        "CARD_ACTION_WHITELIST is out of sync with CardType Literal; "
+        f"missing={sorted(_missing_from_whitelist)} extra={sorted(_extra_in_whitelist)}"
+    )
 
 
 class CardOriginRef(BaseModel):
@@ -109,7 +125,9 @@ class RuntimeCardPart(BaseModel):
 
     @model_validator(mode="after")
     def action_ids_must_be_whitelisted(self) -> "RuntimeCardPart":
-        allowed = CARD_ACTION_WHITELIST[self.card_type]
+        allowed = CARD_ACTION_WHITELIST.get(self.card_type)
+        if allowed is None:
+            raise ValueError(f"no action whitelist registered for card_type={self.card_type}")
         unknown = sorted({action.action_id for action in self.actions} - allowed)
         if unknown:
             raise ValueError(f"{self.card_type} action_id not allowed: {','.join(unknown)}")

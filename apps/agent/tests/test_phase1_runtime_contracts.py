@@ -61,3 +61,22 @@ def test_phase1_payload_models_match_new_nullable_fields() -> None:
     assert session_state.state_payload == {}
     assert deferred_fields.payload_schema_version is None
     assert deferred_fields.deferred_reason is None
+
+
+def test_card_action_whitelist_covers_every_card_type() -> None:
+    from typing import get_args
+
+    from app.cards.contracts import CARD_ACTION_WHITELIST, CardType
+
+    literal_values = set(get_args(CardType))
+    assert literal_values == set(CARD_ACTION_WHITELIST), (
+        "CARD_ACTION_WHITELIST must stay in sync with CardType Literal"
+    )
+
+
+def test_deprecated_card_types_are_documented() -> None:
+    from app.cards.contracts import DEPRECATED_CARD_TYPES
+
+    assert DEPRECATED_CARD_TYPES == frozenset(
+        {"home_ask_agent_card", "onboarding_welcome", "greeting"}
+    )
