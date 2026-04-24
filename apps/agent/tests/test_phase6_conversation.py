@@ -253,3 +253,82 @@ def test_conversation_prompts_include_three_personas_and_buffer_examples():
         assert "User-model conflict" in prompt
         assert "Low mood" in prompt
         assert "Always call exactly one tool" in prompt
+
+
+def test_conversation_unsupported_tool_falls_back_to_push_chat_message(sqlite_engine, monkeypatch):
+    _, SessionLocal = sqlite_engine
+    _patch_sessions(monkeypatch, SessionLocal)
+    thread_id = _create_home_thread(SessionLocal)
+
+    async def fake_chat_completion_tool(**_kwargs):
+        return deepseek.ToolCall(name="ask_for_clarification", arguments={})
+
+    monkeypatch.setattr(conversation_module.deepseek, "chat_completion_tool", fake_chat_completion_tool)
+
+    result = build_agent_graph().invoke(
+        {
+            "user_id": 42,
+            "thread_id": thread_id,
+            "route": "chat",
+            "input_text": "随便聊聊",
+            "user_context": {"user_profile": {"coach_persona": "balanced"}},
+        }
+    )
+
+    assert result["route_kind"] == "push_chat_message"
+    assert result["conversation_tool"] == "push_chat_message"
+    assert result["chat_message"] == conversation_module.FALLBACK_CHAT_MESSAGE
+    assert result["route"]["fallback"] is True
+
+
+def test_conversation_tool_arg_validation_error_falls_back(sqlite_engine, monkeypatch):
+    _, SessionLocal = sqlite_engine
+    _patch_sessions(monkeypatch, SessionLocal)
+    thread_id = _create_home_thread(SessionLocal)
+
+    async def fake_chat_completion_tool(**_kwargs):
+        return deepseek.ToolCall(
+            name="push_chat_message",
+            arguments={"chat_message": ""},
+        )
+
+    monkeypatch.setattr(conversation_module.deepseek, "chat_completion_tool", fake_chat_completion_tool)
+
+    result = build_agent_graph().invoke(
+        {
+            "user_id": 42,
+            "thread_id": thread_id,
+            "route": "chat",
+            "input_text": "试试看",
+            "user_context": {"user_profile": {"coach_persona": "balanced"}},
+        }
+    )
+
+    assert result["route_kind"] == "push_chat_message"
+    assert result["chat_message"] == conversation_module.FALLBACK_CHAT_MESSAGE
+    assert result["route"]["fallback"] is True
+
+
+def test_conversation_llm_error_falls_back(sqlite_engine, monkeypatch):
+    _, SessionLocal = sqlite_engine
+    _patch_sessions(monkeypatch, SessionLocal)
+    thread_id = _create_home_thread(SessionLocal)
+
+    async def failing_tool_call(**_kwargs):
+        raise deepseek.DeepSeekError("timeout", "LLM request timed out")
+
+    monkeypatch.setattr(conversation_module.deepseek, "chat_completion_tool", failing_tool_call)
+
+    result = build_agent_graph().invoke(
+        {
+            "user_id": 42,
+            "thread_id": thread_id,
+            "route": "chat",
+            "input_text": "再问一次",
+            "user_context": {"user_profile": {"coach_persona": "balanced"}},
+        }
+    )
+
+    assert result["route_kind"] == "push_chat_message"
+    assert result["chat_message"] == conversation_module.FALLBACK_CHAT_MESSAGE
+    assert result["route"]["reason"].startswith("llm_error:")

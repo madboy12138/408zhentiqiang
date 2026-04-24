@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -9,6 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.core.config import settings
 from app.orchestrator.state import AgentState
 from app.services import deepseek
+
+
+LOGGER = logging.getLogger(__name__)
+
+FALLBACK_CHAT_MESSAGE = "让我再确认一下要怎么帮你，可以再告诉我一次你想要做什么吗？"
 
 
 ConversationToolName = Literal["request_generate_card", "defer_request", "push_chat_message"]
@@ -317,7 +323,34 @@ def _run_converse_with_llm(state: AgentState) -> dict[str, Any]:
     )
 
 
+def _fallback_push_chat_message(
+    state: AgentState,
+    *,
+    reason: str,
+    chat_message: str = FALLBACK_CHAT_MESSAGE,
+) -> dict[str, Any]:
+    persona = _load_coach_persona(state)
+    update = _route_update(
+        "push_chat_message",
+        "push_chat_message",
+        {"chat_message": chat_message, "reason": reason, "fallback": True},
+    )
+    update["chat_message"] = chat_message
+    update["coach_persona"] = persona
+    return update
+
+
 def conversation_node(state: AgentState) -> dict[str, Any]:
     if not str(state.get("input_text") or "").strip() and not state.get("event"):
         return {"route_kind": "noop", "conversation_tool": "noop"}
-    return _run_converse_with_llm(state)
+    try:
+        return _run_converse_with_llm(state)
+    except ConversationToolError as exc:
+        LOGGER.warning("conversation_tool_fallback user_id=%s error=%s", state.get("user_id"), exc)
+        return _fallback_push_chat_message(state, reason=f"tool_error:{exc}")
+    except ValidationError as exc:
+        LOGGER.warning("conversation_validation_fallback user_id=%s error=%s", state.get("user_id"), exc)
+        return _fallback_push_chat_message(state, reason="tool_validation_error")
+    except deepseek.DeepSeekError as exc:
+        LOGGER.warning("conversation_llm_fallback user_id=%s error=%s", state.get("user_id"), exc)
+        return _fallback_push_chat_message(state, reason=f"llm_error:{exc.code}")
