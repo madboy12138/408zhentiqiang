@@ -17,8 +17,9 @@ describe('useCurrentExamIdentity', () => {
       }
     })
 
-    const { currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
+    const { currentExamCode, currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
 
+    expect(currentExamCode.value).toBe(examCode)
     expect(currentExamTitle.value).toBe(expectedTitle)
     expect(currentExamBrandTitle.value).toBe(`${expectedTitle}真题墙`)
   })
@@ -30,12 +31,14 @@ describe('useCurrentExamIdentity', () => {
       }
     })
 
-    const { currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
+    const { currentExamCode, currentExamTitle, currentExamBrandTitle } = useCurrentExamIdentity(route)
 
+    expect(currentExamCode.value).toBe('')
     expect(currentExamTitle.value).toBe('')
     expect(currentExamBrandTitle.value).toBe('zhentiqiang')
 
     route.query = {}
+    expect(currentExamCode.value).toBe('')
     expect(currentExamTitle.value).toBe('')
     expect(currentExamBrandTitle.value).toBe('zhentiqiang')
   })

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import MarkdownPart from '../parts/MarkdownPart.vue'
 
 const props = defineProps({
@@ -14,8 +14,19 @@ const props = defineProps({
 })
 
 const liked = ref(false)
+const explanationRef = ref(null)
+const annotations = ref([])
+const userAppend = ref('')
+const pendingAnnotation = ref(null)
+let highlightFrame = 0
 
 const payload = computed(() => props.card?.payload || {})
+const annotationStorageKey = computed(() => {
+  const cardType = String(props.card?.card_type || 'concept_explanation_card').trim()
+  const cardId = String(props.card?.card_id || '').trim()
+  if (!cardType || !cardId) return ''
+  return `agent:card-annotations:${cardType}:${cardId}`
+})
 const actions = computed(() => Array.isArray(props.card?.actions) ? props.card.actions : [])
 const helpfulAction = computed(() => actions.value.find((action) => action?.action_id === 'mark_helpful'))
 const practiceAction = computed(() => actions.value.find((action) => action?.action_id === 'practice_with_concept'))
@@ -41,6 +52,195 @@ const practiceDisabledReason = computed(() => {
 function toggleHelpful() {
   liked.value = !liked.value
 }
+
+function safeStorage() {
+  return typeof localStorage === 'undefined' ? null : localStorage
+}
+
+function emptyAnnotationState() {
+  return {
+    user_annotations: [],
+    user_append: '',
+    updatedAt: ''
+  }
+}
+
+function normalizeAnnotationState(value) {
+  if (!value || typeof value !== 'object') return emptyAnnotationState()
+  const userAnnotations = Array.isArray(value.user_annotations)
+    ? value.user_annotations
+        .filter((item) => item && typeof item === 'object' && String(item.quote || '').trim())
+        .map((item) => ({
+          id: String(item.id || nextAnnotationId()),
+          range: item.range && typeof item.range === 'object' ? item.range : null,
+          quote: String(item.quote || '').trim(),
+          comment: String(item.comment || ''),
+          created_at: String(item.created_at || new Date().toISOString())
+        }))
+    : []
+  return {
+    user_annotations: userAnnotations,
+    user_append: String(value.user_append || ''),
+    updatedAt: String(value.updatedAt || '')
+  }
+}
+
+function readAnnotationState() {
+  const storage = safeStorage()
+  const key = annotationStorageKey.value
+  if (!storage || !key) return emptyAnnotationState()
+  const raw = storage.getItem(key)
+  if (!raw) return emptyAnnotationState()
+  try {
+    return normalizeAnnotationState(JSON.parse(raw))
+  } catch {
+    storage.removeItem(key)
+    return emptyAnnotationState()
+  }
+}
+
+function writeAnnotationState() {
+  const storage = safeStorage()
+  const key = annotationStorageKey.value
+  if (!storage || !key) return
+  const value = {
+    user_annotations: annotations.value,
+    user_append: userAppend.value,
+    updatedAt: new Date().toISOString()
+  }
+  storage.setItem(key, JSON.stringify(value))
+}
+
+function loadAnnotationState() {
+  const state = readAnnotationState()
+  annotations.value = state.user_annotations
+  userAppend.value = state.user_append
+  pendingAnnotation.value = null
+  scheduleApplyHighlights()
+}
+
+function nextAnnotationId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `annotation-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}
+
+function captureAnnotationSelection() {
+  const root = explanationRef.value
+  const selection = typeof window !== 'undefined' ? window.getSelection() : null
+  if (!root || !selection || selection.isCollapsed || selection.rangeCount === 0) return
+  const range = selection.getRangeAt(0)
+  if (!root.contains(range.commonAncestorContainer)) return
+  const quote = String(selection.toString() || '').replace(/\s+/g, ' ').trim()
+  if (!quote) return
+  const start = explanationText.value.indexOf(quote)
+  pendingAnnotation.value = {
+    quote,
+    range: start >= 0 ? { start, end: start + quote.length } : null,
+    comment: ''
+  }
+}
+
+function savePendingAnnotation() {
+  if (!pendingAnnotation.value?.quote) return
+  annotations.value = [
+    ...annotations.value,
+    {
+      id: nextAnnotationId(),
+      range: pendingAnnotation.value.range,
+      quote: pendingAnnotation.value.quote,
+      comment: String(pendingAnnotation.value.comment || ''),
+      created_at: new Date().toISOString()
+    }
+  ]
+  pendingAnnotation.value = null
+  writeAnnotationState()
+  void nextTick(applyHighlights)
+  scheduleApplyHighlights()
+}
+
+function cancelPendingAnnotation() {
+  pendingAnnotation.value = null
+}
+
+function onAppendInput() {
+  writeAnnotationState()
+}
+
+function unwrapExistingHighlights(root) {
+  root.querySelectorAll('mark.user-annotation-highlight').forEach((mark) => {
+    const text = document.createTextNode(mark.textContent || '')
+    mark.replaceWith(text)
+    text.parentNode?.normalize?.()
+  })
+}
+
+function applyQuoteHighlight(root, annotation) {
+  const quote = String(annotation?.quote || '').trim()
+  if (!quote) return false
+  const walker = document.createTreeWalker(root, 4)
+  let node = walker.nextNode()
+  while (node) {
+    const text = String(node.nodeValue || '')
+    const index = text.indexOf(quote)
+    if (index >= 0) {
+      const parent = node.parentNode
+      if (!parent) return false
+      const before = text.slice(0, index)
+      const after = text.slice(index + quote.length)
+      if (before) parent.insertBefore(document.createTextNode(before), node)
+      const mark = document.createElement('mark')
+      mark.className = 'user-annotation-highlight'
+      mark.dataset.annotationId = String(annotation.id || '')
+      mark.textContent = quote
+      parent.insertBefore(mark, node)
+      if (after) parent.insertBefore(document.createTextNode(after), node)
+      parent.removeChild(node)
+      return true
+    }
+    node = walker.nextNode()
+  }
+  return false
+}
+
+function applyHighlights() {
+  const root = explanationRef.value
+  if (!root) return
+  const markdown = root.querySelector('.markdown-part')
+  if (!markdown) return
+  unwrapExistingHighlights(markdown)
+  annotations.value.forEach((annotation) => {
+    applyQuoteHighlight(markdown, annotation)
+  })
+}
+
+function scheduleApplyHighlights() {
+  if (typeof window === 'undefined') return
+  if (highlightFrame) {
+    const cancelFrame = window.cancelAnimationFrame || window.clearTimeout
+    cancelFrame(highlightFrame)
+  }
+  const requestFrame = window.requestAnimationFrame || ((callback) => window.setTimeout(callback, 0))
+  highlightFrame = requestFrame(() => {
+    highlightFrame = 0
+    applyHighlights()
+  })
+}
+
+watch(annotationStorageKey, loadAnnotationState, { immediate: true })
+watch(explanationText, () => {
+  void nextTick(scheduleApplyHighlights)
+})
+watch(annotations, scheduleApplyHighlights, { deep: true })
+
+onBeforeUnmount(() => {
+  if (highlightFrame) {
+    const cancelFrame = window.cancelAnimationFrame || window.clearTimeout
+    cancelFrame(highlightFrame)
+    highlightFrame = 0
+  }
+})
 </script>
 
 <template>
@@ -61,7 +261,54 @@ function toggleHelpful() {
       </div>
     </header>
 
-    <MarkdownPart :text="explanationText" />
+    <section
+      ref="explanationRef"
+      class="explanation-body"
+      @mouseup="captureAnnotationSelection"
+      @keyup="captureAnnotationSelection"
+    >
+      <MarkdownPart :text="explanationText" />
+    </section>
+
+    <section v-if="pendingAnnotation" class="annotation-editor">
+      <p class="annotation-quote">“{{ pendingAnnotation.quote }}”</p>
+      <textarea
+        v-model="pendingAnnotation.comment"
+        rows="2"
+        maxlength="500"
+        placeholder="写一句批注"
+        aria-label="批注内容"
+      />
+      <div class="annotation-actions">
+        <button type="button" class="secondary-btn" @click="cancelPendingAnnotation">取消</button>
+        <button type="button" class="primary-btn compact" @click="savePendingAnnotation">保存批注</button>
+      </div>
+    </section>
+
+    <section class="annotation-panel">
+      <header class="annotation-panel-head">
+        <h4>我的批注</h4>
+        <span>{{ annotations.length }}</span>
+      </header>
+      <ul v-if="annotations.length" class="annotation-list">
+        <li v-for="annotation in annotations" :key="annotation.id">
+          <mark>{{ annotation.quote }}</mark>
+          <p v-if="annotation.comment">{{ annotation.comment }}</p>
+        </li>
+      </ul>
+      <p v-else class="annotation-empty">暂无批注</p>
+
+      <label class="append-editor">
+        <span>我的补充</span>
+        <textarea
+          v-model="userAppend"
+          rows="3"
+          maxlength="1600"
+          placeholder="补充你自己的理解"
+          @input="onAppendInput"
+        />
+      </label>
+    </section>
 
     <footer class="card-foot">
       <button
@@ -143,6 +390,121 @@ function toggleHelpful() {
   gap: 0.4rem;
 }
 
+.explanation-body {
+  min-width: 0;
+}
+
+.explanation-body :deep(.user-annotation-highlight) {
+  padding: 0.08rem 0.16rem;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: inherit;
+}
+
+.annotation-editor,
+.annotation-panel {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.72rem;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-paper);
+}
+
+.annotation-quote {
+  margin: 0;
+  color: var(--agent-ink);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.annotation-editor textarea,
+.append-editor textarea {
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--agent-line);
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  background: var(--agent-white);
+  color: var(--agent-ink);
+  font: inherit;
+  line-height: 1.45;
+}
+
+.annotation-editor textarea:focus,
+.append-editor textarea:focus {
+  outline: none;
+  border-color: var(--agent-video);
+  box-shadow: 0 0 0 3px rgba(29, 158, 117, 0.1);
+}
+
+.annotation-actions,
+.annotation-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.annotation-panel-head h4 {
+  margin: 0;
+  color: var(--agent-ink);
+  font-size: 0.9rem;
+}
+
+.annotation-panel-head span {
+  color: var(--agent-ink-3);
+  font-family: var(--agent-font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.annotation-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.annotation-list li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--agent-line);
+  border-radius: 8px;
+  background: var(--agent-white);
+}
+
+.annotation-list mark {
+  width: fit-content;
+  padding: 0.04rem 0.16rem;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: var(--agent-ink);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.annotation-list p,
+.annotation-empty {
+  margin: 0;
+  color: var(--agent-ink-3);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.append-editor {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.append-editor span {
+  color: var(--agent-ink);
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
 .state-badge {
   display: inline-flex;
   align-items: center;
@@ -180,6 +542,12 @@ function toggleHelpful() {
   border-radius: 999px;
   font-size: 0.9rem;
   font-weight: 700;
+}
+
+.primary-btn.compact {
+  min-height: 2.2rem;
+  padding: 0 0.78rem;
+  font-size: 0.82rem;
 }
 
 .primary-btn {

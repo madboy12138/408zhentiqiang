@@ -121,13 +121,42 @@ function submittedQuestionCard() {
   }
 }
 
+function conceptExplanationCard() {
+  return {
+    type: 'card',
+    card_id: 'surface-concept-card',
+    card_type: 'concept_explanation_card',
+    card_version: '1.0',
+    state: 'active',
+    payload: {
+      concept_explanation_id: 'surface-concept',
+      point_id: 'ds.linked-list',
+      point_name: '单链表',
+      subject: 'DS',
+      chapter: '线性表',
+      in_today_plan: true,
+      alignment: 'aligned',
+      explanation_md: '单链表通过指针连接结点，访问第 n 个结点时需要从头顺序走到目标位置。',
+      generated_at: NOW,
+      is_shared: true,
+      related_questions: []
+    },
+    origin: {
+      type: 'analytical',
+      label: '来自刚才的单链表练习'
+    },
+    actions: [{ action_id: 'mark_helpful', label: '有帮助', handler: 'client' }]
+  }
+}
+
 function surfaceEvents() {
   return [
     { id: '1', event: 'message.start', data: { message_id: 'surface-message', role: 'assistant' } },
     { id: '2', event: 'content.delta', data: { message_id: 'surface-message', index: 0, type: 'card', card: planCard() } },
     { id: '3', event: 'content.delta', data: { message_id: 'surface-message', index: 1, type: 'card', card: activeQuestionCard() } },
     { id: '4', event: 'content.delta', data: { message_id: 'surface-message', index: 2, type: 'card', card: submittedQuestionCard() } },
-    { id: '5', event: 'message.end', data: { message_id: 'surface-message', stop_reason: 'complete', finished_at: NOW } }
+    { id: '5', event: 'content.delta', data: { message_id: 'surface-message', index: 3, type: 'card', card: conceptExplanationCard() } },
+    { id: '6', event: 'message.end', data: { message_id: 'surface-message', stop_reason: 'complete', finished_at: NOW } }
   ]
 }
 
@@ -160,6 +189,16 @@ export async function setupAgentCardSurface(page, options = {}) {
 
     if (url.pathname === '/api/v1/threads' && request.method() === 'POST') {
       await fulfillJson(route, buildThread())
+      return
+    }
+
+    if (url.pathname === '/api/v1/countdown' && request.method() === 'GET') {
+      await fulfillJson(route, {
+        examCode: url.searchParams.get('examCode') || '408',
+        examDate: '2026-12-26',
+        startedAt: '2026-01-01',
+        phaseLabel: '基础夯实'
+      })
       return
     }
 

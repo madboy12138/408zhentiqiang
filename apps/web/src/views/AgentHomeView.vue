@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AgentHomeTimelineSidebar from '../components/agent/home/AgentHomeTimelineSidebar.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import MessageItem from '../components/agent/MessageItem.vue'
+import ExamCountdownBadge from '../components/countdown/ExamCountdownBadge.vue'
 import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
 import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
 
@@ -55,7 +56,7 @@ const {
   userName
 } = useAgentHomePage()
 
-const { currentExamTitle } = useCurrentExamIdentity(route)
+const { currentExamCode, currentExamTitle } = useCurrentExamIdentity(route)
 
 const threadLoading = agentHomeStore.threadLoading
 const threadErrorText = agentHomeStore.threadErrorText
@@ -466,6 +467,11 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="chat-actions">
+            <ExamCountdownBadge
+              v-if="currentExamCode"
+              class="agent-countdown"
+              :exam-code="currentExamCode"
+            />
             <button
               type="button"
               class="pill-btn"
@@ -658,6 +664,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 0.45rem;
+}
+
+.agent-countdown {
+  height: 2rem;
 }
 
 .pill-btn,

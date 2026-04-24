@@ -67,6 +67,7 @@ function conceptCard(overrides = {}) {
 describe('ConceptExplanationCard', () => {
   afterEach(() => {
     document.body.innerHTML = ''
+    localStorage.clear()
   })
 
   it('renders concept metadata and passes explanation_md to MarkdownPart text', () => {
@@ -121,6 +122,58 @@ describe('ConceptExplanationCard', () => {
     helpfulButton.click()
     await nextTick()
     expect(helpfulButton.getAttribute('aria-pressed')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('saves text annotations and highlights matched quotes locally', async () => {
+    const wrapper = mountComponent({ card: conceptCard() })
+    const markdown = wrapper.host.querySelector('.markdown-part')
+    const textNode = markdown.firstChild
+    const start = textNode.nodeValue.indexOf('叶子结点')
+    const range = document.createRange()
+    range.setStart(textNode, start)
+    range.setEnd(textNode, start + '叶子结点'.length)
+    const selection = window.getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+    markdown.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    await nextTick()
+
+    const textarea = wrapper.host.querySelector('textarea[aria-label="批注内容"]')
+    expect(textarea).not.toBeNull()
+    textarea.value = '叶子结点保存完整数据'
+    textarea.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    wrapper.host.querySelector('.annotation-editor .primary-btn').click()
+    await nextTick()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(wrapper.host.querySelector('mark.user-annotation-highlight')?.textContent).toBe('叶子结点')
+    expect(wrapper.host.textContent).toContain('叶子结点保存完整数据')
+    const saved = JSON.parse(localStorage.getItem('agent:card-annotations:concept_explanation_card:concept-card-1'))
+    expect(saved.user_annotations[0]).toMatchObject({
+      quote: '叶子结点',
+      comment: '叶子结点保存完整数据'
+    })
+    wrapper.unmount()
+  })
+
+  it('saves append notes and recovers damaged localStorage as empty', async () => {
+    const key = 'agent:card-annotations:concept_explanation_card:concept-card-1'
+    localStorage.setItem(key, '{bad-json')
+    const wrapper = mountComponent({ card: conceptCard() })
+
+    expect(wrapper.host.textContent).toContain('暂无批注')
+    expect(localStorage.getItem(key)).toBeNull()
+
+    const append = wrapper.host.querySelector('.append-editor textarea')
+    append.value = 'B+ 树范围查询时沿叶子链表走。'
+    append.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+
+    const saved = JSON.parse(localStorage.getItem(key))
+    expect(saved.user_append).toBe('B+ 树范围查询时沿叶子链表走。')
+    expect(saved.user_annotations).toEqual([])
     wrapper.unmount()
   })
 })

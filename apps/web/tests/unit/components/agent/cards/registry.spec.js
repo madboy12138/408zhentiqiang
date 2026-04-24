@@ -4,7 +4,10 @@ import DailyRetrospectiveCard from '../../../../../src/components/agent/cards/Da
 import ConceptExplanationCard from '../../../../../src/components/agent/cards/ConceptExplanationCard.vue'
 import QuestionCard from '../../../../../src/components/agent/cards/QuestionCard.vue'
 import SessionSummaryCard from '../../../../../src/components/agent/cards/SessionSummaryCard.vue'
-import { resolveCardRenderer } from '../../../../../src/components/agent/cards/registry.js'
+import {
+  listRegisteredCardTypes,
+  resolveCardRenderer
+} from '../../../../../src/components/agent/cards/registry.js'
 
 describe('agent card registry', () => {
   it('resolves the concept explanation card renderer', () => {
@@ -50,5 +53,25 @@ describe('agent card registry', () => {
         card_version: '1.0'
       })
     ).toBeNull()
+  })
+
+  it('keeps the runtime registry to the 12 current card types', () => {
+    expect(listRegisteredCardTypes()).toEqual([
+      'concept_explanation_card',
+      'daily_retrospective',
+      'diagnostic_test',
+      'plan_card',
+      'practice_question',
+      'practice_summary',
+      'question_card',
+      'review_question',
+      'review_summary',
+      'self_assessment',
+      'session_summary',
+      'wrong_book_card'
+    ])
+    expect(resolveCardRenderer({ card_type: 'greeting', card_version: '1.0' })).toBeNull()
+    expect(resolveCardRenderer({ card_type: 'home_ask_agent_card', card_version: '1.0' })).toBeNull()
+    expect(resolveCardRenderer({ card_type: 'onboarding_welcome', card_version: '1.0' })).toBeNull()
   })
 })

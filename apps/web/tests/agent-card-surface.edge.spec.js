@@ -8,7 +8,8 @@ import {
 
 test('Agent 卡片 surface mode 在桌面端可切换并取消延迟首句', async ({ page }) => {
   await setupAgentCardSurface(page, { snippetFailOnce: true })
-  await page.goto('/agent')
+  await page.goto('/agent?exam=408')
+  await expect(page.locator('.agent-countdown')).toContainText(/D-/)
 
   await openSurfaceCard(page, '查看详情')
   await expect(page.locator('.card-open-surface')).toHaveAttribute('data-mode', 'canvas')
@@ -31,4 +32,16 @@ test('Agent 卡片 surface mode 在桌面端可切换并取消延迟首句', asy
 
   await openSurfaceCard(page, '查看解析')
   await expect(page.locator('.card-open-surface')).toHaveAttribute('data-mode', 'modal')
+  await closeSurface(page)
+
+  await openSurfaceCard(page, '查看讲解')
+  await expect(page.locator('.card-open-surface')).toHaveAttribute('data-mode', 'canvas')
+  await selectTextInside(page, '.concept-explanation-card .markdown-part')
+  await expect(page.getByLabel('批注内容')).toBeVisible()
+  await page.getByLabel('批注内容').fill('注意顺序访问代价')
+  await page.getByRole('button', { name: '保存批注' }).click()
+  await expect(page.locator('mark.user-annotation-highlight')).toBeVisible()
+  await expect(page.getByText('注意顺序访问代价')).toBeVisible()
+  await page.locator('.append-editor textarea').fill('补充：尾插需要维护 tail 指针。')
+  await expect(page.locator('.append-editor textarea')).toHaveValue('补充：尾插需要维护 tail 指针。')
 })

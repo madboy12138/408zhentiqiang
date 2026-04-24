@@ -26,6 +26,10 @@ const CARD_REGISTRY = new Map([
   ['daily_retrospective:1', DailyRetrospectiveCard]
 ])
 
+export function listRegisteredCardTypes() {
+  return Array.from(new Set(Array.from(CARD_REGISTRY.keys()).map((key) => key.split(':')[0]))).sort()
+}
+
 export function resolveCardRenderer(card = {}) {
   const cardType = String(card?.card_type || '').trim()
   const versionMajor = String(card?.card_version || '1').split('.')[0] || '1'
