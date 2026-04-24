@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 SECTIONS = ("DS", "CO", "OS", "CN")
 LEVELS = ("none", "basic", "intermediate", "advanced")
 SELF_ASSESSMENT_EXAM_CODE = "408"
+SELF_ASSESSMENT_CARD_TYPE = "self_assessment"
+SELF_ASSESSMENT_CARD_VERSION = "1.0"
 
 SectionCode = Literal["DS", "CO", "OS", "CN"]
 SelfAssessmentLevel = Literal["none", "basic", "intermediate", "advanced"]

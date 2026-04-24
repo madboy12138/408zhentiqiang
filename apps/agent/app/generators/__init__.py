@@ -9,6 +9,14 @@ from app.generators.plan import (
     PlanGenerator,
     PlanTaskInput,
 )
+from app.generators.self_assessment import (
+    CompletedSelfAssessmentInput,
+    SelfAssessmentCard,
+    SelfAssessmentGenerator,
+    SelfAssessmentInput,
+    SelfAssessmentPayload,
+    SelfAssessmentRowInput,
+)
 from app.generators.summary import (
     PracticeSummaryInput,
     ReviewSummaryInput,
@@ -26,8 +34,14 @@ __all__ = [
     "PlanGenerationResultPatchInput",
     "PlanGenerator",
     "PlanTaskInput",
+    "CompletedSelfAssessmentInput",
     "PracticeSummaryInput",
     "ReviewSummaryInput",
+    "SelfAssessmentCard",
+    "SelfAssessmentGenerator",
+    "SelfAssessmentInput",
+    "SelfAssessmentPayload",
+    "SelfAssessmentRowInput",
     "SessionSummaryCard",
     "SessionSummaryPayload",
     "SummaryGenerator",

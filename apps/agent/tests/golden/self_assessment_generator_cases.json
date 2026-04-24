@@ -1,0 +1,114 @@
+[
+  {
+    "name": "active_empty_form",
+    "kind": "card",
+    "input": {"rows": []},
+    "expect": {"state": "active", "subjects": ["DS", "CO", "OS", "CN"], "entry_count": 0, "action_ids": ["submit"]}
+  },
+  {
+    "name": "active_partial_single_section",
+    "kind": "card",
+    "input": {"rows": [{"section": "DS", "level": "basic", "notes": "链表不熟", "self_assessment_id": "sa-ds"}]},
+    "expect": {"state": "active", "entry_count": 1, "ds_level": "basic", "ds_notes": "链表不熟", "action_ids": ["submit"]}
+  },
+  {
+    "name": "active_partial_three_sections",
+    "kind": "card",
+    "input": {
+      "rows": [
+        {"section": "DS", "level": "basic", "notes": null, "self_assessment_id": "sa-ds"},
+        {"section": "CO", "level": "intermediate", "notes": "组成原理还可以", "self_assessment_id": "sa-co"},
+        {"section": "OS", "level": "none", "notes": null, "self_assessment_id": "sa-os"}
+      ]
+    },
+    "expect": {"state": "active", "entry_count": 3, "os_level": "none", "action_ids": ["submit"]}
+  },
+  {
+    "name": "completed_all_sections",
+    "kind": "card",
+    "input": {
+      "rows": [
+        {"section": "DS", "level": "basic", "notes": "链表不熟", "submitted_at": "2026-04-24T08:30:00+00:00", "self_assessment_id": "sa-ds"},
+        {"section": "CO", "level": "intermediate", "notes": null, "submitted_at": "2026-04-24T08:30:00+00:00", "self_assessment_id": "sa-co"},
+        {"section": "OS", "level": "basic", "notes": null, "submitted_at": "2026-04-24T08:30:00+00:00", "self_assessment_id": "sa-os"},
+        {"section": "CN", "level": "advanced", "notes": "本科学过", "submitted_at": "2026-04-24T08:30:00+00:00", "self_assessment_id": "sa-cn"}
+      ]
+    },
+    "expect": {"state": "completed", "entry_count": 4, "self_assessment_id": "sa-ds", "submitted_at": "2026-04-24T08:30:00+00:00", "action_ids": []}
+  },
+  {
+    "name": "completed_notes_null_preserved",
+    "kind": "card",
+    "input": {
+      "rows": [
+        {"section": "DS", "level": "none", "notes": null, "submitted_at": "2026-04-24T08:31:00+00:00", "self_assessment_id": "sa-ds"},
+        {"section": "CO", "level": "none", "notes": null, "submitted_at": "2026-04-24T08:31:00+00:00", "self_assessment_id": "sa-co"},
+        {"section": "OS", "level": "none", "notes": null, "submitted_at": "2026-04-24T08:31:00+00:00", "self_assessment_id": "sa-os"},
+        {"section": "CN", "level": "none", "notes": null, "submitted_at": "2026-04-24T08:31:00+00:00", "self_assessment_id": "sa-cn"}
+      ]
+    },
+    "expect": {"state": "completed", "entry_count": 4, "ds_notes": null, "action_ids": []}
+  },
+  {
+    "name": "completed_patch_from_active",
+    "kind": "completed_patch",
+    "input": {
+      "rows": [
+        {"section": "DS", "level": "basic", "notes": "A", "submitted_at": "2026-04-24T08:32:00+00:00", "self_assessment_id": "sa-ds"},
+        {"section": "CO", "level": "basic", "notes": "B", "submitted_at": "2026-04-24T08:32:00+00:00", "self_assessment_id": "sa-co"},
+        {"section": "OS", "level": "basic", "notes": "C", "submitted_at": "2026-04-24T08:32:00+00:00", "self_assessment_id": "sa-os"},
+        {"section": "CN", "level": "basic", "notes": "D", "submitted_at": "2026-04-24T08:32:00+00:00", "self_assessment_id": "sa-cn"}
+      ]
+    },
+    "expect": {"state": "completed", "entry_count": 4, "self_assessment_id": "sa-ds", "action_ids": []}
+  },
+  {
+    "name": "completed_preserves_section_order",
+    "kind": "card",
+    "input": {
+      "rows": [
+        {"section": "CN", "level": "advanced", "notes": null, "submitted_at": "2026-04-24T08:33:00+00:00", "self_assessment_id": "sa-cn"},
+        {"section": "OS", "level": "intermediate", "notes": null, "submitted_at": "2026-04-24T08:33:00+00:00", "self_assessment_id": "sa-os"},
+        {"section": "CO", "level": "basic", "notes": null, "submitted_at": "2026-04-24T08:33:00+00:00", "self_assessment_id": "sa-co"},
+        {"section": "DS", "level": "none", "notes": null, "submitted_at": "2026-04-24T08:33:00+00:00", "self_assessment_id": "sa-ds"}
+      ]
+    },
+    "expect": {"state": "completed", "entry_keys": ["DS", "CO", "OS", "CN"], "self_assessment_id": "sa-ds", "action_ids": []}
+  },
+  {
+    "name": "active_advanced_cn",
+    "kind": "card",
+    "input": {"rows": [{"section": "CN", "level": "advanced", "notes": "网络学过", "self_assessment_id": "sa-cn"}]},
+    "expect": {"state": "active", "entry_count": 1, "cn_level": "advanced", "action_ids": ["submit"]}
+  },
+  {
+    "name": "active_none_level",
+    "kind": "card",
+    "input": {"rows": [{"section": "OS", "level": "none", "notes": "", "self_assessment_id": "sa-os"}]},
+    "expect": {"state": "active", "entry_count": 1, "os_level": "none", "action_ids": ["submit"]}
+  },
+  {
+    "name": "invalid_section_rejected",
+    "kind": "invalid",
+    "input": {"rows": [{"section": "MATH", "level": "basic", "notes": null}]},
+    "expect": {"rejected": true}
+  },
+  {
+    "name": "invalid_level_rejected",
+    "kind": "invalid",
+    "input": {"rows": [{"section": "DS", "level": "expert", "notes": null}]},
+    "expect": {"rejected": true}
+  },
+  {
+    "name": "completed_patch_missing_section_rejected",
+    "kind": "invalid_completed_patch",
+    "input": {
+      "rows": [
+        {"section": "DS", "level": "basic", "notes": null},
+        {"section": "CO", "level": "basic", "notes": null},
+        {"section": "OS", "level": "basic", "notes": null}
+      ]
+    },
+    "expect": {"rejected": true}
+  }
+]

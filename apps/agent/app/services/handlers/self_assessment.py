@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE, SelfAssessmentEntry, SelfAssessmentSubmitPayload
 from app.core.config import settings
+from app.generators.self_assessment import CompletedSelfAssessmentInput, SelfAssessmentGenerator, SelfAssessmentRowInput
 from app.models import LearningActivity, SelfAssessment
 from app.services.diagnostic_service import build_diagnostic_card
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
@@ -18,6 +19,7 @@ from app.services.handlers.base import CardActionContext, CardActionHandler, Han
 class SelfAssessmentSubmitResult:
     response_result: dict
     completed_payload: dict
+    completed_rows: list[SelfAssessmentRowInput]
 
 
 def _normalize_notes(notes: str | None) -> str | None:
@@ -27,33 +29,18 @@ def _normalize_notes(notes: str | None) -> str | None:
     return normalized or None
 
 
-def _serialize_submitted_at(value: datetime | None, fallback: datetime) -> str:
-    resolved = value or fallback
-    if resolved.tzinfo is None:
-        resolved = resolved.replace(tzinfo=UTC)
-    return resolved.isoformat()
-
-
 def _serialize_completed_payload(
     assessments: list[SelfAssessment],
     *,
     submitted_at: datetime,
 ) -> dict:
-    by_section = {row.section: row for row in assessments}
-    entries = {
-        section: {
-            "level": by_section[section].self_level,
-            "notes": by_section[section].notes,
-        }
-        for section in SECTIONS
-    }
-    first_assessment = by_section[SECTIONS[0]]
-    return {
-        "subjects": list(SECTIONS),
-        "entries": entries,
-        "submitted_at": _serialize_submitted_at(first_assessment.submitted_at, submitted_at),
-        "self_assessment_id": str(first_assessment.id),
-    }
+    rows = []
+    for assessment in assessments:
+        row = SelfAssessmentRowInput.from_record(assessment)
+        if row.submitted_at is None:
+            row.submitted_at = submitted_at
+        rows.append(row)
+    return SelfAssessmentGenerator().payload(rows, completed=True).model_dump(mode="json")
 
 
 def _select_existing_assessment(
@@ -170,12 +157,14 @@ def handle_self_assessment_submit(
     db.add(activity)
     db.flush()
 
+    completed_rows = [SelfAssessmentRowInput.from_record(row) for row in assessments]
     return SelfAssessmentSubmitResult(
         response_result={
             "self_assessment_ids": [str(row.id) for row in assessments],
             "learning_activity_id": str(activity.id),
         },
         completed_payload=_serialize_completed_payload(assessments, submitted_at=submitted_at),
+        completed_rows=completed_rows,
     )
 
 
@@ -193,11 +182,10 @@ class SelfAssessmentSubmitHandler(CardActionHandler):
         diagnostic_card = build_diagnostic_card(db, user_id=context.user_id)
         return HandlerResult(
             response_result=result.response_result,
-            card_patch={
-                "state": "completed",
-                "payload": result.completed_payload,
-                "actions": [],
-            },
+            card_patch=SelfAssessmentGenerator().generate_completed_patch(
+                CompletedSelfAssessmentInput(rows=result.completed_rows),
+                current_card=context.card,
+            ),
             idempotency_action="self_assessment.submit",
             follow_up_messages=[[diagnostic_card]],
         )

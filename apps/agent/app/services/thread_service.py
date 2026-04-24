@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
-from datetime import UTC, datetime
 from collections.abc import Callable
+from dataclasses import dataclass
 from uuid import uuid4
 
 from fastapi import HTTPException, status
@@ -11,9 +10,10 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
+from app.cards.self_assessment import SELF_ASSESSMENT_EXAM_CODE
 from app.core.errors import api_error
 from app.core.ids import coerce_uuid
+from app.generators.self_assessment import SelfAssessmentGenerator, SelfAssessmentInput, SelfAssessmentRowInput
 from app.models import Message, PlanTask, PracticeSession, SelfAssessment, Thread, ThreadEvent
 from app.orchestrator.nodes.guard import validate_message_content
 from app.services.diagnostic_service import build_diagnostic_card
@@ -46,8 +46,6 @@ ONBOARDING_TARGET_SUGGESTIONS = [
     {"id": "target_cpa_law", "label": "法考/注会", "value": "我要准备法考或注会"},
     {"id": "target_other", "label": "其他", "value": "我有其他学习目标"},
 ]
-SELF_ASSESSMENT_CARD_TYPE = "self_assessment"
-SELF_ASSESSMENT_CARD_VERSION = "1.0"
 
 
 @dataclass(frozen=True)
@@ -234,34 +232,7 @@ def create_or_get_thread(
         raise
 
 
-def _serialize_datetime(value: datetime | None) -> str:
-    resolved = value or datetime.now(UTC)
-    if resolved.tzinfo is None:
-        resolved = resolved.replace(tzinfo=UTC)
-    return resolved.isoformat()
-
-
-def _build_completed_self_assessment_payload(rows: list[SelfAssessment]) -> dict | None:
-    by_section = {row.section: row for row in rows}
-    if not all(section in by_section for section in SECTIONS):
-        return None
-
-    first = by_section[SECTIONS[0]]
-    return {
-        "subjects": list(SECTIONS),
-        "entries": {
-            section: {
-                "level": by_section[section].self_level,
-                "notes": by_section[section].notes,
-            }
-            for section in SECTIONS
-        },
-        "submitted_at": _serialize_datetime(first.submitted_at),
-        "self_assessment_id": str(first.id),
-    }
-
-
-def _load_self_assessment_card_payload(db: Session, *, user_id: int) -> tuple[str, dict, list[dict]]:
+def _load_self_assessment_rows(db: Session, *, user_id: int) -> list[SelfAssessment]:
     rows = db.scalars(
         select(SelfAssessment).where(
             and_(
@@ -270,43 +241,14 @@ def _load_self_assessment_card_payload(db: Session, *, user_id: int) -> tuple[st
             )
         )
     ).all()
-    completed_payload = _build_completed_self_assessment_payload(rows)
-    if completed_payload is not None:
-        return "completed", completed_payload, []
-
-    return (
-        "active",
-        {
-            "subjects": list(SECTIONS),
-            "entries": {},
-        },
-        [
-            {
-                "action_id": "submit",
-                "label": "提交自评",
-                "kind": "primary",
-                "handler": "server",
-            }
-        ],
-    )
+    return rows
 
 
 def _build_self_assessment_card(db: Session, *, user_id: int) -> dict:
-    state, payload, actions = _load_self_assessment_card_payload(db, user_id=user_id)
-    return {
-        "type": "card",
-        "card_id": str(uuid4()),
-        "card_type": SELF_ASSESSMENT_CARD_TYPE,
-        "card_version": SELF_ASSESSMENT_CARD_VERSION,
-        "state": state,
-        "payload": payload,
-        "actions": actions,
-        "meta": {
-            "source": "system",
-            "journey": "journey_1_onboarding",
-            "exam_code": SELF_ASSESSMENT_EXAM_CODE,
-        },
-    }
+    rows = _load_self_assessment_rows(db, user_id=user_id)
+    return SelfAssessmentGenerator().generate_card(
+        SelfAssessmentInput(rows=[SelfAssessmentRowInput.from_record(row) for row in rows])
+    )
 
 
 def _build_message_events(*, message_id: str, role: str, content: list[dict]) -> list[tuple[str, dict]]:

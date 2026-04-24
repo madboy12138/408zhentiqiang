@@ -463,7 +463,7 @@ app = graph.compile(checkpointer=checkpointer)
 - [ ] `ExplanationGenerator`（含 curated 锚点注入 + 模型演绎分离）
 - [x] `WrongBookGenerator`（4 variant）
 - [ ] `RetrospectiveGenerator`（硬数据只读注入 + 模型叙事生成两段分离）
-- [ ] `SelfAssessmentGenerator`（支持对话-结构同步推断）
+- [x] `SelfAssessmentGenerator`（支持对话-结构同步推断）
 - [ ] 每个 Generator 的 golden eval（50 样本）
 
 **Generator 统一接口（Pydantic AI）**：
