@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Literal, TypedDict
 
 
-RouteKind = Literal["generate_card", "update_existing_card", "push_chat_message", "noop"]
+RouteKind = Literal["chat", "generate_card", "update_existing_card", "push_chat_message", "defer", "noop"]
 
 
 class AgentState(TypedDict, total=False):
@@ -14,6 +14,9 @@ class AgentState(TypedDict, total=False):
     source_card_id: str
     input_text: str
     event: dict[str, Any]
+    conversation_history: list[dict[str, Any]]
+    coach_persona: str
+    user_context: dict[str, Any]
     immersion_lock: dict[str, Any] | None
     deferred: bool
     deferred_reason: str
@@ -24,6 +27,7 @@ class AgentState(TypedDict, total=False):
     target_card_type: str
     target_card_state: str
     generator_input: dict[str, Any]
+    conversation_tool: str
     current_card: dict[str, Any]
     card_id: str
     card: dict[str, Any]

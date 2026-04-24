@@ -7,6 +7,7 @@ from typing import Any
 from langgraph.graph import END, StateGraph
 
 from app.orchestrator.checkpointer import open_checkpointer
+from app.orchestrator.nodes.conversation import conversation_node
 from app.orchestrator.nodes.defer import defer_node
 from app.orchestrator.nodes.generator_dispatch import generator_dispatch_node
 from app.orchestrator.nodes.guard import guard_node
@@ -30,6 +31,8 @@ def _route_kind(state: AgentState) -> str:
 
 def _after_router(state: AgentState) -> str:
     kind = _route_kind(state)
+    if kind == "chat":
+        return "conversation"
     if kind == "generate_card":
         return "dispatch"
     if kind == "update_existing_card":
@@ -38,6 +41,23 @@ def _after_router(state: AgentState) -> str:
         return "guard"
     if kind == "push_chat_message":
         return "persist"
+    if kind == "defer":
+        return "defer"
+    return "end"
+
+
+def _after_conversation(state: AgentState) -> str:
+    kind = _route_kind(state)
+    if kind == "generate_card":
+        return "dispatch"
+    if kind == "update_existing_card":
+        if state.get("card_patch") is None and state.get("generator_input"):
+            return "dispatch"
+        return "guard"
+    if kind == "push_chat_message":
+        return "persist"
+    if kind == "defer":
+        return "defer"
     return "end"
 
 
@@ -50,6 +70,7 @@ def build_agent_graph(*, checkpointer: Any | None = None):
     graph.add_node("immersion_check", immersion_check_node)
     graph.add_node("defer", defer_node)
     graph.add_node("router", router_node)
+    graph.add_node("conversation", conversation_node)
     graph.add_node("generator_dispatch", generator_dispatch_node)
     graph.add_node("guard", guard_node)
     graph.add_node("persist", persist_node)
@@ -67,9 +88,22 @@ def build_agent_graph(*, checkpointer: Any | None = None):
         "router",
         _after_router,
         {
+            "conversation": "conversation",
             "dispatch": "generator_dispatch",
             "guard": "guard",
             "persist": "persist",
+            "defer": "defer",
+            "end": END,
+        },
+    )
+    graph.add_conditional_edges(
+        "conversation",
+        _after_conversation,
+        {
+            "dispatch": "generator_dispatch",
+            "guard": "guard",
+            "persist": "persist",
+            "defer": "defer",
             "end": END,
         },
     )

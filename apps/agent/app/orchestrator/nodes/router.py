@@ -49,7 +49,14 @@ ROUTER_TOOL_SCHEMA: list[dict] = [
                 "properties": {
                     "route_kind": {
                         "type": "string",
-                        "enum": ["generate_card", "update_existing_card", "push_chat_message", "noop"],
+                        "enum": [
+                            "chat",
+                            "generate_card",
+                            "update_existing_card",
+                            "push_chat_message",
+                            "defer",
+                            "noop",
+                        ],
                     },
                     "target_card_type": {"type": "string"},
                     "target_card_state": {"type": "string"},
@@ -74,7 +81,8 @@ def _router_messages(state: AgentState) -> list[dict]:
             "role": "system",
             "content": (
                 "You are the Router node for a 408 exam learning agent. "
-                "Choose exactly one next step. Do not generate card payload content."
+                "Choose exactly one next step. Route natural conversation to chat. "
+                "Do not generate card payload content."
             ),
         },
         {

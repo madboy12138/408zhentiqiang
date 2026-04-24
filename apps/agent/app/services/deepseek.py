@@ -24,6 +24,13 @@ class StreamChunk:
     finish_reason: str | None = None
 
 
+@dataclass(frozen=True)
+class ToolCall:
+    name: str
+    arguments: dict
+    id: str | None = None
+
+
 class ToolCallAssembler:
     def __init__(self) -> None:
         self.items: dict[int, dict] = {}
@@ -76,6 +83,21 @@ def _extract_json_object(text: str) -> dict:
     if not isinstance(value, dict):
         raise DeepSeekError("invalid_json", "DeepSeek 返回的 JSON 根节点不是 object")
     return value
+
+
+def _extract_first_tool_call(message: dict) -> ToolCall:
+    tool_calls = message.get("tool_calls") if isinstance(message, dict) else None
+    if not isinstance(tool_calls, list) or not tool_calls:
+        raise DeepSeekError("missing_tool_call", "DeepSeek 未返回 tool_call")
+
+    first = tool_calls[0] if isinstance(tool_calls[0], dict) else {}
+    function = first.get("function") if isinstance(first.get("function"), dict) else {}
+    name = str(function.get("name") or "").strip()
+    if not name:
+        raise DeepSeekError("missing_tool_call", "DeepSeek tool_call 缺少 function.name")
+    arguments = _extract_json_object(str(function.get("arguments") or "{}"))
+    raw_id = first.get("id")
+    return ToolCall(name=name, arguments=arguments, id=str(raw_id) if raw_id else None)
 
 
 def _json_http_timeout(timeout_seconds: int | None = None) -> httpx.Timeout:
@@ -179,6 +201,86 @@ async def chat_completion_json(
         response_format=response_format,
         model=model,
         tools=tools,
+        tool_choice=tool_choice,
+    )
+
+
+async def request_tool_completion(
+    *,
+    messages: list[dict],
+    tools: list[dict],
+    timeout_seconds: int | None = None,
+    temperature: float = 0.1,
+    max_retries: int | None = None,
+    model: str | None = None,
+    tool_choice: str | dict | None = None,
+) -> ToolCall:
+    api_key = settings.deepseek_api_key.strip()
+    if not api_key:
+        raise DeepSeekError("missing_api_key", "DEEPSEEK_API_KEY 为空")
+
+    base_url = settings.deepseek_base_url.rstrip("/")
+    url = f"{base_url}/v1/chat/completions"
+    attempts = int(settings.llm_plan_max_retries if max_retries is None else max_retries) + 1
+    timeout = float(timeout_seconds or settings.llm_plan_timeout_seconds)
+    payload = {
+        "model": model or settings.deepseek_model,
+        "messages": messages,
+        "temperature": temperature,
+        "tools": tools,
+    }
+    if tool_choice is not None:
+        payload["tool_choice"] = tool_choice
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+
+    last_error: Exception | None = None
+    error_message = "DeepSeek 请求失败"
+    async with httpx.AsyncClient(timeout=_json_http_timeout(int(timeout))) as client:
+        for attempt in range(attempts):
+            try:
+                response = await client.post(url, headers=headers, json=payload)
+                response.raise_for_status()
+                body = response.json()
+                message = body["choices"][0]["message"]
+                if not isinstance(message, dict):
+                    raise DeepSeekError("invalid_json", "DeepSeek 响应结构不合法")
+                return _extract_first_tool_call(message)
+            except httpx.TimeoutException as exc:
+                last_error = exc
+                error_code = "timeout"
+            except httpx.HTTPStatusError as exc:
+                last_error = exc
+                error_code = f"http_{exc.response.status_code}"
+                error_message = _http_failure_message(exc.response.status_code)
+            except DeepSeekError:
+                raise
+            except (KeyError, TypeError, ValueError) as exc:
+                raise DeepSeekError("invalid_json", "DeepSeek 响应结构不合法") from exc
+
+            if attempt < attempts - 1:
+                await asyncio.sleep(0.4 * (attempt + 1))
+
+    if isinstance(last_error, httpx.TimeoutException):
+        raise DeepSeekError("timeout", "DeepSeek 请求超时") from last_error
+    raise DeepSeekError(error_code, error_message) from last_error
+
+
+async def chat_completion_tool(
+    *,
+    messages: list[dict],
+    tools: list[dict],
+    timeout_seconds: int | None = None,
+    temperature: float = 0.1,
+    model: str | None = None,
+    tool_choice: str | dict | None = None,
+) -> ToolCall:
+    return await request_tool_completion(
+        messages=messages,
+        tools=tools,
+        timeout_seconds=timeout_seconds,
+        temperature=temperature,
+        max_retries=0,
+        model=model,
         tool_choice=tool_choice,
     )
 

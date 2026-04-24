@@ -543,6 +543,8 @@ async def generate_plan(
 **目标**：主对话能力上线，含 coach_persona 三种人格语气、tool-calling 卡片生成、对话缓冲区协商。
 
 **任务**：
+- [x] 6a：折中人格 ConversationAgent 骨架 + LangGraph tool-calling 接线
+- [ ] 6b：温和 / 陪练人格 prompt、对话缓冲区 few-shot、对话 golden 自评
 - [ ] `apps/agent/orchestrator/nodes/conversation.py`：ConversationAgent 节点
 - [ ] 三种 coach_persona 的 system prompt 模板（温和 / 陪练 / 折中）
 - [ ] Tool schema 对接 LangGraph state 更新（`request_generate_card` / `defer_request` / `push_chat_message`）

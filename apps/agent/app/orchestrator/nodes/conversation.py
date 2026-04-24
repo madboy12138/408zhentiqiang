@@ -1,0 +1,289 @@
+from __future__ import annotations
+
+import asyncio
+import json
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sqlalchemy import select
+
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models import UserProfile
+from app.orchestrator.state import AgentState
+from app.services import deepseek
+
+
+ConversationToolName = Literal["request_generate_card", "defer_request", "push_chat_message"]
+CoachPersona = Literal["gentle", "sparring", "balanced"]
+
+DEFAULT_COACH_PERSONA: CoachPersona = "balanced"
+CONVERSATION_TOOL_CHOICE = "required"
+
+PERSONA_PROMPTS: dict[CoachPersona, str] = {
+    "balanced": (
+        "Coach persona: balanced. Keep a calm coaching tone, acknowledge the user briefly, "
+        "then make the next concrete move. When user preference conflicts with model judgment, "
+        "use a short negotiation instead of silent acceptance or rigid refusal."
+    ),
+}
+
+CONVERSATION_TOOL_SCHEMA: list[dict] = [
+    {
+        "type": "function",
+        "function": {
+            "name": "request_generate_card",
+            "description": "Ask LangGraph to generate or update a structured runtime card.",
+            "parameters": {
+                "type": "object",
+                "required": ["target_card_type", "generator_input"],
+                "properties": {
+                    "target_card_type": {"type": "string"},
+                    "target_card_state": {"type": "string"},
+                    "generator_input": {"type": "object"},
+                    "reason": {"type": "string"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "defer_request",
+            "description": "Defer a request until the current interaction can safely resume.",
+            "parameters": {
+                "type": "object",
+                "required": ["reason"],
+                "properties": {
+                    "reason": {"type": "string"},
+                    "event": {"type": "object"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "push_chat_message",
+            "description": "Send one assistant chat message to the current thread.",
+            "parameters": {
+                "type": "object",
+                "required": ["chat_message"],
+                "properties": {
+                    "chat_message": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    },
+]
+
+
+class ConversationToolError(ValueError):
+    pass
+
+
+class RequestGenerateCardArgs(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    target_card_type: str = Field(min_length=1, max_length=64)
+    target_card_state: str | None = Field(default=None, max_length=32)
+    generator_input: dict[str, Any] = Field(default_factory=dict)
+    reason: str | None = Field(default=None, max_length=240)
+
+
+class DeferRequestArgs(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    reason: str = Field(min_length=1, max_length=240)
+    event: dict[str, Any] = Field(default_factory=dict)
+
+
+class PushChatMessageArgs(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    chat_message: str = Field(min_length=1, max_length=1600)
+    reason: str | None = Field(default=None, max_length=240)
+
+
+def _json_dumps(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _normalize_persona(value: Any) -> CoachPersona:
+    if value in {"gentle", "sparring", "balanced"}:
+        return value
+    return DEFAULT_COACH_PERSONA
+
+
+def _load_coach_persona(state: AgentState) -> CoachPersona:
+    persona = _normalize_persona(state.get("coach_persona"))
+    if persona != DEFAULT_COACH_PERSONA or state.get("coach_persona") == DEFAULT_COACH_PERSONA:
+        return persona
+
+    user_id = int(state.get("user_id") or 0)
+    if user_id <= 0:
+        return DEFAULT_COACH_PERSONA
+
+    with SessionLocal() as db:
+        stored = db.scalar(select(UserProfile.coach_persona).where(UserProfile.user_id == user_id))
+    return _normalize_persona(stored)
+
+
+def _system_prompt(persona: CoachPersona) -> str:
+    persona_prompt = PERSONA_PROMPTS.get(persona) or PERSONA_PROMPTS[DEFAULT_COACH_PERSONA]
+    return (
+        "You are ConversationAgent for a 408 exam learning agent.\n"
+        f"{persona_prompt}\n"
+        "Always call exactly one tool. Never answer with plain text.\n"
+        "Use request_generate_card when the next user-visible result should be a card.\n"
+        "Use defer_request when the request should wait for the current interaction to finish.\n"
+        "Use push_chat_message for a concise assistant message.\n"
+        "System-provided data is read-only. Do not invent study time, scores, submitted answers, "
+        "card state, card id, or wrong-book history."
+    )
+
+
+def _history_messages(state: AgentState) -> list[dict[str, str]]:
+    raw_history = state.get("conversation_history") or []
+    if not isinstance(raw_history, list):
+        return []
+
+    messages: list[dict[str, str]] = []
+    for item in raw_history[-8:]:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "user")
+        if role not in {"user", "assistant"}:
+            role = "user"
+        content = item.get("content")
+        if content is None:
+            content = item.get("text")
+        if isinstance(content, list | dict):
+            text = _json_dumps(content)
+        else:
+            text = str(content or "").strip()
+        if text:
+            messages.append({"role": role, "content": text})
+    return messages
+
+
+def _conversation_messages(state: AgentState, *, persona: CoachPersona) -> list[dict[str, str]]:
+    event = state.get("event") or {}
+    user_context = state.get("user_context") or {}
+    current_card = state.get("current_card") or {}
+    input_text = str(state.get("input_text") or "").strip()
+    user_message = (
+        "Current user input:\n"
+        f"{input_text}\n\n"
+        "Event JSON:\n"
+        f"{_json_dumps(event)}\n\n"
+        "Current card JSON:\n"
+        f"{_json_dumps(current_card)}\n\n"
+        "User context JSON:\n"
+        f"{_json_dumps(user_context)}"
+    )
+    return [
+        {"role": "system", "content": _system_prompt(persona)},
+        *_history_messages(state),
+        {"role": "user", "content": user_message},
+    ]
+
+
+def _route_update(route_kind: str, tool_name: ConversationToolName, args: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "route_kind": route_kind,
+        "conversation_tool": tool_name,
+        "route": {
+            "route_kind": route_kind,
+            "conversation_tool": tool_name,
+            **args,
+        },
+    }
+
+
+def _request_generate_card_update(arguments: dict[str, Any]) -> dict[str, Any]:
+    args = RequestGenerateCardArgs.model_validate(arguments)
+    update = _route_update(
+        "generate_card",
+        "request_generate_card",
+        args.model_dump(mode="json", exclude_none=True),
+    )
+    update["target_card_type"] = args.target_card_type
+    if args.target_card_state:
+        update["target_card_state"] = args.target_card_state
+    update["generator_input"] = args.generator_input
+    return update
+
+
+def _defer_request_update(state: AgentState, arguments: dict[str, Any]) -> dict[str, Any]:
+    args = DeferRequestArgs.model_validate(arguments)
+    event = args.event or state.get("event") or {}
+    update = {
+        "route_kind": "defer",
+        "conversation_tool": "defer_request",
+        "deferred_reason": f"conversation:{args.reason}",
+        "event": event,
+    }
+    if isinstance(event, dict) and event.get("input_text"):
+        update["input_text"] = str(event["input_text"])
+    return update
+
+
+def _push_chat_message_update(arguments: dict[str, Any]) -> dict[str, Any]:
+    args = PushChatMessageArgs.model_validate(arguments)
+    update = _route_update(
+        "push_chat_message",
+        "push_chat_message",
+        args.model_dump(mode="json", exclude_none=True),
+    )
+    update["chat_message"] = args.chat_message.strip()
+    return update
+
+
+def _tool_update(state: AgentState, *, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    try:
+        if tool_name == "request_generate_card":
+            return _request_generate_card_update(arguments)
+        if tool_name == "defer_request":
+            return _defer_request_update(state, arguments)
+        if tool_name == "push_chat_message":
+            return _push_chat_message_update(arguments)
+    except ValidationError as exc:
+        raise ConversationToolError(str(exc)) from exc
+    raise ConversationToolError(f"unsupported conversation tool: {tool_name}")
+
+
+async def converse_with_llm(state: AgentState) -> dict[str, Any]:
+    persona = _load_coach_persona(state)
+    tool_call = await deepseek.chat_completion_tool(
+        messages=_conversation_messages(state, persona=persona),
+        timeout_seconds=int(settings.llm_plan_timeout_seconds),
+        temperature=0.2,
+        model=settings.deepseek_conversation_model,
+        tools=CONVERSATION_TOOL_SCHEMA,
+        tool_choice=CONVERSATION_TOOL_CHOICE,
+    )
+    update = _tool_update(state, tool_name=tool_call.name, arguments=tool_call.arguments)
+    update["coach_persona"] = persona
+    return update
+
+
+def _run_converse_with_llm(state: AgentState) -> dict[str, Any]:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(converse_with_llm(state))
+    raise deepseek.DeepSeekError(
+        "event_loop_running",
+        "ConversationAgent sync node cannot run inside an active event loop",
+    )
+
+
+def conversation_node(state: AgentState) -> dict[str, Any]:
+    if not str(state.get("input_text") or "").strip() and not state.get("event"):
+        return {"route_kind": "noop", "conversation_tool": "noop"}
+    return _run_converse_with_llm(state)
