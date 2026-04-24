@@ -1,4 +1,4 @@
-# Agent Runtime 重构迁移计划 v1.4
+# Agent Runtime 重构迁移计划 v1.5
 
 本文档配套规范：[../ui/card-system.md](../ui/card-system.md)
 Gap 分析：见本目录 README / 上游讨论记录
@@ -28,6 +28,7 @@ Gap 分析：见本目录 README / 上游讨论记录
 - v1.2：修正 Agent Runtime 所在应用路径（`apps/api` → `apps/agent`）。原 v1.1 误以为 Agent 代码在 `apps/api`，实际 Agent 后端是独立应用 `apps/agent`。
 - v1.3：集成 apps/agent 精确 gap 分析。§5.1 数据迁移精确到 4 个 alembic 版本；Phase 3 工作量说明（5 大 service 合计 4400 行需拆分）；Phase 7 加入 countdown → AgentHome 常驻区；Phase 10 加入旧学习端路由退役表 + 触发条件；§8 新增两条风险。
 - v1.4：转为单人开发版本。4 个前置决策已确定（coach_persona 来源 / immersion_lock 存储 / version 递增语义 / apps/agent↔apps/api 边界）；去除团队协同产物（签字 / 分享 / A/B / 同行评审 / Playwright 全套）；Eval 样本规模压缩；§9 改写为单人工作量视角。
+- v1.5：LLM 方案调整为 **DeepSeek V4 单厂商**（原 Anthropic Haiku/Sonnet/Opus 三档改为 deepseek-v4-flash + deepseek-v4-pro 两档）。原因：国内网络环境下 Anthropic API 直连不稳定，不具备生产可用性。Phase 0 POC 脚本同步简化：删除 Anthropic 稳定性打卡、只保留 LangGraph + DeepSeek + PostgresSaver 三方冒烟。Eval 通过率门槛统一为 ≥ 85%。
 
 ---
 
@@ -54,7 +55,7 @@ Gap 分析显示：
 - **Checkpointing**：PostgreSQL 后端存 agent 状态，断线重连 / 长会话恢复开箱即用
 - **Streaming**：原生支持 SSE / WebSocket 流式输出
 - **Human-in-the-loop**：interrupt 机制，我们"用户承诺动作"语义天然 fit
-- **多 LLM 编排**：不同节点用不同模型（Router=Haiku、Generator=Sonnet、Conversation=Opus）
+- **多 LLM 编排**：不同节点用不同模型（Router=deepseek-v4-flash 快决策、Generator/Conversation=deepseek-v4-pro 质量优先）
 
 **Pydantic AI** 负责 Generator 的结构化输出——payload 字段级类型安全 + schema 校验，替代自研 jsonschema 校验层。
 
@@ -69,7 +70,7 @@ Gap 分析显示：
 - 12 种 card_type 的 payload schema 运行时强校验
 - LLM 通过 tool-calling 而非自由文本生成卡片指令
 - 沉浸期阻塞与优先级调度（LangGraph 节点 + Redis 延迟队列）
-- Router / Generator / Conversation 三层模型调用分级（Haiku / Sonnet / Opus 各司其职）
+- Router / Generator / Conversation 两档模型分级（Router 用 deepseek-v4-flash；Generator 与 Conversation 用 deepseek-v4-pro）
 - 硬数据由后端只读注入，模型不得直接写
 - 溯源线、coach_persona、对话-结构同步、22:30 兜底、主动推送全部上线
 
@@ -100,12 +101,12 @@ Gap 分析显示：
 │  │                                                  │ │
 │  │   [immersion_check] ─────→ (if blocked) [defer]  │ │
 │  │         ↓                                        │ │
-│  │      [router]  ─── Haiku 4.5                     │ │
+│  │      [router]  ─── deepseek-v4-flash                     │ │
 │  │         │                                        │ │
 │  │    ┌────┴──────────┬─────────────┐               │ │
 │  │    ↓               ↓             ↓               │ │
 │  │ [conversation]  [generator]   [update_card]      │ │
-│  │   Opus 4.7      Sonnet 4.6                       │ │
+│  │   deepseek-v4-pro      deepseek-v4-pro                       │ │
 │  │    │               ↓                             │ │
 │  │    │          [guard_post]                       │ │
 │  │    └──────→   [persist] ──→ [emit_sse]           │ │
@@ -117,7 +118,7 @@ Gap 分析显示：
 │  ┌──────────────── LLM 调用层 ────────────────────┐  │
 │  │                                                │  │
 │  │  Provider 抽象通过 langchain-core BaseChatModel：│  │
-│  │  · langchain-anthropic   (Haiku / Sonnet / Opus)│  │
+│  │  · langchain-deepseek   (v4-flash / v4-pro)     │  │
 │  │  · langchain-deepseek    (fallback / 成本敏感)  │  │
 │  │                                                │  │
 │  │  节点内直接调用，不再自研 Provider 封装          │  │
@@ -167,11 +168,11 @@ Gap 分析显示：
 | 层 | 职责 | 实现 | 禁止 |
 |---|---|---|---|
 | **Orchestrator** | 接收用户 action 或系统触发，编排下一步（对话/生成/延后）| LangGraph StateGraph | 不直接生成 payload 内容 |
-| **Router** | 快速决策：这个输入需要什么类型的响应（Haiku 级决策）| LangGraph 节点 + 条件边 | 不参与内容生成 |
+| **Router** | 快速决策：这个输入需要什么类型的响应（v4-flash 级决策）| LangGraph 节点 + 条件边 | 不参与内容生成 |
 | **Guard** | schema 校验、action 白名单、state 转换合法性 | 独立 Python 模块 + Pydantic + jsonschema | 不做业务决策 |
 | **Immersion 检查** | 检查 immersion_lock，决定 defer | LangGraph 节点 | 不做决策，只按规则判断 |
 | **Deferred Queue** | 沉浸期延迟事件的队列与重放 | Redis (独立于 LangGraph) | 不做决策，只按规则调度 |
-| **ConversationAgent** | 主对话回应、coach_persona 语气落地、tool-calling 触发卡片生成 | LangGraph 节点（Opus 4.7）| 不直接写硬数据 |
+| **ConversationAgent** | 主对话回应、coach_persona 语气落地、tool-calling 触发卡片生成 | LangGraph 节点（deepseek-v4-pro）| 不直接写硬数据 |
 | **Generators** | 按 card_type 生成合法 payload；接受 Orchestrator 注入的硬数据 | Pydantic AI 结构化输出 + LangGraph 节点包装 | 不决定何时生成、不跨卡调度 |
 | **State Store** | 状态真相源，所有模块读同一份 | PostgreSQL + Redis + LangGraph Checkpointer | 不做业务逻辑 |
 | **Scheduler** | 时间触发（22:30 复盘、到期批处理）| APScheduler（独立进程）| 不绕过 Orchestrator 直接推卡 |
@@ -186,14 +187,14 @@ Gap 分析显示：
 | `apps/agent/orchestrator/graph.py` | LangGraph StateGraph 定义 | 0.5 周 |
 | `apps/agent/orchestrator/state.py` | AgentState TypedDict | 0.2 周 |
 | `apps/agent/orchestrator/nodes/immersion.py` | immersion_check 节点 | 0.3 周 |
-| `apps/agent/orchestrator/nodes/router.py` | Router 节点（Haiku 调用）| 0.3 周 |
+| `apps/agent/orchestrator/nodes/router.py` | Router 节点（deepseek-v4-flash）| 0.3 周 |
 | `apps/agent/orchestrator/nodes/conversation.py` | ConversationAgent 节点 | 0.8 周 |
 | `apps/agent/orchestrator/nodes/generator_dispatch.py` | 按 card_type 分发到具体 Generator | 0.2 周 |
 | `apps/agent/orchestrator/nodes/guard.py` | Guard 节点 + Pydantic + jsonschema | 0.4 周 |
 | `apps/agent/orchestrator/nodes/persist.py` | 持久化 + SSE emit 节点 | 0.3 周 |
 | `apps/agent/orchestrator/deferred_queue.py` | Redis 延迟队列（沉浸期事件）| 0.3 周 |
 | `apps/agent/generators/` | 7 个 Generator（Pydantic AI） | 2.5 周 |
-| `apps/agent/llm/` | langchain-anthropic + langchain-deepseek 配置 | 0.3 周 |
+| `apps/agent/llm/` | langchain-deepseek 配置 + 模型角色分发 | 0.3 周 |
 | `apps/agent/scheduler/` | APScheduler 封装 | 0.5 周 |
 | `apps/agent/proactive/` | Proactive Engine | 1 周 |
 | `apps/agent/state/redis_client.py` | Redis 接入 + SessionState 抽象 | 0.5 周 |
@@ -208,16 +209,17 @@ Gap 分析显示：
 
 | 角色 | 模型 | 说明 |
 |---|---|---|
-| **Router / Trigger Judge** | Haiku 4.5 | 快决策、低成本、P95 < 800ms |
-| **Generators（多数）** | Sonnet 4.6 | 结构化生成，tool-calling 稳定 |
-| **Generators（高价值）**：PlanGenerator, ExplanationGenerator | Opus 4.7 可选 | 长期计划和讲解质量要求高 |
-| **ConversationAgent** | Opus 4.7 | 主对话质量决定产品体感 |
+| **Router / Trigger Judge** | deepseek-v4-flash | 快决策、低成本、thinking 关 |
+| **Generators** | deepseek-v4-pro | 结构化生成，`with_structured_output` + Pydantic，thinking 关 |
+| **ConversationAgent** | deepseek-v4-pro | 主对话；coach persona 细腻场景可开 thinking 模式 |
 
 **Provider 抽象**：直接用 `langchain-core` 的 `BaseChatModel` 接口，无需自研。
 
-- **`langchain-anthropic`**（推荐主力）：Haiku/Sonnet/Opus 都有，tool-calling 成熟
-- **`langchain-deepseek`**：保留作为成本敏感场景的 fallback
-- LangGraph 节点内部直接 `ChatAnthropic(model="claude-opus-4-7").invoke(...)` 调用，按角色配置
+- **`langchain-deepseek`**：单厂商，覆盖所有 LLM 调用
+- LangGraph 节点内部直接 `ChatDeepSeek(model="deepseek-v4-pro").invoke(...)` 调用，按角色配置
+- 如 `langchain-deepseek` 未及时支持 V4 模型名，fallback 到 `ChatOpenAI(base_url="https://api.deepseek.com")`（DeepSeek 兼容 OpenAI 接口）
+
+**为什么不用 Anthropic**：国内网络下 `api.anthropic.com` 直连不稳，生产不可用；三方代理（LaoZhang / OpenRouter 等）加价 20-50% 且稳定性不保证。选 DeepSeek 一条路走到底，未来需要 Anthropic 质感再升级方案，代码因 `BaseChatModel` 抽象不用大改。
 
 ### 2.2 存储
 
@@ -252,7 +254,7 @@ Gap 分析显示：
 
 - **pytest** 继续作为后端单元 / 集成测试主框架
 - **LangSmith**（可选）：LangGraph 配套的 tracing / eval 工具，用于开发期调试节点跑到哪步。生产环境可以关闭
-- **LLM Eval**：每个 Generator 独立 golden set（~50 个输入样本 × 预期 payload 约束），用 `pytest + anthropic evals` 或自建简单评分器
+- **LLM Eval**：每个 Generator 独立 golden set（见 §6.2），自建简单评分器（对比 Pydantic schema 校验通过率 + 关键字段断言）
 - **对话质量回归**：ConversationAgent 针对 3 种 coach_persona 各维护 20-30 个对话 golden，切换语气前后对比
 - **E2E**：Playwright（已有 plugin），覆盖 onboarding 完整流、日常练习闭环、复盘闭环
 
@@ -293,8 +295,8 @@ class AgentState(TypedDict):
 graph = StateGraph(AgentState)
 
 graph.add_node("immersion_check", check_immersion)
-graph.add_node("router", run_router)          # Haiku 调用
-graph.add_node("conversation", run_conversation)  # Opus 调用
+graph.add_node("router", run_router)          # deepseek-v4-flash
+graph.add_node("conversation", run_conversation)  # deepseek-v4-pro
 graph.add_node("generator_dispatch", dispatch_generator)
 graph.add_node("guard_post", validate_payload)
 graph.add_node("persist", persist_and_emit)
@@ -331,7 +333,7 @@ app = graph.compile(checkpointer=checkpointer)
 
 **沉浸期阻塞**：`check_immersion` 节点检查 Redis 里的 `immersion_lock:<user_id>`，若非空且当前事件不是来自该沉浸卡（如用户的 submit），则 state 的 `deferred` 置 true，走 defer 节点把事件推到 Redis list `deferred:<user_id>`。沉浸期结束时（session submit / dismissed），Orchestrator 的 `post_immersion_drain` hook 把队列重放回 LangGraph 入口。
 
-**DeepSeek 接入**：通过 `langchain-deepseek` 包（pip install langchain-deepseek），在节点内根据 `MODEL_ROUTER_CONFIG` 选择 `ChatAnthropic` 或 `ChatDeepSeek`。
+**DeepSeek 接入**：`pip install langchain-deepseek`，在节点内 `ChatDeepSeek(model="deepseek-v4-flash" or "deepseek-v4-pro")`。若包版本落后不支持 V4，退回 `ChatOpenAI(base_url="https://api.deepseek.com")` 。
 
 ---
 
@@ -384,13 +386,11 @@ app = graph.compile(checkpointer=checkpointer)
 **目标**：所有决策和依赖就位，关键技术栈打通。
 
 **任务 · 技术验证**：
-- [ ] **LangGraph + DeepSeek + Anthropic 三方连通 POC**（2 天）
+- [ ] **LangGraph + DeepSeek V4 + PostgresSaver 冒烟 POC**（< 半天）
   - 跑通 `langgraph-postgres` checkpointer 连 Postgres
-  - 跑通 `langchain-anthropic` 调用 Haiku/Sonnet/Opus
-  - 跑通 `langchain-deepseek` 调用 DeepSeek
-  - 最小 Demo：一个 StateGraph 有 3 个节点（route / generate / persist）
-  - 脚本已准备好：`apps/agent/phase0_poc/langgraph_three_provider_poc.py`
-- [ ] Anthropic API 中国访问稳定性验证（脚本 `apps/agent/phase0_poc/anthropic_stability_check.py`，连续 24 小时每小时 1 次，成功率 ≥ 95%、P95 延迟 < 5s）
+  - 跑通 `langchain-deepseek` 调用 deepseek-v4-flash 与 deepseek-v4-pro
+  - 最小 Demo：StateGraph 3 节点（router / generate / persist）+ checkpoint 持久化
+  - 脚本已准备好：`apps/agent/phase0_poc/langgraph_deepseek_poc.py`
 - [ ] Redis 开发环境起盘（docker-compose 加入）
 
 **前置决策已确定**（单人开发，作者个人决定，无需会议）：
@@ -405,11 +405,10 @@ app = graph.compile(checkpointer=checkpointer)
 - [ ] 个人排期：估算自己每周可投入小时数，换算出完成日历时间
 
 **交付物**：
-- POC 代码跑通（`apps/agent/phase0_poc/` 脚本可运行并输出预期）
-- Anthropic 稳定性报告（`anthropic_stability_*.csv`）
+- POC 代码跑通（`apps/agent/phase0_poc/langgraph_deepseek_poc.py` 输出三个 Test 全部 ✅）
 - card schema v2 定稿
 
-**风险**：若 Anthropic API 中国访问不稳定，退回 DeepSeek 主力方案，但需额外验证 DeepSeek 的 LangGraph tool-calling 能力是否达 Sonnet 4.6 水平；若不达，Phase 3-6 的 Generator Eval 通过率门槛下调至 85%。
+**风险**：若 `langchain-deepseek` 包不及时支持 V4 模型名（deepseek-v4-flash / deepseek-v4-pro），改用 `langchain-openai` 的 `ChatOpenAI` + DeepSeek 兼容 endpoint 走接。该 fallback 已在 POC 脚本注释中。
 
 ---
 
@@ -474,7 +473,7 @@ from pydantic_ai import Agent
 from apps.api.models.cards import PlanCardPayload  # Pydantic model
 
 plan_agent = Agent(
-    "claude-opus-4-7",
+    "deepseek-v4-pro",
     result_type=PlanCardPayload,
     system_prompt=PLAN_GENERATOR_SYSTEM_PROMPT,
 )
@@ -699,7 +698,7 @@ LangGraph 的 checkpoint 表由 `PostgresSaver.setup()` 自动创建在独立 sc
 
 - **输入**：GenerationContext + system_data
 - **预期断言**：payload 通过 Guard 校验、关键字段在合理范围、无幻觉字段
-- **通过率门槛**：≥ 90%（Anthropic 主力）/ ≥ 85%（DeepSeek 主力 fallback）
+- **通过率门槛**：≥ 85%（DeepSeek V4 主力）
 - **回归**：prompt 改动时跑 Eval；单人可容忍"改了 prompt 忘跑 Eval 被 bug 提醒"的风险
 
 ### 6.3 对话 Eval
@@ -771,17 +770,17 @@ T+48h: 保持观察，每 12h 看一次指标
 
 | 优先级 | 风险 | 影响 | 缓解 |
 |---|---|---|---|
-| 🔴 | Anthropic API 在中国稳定性不足 | 主力 LLM 不可用 | Phase 0 前置验证；准备 DeepSeek + langchain-deepseek 兼容方案；Eval 门槛下调至 85% |
 | 🔴 | LLM 输出 tool_call 不稳定（Router 误判）| 卡片生成错乱 | Router 输出双重校验 + Eval 前置门槛 + fallback 到规则路由 |
-| 🔴 | LangGraph 单实例性能瓶颈 | 高并发卡住 | Router 用 Haiku + Generator 水平扩展 + LangGraph 的 async 模式全开 |
+| 🔴 | DeepSeek V4 API 限流或宕机 | 主力 LLM 暂不可用 | 配额充足前置；重试 + 指数退避；监控告警；紧急时切 `ChatOpenAI` 指向其他兼容 endpoint |
 | 🟡 | **LangGraph 破坏性更新**（0.x 版本期可能频发）| 升级成本高 | Phase 10 锁定版本；每季度专项升级演练；关注 changelog |
-| 🟡 | Pydantic AI 和 langchain-anthropic 版本冲突 | 依赖管理复杂 | requirements 严格锁版本 + dependency 扫描 |
+| 🟡 | `langchain-deepseek` 包未及时支持 V4 模型 | 调用失败 | fallback 到 `langchain-openai` + DeepSeek endpoint |
+| 🟡 | DeepSeek V4 thinking 模式延迟高（10-30s）| 对话体感变慢 | Conversation 默认 thinking 关；只在明确需要细腻推理时开 |
 | 🟡 | apps/agent ↔ apps/api 交互逻辑散落 | 数据同步漏洞 | Phase 0 决策已定：Agent 主动 HTTP 调 API；Phase 1 新建 `apps/agent/app/api_client/` 集中封装 |
 | 🟡 | 5 个大 service（4400 行）拆分工作量可能超出 Phase 3 的 2 周估算 | Phase 3 延期 | 按 service 体量前瞻排期；允许 Phase 3 内部灵活分批合入 |
 | 🟡 | 沉浸期 detection 遗漏边缘情况 | 硬栏被绕过 | 延迟队列审计日志 + 压力测试 + 前端双重检查 |
 | 🟡 | 老卡片数据兼容性问题 | 用户历史记录显示异常 | schema additive 原则 + 前端 null 兼容 + 灰度回滚 |
 | 🟡 | Generator Eval 覆盖不全 | 生产幻觉 | 每周扩充 golden set + 上线后一周每日 review 卡片样本 |
-| 🟡 | 对话质量 regress（相对旧系统）| 用户体感下降 | Opus 4.7 + Few-shot golden 回归 + 小样本自评 |
+| 🟡 | 对话质量 regress（相对旧系统）| 用户体感下降 | deepseek-v4-pro + Few-shot golden 回归 + 小样本自评；必要时开 thinking 模式 |
 | 🟢 | 单人开发瓶颈：作者生病或临时停工 | 整体进度卡在某个 Phase | 每个 Phase 结束先 commit 再进入下一个；保持文档同步更新，方便未来回头续写 |
 | 🟢 | APScheduler 单机部署不稳 | 22:30 兜底偶尔漏触发 | 健康检查端点 + 幂等触发 + 告警 |
 | 🟢 | 前端 canvas 模式在低端机卡顿 | 体验下降 | 降级到 modal + 性能监控 |
@@ -797,7 +796,7 @@ T+48h: 保持观察，每 12h 看一次指标
 
 | Phase | 工作量 | 说明 |
 |---|---|---|
-| Phase 0 · 准备期 | 5-7 人天 | POC 冒烟 + Anthropic 稳定性打卡（24h 被动等）+ 环境起盘 |
+| Phase 0 · 准备期 | 2-3 人天 | DeepSeek POC 冒烟 + Postgres / Redis 环境起盘（v1.5 删去 Anthropic 稳定性打卡）|
 | Phase 1 · 数据层扩展 | 3-4 人天 | 4 个 alembic migration + Pydantic model |
 | Phase 2 · Guard 层 | 3-4 人天 | schema / action / state 校验 + 硬数据白名单 |
 | Phase 3 · Generator 拆分 | **12-15 人天** | 最重的一期：7 个 Generator + 4400 行旧 service 拆分 |
@@ -825,10 +824,10 @@ T+48h: 保持观察，每 12h 看一次指标
 
 ### 9.3 外部依赖
 
-- Anthropic API 账号 + 配额（Phase 0 前置）
-- DeepSeek API 账号（fallback 用）
-- 本地 Redis（docker 起盘就行）
-- `langgraph` / `langchain-anthropic` / `langchain-deepseek` / `pydantic-ai` 包版本锁定（Phase 0 确定）
+- DeepSeek API 账号 + 配额（Phase 0 前置，注册 https://platform.deepseek.com，充值几块钱够 POC）
+- 本地 Redis（docker 起一个 `redis:7` 即可）
+- 本地 Postgres（docker 起一个 `postgres:16` 即可）
+- `langgraph` / `langchain-deepseek` / `pydantic-ai` 包版本锁定（Phase 0 确定）
 
 题库与讲解资源（QuestionGenerator、ExplanationGenerator 依赖）用 `apps/api` 已有内容，无额外依赖。
 
@@ -843,7 +842,7 @@ T+48h: 保持观察，每 12h 看一次指标
 - [ ] 老 `*_service.py` 下的"service 直接 emit 卡片"路径全部废除
 - [ ] 沉浸期硬栏在真实用户场景下生效（延迟队列审计日志至少 10 次阻挡事件）
 - [ ] 22:30 兜底复盘连续 3 天按用户时区准确触发
-- [ ] Generator Eval 通过率 ≥ 90%（Anthropic 主力）或 ≥ 85%（DeepSeek 主力）
+- [ ] Generator Eval 通过率 ≥ 85%（DeepSeek V4 主力）
 - [ ] 用户反馈无"卡片莫名出现 / 消失"类体验问题
 - [ ] [card-system.md](../ui/card-system.md) 规范的所有"硬栏"条款均有代码实现
 - [ ] 本文档 §5.2 的 deprecated 卡片仍可正确渲染历史数据
@@ -863,8 +862,8 @@ apps/agent/
 │   ├── state.py           # AgentState TypedDict
 │   ├── nodes/
 │   │   ├── immersion.py   # 沉浸期检查
-│   │   ├── router.py      # Router（Haiku）
-│   │   ├── conversation.py# ConversationAgent（Opus）
+│   │   ├── router.py      # Router（deepseek-v4-flash）
+│   │   ├── conversation.py# ConversationAgent（deepseek-v4-pro, thinking 可选）
 │   │   ├── generator_dispatch.py  # Generator 分发
 │   │   ├── guard.py       # Schema / 状态校验
 │   │   ├── persist.py     # DB + SSE
@@ -882,7 +881,7 @@ apps/agent/
 │   └── self_assessment_generator.py
 ├── llm/                   # 简化
 │   ├── __init__.py
-│   └── model_config.py    # 角色→模型映射（Haiku/Sonnet/Opus/DeepSeek）
+│   └── model_config.py    # 角色→模型映射（deepseek-v4-flash / deepseek-v4-pro）
 ├── proactive/             # 新增
 │   ├── __init__.py
 │   └── engine.py
@@ -940,11 +939,11 @@ apps/web/src/
 **新增依赖**（Phase 0 锁版本）：
 - `langgraph` ≥ 0.2（具体版本 Phase 0 确定）
 - `langchain-core` ≥ 0.3
-- `langchain-anthropic` ≥ 0.3
-- `langchain-deepseek` ≥ 0.1
+- `langchain-deepseek` ≥ 0.1（V4 支持不及时则 fallback 到 `langchain-openai`）
 - `pydantic-ai` ≥ 0.0.15
 - `redis` ≥ 5.0
 - `apscheduler` ≥ 3.10
+- `psycopg[binary]` ≥ 3.2（LangGraph PostgresSaver 依赖）
 
 ### C. 开发者 Onboarding 指南
 
@@ -966,7 +965,7 @@ apps/web/src/
 from typing import TypedDict
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.postgres import PostgresSaver
-from langchain_anthropic import ChatAnthropic
+from langchain_deepseek import ChatDeepSeek
 
 class AgentState(TypedDict):
     user_action: dict
@@ -974,14 +973,14 @@ class AgentState(TypedDict):
     generated_card: dict | None
 
 def route(state: AgentState) -> AgentState:
-    # Haiku 决策
-    llm = ChatAnthropic(model="claude-haiku-4-5-20251001")
+    # deepseek-v4-flash 决策
+    llm = ChatDeepSeek(model="deepseek-v4-flash")
     # ... tool-calling prompt，返回决策
     return {"router_decision": "generate_card"}
 
 def generate(state: AgentState) -> AgentState:
-    # Sonnet 生成
-    llm = ChatAnthropic(model="claude-sonnet-4-6")
+    # deepseek-v4-pro 生成
+    llm = ChatDeepSeek(model="deepseek-v4-pro")
     # ... 生成 payload
     return {"generated_card": {...}}
 
@@ -1004,7 +1003,7 @@ app = graph.compile(checkpointer=checkpointer)
 
 ---
 
-**文档版本**：v1.4
+**文档版本**：v1.5
 **最近更新**：2026-04-24
 **owner**：作者本人（单人全栈开发）
 **关联文档**：

@@ -1,24 +1,28 @@
 """
-Phase 0 POC: LangGraph + Anthropic + DeepSeek + PostgresSaver
+Phase 0 POC: LangGraph + DeepSeek V4 + PostgresSaver
 
-验证四件事：
-1. LangGraph StateGraph 装配 + conditional routing
-2. langchain-anthropic 能调用 Haiku (Router) / Sonnet (Generator) / Opus (Conversation)
-3. langchain-deepseek 能作为 fallback provider 实例化和调用
-4. PostgresSaver checkpointer 能跨调用持久化 state
+验证三件事：
+1. LangGraph StateGraph 装配 + conditional routing 能跑
+2. langchain-deepseek 的 ChatDeepSeek 能调用 V4 系列（flash / pro）
+3. PostgresSaver checkpointer 能跨调用持久化 state
 
-对应 docs/kaoyan-agent/implementation/agent_runtime_rebuild_plan.md §4 Phase 0。
+对应 docs/kaoyan-agent/implementation/agent_runtime_rebuild_plan.md v1.5 §4 Phase 0。
+
+模型分级：
+- Router = deepseek-v4-flash（快决策，thinking 关）
+- Generator = deepseek-v4-pro（结构化输出，thinking 关）
+- Conversation = deepseek-v4-pro（主对话，thinking 可选）
 
 使用：
-    # 环境变量
-    export ANTHROPIC_API_KEY=sk-ant-...
     export DEEPSEEK_API_KEY=sk-...
     export POC_POSTGRES_URL=postgresql://user:pass@localhost:5432/kaoyan_agent_poc
 
-    # 安装依赖（建议单独 venv）
-    pip install langgraph langchain-anthropic langchain-deepseek pydantic psycopg[binary]
+    pip install langgraph langchain-deepseek pydantic "psycopg[binary]"
 
-    python apps/agent/phase0_poc/langgraph_three_provider_poc.py
+    python apps/agent/phase0_poc/langgraph_deepseek_poc.py
+
+若 langchain-deepseek 的 ChatDeepSeek 不识别 v4 模型名，
+改用 langchain-openai 的 ChatOpenAI 指向 DeepSeek endpoint（见脚本底部注释的 fallback）。
 """
 from __future__ import annotations
 
@@ -29,13 +33,12 @@ from typing_extensions import NotRequired
 
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.postgres import PostgresSaver
-from langchain_anthropic import ChatAnthropic
 from langchain_deepseek import ChatDeepSeek
 from pydantic import BaseModel
 
 
 # ---------------------------------------------------------------
-# 1. 状态定义（对应 rebuild_plan §2.6 AgentState 的简化版）
+# 1. 状态定义（对应 rebuild_plan §2.6 AgentState 简化版）
 # ---------------------------------------------------------------
 
 class AgentState(TypedDict):
@@ -47,7 +50,7 @@ class AgentState(TypedDict):
 
 
 # ---------------------------------------------------------------
-# 2. Generator 输出 schema（Pydantic 风格）
+# 2. Generator 输出 schema
 # ---------------------------------------------------------------
 
 class MinimalPlanPayload(BaseModel):
@@ -57,37 +60,22 @@ class MinimalPlanPayload(BaseModel):
 
 
 # ---------------------------------------------------------------
-# 3. Provider 分级配置（对应 rebuild_plan §2.1）
+# 3. Provider 分级配置
 # ---------------------------------------------------------------
 
 def get_router_llm():
-    """Haiku 4.5 - 快决策"""
-    return ChatAnthropic(
-        model="claude-haiku-4-5-20251001",
-        temperature=0,
-        max_tokens=50,
-    )
+    """deepseek-v4-flash - 快决策"""
+    return ChatDeepSeek(model="deepseek-v4-flash", temperature=0, max_tokens=50)
 
 
 def get_generator_llm():
-    """Sonnet 4.6 - 结构化生成"""
-    return ChatAnthropic(
-        model="claude-sonnet-4-6",
-        temperature=0.3,
-    )
+    """deepseek-v4-pro - 结构化生成，thinking 关以保证输出稳定"""
+    return ChatDeepSeek(model="deepseek-v4-pro", temperature=0.3)
 
 
 def get_conversation_llm():
-    """Opus 4.7 - 主对话"""
-    return ChatAnthropic(
-        model="claude-opus-4-7",
-        temperature=0.7,
-    )
-
-
-def get_deepseek_fallback():
-    """DeepSeek - 成本敏感 fallback"""
-    return ChatDeepSeek(model="deepseek-chat", temperature=0.3)
+    """deepseek-v4-pro - 主对话，thinking 可按场景开"""
+    return ChatDeepSeek(model="deepseek-v4-pro", temperature=0.7)
 
 
 # ---------------------------------------------------------------
@@ -95,7 +83,7 @@ def get_deepseek_fallback():
 # ---------------------------------------------------------------
 
 def router_node(state: AgentState) -> dict:
-    """用 Haiku 判断用户请求需要什么响应"""
+    """v4-flash 判断用户请求需要什么响应"""
     llm = get_router_llm()
     prompt = f"""判断用户意图，仅输出下列之一：generate_plan / chat / noop
 
@@ -121,7 +109,7 @@ def router_node(state: AgentState) -> dict:
 
 
 def plan_generator_node(state: AgentState) -> dict:
-    """用 Sonnet 4.6 + structured output 生成 plan payload"""
+    """v4-pro + structured output 生成 plan payload"""
     llm = get_generator_llm().with_structured_output(MinimalPlanPayload)
 
     prompt = f"""为用户 {state['user_id']} 生成一份最小学习计划。
@@ -136,7 +124,7 @@ def plan_generator_node(state: AgentState) -> dict:
 
 
 def conversation_node(state: AgentState) -> dict:
-    """用 Opus 4.7 回应对话"""
+    """v4-pro 回应对话"""
     llm = get_conversation_llm()
     response = llm.invoke(state["user_message"])
     preview = response.content[:80] if response.content else ""
@@ -186,19 +174,25 @@ def build_graph():
 
 
 # ---------------------------------------------------------------
-# 6. DeepSeek 独立冒烟（与 LangGraph 解耦，只验证 provider 可用）
+# 6. DeepSeek 单独冒烟（与 LangGraph 解耦，验证 provider 可用）
 # ---------------------------------------------------------------
 
 def smoke_deepseek():
-    if not os.getenv("DEEPSEEK_API_KEY"):
-        print("⚠️  DEEPSEEK_API_KEY 未设置，跳过 DeepSeek 冒烟")
-        return
     try:
-        llm = get_deepseek_fallback()
-        response = llm.invoke("说'ok'")
-        print(f"[deepseek-smoke] response={response.content[:40]!r} ✅")
+        llm = get_router_llm()
+        response = llm.invoke("说 'ok'")
+        print(f"[deepseek-flash-smoke] response={response.content[:40]!r} ✅")
     except Exception as e:
-        print(f"[deepseek-smoke] 调用失败: {type(e).__name__}: {e} ❌")
+        print(f"[deepseek-flash-smoke] 调用失败: {type(e).__name__}: {e} ❌")
+        raise
+
+    try:
+        llm = get_generator_llm()
+        response = llm.invoke("说 'ok'")
+        print(f"[deepseek-pro-smoke] response={response.content[:40]!r} ✅")
+    except Exception as e:
+        print(f"[deepseek-pro-smoke] 调用失败: {type(e).__name__}: {e} ❌")
+        raise
 
 
 # ---------------------------------------------------------------
@@ -206,9 +200,8 @@ def smoke_deepseek():
 # ---------------------------------------------------------------
 
 def main():
-    # 环境变量检查
-    if not os.getenv("ANTHROPIC_API_KEY"):
-        print("❌ ANTHROPIC_API_KEY 未设置", file=sys.stderr)
+    if not os.getenv("DEEPSEEK_API_KEY"):
+        print("❌ DEEPSEEK_API_KEY 未设置", file=sys.stderr)
         sys.exit(1)
 
     postgres_url = os.getenv("POC_POSTGRES_URL")
@@ -216,16 +209,15 @@ def main():
         print("❌ POC_POSTGRES_URL 未设置", file=sys.stderr)
         sys.exit(1)
 
-    # DeepSeek 冒烟（独立，不进 graph）
+    # DeepSeek 两个模型冒烟（独立，不进 graph）
     print("=" * 60)
-    print("DeepSeek Provider 冒烟测试")
+    print("DeepSeek V4 Provider 冒烟测试")
     print("=" * 60)
     smoke_deepseek()
 
     graph = build_graph()
 
     with PostgresSaver.from_conn_string(postgres_url) as checkpointer:
-        # 首次使用需 setup（创建 checkpoints 表）
         checkpointer.setup()
         app = graph.compile(checkpointer=checkpointer)
 
@@ -282,3 +274,20 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------------------------------------------------------
+# Fallback：langchain-deepseek 不识别 V4 模型时，用 langchain-openai
+# ---------------------------------------------------------------
+#
+# from langchain_openai import ChatOpenAI
+#
+# def get_router_llm():
+#     return ChatOpenAI(
+#         model="deepseek-v4-flash",
+#         base_url="https://api.deepseek.com",
+#         api_key=os.environ["DEEPSEEK_API_KEY"],
+#         temperature=0,
+#         max_tokens=50,
+#     )
+# # ... 其余 get_*_llm 同理
