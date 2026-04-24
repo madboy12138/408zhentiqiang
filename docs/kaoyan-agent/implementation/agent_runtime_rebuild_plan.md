@@ -500,13 +500,13 @@ async def generate_plan(
 **目标**：LangGraph StateGraph 定义完毕，能跑通"用户 action → Router → Generator/Conversation → persist"完整路径。**暂不含沉浸期阻塞**。
 
 **任务**：
-- [ ] `apps/agent/orchestrator/state.py`：AgentState TypedDict 定义
-- [ ] `apps/agent/orchestrator/graph.py`：StateGraph 装配（不含 immersion / defer 节点）
-- [ ] `apps/agent/orchestrator/nodes/router.py`：Router 节点 prompt + tool schema（`generate_card` / `push_chat_message` / `update_existing_card` / `noop`）
-- [ ] `apps/agent/orchestrator/nodes/generator_dispatch.py`：按 `target_card_type` 分发到具体 Generator
-- [ ] `apps/agent/orchestrator/nodes/persist.py`：写 DB + emit SSE
-- [ ] PostgresSaver checkpointer 挂载
-- [ ] 端到端集成测试：5 种典型场景（诊断提交 / 计划采纳 / 练习提交 / 错题踢出 / 主动复盘触发）
+- [x] `apps/agent/orchestrator/state.py`：AgentState TypedDict 定义
+- [x] `apps/agent/orchestrator/graph.py`：StateGraph 装配（不含 immersion / defer 节点）
+- [x] `apps/agent/orchestrator/nodes/router.py`：Router 节点 prompt + tool schema（`generate_card` / `push_chat_message` / `update_existing_card` / `noop`）
+- [x] `apps/agent/orchestrator/nodes/generator_dispatch.py`：按 `target_card_type` 分发到具体 Generator
+- [x] `apps/agent/orchestrator/nodes/persist.py`：写 DB + emit SSE
+- [x] PostgresSaver checkpointer 挂载
+- [x] 端到端集成测试：5 种典型场景（诊断提交 / 计划采纳 / 练习提交 / 错题踢出 / 主动复盘触发）
 - [ ] LangSmith tracing 开发环境接入（可选）
 
 **交付物**：LangGraph Orchestrator 可在测试环境跑通端到端。

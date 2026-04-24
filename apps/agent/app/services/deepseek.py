@@ -96,6 +96,9 @@ async def request_json_completion(
     temperature: float = 0.2,
     max_retries: int | None = None,
     response_format: dict | None = None,
+    model: str | None = None,
+    tools: list[dict] | None = None,
+    tool_choice: str | dict | None = None,
 ) -> dict:
     api_key = settings.deepseek_api_key.strip()
     if not api_key:
@@ -106,11 +109,18 @@ async def request_json_completion(
     attempts = int(settings.llm_plan_max_retries if max_retries is None else max_retries) + 1
     timeout = float(timeout_seconds or settings.llm_plan_timeout_seconds)
     payload = {
-        "model": settings.deepseek_model,
+        "model": model or settings.deepseek_model,
         "messages": messages,
         "temperature": temperature,
-        "response_format": response_format or {"type": "json_object"},
     }
+    if response_format is not None:
+        payload["response_format"] = response_format
+    elif tools is None:
+        payload["response_format"] = {"type": "json_object"}
+    if tools is not None:
+        payload["tools"] = tools
+    if tool_choice is not None:
+        payload["tool_choice"] = tool_choice
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
     last_error: Exception | None = None
@@ -121,7 +131,13 @@ async def request_json_completion(
                 response = await client.post(url, headers=headers, json=payload)
                 response.raise_for_status()
                 body = response.json()
-                content = body["choices"][0]["message"]["content"]
+                message = body["choices"][0]["message"]
+                tool_calls = message.get("tool_calls") if isinstance(message, dict) else None
+                if isinstance(tool_calls, list) and tool_calls:
+                    function = tool_calls[0].get("function") if isinstance(tool_calls[0], dict) else {}
+                    arguments = function.get("arguments") if isinstance(function, dict) else None
+                    return _extract_json_object(str(arguments or ""))
+                content = message["content"]
                 return _extract_json_object(str(content or ""))
             except httpx.TimeoutException as exc:
                 last_error = exc
@@ -151,13 +167,19 @@ async def chat_completion_json(
     timeout_seconds: int | None = None,
     temperature: float = 0.1,
     response_format: dict | None = None,
+    model: str | None = None,
+    tools: list[dict] | None = None,
+    tool_choice: str | dict | None = None,
 ) -> dict:
     return await request_json_completion(
         messages=messages,
         timeout_seconds=timeout_seconds,
         temperature=temperature,
         max_retries=0,
-        response_format=response_format or {"type": "json_object"},
+        response_format=response_format,
+        model=model,
+        tools=tools,
+        tool_choice=tool_choice,
     )
 
 

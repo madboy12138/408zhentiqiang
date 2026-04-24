@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"
+    deepseek_router_model: str = "deepseek-v4-flash"
+    deepseek_generator_model: str = "deepseek-v4-pro"
+    deepseek_conversation_model: str = "deepseek-v4-pro"
     deepseek_connect_timeout_seconds: int = 10
     llm_plan_timeout_seconds: int = 30
     llm_plan_max_retries: int = 2

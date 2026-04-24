@@ -390,4 +390,8 @@ def guard_node(state: dict) -> dict:
         for item in cards:
             if isinstance(item, dict):
                 validate_card_part(item, source=str(state.get("source") or "llm"))
+    card_patch = state.get("card_patch")
+    current_card = state.get("current_card")
+    if isinstance(card_patch, dict) and isinstance(current_card, dict):
+        validate_card_patch(current_card, card_patch, source=str(state.get("source") or "llm"))
     return state
