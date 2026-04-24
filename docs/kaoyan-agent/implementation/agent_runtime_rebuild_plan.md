@@ -1,8 +1,16 @@
-# Agent Runtime 重构迁移计划 v1.2
+# Agent Runtime 重构迁移计划 v1.4
 
 本文档配套规范：[../ui/card-system.md](../ui/card-system.md)
 Gap 分析：见本目录 README / 上游讨论记录
 决策：采用**重构派 + LangGraph 框架集成** —— 以 LangGraph StateGraph 为编排骨架、Pydantic AI 承接 Generator，重新设计 Agent Runtime，替换现有 `service 决定 → emit 卡片` 的散布式决策模式。
+
+> **⚙️ 单人开发版本（v1.4 起）**
+>
+> 本文档面向**个人开发者**，作者一人承担产品 / 架构 / 前后端 / Eval 等全部角色。
+>
+> 已相应去除：多角色签字、团队 LangGraph 分享、A/B 对比、同行评审、Playwright 全套 E2E 等团队协同产物。
+>
+> 时间估算按"**作者自己的工作小时**"计，总量约 40-50 人周，换算成日历周数取决于作者每周投入时间（全职约 9 周；每周 20h 约 10-12 个月；每周 40h 约 6-7 个月）。
 
 ## 应用架构说明（v1.2 关键修正）
 
@@ -15,9 +23,11 @@ Gap 分析：见本目录 README / 上游讨论记录
 
 下文所有 `apps/agent/...` 路径指的是重构后的目录结构；所有 `apps/api/...` 路径则是保持现状的既有应用。
 
-**v1.0 → v1.2 变更**：
+**版本演进**：
 - v1.1：引入 LangGraph 替代自研 Orchestrator/Router/EventQueue；引入 Pydantic AI 替代自研 Generator 框架；总工期从 8-10 周缩短至 **7-9 周**。
 - v1.2：修正 Agent Runtime 所在应用路径（`apps/api` → `apps/agent`）。原 v1.1 误以为 Agent 代码在 `apps/api`，实际 Agent 后端是独立应用 `apps/agent`。
+- v1.3：集成 apps/agent 精确 gap 分析。§5.1 数据迁移精确到 4 个 alembic 版本；Phase 3 工作量说明（5 大 service 合计 4400 行需拆分）；Phase 7 加入 countdown → AgentHome 常驻区；Phase 10 加入旧学习端路由退役表 + 触发条件；§8 新增两条风险。
+- v1.4：转为单人开发版本。4 个前置决策已确定（coach_persona 来源 / immersion_lock 存储 / version 递增语义 / apps/agent↔apps/api 边界）；去除团队协同产物（签字 / 分享 / A/B / 同行评审 / Playwright 全套）；Eval 样本规模压缩；§9 改写为单人工作量视角。
 
 ---
 
@@ -371,7 +381,7 @@ app = graph.compile(checkpointer=checkpointer)
 
 ### Phase 0 · 准备期（1 周）
 
-**目标**：所有决策和依赖就位，团队对齐，关键技术栈打通。
+**目标**：所有决策和依赖就位，关键技术栈打通。
 
 **任务 · 技术验证**：
 - [ ] **LangGraph + DeepSeek + Anthropic 三方连通 POC**（2 天）
@@ -383,22 +393,20 @@ app = graph.compile(checkpointer=checkpointer)
 - [ ] Anthropic API 中国访问稳定性验证（脚本 `apps/agent/phase0_poc/anthropic_stability_check.py`，连续 24 小时每小时 1 次，成功率 ≥ 95%、P95 延迟 < 5s）
 - [ ] Redis 开发环境起盘（docker-compose 加入）
 
-**任务 · 产品与架构前置澄清**（由 gap 分析发现，必须 Phase 1 前定清）：
-- [ ] **`coach_persona` 的来源口径**：来自诊断结果 / 自评分档 / 用户 onboarding 显式选择 / 还是综合判定？
-- [ ] **`immersion_lock` 存储方案**：Redis-only / DB-only / Redis 为主 + DB 审计后盾 — 三选一
-- [ ] **卡片版本链 `version` 递增语义**：每次重生成才递增 / 每次用户交互都递增 / 其他规则
-- [ ] **`apps/agent` ↔ `apps/api` HTTP 交互边界**：题库查询 / 掌握度同步 / 错题本同步等场景，由 agent 主动调用 api 还是 api 推事件给 agent，需要和 apps/api 团队对齐
+**前置决策已确定**（单人开发，作者个人决定，无需会议）：
+- ✅ `coach_persona` 来源：**onboarding 时显式让用户选（温和 / 陪练 / 折中）**，后续可在设置里改。不做自适应（单人开发调试成本高）
+- ✅ `immersion_lock` 存储：**Redis-only**，TTL 处理会话过期，不做 DB 审计后盾。真有问题看日志即可
+- ✅ 卡片版本链 `version` 递增：**只在 payload 实质重生成时 +1**。用户 state 操作（toggle 错题本 / 批注 / 追加等）只更新 state，不动 version
+- ✅ `apps/agent` ↔ `apps/api` HTTP 边界：**Agent 主动 HTTP 调 API**（查询与写入皆是）。新建 `apps/agent/app/api_client/` 集中封装超时 / 重试 / 认证 header。不引入消息队列 / 消息代理
 
 **任务 · 其他**：
-- [ ] 本文档终审，产品与前后端各一位 owner 签字
 - [ ] 创建 `feature/agent-runtime-v2` 分支
 - [ ] 12 种 card_type 的 JSON Schema 审查（补齐字段约束）
-- [ ] 排期甘特图出炉，与产品确认 7-9 周内无阻塞性需求插入
+- [ ] 个人排期：估算自己每周可投入小时数，换算出完成日历时间
 
 **交付物**：
-- 本文档 v1.2（含签字）
-- POC 代码 push 到 `feature/agent-runtime-v2`（可运行）
-- Anthropic 稳定性报告
+- POC 代码跑通（`apps/agent/phase0_poc/` 脚本可运行并输出预期）
+- Anthropic 稳定性报告（`anthropic_stability_*.csv`）
 - card schema v2 定稿
 
 **风险**：若 Anthropic API 中国访问不稳定，退回 DeepSeek 主力方案，但需额外验证 DeepSeek 的 LangGraph tool-calling 能力是否达 Sonnet 4.6 水平；若不达，Phase 3-6 的 Generator Eval 通过率门槛下调至 85%。
@@ -410,10 +418,10 @@ app = graph.compile(checkpointer=checkpointer)
 **目标**：数据库支持新架构所需的所有字段，可双向读写但不激活。
 
 **任务**：
-- [ ] Alembic 迁移 1：`cards` 表加 `origin JSONB`、`surface_mode VARCHAR(16)`、`attention_mode VARCHAR(16)`
-- [ ] Alembic 迁移 2：`users` 表加 `coach_persona`、`onboarding_completed_at`
-- [ ] Alembic 迁移 3：新建 `card_versions` 表（同卡不同版本的 payload 快照）
-- [ ] Alembic 迁移 4：新建 `user_profiles` 表（扩展 users 无法放下的画像字段）
+- [ ] Alembic `0008_origin_persona_version`：`message` 表加 `origin JSONB NULL` / `coach_persona VARCHAR(16) NULL` / `previous_version_id UUID NULL`
+- [ ] Alembic `0009_user_profile`：新建 `user_profile` 表（coach_persona 当前值 / 自评历史 / onboarding 状态）
+- [ ] Alembic `0010_session_state`：新建 `session_state` 表（Redis 延迟队列的持久化后盾，可选；本版决策为 Redis-only，表预留未来审计）
+- [ ] Alembic `0011_deferred_events`：`thread_events` 表加 `payload_schema_version INT` / `deferred_at TIMESTAMP NULL` / `deferred_reason VARCHAR NULL`
 - [ ] LangGraph Checkpointer schema 初始化（`langgraph_checkpoints` 独立 schema）
 - [ ] SQLAlchemy model 同步扩展
 - [ ] 对应 Pydantic model 同步（12 种 card_type 各一个，含 action_id 白名单 enum）
@@ -540,12 +548,11 @@ async def generate_plan(
 - [ ] 三种 coach_persona 的 system prompt 模板（温和 / 陪练 / 折中）
 - [ ] Tool schema 对接 LangGraph state 更新（`request_generate_card` / `defer_request` / `push_chat_message`）
 - [ ] 对话缓冲区范式（规范 §4.2 的三种场景）写入 prompt 的 few-shot 示例
-- [ ] 对话质量 golden set（每人格 25 个对话样本）
-- [ ] A/B 对比：新 ConversationAgent vs 旧对话逻辑
+- [ ] 对话质量 golden set（每人格 5-10 个对话样本，作者自己评审）
 
 **交付物**：ConversationAgent 可独立测试，与 LangGraph 集成测试通过。
 
-**验收**：三种人格在相同场景下的措辞差异可辨识（人工 review），且均不违反对话缓冲区原则。
+**验收**：三种人格在相同场景下的措辞差异可辨识（作者自评），且均不违反对话缓冲区原则。
 
 ---
 
@@ -683,27 +690,27 @@ LangGraph 的 checkpoint 表由 `PostgresSaver.setup()` 自动创建在独立 sc
 | 节点测试 | pytest + LangGraph test utilities | 单个节点在给定 state 下的行为 |
 | 集成测试 | pytest + testcontainers | Postgres + Redis + LangGraph 联合场景（immersion queue、版本链）|
 | LLM Eval | 自建评分器（或 LangSmith evals）| 每个 Generator 的 golden set 通过率 |
-| 对话 Eval | 自建 + 人工 review | 3 种 coach_persona 的对话质量 |
-| E2E | Playwright | 关键用户流（onboarding、练习闭环、复盘闭环）|
+| 对话 Eval | 作者本人评审 | 3 种 coach_persona 的对话质量小样本检查 |
+| E2E | Playwright smoke | 关键用户流的冒烟（不求覆盖率，只求不崩）|
 
-### 6.2 Generator Eval 最小标准
+### 6.2 Generator Eval 最小标准（单人开发版）
 
-每个 Generator 维护 ≥ 50 个样本：
+每个 Generator 维护 **10-15 个样本**（不是团队版的 50 个）：
 
 - **输入**：GenerationContext + system_data
 - **预期断言**：payload 通过 Guard 校验、关键字段在合理范围、无幻觉字段
-- **通过率门槛**：≥ 90% 才允许合入（Anthropic 主力）/ ≥ 85%（DeepSeek 主力 fallback）
-- **回归**：每次 prompt 改动强制跑 Eval
+- **通过率门槛**：≥ 90%（Anthropic 主力）/ ≥ 85%（DeepSeek 主力 fallback）
+- **回归**：prompt 改动时跑 Eval；单人可容忍"改了 prompt 忘跑 Eval 被 bug 提醒"的风险
 
 ### 6.3 对话 Eval
 
-每人格 25 对话样本，覆盖：
+每人格 **5-10 个对话样本**（不是团队版的 25 个），覆盖：
 
 - 常规场景（用户问计划、反馈计划）
 - 冲突场景（用户拒绝今日任务、模型想挑战）
 - 异常场景（用户情绪低落、用户自我否定）
 
-人工按 5 分制打分：**语气一致性、对话缓冲区合规性、事实正确性**。
+作者本人 5 分制打分：**语气一致性、对话缓冲区合规性、事实正确性**。无需同行评审。
 
 ### 6.4 LangGraph 特有测试
 
@@ -715,26 +722,25 @@ LangGraph 的 checkpoint 表由 `PostgresSaver.setup()` 自动创建在独立 sc
 
 ## 7. 切换与回滚
 
-### 7.1 切换前检查清单
+### 7.1 切换前检查清单（单人开发版）
 
 - [ ] 所有 Phase 的验收标准达成
 - [ ] Generator Eval 通过率 ≥ 90%（或 DeepSeek fallback 的 ≥ 85%）
-- [ ] 对话 Eval 人工评分 ≥ 4/5
-- [ ] Playwright E2E 全套 green
-- [ ] 生产环境负载测试 P95 < 2s（对话）、< 5s（卡生成）
-- [ ] 数据迁移演练成功
-- [ ] 监控面板上线（LangGraph QPS / Guard 拒绝率 / LLM 延迟 / checkpoint 大小 / 延迟队列深度）
-- [ ] 回滚预案文档化 + 演练一次
+- [ ] 对话 Eval 作者自评 ≥ 4/5
+- [ ] Playwright smoke 关键用户流通过
+- [ ] 本地 50 并发压测 P95 < 2s（对话）、< 5s（卡生成）
+- [ ] 数据迁移演练成功（本地 staging 环境跑一次）
+- [ ] 简易监控面板（至少：LangGraph 调用数、Guard 拒绝率、LLM 错误率、延迟队列深度）
+- [ ] 回滚预案自测一次
 
 ### 7.2 切换流程
 
 ```
 T-24h: 冻结后端变更，最终数据快照
-T-2h:  通知团队进入切换窗口
 T-0:   设置 feature_flags.agent_runtime_v2 = true
 T+5m:  冒烟测试（1 个测试账号走完 onboarding 流）
 T+15m: 冒烟通过 → 全量放开；冒烟失败 → 立即回滚
-T+48h: 专人值守结束，进入正常运维
+T+48h: 保持观察，每 12h 看一次指标
 ```
 
 ### 7.3 回滚预案
@@ -770,52 +776,61 @@ T+48h: 专人值守结束，进入正常运维
 | 🔴 | LangGraph 单实例性能瓶颈 | 高并发卡住 | Router 用 Haiku + Generator 水平扩展 + LangGraph 的 async 模式全开 |
 | 🟡 | **LangGraph 破坏性更新**（0.x 版本期可能频发）| 升级成本高 | Phase 10 锁定版本；每季度专项升级演练；关注 changelog |
 | 🟡 | Pydantic AI 和 langchain-anthropic 版本冲突 | 依赖管理复杂 | requirements 严格锁版本 + dependency 扫描 |
-| 🟡 | apps/agent ↔ apps/api 无显式 HTTP client，交互边界未定 | Phase 3+ 服务协作混乱，数据同步漏洞 | Phase 0 前置澄清任务拍板；Phase 1 落实显式 HTTP 客户端模块 |
+| 🟡 | apps/agent ↔ apps/api 交互逻辑散落 | 数据同步漏洞 | Phase 0 决策已定：Agent 主动 HTTP 调 API；Phase 1 新建 `apps/agent/app/api_client/` 集中封装 |
 | 🟡 | 5 个大 service（4400 行）拆分工作量可能超出 Phase 3 的 2 周估算 | Phase 3 延期 | 按 service 体量前瞻排期；允许 Phase 3 内部灵活分批合入 |
 | 🟡 | 沉浸期 detection 遗漏边缘情况 | 硬栏被绕过 | 延迟队列审计日志 + 压力测试 + 前端双重检查 |
 | 🟡 | 老卡片数据兼容性问题 | 用户历史记录显示异常 | schema additive 原则 + 前端 null 兼容 + 灰度回滚 |
 | 🟡 | Generator Eval 覆盖不全 | 生产幻觉 | 每周扩充 golden set + 上线后一周每日 review 卡片样本 |
-| 🟡 | 对话质量 regress（相对旧系统）| 用户体感下降 | Opus 4.7 + Few-shot golden 回归 + A/B |
+| 🟡 | 对话质量 regress（相对旧系统）| 用户体感下降 | Opus 4.7 + Few-shot golden 回归 + 小样本自评 |
+| 🟢 | 单人开发瓶颈：作者生病或临时停工 | 整体进度卡在某个 Phase | 每个 Phase 结束先 commit 再进入下一个；保持文档同步更新，方便未来回头续写 |
 | 🟢 | APScheduler 单机部署不稳 | 22:30 兜底偶尔漏触发 | 健康检查端点 + 幂等触发 + 告警 |
 | 🟢 | 前端 canvas 模式在低端机卡顿 | 体验下降 | 降级到 modal + 性能监控 |
 | 🟢 | 文档维护跟不上实现 | 后续扩展无依据 | 每个 Phase 结束同步更新 card-system.md 与本文档 |
 
 ---
 
-## 9. 团队与时间
+## 9. 工作量与时间
 
-### 9.1 人力估算（假设全职投入）
+### 9.1 单人工作量估算
 
-| 角色 | 人数 | 参与 Phase |
+总量约 **40-50 人周**，按 Phase 分配：
+
+| Phase | 工作量 | 说明 |
 |---|---|---|
-| 后端架构师 | 1 | 全程 |
-| 后端开发 | 2 | Phase 1-9（Generator 并行）|
-| 前端开发 | 1-2 | Phase 7 为主；2 人可把 Phase 7 压到 2 周 |
-| Prompt / Eval 工程师 | 1 | Phase 3-6、9 |
-| 产品（ Decision owner）| 0.5 | 全程 review |
-| QA | 0.5 | Phase 9 集中 |
+| Phase 0 · 准备期 | 5-7 人天 | POC 冒烟 + Anthropic 稳定性打卡（24h 被动等）+ 环境起盘 |
+| Phase 1 · 数据层扩展 | 3-4 人天 | 4 个 alembic migration + Pydantic model |
+| Phase 2 · Guard 层 | 3-4 人天 | schema / action / state 校验 + 硬数据白名单 |
+| Phase 3 · Generator 拆分 | **12-15 人天** | 最重的一期：7 个 Generator + 4400 行旧 service 拆分 |
+| Phase 4 · LangGraph Orchestrator | 3-4 人天 | StateGraph 装配 + 节点串联 |
+| Phase 5 · 沉浸期 + Redis 队列 | 2-3 人天 | Redis 接入 + immersion 节点 |
+| Phase 6 · ConversationAgent | 5-7 人天 | 3 种人格 prompt + tool-calling + 对话 Eval |
+| Phase 7 · 前端 Attention Mode 对齐 | **10-12 人天** | canvas / immersive / modal 重构 + 5 个跨卡原语 + countdown 接入 |
+| Phase 8 · 调度器 + Proactive | 3-4 人天 | APScheduler + 22:30 兜底 + 主动推送 |
+| Phase 9 · Eval + 切换 | 3-5 人天 | 全量 Eval 跑 + 压测 + 切换 |
+| Phase 10 · 退役 | 2-3 人天 | 清理旧 service + deprecated 卡片 + 文档同步 |
 
-**总计**：约 5-6 人 × 7-9 周 ≈ **40-50 人周**（相比 v1.0 的 50 人周节省 10-20%）。
+**合计**：51-68 人天 ≈ **10-14 人周**（乐观估）/ **13-17 人周**（含缓冲）。
 
-### 9.2 里程碑
+### 9.2 日历时间换算
 
-| 里程碑 | Phase | 时点（周）|
+取决于你每周能投入多少小时：
+
+| 每周投入 | 完成时间 | 说明 |
 |---|---|---|
-| POC 通过 + 签字 | 0 | W1 末 |
-| 数据层就绪 | 1-2 | W3 末 |
-| Generator 全绿 | 3 | W5 末 |
-| LangGraph Orchestrator 端到端跑通 | 4-5 | W6 初 |
-| 对话 + 前端对齐完成 | 6-7 | W8 末 |
-| 调度 + 主动上线 | 8 | W9 初 |
-| 生产切换 | 9 | W9 |
+| 全职（40h/周） | 3-4 个月 | 紧凑，需高投入度 |
+| 半程（20h/周） | 6-8 个月 | 可持续，有余力兼顾其他事情 |
+| 业余（10h/周） | 12-16 个月 | 长跑，建议配合明确的 Phase 节奏 |
+
+**建议**：Phase 3（Generator 拆分）和 Phase 7（前端对齐）是两个最重的 phase，尽量不要在这两期间穿插其他事情，避免上下文切换成本。
 
 ### 9.3 外部依赖
 
-- Anthropic API 账号 + 配额（Phase 0 前置验证）
-- Redis 云服务或自建（Phase 1 前置）
-- 题库数据导入就绪（QuestionGenerator 依赖）
-- 考研知识点 curated 讲义锚点（ExplanationGenerator 依赖，若未就绪则 Phase 3 该 Generator 推迟至 Phase 6）
-- `langgraph`、`langchain-anthropic`、`langchain-deepseek`、`pydantic-ai` 包版本锁定（Phase 0 确定）
+- Anthropic API 账号 + 配额（Phase 0 前置）
+- DeepSeek API 账号（fallback 用）
+- 本地 Redis（docker 起盘就行）
+- `langgraph` / `langchain-anthropic` / `langchain-deepseek` / `pydantic-ai` 包版本锁定（Phase 0 确定）
+
+题库与讲解资源（QuestionGenerator、ExplanationGenerator 依赖）用 `apps/api` 已有内容，无额外依赖。
 
 ---
 
@@ -933,7 +948,7 @@ apps/web/src/
 
 ### C. 开发者 Onboarding 指南
 
-新加入团队的开发者入门路径：
+未来回头续写的作者本人（或未来加入的协作者）入门路径：
 
 1. 阅读 [../ui/card-system.md](../ui/card-system.md)（产品契约）
 2. 阅读本文档 §0-2（背景 + 目标架构 + 技术栈）+ §10（验收标准）
@@ -989,9 +1004,9 @@ app = graph.compile(checkpointer=checkpointer)
 
 ---
 
-**文档版本**：v1.1
+**文档版本**：v1.4
 **最近更新**：2026-04-24
-**owner**：待签字（架构 / 产品 / 前端 / 后端各一）
+**owner**：作者本人（单人全栈开发）
 **关联文档**：
 - [../ui/card-system.md](../ui/card-system.md) — 卡片系统规范
 - [kaoyan_agent_slice_plan.md](kaoyan_agent_slice_plan.md) — 原 slice 规划（本文档上线后冻结）
