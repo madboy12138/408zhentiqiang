@@ -1,5 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import ExamWorkspaceCard from '../../workspace/ExamWorkspaceCard.vue'
+import { buildExamSelectionLocation } from '../../../router/examRouteContext'
+import { buildPracticeLocation } from '../../../router/practiceRouteContext'
+import { buildWorkspaceDisplayCard } from '../../../utils/examWorkspaceVisuals'
 import CardSkeleton from './_shared/CardSkeleton.vue'
 
 const props = defineProps({
@@ -25,6 +30,7 @@ const busyAction = ref('')
 const busyPracticeId = ref('')
 const busyReviewId = ref('')
 const errorText = ref('')
+const router = useRouter()
 
 const SCOPE_LABELS = {
   user: '总调度',
@@ -40,6 +46,19 @@ const CONFIDENCE_LABELS = {
 
 const payload = computed(() => props.card?.payload || {})
 const tasks = computed(() => Array.isArray(payload.value.tasks) ? payload.value.tasks : [])
+const planExamCode = computed(() => {
+  const firstTask = tasks.value[0] || {}
+  return String(
+    payload.value.exam_code ||
+      payload.value.examCode ||
+      props.card?.meta?.exam_code ||
+      props.card?.meta?.examCode ||
+      firstTask.exam_code ||
+      firstTask.examCode ||
+      ''
+  ).trim()
+})
+const planWorkspaceCard = computed(() => buildWorkspaceDisplayCard(planExamCode.value))
 const scopeLabel = computed(() => SCOPE_LABELS[String(payload.value.scope || 'goal')] || '')
 const confidenceLevel = computed(() => {
   const value = String(payload.value.confidence_level || '').toLowerCase()
@@ -157,6 +176,11 @@ async function startReview(task) {
     busyReviewId.value = ''
   }
 }
+
+function openPlanExamSelection() {
+  if (!planWorkspaceCard.value) return
+  router.push(buildExamSelectionLocation(buildPracticeLocation({ examCode: planWorkspaceCard.value.code, mode: 'practice' })))
+}
 </script>
 
 <template>
@@ -181,6 +205,15 @@ async function startReview(task) {
     <p class="rationale">{{ payload.rationale || '计划已生成。' }}</p>
     <p v-if="isLowConfidence" class="confidence-hint">补充自评或完成诊断后可重新生成更贴合的计划</p>
     <p v-if="errorMessage" class="inline-note">{{ errorMessage }}</p>
+
+    <ExamWorkspaceCard
+      v-if="planWorkspaceCard"
+      class="plan-exam-context"
+      variant="compact"
+      :card="planWorkspaceCard"
+      primary-label="切换考试"
+      @primary="openPlanExamSelection"
+    />
 
     <div v-if="groupedTasks.length" class="task-groups">
       <section v-for="group in groupedTasks" :key="group.date" class="task-day">
@@ -353,6 +386,10 @@ async function startReview(task) {
 .task-groups {
   display: grid;
   gap: 0.7rem;
+}
+
+.plan-exam-context {
+  margin-top: 0.1rem;
 }
 
 .task-day {

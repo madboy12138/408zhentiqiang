@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   WORKSPACE_ACCENT_STYLES,
   buildWorkspaceAccentStyle,
+  buildWorkspaceDisplayCard,
   getWorkspaceCardByExamCode,
   getWorkspaceVisualByExamCode,
   resolveWorkspaceAccentPalette
@@ -40,5 +41,21 @@ describe('examWorkspaceVisuals', () => {
     })
     expect(visual.accentPalette).toEqual(WORKSPACE_ACCENT_STYLES.indigo)
     expect(visual.accentStyle['--card-accent']).toBe(WORKSPACE_ACCENT_STYLES.indigo.accent)
+  })
+
+  it('builds display card metadata without defaulting unknown exam codes', () => {
+    expect(buildWorkspaceDisplayCard('333')).toMatchObject({
+      code: '333',
+      title: '333 教综',
+      subtitle: '教育综合',
+      iconKey: 'book-sprout',
+      accentTone: 'teal',
+      categoryLabel: '专业课',
+      accentStyle: expect.objectContaining({
+        '--card-accent': WORKSPACE_ACCENT_STYLES.teal.accent
+      })
+    })
+    expect(buildWorkspaceDisplayCard('')).toBeNull()
+    expect(buildWorkspaceDisplayCard('unknown')).toBeNull()
   })
 })

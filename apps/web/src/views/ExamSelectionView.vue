@@ -6,7 +6,7 @@ import {
   listExamWorkspaceCategories,
   requireExamWorkspaceCard
 } from '@zhentiqiang/frontend-shared/exams/workspace'
-import ExamWorkspaceIllustration from '../components/workspace/ExamWorkspaceIllustration.vue'
+import ExamWorkspaceCard from '../components/workspace/ExamWorkspaceCard.vue'
 import { useAuth } from '../composables/useAuth'
 import { useExamNavigationPreferences } from '../composables/useExamNavigationPreferences'
 import { buildWorkspaceAccentStyle } from '../utils/examWorkspaceVisuals'
@@ -292,50 +292,20 @@ onBeforeUnmount(() => {
           </header>
 
         <div v-if="activeDisplayExams.length" class="welcome-grid-cards">
-          <article
+          <ExamWorkspaceCard
             v-for="exam in activeDisplayExams"
             :key="exam.code"
-            class="exam-card"
-            :class="{
-              'is-active': activeExamCode === exam.code,
-              'is-located': isExamLocated(exam.code)
-            }"
-            :style="exam.accentStyle"
-          >
-            <div class="exam-card-main">
-              <div class="exam-card-copy">
-                <span class="exam-category-label">{{ exam.categoryLabel }}</span>
-                <h3>{{ exam.cardTitle }}</h3>
-                <p class="exam-card-subtitle">{{ exam.cardSubtitle }}</p>
-                <span v-if="isExamLocated(exam.code)" class="exam-located-badge">当前分类</span>
-              </div>
-
-              <div class="exam-card-art" :class="`tone-${exam.accentTone}`" aria-hidden="true">
-                <ExamWorkspaceIllustration
-                  :icon-key="exam.iconKey"
-                  :id-prefix="`workspace-card-${exam.code}`"
-                  class="card-illustration"
-                />
-              </div>
-            </div>
-
-            <div class="exam-card-actions">
-              <button
-                type="button"
-                class="favorite-toggle"
-                :aria-pressed="favoriteExamSet.has(exam.code)"
-                @click="handleToggleFavorite(exam.code)"
-              >
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M10 2.5 12.3 7l5 .7-3.6 3.5.8 4.9L10 13.9 5.5 16.1l.8-4.9L2.7 7.7l5-.7z" />
-                </svg>
-                {{ getFavoriteToggleLabel(exam.code) }}
-              </button>
-              <button type="button" class="enter-exam-button" @click="handleEnterExam(exam.code)">
-                进入
-              </button>
-            </div>
-          </article>
+            variant="selection"
+            :card="exam"
+            :active="activeExamCode === exam.code"
+            :located="isExamLocated(exam.code)"
+            :show-favorite="true"
+            :favorite-pressed="favoriteExamSet.has(exam.code)"
+            :favorite-label="getFavoriteToggleLabel(exam.code)"
+            primary-label="进入"
+            @favorite="handleToggleFavorite(exam.code)"
+            @primary="handleEnterExam(exam.code)"
+          />
         </div>
 
         <section v-else class="welcome-empty" aria-live="polite">
