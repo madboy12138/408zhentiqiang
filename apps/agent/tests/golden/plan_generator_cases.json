@@ -1,0 +1,358 @@
+[
+  {
+    "name": "pending_low_confidence_first_plan",
+    "kind": "pending_card",
+    "input": {
+      "generation_id": "11111111-1111-4111-8111-111111111111",
+      "diagnostic_test_id": null,
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "low",
+      "is_first_plan": true
+    },
+    "expect": {
+      "state": "pending",
+      "mode": "mid_term",
+      "confidence_level": "low",
+      "action_ids": ["regenerate"],
+      "is_first_plan": true,
+      "task_count": 0
+    }
+  },
+  {
+    "name": "pending_high_confidence_diagnostic",
+    "kind": "pending_card",
+    "input": {
+      "generation_id": "22222222-2222-4222-8222-222222222222",
+      "diagnostic_test_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "mode": "long_term",
+      "scope": "user",
+      "confidence_level": "high",
+      "is_first_plan": false
+    },
+    "expect": {
+      "state": "pending",
+      "mode": "long_term",
+      "confidence_level": "high",
+      "diagnostic_test_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "action_ids": ["regenerate"],
+      "task_count": 0
+    }
+  },
+  {
+    "name": "active_plan_with_adopt_action",
+    "kind": "plan_card",
+    "input": {
+      "plan_id": "33333333-3333-4333-8333-333333333333",
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-05-07",
+      "is_active": false,
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "medium",
+      "rationale": "先补数据结构，再穿插组成原理。",
+      "tasks": [
+        {
+          "id": "task-001",
+          "date": "2026-04-24",
+          "section": "DS",
+          "task_type": "practice",
+          "title": "线性表 10 题练习",
+          "estimated_minutes": 45,
+          "point_ids": ["408-DS-1"],
+          "narrative": "完成一组基础题。",
+          "sort_order": 1,
+          "completed": false
+        }
+      ],
+      "is_first_plan": true
+    },
+    "expect": {
+      "state": "active",
+      "mode": "mid_term",
+      "confidence_level": "medium",
+      "action_ids": ["adopt", "regenerate"],
+      "is_first_plan": true,
+      "task_count": 1
+    }
+  },
+  {
+    "name": "completed_plan_without_actions",
+    "kind": "plan_card",
+    "input": {
+      "plan_id": "44444444-4444-4444-8444-444444444444",
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-05-07",
+      "is_active": true,
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "high",
+      "rationale": "已采纳计划。",
+      "tasks": [
+        {
+          "id": "task-002",
+          "date": "2026-04-25",
+          "section": "CO",
+          "task_type": "lecture",
+          "title": "指令系统复习",
+          "estimated_minutes": 60,
+          "point_ids": [],
+          "narrative": null,
+          "sort_order": 2,
+          "completed": false
+        }
+      ]
+    },
+    "expect": {
+      "state": "completed",
+      "mode": "mid_term",
+      "action_ids": [],
+      "task_count": 1,
+      "keeps_null_narrative": true
+    }
+  },
+  {
+    "name": "today_plan_completed_task",
+    "kind": "plan_card",
+    "input": {
+      "plan_id": "55555555-5555-4555-8555-555555555555",
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-04-24",
+      "is_active": false,
+      "mode": "today",
+      "scope": "subject",
+      "confidence_level": "high",
+      "rationale": "今天先完成错题复习。",
+      "tasks": [
+        {
+          "id": "task-003",
+          "date": "2026-04-24",
+          "section": "OS",
+          "task_type": "review",
+          "title": "页面置换错题复习",
+          "estimated_minutes": 30,
+          "point_ids": ["408-OS-2"],
+          "narrative": "复习 LRU 与 FIFO。",
+          "sort_order": 1,
+          "completed": true
+        }
+      ]
+    },
+    "expect": {
+      "state": "active",
+      "mode": "today",
+      "scope": "subject",
+      "action_ids": ["adopt", "regenerate"],
+      "task_count": 1,
+      "first_task_completed": true
+    }
+  },
+  {
+    "name": "plan_accepts_lowercase_section_from_existing_rows",
+    "kind": "plan_card",
+    "input": {
+      "plan_id": "66666666-6666-4666-8666-666666666666",
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-05-07",
+      "is_active": false,
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "low",
+      "rationale": "沿用旧行里的 section 写法。",
+      "tasks": [
+        {
+          "id": "task-004",
+          "date": "2026-04-26",
+          "section": "ds",
+          "task_type": "practice",
+          "title": "栈和队列练习",
+          "estimated_minutes": 25,
+          "point_ids": [],
+          "narrative": "保持原始 section。",
+          "sort_order": 3,
+          "completed": false
+        }
+      ]
+    },
+    "expect": {
+      "state": "active",
+      "mode": "mid_term",
+      "confidence_level": "low",
+      "first_task_section": "ds",
+      "task_count": 1
+    }
+  },
+  {
+    "name": "multi_task_plan_preserves_order",
+    "kind": "plan_card",
+    "input": {
+      "plan_id": "77777777-7777-4777-8777-777777777777",
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-05-07",
+      "is_active": false,
+      "mode": "long_term",
+      "scope": "user",
+      "confidence_level": "medium",
+      "rationale": "四科均衡安排。",
+      "tasks": [
+        {
+          "id": "task-005",
+          "date": "2026-04-24",
+          "section": "DS",
+          "task_type": "practice",
+          "title": "数组与链表",
+          "estimated_minutes": 45,
+          "point_ids": ["408-DS-1"],
+          "narrative": "基础题。",
+          "sort_order": 1,
+          "completed": false
+        },
+        {
+          "id": "task-006",
+          "date": "2026-04-25",
+          "section": "CN",
+          "task_type": "lecture",
+          "title": "网络层概念",
+          "estimated_minutes": 50,
+          "point_ids": ["408-CN-3"],
+          "narrative": "整理路由协议。",
+          "sort_order": 2,
+          "completed": false
+        }
+      ]
+    },
+    "expect": {
+      "state": "active",
+      "mode": "long_term",
+      "task_count": 2,
+      "second_task_title": "网络层概念"
+    }
+  },
+  {
+    "name": "success_result_patch",
+    "kind": "result_patch",
+    "base_state": "pending",
+    "input": {
+      "generation_id": "88888888-8888-4888-8888-888888888888",
+      "plan_id": "99999999-9999-4999-8999-999999999999",
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-05-07",
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "high",
+      "rationale": "根据诊断生成计划。",
+      "tasks": [
+        {
+          "id": "task-007",
+          "date": "2026-04-24",
+          "section": "DS",
+          "task_type": "practice",
+          "title": "链表练习",
+          "estimated_minutes": 40,
+          "point_ids": [],
+          "narrative": "做 10 题。",
+          "sort_order": 1,
+          "completed": false
+        }
+      ],
+      "error": null
+    },
+    "expect": {
+      "state": "active",
+      "action_ids": ["adopt", "regenerate"],
+      "plan_id": "99999999-9999-4999-8999-999999999999",
+      "task_count": 1,
+      "error_is_null": true
+    }
+  },
+  {
+    "name": "failed_result_patch_regenerate_only",
+    "kind": "result_patch",
+    "base_state": "pending",
+    "input": {
+      "generation_id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "plan_id": null,
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-05-07",
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "medium",
+      "rationale": "计划暂未生成完整。可以稍后重新生成计划。",
+      "tasks": [],
+      "error": {
+        "code": "schema_violation",
+        "message": "计划生成结果不完整，请点击重新生成。"
+      }
+    },
+    "expect": {
+      "state": "active",
+      "action_ids": ["regenerate"],
+      "plan_id": null,
+      "task_count": 0,
+      "error_code": "schema_violation"
+    }
+  },
+  {
+    "name": "pending_patch_clears_old_plan_fields",
+    "kind": "pending_patch",
+    "base_state": "active",
+    "input": {
+      "generation_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "diagnostic_test_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "high",
+      "rationale": "正在重新生成 14 天计划"
+    },
+    "expect": {
+      "state": "pending",
+      "action_ids": ["regenerate"],
+      "plan_id": null,
+      "valid_from": null,
+      "valid_to": null,
+      "error_is_null": true
+    }
+  },
+  {
+    "name": "explicit_completed_state_override",
+    "kind": "plan_card",
+    "input": {
+      "plan_id": "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-05-07",
+      "is_active": false,
+      "state": "completed",
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "high",
+      "rationale": "外部流程指定完成态。",
+      "tasks": []
+    },
+    "expect": {
+      "state": "completed",
+      "action_ids": ["adopt", "regenerate"],
+      "task_count": 0
+    }
+  },
+  {
+    "name": "default_rationale_for_plan_card",
+    "kind": "plan_card",
+    "input": {
+      "plan_id": "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      "valid_from": "2026-04-24",
+      "valid_to": "2026-05-07",
+      "is_active": false,
+      "mode": "mid_term",
+      "scope": "goal",
+      "confidence_level": "high",
+      "rationale": null,
+      "tasks": []
+    },
+    "expect": {
+      "state": "active",
+      "rationale": "已生成 14 天学习计划。",
+      "action_ids": ["adopt", "regenerate"],
+      "task_count": 0
+    }
+  }
+]

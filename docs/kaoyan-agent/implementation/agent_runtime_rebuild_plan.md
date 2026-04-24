@@ -457,7 +457,7 @@ app = graph.compile(checkpointer=checkpointer)
 **工作量注意**：根据 apps/agent 精确 gap 分析，5 个大 service 合计约 4400 行代码需要拆分（plan_service 399L / practice_service 392L / review_service 546L / retrospective_service 865L / inline_service 601L / onboarding_dialog_service 473L / thread_service 521L）。Generator 本体实现不重（现有 `apps/agent/app/cards/` 已有 builder 函数可复用），**主要负担在把决策逻辑从 service 里剥离**。2 周估算偏紧，允许延至 2.5 周。
 
 **任务**：
-- [ ] `PlanGenerator`（mode: long_term / mid_term / today）
+- [x] `PlanGenerator`（mode: long_term / mid_term / today）
 - [ ] `QuestionGenerator`（mode: practice / review / diagnostic / mock_exam）
 - [x] `SummaryGenerator`（同上 4 mode，payload 不依赖 LLM，可直接从 session 数据计算）
 - [ ] `ExplanationGenerator`（含 curated 锚点注入 + 模型演绎分离）

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import status
 from sqlalchemy import and_, select
@@ -10,19 +10,28 @@ from sqlalchemy.orm import Session
 
 from app.cards.plan_card import (
     PLAN_CARD_DEFAULT_CONFIDENCE,
+    PLAN_CARD_DEFAULT_MODE,
     PLAN_CARD_DEFAULT_SCOPE,
-    PLAN_CARD_TYPE,
-    PLAN_CARD_VERSION,
 )
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.core.config import settings
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.db.session import SessionLocal
+from app.generators.plan import (
+    PendingPlanInput,
+    PlanCardInput,
+    PlanGenerationResultPatchInput,
+    PlanGenerator,
+    PlanTaskInput,
+)
 from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessment, StudyPlan, Thread
 from app.services import background_tasks
 from app.services.llm_plan import PlanGenerationOutcome, generate_plan_preview
 from app.services.thread_events import append_card_update_event, emit_assistant_message, find_owned_card, patch_message_card
+
+
+_PLAN_GENERATOR = PlanGenerator()
 
 
 def compute_plan_confidence(
@@ -50,13 +59,6 @@ def compute_plan_confidence(
 def is_first_plan_for_user(db: Session, *, user_id: int) -> bool:
     existing = db.scalar(select(StudyPlan.id).where(StudyPlan.user_id == user_id).limit(1))
     return existing is None
-
-
-def _plan_card_meta(*, is_first_plan: bool) -> dict:
-    meta: dict = {"source": "system", "journey": "journey_1_onboarding", "exam_code": "408"}
-    if is_first_plan:
-        meta["is_first_plan"] = True
-    return meta
 
 
 def create_pending_plan_card(
@@ -121,23 +123,15 @@ def build_pending_plan_card(
     confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
     is_first_plan: bool = False,
 ) -> dict:
-    return {
-        "type": "card",
-        "card_id": str(uuid4()),
-        "card_type": PLAN_CARD_TYPE,
-        "card_version": PLAN_CARD_VERSION,
-        "state": "pending",
-        "payload": {
-            "scope": scope,
-            "diagnostic_test_id": diagnostic_test_id,
-            "generation_id": generation_id,
-            "confidence_level": confidence_level,
-            "rationale": "正在生成 14 天计划",
-            "tasks": [],
-        },
-        "actions": [{"action_id": "regenerate", "label": "重新生成", "kind": "secondary", "handler": "server"}],
-        "meta": _plan_card_meta(is_first_plan=is_first_plan),
-    }
+    return _PLAN_GENERATOR.generate_pending_card(
+        PendingPlanInput(
+            generation_id=generation_id,
+            diagnostic_test_id=diagnostic_test_id,
+            scope=scope,
+            confidence_level=confidence_level,
+            is_first_plan=is_first_plan,
+        )
+    )
 
 
 def build_plan_card_from_plan(
@@ -149,46 +143,28 @@ def build_plan_card_from_plan(
     confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
     is_first_plan: bool = False,
 ) -> dict:
-    return {
-        "type": "card",
-        "card_id": str(uuid4()),
-        "card_type": PLAN_CARD_TYPE,
-        "card_version": PLAN_CARD_VERSION,
-        "state": state or ("completed" if plan.is_active else "active"),
-        "payload": {
-            "scope": scope,
-            "plan_id": str(plan.id),
-            "valid_from": plan.valid_from.isoformat(),
-            "valid_to": plan.valid_to.isoformat(),
-            "confidence_level": confidence_level,
-            "rationale": (plan.generation_context_json or {}).get("rationale") or "已生成 14 天学习计划。",
-            "tasks": [_serialize_task(task) for task in tasks],
-        },
-        "actions": [] if plan.is_active else _active_actions(),
-        "meta": _plan_card_meta(is_first_plan=is_first_plan),
-    }
+    return _PLAN_GENERATOR.generate_plan_card(
+        PlanCardInput(
+            plan_id=str(plan.id),
+            valid_from=plan.valid_from,
+            valid_to=plan.valid_to,
+            is_active=bool(plan.is_active),
+            state=state,
+            scope=scope,
+            confidence_level=confidence_level,
+            rationale=(plan.generation_context_json or {}).get("rationale") or "已生成 14 天学习计划。",
+            tasks=[PlanTaskInput.from_record(task) for task in tasks],
+            is_first_plan=is_first_plan,
+        )
+    )
 
 
 def _active_actions(*, plan_available: bool = True) -> list[dict]:
-    actions = [{"action_id": "regenerate", "label": "重新生成", "kind": "secondary", "handler": "server"}]
-    if plan_available:
-        actions.insert(0, {"action_id": "adopt", "label": "采纳计划", "kind": "primary", "handler": "server"})
-    return actions
+    return _PLAN_GENERATOR.active_actions(plan_available=plan_available)
 
 
 def _serialize_task(task: PlanTask) -> dict:
-    return {
-        "id": str(task.id),
-        "date": task.date.isoformat(),
-        "section": task.section,
-        "task_type": task.task_type,
-        "title": task.title,
-        "estimated_minutes": int(task.estimated_minutes),
-        "point_ids": task.point_ids or [],
-        "narrative": task.narrative,
-        "sort_order": int(task.sort_order or 0),
-        "completed": bool(task.completed_at),
-    }
+    return _PLAN_GENERATOR.serialize_task(PlanTaskInput.from_record(task))
 
 
 def _persist_plan_generation_sync(
@@ -254,29 +230,29 @@ def _persist_plan_generation_sync(
                     tasks_payload.append(_serialize_task(row))
 
             located = find_owned_card(db, user_id=user_id, card_id=UUID(card_id))
-            original_confidence = (
-                (located.card.get("payload") or {}).get("confidence_level") or PLAN_CARD_DEFAULT_CONFIDENCE
-            )
-            patch = {
-                "state": "active",
-                "payload": {
-                    "scope": PLAN_CARD_DEFAULT_SCOPE,
-                    "plan_id": plan_id,
-                    "generation_id": str(generation.id),
-                    "valid_from": valid_from.isoformat(),
-                    "valid_to": valid_to.isoformat(),
-                    "confidence_level": original_confidence,
-                    "rationale": outcome.rationale,
-                    "tasks": tasks_payload,
-                    "error": {
+            original_payload = located.card.get("payload") or {}
+            original_confidence = original_payload.get("confidence_level") or PLAN_CARD_DEFAULT_CONFIDENCE
+            original_scope = original_payload.get("scope") or PLAN_CARD_DEFAULT_SCOPE
+            original_mode = original_payload.get("mode") or PLAN_CARD_DEFAULT_MODE
+            patch = _PLAN_GENERATOR.generate_result_patch(
+                PlanGenerationResultPatchInput(
+                    generation_id=str(generation.id),
+                    plan_id=plan_id,
+                    valid_from=valid_from,
+                    valid_to=valid_to,
+                    mode=original_mode,
+                    scope=original_scope,
+                    confidence_level=original_confidence,
+                    rationale=outcome.rationale,
+                    tasks=[PlanTaskInput.model_validate(task) for task in tasks_payload],
+                    error={
                         "code": outcome.error_code,
                         "message": outcome.error_message,
                     }
                     if outcome.status == "failed"
                     else None,
-                },
-                "actions": _active_actions(plan_available=plan_id is not None),
-            }
+                )
+            )
             patch_message_card(located.message, card_id=UUID(card_id), patch=patch)
             append_card_update_event(db, message=located.message, card_id=UUID(card_id), patch=patch)
             db.commit()

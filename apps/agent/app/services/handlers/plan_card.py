@@ -3,10 +3,20 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.cards.plan_card import PLAN_CARD_TYPE, EmptyPlanActionPayload
+from app.cards.plan_card import (
+    PLAN_CARD_DEFAULT_CONFIDENCE,
+    PLAN_CARD_DEFAULT_MODE,
+    PLAN_CARD_DEFAULT_SCOPE,
+    PLAN_CARD_TYPE,
+    EmptyPlanActionPayload,
+)
 from app.core.config import settings
+from app.generators.plan import PendingPlanInput, PlanGenerator
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 from app.services.plan_service import adopt_plan, regenerate_plan, submit_plan_generation
+
+
+_PLAN_GENERATOR = PlanGenerator()
 
 
 def _card_payload_value(card: dict, key: str) -> str:
@@ -52,22 +62,20 @@ class PlanCardRegenerateHandler(CardActionHandler):
         diagnostic_test_id = _card_payload_value(context.card, "diagnostic_test_id")
         generation = regenerate_plan(db, user_id=context.user_id, diagnostic_test_id=diagnostic_test_id)
         generation_id = str(generation.id)
+        current_payload = context.card.get("payload") if isinstance(context.card.get("payload"), dict) else {}
         return HandlerResult(
             response_result={"generation_id": generation_id},
-            card_patch={
-                "state": "pending",
-                "payload": {
-                    "generation_id": generation_id,
-                    "diagnostic_test_id": diagnostic_test_id,
-                    "plan_id": None,
-                    "valid_from": None,
-                    "valid_to": None,
-                    "rationale": "正在重新生成 14 天计划",
-                    "tasks": [],
-                    "error": None,
-                },
-                "actions": [{"action_id": "regenerate", "label": "重新生成", "kind": "secondary", "handler": "server"}],
-            },
+            card_patch=_PLAN_GENERATOR.generate_pending_patch(
+                PendingPlanInput(
+                    generation_id=generation_id,
+                    diagnostic_test_id=diagnostic_test_id,
+                    mode=current_payload.get("mode") or PLAN_CARD_DEFAULT_MODE,
+                    scope=current_payload.get("scope") or PLAN_CARD_DEFAULT_SCOPE,
+                    confidence_level=current_payload.get("confidence_level") or PLAN_CARD_DEFAULT_CONFIDENCE,
+                    rationale="正在重新生成 14 天计划",
+                ),
+                clear_plan_fields=True,
+            ),
             idempotency_action="plan_card.regenerate",
             post_commit=lambda: submit_plan_generation(
                 user_id=context.user_id,
