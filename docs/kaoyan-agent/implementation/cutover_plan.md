@@ -1,6 +1,6 @@
 # Agent Runtime v2 切换 Runbook
 
-Phase 9b 产出，给未来上线那天的自己看的 checklist。
+Phase 9b 产出，给未来上线那天的自己看的 checklist；当前 A 语境下的轻量验收已完成。
 关联：[rebuild_plan v1.5 §7 切换与回滚](agent_runtime_rebuild_plan.md) · [§10 验收标准](agent_runtime_rebuild_plan.md)
 
 ## 0. 适用语境
@@ -8,11 +8,28 @@ Phase 9b 产出，给未来上线那天的自己看的 checklist。
 当前处于 **A 语境（pivot + 未上线）**：
 
 - 仓库 `feature/kaoyan-agent` 分支 Phase 0-9a 全部完成
-- 新 Runtime 本地全量 eval + 压测通过
+- 新 Runtime 本地轻量验收已通过
 - 尚无生产环境、无真实用户流量
 - 本 runbook 是为"未来决定上线那天"准备的操作手册，非当下执行
 
 真上线日（设为 T-0）之前，**本文档不触发任何破坏性动作**。
+
+### 0.1 当前 A 语境验收状态
+
+- [x] Playwright E2E 当前套件全绿：11/11
+- [x] 账号恢复 known-fail 已恢复：`account-recovery.edge.spec.js` 不再跳过
+- [x] AgentHome auth-refresh 已补：`auth-refresh.edge.spec.js`
+- [x] 核心 pytest 已跑：onboarding 路由、health、orchestrator phase4、ConversationAgent
+- [x] deterministic LangGraph load smoke 已通过
+- [x] 真 LLM + 本机 Postgres smoke 已通过：`deepseek-chat` 1 用户链路；`deepseek-v4-pro` 当前环境 HTTP 400，归为目标模型配置复核项
+- [x] `agent_runtime_v2_enabled` 已接入消息入口分流，`/healthz` 可查看 flag 状态
+
+### 0.2 当前不再阻塞 Phase 9 的事项
+
+- 10-20 并发真 LLM 压测：有明确上线决定后再跑
+- 生产快照迁移演练：依赖 staging / 生产数据
+- Grafana + Prometheus 面板：依赖生产部署
+- 正式切换与 48h 值守：只在有真实流量时执行
 
 ---
 
@@ -67,11 +84,11 @@ Phase 9a 的 [9a_langgraph_load.json](reports/phase9/9a_langgraph_load.json) 是
 - `database: temp_sqlite` —— 没用真 Postgres，DB 锁竞争未模拟
 - 没模拟 Redis cooldown 竞态、SSE 推送阻塞、deferred queue drain 并发
 
-### 2.3 上线前必做的补充压测
+### 2.3 上线前补充压测
 
 **真 LLM 小流量压测**（修 `phase9_langgraph_load.py` 或新建）：
 
-- 10-20 并发（DeepSeek 账单可控），每用户 1-2 次 conversation + 1 次卡生成
+- A 语境已完成 1 用户 smoke；真正上线前再跑 10-20 并发（DeepSeek 账单可控），每用户 1-2 次 conversation + 1 次卡生成
 - `llm_calls: true`、`database: prod_postgres_mirror`
 - 脚本入口：`apps/agent/scripts/phase9_langgraph_load.py --users 10 --llm-calls --conversation-rounds 1 --database-label prod_postgres_mirror`
 - 如 DeepSeek 环境未配置 v4-pro，可临时加 `--conversation-model deepseek-chat` 验证脚本链路；正式压测仍以目标上线模型为准

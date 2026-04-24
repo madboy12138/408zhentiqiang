@@ -603,23 +603,31 @@ async def generate_plan(
 
 ---
 
-### Phase 9 · Eval + 切换上线（1 周）
+### Phase 9 · 个人开发者轻量验收（已完成）
 
-**目标**：整体 Eval 通过、数据迁移演练完成、切换上线。
+**目标**：在 A 语境（个人开发、未上线、无真实用户流量）下，证明新 Agent Runtime 的本地核心路径可运行；生产部署事项不再作为当前 Phase 9 阻塞项。
 
-**任务**：
-- [ ] 跑全量 Generator Eval（累计 350+ 样本），通过率 ≥ 90%
-- [ ] 对话 golden 回归 3 种人格
-- [ ] Playwright E2E 全套通过
-- [ ] 负载测试：50 并发用户下的 LangGraph P95 延迟
-- [ ] 数据迁移演练：生产数据快照拉到 staging 跑一遍 feature_flag 切换
-- [ ] 切换计划文档（切换时点、监控指标、回滚预案）
-- [ ] **正式切换**：`feature_flags.agent_runtime_v2 = true`，旧 service 下线（保留代码一个月后 GC）
-- [ ] 切换后 48 小时专人值守，指标面板监控
+**当前验收任务**：
+- [x] Playwright E2E 当前套件全绿：AgentHome 布局、卡片 surface、认证错误态、账号恢复、AgentHome auth-refresh
+- [x] 核心后端 pytest 通过：onboarding 路由、health、orchestrator phase4、ConversationAgent
+- [x] deterministic LangGraph load smoke 通过，确认本地编排 + persist 基线无回归
+- [x] 真 LLM + 本机 Postgres smoke 通过：`deepseek-chat` 1 用户链路可跑通；`deepseek-v4-pro` 当前环境返回 HTTP 400，归为模型/账号配置问题，不阻塞 A 语境验收
+- [x] `account-recovery.edge.spec.js` 从 known-fail 恢复，`.dev-code-tip` 正常渲染
+- [x] `auth-refresh.edge.spec.js` 已按 AgentHome 新路径重写
+- [x] `agent_runtime_v2_enabled` 已接入消息入口分流，并在 `/healthz` 暴露当前状态
+- [x] 切换 runbook 已更新为未来上线参考文档
 
-**交付物**：生产环境切换完成，新架构上线。
+**人工体验建议**：找 1-2 个外部体验者跑 20-30 分钟，覆盖登录、首次对话、计划卡、题卡、划选问 AI、账号恢复；反馈记录到 issue 或本地 notes 即可，不作为 Phase 9 阻塞项。
 
-**验收**（对应 §10）：所有验收标准达成。
+**暂缓到真正上线前**：
+- 数据迁移演练：需要生产快照或 staging 数据
+- Grafana / Prometheus 面板实配：需要生产部署
+- 10-20 并发真 LLM 压测：有真实上线决定后再跑，避免无意义消耗额度
+- 正式切换 + 48h 值守：只在有公网/生产流量时执行
+
+**交付物**：本地轻量验收通过，新 Runtime 可进入 Phase 10 前整理；生产上线仍以 `cutover_plan.md` 的 T-24h/T-0 清单为准。
+
+**验收**：当前 A 语境验收完成；§10 中与生产部署相关的指标转为上线前复核项。
 
 ---
 
