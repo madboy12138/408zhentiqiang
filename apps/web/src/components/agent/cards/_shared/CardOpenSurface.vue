@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useSelectionAskAI } from '../../../../composables/agent/useSelectionAskAI'
 
 const SURFACE_MODES = new Set(['canvas', 'immersive', 'modal'])
 
@@ -56,6 +57,7 @@ const canvasDraft = ref('')
 const canvasMessages = ref([])
 const showDelayedFirstMessage = ref(false)
 const canvasInputRef = ref(null)
+const immersiveContentRef = ref(null)
 
 const safeMode = computed(() => {
   return SURFACE_MODES.has(props.mode) ? props.mode : 'modal'
@@ -84,6 +86,11 @@ const modeActionLabel = computed(() => {
 const delayedFirstMessage = computed(() => {
   const label = title.value || '这张卡'
   return `我先等你看完 ${label}，需要调整时直接告诉我。`
+})
+const selectionAsk = useSelectionAskAI({
+  enabled: isImmersive,
+  card: computed(() => props.card),
+  containerRef: immersiveContentRef
 })
 
 function lockBodyScroll() {
@@ -289,7 +296,13 @@ onBeforeUnmount(() => {
           </main>
         </div>
 
-        <div v-else class="surface-content">
+        <div
+          v-else
+          ref="immersiveContentRef"
+          class="surface-content"
+          @mouseup="selectionAsk.captureSelection"
+          @keyup="selectionAsk.captureSelection"
+        >
           <component
             :is="renderer"
             :card="card"
@@ -298,6 +311,42 @@ onBeforeUnmount(() => {
             :start-review-task="startReviewTask"
             @request-close="closeSurface"
           />
+          <aside
+            v-if="isImmersive && selectionAsk.visible.value"
+            class="selection-ask-popover"
+            :style="selectionAsk.positionStyle.value"
+            aria-live="polite"
+            @click.stop
+            @mouseup.stop
+            @keyup.stop
+          >
+            <header class="selection-ask-head">
+              <span>已选择 {{ selectionAsk.selectionText.value.length }} 字</span>
+              <button type="button" aria-label="关闭划选问 AI" @click="selectionAsk.close">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+              </button>
+            </header>
+            <button
+              v-if="!selectionAsk.answerMd.value && !selectionAsk.errorText.value"
+              type="button"
+              class="selection-ask-action"
+              :disabled="selectionAsk.asking.value"
+              @click="selectionAsk.ask()"
+            >
+              {{ selectionAsk.asking.value ? '思考中...' : '问 AI 这段' }}
+            </button>
+            <p v-if="selectionAsk.answerMd.value" class="selection-ask-answer">
+              {{ selectionAsk.answerMd.value }}
+            </p>
+            <div v-if="selectionAsk.errorText.value" class="selection-ask-error">
+              <p>{{ selectionAsk.errorText.value }}</p>
+              <button type="button" :disabled="selectionAsk.asking.value" @click="selectionAsk.retry">
+                {{ selectionAsk.asking.value ? '重试中...' : '重试' }}
+              </button>
+            </div>
+          </aside>
         </div>
       </section>
     </div>
@@ -580,6 +629,85 @@ onBeforeUnmount(() => {
   overflow: auto;
   padding: 1rem;
   background: var(--agent-paper);
+}
+
+.selection-ask-popover {
+  position: fixed;
+  z-index: 30;
+  width: min(22rem, calc(100vw - 1.5rem));
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.72rem;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-white);
+  color: var(--agent-ink);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.2);
+}
+
+.selection-ask-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  color: var(--agent-ink-3);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.selection-ask-head button {
+  width: 1.65rem;
+  height: 1.65rem;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--agent-line);
+  border-radius: 999px;
+  background: var(--agent-white);
+  color: var(--agent-ink-3);
+  cursor: pointer;
+}
+
+.selection-ask-head svg {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.selection-ask-action,
+.selection-ask-error button {
+  min-height: 2.2rem;
+  padding: 0 0.76rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--agent-ink);
+  color: var(--agent-paper);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.selection-ask-action:disabled,
+.selection-ask-error button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.selection-ask-answer,
+.selection-ask-error p {
+  margin: 0;
+  color: var(--agent-ink-2);
+  font-size: 0.84rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.selection-ask-error {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
+.selection-ask-error p {
+  color: var(--agent-alert);
 }
 
 .surface-content :deep(.plan-card),

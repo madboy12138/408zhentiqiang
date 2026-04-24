@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
-from app.api.v1 import cards, health, me, onboarding, threads
+from app.api.v1 import cards, health, me, onboarding, snippet, threads
 from app.core.config import settings
 from app.db.base import Base
 from app.db.bootstrap import load_model_modules
@@ -111,6 +111,7 @@ def app_client(sqlite_engine, monkeypatch):
     app.include_router(threads.router, prefix="/api/v1")
     app.include_router(cards.router, prefix="/api/v1")
     app.include_router(onboarding.router, prefix="/api/v1")
+    app.include_router(snippet.router, prefix="/api/v1")
 
     def override_get_db():
         db = SessionLocal()

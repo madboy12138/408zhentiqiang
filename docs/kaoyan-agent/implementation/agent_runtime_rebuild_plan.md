@@ -562,16 +562,16 @@ async def generate_plan(
 **目标**：前端渲染端完全对齐规范，canvas / immersive / modal 三种 surface mode 可用。
 
 **任务**：
-- [ ] `CardOpenSurface.vue` 重构：`mode: 'canvas' | 'immersive' | 'modal'`
-- [ ] Canvas 模式实现：左对话 45% + 右卡片 55% 分屏
-- [ ] Immersive 模式实现：全屏卡片 + 划选问 AI 浮层（useSelectionAskAI composable）
-- [ ] 窄屏降级规则（canvas → modal、immersive 保持）
-- [ ] `CardSummaryTile.vue` 新增 origin breadcrumb slot
-- [ ] `cardSummary.js` 更新：读取 origin 字段生成 breadcrumb 文案
+- [x] `CardOpenSurface.vue` 重构：`mode: 'canvas' | 'immersive' | 'modal'`
+- [x] Canvas 模式实现：左对话 45% + 右卡片 55% 分屏
+- [x] Immersive 模式实现：全屏卡片 + 划选问 AI 浮层（useSelectionAskAI composable）
+- [x] 窄屏降级规则（canvas → modal、immersive 保持）
+- [x] `CardSummaryTile.vue` 新增 origin breadcrumb slot
+- [x] `cardSummary.js` 更新：读取 origin 字段生成 breadcrumb 文案
 - [ ] 卡片注册表收敛到 12 种（删除 3 张 deprecated 的注册）
-- [ ] 本地草稿标准迁移：旧的 `agent:diagnostic:draft:*` 迁到 `agent:card-draft:<type>:<id>`
-- [ ] 2-3 秒延迟首句：session submit 触发后 canvas 开启，Agent 首句延迟定时器
-- [ ] 对话-结构同步 UI：SelfAssessmentCard 表单字段的"✨ Agent 推断"chip + 覆盖交互
+- [x] 本地草稿标准迁移：旧的 `agent:diagnostic:draft:*` 迁到 `agent:card-draft:<type>:<id>`
+- [x] 2-3 秒延迟首句：session submit 触发后 canvas 开启，Agent 首句延迟定时器
+- [x] 对话-结构同步 UI：SelfAssessmentCard 表单字段的"✨ Agent 推断"chip + 覆盖交互
 - [ ] ConceptExplanationCard 批注与追加：划线高亮组件 + 底部"我的补充"编辑器
 - [ ] **倒计时整合到 AgentHome 的 app-shell 常驻区**（顶栏或侧边栏角落）。复用既有 `useExamCountdown` composable 和 `components/countdown/`；不做成卡片（考生对"距考 X 天"的持续可见性需求例外于"无常驻入口"原则）
 

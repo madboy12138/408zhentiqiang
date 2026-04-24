@@ -10,7 +10,6 @@ vi.mock('vue-router', () => ({
 }))
 
 import DiagnosticTestCard from '../../../../src/components/agent/cards/DiagnosticTestCard.vue'
-import OnboardingWelcomeCard from '../../../../src/components/agent/cards/OnboardingWelcomeCard.vue'
 import PlanCard from '../../../../src/components/agent/cards/PlanCard.vue'
 import PracticeQuestionCard from '../../../../src/components/agent/cards/PracticeQuestionCard.vue'
 import PracticeSummaryCard from '../../../../src/components/agent/cards/PracticeSummaryCard.vue'
@@ -32,6 +31,7 @@ function mountComponent(component, props) {
 function diagnosticCard() {
   return {
     card_id: 'diagnostic-card',
+    card_type: 'diagnostic_test',
     state: 'active',
     payload: {
       diagnostic_test_id: 'test-id',
@@ -55,25 +55,6 @@ describe('Slice 3 agent cards', () => {
   afterEach(() => {
     routerPush.mockReset()
     document.body.innerHTML = ''
-  })
-
-  it('renders onboarding progress steps', () => {
-    const wrapper = mountComponent(OnboardingWelcomeCard, {
-      card: {
-        state: 'active',
-        payload: {
-          steps: [
-            { id: 'self', label: '基础自评', status: 'done' },
-            { id: 'diagnostic', label: '8 题诊断', status: 'active' },
-            { id: 'plan', label: '14 天计划', status: 'pending' }
-          ]
-        }
-      }
-    })
-
-    expect(wrapper.host.textContent).toContain('基础自评')
-    expect(wrapper.host.textContent).toContain('8 题诊断')
-    wrapper.unmount()
   })
 
   it('submits diagnostic answers', async () => {

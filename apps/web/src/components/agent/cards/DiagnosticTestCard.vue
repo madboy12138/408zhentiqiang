@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { buildLegacyDiagnosticDraftKey, useCardDraft } from '../../../composables/agent/useCardDraft'
 
 const props = defineProps({
   card: {
@@ -44,11 +45,15 @@ const primaryButtonLabel = computed(() => {
   if (submitting.value) return '提交中...'
   return isLastQuestion.value ? '完成诊断' : '提交·下一题'
 })
-const draftKey = computed(() => {
-  const cardId = String(props.card?.card_id || 'diagnostic-card').trim()
-  const testId = diagnosticTestId.value || 'unknown'
-  return `agent:diagnostic:draft:${cardId}:${testId}`
+const cardType = computed(() => String(props.card?.card_type || 'diagnostic_test').trim())
+const cardId = computed(() => String(props.card?.card_id || '').trim())
+const legacyDraftKey = computed(() => buildLegacyDiagnosticDraftKey(cardId.value, diagnosticTestId.value))
+const draftStorage = useCardDraft({
+  cardType,
+  cardId,
+  legacyKeys: computed(() => [legacyDraftKey.value].filter(Boolean))
 })
+const draftKey = draftStorage.draftKey
 const currentCompletedAnswer = computed(() => completedAnswers.value?.[currentQuestionUid.value] || null)
 const correctAnswer = computed(() => String(currentCompletedAnswer.value?.correct_answer || '').trim())
 const progressItems = computed(() => {
@@ -66,54 +71,44 @@ function clampIndex(value) {
   return Math.min(Math.max(Number(value) || 0, 0), maxIndex)
 }
 
-function hasStorage() {
-  return typeof localStorage !== 'undefined'
-}
-
 function sameQuestionUids(draftUids) {
   if (!Array.isArray(draftUids) || draftUids.length !== questionUids.value.length) return false
   return draftUids.every((uid, index) => String(uid) === questionUids.value[index])
 }
 
 function readDraft() {
-  if (!hasStorage() || isCompleted.value) return null
+  if (isCompleted.value) return null
   try {
-    const raw = localStorage.getItem(draftKey.value)
-    if (!raw) return null
-    const parsed = JSON.parse(raw)
+    const parsed = draftStorage.readDraft()
+    if (!parsed) return null
     if (!sameQuestionUids(parsed?.questionUids)) {
-      localStorage.removeItem(draftKey.value)
+      draftStorage.clearDraft()
       return null
     }
     return parsed
   } catch {
-    localStorage.removeItem(draftKey.value)
+    draftStorage.clearDraft()
     return null
   }
 }
 
 function writeDraft() {
-  if (!hasStorage() || isCompleted.value || !questions.value.length || !hydrated.value) return
+  if (isCompleted.value || !questions.value.length || !hydrated.value) return
   const draftAnswers = {}
   for (const question of questions.value) {
     const uid = String(question?.question_uid || '').trim()
     draftAnswers[uid] = answers[uid] || ''
   }
-  localStorage.setItem(
-    draftKey.value,
-    JSON.stringify({
-      answers: draftAnswers,
-      currentIndex: currentIndex.value,
-      questionUids: questionUids.value,
-      updatedAt: new Date().toISOString()
-    })
-  )
+  draftStorage.writeDraft({
+    answers: draftAnswers,
+    currentIndex: currentIndex.value,
+    questionUids: questionUids.value,
+    updatedAt: new Date().toISOString()
+  })
 }
 
 function clearDraft() {
-  if (hasStorage()) {
-    localStorage.removeItem(draftKey.value)
-  }
+  draftStorage.clearDraft()
 }
 
 function hydrateAnswers() {

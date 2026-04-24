@@ -131,7 +131,9 @@ function surfaceEvents() {
   ]
 }
 
-export async function setupAgentCardSurface(page) {
+export async function setupAgentCardSurface(page, options = {}) {
+  let snippetRequestCount = 0
+
   await page.addInitScript(() => {
     window.sessionStorage.setItem(
       'auth.session.v1',
@@ -167,6 +169,20 @@ export async function setupAgentCardSurface(page) {
       return
     }
 
+    if (url.pathname === '/api/v1/agent/snippet-question' && request.method() === 'POST') {
+      snippetRequestCount += 1
+      if (options.snippetFailOnce && snippetRequestCount === 1) {
+        await fulfillJson(route, { detail: { message: '模拟 snippet 失败' } }, 502)
+        return
+      }
+      await fulfillJson(route, {
+        answer_md: '这段是在解释单链表只能顺序访问。',
+        model: 'deepseek-v4-pro',
+        latency_ms: 8
+      })
+      return
+    }
+
     await route.continue()
   })
 }
@@ -179,4 +195,21 @@ export async function openSurfaceCard(page, title) {
 export async function closeSurface(page) {
   await page.getByRole('button', { name: '关闭卡片' }).click()
   await expect(page.locator('.card-open-surface')).toHaveCount(0)
+}
+
+export async function selectTextInside(page, selector) {
+  await page.locator(selector).first().waitFor()
+  await page.evaluate((targetSelector) => {
+    const target = document.querySelector(targetSelector)
+    const selection = window.getSelection()
+    const range = document.createRange()
+    range.selectNodeContents(target)
+    selection.removeAllRanges()
+    selection.addRange(range)
+    target.dispatchEvent(new MouseEvent('mouseup', {
+      bubbles: true,
+      clientX: 160,
+      clientY: 180
+    }))
+  }, selector)
 }

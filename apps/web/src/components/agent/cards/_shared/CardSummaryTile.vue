@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import OriginTrail from './OriginTrail.vue'
 import { getCardSummary } from './cardSummary'
 
 const props = defineProps({
@@ -19,7 +20,11 @@ const props = defineProps({
   ctaTone: { type: String, default: '' },
   tone: { type: String, default: '' },
   deprecated: { type: Boolean, default: null },
-  versionBadge: { type: String, default: '' }
+  versionBadge: { type: String, default: '' },
+  originTrail: {
+    type: Object,
+    default: null
+  }
 })
 
 const emit = defineEmits(['toggle'])
@@ -34,7 +39,8 @@ const resolved = computed(() => ({
   ctaTone: props.ctaTone || summary.value.ctaTone,
   tone: props.tone || summary.value.tone,
   deprecated: props.deprecated !== null ? props.deprecated : summary.value.deprecated,
-  versionBadge: props.versionBadge || summary.value.versionBadge || ''
+  versionBadge: props.versionBadge || summary.value.versionBadge || '',
+  originTrail: props.originTrail || summary.value.originTrail
 }))
 </script>
 
@@ -59,6 +65,11 @@ const resolved = computed(() => ({
     </header>
     <h3 class="summary-title">{{ resolved.title }}</h3>
     <p v-if="resolved.subtitle && !resolved.deprecated" class="summary-subtitle">{{ resolved.subtitle }}</p>
+    <OriginTrail
+      v-if="resolved.originTrail?.hasOrigin"
+      class="summary-origin"
+      :trail="resolved.originTrail"
+    />
     <slot name="body" />
     <footer class="summary-foot">
       <slot name="cta">

@@ -2,11 +2,12 @@ import { expect, test } from '@playwright/test'
 import {
   closeSurface,
   openSurfaceCard,
+  selectTextInside,
   setupAgentCardSurface
 } from './agent-card-surface.fixture.js'
 
 test('Agent 卡片 surface mode 在桌面端可切换并取消延迟首句', async ({ page }) => {
-  await setupAgentCardSurface(page)
+  await setupAgentCardSurface(page, { snippetFailOnce: true })
   await page.goto('/agent')
 
   await openSurfaceCard(page, '查看详情')
@@ -20,6 +21,12 @@ test('Agent 卡片 surface mode 在桌面端可切换并取消延迟首句', asy
 
   await openSurfaceCard(page, '继续答题')
   await expect(page.locator('.card-open-surface')).toHaveAttribute('data-mode', 'immersive')
+  await selectTextInside(page, '.stem-text')
+  await expect(page.getByRole('button', { name: '问 AI 这段' })).toBeVisible()
+  await page.getByRole('button', { name: '问 AI 这段' }).click()
+  await expect(page.getByText('模拟 snippet 失败')).toBeVisible()
+  await page.getByRole('button', { name: '重试' }).click()
+  await expect(page.getByText('这段是在解释单链表只能顺序访问。')).toBeVisible()
   await closeSurface(page)
 
   await openSurfaceCard(page, '查看解析')

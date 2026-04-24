@@ -91,4 +91,53 @@ describe('SelfAssessmentCard', () => {
     })
     wrapper.unmount()
   })
+
+  it('shows Agent inferred chip and removes UI-only flags from submit payload', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountComponent({
+      card: {
+        card_id: 'card-2',
+        state: 'active',
+        payload: {
+          subjects: ['DS', 'CO', 'OS', 'CN'],
+          entries: {
+            DS: { level: 'basic', notes: '链表不熟', inferred: true },
+            CO: { level: 'basic', notes: '', source: 'agent' },
+            OS: { level: 'basic', notes: '' },
+            CN: { level: 'basic', notes: '' }
+          }
+        },
+        actions: [{ action_id: 'submit', label: '提交自评' }]
+      },
+      submitAction
+    })
+
+    expect(wrapper.host.querySelectorAll('.sync-chip')).toHaveLength(2)
+
+    const dsAdvanced = wrapper.host.querySelector('input[name="level-card-2-DS"][value="advanced"]')
+    dsAdvanced.checked = true
+    dsAdvanced.dispatchEvent(new Event('change', { bubbles: true }))
+    await nextTick()
+    expect(wrapper.host.querySelectorAll('.sync-chip')).toHaveLength(1)
+
+    const button = wrapper.host.querySelector('button.primary-btn')
+    button.click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'card-2',
+      actionId: 'submit',
+      payload: {
+        entries: {
+          DS: { level: 'advanced', notes: '链表不熟' },
+          CO: { level: 'basic', notes: '' },
+          OS: { level: 'basic', notes: '' },
+          CN: { level: 'basic', notes: '' }
+        }
+      }
+    })
+    expect(JSON.stringify(submitAction.mock.calls[0][0].payload)).not.toContain('inferred')
+    wrapper.unmount()
+  })
 })

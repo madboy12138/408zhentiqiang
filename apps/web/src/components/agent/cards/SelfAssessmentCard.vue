@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import DialogueStructureSync from './_shared/DialogueStructureSync.vue'
 
 const SUBJECTS = ['DS', 'CO', 'OS', 'CN']
 const SUBJECT_LABEL = {
@@ -28,7 +29,7 @@ const props = defineProps({
 })
 
 const form = reactive(
-  Object.fromEntries(SUBJECTS.map((section) => [section, { level: '', notes: '' }]))
+  Object.fromEntries(SUBJECTS.map((section) => [section, { level: '', notes: '', inferred: false }]))
 )
 const submitting = ref(false)
 const awaitingUpdate = ref(false)
@@ -61,9 +62,26 @@ function clearFallbackTimer() {
 function syncFormFromCard() {
   const entries = props.card?.payload?.entries || {}
   SUBJECTS.forEach((section) => {
-    form[section].level = String(entries?.[section]?.level || '')
-    form[section].notes = String(entries?.[section]?.notes || '')
+    const entry = entries?.[section] || {}
+    form[section].level = String(entry?.level || '')
+    form[section].notes = String(entry?.notes || '')
+    form[section].inferred = isInferredEntry(entry)
   })
+}
+
+function isInferredEntry(entry) {
+  return Boolean(
+    entry?.inferred ||
+    entry?.inferred_by_agent ||
+    entry?.agent_inferred ||
+    entry?.source === 'agent' ||
+    entry?.origin === 'agent_inferred'
+  )
+}
+
+function clearInferred(section) {
+  if (!form[section]) return
+  form[section].inferred = false
 }
 
 function buildSubmitPayload() {
@@ -155,6 +173,12 @@ onBeforeUnmount(() => {
         <div class="subject-copy">
           <h4>{{ SUBJECT_LABEL[section] }}</h4>
           <p>{{ section }}</p>
+          <DialogueStructureSync
+            v-if="form[section].inferred"
+            class="inferred-chip"
+            :disabled="isCompleted || isBusy"
+            @clear="clearInferred(section)"
+          />
         </div>
 
         <div class="level-options">
@@ -165,6 +189,7 @@ onBeforeUnmount(() => {
               :name="`level-${card.card_id}-${section}`"
               :value="level"
               :disabled="isCompleted || isBusy"
+              @change="clearInferred(section)"
             >
             <span>{{ LEVEL_LABEL[level] }}</span>
           </label>
@@ -176,6 +201,7 @@ onBeforeUnmount(() => {
           :disabled="isCompleted || isBusy"
           maxlength="500"
           placeholder="备注（可选）"
+          @input="clearInferred(section)"
         />
       </section>
     </div>
@@ -274,6 +300,10 @@ onBeforeUnmount(() => {
   color: #64748b;
   font-size: 0.78rem;
   font-weight: 700;
+}
+
+.inferred-chip {
+  margin-top: 0.45rem;
 }
 
 .level-options {

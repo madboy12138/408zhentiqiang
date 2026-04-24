@@ -248,6 +248,22 @@ export async function postOnboardingSkipToPlan() {
   })
 }
 
+export async function postSnippetQuestion(payload, options = {}) {
+  return requestAgentJson('/api/v1/agent/snippet-question', {
+    method: 'POST',
+    data: {
+      ...(payload?.thread_id ? { thread_id: String(payload.thread_id) } : {}),
+      card_id: String(payload?.card_id || ''),
+      card_type: String(payload?.card_type || ''),
+      selection_text: String(payload?.selection_text || ''),
+      surrounding_text: String(payload?.surrounding_text || ''),
+      ...(String(payload?.question || '').trim() ? { question: String(payload.question) } : {})
+    },
+    signal: options.signal,
+    defaultErrorMessage: '划选问 AI 失败，请稍后重试'
+  })
+}
+
 export function buildAgentThreadStreamUrl(threadId) {
   const normalizedThreadId = String(threadId || '').trim()
   return `${AGENT_BASE_URL}/api/v1/threads/${encodeURIComponent(normalizedThreadId)}/stream`

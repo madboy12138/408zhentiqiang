@@ -393,6 +393,60 @@ function resolveVersionBadge(card) {
   return ''
 }
 
+function normalizeOriginRef(ref) {
+  if (!ref || typeof ref !== 'object') return null
+  const refType = firstText(ref.ref_type, ref.type)
+  const refId = firstText(ref.ref_id, ref.id)
+  const id = firstText(ref.id)
+  const label = firstText(ref.label, id, refId, refType)
+  if (!label && !refType && !refId && !id) return null
+  return {
+    ref_type: refType,
+    ref_id: refId,
+    id,
+    label,
+    navigable: Boolean(ref.navigable)
+  }
+}
+
+function originFallbackLabel(type) {
+  if (type === 'single') return '来自一处上下文'
+  if (type === 'multi') return '来自多处上下文'
+  if (type === 'analytical') return 'Agent 推荐'
+  return ''
+}
+
+export function resolveOriginTrail(card) {
+  const origin = card?.origin || card?.payload?.origin || null
+  if (!origin || typeof origin !== 'object') {
+    return {
+      hasOrigin: false,
+      type: null,
+      label: '',
+      refs: [],
+      text: ''
+    }
+  }
+
+  const typeValue = origin.type === 'single' || origin.type === 'multi' || origin.type === 'analytical'
+    ? origin.type
+    : null
+  const refs = (Array.isArray(origin.refs) ? origin.refs : [])
+    .map(normalizeOriginRef)
+    .filter(Boolean)
+  const label = firstText(origin.label, originFallbackLabel(typeValue))
+  const refText = refs.map((ref) => ref.label).filter(Boolean).join(' / ')
+  const text = [label, refText].filter(Boolean).join(' · ')
+
+  return {
+    hasOrigin: Boolean(label || refs.length > 0),
+    type: typeValue,
+    label,
+    refs,
+    text
+  }
+}
+
 export function getCardSummary(card) {
   const meta = resolveMeta(card)
   return {
@@ -404,6 +458,7 @@ export function getCardSummary(card) {
     title: resolveTitle(card),
     subtitle: resolveSubtitle(card),
     durationLabel: resolveDurationLabel(card),
-    versionBadge: resolveVersionBadge(card)
+    versionBadge: resolveVersionBadge(card),
+    originTrail: resolveOriginTrail(card)
   }
 }

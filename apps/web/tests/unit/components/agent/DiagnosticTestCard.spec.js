@@ -21,6 +21,7 @@ function diagnosticCard(overrides = {}) {
   const { payload: payloadOverrides = {}, ...cardOverrides } = overrides
   return {
     card_id: 'diagnostic-card',
+    card_type: 'diagnostic_test',
     state: 'active',
     payload: {
       diagnostic_test_id: 'test-id',
@@ -42,6 +43,10 @@ function diagnosticCard(overrides = {}) {
 }
 
 function draftKey(card = diagnosticCard()) {
+  return `agent:card-draft:${card.card_type}:${card.card_id}`
+}
+
+function legacyDraftKey(card = diagnosticCard()) {
   return `agent:diagnostic:draft:${card.card_id}:${card.payload.diagnostic_test_id}`
 }
 
@@ -200,6 +205,28 @@ describe('DiagnosticTestCard stepped mode', () => {
     expect(wrapper.host.textContent).toContain('第 2 / 8 题')
     expect(wrapper.host.textContent).toContain('回答正确')
     expect(localStorage.getItem(draftKey(card))).toBeNull()
+
+    wrapper.unmount()
+  })
+
+  it('migrates the old diagnostic draft key to the standard card draft key', () => {
+    const card = diagnosticCard()
+    localStorage.setItem(
+      legacyDraftKey(card),
+      JSON.stringify({
+        answers: { 'q-1': 'B', 'q-2': 'A' },
+        currentIndex: 1,
+        questionUids: card.payload.questions.map((question) => question.question_uid),
+        updatedAt: '2026-04-24T00:00:00.000Z'
+      })
+    )
+
+    const wrapper = mountComponent({ card })
+
+    expect(localStorage.getItem(legacyDraftKey(card))).toBeNull()
+    expect(localStorage.getItem(draftKey(card))).not.toBeNull()
+    expect(wrapper.host.textContent).toContain('第 2 / 8 题')
+    expect(wrapper.host.querySelector('input[value="A"]').checked).toBe(true)
 
     wrapper.unmount()
   })

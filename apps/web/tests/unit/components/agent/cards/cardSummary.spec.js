@@ -298,6 +298,67 @@ describe('cardSummary.getCardSummary', () => {
     })
   })
 
+  describe('origin breadcrumb', () => {
+    it('returns an empty origin trail when origin is missing', () => {
+      const summary = getCardSummary({ card_type: 'plan_card', payload: { tasks: [] } })
+      expect(summary.originTrail).toEqual({
+        hasOrigin: false,
+        type: null,
+        label: '',
+        refs: [],
+        text: ''
+      })
+    })
+
+    it('formats single origin refs for breadcrumbs', () => {
+      const summary = getCardSummary({
+        card_type: 'concept_explanation_card',
+        payload: { point_name: '链式存储' },
+        origin: {
+          type: 'single',
+          label: '来自错题',
+          refs: [{ ref_type: 'question', ref_id: 'q-1', id: 'card-q-1', label: '单链表错题', navigable: true }]
+        }
+      })
+      expect(summary.originTrail.text).toBe('来自错题 · 单链表错题')
+      expect(summary.originTrail.refs[0]).toMatchObject({
+        ref_type: 'question',
+        ref_id: 'q-1',
+        id: 'card-q-1',
+        navigable: true
+      })
+    })
+
+    it('formats multi origin refs in their original order', () => {
+      const summary = getCardSummary({
+        card_type: 'daily_retrospective',
+        payload: {},
+        origin: {
+          type: 'multi',
+          refs: [
+            { ref_type: 'session', ref_id: 's-1', label: '上午练习' },
+            { ref_type: 'wrong_book', ref_id: 'w-1', label: '晚间错题' }
+          ]
+        }
+      })
+      expect(summary.originTrail.label).toBe('来自多处上下文')
+      expect(summary.originTrail.text).toBe('来自多处上下文 · 上午练习 / 晚间错题')
+    })
+
+    it('uses analytical label as recommendation reason', () => {
+      const summary = getCardSummary({
+        card_type: 'wrong_book_card',
+        payload: {},
+        origin: {
+          type: 'analytical',
+          label: '最近 3 天未复习 + OS 章节权重高'
+        }
+      })
+      expect(summary.originTrail.type).toBe('analytical')
+      expect(summary.originTrail.text).toBe('最近 3 天未复习 + OS 章节权重高')
+    })
+  })
+
   describe('merged types (forward-compat)', () => {
     it('question_card context=review uses wrong tone', () => {
       const summary = getCardSummary({
