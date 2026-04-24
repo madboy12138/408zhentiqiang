@@ -146,6 +146,34 @@ class TestForWrongBook:
         assert origin.type == "analytical"
         assert origin.label == "错题本"
 
+    def test_count_takes_precedence_when_ids_are_truncated(self) -> None:
+        """Regression for R3 smoke bug #1: caller truncates due_item_ids to 3 but
+        real due_today_count is 7. OriginAssembler must use the count — not
+        len(ids) — to pick the analytical branch."""
+        origin = OriginAssembler.for_wrong_book(
+            due_item_ids=["100", "101", "102"],
+            due_today_count=7,
+        )
+
+        assert origin.type == "analytical"
+        assert origin.refs == []
+        assert origin.label == "今日待复习 7 条错题"
+
+    def test_count_equals_len_ids_uses_multi_refs(self) -> None:
+        origin = OriginAssembler.for_wrong_book(
+            due_item_ids=["10", "11", "12"],
+            due_today_count=3,
+        )
+
+        assert origin.type == "multi"
+        assert [ref.ref_id for ref in origin.refs] == ["10", "11", "12"]
+
+    def test_count_without_ids_falls_back_to_analytical_label(self) -> None:
+        origin = OriginAssembler.for_wrong_book(due_today_count=2)
+
+        assert origin.type == "analytical"
+        assert origin.label == "今日待复习 2 条错题"
+
 
 class TestForRetrospective:
     def test_few_refs_become_multi(self) -> None:

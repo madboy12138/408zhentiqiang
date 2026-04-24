@@ -434,7 +434,11 @@ export function resolveOriginTrail(card) {
   const refs = (Array.isArray(origin.refs) ? origin.refs : [])
     .map(normalizeOriginRef)
     .filter(Boolean)
-  const label = firstText(origin.label, originFallbackLabel(typeValue))
+  // When refs exist, their labels already convey the breadcrumb. Only fall back
+  // to the abstract "来自一处上下文 / 来自多处上下文 / Agent 推荐" when the
+  // origin carries no explicit label *and* no refs.
+  const fallbackLabel = refs.length === 0 ? originFallbackLabel(typeValue) : ''
+  const label = firstText(origin.label, fallbackLabel)
   const refText = refs.map((ref) => ref.label).filter(Boolean).join(' / ')
   const text = [label, refText].filter(Boolean).join(' · ')
 

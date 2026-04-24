@@ -135,20 +135,35 @@ class OriginAssembler:
         due_today_count: int | None = None,
     ) -> CardOrigin:
         ids = [str(value) for value in (due_item_ids or []) if str(value).strip()]
-        if 0 < len(ids) <= _MAX_REFS_BEFORE_ANALYTICAL:
-            refs = _collect(
-                *(_ref(_REF_TYPE_WRONG_BOOK_ITEM, item_id, label="错题", navigable=True) for item_id in ids)
-            )
-            origin_type = "single" if len(refs) == 1 else "multi"
-            return CardOrigin(type=origin_type, refs=refs, label=None)
-        total = len(ids) if ids else (int(due_today_count) if due_today_count else 0)
-        if total > 0:
+        # due_today_count is the authoritative source; due_item_ids is only a refs
+        # candidate that callers may truncate (e.g. LIMIT 3 query). Never infer the
+        # branch from len(ids) alone.
+        authoritative_count = int(due_today_count) if due_today_count is not None else len(ids)
+
+        if authoritative_count <= 0:
+            return CardOrigin(type="analytical", refs=[], label="错题本")
+
+        if authoritative_count > _MAX_REFS_BEFORE_ANALYTICAL:
             return CardOrigin(
                 type="analytical",
                 refs=[],
-                label=f"今日待复习 {total} 条错题",
+                label=f"今日待复习 {authoritative_count} 条错题",
             )
-        return CardOrigin(type="analytical", refs=[], label="错题本")
+
+        refs = _collect(
+            *(
+                _ref(_REF_TYPE_WRONG_BOOK_ITEM, item_id, label="错题", navigable=True)
+                for item_id in ids[:authoritative_count]
+            )
+        )
+        if not refs:
+            return CardOrigin(
+                type="analytical",
+                refs=[],
+                label=f"今日待复习 {authoritative_count} 条错题",
+            )
+        origin_type = "single" if len(refs) == 1 else "multi"
+        return CardOrigin(type=origin_type, refs=refs, label=None)
 
     @staticmethod
     def for_retrospective(

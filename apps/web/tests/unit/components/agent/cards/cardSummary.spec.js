@@ -329,7 +329,25 @@ describe('cardSummary.getCardSummary', () => {
       })
     })
 
-    it('formats multi origin refs in their original order', () => {
+    it('omits abstract fallback label when refs carry concrete context', () => {
+      // Regression for R3 smoke rerun bug #4: plan_card origin with a single
+      // "诊断结果" ref used to render as "来自一处上下文 / 诊断结果". The
+      // fallback label is redundant when refs already convey the source.
+      const summary = getCardSummary({
+        card_type: 'plan_card',
+        payload: { tasks: [] },
+        origin: {
+          type: 'single',
+          refs: [
+            { ref_type: 'diagnostic_test', ref_id: 'dt-1', label: '诊断结果', navigable: true }
+          ]
+        }
+      })
+      expect(summary.originTrail.label).toBe('')
+      expect(summary.originTrail.text).toBe('诊断结果')
+    })
+
+    it('formats multi origin refs in their original order without abstract prefix', () => {
       const summary = getCardSummary({
         card_type: 'daily_retrospective',
         payload: {},
@@ -341,8 +359,31 @@ describe('cardSummary.getCardSummary', () => {
           ]
         }
       })
-      expect(summary.originTrail.label).toBe('来自多处上下文')
-      expect(summary.originTrail.text).toBe('来自多处上下文 · 上午练习 / 晚间错题')
+      expect(summary.originTrail.label).toBe('')
+      expect(summary.originTrail.text).toBe('上午练习 / 晚间错题')
+    })
+
+    it('keeps explicit origin.label even when refs are present', () => {
+      const summary = getCardSummary({
+        card_type: 'concept_explanation_card',
+        payload: { point_name: '链式存储' },
+        origin: {
+          type: 'single',
+          label: '用户直接请求',
+          refs: [{ ref_type: 'concept_point', ref_id: 'p-1', label: '链式存储', navigable: false }]
+        }
+      })
+      expect(summary.originTrail.label).toBe('用户直接请求')
+      expect(summary.originTrail.text).toBe('用户直接请求 · 链式存储')
+    })
+
+    it('falls back to abstract label only when refs are empty', () => {
+      const summary = getCardSummary({
+        card_type: 'plan_card',
+        payload: { tasks: [] },
+        origin: { type: 'analytical' }
+      })
+      expect(summary.originTrail.label).toBe('Agent 推荐')
     })
 
     it('uses analytical label as recommendation reason', () => {
