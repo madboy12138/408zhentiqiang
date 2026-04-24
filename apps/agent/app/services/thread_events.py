@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.models import Message, Thread, ThreadEvent
+from app.orchestrator.nodes.guard import validate_card_patch, validate_message_content
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ def build_chips_part(suggestions: list[dict], *, chip_set_id: str | None = None)
 
 
 def emit_assistant_message(db: Session, *, thread: Thread, content: list[dict]) -> list[StreamEvent]:
+    validate_message_content(content)
     message_id = uuid4()
     message = Message(
         id=message_id,
@@ -101,17 +103,20 @@ def patch_message_card(message: Message, *, card_id: UUID, patch: dict) -> dict:
     card_id_text = str(card_id)
     next_content = []
     patched_card: dict | None = None
+    original_card: dict | None = None
 
     for part in message.content or []:
         if isinstance(part, dict) and part.get("type") == "card" and str(part.get("card_id") or "") == card_id_text:
+            original_card = part
             patched_card = merge_card_patch(part, patch)
             next_content.append(patched_card)
         else:
             next_content.append(part)
 
-    if patched_card is None:
+    if patched_card is None or original_card is None:
         raise api_error(status.HTTP_404_NOT_FOUND, "card_not_found", "卡片不存在或不属于当前用户")
 
+    validate_card_patch(original_card, patch)
     message.content = next_content
     return patched_card
 

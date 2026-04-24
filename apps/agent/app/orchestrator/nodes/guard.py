@@ -1,0 +1,393 @@
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from jsonschema import Draft202012Validator, ValidationError as JsonSchemaValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from app.cards.contracts import CARD_ACTION_WHITELIST, RuntimeCardPart
+
+
+LOGGER = logging.getLogger(__name__)
+
+CARD_SOURCE_LLM = "llm"
+
+
+class GuardRejected(ValueError):
+    def __init__(self, code: str, message: str, *, field: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.field = field
+
+
+class _PayloadModel(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    system_fields: list[str] = Field(default_factory=list)
+
+
+class PlanCardPayload(_PayloadModel):
+    scope: str
+    rationale: str
+    tasks: list[dict]
+
+
+class QuestionCardPayload(_PayloadModel):
+    context: str
+    mode: str
+    question_uid: str
+    sequence_number: int
+    total_questions: int
+    options: list[dict]
+
+
+class SessionSummaryPayload(_PayloadModel):
+    mode: str
+    session_id: str
+    correct: int
+    total: int
+    accuracy: float
+
+    @model_validator(mode="after")
+    def accuracy_must_be_ratio(self) -> "SessionSummaryPayload":
+        if self.total < 0 or self.correct < 0 or self.correct > self.total:
+            raise ValueError("correct/total invalid")
+        if not 0 <= self.accuracy <= 1:
+            raise ValueError("accuracy must be between 0 and 1")
+        return self
+
+
+class ConceptExplanationCardPayload(_PayloadModel):
+    concept_explanation_id: str
+    point_id: str
+    point_name: str
+    subject: str
+    explanation_md: str
+
+
+class WrongBookCardPayload(_PayloadModel):
+    due_today_count: int
+    total_open_count: int
+
+    @model_validator(mode="after")
+    def counts_must_be_non_negative(self) -> "WrongBookCardPayload":
+        if self.due_today_count < 0 or self.total_open_count < 0:
+            raise ValueError("counts must be non-negative")
+        return self
+
+
+class DailyRetrospectivePayload(_PayloadModel):
+    retrospective_id: str
+    local_date: str
+    status: str
+    segments: dict
+
+
+class SelfAssessmentPayload(_PayloadModel):
+    subjects: list[str]
+    entries: dict
+
+
+class DiagnosticTestPayload(_PayloadModel):
+    phase: str
+    diagnostic_test_id: str
+    questions: list[dict]
+    answers: dict
+
+
+class HomeAskAgentPayload(_PayloadModel):
+    title: str
+    hint: str
+
+
+class OnboardingWelcomePayload(_PayloadModel):
+    current_step: str
+    steps: list[dict]
+
+
+class GreetingPayload(_PayloadModel):
+    title: str
+    message: str
+    streak_days: int
+
+
+PAYLOAD_MODELS: dict[str, type[_PayloadModel]] = {
+    "plan_card": PlanCardPayload,
+    "question_card": QuestionCardPayload,
+    "practice_question": QuestionCardPayload,
+    "review_question": QuestionCardPayload,
+    "session_summary": SessionSummaryPayload,
+    "practice_summary": SessionSummaryPayload,
+    "review_summary": SessionSummaryPayload,
+    "concept_explanation_card": ConceptExplanationCardPayload,
+    "wrong_book_card": WrongBookCardPayload,
+    "daily_retrospective": DailyRetrospectivePayload,
+    "self_assessment": SelfAssessmentPayload,
+    "diagnostic_test": DiagnosticTestPayload,
+    "home_ask_agent_card": HomeAskAgentPayload,
+    "onboarding_welcome": OnboardingWelcomePayload,
+    "greeting": GreetingPayload,
+}
+
+
+def _object_schema(required: list[str], properties: dict[str, dict]) -> dict:
+    return {
+        "type": "object",
+        "required": required,
+        "properties": {
+            **properties,
+            "system_fields": {"type": "array", "items": {"type": "string"}},
+        },
+        "additionalProperties": True,
+    }
+
+
+PAYLOAD_JSON_SCHEMAS: dict[str, dict] = {
+    "plan_card": _object_schema(
+        ["scope", "rationale", "tasks"],
+        {
+            "scope": {"type": "string", "minLength": 1},
+            "rationale": {"type": "string"},
+            "tasks": {"type": "array"},
+        },
+    ),
+    "question_card": _object_schema(
+        ["context", "mode", "question_uid", "sequence_number", "total_questions", "options"],
+        {
+            "context": {"type": "string", "minLength": 1},
+            "mode": {"type": "string", "minLength": 1},
+            "question_uid": {"type": "string", "minLength": 1},
+            "sequence_number": {"type": "integer", "minimum": 1},
+            "total_questions": {"type": "integer", "minimum": 1},
+            "options": {"type": "array"},
+        },
+    ),
+    "session_summary": _object_schema(
+        ["mode", "session_id", "correct", "total", "accuracy"],
+        {
+            "mode": {"type": "string", "minLength": 1},
+            "session_id": {"type": "string", "minLength": 1},
+            "correct": {"type": "integer", "minimum": 0},
+            "total": {"type": "integer", "minimum": 0},
+            "accuracy": {"type": "number", "minimum": 0, "maximum": 1},
+        },
+    ),
+    "concept_explanation_card": _object_schema(
+        ["concept_explanation_id", "point_id", "point_name", "subject", "explanation_md"],
+        {
+            "concept_explanation_id": {"type": "string", "minLength": 1},
+            "point_id": {"type": "string", "minLength": 1},
+            "point_name": {"type": "string", "minLength": 1},
+            "subject": {"type": "string", "enum": ["DS", "CO", "OS", "CN"]},
+            "explanation_md": {"type": "string", "minLength": 1},
+        },
+    ),
+    "wrong_book_card": _object_schema(
+        ["due_today_count", "total_open_count"],
+        {
+            "due_today_count": {"type": "integer", "minimum": 0},
+            "total_open_count": {"type": "integer", "minimum": 0},
+        },
+    ),
+    "daily_retrospective": _object_schema(
+        ["retrospective_id", "local_date", "status", "segments"],
+        {
+            "retrospective_id": {"type": "string", "minLength": 1},
+            "local_date": {"type": "string", "minLength": 1},
+            "status": {"type": "string", "minLength": 1},
+            "segments": {"type": "object"},
+        },
+    ),
+    "self_assessment": _object_schema(
+        ["subjects", "entries"],
+        {
+            "subjects": {"type": "array", "items": {"type": "string"}},
+            "entries": {"type": "object"},
+        },
+    ),
+    "diagnostic_test": _object_schema(
+        ["phase", "diagnostic_test_id", "questions", "answers"],
+        {
+            "phase": {"type": "string", "minLength": 1},
+            "diagnostic_test_id": {"type": "string", "minLength": 1},
+            "questions": {"type": "array", "minItems": 1},
+            "answers": {"type": "object"},
+        },
+    ),
+    "home_ask_agent_card": _object_schema(
+        ["title", "hint"],
+        {"title": {"type": "string", "minLength": 1}, "hint": {"type": "string"}},
+    ),
+    "onboarding_welcome": _object_schema(
+        ["current_step", "steps"],
+        {"current_step": {"type": "string", "minLength": 1}, "steps": {"type": "array"}},
+    ),
+    "greeting": _object_schema(
+        ["title", "message", "streak_days"],
+        {
+            "title": {"type": "string", "minLength": 1},
+            "message": {"type": "string"},
+            "streak_days": {"type": "integer", "minimum": 0},
+        },
+    ),
+}
+PAYLOAD_JSON_SCHEMAS["practice_question"] = PAYLOAD_JSON_SCHEMAS["question_card"]
+PAYLOAD_JSON_SCHEMAS["review_question"] = PAYLOAD_JSON_SCHEMAS["question_card"]
+PAYLOAD_JSON_SCHEMAS["practice_summary"] = PAYLOAD_JSON_SCHEMAS["session_summary"]
+PAYLOAD_JSON_SCHEMAS["review_summary"] = PAYLOAD_JSON_SCHEMAS["session_summary"]
+
+
+ALLOWED_STATE_TRANSITIONS: dict[str, set[str]] = {
+    "pending": {"pending", "active", "in_progress", "dismissed", "error", "failed"},
+    "active": {"active", "pending", "submitted", "completed", "dismissed", "error", "failed"},
+    "in_progress": {"in_progress", "submitted", "completed", "dismissed", "error", "failed"},
+    "submitted": {"submitted", "completed", "dismissed", "error", "failed"},
+    "completed": {"completed"},
+    "dismissed": {"dismissed"},
+    "error": {"error", "pending"},
+    "failed": {"failed", "pending"},
+    "archived": {"archived"},
+}
+
+
+def _reject(code: str, message: str, *, field: str | None = None) -> None:
+    LOGGER.warning("guard_rejected code=%s field=%s message=%s", code, field, message)
+    raise GuardRejected(code, message, field=field)
+
+
+def _card_source(card: dict, source: str | None = None) -> str:
+    if source:
+        return source
+    meta = card.get("meta") if isinstance(card.get("meta"), dict) else {}
+    return str(meta.get("source") or "system")
+
+
+def _path_exists(payload: dict, path: str) -> bool:
+    current: Any = payload
+    for part in path.split("."):
+        if not isinstance(current, dict) or part not in current:
+            return False
+        current = current[part]
+    return True
+
+
+def _merge_card_patch(card: dict, patch: dict) -> dict:
+    next_card = {**card}
+    for key, value in patch.items():
+        if key == "payload" and isinstance(value, dict):
+            current_payload = next_card.get("payload")
+            if not isinstance(current_payload, dict):
+                current_payload = {}
+            next_card["payload"] = {**current_payload, **value}
+            continue
+        next_card[key] = value
+    return next_card
+
+
+def validate_system_fields(payload: dict, *, source: str) -> None:
+    if source != CARD_SOURCE_LLM:
+        return
+    system_fields = payload.get("system_fields")
+    if system_fields is None:
+        return
+    if not isinstance(system_fields, list) or not all(isinstance(item, str) for item in system_fields):
+        _reject("system_fields_invalid", "payload.system_fields 必须是字符串数组", field="payload.system_fields")
+    protected_hits = [field for field in system_fields if field != "system_fields" and _path_exists(payload, field)]
+    if protected_hits:
+        _reject(
+            "system_field_overwrite",
+            f"LLM 输出不得写入硬数据字段: {','.join(sorted(protected_hits))}",
+            field="payload.system_fields",
+        )
+
+
+def validate_card_payload(card_type: str, payload: dict, *, source: str = "system") -> dict:
+    if not isinstance(payload, dict):
+        _reject("payload_invalid", "payload 必须是 object", field="payload")
+    model = PAYLOAD_MODELS.get(card_type)
+    schema = PAYLOAD_JSON_SCHEMAS.get(card_type)
+    if model is None or schema is None:
+        _reject("unknown_card_type", f"未知 card_type: {card_type}", field="card_type")
+
+    try:
+        parsed = model.model_validate(payload)
+    except ValidationError as exc:
+        first = exc.errors()[0] if exc.errors() else {}
+        loc = ".".join(str(part) for part in first.get("loc", ("payload",)))
+        _reject("pydantic_payload_invalid", str(first.get("msg") or exc), field=f"payload.{loc}")
+
+    try:
+        Draft202012Validator(schema).validate(payload)
+    except JsonSchemaValidationError as exc:
+        field_path = ".".join(str(part) for part in exc.absolute_path)
+        _reject("jsonschema_payload_invalid", exc.message, field=f"payload.{field_path}" if field_path else "payload")
+
+    validate_system_fields(payload, source=source)
+    return parsed.model_dump(mode="json")
+
+
+def validate_action(card_type: str, action_id: str) -> None:
+    allowed = CARD_ACTION_WHITELIST.get(card_type)
+    if allowed is None:
+        _reject("unknown_card_type", f"未知 card_type: {card_type}", field="card_type")
+    if action_id not in allowed:
+        _reject("action_not_allowed", f"{card_type} 不允许 action_id={action_id}", field="actions.action_id")
+
+
+def validate_state_transition(from_state: str | None, to_state: str) -> None:
+    if from_state is None:
+        if to_state not in ALLOWED_STATE_TRANSITIONS:
+            _reject("state_invalid", f"未知 state: {to_state}", field="state")
+        return
+    allowed = ALLOWED_STATE_TRANSITIONS.get(from_state)
+    if allowed is None:
+        _reject("state_invalid", f"未知 from_state: {from_state}", field="state")
+    if to_state not in allowed:
+        _reject("state_transition_invalid", f"非法状态转换: {from_state} -> {to_state}", field="state")
+
+
+def validate_card_part(card: dict, *, previous_state: str | None = None, source: str | None = None) -> dict:
+    try:
+        RuntimeCardPart.model_validate(card)
+    except ValidationError as exc:
+        first = exc.errors()[0] if exc.errors() else {}
+        loc = ".".join(str(part) for part in first.get("loc", ("card",)))
+        _reject("card_part_invalid", str(first.get("msg") or exc), field=loc)
+
+    card_type = str(card.get("card_type") or "")
+    state = str(card.get("state") or "")
+    validate_state_transition(previous_state, state)
+    for action in card.get("actions") or []:
+        if isinstance(action, dict):
+            validate_action(card_type, str(action.get("action_id") or ""))
+    validate_card_payload(card_type, card.get("payload") or {}, source=_card_source(card, source))
+    return card
+
+
+def validate_message_content(content: list[dict], *, source: str | None = None) -> list[dict]:
+    for part in content:
+        if isinstance(part, dict) and part.get("type") == "card":
+            validate_card_part(part, source=source)
+    return content
+
+
+def validate_card_patch(card: dict, patch: dict, *, source: str | None = None) -> dict:
+    if not isinstance(patch, dict):
+        _reject("patch_invalid", "patch 必须是 object", field="patch")
+    previous_state = str(card.get("state") or "")
+    patched_card = _merge_card_patch(card, patch)
+    validate_card_part(patched_card, previous_state=previous_state, source=source)
+    return patched_card
+
+
+def guard_node(state: dict) -> dict:
+    card = state.get("card")
+    if isinstance(card, dict):
+        validate_card_part(card, source=str(state.get("source") or "llm"))
+    cards = state.get("cards")
+    if isinstance(cards, list):
+        for item in cards:
+            if isinstance(item, dict):
+                validate_card_part(item, source=str(state.get("source") or "llm"))
+    return state

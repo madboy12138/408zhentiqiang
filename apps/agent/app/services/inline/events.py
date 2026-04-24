@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models import Message, Thread, ThreadEvent
+from app.orchestrator.nodes.guard import validate_card_part
 from app.services.thread_events import append_card_update_event, patch_message_card
 
 
@@ -120,6 +121,7 @@ def _emit_card_part_event(*, thread_id, assistant_message_id, card: dict) -> Non
     if not card_payload.get("card_id"):
         card_payload["card_id"] = str(uuid4())
     card_payload["type"] = "card"
+    validate_card_part(card_payload)
     with SessionLocal() as db:
         thread = db.scalar(select(Thread).where(Thread.id == thread_id).with_for_update())
         message = db.scalar(select(Message).where(Message.id == assistant_message_id).with_for_update())

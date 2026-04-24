@@ -27,7 +27,7 @@ CardType = Literal[
     "greeting",
 ]
 
-CardState = Literal["pending", "active", "submitted", "completed", "dismissed", "failed"]
+CardState = Literal["pending", "active", "in_progress", "submitted", "completed", "dismissed", "error", "failed", "archived"]
 CardActionKind = Literal["primary", "secondary", "danger", "ghost"]
 CardActionHandler = Literal["server", "client"]
 

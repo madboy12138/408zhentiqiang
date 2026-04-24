@@ -190,7 +190,7 @@ Gap 分析显示：
 | `apps/agent/orchestrator/nodes/router.py` | Router 节点（deepseek-v4-flash）| 0.3 周 |
 | `apps/agent/orchestrator/nodes/conversation.py` | ConversationAgent 节点 | 0.8 周 |
 | `apps/agent/orchestrator/nodes/generator_dispatch.py` | 按 card_type 分发到具体 Generator | 0.2 周 |
-| `apps/agent/orchestrator/nodes/guard.py` | Guard 节点 + Pydantic + jsonschema | 0.4 周 |
+| `apps/agent/app/orchestrator/nodes/guard.py` | Guard 节点 + Pydantic + jsonschema | 0.4 周 |
 | `apps/agent/orchestrator/nodes/persist.py` | 持久化 + SSE emit 节点 | 0.3 周 |
 | `apps/agent/orchestrator/deferred_queue.py` | Redis 延迟队列（沉浸期事件）| 0.3 周 |
 | `apps/agent/generators/` | 7 个 Generator（Pydantic AI） | 2.5 周 |
@@ -436,13 +436,13 @@ app = graph.compile(checkpointer=checkpointer)
 **目标**：所有卡片生成路径开始走 Guard 校验，不合规直接拒绝。
 
 **任务**：
-- [ ] 新建 `apps/agent/orchestrator/nodes/guard.py`
+- [x] 新建 `apps/agent/app/orchestrator/nodes/guard.py`
   - `validate_card_payload(card_type, payload)` — Pydantic + jsonschema 双校验
   - `validate_action(card_type, action_id)` — 白名单
   - `validate_state_transition(from, to)` — 状态机
-- [ ] 在所有现有 `*_service.py` 的 card emit 点前插入 Guard 调用（**这是过渡期的双保险**，切换时 service 将全部下线）
-- [ ] 硬数据字段标记机制：`payload.system_fields` 列表，LLM 输出若包含这些字段一律 reject
-- [ ] 单元测试：每种 card_type 的合法 / 非法 payload 各 5 个样本
+- [x] 在所有现有 `*_service.py` 的 card emit 点前插入 Guard 调用（**这是过渡期的双保险**，切换时 service 将全部下线）
+- [x] 硬数据字段标记机制：`payload.system_fields` 列表，LLM 输出若包含这些字段一律 reject
+- [x] 单元测试：每种 card_type 的合法 / 非法 payload 各 5 个样本
 
 **交付物**：Guard 层上线，旧架构已受 Guard 保护。
 

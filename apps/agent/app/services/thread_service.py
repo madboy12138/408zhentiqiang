@@ -15,6 +15,7 @@ from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.core.errors import api_error
 from app.core.ids import coerce_uuid
 from app.models import Message, PlanTask, PracticeSession, SelfAssessment, Thread, ThreadEvent
+from app.orchestrator.nodes.guard import validate_message_content
 from app.services.diagnostic_service import build_diagnostic_card
 from app.services.greeting_service import record_daily_home_visit
 from app.services.onboarding_service import derive_onboarding_stage
@@ -323,6 +324,7 @@ def _build_message_events(*, message_id: str, role: str, content: list[dict]) ->
 
 
 def _emit_assistant_message(db: Session, *, thread: Thread, content: list[dict]) -> list[StreamEvent]:
+    validate_message_content(content)
     message_id = uuid4()
     message = Message(
         id=message_id,
