@@ -58,6 +58,7 @@ class Settings(BaseSettings):
 
     database_url: str = DEFAULT_DATABASE_URL
     database_schema: str = "kaoyan_agent"
+    langgraph_checkpoint_schema: str = "langgraph_checkpoints"
 
     secret_key: str = DEFAULT_SECRET_KEY
     jwt_algorithm: str = "HS256"

@@ -417,13 +417,13 @@ app = graph.compile(checkpointer=checkpointer)
 **目标**：数据库支持新架构所需的所有字段，可双向读写但不激活。
 
 **任务**：
-- [ ] Alembic `0008_origin_persona_version`：`message` 表加 `origin JSONB NULL` / `coach_persona VARCHAR(16) NULL` / `previous_version_id UUID NULL`
-- [ ] Alembic `0009_user_profile`：新建 `user_profile` 表（coach_persona 当前值 / 自评历史 / onboarding 状态）
-- [ ] Alembic `0010_session_state`：新建 `session_state` 表（Redis 延迟队列的持久化后盾，可选；本版决策为 Redis-only，表预留未来审计）
-- [ ] Alembic `0011_deferred_events`：`thread_events` 表加 `payload_schema_version INT` / `deferred_at TIMESTAMP NULL` / `deferred_reason VARCHAR NULL`
-- [ ] LangGraph Checkpointer schema 初始化（`langgraph_checkpoints` 独立 schema）
-- [ ] SQLAlchemy model 同步扩展
-- [ ] 对应 Pydantic model 同步（12 种 card_type 各一个，含 action_id 白名单 enum）
+- [x] Alembic `0008_origin_persona_version`：`message` 表加 `origin JSONB NULL` / `coach_persona VARCHAR(16) NULL` / `previous_version_id UUID NULL`
+- [x] Alembic `0009_user_profile`：新建 `user_profile` 表（coach_persona 当前值 / 自评历史 / onboarding 状态）
+- [x] Alembic `0010_session_state`：新建 `session_state` 表（Redis 延迟队列的持久化后盾，可选；本版决策为 Redis-only，表预留未来审计）
+- [x] Alembic `0011_deferred_events`：`thread_events` 表加 `payload_schema_version INT` / `deferred_at TIMESTAMP NULL` / `deferred_reason VARCHAR NULL`
+- [x] LangGraph Checkpointer schema 初始化（`langgraph_checkpoints` 独立 schema）
+- [x] SQLAlchemy model 同步扩展
+- [x] 对应 Pydantic model 同步（12 种 card_type 各一个，含 action_id 白名单 enum）
 
 **交付物**：所有 schema 变更 merge 到主分支（向前兼容，旧代码不受影响）。
 

@@ -16,7 +16,9 @@ dependencies = [
   "python-jose[cryptography]>=3.3.0",
   "uuid-utils>=0.8.0",
   "jsonschema>=4.21.0",
-  "python-multipart>=0.0.9"
+  "python-multipart>=0.0.9",
+  "langgraph>=1.1.0",
+  "langgraph-checkpoint-postgres>=3.0.0"
 ]
 
 [project.optional-dependencies]

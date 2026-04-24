@@ -12,12 +12,14 @@ from app.models.question_attempt import QuestionAttempt
 from app.models.review_attempt import ReviewAttempt
 from app.models.review_session import ReviewSession
 from app.models.self_assessment import SelfAssessment
+from app.models.session_state import SessionState
 from app.models.study_plan import StudyPlan
 from app.models.thread import Thread
 from app.models.thread_event import ThreadEvent
 from app.models.user import User
 from app.models.user_activity_streak import UserActivityStreak
 from app.models.user_knowledge_state import UserKnowledgeState
+from app.models.user_profile import UserProfile
 from app.models.wrong_book_item import WrongBookItem
 from app.models.ad_hoc_intent import AdHocIntent
 from app.models.concept_explanation import ConceptExplanation
@@ -39,11 +41,13 @@ __all__ = [
     "ReviewAttempt",
     "ReviewSession",
     "SelfAssessment",
+    "SessionState",
     "StudyPlan",
     "Thread",
     "ThreadEvent",
     "User",
     "UserActivityStreak",
     "UserKnowledgeState",
+    "UserProfile",
     "WrongBookItem",
 ]

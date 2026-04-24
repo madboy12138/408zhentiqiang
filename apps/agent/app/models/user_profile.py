@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, String, func, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+from app.models.message import JSONB_TYPE
+
+
+class UserProfile(Base):
+    __tablename__ = "user_profile"
+    __table_args__ = (
+        CheckConstraint(
+            "coach_persona IS NULL OR coach_persona IN ('gentle','sparring','balanced')",
+            name="ck_user_profile_coach_persona",
+        ),
+        CheckConstraint(
+            "onboarding_status IN ('not_started','in_progress','completed','skipped')",
+            name="ck_user_profile_onboarding_status",
+        ),
+        Index("idx_user_profile_onboarding_status", "onboarding_status"),
+        {"schema": "kaoyan_agent"},
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        Integer,
+        ForeignKey("public.users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    coach_persona: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    self_assessment_history: Mapped[list] = mapped_column(
+        JSONB_TYPE,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'"),
+    )
+    onboarding_status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="not_started",
+        server_default="not_started",
+    )
+    onboarding_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )

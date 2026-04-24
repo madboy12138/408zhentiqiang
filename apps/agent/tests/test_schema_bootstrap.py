@@ -14,6 +14,8 @@ def test_agent_metadata_includes_expected_tables() -> None:
     assert "kaoyan_agent.threads" in table_names
     assert "kaoyan_agent.messages" in table_names
     assert "kaoyan_agent.thread_events" in table_names
+    assert "kaoyan_agent.user_profile" in table_names
+    assert "kaoyan_agent.session_state" in table_names
     assert "kaoyan_agent.idempotency_keys" in table_names
     assert "kaoyan_agent.self_assessments" in table_names
     assert "kaoyan_agent.learning_activities" in table_names
@@ -33,6 +35,12 @@ def test_agent_metadata_includes_expected_tables() -> None:
     assert "kaoyan_agent.plan_generations" in table_names
     assert "public.wrong_book_items" in table_names
 
+    message_columns = set(Base.metadata.tables["kaoyan_agent.messages"].columns.keys())
+    assert {"origin", "coach_persona", "previous_version_id"} <= message_columns
+
+    thread_event_columns = set(Base.metadata.tables["kaoyan_agent.thread_events"].columns.keys())
+    assert {"payload_schema_version", "deferred_at", "deferred_reason"} <= thread_event_columns
+
 
 def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     engine = create_engine(f"sqlite:///{(tmp_path / 'agent.db').as_posix()}", connect_args={"check_same_thread": False})
@@ -46,6 +54,8 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "threads" in names
     assert "messages" in names
     assert "thread_events" in names
+    assert "user_profile" in names
+    assert "session_state" in names
     assert "idempotency_keys" in names
     assert "self_assessments" in names
     assert "learning_activities" in names
@@ -66,7 +76,7 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "wrong_book_items" in names
 
 
-def test_agent_alembic_head_remains_slice9_adhoc_learning() -> None:
+def test_agent_alembic_head_remains_phase1_deferred_events() -> None:
     versions_dir = Path(__file__).resolve().parents[1] / "alembic" / "versions"
     revisions = sorted(path.stem for path in versions_dir.glob("*.py"))
-    assert revisions[-1] == "0007_slice9_adhoc_learning"
+    assert revisions[-1] == "0011_deferred_events"
