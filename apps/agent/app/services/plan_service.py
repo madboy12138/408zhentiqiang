@@ -80,12 +80,18 @@ def create_pending_plan_card(
 
     confidence_level = compute_plan_confidence(db, user_id=user_id, diagnostic_test_id=diagnostic_test_id)
     is_first_plan = is_first_plan_for_user(db, user_id=user_id)
+    previous_plan_id = db.scalar(
+        select(StudyPlan.id)
+        .where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True)))
+        .limit(1)
+    )
 
     return build_pending_plan_card(
         generation_id=str(generation.id),
         diagnostic_test_id=diagnostic_test_id,
         confidence_level=confidence_level,
         is_first_plan=is_first_plan,
+        previous_plan_id=str(previous_plan_id) if previous_plan_id else None,
     )
 
 
@@ -122,6 +128,7 @@ def build_pending_plan_card(
     scope: str = PLAN_CARD_DEFAULT_SCOPE,
     confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
     is_first_plan: bool = False,
+    previous_plan_id: str | None = None,
 ) -> dict:
     return _PLAN_GENERATOR.generate_pending_card(
         PendingPlanInput(
@@ -130,6 +137,7 @@ def build_pending_plan_card(
             scope=scope,
             confidence_level=confidence_level,
             is_first_plan=is_first_plan,
+            previous_plan_id=previous_plan_id,
         )
     )
 
@@ -202,6 +210,11 @@ def _persist_plan_generation_sync(
             valid_to = date.fromisoformat(outcome.request_json["valid_to"])
             tasks_payload: list[dict] = []
             if outcome.status == "succeeded":
+                previous_plan_id = db.scalar(
+                    select(StudyPlan.id)
+                    .where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True)))
+                    .limit(1)
+                )
                 plan = StudyPlan(
                     user_id=user_id,
                     valid_from=valid_from,
@@ -211,6 +224,8 @@ def _persist_plan_generation_sync(
                         "generation_id": str(generation.id),
                         "rationale": outcome.rationale,
                         "request": outcome.request_json,
+                        "diagnostic_test_id": str(generation.diagnostic_test_id) if generation.diagnostic_test_id else None,
+                        "previous_plan_id": str(previous_plan_id) if previous_plan_id else None,
                     },
                 )
                 db.add(plan)
