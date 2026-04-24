@@ -183,6 +183,41 @@ def test_guard_rejects_llm_system_field_overwrite() -> None:
         )
 
 
+def test_guard_deny_list_enforced_without_llm_declaration() -> None:
+    from app.orchestrator.nodes.guard import validate_card_payload
+
+    llm_payload = {
+        "question_uid": "fake-uid-from-llm",
+        "sequence_number": 1,
+        "total_questions": 1,
+        "options": [{"key": "A", "text": "伪造题目"}],
+        "context": "practice",
+        "mode": "practice",
+    }
+    with pytest.raises(GuardRejected) as exc_info:
+        validate_card_payload("question_card", llm_payload, source="llm")
+    assert exc_info.value.code == "system_field_overwrite"
+
+
+def test_guard_deny_list_allows_system_source() -> None:
+    from app.orchestrator.nodes.guard import validate_card_payload
+
+    system_payload = dict(VALID_BASE_PAYLOADS["question_card"])
+    validate_card_payload("question_card", system_payload, source="system")
+
+
+def test_guard_deny_list_covers_retrospective_summary() -> None:
+    with pytest.raises(GuardRejected) as exc_info:
+        validate_system_fields(
+            {
+                "segments": {"header": {"total_minutes": 90}},
+            },
+            source="llm",
+            card_type="daily_retrospective",
+        )
+    assert exc_info.value.code == "system_field_overwrite"
+
+
 def test_guard_accepts_complete_card_part() -> None:
     card = {
         "type": "card",

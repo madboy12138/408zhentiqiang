@@ -112,6 +112,110 @@ class GreetingPayload(_PayloadModel):
     streak_days: int
 
 
+SYSTEM_FIELD_DENY_LIST: dict[str, frozenset[str]] = {
+    "question_card": frozenset(
+        {
+            "question_uid",
+            "sequence_number",
+            "total_questions",
+            "options",
+            "answer",
+            "correct_answer",
+        }
+    ),
+    "practice_question": frozenset(
+        {
+            "question_uid",
+            "sequence_number",
+            "total_questions",
+            "options",
+            "answer",
+            "correct_answer",
+        }
+    ),
+    "review_question": frozenset(
+        {
+            "question_uid",
+            "sequence_number",
+            "total_questions",
+            "options",
+            "answer",
+            "correct_answer",
+        }
+    ),
+    "diagnostic_test": frozenset(
+        {
+            "diagnostic_test_id",
+            "phase",
+            "questions",
+            "answers",
+        }
+    ),
+    "session_summary": frozenset(
+        {
+            "session_id",
+            "correct",
+            "total",
+            "accuracy",
+            "time_spent_ms",
+            "total_time_ms",
+        }
+    ),
+    "practice_summary": frozenset(
+        {
+            "session_id",
+            "correct",
+            "total",
+            "accuracy",
+            "time_spent_ms",
+            "total_time_ms",
+        }
+    ),
+    "review_summary": frozenset(
+        {
+            "session_id",
+            "correct",
+            "total",
+            "accuracy",
+            "time_spent_ms",
+            "total_time_ms",
+        }
+    ),
+    "concept_explanation_card": frozenset(
+        {
+            "concept_explanation_id",
+            "point_id",
+            "point_name",
+            "subject",
+            "chapter",
+            "alignment",
+        }
+    ),
+    "wrong_book_card": frozenset(
+        {
+            "due_today_count",
+            "total_open_count",
+            "recent_added_count",
+        }
+    ),
+    "daily_retrospective": frozenset(
+        {
+            "retrospective_id",
+            "local_date",
+            "status",
+            "segments.header",
+            "segments.evidence",
+            "segments.mastery",
+        }
+    ),
+    "self_assessment": frozenset(
+        {
+            "subjects",
+        }
+    ),
+}
+
+
 PAYLOAD_MODELS: dict[str, type[_PayloadModel]] = {
     "plan_card": PlanCardPayload,
     "question_card": QuestionCardPayload,
@@ -257,10 +361,13 @@ def _reject(code: str, message: str, *, field: str | None = None) -> None:
 
 
 def _card_source(card: dict, source: str | None = None) -> str:
+    meta = card.get("meta") if isinstance(card.get("meta"), dict) else {}
+    declared = meta.get("source")
+    if declared:
+        return str(declared)
     if source:
         return source
-    meta = card.get("meta") if isinstance(card.get("meta"), dict) else {}
-    return str(meta.get("source") or "system")
+    return "system"
 
 
 def _path_exists(payload: dict, path: str) -> bool:
@@ -285,19 +392,29 @@ def _merge_card_patch(card: dict, patch: dict) -> dict:
     return next_card
 
 
-def validate_system_fields(payload: dict, *, source: str) -> None:
+def validate_system_fields(payload: dict, *, source: str, card_type: str | None = None) -> None:
     if source != CARD_SOURCE_LLM:
         return
+
+    deny_list = SYSTEM_FIELD_DENY_LIST.get(card_type or "", frozenset())
+    enforced_hits = sorted(field for field in deny_list if _path_exists(payload, field))
+    if enforced_hits:
+        _reject(
+            "system_field_overwrite",
+            f"LLM 输出不得写入硬数据字段: {','.join(enforced_hits)}",
+            field="payload",
+        )
+
     system_fields = payload.get("system_fields")
     if system_fields is None:
         return
     if not isinstance(system_fields, list) or not all(isinstance(item, str) for item in system_fields):
         _reject("system_fields_invalid", "payload.system_fields 必须是字符串数组", field="payload.system_fields")
-    protected_hits = [field for field in system_fields if field != "system_fields" and _path_exists(payload, field)]
-    if protected_hits:
+    declared_hits = [field for field in system_fields if field != "system_fields" and _path_exists(payload, field)]
+    if declared_hits:
         _reject(
             "system_field_overwrite",
-            f"LLM 输出不得写入硬数据字段: {','.join(sorted(protected_hits))}",
+            f"LLM 输出不得写入硬数据字段: {','.join(sorted(declared_hits))}",
             field="payload.system_fields",
         )
 
@@ -323,7 +440,7 @@ def validate_card_payload(card_type: str, payload: dict, *, source: str = "syste
         field_path = ".".join(str(part) for part in exc.absolute_path)
         _reject("jsonschema_payload_invalid", exc.message, field=f"payload.{field_path}" if field_path else "payload")
 
-    validate_system_fields(payload, source=source)
+    validate_system_fields(payload, source=source, card_type=card_type)
     return parsed.model_dump(mode="json")
 
 
