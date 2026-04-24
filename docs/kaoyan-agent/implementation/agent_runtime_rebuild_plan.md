@@ -652,10 +652,10 @@ async def generate_plan(
 **Playwright E2E spec 同步退役**（已前置到 Phase 9 前执行，理由见下）：
 
 - 锚定在老 View 路由（`/mock-exam` / `/exam-select` / `/wrong-book` 等）的 E2E spec **在 Phase 9 前已删除**，不等 View 本身退役。理由：单人 + 未上线 (A 语境) 下老 E2E 的"回归兜底"价值为零（没真实用户流量），留着只增加 CI 时间和维护心智。
-- 已删除清单（18 个）：`exam-*` 系 / `mock-exam-*` 系 / `wrong-book-exam-switch` / `profile-subject-switch` / `route-navigation` / `slice{7,8,9}-*` / `welcome.*` / `smoke.*` / `desktop-ux-audit` / `auth-refresh`
+- 已删除清单（18 个）：`exam-*` 系 / `mock-exam-*` 系 / `wrong-book-exam-switch` / `profile-subject-switch` / `route-navigation` / `slice{7,8,9}-*` / `welcome.*` / `smoke.*` / `desktop-ux-audit` / 老版 `auth-refresh`
 - 连带清理孤儿 helper：`tests/helpers/examSession.js` / `tests/helpers/desktopUxAudit.js`
 - 保留的 E2E（6 个）：`agent-home-layout.{edge,mobile}.spec.js` / `agent-card-surface.{edge,mobile}.spec.js`（Phase 7 新 runtime）+ `auth-errors.edge.spec.js` / `account-recovery.edge.spec.js`（apps/api 认证层，与 Agent runtime 架构无关）
-- 未来真上线前需补一条 `auth-refresh` 在 AgentHome 上的新 E2E（原 spec 走 `/mock-exam`，已随老路由退役一并删除）
+- 已补 `auth-refresh` 在 AgentHome 上的新 E2E（原 spec 走 `/mock-exam`，已随老路由退役一并删除）
 
 ---
 

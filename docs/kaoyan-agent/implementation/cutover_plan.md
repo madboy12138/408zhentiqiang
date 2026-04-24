@@ -28,19 +28,13 @@ Phase 9b 产出，给未来上线那天的自己看的 checklist。
 | **DeepSeek API key** | `DEEPSEEK_API_KEY` env 35 chars | 生产 key（与 dev key 分离）+ 充足配额 |
 | **LangGraph checkpointer** | `langgraph_checkpoints` schema 自建 | 生产库首次连上时 `PostgresSaver.setup()` 幂等执行 |
 
-### 1.2 9a known-fail 清单（上线前必须恢复）
+### 1.2 9a known-fail 恢复状态
 
-Phase 9a smoke 跑通 8/10，以下 2 个测试被标记 `test.fixme()` 跳过：
+Phase 9a 的 2 个 `account-recovery.edge.spec.js` skipped case 已恢复：
 
-- [apps/web/tests/account-recovery.edge.spec.js](../../../apps/web/tests/account-recovery.edge.spec.js) 整个 `test.describe.serial`（2 case）
-  - **case 1** "忘记密码后可以回到登录并用新密码登录"：`.dev-code-tip` 在 dev server + 真后端流程下未能在 120s 内渲染，`forgotDialog.locator('.dev-code-tip').textContent()` 超时
-  - **case 2** "头像上传成功后会即时生效"：因同 `describe.serial` 前一个超时而 `did not run`
-  - **可能原因**：后端 dev mode 下 `/api/v1/auth/request-reset-code` 返回 devCode 的条件漂移；或前端 `useAuthRecoveryState.forgotDevCode` 填入时机问题；或 dev server 冷启动 flaky
-  - **恢复动作**：起 `pnpm --filter @zhentiqiang/web dev` + `uvicorn app.main:app`（apps/api），手动走一遍忘记密码，DevTools 看 `.dev-code-tip` 是否渲染 + 后端返回体是否含 devCode。修完 unskip，重跑 `npm run test:e2e` 期望 10/10 通过
-
-已删除待上线补新版的 spec：
-
-- `apps/web/tests/auth-refresh.edge.spec.js`（原走 `/mock-exam`，Playwright 老 spec 退役 commit `4d9d398` 一并删除）。上线前需为 AgentHome 新路径重写 `auth-refresh` 场景（登录 → token 过期 → 自动 refresh → 保持在 AgentHome）
+- [apps/web/tests/account-recovery.edge.spec.js](../../../apps/web/tests/account-recovery.edge.spec.js) 已移除 `test.fixme()`
+- [apps/web/src/components/ForgotPasswordDialog.vue](../../../apps/web/src/components/ForgotPasswordDialog.vue) 已恢复 `.dev-code-tip` 渲染，dev mode 下可直接读取后端返回的 `devCode`
+- `auth-refresh` 已按 AgentHome 新路径重写：[apps/web/tests/auth-refresh.edge.spec.js](../../../apps/web/tests/auth-refresh.edge.spec.js)
 
 ### 1.3 Playwright 当前覆盖范围（上线阈值参考）
 
@@ -52,7 +46,7 @@ Phase 9a smoke 跑通 8/10，以下 2 个测试被标记 `test.fixme()` 跳过�
 | `agent-card-surface.edge.spec.js` + `.mobile.spec.js` | canvas/immersive/modal 三态切换 + 窄屏降级 + 延迟首句取消 + 划选问 AI |
 | `auth-errors.edge.spec.js` | 4 个认证错误态（mock 后端） |
 | `account-recovery.edge.spec.js` | 忘记密码 + 头像上传（上线前必须从 fixme 恢复） |
-| `auth-refresh.*.spec.js`（待重写） | AgentHome 上的 token 自动 refresh |
+| `auth-refresh.edge.spec.js` | AgentHome 上的 token 自动 refresh |
 
 ---
 
@@ -79,6 +73,8 @@ Phase 9a 的 [9a_langgraph_load.json](reports/phase9/9a_langgraph_load.json) 是
 
 - 10-20 并发（DeepSeek 账单可控），每用户 1-2 次 conversation + 1 次卡生成
 - `llm_calls: true`、`database: prod_postgres_mirror`
+- 脚本入口：`apps/agent/scripts/phase9_langgraph_load.py --users 10 --llm-calls --conversation-rounds 1 --database-label prod_postgres_mirror`
+- 如 DeepSeek 环境未配置 v4-pro，可临时加 `--conversation-model deepseek-chat` 验证脚本链路；正式压测仍以目标上线模型为准
 - 目标：v4-pro conversation p95 ≤ 6s、v4-pro generator p95 ≤ 12s（DeepSeek 国内典型延迟 + 结构化输出 + thinking 关的观察值，可按实测调整阈值）
 - 失败时不要盲目加并发 —— 看是 DeepSeek rate limit 还是自身代码 hot path
 
@@ -92,7 +88,7 @@ Phase 9a 的 [9a_langgraph_load.json](reports/phase9/9a_langgraph_load.json) 是
 - [ ] 最终数据快照（pg_dump 生产主库 + Redis SAVE）
 - [ ] 确认 `agent_runtime_v2_enabled = False`（当前默认，见 `apps/agent/app/core/config.py`）
 - [ ] 确认以下都已通过：
-  - [ ] `node scripts/phase9-agent-9a.mjs --with-playwright` 全绿（10/10，含恢复的 account-recovery）
+  - [ ] `node scripts/phase9-agent-9a.mjs --with-playwright` 全绿（当前覆盖为 11/11，含恢复的 account-recovery 与新增 auth-refresh）
   - [ ] 9a known-fail 清单全部清零
   - [ ] 真 LLM 补充压测产出报告
 
@@ -181,7 +177,12 @@ redis-cli --scan --pattern 'deferred:*' | xargs redis-cli del
 agent_runtime_v2_enabled: bool | str = False
 ```
 
-Phase 10 前还没有代码在读取此 flag。Phase 10 的"老 service 退役前夜"任务之一是：在所有 `apps/agent/app/api/v1/*.py` 路由入口加入分流逻辑，`if settings.agent_runtime_v2_enabled: await orchestrator.invoke(...) else: old_service.handle(...)`。
+当前已接入读取点：
+
+- [apps/agent/app/api/v1/threads.py](../../../apps/agent/app/api/v1/threads.py)：`POST /threads/{thread_id}/messages` 在 `agent_runtime_v2_enabled = true` 时走 `run_agent_runtime_v2_turn`，否则保留旧 `run_onboarding_turn` / `run_orchestrated_turn` / `run_inline_streaming_turn`
+- [apps/agent/app/api/v1/health.py](../../../apps/agent/app/api/v1/health.py)：`/healthz` 返回当前 flag 状态，方便切换前后确认
+
+`cards/action`、`onboarding/skip-to-plan`、`snippet-question` 等非通用对话入口仍保持原业务路径；Phase 10 删除旧 service 前再按实际保留能力逐项清理。
 
 ### 5.2 上线后生命周期
 
