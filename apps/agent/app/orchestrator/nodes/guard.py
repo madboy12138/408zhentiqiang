@@ -308,7 +308,7 @@ PAYLOAD_JSON_SCHEMAS["review_summary"] = PAYLOAD_JSON_SCHEMAS["session_summary"]
 
 
 ALLOWED_STATE_TRANSITIONS: dict[str, set[str]] = {
-    "pending": {"pending", "active", "in_progress", "dismissed", "error", "failed"},
+    "pending": {"pending", "active", "in_progress", "completed", "dismissed", "error", "failed"},
     "active": {"active", "pending", "submitted", "completed", "dismissed", "error", "failed"},
     "in_progress": {"in_progress", "submitted", "completed", "dismissed", "error", "failed"},
     "submitted": {"submitted", "completed", "dismissed", "error", "failed"},

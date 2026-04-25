@@ -26,7 +26,7 @@ from app.generators.plan import (
     PlanGenerator,
     PlanTaskInput,
 )
-from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessment, StudyPlan, Thread
+from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessment, StudyPlan, Thread, UserProfile
 from app.services import background_tasks
 from app.services.plan.llm import PlanGenerationOutcome, generate_plan_preview
 from app.services.thread_events import append_card_update_event, emit_assistant_message, find_owned_card, patch_message_card
@@ -216,6 +216,16 @@ def _rollover_payload(*, tasks: list[PlanTask], window_start: date, window_end: 
     }
 
 
+def _coerce_uuid_list(values) -> list[UUID]:
+    parsed: list[UUID] = []
+    for value in values or []:
+        try:
+            parsed.append(UUID(str(value)))
+        except (TypeError, ValueError):
+            continue
+    return parsed
+
+
 def mark_rollovers_for_user(db: Session, *, user_id: int, plan: StudyPlan, today: date | None = None) -> dict | None:
     local_today = today or _today_shanghai()
     window = _rollover_window(plan, local_today)
@@ -279,6 +289,11 @@ def _persist_plan_generation_sync(
                 return
 
             now = now_utc()
+            generation_meta = generation.response_json if isinstance(generation.response_json, dict) else {}
+            autopilot_scheduled = bool(generation_meta.get("autopilot_scheduled"))
+            rollover_source_task_ids = _coerce_uuid_list(generation_meta.get("rollover_task_ids"))
+            profile = db.get(UserProfile, user_id)
+            auto_activate = bool(autopilot_scheduled and profile and profile.plan_autopilot_adopted_at)
             generation.status = outcome.status
             generation.request_json = outcome.request_json
             generation.response_json = outcome.response_json
@@ -290,6 +305,7 @@ def _persist_plan_generation_sync(
             valid_from = date.fromisoformat(outcome.request_json["valid_from"])
             valid_to = date.fromisoformat(outcome.request_json["valid_to"])
             tasks_payload: list[dict] = []
+            rollover_payload: dict | None = None
             if outcome.status == "succeeded":
                 previous_plan_id = db.scalar(
                     select(StudyPlan.id)
@@ -300,15 +316,25 @@ def _persist_plan_generation_sync(
                     user_id=user_id,
                     valid_from=valid_from,
                     valid_to=valid_to,
-                    is_active=False,
+                    is_active=auto_activate,
                     generation_context_json={
                         "generation_id": str(generation.id),
                         "rationale": outcome.rationale,
                         "request": outcome.request_json,
                         "diagnostic_test_id": str(generation.diagnostic_test_id) if generation.diagnostic_test_id else None,
                         "previous_plan_id": str(previous_plan_id) if previous_plan_id else None,
+                        "is_autopilot": auto_activate,
+                        "rollover_source_task_ids": [str(task_id) for task_id in rollover_source_task_ids],
                     },
                 )
+                if auto_activate:
+                    old_active = db.scalars(
+                        select(StudyPlan)
+                        .where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True)))
+                        .with_for_update()
+                    ).all()
+                    for item in old_active:
+                        item.is_active = False
                 db.add(plan)
                 db.flush()
                 plan_id = str(plan.id)
@@ -331,6 +357,53 @@ def _persist_plan_generation_sync(
                     db.add(row)
                     db.flush()
                     tasks_payload.append(_serialize_task(row))
+                rollover_candidates: list[PlanTask] = []
+                if rollover_source_task_ids:
+                    source_tasks = db.scalars(
+                        select(PlanTask)
+                        .where(and_(PlanTask.user_id == user_id, PlanTask.id.in_(rollover_source_task_ids)))
+                        .order_by(PlanTask.date.asc(), PlanTask.sort_order.asc(), PlanTask.id.asc())
+                        .with_for_update()
+                    ).all()
+                    for source_task in source_tasks:
+                        source_task.status = "rolled_over"
+                        source_task.completed_at = None
+                        source_task.skipped_at = None
+                        clone = PlanTask(
+                            plan_id=plan.id,
+                            user_id=user_id,
+                            date=valid_from,
+                            section=source_task.section,
+                            task_type=source_task.task_type,
+                            exam_code=source_task.exam_code,
+                            mock_exam_year=source_task.mock_exam_year,
+                            task_source="rollover",
+                            source=source_task.source,
+                            ref_json=source_task.ref_json,
+                            point_ids=list(source_task.point_ids or []),
+                            estimated_minutes=int(source_task.estimated_minutes or 0),
+                            title=source_task.title,
+                            narrative=source_task.narrative,
+                            sort_order=len(tasks_payload) + 1,
+                            status="rolled_over",
+                            rolled_from_task_id=source_task.id,
+                            rolled_count=min(int(source_task.rolled_count or 0) + 1, 3),
+                        )
+                        db.add(clone)
+                        db.flush()
+                        rollover_candidates.append(clone)
+                        tasks_payload.append(_serialize_task(clone))
+                rollover_payload = _rollover_payload(
+                    tasks=rollover_candidates,
+                    window_start=valid_from,
+                    window_end=valid_from,
+                    source="weekly_autopilot",
+                )
+                if rollover_payload:
+                    plan.generation_context_json = {
+                        **(plan.generation_context_json or {}),
+                        "rollover": rollover_payload,
+                    }
 
             located = find_owned_card(db, user_id=user_id, card_id=UUID(card_id))
             original_payload = located.card.get("payload") or {}
@@ -349,6 +422,8 @@ def _persist_plan_generation_sync(
                     rationale=outcome.rationale,
                     tasks=[PlanTaskInput.model_validate(task) for task in tasks_payload],
                     is_template=False,
+                    rollover=rollover_payload if outcome.status == "succeeded" else None,
+                    state="completed" if auto_activate and outcome.status == "succeeded" else "active",
                     error={
                         "code": outcome.error_code,
                         "message": outcome.error_message,
@@ -359,6 +434,10 @@ def _persist_plan_generation_sync(
             )
             patch_message_card(located.message, card_id=UUID(card_id), patch=patch)
             append_card_update_event(db, message=located.message, card_id=UUID(card_id), patch=patch)
+            if generation_meta.get("async_retry") and outcome.status == "succeeded":
+                home_thread = db.scalar(select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).limit(1))
+                if home_thread is not None:
+                    emit_assistant_message(db, thread=home_thread, content=[{"type": "text", "text": "你的计划已生成。"}])
             db.commit()
         except Exception:
             db.rollback()
@@ -418,6 +497,13 @@ def adopt_plan(db: Session, *, user_id: int, plan_id: str) -> dict:
         item.is_active = False
 
     plan.is_active = True
+    profile = db.get(UserProfile, user_id)
+    if profile is None:
+        profile = UserProfile(user_id=user_id)
+        db.add(profile)
+        db.flush()
+    if profile.plan_autopilot_adopted_at is None:
+        profile.plan_autopilot_adopted_at = now
     activity = LearningActivity(
         user_id=user_id,
         type="plan_adoption",

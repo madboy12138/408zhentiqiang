@@ -133,7 +133,7 @@ class PlanGenerationResultPatchInput(BaseModel):
     rationale: str = Field(min_length=1, max_length=240)
     tasks: list[PlanTaskInput] = Field(default_factory=list)
     error: PlanErrorPayload | None = None
-    state: Literal["active"] = "active"
+    state: Literal["active", "completed"] = "active"
     is_template: bool = False
     rollover: dict | None = None
     previous_plan_id: str | None = None
@@ -285,7 +285,9 @@ class PlanGenerator:
         return {
             "state": data.state,
             "payload": payload_data,
-            "actions": self.active_actions(plan_available=data.plan_id is not None),
+            "actions": self.management_actions()
+            if data.state == "completed" and data.plan_id is not None
+            else self.active_actions(plan_available=data.plan_id is not None),
         }
 
     def generate_pending_patch(self, data: PendingPlanInput, *, clear_plan_fields: bool = False) -> dict:

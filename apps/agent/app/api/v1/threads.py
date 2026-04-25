@@ -30,6 +30,7 @@ from app.services.inline_service import run_inline_streaming_turn, run_orchestra
 from app.services.agent_runtime_service import run_agent_runtime_v2_turn
 from app.services.onboarding_dialog_service import run_onboarding_turn
 from app.services.onboarding_service import derive_onboarding_stage
+from app.services.plan.autopilot import handle_autopilot_control_intent
 from app.services.thread_service import (
     build_thread_stream,
     create_or_get_thread,
@@ -178,6 +179,15 @@ def post_inline_message(
         user_message = write_user_message(db, thread=thread, text=text, context_snapshot=context_snapshot)
         response = {"message_id": str(user_message.id), "thread_id": str(thread.id)}
         cache_inline_response(db, user_id=current_user.user_id, key=key, response=response)
+        handled_autopilot_control = (
+            thread.kind == "home"
+            and handle_autopilot_control_intent(
+                db,
+                user_id=current_user.user_id,
+                thread=thread,
+                text=text,
+            )
+        )
         if agent_runtime_v2_enabled():
             runner = run_agent_runtime_v2_turn
         elif thread.kind == "home":
@@ -193,13 +203,14 @@ def post_inline_message(
         db.rollback()
         raise api_error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "发送消息失败，请稍后重试") from exc
 
-    background_tasks.submit(
-        lambda: runner(
-            thread_id=thread_id,
-            user_id=current_user.user_id,
-            user_message_id=user_message.id,
+    if not handled_autopilot_control:
+        background_tasks.submit(
+            lambda: runner(
+                thread_id=thread_id,
+                user_id=current_user.user_id,
+                user_message_id=user_message.id,
+            )
         )
-    )
     return InlineMessageResponse(**response)
 
 

@@ -30,6 +30,7 @@ from app.services.plan.orchestrator import (
     submit_plan_generation,
 )
 from app.services.plan.auto_done import check_and_complete
+from app.services.plan.autopilot import handle_autopilot_control_intent, is_disable_autopilot_intent
 from app.services.plan.phases import (
     COLD_START_FOUNDATION_RATIOS,
     PHASE_LABELS,
@@ -66,6 +67,8 @@ __all__ = [
     "ensure_skip_to_plan_card",
     "generate_plan_preview",
     "get_exam_date",
+    "handle_autopilot_control_intent",
+    "is_disable_autopilot_intent",
     "is_foundation_cold_start",
     "is_first_plan_for_user",
     "load_latest_plan_card",
