@@ -43,10 +43,11 @@ def _stage_topic(stage: OnboardingStage) -> str:
     return _STAGE_TOPIC.get(stage, "继续建档")
 
 
-def _build_messages(stage: OnboardingStage, user_text: str) -> list[dict]:
+def _build_messages(stage: OnboardingStage, user_text: str, time_context: dict) -> list[dict]:
     payload = {
         "stage_topic": _stage_topic(stage),
         "user_text": user_text,
+        "time": time_context,
     }
     user_message = json.dumps(payload, ensure_ascii=False)
     user_message = user_message + '\n\n请输出严格 JSON：{"reply": "..."}'
@@ -56,9 +57,11 @@ def _build_messages(stage: OnboardingStage, user_text: str) -> list[dict]:
     ]
 
 
-async def call_freeform_llm(stage: OnboardingStage, user_text: str) -> str:
+async def call_freeform_llm(
+    stage: OnboardingStage, user_text: str, *, time_context: dict
+) -> str:
     """调 DeepSeek 处理 meta-question。失败 → 模板回答。"""
-    messages = _build_messages(stage, user_text)
+    messages = _build_messages(stage, user_text, time_context)
     try:
         raw: Any = await deepseek.chat_completion_json(
             messages=messages,

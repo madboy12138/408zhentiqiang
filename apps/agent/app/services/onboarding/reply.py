@@ -121,6 +121,7 @@ def _build_messages(
     state: OnboardingState,
     transition: StateTransition,
     user_text: str,
+    time_context: dict,
 ) -> list[dict]:
     payload = {
         "current_stage": state.current_stage.value,
@@ -128,6 +129,7 @@ def _build_messages(
         "committed_summary_human": _humanize_committed(state, transition),
         "this_turn": _humanize_this_turn(transition),
         "user_text": user_text,
+        "time": time_context,
     }
     user_message = json.dumps(payload, ensure_ascii=False)
     return [
@@ -140,12 +142,14 @@ async def call_reply_llm(
     state: OnboardingState,
     transition: StateTransition,
     user_text: str,
+    *,
+    time_context: dict,
 ) -> str:
     """调 DeepSeek 生成 reply_text。失败 → compose_template_reply 兜底。
 
     使用 json mode 包装一层 {"reply": "..."}，复用现有 chat_completion_json。
     """
-    messages = _build_messages(state, transition, user_text)
+    messages = _build_messages(state, transition, user_text, time_context)
     try:
         raw = await deepseek.chat_completion_json(
             messages=messages,

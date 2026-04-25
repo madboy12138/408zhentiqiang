@@ -30,19 +30,24 @@ def _get_prompt() -> str:
     return _PROMPT_BODY
 
 
-def _build_messages(state: OnboardingState, user_text: str) -> list[dict]:
-    state_summary = state.to_summary_dict()
-    summary_json = json.dumps(state_summary, ensure_ascii=False)
-    user_payload = f"{user_text}\n\nSTATE: {summary_json}"
+def _build_messages(state: OnboardingState, user_text: str, time_context: dict) -> list[dict]:
+    payload = {
+        "text": user_text,
+        "state": state.to_summary_dict(),
+        "time": time_context,
+    }
+    user_payload = json.dumps(payload, ensure_ascii=False)
     return [
         {"role": "system", "content": _get_prompt()},
         {"role": "user", "content": user_payload},
     ]
 
 
-async def call_extraction_llm(state: OnboardingState, user_text: str) -> ExtractionResult:
+async def call_extraction_llm(
+    state: OnboardingState, user_text: str, *, time_context: dict
+) -> ExtractionResult:
     """调 DeepSeek 抽字段。失败 → 返回 empty()，让上层走 fallback。"""
-    messages = _build_messages(state, user_text)
+    messages = _build_messages(state, user_text, time_context)
     try:
         raw = await deepseek.chat_completion_json(
             messages=messages,

@@ -9,11 +9,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Iterable, Optional
 
 from app.cards.self_assessment import SECTIONS
 from app.services.onboarding.stage import LEVEL_RANK, LEVELS, OnboardingStage, SECTION_ORDER
 from app.services.onboarding.state import OnboardingState
+from app.services.onboarding.time_context import (
+    default_exam_year,
+    today_shanghai,
+    valid_exam_years,
+)
 
 
 # ---------- LLM 抽取结果（structured） ----------
@@ -57,7 +63,6 @@ class StateTransition:
 
 _LEVEL_SET = set(LEVELS)
 _VALID_MODES = {"sequential", "parallel"}
-_VALID_YEARS = {2026, 2027, 2028}
 
 
 def _section_pair(item: Any) -> Optional[tuple[str, str]]:
@@ -89,11 +94,11 @@ def _validate_minutes(value: Any) -> tuple[bool, Optional[int]]:
     return False, None
 
 
-def _validate_year(value: Any) -> tuple[bool, Optional[int]]:
+def _validate_year(value: Any, *, today: date) -> tuple[bool, Optional[int]]:
     n = _coerce_int(value)
     if n is None:
         return False, None
-    if n in _VALID_YEARS:
+    if n in set(valid_exam_years(today)):
         return True, n
     return False, None
 
@@ -105,9 +110,9 @@ def _default_minutes(field_name: str) -> int:
     return 120 if field_name == "daily_minutes_weekday" else 180
 
 
-def _default_year() -> int:
-    # B+ 设计：当前年份 + 1（按 2026 算 → 2027）
-    return 2027
+def _default_year(today: date) -> int:
+    # B+ 设计：默认 today.year + 1，若不可行则回退到最早合理年份
+    return default_exam_year(today)
 
 
 def smart_mode_proposal(state_sections: dict[str, Optional[str]]) -> dict:
@@ -164,7 +169,7 @@ def _missing_after(state: OnboardingState, committed: dict, auto_filled: dict) -
 
 
 def _compute_stop_signal_defaults(
-    state: OnboardingState, committed: dict, auto_filled: dict
+    state: OnboardingState, committed: dict, auto_filled: dict, *, today: date
 ) -> dict:
     """stop_signal_with_missing：把缺字段全部用合理默认补齐。"""
     snapshot = _missing_after(state, committed, auto_filled)
@@ -179,7 +184,7 @@ def _compute_stop_signal_defaults(
         elif fname == "daily_minutes_weekend":
             fill["profile"]["daily_minutes_weekend"] = _default_minutes(fname)
         elif fname == "exam_year":
-            fill["profile"]["exam_year"] = _default_year()
+            fill["profile"]["exam_year"] = _default_year(today)
         elif fname in ("learning_mode", "primary_subject"):
             # 走 smart proposal（Q4 默认 sequential + 最薄弱）
             mode_proposal = smart_mode_proposal(snapshot["sections_after"])
@@ -218,11 +223,18 @@ def _compute_next_stage(state: OnboardingState, committed: dict, auto_filled: di
 # ---------- 主入口：apply_extraction ----------
 
 
-def apply_extraction(state: OnboardingState, extraction: ExtractionResult) -> StateTransition:
+def apply_extraction(
+    state: OnboardingState,
+    extraction: ExtractionResult,
+    *,
+    today: date | None = None,
+) -> StateTransition:
     """纯 Python FSM 核心。给定当前 state + LLM 抽取结果，决定本轮要做什么。
 
     任何分支都可单测；每个 v1-v5 踩过的坑都对应一个 case。
+    today 用于 exam_year 校验/默认（不传则取上海时区今天）。
     """
+    today = today or today_shanghai()
     transition = StateTransition(intent=extraction.intent)
     committed: dict = {"sections": {}, "profile": {}}
     auto_filled: dict = {"sections": {}, "profile": {}}
@@ -254,7 +266,7 @@ def apply_extraction(state: OnboardingState, extraction: ExtractionResult) -> St
 
     raw_year = profile_raw.get("exam_year") if isinstance(profile_raw, dict) else None
     if raw_year is not None:
-        ok, value = _validate_year(raw_year)
+        ok, value = _validate_year(raw_year, today=today)
         if ok:
             committed["profile"]["exam_year"] = value
         else:
@@ -280,7 +292,7 @@ def apply_extraction(state: OnboardingState, extraction: ExtractionResult) -> St
     reasons: list[str] = []
 
     if intent == "skip_to_plan":
-        fill = _compute_stop_signal_defaults(state, committed, auto_filled)
+        fill = _compute_stop_signal_defaults(state, committed, auto_filled, today=today)
         _merge_fill(auto_filled, fill)
         if fill.get("sections") or fill.get("profile"):
             reasons.append("stop_signal_with_missing")
@@ -289,7 +301,7 @@ def apply_extraction(state: OnboardingState, extraction: ExtractionResult) -> St
         transition.next_stage = OnboardingStage.DONE_PLAN
 
     elif intent == "start_diagnostic":
-        fill = _compute_stop_signal_defaults(state, committed, auto_filled)
+        fill = _compute_stop_signal_defaults(state, committed, auto_filled, today=today)
         _merge_fill(auto_filled, fill)
         if fill.get("sections") or fill.get("profile"):
             reasons.append("stop_signal_with_missing")
@@ -323,7 +335,7 @@ def apply_extraction(state: OnboardingState, extraction: ExtractionResult) -> St
             close_to_completion = (
                 len(snapshot["missing_sections"]) + len(snapshot["missing_profile"]) <= 1
             )
-            propose_fill = _compute_stop_signal_defaults(state, committed, auto_filled)
+            propose_fill = _compute_stop_signal_defaults(state, committed, auto_filled, today=today)
             if close_to_completion:
                 _merge_fill(auto_filled, propose_fill)
                 if propose_fill.get("sections") or propose_fill.get("profile"):

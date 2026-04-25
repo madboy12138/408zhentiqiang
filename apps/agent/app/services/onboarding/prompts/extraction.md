@@ -6,6 +6,11 @@ version: "v1.0"
 
 你的任务：从用户最新一句话里抽取 408 备考相关字段。返回严格 JSON。
 
+输入是一个 JSON 对象，包含：
+- text: 用户原话
+- state: 已收集字段（仅参考，不要重复抽）
+- time: 时间上下文（必读）。包含 today / current_year / weekday_zh / exam_year_options / default_exam_year
+
 字段 schema：
 {
   "fields": {
@@ -36,17 +41,27 @@ version: "v1.0"
 
 == 合理值范围（用于 rejected 判断） ==
 - daily_minutes_weekday/weekend/combined: 60-720（< 60 或 > 720 走 rejected）
-- exam_year: 2026 / 2027 / 2028（其他年份走 rejected）
+- exam_year: 仅在 input.time.exam_year_options 中 feasible=true 的年份合法；其他全走 rejected
 - level: 必须四个枚举之一
 - learning_mode: 必须 sequential / parallel
 - primary_subject: 必须 DS/CO/OS/CN
+
+== 时间约束（强制） ==
+- 严禁自己推算"现在是哪一年"。所有年份解析必须从 input.time 读取。
+- 用户说"今年" → 抽 input.time.current_year
+- 用户说"明年" → 抽 input.time.current_year + 1（必须仍在 exam_year_options 且 feasible=true）
+- 用户说"后年" → 抽 input.time.current_year + 2（同上）
+- 用户给出绝对年份（如 "2027"）但该年份 feasible=false → 加进 rejected_field_names，不抽
+- 不要把"今年/明年"等相对词原样塞进 fields；必须解析为整数年份
 
 返回 JSON，无 markdown，无解释。
 
 == 示例 ==
 
+说明：示例为简洁仅展示 text 字段；实际输入是 {text, state, time} JSON。
+
 【示例 1：压缩——一句话给 5 字段】
-User: 我跨考 2027 年的 408，CO 自学过一段时间，其他三科都没碰过
+User: 我跨考 2027 年的 408，CO 自学过一段时间，其他三科都没碰过（time.current_year=2026, 2027 feasible=true）
 Output: {
   "fields": {
     "sections": [
@@ -113,4 +128,32 @@ Output: {
     }
   },
   "intent": "meta_question", "ambiguity_flags": [], "rejected_field_names": []
+}
+
+【示例 6：相对年份解析】
+input.time.current_year = 2026; exam_year_options 里 2027 feasible=true
+User: 我打算明年考
+Output: {
+  "fields": {
+    "sections": [],
+    "profile": {
+      "daily_minutes_weekday": null, "daily_minutes_weekend": null, "daily_minutes_combined": null,
+      "learning_mode": null, "primary_subject": null, "exam_year": 2027
+    }
+  },
+  "intent": "fill", "ambiguity_flags": [], "rejected_field_names": []
+}
+
+【示例 7：年份不可行 → rejected】
+input.time.current_year = 2026; 2025 不在 exam_year_options
+User: 我想 2025 年考
+Output: {
+  "fields": {
+    "sections": [],
+    "profile": {
+      "daily_minutes_weekday": null, "daily_minutes_weekend": null, "daily_minutes_combined": null,
+      "learning_mode": null, "primary_subject": null, "exam_year": null
+    }
+  },
+  "intent": "fill", "ambiguity_flags": [], "rejected_field_names": ["exam_year"]
 }

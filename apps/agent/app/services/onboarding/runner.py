@@ -37,6 +37,7 @@ from app.services.onboarding.rules import (
 )
 from app.services.onboarding.stage import OnboardingStage
 from app.services.onboarding.state import OnboardingState, load_state, persist_meta
+from app.services.onboarding.time_context import build_time_context, today_shanghai
 from app.services.plan import ensure_skip_to_plan_card, submit_plan_generation
 from app.services.plan.dialog_hooks import emit_exam_year_changed_hook
 from app.services.thread_events import emit_assistant_message
@@ -142,15 +143,21 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
         # 没有有效输入，啥也不做（防御性）
         return
 
+    # 整轮共享一份 today + time_context，避免不同 LLM/FSM 看到不同的"今天"。
+    today = today_shanghai()
+    time_context = build_time_context(today)
+
     # ---- 2. LLM #1: extraction ----
-    extraction = await call_extraction_llm(state, user_text)
+    extraction = await call_extraction_llm(state, user_text, time_context=time_context)
 
     # ---- 3. FSM apply_extraction（纯 Python） ----
-    transition = apply_extraction(state, extraction)
+    transition = apply_extraction(state, extraction, today=today)
 
     # ---- 4. 处理 FREEFORM_ESCAPE 子流程（不改 state） ----
     if transition.next_stage == OnboardingStage.FREEFORM_ESCAPE:
-        reply_text = await call_freeform_llm(state.current_stage, user_text)
+        reply_text = await call_freeform_llm(
+            state.current_stage, user_text, time_context=time_context
+        )
         with SessionLocal() as db:
             thread = _load_thread_locked(db, thread_id=thread_id, user_id=user_id)
             if thread is None:
@@ -187,7 +194,9 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
     with SessionLocal() as db:
         refreshed_state = load_state(db, user_id=user_id)
 
-    reply_text = await call_reply_llm(refreshed_state, transition, user_text)
+    reply_text = await call_reply_llm(
+        refreshed_state, transition, user_text, time_context=time_context
+    )
 
     # ---- 7. emit assistant message + 终态卡片 ----
     with SessionLocal() as db:
