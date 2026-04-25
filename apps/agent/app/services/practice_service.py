@@ -26,7 +26,7 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
-from app.services.plan_service import patch_plan_card_task_completed
+from app.services.plan import patch_plan_card_task_completed
 from app.services.practice_selection import select_practice_questions
 
 

@@ -29,7 +29,7 @@ from app.models import (
 )
 from app.orchestrator.graph import build_agent_graph
 from app.proactive.engine import ProactiveEngine
-from app.services.plan_service import compute_plan_confidence, is_first_plan_for_user, submit_plan_generation
+from app.services.plan import compute_plan_confidence, is_first_plan_for_user, submit_plan_generation
 from app.services.retrospective_service import aggregate_previous_day_evidence
 from app.services.review_selection import (
     count_due_review_items,
@@ -430,7 +430,7 @@ def run_plan_expiry_job(
                     user_id=user_id,
                     diagnostic_test_id=None,
                     status="pending",
-                    model=settings.deepseek_model,
+                    model=settings.deepseek_generator_model,
                     prompt_version=settings.llm_plan_prompt_version,
                     started_at=_utc(resolved_now),
                 )

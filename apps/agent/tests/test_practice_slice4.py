@@ -20,7 +20,7 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
-from app.services.plan_service import build_plan_card_from_plan
+from app.services.plan import build_plan_card_from_plan
 from app.services.practice_selection import (
     STRATEGY_BY_POINTS,
     STRATEGY_BY_SECTION,

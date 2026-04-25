@@ -20,7 +20,7 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
-from app.services.plan_service import build_plan_card_from_plan
+from app.services.plan import build_plan_card_from_plan
 from app.services.review_selection import STRATEGY_SRS_DUE_TODAY, select_review_items
 from app.services.thread_events import emit_assistant_message
 from tests.helpers import auth_headers, create_home_thread, post_card_action, read_thread_stream

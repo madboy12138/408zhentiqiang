@@ -13,7 +13,7 @@ from app.cards.plan_card import (
 from app.core.config import settings
 from app.generators.plan import PendingPlanInput, PlanGenerator
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
-from app.services.plan_service import adopt_plan, regenerate_plan, submit_plan_generation
+from app.services.plan import adopt_plan, regenerate_plan, submit_plan_generation
 
 
 _PLAN_GENERATOR = PlanGenerator()

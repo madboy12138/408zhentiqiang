@@ -17,7 +17,7 @@ from app.services import deepseek
 from app.services.diagnostic_service import build_diagnostic_card
 from app.services.handlers.self_assessment import apply_partial_self_assessment
 from app.services.onboarding_service import derive_onboarding_stage
-from app.services.plan_service import ensure_skip_to_plan_card, submit_plan_generation
+from app.services.plan import ensure_skip_to_plan_card, submit_plan_generation
 from app.services.thread_events import build_chips_part, emit_assistant_message
 
 

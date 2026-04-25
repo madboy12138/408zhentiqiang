@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import CurrentUser, get_current_user
 from app.db.session import get_db
-from app.services.plan_service import ensure_skip_to_plan_card, submit_plan_generation
+from app.services.plan import ensure_skip_to_plan_card, submit_plan_generation
 
 
 router = APIRouter()

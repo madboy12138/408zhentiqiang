@@ -249,7 +249,7 @@ def test_full_four_sections_triggers_diagnostic(sqlite_engine, monkeypatch) -> N
 def test_skip_to_plan_intent_emits_plan_card(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     _patch_onboarding_session(monkeypatch, SessionLocal)
-    monkeypatch.setattr("app.services.plan_service.background_tasks.submit", lambda _factory: None)
+    monkeypatch.setattr("app.services.plan.orchestrator.background_tasks.submit", lambda _factory: None)
     thread_id, message_id = _seed_home_user_message(SessionLocal, text="直接给我计划")
 
     async def fake_chat_completion_json(**_kwargs):

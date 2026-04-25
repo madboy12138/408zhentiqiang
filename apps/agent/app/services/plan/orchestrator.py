@@ -27,7 +27,7 @@ from app.generators.plan import (
 )
 from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessment, StudyPlan, Thread
 from app.services import background_tasks
-from app.services.llm_plan import PlanGenerationOutcome, generate_plan_preview
+from app.services.plan.llm import PlanGenerationOutcome, generate_plan_preview
 from app.services.thread_events import append_card_update_event, emit_assistant_message, find_owned_card, patch_message_card
 
 
@@ -71,7 +71,7 @@ def create_pending_plan_card(
         user_id=user_id,
         diagnostic_test_id=UUID(str(diagnostic_test_id)) if diagnostic_test_id else None,
         status="pending",
-        model=settings.deepseek_model,
+        model=settings.deepseek_generator_model,
         prompt_version=settings.llm_plan_prompt_version,
         started_at=now_utc(),
     )
@@ -375,7 +375,7 @@ def regenerate_plan(db: Session, *, user_id: int, diagnostic_test_id: str) -> Pl
         user_id=user_id,
         diagnostic_test_id=UUID(str(diagnostic_test_id)),
         status="pending",
-        model=settings.deepseek_model,
+        model=settings.deepseek_generator_model,
         prompt_version=settings.llm_plan_prompt_version,
         started_at=now_utc(),
     )

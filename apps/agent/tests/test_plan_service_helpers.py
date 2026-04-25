@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.models import PlanTask, SelfAssessment, StudyPlan
-from app.services.plan_service import (
+from app.services.plan import (
     build_pending_plan_card,
     build_plan_card_from_plan,
     compute_plan_confidence,

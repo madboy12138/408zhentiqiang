@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.generators.question import DiagnosticCardInput, QuestionGenerator
 from app.services.diagnostic_service import handle_diagnostic_submit
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
-from app.services.plan_service import create_pending_plan_card, submit_plan_generation
+from app.services.plan import create_pending_plan_card, submit_plan_generation
 
 
 class DiagnosticTestSubmitHandler(CardActionHandler):

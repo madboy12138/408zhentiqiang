@@ -27,7 +27,7 @@ from app.models import (
     Thread,
     WrongBookItem,
 )
-from app.services.plan_service import patch_plan_card_task_completed
+from app.services.plan import patch_plan_card_task_completed
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
     count_due_review_items,

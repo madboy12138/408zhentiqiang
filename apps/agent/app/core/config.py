@@ -85,8 +85,8 @@ class Settings(BaseSettings):
     deepseek_generator_model: str = "deepseek-v4-pro"
     deepseek_conversation_model: str = "deepseek-v4-pro"
     deepseek_connect_timeout_seconds: int = 10
-    llm_plan_timeout_seconds: int = 30
-    llm_plan_max_retries: int = 2
+    llm_plan_timeout_seconds: int = 90
+    llm_plan_max_retries: int = 1
     llm_plan_prompt_version: str = "1.0"
     onboarding_dialog_llm_timeout_seconds: int = 25
     default_exam_date: date = date(2026, 12, 19)
