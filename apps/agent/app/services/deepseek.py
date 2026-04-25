@@ -88,6 +88,26 @@ def _http_failure_message(status_code: int, response_text: str | None = None) ->
     return f"{message}: {provider_message}" if provider_message else message
 
 
+def _normalized_model_name(model: str | None) -> str:
+    return str(model or settings.deepseek_model or "").strip().lower()
+
+
+def _is_tool_calling_unsupported_model(model: str | None) -> bool:
+    return _normalized_model_name(model).startswith("deepseek-reasoner")
+
+
+def _ensure_tool_calling_supported(model: str | None) -> None:
+    if _is_tool_calling_unsupported_model(model):
+        raise DeepSeekError(
+            "model_tool_calling_unsupported",
+            "当前 DeepSeek 模型不支持工具调用，请改用 deepseek-v4-pro 或 deepseek-v4-flash",
+        )
+
+
+def _is_retryable_response_error(exc: DeepSeekError) -> bool:
+    return exc.code in {"invalid_json", "missing_tool_call"}
+
+
 def _extract_json_object(text: str) -> dict:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -103,6 +123,12 @@ def _extract_json_object(text: str) -> dict:
     return value
 
 
+def _extract_json_object_value(value) -> dict:
+    if isinstance(value, dict):
+        return value
+    return _extract_json_object(str(value or "{}"))
+
+
 def _extract_first_tool_call(message: dict) -> ToolCall:
     tool_calls = message.get("tool_calls") if isinstance(message, dict) else None
     if not isinstance(tool_calls, list) or not tool_calls:
@@ -113,7 +139,7 @@ def _extract_first_tool_call(message: dict) -> ToolCall:
     name = str(function.get("name") or "").strip()
     if not name:
         raise DeepSeekError("missing_tool_call", "DeepSeek tool_call 缺少 function.name")
-    arguments = _extract_json_object(str(function.get("arguments") or "{}"))
+    arguments = _extract_json_object_value(function.get("arguments"))
     raw_id = first.get("id")
     return ToolCall(name=name, arguments=arguments, id=str(raw_id) if raw_id else None)
 
@@ -149,8 +175,11 @@ async def request_json_completion(
     url = f"{base_url}/v1/chat/completions"
     attempts = int(settings.llm_plan_max_retries if max_retries is None else max_retries) + 1
     timeout = float(timeout_seconds or settings.llm_plan_timeout_seconds)
+    resolved_model = model or settings.deepseek_model
+    if tools is not None or tool_choice is not None:
+        _ensure_tool_calling_supported(resolved_model)
     payload = {
-        "model": model or settings.deepseek_model,
+        "model": resolved_model,
         "messages": messages,
         "temperature": temperature,
     }
@@ -179,7 +208,7 @@ async def request_json_completion(
                 if isinstance(tool_calls, list) and tool_calls:
                     function = tool_calls[0].get("function") if isinstance(tool_calls[0], dict) else {}
                     arguments = function.get("arguments") if isinstance(function, dict) else None
-                    return _extract_json_object(str(arguments or ""))
+                    return _extract_json_object_value(arguments)
                 content = message["content"]
                 return _extract_json_object(str(content or ""))
             except httpx.TimeoutException as exc:
@@ -189,8 +218,18 @@ async def request_json_completion(
                 last_error = exc
                 error_code = f"http_{exc.response.status_code}"
                 error_message = _http_failure_message(exc.response.status_code, exc.response.text)
+            except DeepSeekError as exc:
+                last_error = exc
+                error_code = exc.code
+                error_message = exc.message
+                if not _is_retryable_response_error(exc) or attempt >= attempts - 1:
+                    raise
             except (KeyError, TypeError, ValueError) as exc:
-                raise DeepSeekError("invalid_json", "DeepSeek 响应结构不合法") from exc
+                last_error = DeepSeekError("invalid_json", "DeepSeek 响应结构不合法")
+                error_code = last_error.code
+                error_message = last_error.message
+                if attempt >= attempts - 1:
+                    raise last_error from exc
 
             if attempt < attempts - 1:
                 await asyncio.sleep(0.4 * (attempt + 1))
@@ -247,8 +286,10 @@ async def request_tool_completion(
     url = f"{base_url}/v1/chat/completions"
     attempts = int(settings.llm_plan_max_retries if max_retries is None else max_retries) + 1
     timeout = float(timeout_seconds or settings.llm_plan_timeout_seconds)
+    resolved_model = model or settings.deepseek_model
+    _ensure_tool_calling_supported(resolved_model)
     payload = {
-        "model": model or settings.deepseek_model,
+        "model": resolved_model,
         "messages": messages,
         "temperature": temperature,
         "tools": tools,
@@ -278,10 +319,18 @@ async def request_tool_completion(
                 last_error = exc
                 error_code = f"http_{exc.response.status_code}"
                 error_message = _http_failure_message(exc.response.status_code, exc.response.text)
-            except DeepSeekError:
-                raise
+            except DeepSeekError as exc:
+                last_error = exc
+                error_code = exc.code
+                error_message = exc.message
+                if not _is_retryable_response_error(exc) or attempt >= attempts - 1:
+                    raise
             except (KeyError, TypeError, ValueError) as exc:
-                raise DeepSeekError("invalid_json", "DeepSeek 响应结构不合法") from exc
+                last_error = DeepSeekError("invalid_json", "DeepSeek 响应结构不合法")
+                error_code = last_error.code
+                error_message = last_error.message
+                if attempt >= attempts - 1:
+                    raise last_error from exc
 
             if attempt < attempts - 1:
                 await asyncio.sleep(0.4 * (attempt + 1))
@@ -345,8 +394,11 @@ async def stream_chat_completion(
     url = f"{base_url}/v1/chat/completions"
     timeout = float(timeout_seconds or settings.inline_llm_timeout_seconds)
     idle_timeout = float(idle_timeout_seconds or settings.inline_llm_stream_idle_seconds)
+    resolved_model = settings.deepseek_model
+    if tools is not None or tool_choice is not None:
+        _ensure_tool_calling_supported(resolved_model)
     payload = {
-        "model": settings.deepseek_model,
+        "model": resolved_model,
         "messages": messages,
         "temperature": 0.3,
         "stream": True,

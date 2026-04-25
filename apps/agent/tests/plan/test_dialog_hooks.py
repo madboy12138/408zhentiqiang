@@ -39,9 +39,10 @@ def test_plan_dialog_hook_uses_generator_model_and_named_tool_choice(monkeypatch
     assert message == "可以把跳过的任务放到下周。"
     assert captured["model"] == "deepseek-v4-pro"
     assert captured["tool_choice"] == {"type": "function", "function": {"name": "speak_plan_dialog_hook"}}
+    assert captured["thinking"] == {"type": "disabled"}
 
 
-def test_plan_dialog_hook_omits_named_tool_choice_for_deprecated_aliases(monkeypatch) -> None:
+def test_plan_dialog_hook_uses_named_tool_choice_for_v4_flash(monkeypatch) -> None:
     captured = {}
 
     async def fake_request_tool_completion(**kwargs):
@@ -51,14 +52,15 @@ def test_plan_dialog_hook_omits_named_tool_choice_for_deprecated_aliases(monkeyp
             arguments={"should_speak": False, "message": ""},
         )
 
-    monkeypatch.setattr(dialog_hooks.settings, "deepseek_generator_model", "deepseek-chat")
+    monkeypatch.setattr(dialog_hooks.settings, "deepseek_generator_model", "deepseek-v4-flash")
     monkeypatch.setattr(dialog_hooks.deepseek, "request_tool_completion", fake_request_tool_completion)
 
     message = dialog_hooks._generate_hook_message({"scenario": "low_practice_score"})
 
     assert message is None
-    assert captured["model"] == "deepseek-chat"
-    assert captured["tool_choice"] is None
+    assert captured["model"] == "deepseek-v4-flash"
+    assert captured["tool_choice"] == {"type": "function", "function": {"name": "speak_plan_dialog_hook"}}
+    assert captured["thinking"] == {"type": "disabled"}
 
 
 def test_emit_plan_dialog_hook_writes_prompt_message_and_meta(sqlite_engine, monkeypatch) -> None:

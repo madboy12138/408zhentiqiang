@@ -152,7 +152,7 @@ export function useAgentHomePage() {
     }
   }
 
-  async function sendHomeComposerText(text) {
+  async function sendHomeComposerText(text, options = {}) {
     const content = String(text || '').trim()
     if (!content || homeComposerSending.value) return null
     if (!isLoggedIn.value) {
@@ -172,7 +172,9 @@ export function useAgentHomePage() {
       const result = await postInlineMessage({
         threadId: homeThreadId,
         text: content,
-        idempotencyKey: createInlineIdempotencyKey()
+        idempotencyKey: createInlineIdempotencyKey(),
+        sourceChipId: options.sourceChipId || '',
+        sourceChipSetId: options.sourceChipSetId || ''
       })
       return result
     } catch (error) {

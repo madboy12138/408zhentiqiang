@@ -359,7 +359,10 @@ async function onChipSelect(chip) {
   const text = String(chip?.value || chip?.label || '').trim()
   if (!text || homeComposerSending.value || !isLoggedIn.value) return
   try {
-    await sendHomeComposerText(text)
+    await sendHomeComposerText(text, {
+      sourceChipId: chip?.id || '',
+      sourceChipSetId: chip?.chip_set_id || ''
+    })
     await scrollFeedToBottom()
   } catch {
     // 失败信息已由 composer 自带错误处理呈现，此处忽略以免阻断 UI。

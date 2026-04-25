@@ -11,7 +11,7 @@ def test_agent_dotenv_deepseek_key_overrides_stale_process_env(monkeypatch, tmp_
             [
                 "DEEPSEEK_API_KEY=dotenv-key",
                 "DEEPSEEK_BASE_URL=https://api.deepseek.com",
-                "DEEPSEEK_MODEL=deepseek-chat",
+                "DEEPSEEK_MODEL=deepseek-v4-flash",
             ]
         ),
         encoding="utf-8",

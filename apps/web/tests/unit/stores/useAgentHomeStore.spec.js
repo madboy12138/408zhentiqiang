@@ -56,7 +56,14 @@ describe('useAgentHomeStore', () => {
         chips: {
           type: 'chips',
           chip_set_id: 'onboarding_target',
-          suggestions: [{ id: 'target_408', label: '考研 408', value: '是,我要准备考研 408' }]
+          suggestions: [
+            {
+              id: 'target_408',
+              label: '考研 408',
+              value: '是,我要准备考研 408',
+              description: '按 408 建档'
+            }
+          ]
         }
       },
       { eventId: '3' }
@@ -68,7 +75,14 @@ describe('useAgentHomeStore', () => {
       {
         type: 'chips',
         chip_set_id: 'onboarding_target',
-        suggestions: [{ id: 'target_408', label: '考研 408', value: '是,我要准备考研 408' }]
+        suggestions: [
+          {
+            id: 'target_408',
+            label: '考研 408',
+            value: '是,我要准备考研 408',
+            description: '按 408 建档'
+          }
+        ]
       }
     ])
   })

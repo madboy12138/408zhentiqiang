@@ -7,7 +7,7 @@ import pytest
 from app.core.config import settings
 from app.services.deepseek import ToolCall
 from app.services.plan import GeneratedPlanTask, generate_plan_preview
-from app.services.plan.llm import PLAN_TOOL_NAME
+from app.services.plan.llm import PLAN_TOOL_NAME, PLAN_TOOL_SCHEMA
 
 
 @pytest.mark.asyncio
@@ -48,24 +48,19 @@ async def test_llm_plan_repairs_first_validation_error(monkeypatch) -> None:
 
     assert outcome.status == "succeeded"
     assert len(calls) == 2
-    assert calls[0]["thinking"] == {"type": "enabled"}
+    assert calls[0]["max_retries"] >= 1
+    assert calls[1]["max_retries"] >= 1
+    assert calls[0]["thinking"] == {"type": "disabled"}
     assert calls[0]["tool_choice"] == {"type": "function", "function": {"name": PLAN_TOOL_NAME}}
     assert outcome.response_json["repaired"] is True
     assert len(outcome.tasks) == 7
 
 
 @pytest.mark.asyncio
-async def test_llm_plan_omits_named_tool_choice_for_deepseek_reasoner(monkeypatch) -> None:
-    calls = []
-
-    async def _fake_request_tool_completion(**_kwargs):
-        calls.append(_kwargs)
-        return ToolCall(name=PLAN_TOOL_NAME, arguments=_valid_plan_arguments())
-
+async def test_llm_plan_rejects_deepseek_reasoner_for_tool_calling(monkeypatch) -> None:
     monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr(settings, "deepseek_generator_model", "deepseek-reasoner")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
-    monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 
     outcome = await generate_plan_preview(
         user_id=42,
@@ -73,10 +68,29 @@ async def test_llm_plan_omits_named_tool_choice_for_deepseek_reasoner(monkeypatc
         valid_from=date(2026, 4, 20),
     )
 
-    assert outcome.status == "succeeded"
-    assert calls[0]["model"] == "deepseek-reasoner"
-    assert calls[0]["tool_choice"] is None
-    assert calls[0]["thinking"] == {"type": "enabled"}
+    assert outcome.status == "failed"
+    assert outcome.error_code == "model_tool_calling_unsupported"
+    assert outcome.error_message == "当前计划生成模型不支持计划生成，请改用 deepseek-v4-pro 或 deepseek-v4-flash 后重新生成。"
+    assert outcome.tasks == []
+
+
+@pytest.mark.asyncio
+async def test_llm_plan_translates_http_400_to_user_message(monkeypatch) -> None:
+    async def _fake_request_tool_completion(**_kwargs):
+        from app.services.deepseek import DeepSeekError
+
+        raise DeepSeekError("http_400", "DeepSeek 请求失败（HTTP 400）: deepseek-reasoner does not support this tool_choice")
+
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
+    monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
+
+    outcome = await generate_plan_preview(user_id=42, diagnostic_test_id=None, valid_from=date(2026, 4, 20))
+
+    assert outcome.status == "failed"
+    assert outcome.error_code == "http_400"
+    assert outcome.error_message == "计划生成模型配置不兼容，请检查 DeepSeek 模型配置后重新生成。"
+    assert "tool_choice" not in outcome.error_message
 
 
 @pytest.mark.asyncio
@@ -96,6 +110,13 @@ async def test_llm_plan_degrades_after_repair_validation_error(monkeypatch) -> N
     assert outcome.error_message == "计划生成结果未通过校验，请点击重新生成。"
     assert "GeneratedPlan" not in outcome.error_message
     assert outcome.tasks == []
+
+
+def test_plan_tool_schema_limits_task_count() -> None:
+    tasks_schema = PLAN_TOOL_SCHEMA[0]["function"]["parameters"]["properties"]["tasks"]
+
+    assert tasks_schema["minItems"] == 5
+    assert tasks_schema["maxItems"] == 14
 
 
 def test_generated_plan_task_accepts_mock_exam_year() -> None:

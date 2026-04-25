@@ -91,6 +91,27 @@ describe('PlanCard confidence_level rendering', () => {
     wrapper.unmount()
   })
 
+  it('shows failed generation title and disables adopt when plan has no tasks', () => {
+    const wrapper = mountComponent({
+      card: makeCard({
+        plan_id: 'plan-empty',
+        tasks: [],
+        error: {
+          code: 'missing_tool_call',
+          message: '计划生成结果不完整，请点击重新生成。'
+        }
+      })
+    })
+
+    expect(wrapper.host.textContent).toContain('生成失败，可重新生成')
+    expect(wrapper.host.textContent).toContain('计划生成结果不完整，请点击重新生成。')
+    const adoptButton = Array.from(wrapper.host.querySelectorAll('button'))
+      .find((button) => button.textContent.trim() === '采纳计划')
+    expect(adoptButton).not.toBeUndefined()
+    expect(adoptButton.disabled).toBe(true)
+    wrapper.unmount()
+  })
+
   it('renders compact exam context from card meta without a switch button', () => {
     const wrapper = mountComponent({
       card: makeCard(

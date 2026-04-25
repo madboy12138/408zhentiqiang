@@ -21,6 +21,7 @@ from app.services.inline.cache import cache_inline_response, get_cached_inline_r
 from app.services.inline.context import load_context_snapshot
 from app.services.inline.thread_io import (
     create_or_get_home_inline_thread,
+    extract_inline_client_meta,
     extract_inline_text,
     has_in_progress_turn,
     write_user_message,
@@ -167,6 +168,7 @@ def post_inline_message(
             raise api_error(status.HTTP_409_CONFLICT, "inline_turn_in_progress", "上一轮回复尚未结束")
 
         text = extract_inline_text(payload.content)
+        client_meta = extract_inline_client_meta(payload.content)
         if thread.kind == "home":
             context_snapshot = build_home_context_snapshot(db, user_id=current_user.user_id)
             context_snapshot["parent_thread_id"] = str(thread.id)
@@ -176,7 +178,13 @@ def post_inline_message(
         else:
             context_snapshot = load_context_snapshot(db, thread_id=thread.id)
             is_home_origin_inline = str(context_snapshot.get("source") or "") == "home"
-        user_message = write_user_message(db, thread=thread, text=text, context_snapshot=context_snapshot)
+        user_message = write_user_message(
+            db,
+            thread=thread,
+            text=text,
+            context_snapshot=context_snapshot,
+            client_meta=client_meta,
+        )
         response = {"message_id": str(user_message.id), "thread_id": str(thread.id)}
         cache_inline_response(db, user_id=current_user.user_id, key=key, response=response)
         handled_autopilot_control = (

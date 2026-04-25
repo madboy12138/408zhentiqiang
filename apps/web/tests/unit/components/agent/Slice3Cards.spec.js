@@ -133,7 +133,7 @@ describe('Slice 3 agent cards', () => {
     wrapper.unmount()
   })
 
-  it('hides technical plan generation errors', () => {
+  it('renders backend plan generation failure message', () => {
     const wrapper = mountComponent(PlanCard, {
       card: {
         card_id: 'plan-card',
@@ -143,16 +143,15 @@ describe('Slice 3 agent cards', () => {
           rationale: '计划暂未生成完整。可以稍后重新生成计划。',
           tasks: [],
           error: {
-            code: 'schema_violation',
-            message: '1 validation error for GeneratedPlan Value error, tasks must cover at least 10 days [type=value_error, input_value={}]'
+            code: 'missing_tool_call',
+            message: '计划生成结果不完整，请点击重新生成。'
           }
         }
       }
     })
 
+    expect(wrapper.host.textContent).toContain('生成失败，可重新生成')
     expect(wrapper.host.textContent).toContain('计划生成结果不完整，请点击重新生成。')
-    expect(wrapper.host.textContent).not.toContain('validation error')
-    expect(wrapper.host.textContent).not.toContain('GeneratedPlan')
     wrapper.unmount()
   })
 

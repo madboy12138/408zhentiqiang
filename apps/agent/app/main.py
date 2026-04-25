@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
+import json
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app.api.v1 import cards, health, me, onboarding, scheduler, snippet, threads
-from app.core.config import settings
+from app.core.config import effective_deepseek_model_config, settings
 from app.db.bootstrap import load_model_modules
 from app.db.session import SessionLocal, ensure_dev_data
 from app.scheduler.runtime import get_scheduler_service
@@ -13,10 +15,15 @@ from app.services.card_service import cleanup_expired_idempotency_keys
 from app.services.diagnostic_seed import validate_diagnostic_seed
 
 load_model_modules()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    logger.info(
+        "deepseek_model_config_loaded %s",
+        json.dumps(effective_deepseek_model_config(), ensure_ascii=False, sort_keys=True),
+    )
     ensure_dev_data()
     db: Session = SessionLocal()
     try:

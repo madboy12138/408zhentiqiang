@@ -45,8 +45,18 @@ ONBOARDING_CHIP_SETS = {
         {"id": "mode_agent", "label": "你来判断", "value": "学习模式和主攻科由你根据我的情况判断"},
     ],
     "skip_or_diag": [
-        {"id": "start_diagnostic", "label": "开始 8 题诊断", "value": "开始 8 题诊断"},
-        {"id": "skip_to_plan", "label": "跳过,先给我计划", "value": "跳过诊断,先给我计划"},
+        {
+            "id": "start_diagnostic",
+            "label": "开始 8 题诊断",
+            "value": "开始 8 题诊断",
+            "description": "约 3 分钟，让计划更贴近你的薄弱点",
+        },
+        {
+            "id": "skip_to_plan",
+            "label": "跳过,先给我计划",
+            "value": "跳过诊断,先给我计划",
+            "description": "先看大致计划，之后仍可回来诊断",
+        },
     ],
 }
 
@@ -85,7 +95,7 @@ class OnboardingTurnResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     reply_text: str = Field(min_length=1, max_length=400)
-    target_intent: Literal["fill_sections", "fill_profile", "skip_to_plan", "out_of_scope", "clarify"]
+    target_intent: Literal["fill_sections", "fill_profile", "skip_to_plan", "start_diagnostic", "out_of_scope", "clarify"]
     slots: list[OnboardingSlotDelta] = Field(default_factory=list)
     profile: OnboardingProfileDelta = Field(default_factory=OnboardingProfileDelta)
     next_chip_set: Literal["level_subjects", "daily_minutes", "study_mode", "skip_or_diag", "none"] = "none"
@@ -93,9 +103,10 @@ class OnboardingTurnResult(BaseModel):
     declined_408: bool = False
 
 
-TARGET_INTENTS = {"fill_sections", "fill_profile", "skip_to_plan", "out_of_scope", "clarify"}
+TARGET_INTENTS = {"fill_sections", "fill_profile", "skip_to_plan", "start_diagnostic", "out_of_scope", "clarify"}
 NEXT_CHIP_SETS = {"level_subjects", "daily_minutes", "study_mode", "skip_or_diag", "none"}
 LEVELS = {"none", "basic", "intermediate", "advanced"}
+SKIP_OR_DIAG_EXPLANATION = "8 题诊断大约 3 分钟，会让我更准确判断薄弱点；也可以先跳过看大致计划，之后随时回来诊断。"
 SECTION_ALIASES = {
     "DS": ("ds", "数据结构", "data structure", "datastructure"),
     "CO": ("co", "计组", "计算机组成", "组成原理", "computer organization", "computerorganization"),
@@ -422,14 +433,53 @@ def _merge_slots(raw_slots: list[dict], text_slots: list[dict]) -> list[dict]:
     return [merged[section] for section in SECTIONS if section in merged]
 
 
-def _normalize_target_intent(raw_intent: Any, *, user_text: str, slots: list[dict], declined_408: bool) -> str:
+def _message_chip_id(message: Message | None) -> str:
+    meta = message.meta if message is not None and isinstance(message.meta, dict) else {}
+    client = meta.get("client") if isinstance(meta.get("client"), dict) else {}
+    return str(client.get("source_chip_id") or "").strip()
+
+
+def _has_start_diagnostic_signal(user_text: str, *, source_chip_id: str = "") -> bool:
+    if source_chip_id == "start_diagnostic":
+        return True
+    text = str(user_text or "").strip()
+    return any(
+        marker in text
+        for marker in (
+            "开始诊断",
+            "开始 8 题诊断",
+            "开始8题诊断",
+            "8 题诊断",
+            "8题诊断",
+            "进入诊断",
+            "做诊断",
+        )
+    )
+
+
+def _has_skip_to_plan_signal(user_text: str, *, source_chip_id: str = "") -> bool:
+    if source_chip_id == "skip_to_plan":
+        return True
+    return "跳过" in user_text or ("直接" in user_text and "计划" in user_text)
+
+
+def _normalize_target_intent(
+    raw_intent: Any,
+    *,
+    user_text: str,
+    slots: list[dict],
+    declined_408: bool,
+    source_chip_id: str = "",
+) -> str:
     intent = str(raw_intent or "").strip()
-    if intent in TARGET_INTENTS:
-        return intent
     if declined_408:
         return "out_of_scope"
-    if "跳过" in user_text or ("直接" in user_text and "计划" in user_text):
+    if _has_start_diagnostic_signal(user_text, source_chip_id=source_chip_id):
+        return "start_diagnostic"
+    if _has_skip_to_plan_signal(user_text, source_chip_id=source_chip_id):
         return "skip_to_plan"
+    if intent in TARGET_INTENTS and intent not in {"skip_to_plan", "start_diagnostic"}:
+        return intent
     if intent in {"self_assessment", "assessment", "onboarding", "collect_slots"}:
         return "fill_sections" if slots else "clarify"
     if intent in {"fill_daily_minutes", "fill_study_mode", "collect_profile"}:
@@ -449,12 +499,12 @@ def _normalize_next_chip_set(
     profile: dict,
 ) -> str:
     chip_set = str(raw_chip_set or "").strip()
-    if intent in {"skip_to_plan", "out_of_scope"}:
+    if intent in {"skip_to_plan", "start_diagnostic", "out_of_scope"}:
         return "none"
     missing_profile = _profile_missing(profile)
     if len(filled_sections) >= len(SECTIONS) and not missing_profile:
         return "skip_or_diag"
-    if chip_set in NEXT_CHIP_SETS and chip_set != "skip_or_diag":
+    if chip_set in NEXT_CHIP_SETS and chip_set not in {"skip_or_diag", "none"}:
         return chip_set
     if intent == "clarify":
         return "level_subjects"
@@ -464,6 +514,8 @@ def _normalize_next_chip_set(
         return "daily_minutes"
     if "study_mode" in missing_profile:
         return "study_mode"
+    if "exam_year" in missing_profile:
+        return "none"
     return "skip_or_diag"
 
 
@@ -471,7 +523,11 @@ def _normalize_reply_text(raw_reply_text: str, *, intent: str, filled_sections: 
     if intent == "skip_to_plan":
         return "好的，我们直接进入计划阶段。"
     if next_chip_set == "skip_or_diag" and len(filled_sections) >= len(SECTIONS):
-        return "好的，基础信息够了。可以开始 8 题诊断，也可以先看计划。"
+        if SKIP_OR_DIAG_EXPLANATION in raw_reply_text:
+            return raw_reply_text
+        available = max(0, 400 - len(SKIP_OR_DIAG_EXPLANATION) - 2)
+        head = raw_reply_text[:available].rstrip()
+        return f"{head}\n\n{SKIP_OR_DIAG_EXPLANATION}" if head else SKIP_OR_DIAG_EXPLANATION
     return raw_reply_text
 
 
@@ -481,6 +537,7 @@ def normalize_onboarding_turn_result(
     user_text: str,
     existing_slots: list[dict],
     existing_profile: dict | None = None,
+    source_chip_id: str = "",
 ) -> OnboardingTurnResult:
     if not isinstance(raw, dict):
         return _fallback_result()
@@ -499,6 +556,7 @@ def normalize_onboarding_turn_result(
         user_text=user_text,
         slots=slots,
         declined_408=declined_408,
+        source_chip_id=source_chip_id,
     )
     filled_sections = _filled_sections(existing_slots, slots)
     merged_profile = _profile_after_delta(existing_profile or {}, profile)
@@ -595,6 +653,7 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
         existing_profile = _load_profile(db, user_id=user_id)
         user_message = db.get(Message, UUID(str(user_message_id)))
         user_text = _message_text(user_message)
+        source_chip_id = _message_chip_id(user_message)
         _prompt_meta, prompt_body = load_prompt("onboarding_dialog.md")
         messages = _build_llm_messages(
             prompt_body=prompt_body,
@@ -616,6 +675,7 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
             user_text=user_text,
             existing_slots=existing_slots,
             existing_profile=existing_profile,
+            source_chip_id=source_chip_id,
         )
     except (deepseek.DeepSeekError, ValidationError):
         parsed = _fallback_result()
@@ -672,7 +732,7 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
                     post_commit = submit_pending_plan_generation
                 except HTTPException as exc:
                     emit_assistant_message(db, thread=thread, content=[{"type": "text", "text": _skip_error_reply(exc)}])
-            elif parsed.ready_for_diagnostic and refreshed.has_self_assessment:
+            elif parsed.target_intent == "start_diagnostic" and refreshed.has_self_assessment:
                 emit_assistant_message(db, thread=thread, content=[build_diagnostic_card(db, user_id=user_id)])
 
             db.commit()

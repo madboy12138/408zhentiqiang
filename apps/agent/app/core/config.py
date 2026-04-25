@@ -80,7 +80,7 @@ class Settings(BaseSettings):
 
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-chat"
+    deepseek_model: str = "deepseek-v4-flash"
     deepseek_router_model: str = "deepseek-v4-flash"
     deepseek_generator_model: str = "deepseek-v4-pro"
     deepseek_conversation_model: str = "deepseek-v4-pro"
@@ -154,3 +154,12 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def effective_deepseek_model_config() -> dict[str, str]:
+    return {
+        "deepseek_model": settings.deepseek_model,
+        "deepseek_router_model": settings.deepseek_router_model,
+        "deepseek_generator_model": settings.deepseek_generator_model,
+        "deepseek_conversation_model": settings.deepseek_conversation_model,
+    }

@@ -241,10 +241,37 @@ describe('useAgentHomePage review entry', () => {
     expect(inlineClientState.postInlineMessage).toHaveBeenCalledWith({
       threadId: 'home-thread-1',
       text: '讲讲 B+ 树',
-      idempotencyKey: 'home-inline-key-1'
+      idempotencyKey: 'home-inline-key-1',
+      sourceChipId: '',
+      sourceChipSetId: ''
     })
     expect(routerPushMock).not.toHaveBeenCalled()
     expect(mounted.exposed.homeComposerErrorText.value).toBe('')
+
+    mounted.unmount()
+  })
+
+  it('passes selected chip metadata with sticky composer text', async () => {
+    inlineClientState.postInlineMessage.mockResolvedValue({
+      message_id: 'user-message-1',
+      thread_id: 'home-thread-1'
+    })
+
+    const { useAgentHomePage } = await import('../../../../src/composables/agent/useAgentHomePage.js')
+    const mounted = await mountComposable(() => useAgentHomePage())
+
+    await mounted.exposed.sendHomeComposerText('开始 8 题诊断', {
+      sourceChipId: 'start_diagnostic',
+      sourceChipSetId: 'onboarding_skip_or_diag'
+    })
+
+    expect(inlineClientState.postInlineMessage).toHaveBeenCalledWith({
+      threadId: 'home-thread-1',
+      text: '开始 8 题诊断',
+      idempotencyKey: 'home-inline-key-1',
+      sourceChipId: 'start_diagnostic',
+      sourceChipSetId: 'onboarding_skip_or_diag'
+    })
 
     mounted.unmount()
   })

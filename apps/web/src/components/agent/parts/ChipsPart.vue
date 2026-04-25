@@ -20,7 +20,7 @@ const suggestions = computed(() => {
 
 function pick(chip) {
   if (props.disabled) return
-  emit('select', chip)
+  emit('select', { ...chip, chip_set_id: props.part?.chip_set_id || '' })
 }
 </script>
 
@@ -41,7 +41,8 @@ function pick(chip) {
       :data-chip-id="chip.id || ''"
       @click="pick(chip)"
     >
-      {{ chip.label }}
+      <span class="chip-label">{{ chip.label }}</span>
+      <span v-if="chip.description" class="chip-description">{{ chip.description }}</span>
     </button>
   </div>
 </template>
@@ -55,8 +56,10 @@ function pick(chip) {
 }
 
 .chip {
+  display: inline-grid;
+  gap: 0.12rem;
   min-height: 2rem;
-  padding: 0 0.85rem;
+  padding: 0.36rem 0.85rem;
   border: 1px solid var(--agent-line);
   border-radius: 999px;
   background: var(--agent-white);
@@ -65,6 +68,17 @@ function pick(chip) {
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.chip-label,
+.chip-description {
+  line-height: 1.25;
+}
+
+.chip-description {
+  color: var(--agent-ink-3);
+  font-size: 0.72rem;
+  font-weight: 500;
 }
 
 .chip:hover:not(:disabled) {

@@ -10,7 +10,11 @@ from sqlalchemy import func, select
 from app.cards.self_assessment import SELF_ASSESSMENT_EXAM_CODE
 from app.models import DiagnosticTest, Message, PlanGeneration, SelfAssessment, StudyPlan, Thread, UserProfile
 from app.services import background_tasks, deepseek
-from app.services.onboarding_dialog_service import run_onboarding_turn
+from app.services.onboarding_dialog_service import (
+    ONBOARDING_CHIP_SETS,
+    normalize_onboarding_turn_result,
+    run_onboarding_turn,
+)
 from tests.helpers import auth_headers, create_home_thread
 
 
@@ -53,6 +57,121 @@ async def _fake_chat_result(**_kwargs) -> dict:
         "ready_for_diagnostic": False,
         "declined_408": False,
     }
+
+
+def _full_self_assessment_slots() -> list[dict]:
+    return [
+        {"section": "DS", "level": "basic", "notes": None},
+        {"section": "CO", "level": "basic", "notes": None},
+        {"section": "OS", "level": "basic", "notes": None},
+        {"section": "CN", "level": "basic", "notes": None},
+    ]
+
+
+def _complete_profile() -> dict:
+    return {
+        "daily_minutes_weekday": 120,
+        "daily_minutes_weekend": 240,
+        "learning_mode": "parallel",
+        "exam_year": 2026,
+    }
+
+
+def test_start_diagnostic_intent_is_deterministic_for_text_and_chip_id() -> None:
+    raw = {
+        "reply_text": "好的，开始诊断吧。",
+        "target_intent": "clarify",
+        "slots": [],
+        "profile": {},
+        "next_chip_set": "none",
+        "ready_for_diagnostic": False,
+        "declined_408": False,
+    }
+
+    from_text = normalize_onboarding_turn_result(
+        raw,
+        user_text="开始 8 题诊断",
+        existing_slots=_full_self_assessment_slots(),
+        existing_profile=_complete_profile(),
+    )
+    from_chip = normalize_onboarding_turn_result(
+        raw,
+        user_text="好的",
+        existing_slots=_full_self_assessment_slots(),
+        existing_profile=_complete_profile(),
+        source_chip_id="start_diagnostic",
+    )
+
+    assert from_text.target_intent == "start_diagnostic"
+    assert from_chip.target_intent == "start_diagnostic"
+    assert from_text.next_chip_set == "none"
+    assert from_chip.next_chip_set == "none"
+
+
+def test_skip_or_diag_reply_preserves_llm_text_and_adds_explanation() -> None:
+    parsed = normalize_onboarding_turn_result(
+        {
+            "reply_text": "我已经记下你的基础和时间安排。",
+            "target_intent": "fill_profile",
+            "slots": [],
+            "profile": {},
+            "next_chip_set": "skip_or_diag",
+            "ready_for_diagnostic": False,
+            "declined_408": False,
+        },
+        user_text="每天 120 分钟，四科并行，2026 考研",
+        existing_slots=_full_self_assessment_slots(),
+        existing_profile=_complete_profile(),
+    )
+
+    assert parsed.reply_text.startswith("我已经记下你的基础和时间安排。")
+    assert "8 题诊断大约 3 分钟" in parsed.reply_text
+    assert "好的，基础信息够了" not in parsed.reply_text
+    assert ONBOARDING_CHIP_SETS["skip_or_diag"][0]["description"]
+
+
+def test_skip_to_plan_intent_requires_user_skip_signal() -> None:
+    parsed = normalize_onboarding_turn_result(
+        {
+            "reply_text": "我先确认你的考试年份。",
+            "target_intent": "skip_to_plan",
+            "slots": [],
+            "profile": {},
+            "next_chip_set": "none",
+            "ready_for_diagnostic": False,
+            "declined_408": False,
+        },
+        user_text="2026 考研",
+        existing_slots=_full_self_assessment_slots(),
+        existing_profile={},
+    )
+
+    assert parsed.target_intent == "fill_profile"
+    assert parsed.next_chip_set == "daily_minutes"
+
+
+def test_missing_exam_year_does_not_offer_skip_or_diagnostic() -> None:
+    parsed = normalize_onboarding_turn_result(
+        {
+            "reply_text": "你准备参加哪一年的考研？",
+            "target_intent": "fill_profile",
+            "slots": [],
+            "profile": {},
+            "next_chip_set": "skip_or_diag",
+            "ready_for_diagnostic": False,
+            "declined_408": False,
+        },
+        user_text="并行模式，四科一起推进",
+        existing_slots=_full_self_assessment_slots(),
+        existing_profile={
+            "daily_minutes_weekday": 120,
+            "daily_minutes_weekend": 240,
+            "learning_mode": "parallel",
+        },
+    )
+
+    assert parsed.next_chip_set == "none"
+    assert "8 题诊断大约 3 分钟" not in parsed.reply_text
 
 
 def test_routing_picks_onboarding_runner_for_self_assessment_stage(app_client, sqlite_engine, monkeypatch) -> None:
@@ -213,7 +332,7 @@ def test_partial_slot_persists_ds_only(sqlite_engine, monkeypatch) -> None:
     assert diagnostic_count == 0
 
 
-def test_full_four_sections_triggers_diagnostic(sqlite_engine, monkeypatch) -> None:
+def test_full_four_sections_with_profile_offers_skip_or_diagnostic(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     _patch_onboarding_session(monkeypatch, SessionLocal)
     thread_id, message_id = _seed_home_user_message(SessionLocal, text="四门专业课都学过一点基础")
@@ -247,13 +366,13 @@ def test_full_four_sections_triggers_diagnostic(sqlite_engine, monkeypatch) -> N
         assessment_count = db.scalar(select(func.count()).select_from(SelfAssessment))
         profile = db.get(UserProfile, 42)
         diagnostic_count = db.scalar(select(func.count()).select_from(DiagnosticTest))
-        card_messages = db.scalars(select(Message).where(Message.role == "assistant").order_by(Message.created_at.asc())).all()
+        messages = db.scalars(select(Message).where(Message.role == "assistant").order_by(Message.created_at.asc())).all()
     assert assessment_count == 4
     assert profile.daily_minutes_weekday == 240
     assert profile.learning_mode == "parallel"
     assert profile.exam_year == 2026
-    assert diagnostic_count == 1
-    assert card_messages[-1].content[0]["card_type"] == "diagnostic_test"
+    assert diagnostic_count == 0
+    assert messages[-1].content[1]["chip_set_id"] == "onboarding_skip_or_diag"
 
 
 def test_skip_to_plan_intent_emits_plan_card(sqlite_engine, monkeypatch) -> None:

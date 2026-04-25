@@ -173,7 +173,30 @@ def extract_inline_text(content: list[dict]) -> str:
     return text
 
 
-def write_user_message(db: Session, *, thread: Thread, text: str, context_snapshot: dict) -> Message:
+def extract_inline_client_meta(content: list[dict]) -> dict:
+    if not isinstance(content, list):
+        return {}
+    for part in content:
+        if not isinstance(part, dict) or part.get("type") != "text":
+            continue
+        source_chip_id = str(part.get("source_chip_id") or "").strip()
+        source_chip_set_id = str(part.get("source_chip_set_id") or "").strip()
+        if source_chip_id or source_chip_set_id:
+            return {
+                "source_chip_id": source_chip_id,
+                "source_chip_set_id": source_chip_set_id,
+            }
+    return {}
+
+
+def write_user_message(
+    db: Session,
+    *,
+    thread: Thread,
+    text: str,
+    context_snapshot: dict,
+    client_meta: dict | None = None,
+) -> Message:
     try:
         system_message = _get_system_message(db, thread_id=thread.id)
     except HTTPException:
@@ -191,6 +214,8 @@ def write_user_message(db: Session, *, thread: Thread, text: str, context_snapsh
         context_meta = {"context_snapshot_ref": str(system_message.id)}
     else:
         context_meta = {"context_snapshot": context_snapshot}
+    if client_meta:
+        context_meta["client"] = client_meta
     message = Message(
         thread_id=thread.id,
         user_id=int(thread.user_id),

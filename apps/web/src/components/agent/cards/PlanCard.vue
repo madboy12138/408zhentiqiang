@@ -88,6 +88,7 @@ const groupedTasks = computed(() => {
 const isPending = computed(() => props.card?.state === 'pending')
 const isCompleted = computed(() => props.card?.state === 'completed')
 const hasPlan = computed(() => Boolean(payload.value.plan_id))
+const canAdoptPlan = computed(() => hasPlan.value && tasks.value.length > 0)
 const rollover = computed(() => {
   const value = payload.value.rollover
   if (!value || !Array.isArray(value.task_ids) || value.task_ids.length <= 0) return null
@@ -95,19 +96,10 @@ const rollover = computed(() => {
 })
 const errorMessage = computed(() => {
   const message = String(payload.value.error?.message || '').trim()
-  if (!message) return ''
-  const technicalPatterns = [
-    /validation error/i,
-    /GeneratedPlan/,
-    /pydantic/i,
-    /input_value=/i,
-    /type=value_error/i,
-    /errors\.pydantic\.dev/i
-  ]
-  return technicalPatterns.some((pattern) => pattern.test(message))
-    ? '计划生成结果不完整，请点击重新生成。'
-    : message
+  return message
 })
+const isGenerationFailed = computed(() => Boolean(errorMessage.value) && tasks.value.length === 0)
+const cardTitle = computed(() => isGenerationFailed.value ? '生成失败，可重新生成' : '本周学习计划')
 
 async function runAction(actionId, actionPayload = {}) {
   if (!props.submitAction || busyAction.value) return
@@ -333,7 +325,7 @@ function handleTaskClick(task) {
       <div>
         <p class="card-kicker">Plan</p>
         <h3>
-          本周学习计划
+          {{ cardTitle }}
           <span v-if="scopeLabel" class="scope-chip">{{ scopeLabel }}</span>
           <span
             v-if="confidenceLabel"
@@ -440,7 +432,7 @@ function handleTaskClick(task) {
         v-if="!isCompleted && hasPlan"
         type="button"
         class="primary-btn"
-        :disabled="Boolean(busyAction)"
+        :disabled="Boolean(busyAction) || !canAdoptPlan"
         @click="runAction('adopt')"
       >
         {{ busyAction === 'adopt' ? '提交中...' : '采纳计划' }}

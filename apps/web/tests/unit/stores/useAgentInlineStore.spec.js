@@ -94,7 +94,7 @@ describe('useAgentInlineStore', () => {
       {
         type: 'chips',
         chip_set_id: 'inline_suggestions',
-        suggestions: [{ id: 'go', label: '继续', value: '继续讲' }]
+        suggestions: [{ id: 'go', label: '继续', value: '继续讲', description: '' }]
       }
     ])
   })

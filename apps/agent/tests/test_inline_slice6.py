@@ -210,7 +210,7 @@ def test_post_inline_message_streams_and_persists_assistant_activity(app_client,
     user_message = next(message for message in messages if message.role == "user")
     assert assistant.content == [{"type": "text", "text": "单链表插入要先定位前驱。"}]
     assert assistant.meta["prompt_version"] == "1.1"
-    assert assistant.meta["model"] == "deepseek-chat"
+    assert assistant.meta["model"] == "deepseek-v4-flash"
     assert assistant.meta["context_snapshot_ref"] == str(user_message.id)
     assert assistant.meta["token_usage"] == {"prompt": 3, "completion": 4}
     assert "latency_ms" in assistant.meta

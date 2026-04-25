@@ -29,7 +29,7 @@ function makePart(overrides = {}) {
     type: 'chips',
     chip_set_id: 'onboarding_target',
     suggestions: [
-      { id: 'chip_a', label: '考研', value: '我要考研' },
+      { id: 'chip_a', label: '考研', value: '我要考研', description: '按 408 建档' },
       { id: 'chip_b', label: '雅思/托福', value: '我要考雅思' }
     ],
     ...overrides
@@ -45,7 +45,8 @@ describe('ChipsPart', () => {
     const wrapper = mountComponent({ part: makePart() })
     const buttons = wrapper.host.querySelectorAll('button.chip')
     expect(buttons.length).toBe(2)
-    expect(buttons[0].textContent.trim()).toBe('考研')
+    expect(buttons[0].textContent).toContain('考研')
+    expect(buttons[0].textContent).toContain('按 408 建档')
     expect(buttons[1].textContent.trim()).toBe('雅思/托福')
     expect(wrapper.host.querySelector('.chips-part').dataset.chipSetId).toBe('onboarding_target')
     wrapper.unmount()
@@ -66,7 +67,8 @@ describe('ChipsPart', () => {
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({
       id: 'chip_a',
       label: '考研',
-      value: '我要考研'
+      value: '我要考研',
+      chip_set_id: 'onboarding_target'
     }))
     wrapper.unmount()
   })

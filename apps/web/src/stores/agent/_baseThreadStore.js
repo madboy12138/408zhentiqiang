@@ -174,7 +174,8 @@ export function createThreadState() {
       suggestions: suggestions.map((chip) => ({
         id: String(chip?.id || ''),
         label: String(chip?.label || ''),
-        value: String(chip?.value || '')
+        value: String(chip?.value || ''),
+        description: String(chip?.description || '')
       }))
     }
   }

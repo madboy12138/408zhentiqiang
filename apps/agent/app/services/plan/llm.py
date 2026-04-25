@@ -28,8 +28,17 @@ PLAN_GENERATION_FALLBACK_RATIONALE = "计划暂未生成完整。可以稍后重
 PLAN_VALIDATION_MESSAGE = "计划生成结果未通过校验，请点击重新生成。"
 PLAN_TOOL_NAME = "submit_plan"
 PLAN_TOOL_CHOICE = {"type": "function", "function": {"name": PLAN_TOOL_NAME}}
-PLAN_THINKING_ENABLED = {"type": "enabled"}
-PLAN_NAMED_TOOL_CHOICE_UNSUPPORTED_MODELS = {"deepseek-reasoner"}
+PLAN_THINKING_DISABLED = {"type": "disabled"}
+PLAN_USER_MESSAGES = {
+    "http_400": "计划生成模型配置不兼容，请检查 DeepSeek 模型配置后重新生成。",
+    "timeout": "计划生成超时，请稍后重新生成。",
+    "missing_tool_call": "计划生成结果不完整，请点击重新生成。",
+    "model_tool_calling_unsupported": "当前计划生成模型不支持计划生成，请改用 deepseek-v4-pro 或 deepseek-v4-flash 后重新生成。",
+    "missing_api_key": "计划生成暂不可用，请检查 DeepSeek API Key 后重试。",
+    "invalid_json": "计划生成结果不完整，请点击重新生成。",
+    "unexpected_tool_call": "计划生成结果不完整，请点击重新生成。",
+    "plan_validation_failed": PLAN_VALIDATION_MESSAGE,
+}
 SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
 PLAN_TOOL_SCHEMA: list[dict[str, Any]] = [
     {
@@ -44,6 +53,8 @@ PLAN_TOOL_SCHEMA: list[dict[str, Any]] = [
                     "rationale": {"type": "string", "minLength": 1, "maxLength": 200},
                     "tasks": {
                         "type": "array",
+                        "minItems": 5,
+                        "maxItems": 14,
                         "items": {
                             "type": "object",
                             "required": [
@@ -259,6 +270,7 @@ def _build_messages(prompt_text: str, context: dict, valid_from: date, valid_to:
 
 
 def _fallback_outcome(*, request_json: dict, code: str, message: str) -> PlanGenerationOutcome:
+    user_message = PLAN_USER_MESSAGES.get(code) or "计划生成失败，请稍后重新生成。"
     return PlanGenerationOutcome(
         status="failed",
         rationale=PLAN_GENERATION_FALLBACK_RATIONALE,
@@ -266,7 +278,7 @@ def _fallback_outcome(*, request_json: dict, code: str, message: str) -> PlanGen
         request_json=request_json,
         response_json=None,
         error_code=code,
-        error_message=message,
+        error_message=user_message,
     )
 
 
@@ -365,23 +377,20 @@ def _validated_tool_arguments(tool_call: ToolCall) -> dict:
     return tool_call.arguments
 
 
-def _plan_tool_choice_for_model(model: str) -> str | dict | None:
-    if model in PLAN_NAMED_TOOL_CHOICE_UNSUPPORTED_MODELS:
-        return None
-    return PLAN_TOOL_CHOICE
-
-
 async def _request_plan_tool(messages: list[dict], *, max_retries: int | None = None) -> dict:
     model = settings.deepseek_generator_model
+    effective_max_retries = max_retries
+    if effective_max_retries is None:
+        effective_max_retries = max(1, int(settings.llm_plan_max_retries))
     tool_call = await request_tool_completion(
         messages=messages,
         tools=PLAN_TOOL_SCHEMA,
         timeout_seconds=settings.llm_plan_timeout_seconds,
         temperature=0.2,
-        max_retries=max_retries,
+        max_retries=effective_max_retries,
         model=model,
-        tool_choice=_plan_tool_choice_for_model(model),
-        thinking=PLAN_THINKING_ENABLED,
+        tool_choice=PLAN_TOOL_CHOICE,
+        thinking=PLAN_THINKING_DISABLED,
     )
     return _validated_tool_arguments(tool_call)
 
@@ -402,7 +411,7 @@ async def _parse_with_repair(messages: list[dict], *, context: dict, min_tasks: 
             invalid_arguments=raw,
             validation_error=exc,
         )
-        repaired_raw = await _request_plan_tool(repair_messages, max_retries=0)
+        repaired_raw = await _request_plan_tool(repair_messages)
         return _parse_and_validate_arguments(repaired_raw, context=context, min_tasks=min_tasks), {
             "initial": raw,
             "repair": repaired_raw,
@@ -432,7 +441,7 @@ async def generate_plan_preview(
         "prompt_version": prompt_meta.get("version") or settings.llm_plan_prompt_version,
         "model": settings.deepseek_generator_model,
         "tool_calling": True,
-        "thinking": PLAN_THINKING_ENABLED,
+        "thinking": PLAN_THINKING_DISABLED,
         "valid_from": week_window.valid_from.isoformat(),
         "valid_to": week_window.valid_to.isoformat(),
         "dynamic_min_tasks": week_window.dynamic_min_tasks,

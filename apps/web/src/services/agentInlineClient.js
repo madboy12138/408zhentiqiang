@@ -46,17 +46,27 @@ export async function createHomeInlineThread({ parentThreadId }) {
   })
 }
 
-export async function postInlineMessage({ threadId, text, idempotencyKey = createInlineIdempotencyKey() }) {
+export async function postInlineMessage({
+  threadId,
+  text,
+  idempotencyKey = createInlineIdempotencyKey(),
+  sourceChipId = '',
+  sourceChipSetId = ''
+}) {
   const normalizedThreadId = String(threadId || '').trim()
   if (!normalizedThreadId) {
     throw new Error('缺少 inline thread')
   }
 
+  const textPart = { type: 'text', text: String(text || '') }
+  if (sourceChipId) textPart.source_chip_id = String(sourceChipId)
+  if (sourceChipSetId) textPart.source_chip_set_id = String(sourceChipSetId)
+
   return requestAgentJson(`/api/v1/threads/${encodeURIComponent(normalizedThreadId)}/messages`, {
     method: 'POST',
     data: {
       role: 'user',
-      content: [{ type: 'text', text: String(text || '') }],
+      content: [textPart],
       idempotency_key: idempotencyKey
     },
     headers: {

@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 HOOK_TOOL_NAME = "speak_plan_dialog_hook"
 HOOK_TOOL_CHOICE = {"type": "function", "function": {"name": HOOK_TOOL_NAME}}
-HOOK_NAMED_TOOL_CHOICE_UNSUPPORTED_MODELS = {"deepseek-chat", "deepseek-reasoner"}
+HOOK_THINKING_DISABLED = {"type": "disabled"}
 
 PlanDialogScenario = Literal[
     "exam_year_changed",
@@ -205,12 +205,6 @@ def _build_messages(*, prompt_body: str, payload: dict) -> list[dict]:
     ]
 
 
-def _hook_tool_choice_for_model(model: str) -> str | dict | None:
-    if model in HOOK_NAMED_TOOL_CHOICE_UNSUPPORTED_MODELS:
-        return None
-    return HOOK_TOOL_CHOICE
-
-
 async def _request_hook_message_async(payload: dict) -> str | None:
     prompt_meta, prompt_body = load_prompt("plan_dialog_hooks.md")
     model = settings.deepseek_generator_model
@@ -221,8 +215,8 @@ async def _request_hook_message_async(payload: dict) -> str | None:
         temperature=0.2,
         max_retries=0,
         model=model,
-        tool_choice=_hook_tool_choice_for_model(model),
-        thinking={"type": "enabled"},
+        tool_choice=HOOK_TOOL_CHOICE,
+        thinking=HOOK_THINKING_DISABLED,
     )
     if tool_call.name != HOOK_TOOL_NAME:
         return None

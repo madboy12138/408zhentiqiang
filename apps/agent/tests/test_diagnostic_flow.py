@@ -37,7 +37,7 @@ def _successful_plan_outcome() -> PlanGenerationOutcome:
         tasks=tasks,
         request_json={
             "prompt_version": "1.0",
-            "model": "deepseek-chat",
+            "model": "deepseek-v4-pro",
             "valid_from": valid_from.isoformat(),
             "valid_to": (valid_from + timedelta(days=6)).isoformat(),
             "context": {},
