@@ -60,6 +60,7 @@ def test_record_mock_exam_submission_completes_matching_active_plan_task(sqlite_
         activity = db.scalar(select(LearningActivity).where(LearningActivity.type == "mock_exam_session"))
 
         assert result == {"matched": True, "plan_task_id": str(task.id)}
+        assert task.status == "done"
         assert task.completed_at == occurred_at.replace(tzinfo=None)
         assert activity is not None
         assert activity.user_id == 42
@@ -88,6 +89,7 @@ def test_record_mock_exam_submission_ignores_draft_plan(sqlite_engine) -> None:
 
         assert result["matched"] is False
         assert result["reason"] == "active_plan_missing"
+        assert task.status == "pending"
         assert task.completed_at is None
         assert activity_count == 0
 
@@ -113,6 +115,7 @@ def test_record_mock_exam_submission_is_idempotent(sqlite_engine) -> None:
         )
 
         assert task.completed_at is not None
+        assert task.status == "done"
         assert activity_count == 1
 
 
@@ -135,5 +138,6 @@ def test_record_mock_exam_submission_ignores_unmatched_task(sqlite_engine) -> No
 
         assert result["matched"] is False
         assert result["reason"] == "plan_task_missing"
+        assert task.status == "pending"
         assert task.completed_at is None
         assert activity_count == 0

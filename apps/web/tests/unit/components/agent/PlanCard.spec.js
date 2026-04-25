@@ -214,4 +214,68 @@ describe('PlanCard confidence_level rendering', () => {
     expect(routerPush).not.toHaveBeenCalled()
     wrapper.unmount()
   })
+
+  it('renders task status and submits manual status actions', async () => {
+    const submitAction = vi.fn().mockResolvedValue({})
+    const wrapper = mountComponent({
+      submitAction,
+      card: makeCard({
+        tasks: [
+          {
+            id: 'task-1',
+            date: '2026-04-24',
+            section: 'DS',
+            task_type: 'lecture',
+            title: '线性表讲解',
+            estimated_minutes: 40,
+            status: 'rolled_over'
+          }
+        ]
+      })
+    })
+
+    expect(wrapper.host.querySelector('.task-status').textContent.trim()).toBe('待补做')
+    const actionButtons = Array.from(wrapper.host.querySelectorAll('.task-status-actions button'))
+    actionButtons.find((button) => button.textContent.trim() === '完成').click()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'plan-1',
+      actionId: 'set_task_status',
+      payload: {
+        task_id: 'task-1',
+        status: 'done'
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('submits rollover decision with candidate task ids', async () => {
+    const submitAction = vi.fn().mockResolvedValue({})
+    const wrapper = mountComponent({
+      submitAction,
+      card: makeCard({
+        rollover: {
+          variant: 'with_rollover',
+          task_count: 2,
+          task_ids: ['task-1', 'task-2']
+        },
+        tasks: []
+      })
+    })
+
+    const buttons = Array.from(wrapper.host.querySelectorAll('.rollover-actions button'))
+    buttons.find((button) => button.textContent.trim() === '挪到下周').click()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'plan-1',
+      actionId: 'rollover_decision',
+      payload: {
+        decision: 'next_week',
+        task_ids: ['task-1', 'task-2']
+      }
+    })
+    wrapper.unmount()
+  })
 })

@@ -359,6 +359,7 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     assert mastery_count >= 1
     assert activity.ref_type == "plan_task"
     assert activity.duration_ms == 1000
+    assert task_row.status == "done"
     assert task_row.completed_at is not None
 
 

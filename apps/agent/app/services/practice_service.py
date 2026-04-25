@@ -27,6 +27,7 @@ from app.models import (
     WrongBookItem,
 )
 from app.services.plan import patch_plan_card_task_completed
+from app.services.plan.auto_done import check_and_complete
 from app.services.practice_selection import select_practice_questions
 
 
@@ -83,6 +84,7 @@ def create_practice_session_for_thread(
             "question_uids": [question.question_uid for question in selection.questions],
         },
     )
+    plan_task.status = "in_progress"
     db.add(session)
     db.flush()
     return session
@@ -256,18 +258,18 @@ def _finish_session(
         )
         if plan_task is not None:
             plan_task_title = plan_task.title
-            plan_task.completed_at = plan_task.completed_at or now
-            db.add(
-                LearningActivity(
-                    user_id=user_id,
-                    type="practice_session",
-                    ref_type="plan_task",
-                    ref_id=str(plan_task.id),
-                    duration_ms=int(session.total_time_ms or 0),
-                    alignment="aligned",
-                    occurred_at=now,
-                )
+            activity = LearningActivity(
+                user_id=user_id,
+                type="practice_session",
+                ref_type="plan_task",
+                ref_id=str(plan_task.id),
+                duration_ms=int(session.total_time_ms or 0),
+                alignment="aligned",
+                occurred_at=now,
             )
+            db.add(activity)
+            db.flush()
+            check_and_complete(db, user_id=user_id, activity=activity)
             plan_card_patch = patch_plan_card_task_completed(db, user_id=user_id, plan_task_id=plan_task.id)
 
     summary_card = build_practice_summary_card(

@@ -104,7 +104,12 @@ def _load_practice_plan_task(db: Session, *, user_id: int, ref: dict | None) -> 
     task = db.scalar(select(PlanTask).where(PlanTask.id == task_id).with_for_update())
     if task is None or int(task.user_id) != int(user_id):
         raise api_error(status.HTTP_404_NOT_FOUND, "plan_task_not_found", "计划任务不存在或不属于当前用户")
-    if task.task_type != "practice" or task.completed_at is not None or task.skipped_at is not None:
+    if (
+        task.task_type != "practice"
+        or task.status not in {"pending", "in_progress", "rolled_over"}
+        or task.completed_at is not None
+        or task.skipped_at is not None
+    ):
         raise api_error(status.HTTP_409_CONFLICT, "plan_task_invalid", "计划任务当前不可练习")
     return task
 

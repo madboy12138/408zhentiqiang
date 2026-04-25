@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import HTTPException, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.cards.plan_card import (
@@ -13,7 +14,7 @@ from app.cards.plan_card import (
 from app.core.config import settings
 from app.generators.plan import PendingPlanInput, PlanGenerator
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
-from app.services.plan import adopt_plan, regenerate_plan, submit_plan_generation
+from app.services.plan import apply_rollover_decision, adopt_plan, regenerate_plan, set_plan_task_status, submit_plan_generation
 
 
 _PLAN_GENERATOR = PlanGenerator()
@@ -44,7 +45,11 @@ class PlanCardAdoptHandler(CardActionHandler):
         result = adopt_plan(db, user_id=context.user_id, plan_id=plan_id)
         return HandlerResult(
             response_result=result,
-            card_patch={"state": "completed", "actions": [], "payload": {"adopted_at": result.get("adopted_at")}},
+            card_patch={
+                "state": "completed",
+                "actions": _PLAN_GENERATOR.management_actions(),
+                "payload": {"adopted_at": result.get("adopted_at")},
+            },
             idempotency_action="plan_card.adopt",
         )
 
@@ -83,4 +88,64 @@ class PlanCardRegenerateHandler(CardActionHandler):
                 generation_id=generation_id,
                 diagnostic_test_id=diagnostic_test_id,
             ),
+        )
+
+
+class PlanTaskStatusPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    task_id: str = Field(min_length=1)
+    status: str = Field(min_length=1)
+
+
+class PlanRolloverDecisionPayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    decision: str = Field(min_length=1)
+    task_ids: list[str] = Field(default_factory=list)
+
+
+class PlanCardTaskStatusHandler(CardActionHandler):
+    card_type = PLAN_CARD_TYPE
+    action_id = "set_task_status"
+    allowed_states = {"active", "completed"}
+
+    def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
+        parsed = PlanTaskStatusPayload.model_validate(payload)
+        patch = set_plan_task_status(
+            db,
+            user_id=context.user_id,
+            plan_task_id=parsed.task_id,
+            task_status=parsed.status,
+        )
+        return HandlerResult(
+            response_result={"task_id": parsed.task_id, "status": parsed.status},
+            card_patch=patch,
+            idempotency_action="plan_card.set_task_status",
+        )
+
+
+class PlanCardRolloverDecisionHandler(CardActionHandler):
+    card_type = PLAN_CARD_TYPE
+    action_id = "rollover_decision"
+    allowed_states = {"active", "completed"}
+
+    def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
+        parsed = PlanRolloverDecisionPayload.model_validate(payload)
+        task_ids = parsed.task_ids
+        if not task_ids:
+            card_payload = context.card.get("payload") if isinstance(context.card.get("payload"), dict) else {}
+            rollover = card_payload.get("rollover") if isinstance(card_payload.get("rollover"), dict) else {}
+            raw_task_ids = rollover.get("task_ids") if isinstance(rollover.get("task_ids"), list) else []
+            task_ids = [str(item) for item in raw_task_ids if str(item or "").strip()]
+        patch = apply_rollover_decision(
+            db,
+            user_id=context.user_id,
+            task_ids=task_ids,
+            decision=parsed.decision,
+        )
+        return HandlerResult(
+            response_result={"decision": parsed.decision, "task_ids": task_ids},
+            card_patch=patch,
+            idempotency_action="plan_card.rollover_decision",
         )

@@ -22,10 +22,14 @@ from app.services.plan.orchestrator import (
     ensure_skip_to_plan_card,
     is_first_plan_for_user,
     load_latest_plan_card,
+    apply_rollover_decision,
+    mark_rollovers_for_user,
     patch_plan_card_task_completed,
     regenerate_plan,
+    set_plan_task_status,
     submit_plan_generation,
 )
+from app.services.plan.auto_done import check_and_complete
 from app.services.plan.phases import (
     COLD_START_FOUNDATION_RATIOS,
     PHASE_LABELS,
@@ -53,6 +57,7 @@ __all__ = [
     "build_pending_plan_card",
     "build_plan_card_from_plan",
     "build_template_plan",
+    "check_and_complete",
     "compute_plan_confidence",
     "create_pending_plan_card",
     "current_exam_arc",
@@ -64,10 +69,13 @@ __all__ = [
     "is_foundation_cold_start",
     "is_first_plan_for_user",
     "load_latest_plan_card",
+    "apply_rollover_decision",
+    "mark_rollovers_for_user",
     "natural_week_window",
     "patch_plan_card_task_completed",
     "phase_for_days_until_exam",
     "regenerate_plan",
+    "set_plan_task_status",
     "submit_plan_generation",
     "task_ratios_for_phase",
 ]

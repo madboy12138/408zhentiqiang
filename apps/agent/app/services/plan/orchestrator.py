@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from uuid import UUID
 
 from fastapi import status
@@ -32,6 +33,9 @@ from app.services.thread_events import append_card_update_event, emit_assistant_
 
 
 _PLAN_GENERATOR = PlanGenerator()
+SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
+ROLLOVER_DECISIONS = {"today", "next_week", "skip", "manual"}
+TASK_STATUS_VALUES = {"pending", "in_progress", "done", "skipped", "rolled_over"}
 
 
 def compute_plan_confidence(
@@ -150,6 +154,7 @@ def build_plan_card_from_plan(
     scope: str = PLAN_CARD_DEFAULT_SCOPE,
     confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
     is_first_plan: bool = False,
+    rollover: dict | None = None,
 ) -> dict:
     generation_context = plan.generation_context_json or {}
     diagnostic_test_id = generation_context.get("diagnostic_test_id")
@@ -166,6 +171,7 @@ def build_plan_card_from_plan(
             rationale=generation_context.get("rationale") or "已生成本周学习计划。",
             tasks=[PlanTaskInput.from_record(task) for task in tasks],
             is_first_plan=is_first_plan,
+            rollover=rollover,
             diagnostic_test_id=str(diagnostic_test_id) if diagnostic_test_id else None,
             previous_plan_id=str(previous_plan_id) if previous_plan_id else None,
         )
@@ -178,6 +184,81 @@ def _active_actions(*, plan_available: bool = True) -> list[dict]:
 
 def _serialize_task(task: PlanTask) -> dict:
     return _PLAN_GENERATOR.serialize_task(PlanTaskInput.from_record(task))
+
+
+def _today_shanghai() -> date:
+    return datetime.now(SHANGHAI_TZ).date()
+
+
+def _rollover_window(plan: StudyPlan, today: date) -> tuple[date, date, str] | None:
+    if today > plan.valid_to:
+        return plan.valid_from, plan.valid_to, "previous_week"
+    if plan.valid_from < today <= plan.valid_to:
+        yesterday = today - timedelta(days=1)
+        return yesterday, yesterday, "yesterday"
+    return None
+
+
+def _next_monday(today: date) -> date:
+    return today + timedelta(days=(7 - today.weekday()) % 7 or 7)
+
+
+def _rollover_payload(*, tasks: list[PlanTask], window_start: date, window_end: date, source: str) -> dict | None:
+    if not tasks:
+        return None
+    return {
+        "variant": "with_rollover",
+        "source": source,
+        "window_start": window_start.isoformat(),
+        "window_end": window_end.isoformat(),
+        "task_ids": [str(task.id) for task in tasks],
+        "task_count": len(tasks),
+    }
+
+
+def mark_rollovers_for_user(db: Session, *, user_id: int, plan: StudyPlan, today: date | None = None) -> dict | None:
+    local_today = today or _today_shanghai()
+    window = _rollover_window(plan, local_today)
+    if window is None:
+        return None
+    window_start, window_end, source = window
+    pending = db.scalars(
+        select(PlanTask)
+        .where(
+            and_(
+                PlanTask.user_id == user_id,
+                PlanTask.plan_id == plan.id,
+                PlanTask.date >= window_start,
+                PlanTask.date <= window_end,
+                PlanTask.status.in_(["pending", "in_progress"]),
+                PlanTask.completed_at.is_(None),
+                PlanTask.skipped_at.is_(None),
+            )
+        )
+        .order_by(PlanTask.date.asc(), PlanTask.sort_order.asc(), PlanTask.id.asc())
+        .with_for_update()
+    ).all()
+    for task in pending:
+        task.status = "rolled_over"
+    if pending:
+        db.flush()
+
+    candidates = db.scalars(
+        select(PlanTask)
+        .where(
+            and_(
+                PlanTask.user_id == user_id,
+                PlanTask.plan_id == plan.id,
+                PlanTask.date >= window_start,
+                PlanTask.date <= window_end,
+                PlanTask.status == "rolled_over",
+                PlanTask.completed_at.is_(None),
+                PlanTask.skipped_at.is_(None),
+            )
+        )
+        .order_by(PlanTask.date.asc(), PlanTask.sort_order.asc(), PlanTask.id.asc())
+    ).all()
+    return _rollover_payload(tasks=candidates, window_start=window_start, window_end=window_end, source=source)
 
 
 def _persist_plan_generation_sync(
@@ -267,6 +348,7 @@ def _persist_plan_generation_sync(
                     confidence_level=original_confidence,
                     rationale=outcome.rationale,
                     tasks=[PlanTaskInput.model_validate(task) for task in tasks_payload],
+                    is_template=False,
                     error={
                         "code": outcome.error_code,
                         "message": outcome.error_message,
@@ -362,6 +444,108 @@ def patch_plan_card_task_completed(db: Session, *, user_id: int, plan_task_id) -
     return {"payload": {"tasks": [_serialize_task(item) for item in tasks]}}
 
 
+def set_plan_task_status(db: Session, *, user_id: int, plan_task_id, task_status: str) -> dict:
+    normalized_status = str(task_status or "").strip()
+    if normalized_status not in TASK_STATUS_VALUES:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "plan_task_status_invalid", "任务状态不合法")
+    task = db.scalar(
+        select(PlanTask)
+        .where(and_(PlanTask.id == UUID(str(plan_task_id)), PlanTask.user_id == user_id))
+        .with_for_update()
+    )
+    if task is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, "plan_task_not_found", "计划任务不存在或不属于当前用户")
+
+    now = now_utc()
+    task.status = normalized_status
+    if normalized_status == "done":
+        task.completed_at = task.completed_at or now
+        task.manual_completed_at = task.manual_completed_at or now
+        task.skipped_at = None
+    elif normalized_status == "skipped":
+        task.skipped_at = task.skipped_at or now
+        task.completed_at = None
+        task.manual_completed_at = None
+    elif normalized_status in {"pending", "in_progress", "rolled_over"}:
+        task.completed_at = None
+        task.skipped_at = None
+        task.manual_completed_at = None
+
+    db.flush()
+    tasks = db.scalars(select(PlanTask).where(PlanTask.plan_id == task.plan_id).order_by(PlanTask.sort_order.asc())).all()
+    return {"payload": {"tasks": [_serialize_task(item) for item in tasks]}}
+
+
+def apply_rollover_decision(
+    db: Session,
+    *,
+    user_id: int,
+    task_ids: list[str],
+    decision: str,
+    today: date | None = None,
+) -> dict:
+    normalized_decision = str(decision or "").strip()
+    if normalized_decision not in ROLLOVER_DECISIONS:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "rollover_decision_invalid", "补做决策不合法")
+    parsed_ids = [UUID(str(item)) for item in task_ids if str(item or "").strip()]
+    if not parsed_ids:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "rollover_task_required", "缺少补做任务")
+
+    local_today = today or _today_shanghai()
+    next_week_date = _next_monday(local_today)
+    now = now_utc()
+    tasks = db.scalars(
+        select(PlanTask)
+        .where(
+            and_(
+                PlanTask.user_id == user_id,
+                PlanTask.id.in_(parsed_ids),
+                PlanTask.status == "rolled_over",
+                PlanTask.completed_at.is_(None),
+                PlanTask.skipped_at.is_(None),
+            )
+        )
+        .order_by(PlanTask.date.asc(), PlanTask.sort_order.asc(), PlanTask.id.asc())
+        .with_for_update()
+    ).all()
+    if not tasks:
+        raise api_error(status.HTTP_404_NOT_FOUND, "rollover_task_not_found", "没有可处理的补做任务")
+
+    if normalized_decision == "today":
+        for task in tasks:
+            task.date = local_today
+            task.rolled_to_date = local_today
+            task.rolled_count = min(int(task.rolled_count or 0) + 1, 3)
+            task.task_source = "rollover"
+            task.status = "pending"
+    elif normalized_decision == "next_week":
+        for task in tasks:
+            task.date = next_week_date
+            task.rolled_to_date = next_week_date
+            task.rolled_count = min(int(task.rolled_count or 0) + 1, 3)
+            task.task_source = "rollover"
+            task.status = "pending"
+    elif normalized_decision == "skip":
+        for task in tasks:
+            task.status = "skipped"
+            task.skipped_at = now
+
+    db.flush()
+    plan_id = tasks[0].plan_id
+    all_tasks = db.scalars(select(PlanTask).where(PlanTask.plan_id == plan_id).order_by(PlanTask.sort_order.asc())).all()
+    remaining = [task for task in all_tasks if task.status == "rolled_over" and task.completed_at is None and task.skipped_at is None]
+    rollover = None
+    if remaining:
+        dates = [task.date for task in remaining]
+        rollover = _rollover_payload(
+            tasks=remaining,
+            window_start=min(dates),
+            window_end=max(dates),
+            source="manual",
+        )
+    return {"payload": {"tasks": [_serialize_task(item) for item in all_tasks], "rollover": rollover}}
+
+
 def regenerate_plan(db: Session, *, user_id: int, diagnostic_test_id: str) -> PlanGeneration:
     recent = db.scalar(
         select(PlanGeneration)
@@ -390,8 +574,9 @@ def load_latest_plan_card(db: Session, *, user_id: int) -> dict | None:
     )
     if plan is None:
         return None
+    rollover = mark_rollovers_for_user(db, user_id=user_id, plan=plan)
     tasks = db.scalars(select(PlanTask).where(PlanTask.plan_id == plan.id).order_by(PlanTask.sort_order.asc())).all()
     earliest_plan_id = db.scalar(
         select(StudyPlan.id).where(StudyPlan.user_id == user_id).order_by(StudyPlan.generated_at.asc()).limit(1)
     )
-    return build_plan_card_from_plan(plan, tasks, is_first_plan=earliest_plan_id == plan.id)
+    return build_plan_card_from_plan(plan, tasks, is_first_plan=earliest_plan_id == plan.id, rollover=rollover)

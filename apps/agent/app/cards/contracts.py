@@ -29,7 +29,9 @@ CardState = Literal["pending", "active", "in_progress", "submitted", "completed"
 CardActionKind = Literal["primary", "secondary", "danger", "ghost"]
 CardActionHandler = Literal["server", "client"]
 
-PLAN_CARD_ACTIONS = frozenset({"adopt", "regenerate", "start_task", "request_adjust"})
+PLAN_CARD_ACTIONS = frozenset(
+    {"adopt", "regenerate", "start_task", "request_adjust", "set_task_status", "rollover_decision"}
+)
 QUESTION_CARD_ACTIONS = frozenset({"submit", "save_draft", "dismiss", "ask_agent"})
 SESSION_SUMMARY_ACTIONS = frozenset({"toggle_wrong_book", "expand_analysis", "dismiss", "back_to_home"})
 CONCEPT_EXPLANATION_ACTIONS = frozenset(

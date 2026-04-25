@@ -29,6 +29,8 @@ const busyAction = ref('')
 const busyPracticeId = ref('')
 const busyReviewId = ref('')
 const busyMockExamId = ref('')
+const busyTaskStatusId = ref('')
+const busyRolloverDecision = ref('')
 const errorText = ref('')
 const router = useRouter()
 
@@ -42,6 +44,14 @@ const CONFIDENCE_LABELS = {
   high: '高置信',
   medium: '中等置信',
   low: '低置信'
+}
+
+const TASK_STATUS_LABELS = {
+  pending: '待开始',
+  in_progress: '进行中',
+  done: '已完成',
+  skipped: '已跳过',
+  rolled_over: '待补做'
 }
 
 const payload = computed(() => props.card?.payload || {})
@@ -78,6 +88,11 @@ const groupedTasks = computed(() => {
 const isPending = computed(() => props.card?.state === 'pending')
 const isCompleted = computed(() => props.card?.state === 'completed')
 const hasPlan = computed(() => Boolean(payload.value.plan_id))
+const rollover = computed(() => {
+  const value = payload.value.rollover
+  if (!value || !Array.isArray(value.task_ids) || value.task_ids.length <= 0) return null
+  return value
+})
 const errorMessage = computed(() => {
   const message = String(payload.value.error?.message || '').trim()
   if (!message) return ''
@@ -94,7 +109,7 @@ const errorMessage = computed(() => {
     : message
 })
 
-async function runAction(actionId) {
+async function runAction(actionId, actionPayload = {}) {
   if (!props.submitAction || busyAction.value) return
   busyAction.value = actionId
   errorText.value = ''
@@ -102,7 +117,7 @@ async function runAction(actionId) {
     await props.submitAction({
       cardId: props.card.card_id,
       actionId,
-      payload: {}
+      payload: actionPayload
     })
   } catch (error) {
     errorText.value = error?.message || '操作失败，请稍后重试'
@@ -111,8 +126,24 @@ async function runAction(actionId) {
   }
 }
 
+function taskStatus(task) {
+  const explicit = String(task?.status || '').trim()
+  if (TASK_STATUS_LABELS[explicit]) return explicit
+  if (task?.completed || task?.completed_at) return 'done'
+  if (task?.skipped_at) return 'skipped'
+  return 'pending'
+}
+
+function taskStatusLabel(task) {
+  return TASK_STATUS_LABELS[taskStatus(task)] || '待开始'
+}
+
 function isTaskCompleted(task) {
-  return Boolean(task?.completed || task?.completed_at)
+  return taskStatus(task) === 'done'
+}
+
+function isTaskClosed(task) {
+  return ['done', 'skipped'].includes(taskStatus(task))
 }
 
 function isPracticeTask(task) {
@@ -127,6 +158,14 @@ function isMockExamTask(task) {
   return String(task?.task_type || '') === 'mock_exam'
 }
 
+function isLectureTask(task) {
+  return String(task?.task_type || '') === 'lecture'
+}
+
+function isDiagnosticTask(task) {
+  return String(task?.task_type || '') === 'diagnostic'
+}
+
 function resolveMockExamYear(task) {
   return normalizeMockExamYear(task?.mock_exam_year ?? task?.mockExamYear)
 }
@@ -139,6 +178,7 @@ function isSupportedTask(task) {
   if (isPracticeTask(task)) return Boolean(props.startPracticeTask)
   if (isReviewTask(task)) return Boolean(props.startReviewTask)
   if (isMockExamTask(task)) return resolveMockExamYear(task) > 0
+  if (isLectureTask(task) || isDiagnosticTask(task)) return Boolean(props.submitAction)
   return false
 }
 
@@ -155,6 +195,7 @@ function taskTypeLabel(task) {
 
 function taskActionLabel(task) {
   if (isTaskCompleted(task)) return '已完成'
+  if (taskStatus(task) === 'skipped') return '已跳过'
   if (isPracticeTask(task)) {
     return busyPracticeId.value === String(task?.id || '') ? '打开中...' : '开始练习'
   }
@@ -164,16 +205,19 @@ function taskActionLabel(task) {
   if (isMockExamTask(task)) {
     return busyMockExamId.value === String(task?.id || '') ? '打开中...' : '进入模考'
   }
+  if (isLectureTask(task)) return busyTaskStatusId.value === String(task?.id || '') ? '处理中...' : '开始讲解'
+  if (isDiagnosticTask(task)) return busyTaskStatusId.value === String(task?.id || '') ? '处理中...' : '开始诊断'
   return '暂不支持'
 }
 
 function taskDisabled(task) {
   return (
     !isSupportedTask(task) ||
-    isTaskCompleted(task) ||
+    isTaskClosed(task) ||
     Boolean(busyPracticeId.value) ||
     Boolean(busyReviewId.value) ||
-    Boolean(busyMockExamId.value)
+    Boolean(busyMockExamId.value) ||
+    Boolean(busyTaskStatusId.value)
   )
 }
 
@@ -218,11 +262,65 @@ async function startMockExam(task) {
   }
 }
 
+async function runTaskStatusAction(task, status) {
+  if (!props.submitAction || busyTaskStatusId.value) return
+  const taskId = String(task?.id || '').trim()
+  if (!taskId) return
+  busyTaskStatusId.value = taskId
+  errorText.value = ''
+  try {
+    await props.submitAction({
+      cardId: props.card.card_id,
+      actionId: 'set_task_status',
+      payload: {
+        task_id: taskId,
+        status
+      }
+    })
+  } catch (error) {
+    errorText.value = error?.message || '任务状态更新失败，请稍后重试'
+  } finally {
+    busyTaskStatusId.value = ''
+  }
+}
+
+async function runRolloverDecision(decision) {
+  if (!props.submitAction || busyRolloverDecision.value) return
+  const taskIds = Array.isArray(rollover.value?.task_ids) ? rollover.value.task_ids : []
+  busyRolloverDecision.value = decision
+  errorText.value = ''
+  try {
+    await props.submitAction({
+      cardId: props.card.card_id,
+      actionId: 'rollover_decision',
+      payload: {
+        decision,
+        task_ids: taskIds
+      }
+    })
+  } catch (error) {
+    errorText.value = error?.message || '补做处理失败，请稍后重试'
+  } finally {
+    busyRolloverDecision.value = ''
+  }
+}
+
+function startLecture(task) {
+  if (taskDisabled(task)) return undefined
+  return runTaskStatusAction(task, 'in_progress')
+}
+
+function startDiagnostic(task) {
+  if (taskDisabled(task)) return undefined
+  return runTaskStatusAction(task, 'in_progress')
+}
+
 function handleTaskClick(task) {
   if (isMockExamTask(task)) return startMockExam(task)
   if (isReviewTask(task)) return startReview(task)
   if (isPracticeTask(task)) return startPractice(task)
-  // TODO(plan-module-rebuild): lecture / diagnostic 任务分支
+  if (isLectureTask(task)) return startLecture(task)
+  if (isDiagnosticTask(task)) return startDiagnostic(task)
   return undefined
 }
 
@@ -251,6 +349,27 @@ function handleTaskClick(task) {
     <p v-if="isLowConfidence" class="confidence-hint">补充自评或完成诊断后可重新生成更贴合的计划</p>
     <p v-if="errorMessage" class="inline-note">{{ errorMessage }}</p>
 
+    <section v-if="rollover" class="rollover-panel">
+      <div>
+        <p class="rollover-kicker">补做决策</p>
+        <strong>{{ rollover.task_count || rollover.task_ids.length }} 项任务未完成</strong>
+      </div>
+      <div class="rollover-actions">
+        <button type="button" :disabled="Boolean(busyRolloverDecision)" @click="runRolloverDecision('today')">
+          {{ busyRolloverDecision === 'today' ? '处理中...' : '补做到今天' }}
+        </button>
+        <button type="button" :disabled="Boolean(busyRolloverDecision)" @click="runRolloverDecision('next_week')">
+          {{ busyRolloverDecision === 'next_week' ? '处理中...' : '挪到下周' }}
+        </button>
+        <button type="button" :disabled="Boolean(busyRolloverDecision)" @click="runRolloverDecision('skip')">
+          {{ busyRolloverDecision === 'skip' ? '处理中...' : '跳过' }}
+        </button>
+        <button type="button" :disabled="Boolean(busyRolloverDecision)" @click="runRolloverDecision('manual')">
+          {{ busyRolloverDecision === 'manual' ? '处理中...' : '手动处理' }}
+        </button>
+      </div>
+    </section>
+
     <ExamWorkspaceCard
       v-if="planWorkspaceCard"
       class="plan-exam-context"
@@ -263,22 +382,52 @@ function handleTaskClick(task) {
       <section v-for="group in groupedTasks" :key="group.date" class="task-day">
         <h4>{{ group.date }}</h4>
         <ul>
-          <li v-for="task in group.items" :key="task.id || `${group.date}-${task.title}`">
+          <li v-for="task in group.items" :key="task.id || `${group.date}-${task.title}`" class="task-item">
             <button
               type="button"
               class="task-button"
               :data-completed="isTaskCompleted(task)"
               :data-supported="isSupportedTask(task)"
+              :data-status="taskStatus(task)"
               :disabled="taskDisabled(task)"
               @click="handleTaskClick(task)"
             >
               <span class="section-chip">{{ task.section }}</span>
               <span class="task-copy">
                 <span class="task-title">{{ task.title }}</span>
-                <span class="task-meta">{{ taskTypeLabel(task) }} · {{ task.estimated_minutes }} 分钟</span>
+                <span class="task-meta">
+                  {{ taskTypeLabel(task) }} · {{ task.estimated_minutes }} 分钟
+                  <span class="task-status" :data-status="taskStatus(task)">{{ taskStatusLabel(task) }}</span>
+                </span>
               </span>
               <span class="task-action">{{ taskActionLabel(task) }}</span>
             </button>
+            <div v-if="submitAction" class="task-status-actions">
+              <button
+                v-if="!isTaskCompleted(task)"
+                type="button"
+                :disabled="Boolean(busyTaskStatusId)"
+                @click.stop="runTaskStatusAction(task, 'done')"
+              >
+                完成
+              </button>
+              <button
+                v-if="taskStatus(task) !== 'skipped'"
+                type="button"
+                :disabled="Boolean(busyTaskStatusId)"
+                @click.stop="runTaskStatusAction(task, 'skipped')"
+              >
+                跳过
+              </button>
+              <button
+                v-if="isTaskClosed(task)"
+                type="button"
+                :disabled="Boolean(busyTaskStatusId)"
+                @click.stop="runTaskStatusAction(task, 'pending')"
+              >
+                重新打开
+              </button>
+            </div>
           </li>
         </ul>
       </section>
@@ -419,6 +568,53 @@ function handleTaskClick(task) {
   color: var(--agent-ink-2);
 }
 
+.rollover-panel {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--agent-warn) 22%, var(--agent-line));
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-warn-bg);
+}
+
+.rollover-kicker {
+  margin: 0 0 0.12rem;
+  color: var(--agent-warn);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.rollover-panel strong {
+  color: var(--agent-ink);
+  font-size: 0.92rem;
+}
+
+.rollover-actions,
+.task-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.rollover-actions button,
+.task-status-actions button {
+  min-height: 2rem;
+  padding: 0 0.62rem;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-white);
+  color: var(--agent-ink-2);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rollover-actions button:disabled,
+.task-status-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.56;
+}
+
 .inline-note {
   color: var(--agent-warn);
 }
@@ -451,10 +647,15 @@ function handleTaskClick(task) {
 
 .task-day ul {
   display: grid;
-  gap: 0.45rem;
+  gap: 0.58rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.task-item {
+  display: grid;
+  gap: 0.35rem;
 }
 
 .task-button {
@@ -498,6 +699,17 @@ function handleTaskClick(task) {
   background: var(--agent-video-bg);
 }
 
+.task-button[data-status='skipped'] {
+  border-color: color-mix(in srgb, var(--agent-line) 82%, var(--agent-ink-3));
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
+}
+
+.task-button[data-status='rolled_over'] {
+  border-color: color-mix(in srgb, var(--agent-warn) 24%, var(--agent-line));
+  background: var(--agent-warn-bg);
+}
+
 .section-chip {
   display: inline-grid;
   place-items: center;
@@ -526,6 +738,29 @@ function handleTaskClick(task) {
 .task-meta {
   color: var(--agent-ink-3);
   font-size: 0.78rem;
+}
+
+.task-status {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.35rem;
+  padding: 0.06rem 0.32rem;
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.task-status[data-status='done'] {
+  background: var(--agent-video-bg);
+  color: var(--agent-video);
+}
+
+.task-status[data-status='in_progress'],
+.task-status[data-status='rolled_over'] {
+  background: var(--agent-warn-bg);
+  color: var(--agent-warn);
 }
 
 .task-action {

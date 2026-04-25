@@ -71,7 +71,7 @@
       "state": "active",
       "mode": "mid_term",
       "confidence_level": "medium",
-      "action_ids": ["adopt", "regenerate"],
+      "action_ids": ["adopt", "regenerate", "set_task_status", "rollover_decision"],
       "is_first_plan": true,
       "task_count": 1
     }
@@ -106,7 +106,7 @@
     "expect": {
       "state": "completed",
       "mode": "mid_term",
-      "action_ids": [],
+      "action_ids": ["set_task_status", "rollover_decision"],
       "task_count": 1,
       "keeps_null_narrative": true
     }
@@ -142,7 +142,7 @@
       "state": "active",
       "mode": "today",
       "scope": "subject",
-      "action_ids": ["adopt", "regenerate"],
+      "action_ids": ["adopt", "regenerate", "set_task_status", "rollover_decision"],
       "task_count": 1,
       "first_task_completed": true
     }
@@ -259,7 +259,7 @@
     },
     "expect": {
       "state": "active",
-      "action_ids": ["adopt", "regenerate"],
+      "action_ids": ["adopt", "regenerate", "set_task_status", "rollover_decision"],
       "plan_id": "99999999-9999-4999-8999-999999999999",
       "task_count": 1,
       "error_is_null": true
@@ -330,7 +330,7 @@
     },
     "expect": {
       "state": "completed",
-      "action_ids": ["adopt", "regenerate"],
+      "action_ids": ["adopt", "regenerate", "set_task_status", "rollover_decision"],
       "task_count": 0
     }
   },
@@ -351,7 +351,7 @@
     "expect": {
       "state": "active",
       "rationale": "已生成本周学习计划。",
-      "action_ids": ["adopt", "regenerate"],
+      "action_ids": ["adopt", "regenerate", "set_task_status", "rollover_decision"],
       "task_count": 0
     }
   }
