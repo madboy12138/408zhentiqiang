@@ -27,7 +27,11 @@ from app.services.inline.thread_io import (
     write_user_message,
 )
 from app.services.home_context_service import build_home_context_snapshot
-from app.services.inline_service import run_inline_streaming_turn, run_orchestrated_turn
+from app.services.inline_service import (
+    run_inline_streaming_turn,
+    run_orchestrated_turn,
+    run_turn_with_failure_guard,
+)
 from app.services.agent_runtime_service import run_agent_runtime_v2_turn
 from app.services.onboarding_dialog_service import run_onboarding_turn
 from app.services.onboarding_service import derive_onboarding_stage
@@ -213,7 +217,8 @@ def post_inline_message(
 
     if not handled_autopilot_control:
         background_tasks.submit(
-            lambda: runner(
+            lambda: run_turn_with_failure_guard(
+                runner=runner,
                 thread_id=thread_id,
                 user_id=current_user.user_id,
                 user_message_id=user_message.id,

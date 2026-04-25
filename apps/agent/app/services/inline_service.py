@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
@@ -12,7 +14,7 @@ from app.core.config import settings
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.db.session import SessionLocal
-from app.models import LearningActivity, Message, Thread
+from app.models import LearningActivity, Message, Thread, ThreadEvent
 from app.services import deepseek
 from app.services import turn_cancellation
 from app.services.home_context_service import build_home_context_snapshot
@@ -37,7 +39,11 @@ from app.services.inline.tool_runner import (
 from app.services.tools import ToolContextState, to_deepseek_tools
 
 
+logger = logging.getLogger(__name__)
+
 FORCED_INLINE_ERROR_PARTIAL_TEXT = "这是已生成的部分回答。"
+BACKGROUND_FAILURE_TEXT = "回复生成失败，请稍后重试。"
+BACKGROUND_FAILURE_ERROR = {"code": "background_task_failed", "message": BACKGROUND_FAILURE_TEXT}
 
 ASK_AGENT_ACTION = {
     "action_id": "ask_agent",
@@ -103,6 +109,183 @@ class _TextAccumulator:
 
     def total_text(self) -> str:
         return "".join(self.full_text_parts)
+
+
+def _latest_turn_start_event(db: Session, *, thread_id) -> ThreadEvent | None:
+    start_events = db.scalars(
+        select(ThreadEvent)
+        .where(
+            and_(
+                ThreadEvent.thread_id == thread_id,
+                ThreadEvent.event_name == "message.start",
+            )
+        )
+        .order_by(ThreadEvent.seq.desc())
+        .limit(20)
+    ).all()
+    return next(
+        (
+            event
+            for event in start_events
+            if isinstance(event.payload, dict)
+            and event.payload.get("role") in {"user", "assistant"}
+        ),
+        None,
+    )
+
+
+def _has_message_end(db: Session, *, thread_id, message_id) -> bool:
+    return (
+        db.scalar(
+            select(ThreadEvent.id)
+            .where(
+                and_(
+                    ThreadEvent.thread_id == thread_id,
+                    ThreadEvent.message_id == message_id,
+                    ThreadEvent.event_name == "message.end",
+                )
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def _content_with_background_error(content: list | None) -> list[dict]:
+    existing = content if isinstance(content, list) else []
+    cards = [
+        part
+        for part in existing
+        if isinstance(part, dict) and part.get("type") == "card"
+    ]
+    text_parts = [
+        str(part.get("text") or "").strip()
+        for part in existing
+        if isinstance(part, dict) and part.get("type") == "text"
+    ]
+    current_text = "\n".join(part for part in text_parts if part).strip()
+    text = f"{current_text}\n\n{BACKGROUND_FAILURE_TEXT}" if current_text else BACKGROUND_FAILURE_TEXT
+    return [{"type": "text", "text": text}, *cards]
+
+
+def _finalize_open_assistant_failure(db: Session, *, thread: Thread, start_event: ThreadEvent) -> bool:
+    if start_event.message_id is None or _has_message_end(db, thread_id=thread.id, message_id=start_event.message_id):
+        return False
+    message = db.scalar(select(Message).where(Message.id == start_event.message_id).with_for_update())
+    if message is None:
+        return False
+
+    message.content = _content_with_background_error(message.content)
+    meta = message.meta if isinstance(message.meta, dict) else {}
+    message.meta = {**meta, "error": BACKGROUND_FAILURE_ERROR}
+    _append_event_to_thread(
+        db,
+        thread=thread,
+        message_id=message.id,
+        event_name="content.delta",
+        payload={
+            "message_id": str(message.id),
+            "index": 0,
+            "type": "text",
+            "text_delta": BACKGROUND_FAILURE_TEXT,
+        },
+    )
+    _append_event_to_thread(
+        db,
+        thread=thread,
+        message_id=message.id,
+        event_name="error",
+        payload={"message_id": str(message.id), **BACKGROUND_FAILURE_ERROR, "retriable": True},
+    )
+    _append_event_to_thread(
+        db,
+        thread=thread,
+        message_id=message.id,
+        event_name="message.end",
+        payload={"message_id": str(message.id), "stop_reason": "background_error"},
+    )
+    return True
+
+
+def _emit_background_failure_message(db: Session, *, thread: Thread, user_id: int) -> None:
+    message_id = uuid4()
+    message = Message(
+        id=message_id,
+        thread_id=thread.id,
+        user_id=int(user_id),
+        role="assistant",
+        content=[{"type": "text", "text": BACKGROUND_FAILURE_TEXT}],
+        meta={"error": BACKGROUND_FAILURE_ERROR},
+    )
+    db.add(message)
+    db.flush()
+    _append_event_to_thread(
+        db,
+        thread=thread,
+        message_id=message_id,
+        event_name="message.start",
+        payload={"message_id": str(message_id), "role": "assistant"},
+    )
+    _append_event_to_thread(
+        db,
+        thread=thread,
+        message_id=message_id,
+        event_name="content.delta",
+        payload={
+            "message_id": str(message_id),
+            "index": 0,
+            "type": "text",
+            "text_delta": BACKGROUND_FAILURE_TEXT,
+        },
+    )
+    _append_event_to_thread(
+        db,
+        thread=thread,
+        message_id=message_id,
+        event_name="error",
+        payload={"message_id": str(message_id), **BACKGROUND_FAILURE_ERROR, "retriable": True},
+    )
+    _append_event_to_thread(
+        db,
+        thread=thread,
+        message_id=message_id,
+        event_name="message.end",
+        payload={"message_id": str(message_id), "stop_reason": "background_error"},
+    )
+
+
+def _finalize_background_failure(*, thread_id, user_id: int) -> None:
+    with SessionLocal() as db:
+        thread = db.scalar(
+            select(Thread)
+            .where(and_(Thread.id == thread_id, Thread.user_id == user_id))
+            .with_for_update()
+        )
+        if thread is None:
+            return
+        latest_start = _latest_turn_start_event(db, thread_id=thread.id)
+        if latest_start is None or latest_start.payload.get("role") != "assistant":
+            _emit_background_failure_message(db, thread=thread, user_id=user_id)
+        elif not _finalize_open_assistant_failure(db, thread=thread, start_event=latest_start):
+            _emit_background_failure_message(db, thread=thread, user_id=user_id)
+        db.commit()
+
+
+async def run_turn_with_failure_guard(
+    *,
+    runner: Callable[..., Awaitable[None]],
+    thread_id,
+    user_id: int,
+    user_message_id,
+) -> None:
+    try:
+        await runner(thread_id=thread_id, user_id=user_id, user_message_id=user_message_id)
+    except Exception:
+        logger.exception("inline background turn failed")
+        try:
+            _finalize_background_failure(thread_id=thread_id, user_id=user_id)
+        except Exception:
+            logger.exception("inline background failure finalization failed")
 
 
 def _is_force_inline_stream_error() -> bool:

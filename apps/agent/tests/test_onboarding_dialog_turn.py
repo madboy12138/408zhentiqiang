@@ -3,19 +3,19 @@ from __future__ import annotations
 import asyncio
 import json
 from datetime import date, timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 
 from app.cards.self_assessment import SELF_ASSESSMENT_EXAM_CODE
-from app.models import DiagnosticTest, Message, PlanGeneration, SelfAssessment, StudyPlan, Thread, UserProfile
+from app.models import DiagnosticTest, Message, PlanGeneration, SelfAssessment, StudyPlan, Thread, ThreadEvent, UserProfile
 from app.services import background_tasks, deepseek
 from app.services.onboarding_dialog_service import (
     ONBOARDING_CHIP_SETS,
     normalize_onboarding_turn_result,
     run_onboarding_turn,
 )
-from tests.helpers import auth_headers, create_home_thread
+from tests.helpers import auth_headers, create_home_thread, patch_inline_session_local
 
 
 def _patch_onboarding_session(monkeypatch, SessionLocal) -> None:
@@ -270,6 +270,55 @@ def test_runtime_v2_flag_routes_home_messages_to_langgraph(app_client, monkeypat
     assert onboarding_calls == []
     assert orchestrator_calls == []
     assert len(runtime_v2_calls) == 1
+
+
+def test_background_runner_failure_finalizes_turn_and_allows_next_message(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    patch_inline_session_local(monkeypatch, SessionLocal)
+    calls = []
+
+    async def failing_onboarding(**kwargs):
+        calls.append(kwargs)
+        raise RuntimeError("runner exploded")
+
+    monkeypatch.setattr("app.api.v1.threads.run_onboarding_turn", failing_onboarding)
+    monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
+    thread = create_home_thread(app_client)
+
+    first_response = app_client.post(
+        f"/api/v1/threads/{thread['id']}/messages",
+        json={"role": "user", "content": [{"type": "text", "text": "考研 408"}], "idempotency_key": str(uuid4())},
+        headers=auth_headers(),
+    )
+
+    assert first_response.status_code == 200
+    thread_id = UUID(thread["id"])
+    with SessionLocal() as db:
+        assistant = db.scalars(
+            select(Message)
+            .where(Message.thread_id == thread_id, Message.role == "assistant")
+            .order_by(Message.created_at.desc(), Message.id.desc())
+        ).first()
+        assert assistant is not None
+        assert assistant.content == [{"type": "text", "text": "回复生成失败，请稍后重试。"}]
+        assert assistant.meta["error"]["code"] == "background_task_failed"
+        end_event = db.scalar(
+            select(ThreadEvent).where(
+                ThreadEvent.message_id == assistant.id,
+                ThreadEvent.event_name == "message.end",
+            )
+        )
+        assert end_event is not None
+        assert end_event.payload["stop_reason"] == "background_error"
+
+    second_response = app_client.post(
+        f"/api/v1/threads/{thread['id']}/messages",
+        json={"role": "user", "content": [{"type": "text", "text": "再试一次"}], "idempotency_key": str(uuid4())},
+        headers=auth_headers(),
+    )
+
+    assert second_response.status_code == 200
+    assert len(calls) == 2
 
 
 def test_declines_non_408_target(sqlite_engine, monkeypatch) -> None:
