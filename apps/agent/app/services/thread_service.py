@@ -34,18 +34,10 @@ from app.services.review_service import (
 )
 from app.services.retrospective_service import try_build_daily_retrospective
 from app.services.thread_events import build_chips_part
+from app.services.onboarding_dialog_service import ONBOARDING_CHIP_SETS
 
 
-WELCOME_TEXT = "欢迎使用 408 备考 Agent。先用 30 秒做个自评，让我了解你的基础。"
-
-ONBOARDING_TARGET_SUGGESTIONS = [
-    {"id": "target_kaoyan_408", "label": "考研 408", "value": "我要准备 2026 考研，计算机方向，考 408"},
-    {"id": "target_ielts_toefl", "label": "雅思/托福", "value": "我要准备雅思/托福"},
-    {"id": "target_civil_service", "label": "公务员考试", "value": "我要准备公务员考试"},
-    {"id": "target_gaokao", "label": "高考", "value": "我要准备高考"},
-    {"id": "target_cpa_law", "label": "法考/注会", "value": "我要准备法考或注会"},
-    {"id": "target_other", "label": "其他", "value": "我有其他学习目标"},
-]
+WELCOME_TEXT = "欢迎使用 408 备考 Agent,我帮你规划 200+ 天的备考。先聊聊你各科的基础?"
 
 
 @dataclass(frozen=True)
@@ -334,7 +326,7 @@ def ensure_initial_home_messages(
     greeting_content: list[dict] = [{"type": "text", "text": WELCOME_TEXT}]
     if stage.name == "self_assessment":
         greeting_content.append(
-            build_chips_part(ONBOARDING_TARGET_SUGGESTIONS, chip_set_id="onboarding_target")
+            build_chips_part(ONBOARDING_CHIP_SETS["level_subjects"], chip_set_id="onboarding_level_subjects")
         )
     events.extend(_emit_assistant_message(db, thread=thread, content=greeting_content))
 

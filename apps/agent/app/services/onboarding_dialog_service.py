@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Literal
 from uuid import UUID
 
@@ -11,7 +12,7 @@ from sqlalchemy import and_, select
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
 from app.core.config import settings
 from app.db.session import SessionLocal
-from app.models import Message, SelfAssessment, Thread
+from app.models import Message, SelfAssessment, Thread, UserProfile
 from app.prompts import load_prompt
 from app.services import deepseek
 from app.services.diagnostic_service import build_diagnostic_card
@@ -22,21 +23,25 @@ from app.services.thread_events import build_chips_part, emit_assistant_message
 
 
 ONBOARDING_CHIP_SETS = {
-    "confirm_408": [
-        {"id": "confirm_408_yes", "label": "是,考 408", "value": "是,我要准备考研 408"},
-        {"id": "confirm_408_no", "label": "不是,其他方向", "value": "不是,我有其他学习目标"},
+    "level_subjects": [
+        {"id": "level_all_none", "label": "四科零基础", "value": "DS CO OS CN 四科基本零基础"},
+        {"id": "level_ds_co_weak", "label": "DS/CO 薄弱", "value": "数据结构和计算机组成学过但忘得差不多，OS 和 CN 有点基础"},
+        {"id": "level_os_cn_weak", "label": "OS/CN 薄弱", "value": "操作系统和计算机网络零基础，DS 和 CO 有点基础"},
+        {"id": "level_all_basic", "label": "都有基础", "value": "四门专业课都有点基础"},
     ],
-    "level_math_eng": [
-        {"id": "level_math_eng_none", "label": "零基础", "value": "数据结构和计算机组成我基本零基础"},
-        {"id": "level_math_eng_basic", "label": "学过但忘得差不多", "value": "数据结构和计算机组成学过但忘得差不多"},
-        {"id": "level_math_eng_intermediate", "label": "有点基础", "value": "数据结构和计算机组成有点基础"},
-        {"id": "level_math_eng_advanced", "label": "比较熟", "value": "数据结构和计算机组成比较熟"},
+    "daily_minutes": [
+        {"id": "daily_school", "label": "30/60 分钟", "value": "在校上课只挤时间，工作日 30 分钟，周末 60 分钟"},
+        {"id": "daily_busy", "label": "120/240 分钟", "value": "课业较多或边工作边备考，工作日 120 分钟，周末 240 分钟"},
+        {"id": "daily_fulltime", "label": "240/360 分钟", "value": "全职考研，工作日 240 分钟，周末 360 分钟"},
+        {"id": "daily_second", "label": "360/480 分钟", "value": "二战脱产，工作日 360 分钟，周末 480 分钟"},
     ],
-    "level_co_os_cn": [
-        {"id": "level_prof_none", "label": "零基础", "value": "操作系统和计算机网络我基本零基础"},
-        {"id": "level_prof_basic", "label": "学过但忘得差不多", "value": "操作系统和计算机网络学过但忘得差不多"},
-        {"id": "level_prof_intermediate", "label": "有点基础", "value": "操作系统和计算机网络有点基础"},
-        {"id": "level_prof_advanced", "label": "比较熟", "value": "操作系统和计算机网络比较熟"},
+    "study_mode": [
+        {"id": "mode_seq_ds", "label": "顺序 · DS", "value": "顺序模式，先主攻数据结构"},
+        {"id": "mode_seq_co", "label": "顺序 · CO", "value": "顺序模式，先主攻计算机组成"},
+        {"id": "mode_seq_os", "label": "顺序 · OS", "value": "顺序模式，先主攻操作系统"},
+        {"id": "mode_seq_cn", "label": "顺序 · CN", "value": "顺序模式，先主攻计算机网络"},
+        {"id": "mode_parallel", "label": "四科并行", "value": "并行模式，四科一起推进"},
+        {"id": "mode_agent", "label": "你来判断", "value": "学习模式和主攻科由你根据我的情况判断"},
     ],
     "skip_or_diag": [
         {"id": "start_diagnostic", "label": "开始 8 题诊断", "value": "开始 8 题诊断"},
@@ -53,19 +58,42 @@ class OnboardingSlotDelta(BaseModel):
     notes: str | None = Field(default=None, max_length=200)
 
 
+class OnboardingProfileDelta(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    daily_minutes_weekday: int | None = Field(default=None, ge=0, le=720)
+    daily_minutes_weekend: int | None = Field(default=None, ge=0, le=720)
+    learning_mode: Literal["sequential", "parallel"] | None = None
+    primary_subject: Literal["DS", "CO", "OS", "CN"] | None = None
+    exam_year: int | None = Field(default=None, ge=2026, le=2100)
+
+    def has_any(self) -> bool:
+        return any(
+            value is not None
+            for value in (
+                self.daily_minutes_weekday,
+                self.daily_minutes_weekend,
+                self.learning_mode,
+                self.primary_subject,
+                self.exam_year,
+            )
+        )
+
+
 class OnboardingTurnResult(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     reply_text: str = Field(min_length=1, max_length=400)
-    target_intent: Literal["confirm_408", "fill_sections", "skip_to_plan", "out_of_scope", "clarify"]
+    target_intent: Literal["fill_sections", "fill_profile", "skip_to_plan", "out_of_scope", "clarify"]
     slots: list[OnboardingSlotDelta] = Field(default_factory=list)
-    next_chip_set: Literal["confirm_408", "level_math_eng", "level_co_os_cn", "skip_or_diag", "none"] = "none"
+    profile: OnboardingProfileDelta = Field(default_factory=OnboardingProfileDelta)
+    next_chip_set: Literal["level_subjects", "daily_minutes", "study_mode", "skip_or_diag", "none"] = "none"
     ready_for_diagnostic: bool = False
     declined_408: bool = False
 
 
-TARGET_INTENTS = {"confirm_408", "fill_sections", "skip_to_plan", "out_of_scope", "clarify"}
-NEXT_CHIP_SETS = {"confirm_408", "level_math_eng", "level_co_os_cn", "skip_or_diag", "none"}
+TARGET_INTENTS = {"fill_sections", "fill_profile", "skip_to_plan", "out_of_scope", "clarify"}
+NEXT_CHIP_SETS = {"level_subjects", "daily_minutes", "study_mode", "skip_or_diag", "none"}
 LEVELS = {"none", "basic", "intermediate", "advanced"}
 SECTION_ALIASES = {
     "DS": ("ds", "数据结构", "data structure", "datastructure"),
@@ -111,11 +139,24 @@ def _load_self_assessment_rows(db, *, user_id: int) -> list[dict]:
     ]
 
 
+def _load_profile(db, *, user_id: int) -> dict:
+    profile = db.get(UserProfile, user_id)
+    if profile is None:
+        return {}
+    return {
+        "daily_minutes_weekday": profile.daily_minutes_weekday,
+        "daily_minutes_weekend": profile.daily_minutes_weekend,
+        "learning_mode": profile.learning_mode,
+        "primary_subject": profile.primary_subject,
+        "exam_year": profile.exam_year,
+    }
+
+
 def _fallback_result() -> OnboardingTurnResult:
     return OnboardingTurnResult(
         reply_text="我没太听明白,你能再说一次吗?",
         target_intent="clarify",
-        next_chip_set="confirm_408",
+        next_chip_set="level_subjects",
     )
 
 
@@ -178,6 +219,78 @@ def _normalize_level(value: Any) -> str | None:
 def _normalize_slot_notes(value: Any) -> str | None:
     text = _clean_text(value, max_length=200)
     return text or None
+
+
+def _normalize_exam_year(value: Any) -> int | None:
+    if value is None:
+        return None
+    text = str(value)
+    match = re.search(r"20\d{2}", text)
+    if match:
+        return int(match.group(0))
+    short_match = re.search(r"(?<!\d)(2[6-9]|[3-9]\d)\s*(?:届|考研)", text)
+    if short_match:
+        return 2000 + int(short_match.group(1))
+    return None
+
+
+def _daily_minutes_from_text(text: str) -> tuple[int, int] | None:
+    if any(marker in text for marker in ("二战", "脱产")):
+        return 360, 480
+    if any(marker in text for marker in ("全职", "全天")):
+        return 240, 360
+    if any(marker in text for marker in ("工作", "课业较多", "课多", "忙")):
+        return 120, 240
+    if any(marker in text for marker in ("在校", "上课", "挤时间", "碎片")):
+        return 30, 60
+    pair_match = re.search(r"(\d{2,3})\s*/\s*(\d{2,3})", text)
+    if pair_match:
+        return int(pair_match.group(1)), int(pair_match.group(2))
+    hour_match = re.search(r"(?:每天|一天|工作日)?\s*(\d(?:\.\d)?)\s*(?:小时|h)", text, re.IGNORECASE)
+    if hour_match:
+        minutes = int(float(hour_match.group(1)) * 60)
+        return minutes, minutes
+    if any(marker in text for marker in ("你定", "你来定", "默认", "随便", "都行")):
+        return 240, 360
+    return None
+
+
+def _study_mode_from_text(text: str) -> tuple[str | None, str | None]:
+    learning_mode = None
+    if any(marker in text for marker in ("顺序", "一门一门", "先学", "主攻")):
+        learning_mode = "sequential"
+    elif any(marker in text for marker in ("并行", "四科一起", "一起推进", "同步")):
+        learning_mode = "parallel"
+    elif any(marker in text for marker in ("你判断", "你来判断", "你定", "默认", "随便", "都行")):
+        learning_mode = "sequential"
+
+    primary_subject = None
+    if learning_mode == "sequential":
+        for section in _sections_from_text(text):
+            primary_subject = section
+            break
+        if primary_subject is None and any(marker in text for marker in ("你判断", "你来判断", "你定", "默认", "随便", "都行")):
+            primary_subject = "DS"
+    return learning_mode, primary_subject
+
+
+def _normalize_profile_delta(raw: Any, *, user_text: str) -> OnboardingProfileDelta:
+    data: dict[str, Any] = {}
+    if isinstance(raw, dict):
+        data.update(raw)
+    minutes = _daily_minutes_from_text(user_text)
+    if minutes is not None:
+        data["daily_minutes_weekday"] = data.get("daily_minutes_weekday") or minutes[0]
+        data["daily_minutes_weekend"] = data.get("daily_minutes_weekend") or minutes[1]
+    learning_mode, primary_subject = _study_mode_from_text(user_text)
+    if learning_mode is not None:
+        data["learning_mode"] = data.get("learning_mode") or learning_mode
+    if primary_subject is not None:
+        data["primary_subject"] = data.get("primary_subject") or primary_subject
+    exam_year = _normalize_exam_year(data.get("exam_year")) or _normalize_exam_year(user_text)
+    if exam_year is not None:
+        data["exam_year"] = exam_year
+    return OnboardingProfileDelta.model_validate(data)
 
 
 def _normalize_slot_item(item: Any) -> list[dict]:
@@ -272,6 +385,24 @@ def _filled_sections(existing_slots: list[dict], slots: list[dict]) -> set[str]:
     return filled
 
 
+def _profile_after_delta(existing_profile: dict, profile: OnboardingProfileDelta) -> dict:
+    merged = dict(existing_profile or {})
+    delta = profile.model_dump(exclude_none=True)
+    merged.update(delta)
+    return merged
+
+
+def _profile_missing(profile: dict) -> list[str]:
+    missing = []
+    if not profile.get("daily_minutes_weekday") or not profile.get("daily_minutes_weekend"):
+        missing.append("daily_minutes")
+    if not profile.get("learning_mode") or (profile.get("learning_mode") == "sequential" and not profile.get("primary_subject")):
+        missing.append("study_mode")
+    if not profile.get("exam_year"):
+        missing.append("exam_year")
+    return missing
+
+
 def _merge_slots(raw_slots: list[dict], text_slots: list[dict]) -> list[dict]:
     merged: dict[str, dict] = {}
     for slot in raw_slots:
@@ -299,27 +430,40 @@ def _normalize_target_intent(raw_intent: Any, *, user_text: str, slots: list[dic
     if "跳过" in user_text or ("直接" in user_text and "计划" in user_text):
         return "skip_to_plan"
     if intent in {"self_assessment", "assessment", "onboarding", "collect_slots"}:
-        return "fill_sections" if slots else "confirm_408"
+        return "fill_sections" if slots else "clarify"
+    if intent in {"fill_daily_minutes", "fill_study_mode", "collect_profile"}:
+        return "fill_profile"
     if slots:
         return "fill_sections"
-    if "408" in user_text or "考研" in user_text:
-        return "confirm_408"
+    if _normalize_profile_delta({}, user_text=user_text).has_any():
+        return "fill_profile"
     return "clarify"
 
 
-def _normalize_next_chip_set(raw_chip_set: Any, *, intent: str, filled_sections: set[str]) -> str:
+def _normalize_next_chip_set(
+    raw_chip_set: Any,
+    *,
+    intent: str,
+    filled_sections: set[str],
+    profile: dict,
+) -> str:
     chip_set = str(raw_chip_set or "").strip()
     if intent in {"skip_to_plan", "out_of_scope"}:
         return "none"
-    if len(filled_sections) >= len(SECTIONS):
+    missing_profile = _profile_missing(profile)
+    if len(filled_sections) >= len(SECTIONS) and not missing_profile:
         return "skip_or_diag"
-    if chip_set in NEXT_CHIP_SETS:
+    if chip_set in NEXT_CHIP_SETS and chip_set != "skip_or_diag":
         return chip_set
     if intent == "clarify":
-        return "confirm_408"
-    if {"DS", "CO"}.issubset(filled_sections):
-        return "level_co_os_cn"
-    return "level_math_eng"
+        return "level_subjects"
+    if len(filled_sections) < len(SECTIONS):
+        return "level_subjects"
+    if "daily_minutes" in missing_profile:
+        return "daily_minutes"
+    if "study_mode" in missing_profile:
+        return "study_mode"
+    return "skip_or_diag"
 
 
 def _normalize_reply_text(raw_reply_text: str, *, intent: str, filled_sections: set[str], next_chip_set: str) -> str:
@@ -330,7 +474,13 @@ def _normalize_reply_text(raw_reply_text: str, *, intent: str, filled_sections: 
     return raw_reply_text
 
 
-def normalize_onboarding_turn_result(raw: Any, *, user_text: str, existing_slots: list[dict]) -> OnboardingTurnResult:
+def normalize_onboarding_turn_result(
+    raw: Any,
+    *,
+    user_text: str,
+    existing_slots: list[dict],
+    existing_profile: dict | None = None,
+) -> OnboardingTurnResult:
     if not isinstance(raw, dict):
         return _fallback_result()
 
@@ -342,6 +492,7 @@ def normalize_onboarding_turn_result(raw: Any, *, user_text: str, existing_slots
     raw_slots = _normalize_slots(raw.get("slots"))
     text_slots = _infer_slots_from_text(user_text)
     slots = _merge_slots(raw_slots, text_slots)
+    profile = _normalize_profile_delta(raw.get("profile") or raw, user_text=user_text)
     target_intent = _normalize_target_intent(
         raw.get("target_intent"),
         user_text=user_text,
@@ -349,26 +500,45 @@ def normalize_onboarding_turn_result(raw: Any, *, user_text: str, existing_slots
         declined_408=declined_408,
     )
     filled_sections = _filled_sections(existing_slots, slots)
-    next_chip_set = _normalize_next_chip_set(raw.get("next_chip_set"), intent=target_intent, filled_sections=filled_sections)
+    merged_profile = _profile_after_delta(existing_profile or {}, profile)
+    next_chip_set = _normalize_next_chip_set(
+        raw.get("next_chip_set"),
+        intent=target_intent,
+        filled_sections=filled_sections,
+        profile=merged_profile,
+    )
     reply_text = _normalize_reply_text(
         reply_text,
         intent=target_intent,
         filled_sections=filled_sections,
         next_chip_set=next_chip_set,
     )
+    ready_for_diagnostic = (
+        (bool(raw.get("ready_for_diagnostic")) or len(filled_sections) >= len(SECTIONS))
+        and not _profile_missing(merged_profile)
+    )
     return OnboardingTurnResult.model_validate(
         {
             "reply_text": reply_text,
             "target_intent": target_intent,
             "slots": slots,
+            "profile": profile.model_dump(exclude_none=True),
             "next_chip_set": next_chip_set,
-            "ready_for_diagnostic": bool(raw.get("ready_for_diagnostic")) or len(filled_sections) >= len(SECTIONS),
+            "ready_for_diagnostic": ready_for_diagnostic,
             "declined_408": declined_408,
         }
     )
 
 
-def _build_llm_messages(*, prompt_body: str, stage_name: str, existing_slots: list[dict], history: list[dict], user_text: str) -> list[dict]:
+def _build_llm_messages(
+    *,
+    prompt_body: str,
+    stage_name: str,
+    existing_slots: list[dict],
+    existing_profile: dict,
+    history: list[dict],
+    user_text: str,
+) -> list[dict]:
     return [
         {"role": "system", "content": prompt_body},
         {
@@ -377,6 +547,7 @@ def _build_llm_messages(*, prompt_body: str, stage_name: str, existing_slots: li
                 {
                     "stage": stage_name,
                     "already_filled_sections": existing_slots,
+                    "user_profile": existing_profile,
                     "conversation_history": history,
                     "user_turn_text": user_text,
                 },
@@ -398,11 +569,24 @@ def _skip_error_reply(exc: HTTPException) -> str:
     return "暂时无法生成计划,请稍后再试。"
 
 
+def _upsert_user_profile(db, *, user_id: int, profile_delta: OnboardingProfileDelta) -> None:
+    if not profile_delta.has_any():
+        return
+    profile = db.get(UserProfile, user_id)
+    if profile is None:
+        profile = UserProfile(user_id=user_id)
+        db.add(profile)
+        db.flush()
+    for key, value in profile_delta.model_dump(exclude_none=True).items():
+        setattr(profile, key, value)
+
+
 async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> None:
     with SessionLocal() as db:
         stage = derive_onboarding_stage(db, user_id=user_id)
         history = _load_recent_history(db, thread_id=thread_id, limit=6)
         existing_slots = _load_self_assessment_rows(db, user_id=user_id)
+        existing_profile = _load_profile(db, user_id=user_id)
         user_message = db.get(Message, UUID(str(user_message_id)))
         user_text = _message_text(user_message)
         _prompt_meta, prompt_body = load_prompt("onboarding_dialog.md")
@@ -410,6 +594,7 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
             prompt_body=prompt_body,
             stage_name=stage.name,
             existing_slots=existing_slots,
+            existing_profile=existing_profile,
             history=history,
             user_text=user_text,
         )
@@ -420,7 +605,12 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
             timeout_seconds=settings.onboarding_dialog_llm_timeout_seconds,
             temperature=0.2,
         )
-        parsed = normalize_onboarding_turn_result(raw, user_text=user_text, existing_slots=existing_slots)
+        parsed = normalize_onboarding_turn_result(
+            raw,
+            user_text=user_text,
+            existing_slots=existing_slots,
+            existing_profile=existing_profile,
+        )
     except (deepseek.DeepSeekError, ValidationError):
         parsed = _fallback_result()
 
@@ -438,6 +628,8 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
 
             if parsed.slots and not parsed.declined_408:
                 apply_partial_self_assessment(db, user_id=user_id, deltas=parsed.slots)
+            if not parsed.declined_408:
+                _upsert_user_profile(db, user_id=user_id, profile_delta=parsed.profile)
 
             content: list[dict] = [{"type": "text", "text": parsed.reply_text}]
             if parsed.next_chip_set != "none":
@@ -465,7 +657,7 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
                     post_commit = submit_pending_plan_generation
                 except HTTPException as exc:
                     emit_assistant_message(db, thread=thread, content=[{"type": "text", "text": _skip_error_reply(exc)}])
-            elif (refreshed.name == "diagnostic" or parsed.ready_for_diagnostic) and refreshed.has_self_assessment:
+            elif parsed.ready_for_diagnostic and refreshed.has_self_assessment:
                 emit_assistant_message(db, thread=thread, content=[build_diagnostic_card(db, user_id=user_id)])
 
             db.commit()

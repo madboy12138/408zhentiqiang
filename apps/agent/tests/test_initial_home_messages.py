@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from app.cards.self_assessment import SELF_ASSESSMENT_EXAM_CODE
-from app.models import SelfAssessment, Thread
+from app.models import SelfAssessment, Thread, UserProfile
 from tests.helpers import create_home_thread, create_thread_with_initial_stream, find_first_card, read_thread_stream
 
 
@@ -23,7 +23,7 @@ def test_initial_home_messages_include_welcome_and_onboarding_chips(app_client, 
         stored_thread = db.scalar(select(Thread).where(Thread.id == UUID(thread["id"])))
     assert stored_thread.last_event_seq == 4
     assert '"type":"chips"' in stream_text
-    assert '"chip_set_id":"onboarding_target"' in stream_text
+    assert '"chip_set_id":"onboarding_level_subjects"' in stream_text
 
 
 def test_initial_home_messages_restore_completed_self_assessment_card(app_client, sqlite_engine) -> None:
@@ -46,6 +46,15 @@ def test_initial_home_messages_restore_completed_self_assessment_card(app_client
                     submitted_at=submitted_at,
                 )
             )
+        db.add(
+            UserProfile(
+                user_id=7,
+                daily_minutes_weekday=240,
+                daily_minutes_weekend=360,
+                learning_mode="parallel",
+                exam_year=2026,
+            )
+        )
         db.commit()
 
     create_thread_with_initial_stream(app_client, account="other_user")
