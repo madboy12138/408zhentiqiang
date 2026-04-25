@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.v1 import cards, health, me, onboarding, scheduler, snippet, threads
 from app.core.config import settings
 from app.db.bootstrap import load_model_modules
-from app.db.session import SessionLocal
+from app.db.session import SessionLocal, ensure_dev_data
 from app.scheduler.runtime import get_scheduler_service
 from app.services.card_service import cleanup_expired_idempotency_keys
 from app.services.diagnostic_seed import validate_diagnostic_seed
@@ -17,6 +17,7 @@ load_model_modules()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    ensure_dev_data()
     db: Session = SessionLocal()
     try:
         cleanup_expired_idempotency_keys(db)

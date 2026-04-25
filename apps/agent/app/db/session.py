@@ -14,10 +14,13 @@ def build_sync_database_url(database_url: str) -> str:
     return database_url
 
 
+database_url = build_sync_database_url(settings.database_url)
+is_sqlite = database_url.startswith("sqlite")
+
+
 def _build_engine():
     kwargs: dict[str, object] = {"future": True, "pool_pre_ping": True}
-    database_url = build_sync_database_url(settings.database_url)
-    if database_url.startswith("sqlite"):
+    if is_sqlite:
         kwargs["connect_args"] = {"check_same_thread": False}
     elif database_url.startswith("postgresql"):
         timeout_ms = max(int(settings.tool_db_statement_timeout_ms), 1)
@@ -35,3 +38,9 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+def ensure_dev_data() -> None:
+    from app.db.schema import ensure_dev_schema_up_to_date
+
+    ensure_dev_schema_up_to_date()
