@@ -21,6 +21,46 @@ def _patch_hook_message(monkeypatch) -> None:
     monkeypatch.setattr(dialog_hooks, "_generate_hook_message", fake_hook_message)
 
 
+def test_plan_dialog_hook_uses_generator_model_and_named_tool_choice(monkeypatch) -> None:
+    captured = {}
+
+    async def fake_request_tool_completion(**kwargs):
+        captured.update(kwargs)
+        return dialog_hooks.deepseek.ToolCall(
+            name="speak_plan_dialog_hook",
+            arguments={"should_speak": True, "message": "可以把跳过的任务放到下周。"},
+        )
+
+    monkeypatch.setattr(dialog_hooks.settings, "deepseek_generator_model", "deepseek-v4-pro")
+    monkeypatch.setattr(dialog_hooks.deepseek, "request_tool_completion", fake_request_tool_completion)
+
+    message = dialog_hooks._generate_hook_message({"scenario": "skipped_current_week_transition"})
+
+    assert message == "可以把跳过的任务放到下周。"
+    assert captured["model"] == "deepseek-v4-pro"
+    assert captured["tool_choice"] == {"type": "function", "function": {"name": "speak_plan_dialog_hook"}}
+
+
+def test_plan_dialog_hook_omits_named_tool_choice_for_deprecated_aliases(monkeypatch) -> None:
+    captured = {}
+
+    async def fake_request_tool_completion(**kwargs):
+        captured.update(kwargs)
+        return dialog_hooks.deepseek.ToolCall(
+            name="speak_plan_dialog_hook",
+            arguments={"should_speak": False, "message": ""},
+        )
+
+    monkeypatch.setattr(dialog_hooks.settings, "deepseek_generator_model", "deepseek-chat")
+    monkeypatch.setattr(dialog_hooks.deepseek, "request_tool_completion", fake_request_tool_completion)
+
+    message = dialog_hooks._generate_hook_message({"scenario": "low_practice_score"})
+
+    assert message is None
+    assert captured["model"] == "deepseek-chat"
+    assert captured["tool_choice"] is None
+
+
 def test_emit_plan_dialog_hook_writes_prompt_message_and_meta(sqlite_engine, monkeypatch) -> None:
     _patch_hook_message(monkeypatch)
     _, SessionLocal = sqlite_engine
