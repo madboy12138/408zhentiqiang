@@ -32,7 +32,7 @@ class PendingPlanInput(BaseModel):
     mode: PlanMode = PLAN_CARD_DEFAULT_MODE
     scope: PlanScope = PLAN_CARD_DEFAULT_SCOPE
     confidence_level: PlanConfidenceLevel = PLAN_CARD_DEFAULT_CONFIDENCE
-    rationale: str = Field(default="正在生成 14 天计划", min_length=1, max_length=240)
+    rationale: str = Field(default="正在生成本周计划", min_length=1, max_length=240)
     is_first_plan: bool = False
     previous_plan_id: str | None = None
     origin: CardOrigin | None = None
@@ -217,7 +217,7 @@ class PlanGenerator:
         return self._validated(card, force_diagnostic_test_id=True)
 
     def generate_plan_card(self, data: PlanCardInput) -> dict:
-        rationale = data.rationale or "已生成 14 天学习计划。"
+        rationale = data.rationale or "已生成本周学习计划。"
         payload = PlanCardPayload(
             mode=data.mode,
             scope=data.scope,

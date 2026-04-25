@@ -41,7 +41,7 @@ def test_completed_stage_increments_streak_without_emitting_deprecated_cards(app
             StudyPlan(
                 user_id=42,
                 valid_from=date.today(),
-                valid_to=date.today() + timedelta(days=13),
+                valid_to=date.today() + timedelta(days=6),
                 is_active=True,
             )
         )

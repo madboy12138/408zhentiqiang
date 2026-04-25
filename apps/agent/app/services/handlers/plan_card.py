@@ -72,7 +72,7 @@ class PlanCardRegenerateHandler(CardActionHandler):
                     mode=current_payload.get("mode") or PLAN_CARD_DEFAULT_MODE,
                     scope=current_payload.get("scope") or PLAN_CARD_DEFAULT_SCOPE,
                     confidence_level=current_payload.get("confidence_level") or PLAN_CARD_DEFAULT_CONFIDENCE,
-                    rationale="正在重新生成 14 天计划",
+                    rationale="正在重新生成本周计划",
                 ),
                 clear_plan_fields=True,
             ),

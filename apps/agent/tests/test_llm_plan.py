@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
+
 import pytest
 
 from app.core.config import settings
@@ -13,7 +15,11 @@ async def test_llm_plan_degrades_when_api_key_is_empty(monkeypatch) -> None:
     monkeypatch.setattr(settings, "deepseek_api_key", "")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
 
-    outcome = await generate_plan_preview(user_id=42, diagnostic_test_id="00000000-0000-0000-0000-000000000001")
+    outcome = await generate_plan_preview(
+        user_id=42,
+        diagnostic_test_id="00000000-0000-0000-0000-000000000001",
+        valid_from=date(2026, 4, 20),
+    )
 
     assert outcome.status == "failed"
     assert outcome.error_code == "missing_api_key"
@@ -34,14 +40,18 @@ async def test_llm_plan_repairs_first_validation_error(monkeypatch) -> None:
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 
-    outcome = await generate_plan_preview(user_id=42, diagnostic_test_id="00000000-0000-0000-0000-000000000001")
+    outcome = await generate_plan_preview(
+        user_id=42,
+        diagnostic_test_id="00000000-0000-0000-0000-000000000001",
+        valid_from=date(2026, 4, 20),
+    )
 
     assert outcome.status == "succeeded"
     assert len(calls) == 2
     assert calls[0]["thinking"] == {"type": "enabled"}
     assert calls[0]["tool_choice"] == {"type": "function", "function": {"name": PLAN_TOOL_NAME}}
     assert outcome.response_json["repaired"] is True
-    assert len(outcome.tasks) == 8
+    assert len(outcome.tasks) == 7
 
 
 @pytest.mark.asyncio
@@ -86,13 +96,14 @@ def test_generated_plan_task_accepts_mock_exam_year() -> None:
 def _valid_plan_arguments() -> dict:
     tasks = []
     sections = ["DS", "CO", "OS", "CN"]
-    for index in range(8):
+    start = date(2026, 4, 20)
+    for index in range(7):
         section = sections[index % len(sections)]
         tasks.append(
             {
-                "date": f"2026-04-{25 + index:02d}" if index < 6 else f"2026-05-{index - 5:02d}",
+                "date": (start + timedelta(days=index % 7)).isoformat(),
                 "section": section,
-                "task_type": "lecture",
+                "task_type": "review" if index == 6 else "lecture",
                 "exam_code": "408",
                 "mock_exam_year": None,
                 "title": f"{section} 任务 {index + 1}",

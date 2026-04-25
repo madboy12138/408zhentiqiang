@@ -73,7 +73,7 @@ def test_is_first_plan_false_when_user_already_has_plan(sqlite_engine) -> None:
             StudyPlan(
                 user_id=42,
                 valid_from=date.today(),
-                valid_to=date.today() + timedelta(days=13),
+                valid_to=date.today() + timedelta(days=6),
                 is_active=False,
             )
         )
@@ -88,7 +88,7 @@ def test_is_first_plan_scoped_per_user(sqlite_engine) -> None:
             StudyPlan(
                 user_id=7,
                 valid_from=date.today(),
-                valid_to=date.today() + timedelta(days=13),
+                valid_to=date.today() + timedelta(days=6),
                 is_active=False,
             )
         )
@@ -122,7 +122,7 @@ def test_build_plan_card_from_plan_writes_new_fields(sqlite_engine) -> None:
         plan = StudyPlan(
             user_id=42,
             valid_from=date.today(),
-            valid_to=date.today() + timedelta(days=13),
+            valid_to=date.today() + timedelta(days=6),
             is_active=False,
         )
         db.add(plan)

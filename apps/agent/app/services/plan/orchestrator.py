@@ -163,7 +163,7 @@ def build_plan_card_from_plan(
             state=state,
             scope=scope,
             confidence_level=confidence_level,
-            rationale=generation_context.get("rationale") or "已生成 14 天学习计划。",
+            rationale=generation_context.get("rationale") or "已生成本周学习计划。",
             tasks=[PlanTaskInput.from_record(task) for task in tasks],
             is_first_plan=is_first_plan,
             diagnostic_test_id=str(diagnostic_test_id) if diagnostic_test_id else None,

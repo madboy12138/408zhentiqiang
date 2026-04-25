@@ -100,7 +100,7 @@ def _create_review_plan_task(db, *, user_id: int = 42) -> tuple[StudyPlan, PlanT
     plan = StudyPlan(
         user_id=user_id,
         valid_from=today,
-        valid_to=today + timedelta(days=13),
+        valid_to=today + timedelta(days=6),
         is_active=True,
         generation_context_json={"rationale": "测试复习计划"},
     )

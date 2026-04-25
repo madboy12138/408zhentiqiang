@@ -6,7 +6,11 @@ from typing import Any
 from pydantic import ValidationError
 
 
-def validation_error_payload(error: ValidationError) -> dict[str, Any]:
+def validation_error_payload(error: Any) -> dict[str, Any]:
+    if hasattr(error, "to_payload"):
+        return error.to_payload()
+    if not isinstance(error, ValidationError):
+        return {"message": str(error)}
     return {
         "error_count": error.error_count(),
         "errors": error.errors(include_url=False),
@@ -17,7 +21,7 @@ def build_repair_messages(
     *,
     messages: list[dict],
     invalid_arguments: dict,
-    validation_error: ValidationError,
+    validation_error: Any,
 ) -> list[dict]:
     repair_payload = {
         "invalid_plan": invalid_arguments,

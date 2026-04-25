@@ -235,7 +235,7 @@ function handleTaskClick(task) {
       <div>
         <p class="card-kicker">Plan</p>
         <h3>
-          14 天学习计划
+          本周学习计划
           <span v-if="scopeLabel" class="scope-chip">{{ scopeLabel }}</span>
           <span
             v-if="confidenceLabel"

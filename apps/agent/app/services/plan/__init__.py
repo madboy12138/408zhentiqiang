@@ -36,6 +36,7 @@ from app.services.plan.phases import (
     phase_for_days_until_exam,
     task_ratios_for_phase,
 )
+from app.services.plan.template import build_template_plan
 
 __all__ = [
     "COLD_START_FOUNDATION_RATIOS",
@@ -51,6 +52,7 @@ __all__ = [
     "adopt_plan",
     "build_pending_plan_card",
     "build_plan_card_from_plan",
+    "build_template_plan",
     "compute_plan_confidence",
     "create_pending_plan_card",
     "current_exam_arc",

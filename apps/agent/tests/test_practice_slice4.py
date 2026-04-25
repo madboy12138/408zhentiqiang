@@ -80,7 +80,7 @@ def _create_plan_task(db, *, user_id: int = 42, task_type: str = "practice", poi
     plan = StudyPlan(
         user_id=user_id,
         valid_from=today,
-        valid_to=today + timedelta(days=13),
+        valid_to=today + timedelta(days=6),
         is_active=False,
         generation_context_json={"rationale": "测试计划"},
     )

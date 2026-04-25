@@ -13,7 +13,7 @@ def _create_plan_task(db, *, is_active: bool = True) -> PlanTask:
     plan = StudyPlan(
         user_id=42,
         valid_from=today,
-        valid_to=today + timedelta(days=13),
+        valid_to=today + timedelta(days=6),
         is_active=is_active,
         generation_context_json={"rationale": "测试计划"},
     )

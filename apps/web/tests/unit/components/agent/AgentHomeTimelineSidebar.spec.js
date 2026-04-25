@@ -100,7 +100,7 @@ describe('AgentHomeTimelineSidebar', () => {
             {
               id: 'plan-pinned',
               title: '考研 2026 · 首份计划',
-              subtitle: '14 天保底模板',
+              subtitle: '本周保底模板',
               timeLabel: '#1',
               tone: 'plan',
               typeLabel: '计划'

@@ -21,28 +21,28 @@ def _successful_plan_outcome() -> PlanGenerationOutcome:
     sections = ("DS", "CO", "OS", "CN")
     tasks = [
         GeneratedPlanTask(
-            date=valid_from + timedelta(days=index % 12),
+            date=valid_from + timedelta(days=index % 7),
             section=sections[index % len(sections)],
             task_type="practice",
             title=f"计划任务 {index + 1}",
             estimated_minutes=60,
-            point_ids=[],
+            point_ids=[f"{sections[index % len(sections)].lower()}.demo.point"],
             narrative="完成一组基础练习。",
         )
-        for index in range(16)
+        for index in range(7)
     ]
     return PlanGenerationOutcome(
         status="succeeded",
-        rationale="根据诊断结果生成 14 天计划。",
+        rationale="根据诊断结果生成本周计划。",
         tasks=tasks,
         request_json={
             "prompt_version": "1.0",
             "model": "deepseek-chat",
             "valid_from": valid_from.isoformat(),
-            "valid_to": (valid_from + timedelta(days=13)).isoformat(),
+            "valid_to": (valid_from + timedelta(days=6)).isoformat(),
             "context": {},
         },
-        response_json={"rationale": "根据诊断结果生成 14 天计划。", "tasks": [task.model_dump(mode="json") for task in tasks]},
+        response_json={"rationale": "根据诊断结果生成本周计划。", "tasks": [task.model_dump(mode="json") for task in tasks]},
     )
 
 
@@ -210,14 +210,14 @@ def test_plan_persistence_records_previous_active_plan_in_context(
 
     # Seed a prior active StudyPlan to simulate a previously adopted plan.
     previous_from = date.today() - timedelta(days=30)
-    previous_to = previous_from + timedelta(days=13)
+    previous_to = previous_from + timedelta(days=6)
     with SessionLocal() as db:
         prior_plan = StudyPlan(
             user_id=42,
             valid_from=previous_from,
             valid_to=previous_to,
             is_active=True,
-            generation_context_json={"rationale": "上一版 14 天计划"},
+            generation_context_json={"rationale": "上一版本周计划"},
         )
         db.add(prior_plan)
         db.commit()

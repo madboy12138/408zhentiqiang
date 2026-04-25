@@ -89,7 +89,7 @@ def test_routing_picks_orchestrator_when_onboarding_completed(app_client, sqlite
             StudyPlan(
                 user_id=42,
                 valid_from=today,
-                valid_to=today + timedelta(days=13),
+                valid_to=today + timedelta(days=6),
                 is_active=True,
             )
         )

@@ -302,7 +302,7 @@
       "mode": "mid_term",
       "scope": "goal",
       "confidence_level": "high",
-      "rationale": "正在重新生成 14 天计划"
+      "rationale": "正在重新生成本周计划"
     },
     "expect": {
       "state": "pending",
@@ -350,7 +350,7 @@
     },
     "expect": {
       "state": "active",
-      "rationale": "已生成 14 天学习计划。",
+      "rationale": "已生成本周学习计划。",
       "action_ids": ["adopt", "regenerate"],
       "task_count": 0
     }
