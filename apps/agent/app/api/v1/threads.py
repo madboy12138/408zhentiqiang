@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import api_error
+from app.core.feature_flags import agent_runtime_v2_enabled
 from app.core.security import CurrentUser, get_current_user
 from app.db.session import get_db
 from app.models import Thread
@@ -26,6 +27,7 @@ from app.services.inline.thread_io import (
 )
 from app.services.home_context_service import build_home_context_snapshot
 from app.services.inline_service import run_inline_streaming_turn, run_orchestrated_turn
+from app.services.agent_runtime_service import run_agent_runtime_v2_turn
 from app.services.onboarding_dialog_service import run_onboarding_turn
 from app.services.onboarding_service import derive_onboarding_stage
 from app.services.thread_service import (
@@ -176,7 +178,9 @@ def post_inline_message(
         user_message = write_user_message(db, thread=thread, text=text, context_snapshot=context_snapshot)
         response = {"message_id": str(user_message.id), "thread_id": str(thread.id)}
         cache_inline_response(db, user_id=current_user.user_id, key=key, response=response)
-        if thread.kind == "home":
+        if agent_runtime_v2_enabled():
+            runner = run_agent_runtime_v2_turn
+        elif thread.kind == "home":
             stage = derive_onboarding_stage(db, user_id=current_user.user_id)
             runner = run_onboarding_turn if stage.name != "completed" else run_orchestrated_turn
         else:

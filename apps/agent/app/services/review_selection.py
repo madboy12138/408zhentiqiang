@@ -74,6 +74,33 @@ def count_due_review_items(db: Session, *, user_id: int, now: datetime | None = 
     )
 
 
+def list_due_review_item_ids(
+    db: Session,
+    *,
+    user_id: int,
+    now: datetime | None = None,
+    limit: int = 3,
+) -> list[str]:
+    resolved_now = now or now_utc()
+    rows = db.scalars(
+        select(WrongBookItem.id)
+        .join(Question, Question.question_uid == WrongBookItem.question_uid)
+        .where(
+            and_(
+                WrongBookItem.user_id == user_id,
+                WrongBookItem.mastered.is_(False),
+                WrongBookItem.removed_at.is_(None),
+                WrongBookItem.next_review_at.is_not(None),
+                WrongBookItem.next_review_at <= resolved_now,
+                Question.answer_type == "single_choice",
+            )
+        )
+        .order_by(WrongBookItem.next_review_at.asc())
+        .limit(int(limit))
+    ).all()
+    return [str(row) for row in rows]
+
+
 def _question_map(db: Session, *, question_uids: list[str]) -> dict[str, Question]:
     if not question_uids:
         return {}

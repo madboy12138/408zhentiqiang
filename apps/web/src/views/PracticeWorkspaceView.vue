@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import ExamWorkspaceCard from '../components/workspace/ExamWorkspaceCard.vue'
 import QuestionDrawer from '../components/QuestionDrawer.vue'
 import { useAuth } from '../composables/useAuth'
 import { useBoardActions } from '../composables/useBoardActions'
@@ -8,15 +9,18 @@ import { useBoardUiState } from '../composables/useBoardUiState'
 import { useQuestionBankLoader } from '../composables/useQuestionBankLoader'
 import { useQuestionBoardSelectors } from '../composables/useQuestionBoardSelectors'
 import { getLearningSectionConfig } from '../constants/subjectConfig'
-import { normalizeExamCode } from '../router/examRouteContext'
+import { buildExamSelectionLocation, normalizeExamCode } from '../router/examRouteContext'
+import { resolveExamSwitchSelectionTarget } from '../router/examSwitchRouteContext'
 import { normalizePracticeSubject } from '../router/practiceRouteContext'
 import { useQuestionBankStore } from '../stores/useQuestionBankStore'
 import { useAppShellPracticeBridge } from '../stores/app-shell/useAppShellPracticeBridge'
 import { useAppShellWrongBookBridge } from '../stores/app-shell/useAppShellWrongBookBridge'
 import SpecialPracticeView from './SpecialPracticeView.vue'
+import { buildWorkspaceDisplayCard } from '../utils/examWorkspaceVisuals'
 
 const auth = useAuth()
 const route = useRoute()
+const router = useRouter()
 const questionBankStore = useQuestionBankStore()
 const {
   selectedYear,
@@ -33,6 +37,8 @@ const {
 const questionMode = ref('review')
 const specialDrawerEntries = ref([])
 const selectedExamCode = computed(() => normalizeExamCode(route.query?.exam))
+const currentExamCard = computed(() => buildWorkspaceDisplayCard(selectedExamCode.value))
+const examCardPrimaryLabel = computed(() => (currentExamCard.value ? '切换考试' : '选择考试'))
 const subjectConfig = computed(() => getLearningSectionConfig(selectedExamCode.value))
 const selectedSubject = computed(() => normalizePracticeSubject(route.query?.section ?? route.query?.subject, selectedExamCode.value))
 
@@ -167,10 +173,21 @@ function handleRetrySubmit() {
   if (!selectedQuestion.value) return
   practiceBridge.retrySubmissionForQuestion(selectedQuestion.value)
 }
+
+function handleChangeExam() {
+  router.push(buildExamSelectionLocation(resolveExamSwitchSelectionTarget(route)))
+}
 </script>
 
 <template>
   <section class="practice-workspace">
+    <ExamWorkspaceCard
+      variant="context"
+      :card="currentExamCard"
+      :primary-label="examCardPrimaryLabel"
+      @primary="handleChangeExam"
+    />
+
     <SpecialPracticeView
       :subject-config="subjectConfig"
       :questions="allQuestionsWithState"
@@ -220,5 +237,6 @@ function handleRetrySubmit() {
 <style scoped>
 .practice-workspace {
   display: grid;
+  gap: 1rem;
 }
 </style>

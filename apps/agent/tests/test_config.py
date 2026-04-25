@@ -28,3 +28,13 @@ def test_deepseek_http_401_message_points_to_api_key_without_secret() -> None:
 
     assert "DEEPSEEK_API_KEY" in message
     assert "sk-" not in message
+
+
+def test_deepseek_http_message_includes_provider_error() -> None:
+    message = _http_failure_message(
+        400,
+        '{"error":{"message":"deepseek-reasoner does not support this tool_choice"}}',
+    )
+
+    assert "HTTP 400" in message
+    assert "does not support this tool_choice" in message

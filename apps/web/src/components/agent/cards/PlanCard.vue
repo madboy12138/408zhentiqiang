@@ -1,5 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import ExamWorkspaceCard from '../../workspace/ExamWorkspaceCard.vue'
+import { buildMockExamLandingLocation, normalizeMockExamYear } from '../../../router/mockExamRouteContext'
+import { buildWorkspaceDisplayCard } from '../../../utils/examWorkspaceVisuals'
 import CardSkeleton from './_shared/CardSkeleton.vue'
 
 const props = defineProps({
@@ -24,7 +28,9 @@ const props = defineProps({
 const busyAction = ref('')
 const busyPracticeId = ref('')
 const busyReviewId = ref('')
+const busyMockExamId = ref('')
 const errorText = ref('')
+const router = useRouter()
 
 const SCOPE_LABELS = {
   user: '总调度',
@@ -40,6 +46,19 @@ const CONFIDENCE_LABELS = {
 
 const payload = computed(() => props.card?.payload || {})
 const tasks = computed(() => Array.isArray(payload.value.tasks) ? payload.value.tasks : [])
+const planExamCode = computed(() => {
+  const firstTask = tasks.value[0] || {}
+  return String(
+    payload.value.exam_code ||
+      payload.value.examCode ||
+      props.card?.meta?.exam_code ||
+      props.card?.meta?.examCode ||
+      firstTask.exam_code ||
+      firstTask.examCode ||
+      ''
+  ).trim()
+})
+const planWorkspaceCard = computed(() => buildWorkspaceDisplayCard(planExamCode.value))
 const scopeLabel = computed(() => SCOPE_LABELS[String(payload.value.scope || 'goal')] || '')
 const confidenceLevel = computed(() => {
   const value = String(payload.value.confidence_level || '').toLowerCase()
@@ -104,12 +123,32 @@ function isReviewTask(task) {
   return String(task?.task_type || '') === 'review'
 }
 
+function isMockExamTask(task) {
+  return String(task?.task_type || '') === 'mock_exam'
+}
+
+function resolveMockExamYear(task) {
+  return normalizeMockExamYear(task?.mock_exam_year ?? task?.mockExamYear)
+}
+
+function resolveTaskExamCode(task) {
+  return String(task?.exam_code || task?.examCode || planWorkspaceCard.value?.code || '408').trim()
+}
+
+function isSupportedTask(task) {
+  if (isPracticeTask(task)) return Boolean(props.startPracticeTask)
+  if (isReviewTask(task)) return Boolean(props.startReviewTask)
+  if (isMockExamTask(task)) return resolveMockExamYear(task) > 0
+  return false
+}
+
 function taskTypeLabel(task) {
   const labels = {
     practice: '练习',
     lecture: '讲解',
     review: '复习',
-    diagnostic: '诊断'
+    diagnostic: '诊断',
+    mock_exam: '模考'
   }
   return labels[String(task?.task_type || '')] || String(task?.task_type || '任务')
 }
@@ -122,14 +161,20 @@ function taskActionLabel(task) {
   if (isReviewTask(task)) {
     return busyReviewId.value === String(task?.id || '') ? '打开中...' : '开始复习'
   }
+  if (isMockExamTask(task)) {
+    return busyMockExamId.value === String(task?.id || '') ? '打开中...' : '进入模考'
+  }
   return '暂不支持'
 }
 
 function taskDisabled(task) {
-  const supported =
-    (isPracticeTask(task) && props.startPracticeTask) ||
-    (isReviewTask(task) && props.startReviewTask)
-  return !supported || isTaskCompleted(task) || Boolean(busyPracticeId.value) || Boolean(busyReviewId.value)
+  return (
+    !isSupportedTask(task) ||
+    isTaskCompleted(task) ||
+    Boolean(busyPracticeId.value) ||
+    Boolean(busyReviewId.value) ||
+    Boolean(busyMockExamId.value)
+  )
 }
 
 async function startPractice(task) {
@@ -157,6 +202,30 @@ async function startReview(task) {
     busyReviewId.value = ''
   }
 }
+
+async function startMockExam(task) {
+  if (taskDisabled(task)) return
+  const year = resolveMockExamYear(task)
+  if (!year) return
+  busyMockExamId.value = String(task.id || '')
+  errorText.value = ''
+  try {
+    await router.push(buildMockExamLandingLocation(year, resolveTaskExamCode(task)))
+  } catch (error) {
+    errorText.value = error?.message || '无法进入模考，请稍后重试'
+  } finally {
+    busyMockExamId.value = ''
+  }
+}
+
+function handleTaskClick(task) {
+  if (isMockExamTask(task)) return startMockExam(task)
+  if (isReviewTask(task)) return startReview(task)
+  if (isPracticeTask(task)) return startPractice(task)
+  // TODO(plan-module-rebuild): lecture / diagnostic 任务分支
+  return undefined
+}
+
 </script>
 
 <template>
@@ -182,6 +251,14 @@ async function startReview(task) {
     <p v-if="isLowConfidence" class="confidence-hint">补充自评或完成诊断后可重新生成更贴合的计划</p>
     <p v-if="errorMessage" class="inline-note">{{ errorMessage }}</p>
 
+    <ExamWorkspaceCard
+      v-if="planWorkspaceCard"
+      class="plan-exam-context"
+      variant="compact"
+      :card="planWorkspaceCard"
+      :show-primary="false"
+    />
+
     <div v-if="groupedTasks.length" class="task-groups">
       <section v-for="group in groupedTasks" :key="group.date" class="task-day">
         <h4>{{ group.date }}</h4>
@@ -191,9 +268,9 @@ async function startReview(task) {
               type="button"
               class="task-button"
               :data-completed="isTaskCompleted(task)"
-              :data-supported="isPracticeTask(task) || isReviewTask(task)"
+              :data-supported="isSupportedTask(task)"
               :disabled="taskDisabled(task)"
-              @click="isReviewTask(task) ? startReview(task) : startPractice(task)"
+              @click="handleTaskClick(task)"
             >
               <span class="section-chip">{{ task.section }}</span>
               <span class="task-copy">
@@ -353,6 +430,10 @@ async function startReview(task) {
 .task-groups {
   display: grid;
   gap: 0.7rem;
+}
+
+.plan-exam-context {
+  margin-top: 0.1rem;
 }
 
 .task-day {

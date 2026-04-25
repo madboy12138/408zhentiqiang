@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import func, select
 
-from app.models import DiagnosticAnswer, DiagnosticTest, PlanGeneration, UserKnowledgeState
+from app.models import DiagnosticAnswer, DiagnosticTest, PlanGeneration, StudyPlan, UserKnowledgeState
 from app.services.llm_plan import GeneratedPlanTask, PlanGenerationOutcome
 from tests.helpers import (
     create_thread_with_initial_stream,
@@ -186,3 +186,73 @@ def test_plan_regenerate_pending_patch_clears_previous_plan_payload(app_client, 
     assert pending_plan_card["payload"]["plan_id"] is None
     assert pending_plan_card["payload"]["valid_from"] is None
     assert pending_plan_card["payload"]["valid_to"] is None
+
+
+def test_plan_persistence_records_previous_active_plan_in_context(
+    app_client, sqlite_engine, monkeypatch
+) -> None:
+    """When a prior active StudyPlan exists, a newly persisted plan's
+    generation_context_json records previous_plan_id so the plan_card's
+    CardOrigin breadcrumb can link to the predecessor."""
+    _, SessionLocal = sqlite_engine
+
+    async def _fake_generate_plan_preview(**_kwargs):
+        return _successful_plan_outcome()
+
+    def _submit_inline(factory):
+        asyncio.run(factory())
+
+    monkeypatch.setattr("app.services.plan_service.SessionLocal", SessionLocal)
+    monkeypatch.setattr("app.services.plan_service.generate_plan_preview", _fake_generate_plan_preview)
+    monkeypatch.setattr("app.services.plan_service.background_tasks.submit", _submit_inline)
+
+    thread, _ = create_thread_with_initial_stream(app_client)
+
+    # Seed a prior active StudyPlan to simulate a previously adopted plan.
+    previous_from = date.today() - timedelta(days=30)
+    previous_to = previous_from + timedelta(days=13)
+    with SessionLocal() as db:
+        prior_plan = StudyPlan(
+            user_id=42,
+            valid_from=previous_from,
+            valid_to=previous_to,
+            is_active=True,
+            generation_context_json={"rationale": "上一版 14 天计划"},
+        )
+        db.add(prior_plan)
+        db.commit()
+        prior_plan_id = str(prior_plan.id)
+
+    seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
+    self_card = find_first_card(SessionLocal, card_type="self_assessment")
+    assert post_card_submit(app_client, card_id=self_card["card_id"]).status_code == 200
+    diagnostic_card = find_first_card(SessionLocal, card_type="diagnostic_test")
+    assert (
+        post_card_action(
+            app_client,
+            card_id=diagnostic_card["card_id"],
+            action_id="submit",
+            payload=_diagnostic_payload(diagnostic_card),
+        ).status_code
+        == 200
+    )
+
+    # Second plan (generated from diagnostic) must record previous_plan_id in its context.
+    with SessionLocal() as db:
+        new_plan = db.scalar(
+            select(StudyPlan)
+            .where(StudyPlan.user_id == 42, StudyPlan.is_active.is_(False))
+            .order_by(StudyPlan.generated_at.desc())
+        )
+    assert new_plan is not None
+    context = new_plan.generation_context_json or {}
+    assert context.get("previous_plan_id") == prior_plan_id
+    assert context.get("diagnostic_test_id"), "diagnostic_test_id should be captured in context"
+
+    # The active plan_card breadcrumb should point to the prior plan via study_plan ref.
+    plan_card = find_first_card(SessionLocal, card_type="plan_card")
+    origin = plan_card.get("origin") or {}
+    ref_types = {ref["ref_type"] for ref in origin.get("refs", [])}
+    assert "study_plan" in ref_types, f"expected study_plan ref, got refs={origin.get('refs')}"
+    study_plan_ref = next(ref for ref in origin["refs"] if ref["ref_type"] == "study_plan")
+    assert study_plan_ref["ref_id"] == prior_plan_id

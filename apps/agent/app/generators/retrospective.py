@@ -6,8 +6,10 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.cards.contracts import CardOrigin
 from app.cards.daily_retrospective import DAILY_RETROSPECTIVE_CARD_TYPE, DAILY_RETROSPECTIVE_CARD_VERSION
 from app.orchestrator.nodes.guard import validate_card_part, validate_card_patch, validate_card_payload
+from app.orchestrator.origin_assembler import OriginAssembler
 
 
 SUMMARY_ERROR_KEY = "_error"
@@ -34,6 +36,9 @@ class RetrospectiveInput(BaseModel):
     user_reflection_text: str | None = None
     next_plan_tasks_added: int = Field(default=0, ge=0)
     next_plan_generated_at: datetime | str | None = None
+    session_ids: list[str] = Field(default_factory=list)
+    plan_task_ids: list[str] = Field(default_factory=list)
+    origin: CardOrigin | None = None
 
     @classmethod
     def from_record(cls, row: Any) -> "RetrospectiveInput":
@@ -95,6 +100,7 @@ class RetrospectiveCard(BaseModel):
     payload: RetrospectivePayload
     actions: list[RetrospectiveAction]
     meta: dict
+    origin: CardOrigin
 
 
 class RetrospectiveGenerator:
@@ -104,6 +110,11 @@ class RetrospectiveGenerator:
             payload=self.payload(data, summary_error=summary_error),
             actions=self.actions(data.status),
             meta={"source": "system", "journey": "journey_8_daily_retrospective"},
+            origin=data.origin or OriginAssembler.for_retrospective(
+                retrospective_id=data.retrospective_id,
+                session_ids=list(data.session_ids),
+                plan_task_ids=list(data.plan_task_ids),
+            ),
         )
         return self._validated(card)
 

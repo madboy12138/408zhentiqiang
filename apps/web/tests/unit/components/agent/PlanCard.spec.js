@@ -1,5 +1,13 @@
 import { createApp } from 'vue'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const routerPush = vi.hoisted(() => vi.fn())
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({
+    push: routerPush
+  })
+}))
 
 import PlanCard from '../../../../src/components/agent/cards/PlanCard.vue'
 
@@ -38,6 +46,7 @@ function makeCard(payloadOverrides = {}, stateOverrides = {}) {
 describe('PlanCard confidence_level rendering', () => {
   afterEach(() => {
     document.body.innerHTML = ''
+    routerPush.mockReset()
   })
 
   it('renders high confidence badge', () => {
@@ -79,6 +88,130 @@ describe('PlanCard confidence_level rendering', () => {
   it('skips the confidence chip when field is absent (backward compatible)', () => {
     const wrapper = mountComponent({ card: makeCard() })
     expect(wrapper.host.querySelector('.confidence-chip')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('renders compact exam context from card meta without a switch button', () => {
+    const wrapper = mountComponent({
+      card: makeCard(
+        {
+          tasks: [
+            {
+              id: 'task-1',
+              date: '2026-04-24',
+              section: 'DS',
+              task_type: 'practice',
+              title: '线性表练习',
+              estimated_minutes: 25
+            }
+          ]
+        },
+        {
+          meta: {
+            exam_code: '408'
+          }
+        }
+      )
+    })
+
+    const examCard = wrapper.host.querySelector('.plan-exam-context')
+    expect(examCard).not.toBeNull()
+    expect(examCard.textContent).toContain('408 计科')
+    expect(examCard.textContent).toContain('计算机学科专业基础')
+    expect(examCard.querySelector('.enter-exam-button')).toBeNull()
+    expect(examCard.querySelector('.workspace-card-actions')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('does not render exam context without an exam code', () => {
+    const wrapper = mountComponent({
+      card: makeCard({
+        tasks: [
+          {
+            id: 'task-1',
+            date: '2026-04-24',
+            section: 'DS',
+            task_type: 'practice',
+            title: '线性表练习',
+            estimated_minutes: 25
+          }
+        ]
+      })
+    })
+
+    expect(wrapper.host.querySelector('.plan-exam-context')).toBeNull()
+    expect(wrapper.host.textContent).toContain('线性表练习')
+    wrapper.unmount()
+  })
+
+  it('opens mock exam tasks from the task button', () => {
+    const wrapper = mountComponent({
+      card: makeCard(
+        {
+          tasks: [
+            {
+              id: 'mock-task-1',
+              date: '2026-04-24',
+              section: 'DS',
+              task_type: 'mock_exam',
+              title: '2025 年整卷模考',
+              estimated_minutes: 180,
+              mock_exam_year: 2025
+            }
+          ]
+        },
+        {
+          meta: {
+            exam_code: '408'
+          }
+        }
+      )
+    })
+
+    const taskButton = wrapper.host.querySelector('.task-button')
+    expect(taskButton.textContent).toContain('模考')
+    expect(taskButton.textContent).toContain('进入模考')
+    expect(taskButton.disabled).toBe(false)
+
+    taskButton.click()
+
+    expect(routerPush).toHaveBeenCalledWith({
+      path: '/mock-exam',
+      query: {
+        exam: '408',
+        year: '2025'
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('disables mock exam tasks without a mock exam year', () => {
+    const wrapper = mountComponent({
+      card: makeCard(
+        {
+          tasks: [
+            {
+              id: 'mock-task-1',
+              date: '2026-04-24',
+              section: 'DS',
+              task_type: 'mock_exam',
+              title: '整卷模考',
+              estimated_minutes: 180
+            }
+          ]
+        },
+        {
+          meta: {
+            exam_code: '408'
+          }
+        }
+      )
+    })
+
+    const taskButton = wrapper.host.querySelector('.task-button')
+    expect(taskButton.disabled).toBe(true)
+    taskButton.click()
+    expect(routerPush).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

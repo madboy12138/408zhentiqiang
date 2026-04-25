@@ -27,11 +27,19 @@ class GeneratedPlanTask(BaseModel):
 
     date: date
     section: Literal["DS", "CO", "OS", "CN"]
-    task_type: Literal["lecture", "practice", "review", "diagnostic"]
+    task_type: Literal["lecture", "practice", "review", "diagnostic", "mock_exam"]
+    exam_code: str | None = Field(default=None, max_length=16)
+    mock_exam_year: int | None = Field(default=None, ge=2000, le=2100)
     title: str = Field(min_length=1, max_length=120)
     estimated_minutes: int = Field(ge=5, le=180)
     point_ids: list[str] = Field(default_factory=list)
     narrative: str | None = Field(default=None, max_length=240)
+
+    @model_validator(mode="after")
+    def mock_exam_requires_year(self) -> "GeneratedPlanTask":
+        if self.task_type == "mock_exam" and self.mock_exam_year is None:
+            raise ValueError("mock_exam task requires mock_exam_year")
+        return self
 
 
 class GeneratedPlan(BaseModel):

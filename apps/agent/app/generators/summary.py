@@ -5,8 +5,10 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.cards.contracts import CardOrigin
 from app.cards.session_summary import SESSION_SUMMARY_CARD_TYPE, SESSION_SUMMARY_CARD_VERSION
 from app.orchestrator.nodes.guard import validate_card_part
+from app.orchestrator.origin_assembler import OriginAssembler
 
 
 class PracticeSummaryInput(BaseModel):
@@ -20,6 +22,7 @@ class PracticeSummaryInput(BaseModel):
     time_spent_ms: int = Field(ge=0)
     wrong_question_uids: list[str] = Field(default_factory=list)
     wrong_book_added: int = Field(ge=0)
+    origin: CardOrigin | None = None
 
 
 class ReviewSummaryInput(BaseModel):
@@ -34,6 +37,7 @@ class ReviewSummaryInput(BaseModel):
     mastered_added: int = Field(ge=0)
     wrong_question_uids: list[str] = Field(default_factory=list)
     new_next_review_summary: str
+    origin: CardOrigin | None = None
 
 
 class SessionSummaryPayload(BaseModel):
@@ -83,6 +87,7 @@ class SessionSummaryCard(BaseModel):
     payload: SessionSummaryPayload
     actions: list[SessionSummaryAction]
     meta: dict
+    origin: CardOrigin
 
 
 class SummaryGenerator:
@@ -104,6 +109,11 @@ class SummaryGenerator:
             payload=payload,
             actions=[SessionSummaryAction(action_id="back_to_home", label="返回首页")],
             meta={"source": "system", "journey": "journey_5_practice"},
+            origin=data.origin or OriginAssembler.for_session_summary(
+                session_id=data.session_id,
+                plan_task_id=data.plan_task_id,
+                mode="practice_summary",
+            ),
         )
         return self._validated(card)
 
@@ -125,6 +135,11 @@ class SummaryGenerator:
             payload=payload,
             actions=[SessionSummaryAction(action_id="back_to_home", label="返回首页")],
             meta={"source": "system", "journey": "journey_6_wrong_review"},
+            origin=data.origin or OriginAssembler.for_session_summary(
+                session_id=data.session_id,
+                plan_task_id=data.plan_task_id,
+                mode="review_summary",
+            ),
         )
         return self._validated(card)
 

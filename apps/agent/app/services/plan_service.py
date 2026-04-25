@@ -80,12 +80,18 @@ def create_pending_plan_card(
 
     confidence_level = compute_plan_confidence(db, user_id=user_id, diagnostic_test_id=diagnostic_test_id)
     is_first_plan = is_first_plan_for_user(db, user_id=user_id)
+    previous_plan_id = db.scalar(
+        select(StudyPlan.id)
+        .where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True)))
+        .limit(1)
+    )
 
     return build_pending_plan_card(
         generation_id=str(generation.id),
         diagnostic_test_id=diagnostic_test_id,
         confidence_level=confidence_level,
         is_first_plan=is_first_plan,
+        previous_plan_id=str(previous_plan_id) if previous_plan_id else None,
     )
 
 
@@ -122,6 +128,7 @@ def build_pending_plan_card(
     scope: str = PLAN_CARD_DEFAULT_SCOPE,
     confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
     is_first_plan: bool = False,
+    previous_plan_id: str | None = None,
 ) -> dict:
     return _PLAN_GENERATOR.generate_pending_card(
         PendingPlanInput(
@@ -130,6 +137,7 @@ def build_pending_plan_card(
             scope=scope,
             confidence_level=confidence_level,
             is_first_plan=is_first_plan,
+            previous_plan_id=previous_plan_id,
         )
     )
 
@@ -143,6 +151,9 @@ def build_plan_card_from_plan(
     confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
     is_first_plan: bool = False,
 ) -> dict:
+    generation_context = plan.generation_context_json or {}
+    diagnostic_test_id = generation_context.get("diagnostic_test_id")
+    previous_plan_id = generation_context.get("previous_plan_id")
     return _PLAN_GENERATOR.generate_plan_card(
         PlanCardInput(
             plan_id=str(plan.id),
@@ -152,9 +163,11 @@ def build_plan_card_from_plan(
             state=state,
             scope=scope,
             confidence_level=confidence_level,
-            rationale=(plan.generation_context_json or {}).get("rationale") or "已生成 14 天学习计划。",
+            rationale=generation_context.get("rationale") or "已生成 14 天学习计划。",
             tasks=[PlanTaskInput.from_record(task) for task in tasks],
             is_first_plan=is_first_plan,
+            diagnostic_test_id=str(diagnostic_test_id) if diagnostic_test_id else None,
+            previous_plan_id=str(previous_plan_id) if previous_plan_id else None,
         )
     )
 
@@ -197,6 +210,11 @@ def _persist_plan_generation_sync(
             valid_to = date.fromisoformat(outcome.request_json["valid_to"])
             tasks_payload: list[dict] = []
             if outcome.status == "succeeded":
+                previous_plan_id = db.scalar(
+                    select(StudyPlan.id)
+                    .where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True)))
+                    .limit(1)
+                )
                 plan = StudyPlan(
                     user_id=user_id,
                     valid_from=valid_from,
@@ -206,6 +224,8 @@ def _persist_plan_generation_sync(
                         "generation_id": str(generation.id),
                         "rationale": outcome.rationale,
                         "request": outcome.request_json,
+                        "diagnostic_test_id": str(generation.diagnostic_test_id) if generation.diagnostic_test_id else None,
+                        "previous_plan_id": str(previous_plan_id) if previous_plan_id else None,
                     },
                 )
                 db.add(plan)
@@ -218,6 +238,8 @@ def _persist_plan_generation_sync(
                         date=task.date,
                         section=task.section,
                         task_type=task.task_type,
+                        exam_code=task.exam_code,
+                        mock_exam_year=task.mock_exam_year,
                         task_source="auto",
                         point_ids=list(task.point_ids or []),
                         estimated_minutes=task.estimated_minutes,

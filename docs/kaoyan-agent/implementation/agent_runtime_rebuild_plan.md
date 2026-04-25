@@ -1,4 +1,4 @@
-# Agent Runtime 重构迁移计划 v1.5
+# Agent Runtime 重构迁移计划 v1.6
 
 本文档配套规范：[../ui/card-system.md](../ui/card-system.md)
 Gap 分析：见本目录 README / 上游讨论记录
@@ -29,6 +29,7 @@ Gap 分析：见本目录 README / 上游讨论记录
 - v1.3：集成 apps/agent 精确 gap 分析。§5.1 数据迁移精确到 4 个 alembic 版本；Phase 3 工作量说明（5 大 service 合计 4400 行需拆分）；Phase 7 加入 countdown → AgentHome 常驻区；Phase 10 加入旧学习端路由退役表 + 触发条件；§8 新增两条风险。
 - v1.4：转为单人开发版本。4 个前置决策已确定（coach_persona 来源 / immersion_lock 存储 / version 递增语义 / apps/agent↔apps/api 边界）；去除团队协同产物（签字 / 分享 / A/B / 同行评审 / Playwright 全套）；Eval 样本规模压缩；§9 改写为单人工作量视角。
 - v1.5：LLM 方案调整为 **DeepSeek V4 单厂商**（原 Anthropic Haiku/Sonnet/Opus 三档改为 deepseek-v4-flash + deepseek-v4-pro 两档）。原因：国内网络环境下 Anthropic API 直连不稳定，不具备生产可用性。Phase 0 POC 脚本同步简化：删除 Anthropic 稳定性打卡、只保留 LangGraph + DeepSeek + PostgresSaver 三方冒烟。Eval 通过率门槛统一为 ≥ 85%。
+- v1.6：Phase 10 按当前“个人开发、未考虑上线”的真实语境重写：当前只做本地整理、依赖锁定、文档同步和无引用扫描；旧 service 删除、feature flag 移除、旧学习端路由退役、生产监控和值守全部转为未来上线前/后再评估事项。
 
 ---
 
@@ -603,59 +604,78 @@ async def generate_plan(
 
 ---
 
-### Phase 9 · Eval + 切换上线（1 周）
+### Phase 9 · 个人开发者轻量验收（已完成）
 
-**目标**：整体 Eval 通过、数据迁移演练完成、切换上线。
+**目标**：在 A 语境（个人开发、未上线、无真实用户流量）下，证明新 Agent Runtime 的本地核心路径可运行；生产部署事项不再作为当前 Phase 9 阻塞项。
 
-**任务**：
-- [ ] 跑全量 Generator Eval（累计 350+ 样本），通过率 ≥ 90%
-- [ ] 对话 golden 回归 3 种人格
-- [ ] Playwright E2E 全套通过
-- [ ] 负载测试：50 并发用户下的 LangGraph P95 延迟
-- [ ] 数据迁移演练：生产数据快照拉到 staging 跑一遍 feature_flag 切换
-- [ ] 切换计划文档（切换时点、监控指标、回滚预案）
-- [ ] **正式切换**：`feature_flags.agent_runtime_v2 = true`，旧 service 下线（保留代码一个月后 GC）
-- [ ] 切换后 48 小时专人值守，指标面板监控
+**当前验收任务**：
+- [x] Playwright E2E 当前套件全绿：AgentHome 布局、卡片 surface、认证错误态、账号恢复、AgentHome auth-refresh
+- [x] 核心后端 pytest 通过：onboarding 路由、health、orchestrator phase4、ConversationAgent
+- [x] deterministic LangGraph load smoke 通过，确认本地编排 + persist 基线无回归
+- [x] 真 LLM + 本机 Postgres smoke 通过：`deepseek-v4-pro` 1 用户链路可跑通；ConversationAgent 对强制 tool_call 显式关闭 thinking mode，避免 `tool_choice="required"` 被 reasoner 路径拒绝
+- [x] `account-recovery.edge.spec.js` 从 known-fail 恢复，`.dev-code-tip` 正常渲染
+- [x] `auth-refresh.edge.spec.js` 已按 AgentHome 新路径重写
+- [x] `agent_runtime_v2_enabled` 已接入消息入口分流，并在 `/healthz` 暴露当前状态
+- [x] 切换 runbook 已更新为未来上线参考文档
 
-**交付物**：生产环境切换完成，新架构上线。
+**人工体验建议**：找 1-2 个外部体验者跑 20-30 分钟，覆盖登录、首次对话、计划卡、题卡、划选问 AI、账号恢复；反馈记录到 issue 或本地 notes 即可，不作为 Phase 9 阻塞项。
 
-**验收**（对应 §10）：所有验收标准达成。
+**暂缓到真正上线前**：
+- 数据迁移演练：需要生产快照或 staging 数据
+- Grafana / Prometheus 面板实配：需要生产部署
+- 10-20 并发真 LLM 压测：有真实上线决定后再跑，避免无意义消耗额度
+- 正式切换 + 48h 值守：只在有公网/生产流量时执行
+
+**交付物**：本地轻量验收通过，新 Runtime 可进入 Phase 10 前整理；生产上线仍以 `cutover_plan.md` 的 T-24h/T-0 清单为准。
+
+**验收**：当前 A 语境验收完成；生产部署相关事项转入 `cutover_plan.md`，Phase 10 只处理本地整理与维护准备。
 
 ---
 
-### Phase 10 · 退役与清理（1 周，切换后）
+### Phase 10 · 本地整理与维护准备（1-2 天，未上线语境）
 
-- [ ] 旧 `*_service.py` 文件物理删除
-- [ ] 老 card schema 文件（如有冗余）清理
-- [ ] Feature flag 移除
-- [ ] README / architecture 文档更新
-- [ ] LangGraph 版本锁定（不自动升级，每季度专项评估）
+当前还没有上线计划，因此 Phase 10 不做生产切换后的破坏性退役。目标是降低后续维护负担，同时保留本地切换、对照和回退能力。
 
-**前端旧学习端路由退役**（**触发条件**：Agent 侧对应能力全部稳定上线）
+**当前可做**：
 
-以下 View 及其相关 service / route / 组件在 Agent 能完整承接其功能前保留为生产 fallback，之后一次性删除：
+- [ ] README / architecture 文档更新：记录 Agent Runtime 当前入口、验证命令、feature flag 用法
+- [ ] LangGraph / LangChain / DeepSeek 相关依赖版本锁定：记录当前可用组合，升级单独评估
+- [x] 无引用扫描：第一批确认 deprecated home cards 与 legacy draft migration 可删除；旧 service / 旧学习端路由继续保留
+- [x] 老 card schema 清理：删除 `greeting` / `home_ask_agent_card` / `onboarding_welcome` 后端兼容代码与前端旧分类残留
+- [ ] `cutover_plan.md` 明确标记为未来上线参考，不作为当前执行计划
 
-| 旧 View | Agent 替代条件 |
-| --- | --- |
-| `ExamSelectionView` / `ExamSessionView` / `ExamResultView` / `ExamReviewView` | QuestionCard (practice/diagnostic mode) + SessionSummaryCard 全部稳定 |
-| `MockExamView` | MockExamCard 正式上线（预留 card_type 实现） |
-| `WrongBookWorkspaceView` / `WrongBookReviewView` | WrongBookCard + ReviewQuestionCard 稳定 |
-| `PracticeWorkspaceView` | QuestionCard (practice mode) + 按年份/科目筛选能力 |
-| `SpecialPracticeView` | QuestionCard + ConceptExplanationCard（含批注追加）完整承接"专项练习 + 讲义 + 我的笔记" |
+**当前明确不做**：
 
-退役动作顺序：
-1. 确认每条路由的 Agent 替代能力在生产稳定运行 ≥ 7 天
-2. 把路由从 `router/index.js` 移除
-3. 物理删除对应 Vue 文件、composables、route context、后端 service
-4. 清理 `cards/registry.js` 的 3 张 deprecated 卡（本次重构期间已仅退出渲染，90 天后清历史数据）
+- [ ] 不移除 `agent_runtime_v2_enabled`：它仍是本地切换与验证开关
+- [ ] 不批量删除旧 `*_service.py`：`apps/agent/app/services` 下仍有现役基础设施，删除必须逐文件判定
+- [ ] 不退役前端旧学习端路由：旧 View 暂时保留为本地对照和功能备份
+- [ ] 不做 Grafana / Prometheus 面板、生产快照演练、48h 值守：这些只在真正考虑上线时才有意义
 
-**Playwright E2E spec 同步退役**（已前置到 Phase 9 前执行，理由见下）：
+**前端旧学习端路由处理原则**：
+
+以下 View 及其相关 service / route / 组件暂不删除。未来只有在 Agent 已完整承接对应能力，且作者确认不再需要旧页面作为本地对照时，才按功能域分批删除：
+
+| 旧 View | 当前处理 | 未来删除条件 |
+| --- | --- | --- |
+| `ExamSelectionView` / `ExamSessionView` / `ExamResultView` / `ExamReviewView` | 保留 | QuestionCard (practice/diagnostic mode) + SessionSummaryCard 被作者实际使用确认可替代 |
+| `MockExamView` | 保留 | MockExamCard 或等价 Agent 流程完成；若不再做模考能力，可另行决定删除 |
+| `WrongBookWorkspaceView` / `WrongBookReviewView` | 保留 | WrongBookCard + ReviewQuestionCard 覆盖错题筛选、复盘、移出错题本 |
+| `PracticeWorkspaceView` | 保留 | QuestionCard practice mode 支持按年份/科目进入练习 |
+| `SpecialPracticeView` | 保留 | QuestionCard + ConceptExplanationCard 覆盖专项练习、讲义、笔记 |
+
+若未来删除，动作顺序改为：
+1. 先删一组功能域，不跨域混删
+2. 删除路由、Vue 文件、composables、stores、unit tests
+3. 跑对应前端单测 / smoke，确认 AgentHome 不受影响
+4. 再清理相关后端 service 或 card schema
+
+**Playwright E2E spec 整理状态**（已前置到 Phase 9 前执行，理由见下）：
 
 - 锚定在老 View 路由（`/mock-exam` / `/exam-select` / `/wrong-book` 等）的 E2E spec **在 Phase 9 前已删除**，不等 View 本身退役。理由：单人 + 未上线 (A 语境) 下老 E2E 的"回归兜底"价值为零（没真实用户流量），留着只增加 CI 时间和维护心智。
-- 已删除清单（18 个）：`exam-*` 系 / `mock-exam-*` 系 / `wrong-book-exam-switch` / `profile-subject-switch` / `route-navigation` / `slice{7,8,9}-*` / `welcome.*` / `smoke.*` / `desktop-ux-audit` / `auth-refresh`
+- 已删除清单（18 个）：`exam-*` 系 / `mock-exam-*` 系 / `wrong-book-exam-switch` / `profile-subject-switch` / `route-navigation` / `slice{7,8,9}-*` / `welcome.*` / `smoke.*` / `desktop-ux-audit` / 老版 `auth-refresh`
 - 连带清理孤儿 helper：`tests/helpers/examSession.js` / `tests/helpers/desktopUxAudit.js`
 - 保留的 E2E（6 个）：`agent-home-layout.{edge,mobile}.spec.js` / `agent-card-surface.{edge,mobile}.spec.js`（Phase 7 新 runtime）+ `auth-errors.edge.spec.js` / `account-recovery.edge.spec.js`（apps/api 认证层，与 Agent runtime 架构无关）
-- 未来真上线前需补一条 `auth-refresh` 在 AgentHome 上的新 E2E（原 spec 走 `/mock-exam`，已随老路由退役一并删除）
+- 已补 `auth-refresh` 在 AgentHome 上的新 E2E（原 spec 走 `/mock-exam`，已随老路由退役一并删除）
 
 ---
 
@@ -817,8 +837,8 @@ T+48h: 保持观察，每 12h 看一次指标
 | Phase 6 · ConversationAgent | 5-7 人天 | 3 种人格 prompt + tool-calling + 对话 Eval |
 | Phase 7 · 前端 Attention Mode 对齐 | **10-12 人天** | canvas / immersive / modal 重构 + 5 个跨卡原语 + countdown 接入 |
 | Phase 8 · 调度器 + Proactive | 3-4 人天 | APScheduler + 22:30 兜底 + 主动推送 |
-| Phase 9 · Eval + 切换 | 3-5 人天 | 全量 Eval 跑 + 压测 + 切换 |
-| Phase 10 · 退役 | 2-3 人天 | 清理旧 service + deprecated 卡片 + 文档同步 |
+| Phase 9 · Eval + 本地验收 | 2-3 人天 | Playwright smoke + 核心 pytest + deterministic load + 1 用户真 LLM smoke |
+| Phase 10 · 本地整理 | 1-2 人天 | 文档同步 + 依赖锁定 + 无引用扫描；不做上线后退役 |
 
 **合计**：51-68 人天 ≈ **10-14 人周**（乐观估）/ **13-17 人周**（含缓冲）。
 

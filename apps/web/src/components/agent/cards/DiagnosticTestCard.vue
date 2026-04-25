@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { buildLegacyDiagnosticDraftKey, useCardDraft } from '../../../composables/agent/useCardDraft'
+import { useCardDraft } from '../../../composables/agent/useCardDraft'
 
 const props = defineProps({
   card: {
@@ -35,7 +35,6 @@ const isCompleted = computed(() => props.card?.state === 'completed')
 const isReady = computed(() => questions.value.length === 8 && questions.value.every((question) => answers[question.question_uid]))
 const stats = computed(() => props.card?.payload?.stats || {})
 const totalQuestions = computed(() => questions.value.length || Number(stats.value.question_count || 8))
-const diagnosticTestId = computed(() => String(props.card?.payload?.diagnostic_test_id || '').trim())
 const questionUids = computed(() => questions.value.map((question) => String(question?.question_uid || '').trim()))
 const currentQuestion = computed(() => questions.value[currentIndex.value] || null)
 const currentQuestionUid = computed(() => String(currentQuestion.value?.question_uid || '').trim())
@@ -47,11 +46,9 @@ const primaryButtonLabel = computed(() => {
 })
 const cardType = computed(() => String(props.card?.card_type || 'diagnostic_test').trim())
 const cardId = computed(() => String(props.card?.card_id || '').trim())
-const legacyDraftKey = computed(() => buildLegacyDiagnosticDraftKey(cardId.value, diagnosticTestId.value))
 const draftStorage = useCardDraft({
   cardType,
-  cardId,
-  legacyKeys: computed(() => [legacyDraftKey.value].filter(Boolean))
+  cardId
 })
 const draftKey = draftStorage.draftKey
 const currentCompletedAnswer = computed(() => completedAnswers.value?.[currentQuestionUid.value] || null)

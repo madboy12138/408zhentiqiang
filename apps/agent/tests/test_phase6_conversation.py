@@ -98,6 +98,7 @@ def test_conversation_chat_route_uses_v4_pro_tool_schema_and_persists_message(
         assert kwargs["model"] == "deepseek-v4-pro"
         assert kwargs["tools"] == conversation_module.CONVERSATION_TOOL_SCHEMA
         assert kwargs["tool_choice"] == conversation_module.CONVERSATION_TOOL_CHOICE
+        assert kwargs["thinking"] == conversation_module.CONVERSATION_THINKING_DISABLED
         assert "Coach persona: balanced" in system_prompt
         assert "Always call exactly one tool" in system_prompt
         return deepseek.ToolCall(

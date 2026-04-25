@@ -31,6 +31,7 @@ from app.services.plan_service import patch_plan_card_task_completed
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
     count_due_review_items,
+    list_due_review_item_ids,
     count_open_review_items,
     review_interval_days,
     select_review_items,
@@ -309,6 +310,7 @@ def maybe_sync_wrong_book_card_on_home(
 
     due = count_due_review_items(db, user_id=user_id, now=now_utc())
     open_total = count_open_review_items(db, user_id=user_id)
+    due_item_ids = list_due_review_item_ids(db, user_id=user_id, now=now_utc()) if due > 0 else []
     existing = find_latest_card_by_type(db, user_id=user_id, card_type=WRONG_BOOK_CARD_TYPE)
 
     if existing is not None:
@@ -321,6 +323,7 @@ def maybe_sync_wrong_book_card_on_home(
                         due_today_count=due,
                         total_open_count=open_total,
                         recent_added_count=recent_added_count,
+                        due_item_ids=due_item_ids,
                     )
                 ],
             )
@@ -331,6 +334,7 @@ def maybe_sync_wrong_book_card_on_home(
             total_open_count=open_total,
             recent_added_count=recent_added_count,
             current_card=existing.card,
+            due_item_ids=due_item_ids,
         )
         if apply_existing_patch:
             card_id = UUID(str(existing.card["card_id"]))
@@ -350,6 +354,7 @@ def maybe_sync_wrong_book_card_on_home(
                 due_today_count=due,
                 total_open_count=open_total,
                 recent_added_count=recent_added_count,
+                due_item_ids=due_item_ids,
             )
         ],
     )

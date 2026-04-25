@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.cards.contracts import CardOrigin
 from app.cards.plan_card import (
     PLAN_CARD_DEFAULT_CONFIDENCE,
     PLAN_CARD_DEFAULT_MODE,
@@ -14,6 +15,7 @@ from app.cards.plan_card import (
     PLAN_CARD_VERSION,
 )
 from app.orchestrator.nodes.guard import validate_card_part
+from app.orchestrator.origin_assembler import OriginAssembler
 
 
 PlanMode = Literal["long_term", "mid_term", "today"]
@@ -32,6 +34,8 @@ class PendingPlanInput(BaseModel):
     confidence_level: PlanConfidenceLevel = PLAN_CARD_DEFAULT_CONFIDENCE
     rationale: str = Field(default="正在生成 14 天计划", min_length=1, max_length=240)
     is_first_plan: bool = False
+    previous_plan_id: str | None = None
+    origin: CardOrigin | None = None
 
 
 class PlanTaskInput(BaseModel):
@@ -41,6 +45,8 @@ class PlanTaskInput(BaseModel):
     date: date
     section: str = Field(min_length=1, max_length=16)
     task_type: str = Field(min_length=1, max_length=16)
+    exam_code: str | None = Field(default=None, max_length=16)
+    mock_exam_year: int | None = Field(default=None, ge=2000, le=2100)
     title: str = Field(min_length=1, max_length=160)
     estimated_minutes: int = Field(ge=0, le=240)
     point_ids: list[str] = Field(default_factory=list)
@@ -55,6 +61,8 @@ class PlanTaskInput(BaseModel):
             date=getattr(record, "date"),
             section=str(getattr(record, "section")),
             task_type=str(getattr(record, "task_type")),
+            exam_code=getattr(record, "exam_code", None),
+            mock_exam_year=getattr(record, "mock_exam_year", None),
             title=str(getattr(record, "title")),
             estimated_minutes=int(getattr(record, "estimated_minutes")),
             point_ids=[str(item) for item in (getattr(record, "point_ids", None) or [])],
@@ -78,6 +86,9 @@ class PlanCardInput(BaseModel):
     rationale: str | None = Field(default=None, max_length=240)
     tasks: list[PlanTaskInput] = Field(default_factory=list)
     is_first_plan: bool = False
+    diagnostic_test_id: str | None = None
+    previous_plan_id: str | None = None
+    origin: CardOrigin | None = None
 
     @model_validator(mode="after")
     def valid_range_must_be_ordered(self) -> "PlanCardInput":
@@ -108,6 +119,8 @@ class PlanGenerationResultPatchInput(BaseModel):
     tasks: list[PlanTaskInput] = Field(default_factory=list)
     error: PlanErrorPayload | None = None
     state: Literal["active"] = "active"
+    previous_plan_id: str | None = None
+    origin: CardOrigin | None = None
 
     @model_validator(mode="after")
     def valid_range_must_be_ordered(self) -> "PlanGenerationResultPatchInput":
@@ -123,6 +136,8 @@ class PlanTaskPayload(BaseModel):
     date: date
     section: str
     task_type: str
+    exam_code: str | None = None
+    mock_exam_year: int | None = None
     title: str
     estimated_minutes: int
     point_ids: list[str] = Field(default_factory=list)
@@ -174,6 +189,7 @@ class PlanCard(BaseModel):
     payload: PlanCardPayload
     actions: list[PlanCardAction]
     meta: dict
+    origin: CardOrigin
 
 
 class PlanGenerator:
@@ -192,6 +208,11 @@ class PlanGenerator:
             payload=payload,
             actions=[self.regenerate_action()],
             meta=self.meta(is_first_plan=data.is_first_plan),
+            origin=data.origin or OriginAssembler.for_plan(
+                diagnostic_test_id=data.diagnostic_test_id,
+                previous_plan_id=data.previous_plan_id,
+                is_first_plan=data.is_first_plan,
+            ),
         )
         return self._validated(card, force_diagnostic_test_id=True)
 
@@ -213,6 +234,11 @@ class PlanGenerator:
             payload=payload,
             actions=[] if data.is_active else self.active_actions(plan_available=True),
             meta=self.meta(is_first_plan=data.is_first_plan),
+            origin=data.origin or OriginAssembler.for_plan(
+                diagnostic_test_id=data.diagnostic_test_id,
+                previous_plan_id=data.previous_plan_id,
+                is_first_plan=data.is_first_plan,
+            ),
         )
         return self._validated(card)
 

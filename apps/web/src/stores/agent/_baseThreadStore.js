@@ -159,7 +159,8 @@ export function createThreadState() {
       state: String(rawCard.state || 'active'),
       payload: rawCard.payload && typeof rawCard.payload === 'object' ? rawCard.payload : {},
       actions: Array.isArray(rawCard.actions) ? rawCard.actions : [],
-      meta: rawCard.meta && typeof rawCard.meta === 'object' ? rawCard.meta : {}
+      meta: rawCard.meta && typeof rawCard.meta === 'object' ? rawCard.meta : {},
+      origin: rawCard.origin && typeof rawCard.origin === 'object' ? rawCard.origin : null
     }
   }
 
@@ -367,6 +368,9 @@ export function createThreadState() {
           ...(cardPart.meta || {}),
           ...patch.meta
         }
+      }
+      if (patch.origin !== undefined) {
+        cardPart.origin = patch.origin && typeof patch.origin === 'object' ? patch.origin : null
       }
       return
     }

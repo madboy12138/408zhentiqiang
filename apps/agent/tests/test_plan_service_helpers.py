@@ -132,12 +132,14 @@ def test_build_plan_card_from_plan_writes_new_fields(sqlite_engine) -> None:
             user_id=42,
             date=date.today(),
             section="ds",
-            task_type="practice",
+            task_type="mock_exam",
+            exam_code="408",
+            mock_exam_year=2025,
             task_source="auto",
             point_ids=[],
-            estimated_minutes=30,
-            title="线性表入门",
-            narrative="从顺序表开始",
+            estimated_minutes=180,
+            title="2025 年整卷模考",
+            narrative="完成 2025 年完整真题。",
             sort_order=1,
         )
         db.add(task)
@@ -147,4 +149,7 @@ def test_build_plan_card_from_plan_writes_new_fields(sqlite_engine) -> None:
             plan, [task], confidence_level="medium", is_first_plan=True
         )
         assert card["payload"]["confidence_level"] == "medium"
+        assert card["payload"]["tasks"][0]["task_type"] == "mock_exam"
+        assert card["payload"]["tasks"][0]["exam_code"] == "408"
+        assert card["payload"]["tasks"][0]["mock_exam_year"] == 2025
         assert card["meta"]["is_first_plan"] is True

@@ -6,6 +6,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.cards.contracts import CardOrigin
 from app.cards.self_assessment import (
     SECTIONS,
     SELF_ASSESSMENT_CARD_TYPE,
@@ -15,6 +16,7 @@ from app.cards.self_assessment import (
     SelfAssessmentLevel,
 )
 from app.orchestrator.nodes.guard import validate_card_part, validate_card_patch
+from app.orchestrator.origin_assembler import OriginAssembler
 
 
 SelfAssessmentCardState = Literal["active", "completed"]
@@ -45,6 +47,8 @@ class SelfAssessmentInput(BaseModel):
 
     rows: list[SelfAssessmentRowInput] = Field(default_factory=list)
     exam_code: str = SELF_ASSESSMENT_EXAM_CODE
+    source: Literal["onboarding", "profile_update"] = "onboarding"
+    origin: CardOrigin | None = None
 
 
 class CompletedSelfAssessmentInput(SelfAssessmentInput):
@@ -93,6 +97,7 @@ class SelfAssessmentCard(BaseModel):
     payload: SelfAssessmentPayload
     actions: list[SelfAssessmentAction]
     meta: dict
+    origin: CardOrigin
 
 
 class SelfAssessmentGenerator:
@@ -103,6 +108,7 @@ class SelfAssessmentGenerator:
             payload=self.payload(data.rows, completed=state == "completed"),
             actions=self.actions(state),
             meta={"source": "system", "journey": "journey_1_onboarding", "exam_code": data.exam_code},
+            origin=data.origin or OriginAssembler.for_self_assessment(source=data.source),
         )
         return self._validated(card)
 

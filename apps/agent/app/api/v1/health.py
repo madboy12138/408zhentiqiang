@@ -6,6 +6,7 @@ from alembic.script import ScriptDirectory
 from fastapi import APIRouter
 
 from app.core.config import AGENT_ROOT
+from app.core.feature_flags import agent_runtime_v2_enabled
 
 router = APIRouter()
 
@@ -38,4 +39,5 @@ async def healthz() -> dict:
         "executor": executor_state,
         "executor_queue_size": queue_size,
         "executor_active_threads": active_threads,
+        "agent_runtime_v2_enabled": agent_runtime_v2_enabled(),
     }

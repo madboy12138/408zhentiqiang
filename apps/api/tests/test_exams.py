@@ -619,6 +619,32 @@ class ExamsApiTestCase(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 422)
 
+    def test_submit_exam_session_records_mock_exam_bridge_once(self) -> None:
+        headers = self._register_and_get_auth_headers()
+
+        create_response = self.client.post(
+            f"{settings.api_v1_prefix}/exams/sessions",
+            json={"mode": "year_full", "year": 2025},
+            headers=headers,
+        )
+        self.assertEqual(create_response.status_code, 200)
+        session_id = create_response.json()["session"]["id"]
+
+        with patch("app.services.exams.lifecycle.record_mock_exam_submission_from_api") as mock_bridge:
+            mock_bridge.return_value = {"matched": False}
+            submit_response = self.client.post(f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit", headers=headers)
+            self.assertEqual(submit_response.status_code, 200)
+
+            duplicate_submit_response = self.client.post(
+                f"{settings.api_v1_prefix}/exams/sessions/{session_id}/submit",
+                headers=headers,
+            )
+            self.assertEqual(duplicate_submit_response.status_code, 200)
+
+        self.assertEqual(mock_bridge.call_count, 1)
+        self.assertEqual(mock_bridge.call_args.kwargs["session"].id, session_id)
+        self.assertEqual(mock_bridge.call_args.kwargs["session"].status, "submitted")
+
     def test_save_answers_submit_and_fetch_result(self) -> None:
         headers = self._register_and_get_auth_headers()
 

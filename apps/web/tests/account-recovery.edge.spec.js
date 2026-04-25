@@ -17,12 +17,11 @@ async function fillLoginForm(dialog, { account, password }) {
   await dialog.getByPlaceholder('请输入密码').fill(password)
 }
 
-test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
-  // Phase 9a known-fail：`.dev-code-tip` 在 dev server + 真后端下未能及时渲染导致 120s 超时。
-  // 账号恢复链路非 agent runtime 核心路径，上线前必须恢复此 describe。
-  // 详见 docs/kaoyan-agent/implementation/cutover_plan.md "9a known-fail 清单"。
-  test.fixme()
+async function submitLoginForm(dialog) {
+  await dialog.getByRole('button', { name: /^(继续|登录)$/ }).click()
+}
 
+test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
   test('忘记密码后可以回到登录并用新密码登录，旧密码失效', async ({ page, request }) => {
     const credentials = createCredentials('recovery_user', '找回测试员')
     const updatedPassword = `${credentials.password}_new`
@@ -67,14 +66,14 @@ test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
         account: credentials.account,
         password: credentials.password
       })
-      await loginDialog.getByRole('button', { name: '登录', exact: true }).click()
+      await submitLoginForm(loginDialog)
       await expect(loginDialog.getByText('账号或密码错误')).toBeVisible()
 
       await fillLoginForm(loginDialog, {
         account: credentials.account,
         password: updatedPassword
       })
-      await loginDialog.getByRole('button', { name: '登录', exact: true }).click()
+      await submitLoginForm(loginDialog)
 
       await expect(loginDialog).toBeHidden()
       await expect(page.locator('.user-pill .user-name')).toHaveText(credentials.nickname)

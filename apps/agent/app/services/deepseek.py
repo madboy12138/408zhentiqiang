@@ -58,16 +58,34 @@ class ToolCallAssembler:
         return [value for _, value in sorted(self.items.items())]
 
 
-def _http_failure_message(status_code: int) -> str:
+def _provider_error_message(response_text: str | None) -> str:
+    if not response_text:
+        return ""
+    try:
+        body = json.loads(response_text)
+    except json.JSONDecodeError:
+        return response_text.strip()[:300]
+    error = body.get("error") if isinstance(body, dict) else None
+    message = error.get("message") if isinstance(error, dict) else None
+    return str(message or "").strip()[:300]
+
+
+def _http_failure_message(status_code: int, response_text: str | None = None) -> str:
+    provider_message = _provider_error_message(response_text)
     if status_code == 401:
-        return "DeepSeek 鉴权失败，请检查 DEEPSEEK_API_KEY 是否已更新并重启 Agent"
+        message = "DeepSeek 鉴权失败，请检查 DEEPSEEK_API_KEY 是否已更新并重启 Agent"
+        return f"{message}: {provider_message}" if provider_message else message
     if status_code == 402:
-        return "DeepSeek 账户额度不足或模型未开通"
+        message = "DeepSeek 账户额度不足或模型未开通"
+        return f"{message}: {provider_message}" if provider_message else message
     if status_code == 429:
-        return "DeepSeek 请求过于频繁，请稍后重试"
+        message = "DeepSeek 请求过于频繁，请稍后重试"
+        return f"{message}: {provider_message}" if provider_message else message
     if status_code >= 500:
-        return "DeepSeek 服务暂不可用，请稍后重试"
-    return f"DeepSeek 请求失败（HTTP {status_code}）"
+        message = "DeepSeek 服务暂不可用，请稍后重试"
+        return f"{message}: {provider_message}" if provider_message else message
+    message = f"DeepSeek 请求失败（HTTP {status_code}）"
+    return f"{message}: {provider_message}" if provider_message else message
 
 
 def _extract_json_object(text: str) -> dict:
@@ -121,6 +139,7 @@ async def request_json_completion(
     model: str | None = None,
     tools: list[dict] | None = None,
     tool_choice: str | dict | None = None,
+    thinking: dict | None = None,
 ) -> dict:
     api_key = settings.deepseek_api_key.strip()
     if not api_key:
@@ -143,6 +162,8 @@ async def request_json_completion(
         payload["tools"] = tools
     if tool_choice is not None:
         payload["tool_choice"] = tool_choice
+    if thinking is not None:
+        payload["thinking"] = thinking
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
     last_error: Exception | None = None
@@ -167,7 +188,7 @@ async def request_json_completion(
             except httpx.HTTPStatusError as exc:
                 last_error = exc
                 error_code = f"http_{exc.response.status_code}"
-                error_message = _http_failure_message(exc.response.status_code)
+                error_message = _http_failure_message(exc.response.status_code, exc.response.text)
             except (KeyError, TypeError, ValueError) as exc:
                 raise DeepSeekError("invalid_json", "DeepSeek 响应结构不合法") from exc
 
@@ -192,6 +213,7 @@ async def chat_completion_json(
     model: str | None = None,
     tools: list[dict] | None = None,
     tool_choice: str | dict | None = None,
+    thinking: dict | None = None,
 ) -> dict:
     return await request_json_completion(
         messages=messages,
@@ -202,6 +224,7 @@ async def chat_completion_json(
         model=model,
         tools=tools,
         tool_choice=tool_choice,
+        thinking=thinking,
     )
 
 
@@ -214,6 +237,7 @@ async def request_tool_completion(
     max_retries: int | None = None,
     model: str | None = None,
     tool_choice: str | dict | None = None,
+    thinking: dict | None = None,
 ) -> ToolCall:
     api_key = settings.deepseek_api_key.strip()
     if not api_key:
@@ -231,6 +255,8 @@ async def request_tool_completion(
     }
     if tool_choice is not None:
         payload["tool_choice"] = tool_choice
+    if thinking is not None:
+        payload["thinking"] = thinking
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
     last_error: Exception | None = None
@@ -251,7 +277,7 @@ async def request_tool_completion(
             except httpx.HTTPStatusError as exc:
                 last_error = exc
                 error_code = f"http_{exc.response.status_code}"
-                error_message = _http_failure_message(exc.response.status_code)
+                error_message = _http_failure_message(exc.response.status_code, exc.response.text)
             except DeepSeekError:
                 raise
             except (KeyError, TypeError, ValueError) as exc:
@@ -273,6 +299,7 @@ async def chat_completion_tool(
     temperature: float = 0.1,
     model: str | None = None,
     tool_choice: str | dict | None = None,
+    thinking: dict | None = None,
 ) -> ToolCall:
     return await request_tool_completion(
         messages=messages,
@@ -282,6 +309,7 @@ async def chat_completion_tool(
         max_retries=0,
         model=model,
         tool_choice=tool_choice,
+        thinking=thinking,
     )
 
 
@@ -307,6 +335,7 @@ async def stream_chat_completion(
     idle_timeout_seconds: int | None = None,
     tools: list[dict] | None = None,
     tool_choice: str | dict | None = None,
+    thinking: dict | None = None,
 ):
     api_key = settings.deepseek_api_key.strip()
     if not api_key:
@@ -326,6 +355,8 @@ async def stream_chat_completion(
         payload["tools"] = tools
     if tool_choice is not None:
         payload["tool_choice"] = tool_choice
+    if thinking is not None:
+        payload["thinking"] = thinking
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     client_timeout = httpx.Timeout(timeout, connect=timeout, read=idle_timeout, write=timeout, pool=timeout)
 
@@ -336,7 +367,7 @@ async def stream_chat_completion(
                     await response.aread()
                     raise DeepSeekError(
                         f"http_{response.status_code}",
-                        _http_failure_message(response.status_code),
+                        _http_failure_message(response.status_code, response.text),
                     )
 
                 async for raw_line in response.aiter_lines():

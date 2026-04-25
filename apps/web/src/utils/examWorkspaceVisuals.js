@@ -89,6 +89,25 @@ export function getWorkspaceCardByExamCode(examCode) {
   return getExamWorkspaceCard(normalizedCode)
 }
 
+export function buildWorkspaceDisplayCard(examCode) {
+  const normalizedCode = normalizeExamCode(examCode)
+  if (!normalizedCode) return null
+
+  const workspaceCard = getExamWorkspaceCard(normalizedCode)
+  if (!workspaceCard) return null
+
+  return {
+    code: normalizedCode,
+    title: workspaceCard.title,
+    subtitle: workspaceCard.subtitle,
+    iconKey: workspaceCard.iconKey,
+    accentTone: workspaceCard.accentTone,
+    categoryKey: workspaceCard.categoryKey,
+    categoryLabel: workspaceCard.categoryLabel,
+    accentStyle: buildWorkspaceAccentStyle(workspaceCard)
+  }
+}
+
 export function getWorkspaceVisualByExamCode(examCode) {
   const workspaceCard = getWorkspaceCardByExamCode(examCode)
   return {

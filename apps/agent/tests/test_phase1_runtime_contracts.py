@@ -72,11 +72,3 @@ def test_card_action_whitelist_covers_every_card_type() -> None:
     assert literal_values == set(CARD_ACTION_WHITELIST), (
         "CARD_ACTION_WHITELIST must stay in sync with CardType Literal"
     )
-
-
-def test_deprecated_card_types_are_documented() -> None:
-    from app.cards.contracts import DEPRECATED_CARD_TYPES
-
-    assert DEPRECATED_CARD_TYPES == frozenset(
-        {"home_ask_agent_card", "onboarding_welcome", "greeting"}
-    )

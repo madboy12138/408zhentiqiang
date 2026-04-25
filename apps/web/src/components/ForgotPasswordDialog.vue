@@ -136,6 +136,7 @@ function onSubmit() {
 
         <p v-if="localError || errorText" class="error-text">{{ localError || errorText }}</p>
         <p v-if="successText" class="success-text">{{ successText }}</p>
+        <p v-if="devCode" class="dev-code-tip">开发验证码：{{ devCode }}</p>
 
         <button type="button" class="submit-btn" :disabled="loading" @click="onSubmit">
           {{ loading ? '提交中...' : '重置密码' }}
