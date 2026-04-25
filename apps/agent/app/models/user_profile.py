@@ -20,6 +20,14 @@ class UserProfile(Base):
             "onboarding_status IN ('not_started','in_progress','completed','skipped')",
             name="ck_user_profile_onboarding_status",
         ),
+        CheckConstraint(
+            "learning_mode IS NULL OR learning_mode IN ('sequential','parallel')",
+            name="ck_user_profile_learning_mode",
+        ),
+        CheckConstraint(
+            "primary_subject IS NULL OR primary_subject IN ('DS','CO','OS','CN')",
+            name="ck_user_profile_primary_subject",
+        ),
         Index("idx_user_profile_onboarding_status", "onboarding_status"),
         {"schema": "kaoyan_agent"},
     )
@@ -42,6 +50,12 @@ class UserProfile(Base):
         default="not_started",
         server_default="not_started",
     )
+    daily_minutes_weekday: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    daily_minutes_weekend: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    learning_mode: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    primary_subject: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    exam_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    plan_autopilot_adopted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     onboarding_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

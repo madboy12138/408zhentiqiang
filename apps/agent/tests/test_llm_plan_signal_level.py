@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.services.llm_plan import _derive_signal_level
+from app.services.plan.llm import _derive_signal_level
 
 
 def test_signal_level_high_when_diagnostic_present() -> None:

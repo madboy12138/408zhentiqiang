@@ -53,7 +53,13 @@ def build_chips_part(suggestions: list[dict], *, chip_set_id: str | None = None)
     return part
 
 
-def emit_assistant_message(db: Session, *, thread: Thread, content: list[dict]) -> list[StreamEvent]:
+def emit_assistant_message(
+    db: Session,
+    *,
+    thread: Thread,
+    content: list[dict],
+    meta: dict | None = None,
+) -> list[StreamEvent]:
     validate_message_content(content)
     message_id = uuid4()
     message = Message(
@@ -62,7 +68,7 @@ def emit_assistant_message(db: Session, *, thread: Thread, content: list[dict]) 
         user_id=int(thread.user_id),
         role="assistant",
         content=content,
-        meta={},
+        meta=meta or {},
     )
     db.add(message)
 

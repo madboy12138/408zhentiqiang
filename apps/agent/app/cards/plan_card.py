@@ -14,6 +14,7 @@ PLAN_CARD_DEFAULT_SCOPE = "goal"
 
 PLAN_CARD_CONFIDENCE_LEVELS = ("high", "medium", "low")
 PLAN_CARD_DEFAULT_CONFIDENCE = "high"
+PLAN_CARD_VARIANTS = ("default", "with_rollover")
 
 
 class EmptyPlanActionPayload(BaseModel):

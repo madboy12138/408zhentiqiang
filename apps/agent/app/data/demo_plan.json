@@ -1,0 +1,45 @@
+{
+  "exam_code": "408",
+  "phase": "foundation",
+  "learning_mode": "sequential",
+  "primary_subject": "DS",
+  "rationale": "基础期先以 DS 为主攻科建立数据结构框架，配少量真题巩固，不安排 review。",
+  "tasks": [
+    {
+      "date": "2026-04-27",
+      "section": "DS",
+      "task_type": "lecture",
+      "point_ids": ["ds.linear.linkedlist"],
+      "estimated_minutes": 90,
+      "title": "链表结构与基本操作",
+      "narrative": "梳理单链表、双链表和循环链表的定义与插入删除过程。"
+    },
+    {
+      "date": "2026-04-28",
+      "section": "DS",
+      "task_type": "practice",
+      "point_ids": ["ds.linear.linkedlist"],
+      "estimated_minutes": 45,
+      "title": "链表真题巩固",
+      "narrative": "按链表知识点完成产品内置真题练习。"
+    },
+    {
+      "date": "2026-04-29",
+      "section": "DS",
+      "task_type": "lecture",
+      "point_ids": ["ds.tree.binary", "ds.tree.traversal"],
+      "estimated_minutes": 100,
+      "title": "二叉树与遍历",
+      "narrative": "建立二叉树性质、存储结构和遍历顺序的基础框架。"
+    },
+    {
+      "date": "2026-05-01",
+      "section": "CO",
+      "task_type": "practice",
+      "point_ids": ["co.number.fixed_float"],
+      "estimated_minutes": 40,
+      "title": "定点数与浮点数保持手感",
+      "narrative": "用少量真题维持 CO 数制基础，不打断 DS 主线。"
+    }
+  ]
+}

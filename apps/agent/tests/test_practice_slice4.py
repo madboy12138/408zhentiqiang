@@ -20,7 +20,7 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
-from app.services.plan_service import build_plan_card_from_plan
+from app.services.plan import build_plan_card_from_plan
 from app.services.practice_selection import (
     STRATEGY_BY_POINTS,
     STRATEGY_BY_SECTION,
@@ -80,7 +80,7 @@ def _create_plan_task(db, *, user_id: int = 42, task_type: str = "practice", poi
     plan = StudyPlan(
         user_id=user_id,
         valid_from=today,
-        valid_to=today + timedelta(days=13),
+        valid_to=today + timedelta(days=6),
         is_active=False,
         generation_context_json={"rationale": "测试计划"},
     )
@@ -359,6 +359,7 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     assert mastery_count >= 1
     assert activity.ref_type == "plan_task"
     assert activity.duration_ms == 1000
+    assert task_row.status == "done"
     assert task_row.completed_at is not None
 
 

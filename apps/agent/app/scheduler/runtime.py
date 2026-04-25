@@ -80,6 +80,22 @@ class SchedulerService:
                 coalesce=True,
             )
             scheduler.add_job(
+                self._recorded("weekly_autopilot_generate", jobs.weekly_autopilot_generate),
+                CronTrigger(day_of_week="sun", hour=22, minute=0, timezone=timezone),
+                id="weekly_autopilot_generate",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
+            scheduler.add_job(
+                self._recorded("async_retry_plan_generation", jobs.async_retry_plan_generation),
+                IntervalTrigger(minutes=5, timezone=timezone),
+                id="async_retry_plan_generation",
+                replace_existing=True,
+                max_instances=1,
+                coalesce=True,
+            )
+            scheduler.add_job(
                 self._recorded("proactive_scan", jobs.run_proactive_scan_job),
                 IntervalTrigger(
                     seconds=max(30, int(settings.proactive_scan_interval_seconds or 300)),

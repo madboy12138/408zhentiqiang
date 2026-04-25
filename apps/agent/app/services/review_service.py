@@ -27,7 +27,8 @@ from app.models import (
     Thread,
     WrongBookItem,
 )
-from app.services.plan_service import patch_plan_card_task_completed
+from app.services.plan import patch_plan_card_task_completed
+from app.services.plan.auto_done import check_and_complete
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
     count_due_review_items,
@@ -79,6 +80,7 @@ def _load_review_plan_task(db: Session, *, user_id: int, plan_task_id) -> PlanTa
         task is None
         or int(task.user_id) != int(user_id)
         or task.task_type != "review"
+        or task.status not in {"pending", "in_progress", "rolled_over"}
         or task.completed_at is not None
         or task.skipped_at is not None
     ):
@@ -146,6 +148,8 @@ def create_or_get_review_thread(
             "mastery_skipped_item_ids": selection.skipped_item_ids,
         },
     )
+    if plan_task is not None:
+        plan_task.status = "in_progress"
     db.add(session)
     db.flush()
     return thread
@@ -389,18 +393,18 @@ def _finish_review_session(
         )
         if plan_task is not None:
             plan_task_title = plan_task.title
-            plan_task.completed_at = plan_task.completed_at or now
-            db.add(
-                LearningActivity(
-                    user_id=user_id,
-                    type="review_session",
-                    ref_type="plan_task",
-                    ref_id=str(plan_task.id),
-                    duration_ms=int(session.total_time_ms or 0),
-                    alignment="aligned",
-                    occurred_at=now,
-                )
+            activity = LearningActivity(
+                user_id=user_id,
+                type="review_session",
+                ref_type="plan_task",
+                ref_id=str(plan_task.id),
+                duration_ms=int(session.total_time_ms or 0),
+                alignment="aligned",
+                occurred_at=now,
             )
+            db.add(activity)
+            db.flush()
+            check_and_complete(db, user_id=user_id, activity=activity)
             plan_card_patch = patch_plan_card_task_completed(db, user_id=user_id, plan_task_id=plan_task.id)
     else:
         db.add(

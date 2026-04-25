@@ -13,8 +13,9 @@ from app.cards.diagnostic_test import DiagnosticSubmitPayload
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.generators.question import DiagnosticCardInput, DiagnosticQuestionInput, QuestionGenerator
-from app.models import DiagnosticAnswer, DiagnosticTest, Question, UserKnowledgeState
+from app.models import DiagnosticAnswer, DiagnosticTest, LearningActivity, Question, UserKnowledgeState
 from app.services.diagnostic_seed import load_seed_questions
+from app.services.plan.auto_done import check_and_complete
 
 
 _QUESTION_GENERATOR = QuestionGenerator()
@@ -153,6 +154,18 @@ def handle_diagnostic_submit(db: Session, *, user_id: int, payload: DiagnosticSu
     test.completed_at = now
     test.score = score
     test.stats_json = stats
+    activity = LearningActivity(
+        user_id=user_id,
+        type="diagnostic",
+        ref_type="diagnostic_test",
+        ref_id=str(test.id),
+        duration_ms=sum(max(int(answer.time_spent_ms or 0), 0) for answer in payload.answers),
+        alignment="aligned",
+        occurred_at=now,
+    )
+    db.add(activity)
+    db.flush()
+    check_and_complete(db, user_id=user_id, activity=activity)
 
     for point_id, bucket in point_stats.items():
         _upsert_mastery(

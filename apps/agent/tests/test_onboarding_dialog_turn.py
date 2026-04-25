@@ -8,7 +8,7 @@ from uuid import uuid4
 from sqlalchemy import func, select
 
 from app.cards.self_assessment import SELF_ASSESSMENT_EXAM_CODE
-from app.models import DiagnosticTest, Message, PlanGeneration, SelfAssessment, StudyPlan, Thread
+from app.models import DiagnosticTest, Message, PlanGeneration, SelfAssessment, StudyPlan, Thread, UserProfile
 from app.services import background_tasks, deepseek
 from app.services.onboarding_dialog_service import run_onboarding_turn
 from tests.helpers import auth_headers, create_home_thread
@@ -49,7 +49,7 @@ async def _fake_chat_result(**_kwargs) -> dict:
         "reply_text": "好的,我会按 408 来了解你的基础。",
         "target_intent": "clarify",
         "slots": [],
-        "next_chip_set": "level_math_eng",
+        "next_chip_set": "level_subjects",
         "ready_for_diagnostic": False,
         "declined_408": False,
     }
@@ -89,7 +89,7 @@ def test_routing_picks_orchestrator_when_onboarding_completed(app_client, sqlite
             StudyPlan(
                 user_id=42,
                 valid_from=today,
-                valid_to=today + timedelta(days=13),
+                valid_to=today + timedelta(days=6),
                 is_active=True,
             )
         )
@@ -197,7 +197,7 @@ def test_partial_slot_persists_ds_only(sqlite_engine, monkeypatch) -> None:
             "reply_text": "收到,再说说计算机组成和操作系统基础。",
             "target_intent": "fill_sections",
             "slots": [{"section": "DS", "level": "basic", "notes": "有点基础"}],
-            "next_chip_set": "level_co_os_cn",
+            "next_chip_set": "level_subjects",
             "ready_for_diagnostic": False,
             "declined_408": False,
         }
@@ -228,6 +228,12 @@ def test_full_four_sections_triggers_diagnostic(sqlite_engine, monkeypatch) -> N
                 {"section": "OS", "level": "basic"},
                 {"section": "CN", "level": "basic"},
             ],
+            "profile": {
+                "daily_minutes_weekday": 240,
+                "daily_minutes_weekend": 360,
+                "learning_mode": "parallel",
+                "exam_year": 2026,
+            },
             "next_chip_set": "skip_or_diag",
             "ready_for_diagnostic": True,
             "declined_408": False,
@@ -239,9 +245,13 @@ def test_full_four_sections_triggers_diagnostic(sqlite_engine, monkeypatch) -> N
 
     with SessionLocal() as db:
         assessment_count = db.scalar(select(func.count()).select_from(SelfAssessment))
+        profile = db.get(UserProfile, 42)
         diagnostic_count = db.scalar(select(func.count()).select_from(DiagnosticTest))
         card_messages = db.scalars(select(Message).where(Message.role == "assistant").order_by(Message.created_at.asc())).all()
     assert assessment_count == 4
+    assert profile.daily_minutes_weekday == 240
+    assert profile.learning_mode == "parallel"
+    assert profile.exam_year == 2026
     assert diagnostic_count == 1
     assert card_messages[-1].content[0]["card_type"] == "diagnostic_test"
 
@@ -249,7 +259,7 @@ def test_full_four_sections_triggers_diagnostic(sqlite_engine, monkeypatch) -> N
 def test_skip_to_plan_intent_emits_plan_card(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     _patch_onboarding_session(monkeypatch, SessionLocal)
-    monkeypatch.setattr("app.services.plan_service.background_tasks.submit", lambda _factory: None)
+    monkeypatch.setattr("app.services.plan.orchestrator.background_tasks.submit", lambda _factory: None)
     thread_id, message_id = _seed_home_user_message(SessionLocal, text="直接给我计划")
 
     async def fake_chat_completion_json(**_kwargs):
@@ -315,6 +325,7 @@ def test_prompt_contains_existing_slots_and_history(sqlite_engine, monkeypatch) 
     payload = json.loads(captured["messages"][1]["content"])
     assert "408 考研" in captured["messages"][0]["content"]
     assert payload["already_filled_sections"] == [{"section": "DS", "level": "basic", "notes": "链表不熟"}]
+    assert payload["user_profile"] == {}
     assert {"role": "assistant", "text": "先聊基础"} in payload["conversation_history"]
     assert payload["user_turn_text"] == "计组有点基础"
 
@@ -360,7 +371,7 @@ def test_self_assessment_intent_and_empty_object_slots_keep_llm_reply(sqlite_eng
     assistant = _assistant_messages(SessionLocal)[0]
     assert assistant.content[0]["text"] == "好的，我们先评估一下你的基础。你目前数据结构和计算机组成分别是什么水平？"
     assert assistant.content[1]["type"] == "chips"
-    assert assistant.content[1]["chip_set_id"] == "onboarding_level_math_eng"
+    assert assistant.content[1]["chip_set_id"] == "onboarding_level_subjects"
     assert assessment_count == 0
 
 
@@ -392,7 +403,7 @@ def test_dict_slots_are_normalized_and_persisted(sqlite_engine, monkeypatch) -> 
     ]
 
 
-def test_empty_slots_infer_mixed_free_text_and_trigger_diagnostic(sqlite_engine, monkeypatch) -> None:
+def test_empty_slots_infer_mixed_free_text_then_ask_profile(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     _patch_onboarding_session(monkeypatch, SessionLocal)
     thread_id, message_id = _seed_home_user_message(
@@ -415,13 +426,20 @@ def test_empty_slots_infer_mixed_free_text_and_trigger_diagnostic(sqlite_engine,
     with SessionLocal() as db:
         rows = db.scalars(select(SelfAssessment).where(SelfAssessment.user_id == 42).order_by(SelfAssessment.section.asc())).all()
         diagnostic_count = db.scalar(select(func.count()).select_from(DiagnosticTest))
+    chip_parts = [
+        part
+        for message in _assistant_messages(SessionLocal)
+        for part in (message.content or [])
+        if isinstance(part, dict) and part.get("type") == "chips"
+    ]
     assert [(row.section, row.self_level) for row in rows] == [
         ("CN", "none"),
         ("CO", "basic"),
         ("DS", "basic"),
         ("OS", "intermediate"),
     ]
-    assert diagnostic_count == 1
+    assert diagnostic_count == 0
+    assert chip_parts[0]["chip_set_id"] == "onboarding_daily_minutes"
 
 
 def test_user_text_slot_levels_override_llm_slot_levels(sqlite_engine, monkeypatch) -> None:
@@ -442,7 +460,7 @@ def test_user_text_slot_levels_override_llm_slot_levels(sqlite_engine, monkeypat
                 {"section": "OS", "level": "basic"},
                 {"section": "CN", "level": "basic"},
             ],
-            "next_chip_set": "level_math_eng",
+            "next_chip_set": "daily_minutes",
             "declined_408": False,
         }
 
@@ -464,10 +482,10 @@ def test_user_text_slot_levels_override_llm_slot_levels(sqlite_engine, monkeypat
         ("DS", "basic"),
         ("OS", "intermediate"),
     ]
-    assert chip_parts[0]["chip_set_id"] == "onboarding_skip_or_diag"
+    assert chip_parts[0]["chip_set_id"] == "onboarding_daily_minutes"
 
 
-def test_full_sections_align_reply_text_with_skip_or_diag_stage(sqlite_engine, monkeypatch) -> None:
+def test_full_sections_without_profile_asks_for_daily_minutes(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     _patch_onboarding_session(monkeypatch, SessionLocal)
     with SessionLocal() as db:
@@ -509,7 +527,7 @@ def test_full_sections_align_reply_text_with_skip_or_diag_stage(sqlite_engine, m
             "reply_text": "好的，那操作系统和计网大概是什么水平？",
             "target_intent": "fill_sections",
             "slots": [],
-            "next_chip_set": "level_co_os_cn",
+            "next_chip_set": "daily_minutes",
             "ready_for_diagnostic": False,
             "declined_408": False,
         }
@@ -524,15 +542,15 @@ def test_full_sections_align_reply_text_with_skip_or_diag_stage(sqlite_engine, m
         for message in assistant_messages
         if any(isinstance(part, dict) and part.get("type") == "chips" for part in (message.content or []))
     )
-    diagnostic_message = next(
+    diagnostic_messages = [
         message
         for message in assistant_messages
         if any(isinstance(part, dict) and part.get("card_type") == "diagnostic_test" for part in (message.content or []))
-    )
+    ]
 
-    assert prompt_message.content[0]["text"] == "好的，基础信息够了。可以开始 8 题诊断，也可以先看计划。"
-    assert prompt_message.content[1]["chip_set_id"] == "onboarding_skip_or_diag"
-    assert diagnostic_message.content[0]["card_type"] == "diagnostic_test"
+    assert prompt_message.content[0]["text"] == "好的，那操作系统和计网大概是什么水平？"
+    assert prompt_message.content[1]["chip_set_id"] == "onboarding_daily_minutes"
+    assert diagnostic_messages == []
 
 
 def test_target_confirmation_returns_empty_slots_leaves_db_untouched(sqlite_engine, monkeypatch) -> None:
@@ -543,9 +561,9 @@ def test_target_confirmation_returns_empty_slots_leaves_db_untouched(sqlite_engi
     async def fake_chat_completion_json(**_kwargs):
         return {
             "reply_text": "好的,那就按 408 走。先说说数据结构和计算机组成的基础?",
-            "target_intent": "confirm_408",
+            "target_intent": "fill_profile",
             "slots": [],
-            "next_chip_set": "level_math_eng",
+            "next_chip_set": "level_subjects",
             "ready_for_diagnostic": False,
             "declined_408": False,
         }
@@ -557,3 +575,64 @@ def test_target_confirmation_returns_empty_slots_leaves_db_untouched(sqlite_engi
     with SessionLocal() as db:
         assessment_count = db.scalar(select(func.count()).select_from(SelfAssessment))
     assert assessment_count == 0
+
+
+def test_profile_slots_are_inferred_and_persisted(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_onboarding_session(monkeypatch, SessionLocal)
+    thread_id, message_id = _seed_home_user_message(
+        SessionLocal,
+        text="我准备 2027 考研，全职备考，顺序模式先主攻数据结构",
+    )
+
+    async def fake_chat_completion_json(**_kwargs):
+        return {
+            "reply_text": "收到，再补一下四科基础水平。",
+            "target_intent": "fill_profile",
+            "slots": [],
+            "profile": {},
+            "next_chip_set": "level_subjects",
+            "declined_408": False,
+        }
+
+    monkeypatch.setattr(deepseek, "chat_completion_json", fake_chat_completion_json)
+
+    asyncio.run(run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id))
+
+    with SessionLocal() as db:
+        profile = db.get(UserProfile, 42)
+
+    assert profile.daily_minutes_weekday == 240
+    assert profile.daily_minutes_weekend == 360
+    assert profile.learning_mode == "sequential"
+    assert profile.primary_subject == "DS"
+    assert profile.exam_year == 2027
+
+
+def test_refusal_uses_default_minutes_and_mode_without_default_exam_year(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_onboarding_session(monkeypatch, SessionLocal)
+    thread_id, message_id = _seed_home_user_message(SessionLocal, text="时长和模式你定，都行")
+
+    async def fake_chat_completion_json(**_kwargs):
+        return {
+            "reply_text": "好，我先按默认节奏排，再聊各科基础。",
+            "target_intent": "fill_profile",
+            "slots": [],
+            "profile": {},
+            "next_chip_set": "level_subjects",
+            "declined_408": False,
+        }
+
+    monkeypatch.setattr(deepseek, "chat_completion_json", fake_chat_completion_json)
+
+    asyncio.run(run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id))
+
+    with SessionLocal() as db:
+        profile = db.get(UserProfile, 42)
+
+    assert profile.daily_minutes_weekday == 240
+    assert profile.daily_minutes_weekend == 360
+    assert profile.learning_mode == "sequential"
+    assert profile.primary_subject == "DS"
+    assert profile.exam_year is None

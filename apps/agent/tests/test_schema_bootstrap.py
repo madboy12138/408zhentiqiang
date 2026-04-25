@@ -76,7 +76,7 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "wrong_book_items" in names
 
 
-def test_agent_alembic_head_remains_mock_exam_plan_bridge() -> None:
+def test_agent_alembic_head_remains_plan_rebuild_phase_a() -> None:
     versions_dir = Path(__file__).resolve().parents[1] / "alembic" / "versions"
     revisions = sorted(path.stem for path in versions_dir.glob("*.py"))
-    assert revisions[-1] == "0012_mock_exam_plan_bridge"
+    assert revisions[-1] == "0013_plan_rebuild_phase_a"

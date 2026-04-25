@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 
 from app.models import DiagnosticAnswer, DiagnosticTest, PlanGeneration, StudyPlan, UserKnowledgeState
-from app.services.llm_plan import GeneratedPlanTask, PlanGenerationOutcome
+from app.services.plan import GeneratedPlanTask, PlanGenerationOutcome
 from tests.helpers import (
     create_thread_with_initial_stream,
     find_first_card,
@@ -21,28 +21,28 @@ def _successful_plan_outcome() -> PlanGenerationOutcome:
     sections = ("DS", "CO", "OS", "CN")
     tasks = [
         GeneratedPlanTask(
-            date=valid_from + timedelta(days=index % 12),
+            date=valid_from + timedelta(days=index % 7),
             section=sections[index % len(sections)],
             task_type="practice",
             title=f"计划任务 {index + 1}",
             estimated_minutes=60,
-            point_ids=[],
+            point_ids=[f"{sections[index % len(sections)].lower()}.demo.point"],
             narrative="完成一组基础练习。",
         )
-        for index in range(16)
+        for index in range(7)
     ]
     return PlanGenerationOutcome(
         status="succeeded",
-        rationale="根据诊断结果生成 14 天计划。",
+        rationale="根据诊断结果生成本周计划。",
         tasks=tasks,
         request_json={
             "prompt_version": "1.0",
             "model": "deepseek-chat",
             "valid_from": valid_from.isoformat(),
-            "valid_to": (valid_from + timedelta(days=13)).isoformat(),
+            "valid_to": (valid_from + timedelta(days=6)).isoformat(),
             "context": {},
         },
-        response_json={"rationale": "根据诊断结果生成 14 天计划。", "tasks": [task.model_dump(mode="json") for task in tasks]},
+        response_json={"rationale": "根据诊断结果生成本周计划。", "tasks": [task.model_dump(mode="json") for task in tasks]},
     )
 
 
@@ -62,7 +62,7 @@ def _diagnostic_payload(card: dict, *, selected: str = "A") -> dict:
 
 def test_diagnostic_submit_writes_answers_mastery_plan_shell_and_events(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
-    monkeypatch.setattr("app.services.plan_service.background_tasks.submit", lambda _factory: None)
+    monkeypatch.setattr("app.services.plan.orchestrator.background_tasks.submit", lambda _factory: None)
     thread, _stream_text = create_thread_with_initial_stream(app_client)
     seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     self_card = find_first_card(SessionLocal, card_type="self_assessment")
@@ -118,7 +118,7 @@ def test_diagnostic_submit_rejects_wrong_answer_count(app_client, sqlite_engine)
 
 def test_plan_regenerate_during_pending_returns_llm_unavailable(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
-    monkeypatch.setattr("app.services.plan_service.background_tasks.submit", lambda _factory: None)
+    monkeypatch.setattr("app.services.plan.orchestrator.background_tasks.submit", lambda _factory: None)
     thread, _stream_text = create_thread_with_initial_stream(app_client)
     seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
     self_card = find_first_card(SessionLocal, card_type="self_assessment")
@@ -154,9 +154,9 @@ def test_plan_regenerate_pending_patch_clears_previous_plan_payload(app_client, 
         if submit_calls == 1:
             asyncio.run(factory())
 
-    monkeypatch.setattr("app.services.plan_service.SessionLocal", SessionLocal)
-    monkeypatch.setattr("app.services.plan_service.generate_plan_preview", _fake_generate_plan_preview)
-    monkeypatch.setattr("app.services.plan_service.background_tasks.submit", _submit_once_then_hold)
+    monkeypatch.setattr("app.services.plan.orchestrator.SessionLocal", SessionLocal)
+    monkeypatch.setattr("app.services.plan.orchestrator.generate_plan_preview", _fake_generate_plan_preview)
+    monkeypatch.setattr("app.services.plan.orchestrator.background_tasks.submit", _submit_once_then_hold)
 
     thread, _stream_text = create_thread_with_initial_stream(app_client)
     seed_self_assessment_card(SessionLocal, home_thread_id=thread["id"])
@@ -202,22 +202,22 @@ def test_plan_persistence_records_previous_active_plan_in_context(
     def _submit_inline(factory):
         asyncio.run(factory())
 
-    monkeypatch.setattr("app.services.plan_service.SessionLocal", SessionLocal)
-    monkeypatch.setattr("app.services.plan_service.generate_plan_preview", _fake_generate_plan_preview)
-    monkeypatch.setattr("app.services.plan_service.background_tasks.submit", _submit_inline)
+    monkeypatch.setattr("app.services.plan.orchestrator.SessionLocal", SessionLocal)
+    monkeypatch.setattr("app.services.plan.orchestrator.generate_plan_preview", _fake_generate_plan_preview)
+    monkeypatch.setattr("app.services.plan.orchestrator.background_tasks.submit", _submit_inline)
 
     thread, _ = create_thread_with_initial_stream(app_client)
 
     # Seed a prior active StudyPlan to simulate a previously adopted plan.
     previous_from = date.today() - timedelta(days=30)
-    previous_to = previous_from + timedelta(days=13)
+    previous_to = previous_from + timedelta(days=6)
     with SessionLocal() as db:
         prior_plan = StudyPlan(
             user_id=42,
             valid_from=previous_from,
             valid_to=previous_to,
             is_active=True,
-            generation_context_json={"rationale": "上一版 14 天计划"},
+            generation_context_json={"rationale": "上一版本周计划"},
         )
         db.add(prior_plan)
         db.commit()

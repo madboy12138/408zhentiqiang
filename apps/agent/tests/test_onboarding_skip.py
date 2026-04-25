@@ -67,7 +67,7 @@ def test_skip_to_plan_rejects_when_plan_already_active(app_client, sqlite_engine
             StudyPlan(
                 user_id=42,
                 valid_from=date.today(),
-                valid_to=date.today() + timedelta(days=13),
+                valid_to=date.today() + timedelta(days=6),
                 is_active=True,
             )
         )

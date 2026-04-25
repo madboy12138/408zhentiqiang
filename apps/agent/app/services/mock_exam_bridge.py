@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import importlib.util
+import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -18,7 +21,6 @@ from sqlalchemy import (
     inspect,
     insert,
     select,
-    update,
 )
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -26,6 +28,7 @@ from sqlalchemy.orm import Session
 
 AGENT_SCHEMA = "kaoyan_agent"
 MOCK_EXAM_ACTIVITY_TYPE = "mock_exam_session"
+AUTO_DONE_MODULE_NAME = "_kaoyan_agent_plan_auto_done"
 
 metadata = MetaData()
 
@@ -50,6 +53,7 @@ plan_tasks = Table(
     Column("date", Date, nullable=False),
     Column("section", String(16), nullable=False),
     Column("task_type", String(16), nullable=False),
+    Column("status", String(16), nullable=False),
     Column("exam_code", String(16)),
     Column("mock_exam_year", Integer),
     Column("completed_at", DateTime(timezone=True)),
@@ -105,7 +109,23 @@ def _agent_tables_available(db: Session) -> bool:
         return False
 
     plan_task_columns = {column["name"] for column in inspector.get_columns("plan_tasks", schema=schema)}
-    return {"exam_code", "mock_exam_year"}.issubset(plan_task_columns)
+    return {"exam_code", "mock_exam_year", "status"}.issubset(plan_task_columns)
+
+
+def _load_auto_done_module():
+    existing = sys.modules.get(AUTO_DONE_MODULE_NAME)
+    if existing is not None:
+        return existing
+
+    module_path = Path(__file__).resolve().parent / "plan" / "auto_done.py"
+    spec = importlib.util.spec_from_file_location(AUTO_DONE_MODULE_NAME, module_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load plan auto_done hook from {module_path}")
+
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[AUTO_DONE_MODULE_NAME] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def _load_active_plan_id(db: Session, *, user_id: int):
@@ -127,6 +147,7 @@ def _load_matching_task_id(db: Session, *, user_id: int, plan_id, exam_code: str
                 plan_tasks.c.task_type == "mock_exam",
                 plan_tasks.c.exam_code == exam_code,
                 plan_tasks.c.mock_exam_year == year,
+                plan_tasks.c.status.in_(("pending", "in_progress", "rolled_over")),
                 plan_tasks.c.completed_at.is_(None),
                 plan_tasks.c.skipped_at.is_(None),
             )
@@ -186,26 +207,24 @@ def record_mock_exam_submission(
             return {"matched": False, "reason": "plan_task_missing"}
 
         occurred = occurred_at or now_utc()
+        activity_payload = {
+            "user_id": user_id,
+            "type": MOCK_EXAM_ACTIVITY_TYPE,
+            "ref_type": "plan_task",
+            "ref_id": str(task_id),
+            "duration_ms": max(int(duration_ms or 0), 0),
+            "alignment": "aligned",
+            "occurred_at": occurred,
+        }
         if not _activity_exists(db, user_id=user_id, task_id=task_id):
             db.execute(
                 insert(learning_activities).values(
                     id=uuid4(),
-                    user_id=user_id,
-                    type=MOCK_EXAM_ACTIVITY_TYPE,
-                    ref_type="plan_task",
-                    ref_id=str(task_id),
-                    duration_ms=max(int(duration_ms or 0), 0),
-                    alignment="aligned",
-                    occurred_at=occurred,
+                    **activity_payload,
                 )
             )
 
-        # TODO(plan-module-rebuild): 等 PlanTask.status 字段就位后,补 status='done'
-        db.execute(
-            update(plan_tasks)
-            .where(and_(plan_tasks.c.id == task_id, plan_tasks.c.completed_at.is_(None)))
-            .values(completed_at=occurred)
-        )
+        _load_auto_done_module().check_and_complete(db, user_id=user_id, activity=activity_payload)
     except SQLAlchemyError:
         raise
 

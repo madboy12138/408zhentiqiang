@@ -10,6 +10,7 @@ from app.models import (
     LearningActivity,
     Message,
     PlanGeneration,
+    PlanTask,
     StudyPlan,
     Thread,
     UserKnowledgeState,
@@ -18,6 +19,8 @@ from app.models import (
 )
 from app.scheduler import jobs
 from app.scheduler.runtime import SchedulerService
+from app.services.plan import build_pending_plan_card
+from app.services.thread_events import emit_assistant_message
 
 
 def _patch_no_immersion(monkeypatch) -> None:
@@ -84,6 +87,8 @@ def test_scheduler_service_registers_jobs_and_last_run(monkeypatch) -> None:
             "daily_retrospective_2230",
             "wrong_book_due_0000",
             "plan_expiry_0010",
+            "weekly_autopilot_generate",
+            "async_retry_plan_generation",
             "proactive_scan",
         } <= job_ids
 
@@ -330,3 +335,126 @@ def test_plan_expiry_job_skips_pending_and_stage_metadata(sqlite_engine, monkeyp
 
     assert result.triggered_users == 0
     assert result.skipped_users == 1
+
+
+def test_weekly_autopilot_generate_marks_rollover_and_submits_generation(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_no_immersion(monkeypatch)
+    _patch_persist_session(monkeypatch, SessionLocal)
+    submitted = []
+    with SessionLocal() as db:
+        _seed_completed_home(db)
+        profile = db.get(UserProfile, 42)
+        profile.plan_autopilot_adopted_at = datetime(2026, 4, 20, 8, 0, tzinfo=UTC)
+        plan = StudyPlan(
+            user_id=42,
+            valid_from=date(2026, 4, 20),
+            valid_to=date(2026, 4, 26),
+            is_active=True,
+            generation_context_json={"rationale": "本周计划"},
+        )
+        db.add(plan)
+        db.flush()
+        task = PlanTask(
+            plan_id=plan.id,
+            user_id=42,
+            date=date(2026, 4, 25),
+            section="DS",
+            task_type="practice",
+            task_source="auto",
+            point_ids=["408-DS-1"],
+            estimated_minutes=30,
+            title="线性表练习",
+            sort_order=1,
+        )
+        db.add(task)
+        db.commit()
+        task_id = str(task.id)
+
+    result = jobs.weekly_autopilot_generate(
+        now=datetime(2026, 4, 26, 22, 0, tzinfo=UTC),
+        session_factory=SessionLocal,
+        submit_generation=lambda **kwargs: submitted.append(kwargs),
+    )
+
+    assert result.triggered_users == 1
+    assert result.details["rollover_candidates"] == 1
+    with SessionLocal() as db:
+        task = db.get(PlanTask, UUID(task_id))
+        generation = db.scalar(select(PlanGeneration).where(PlanGeneration.user_id == 42))
+        assert task.status == "rolled_over"
+        assert generation.response_json["autopilot_scheduled"] is True
+        assert generation.response_json["rollover_task_ids"] == [task_id]
+    card = _latest_card(SessionLocal, card_type="plan_card")
+    assert card["state"] == "pending"
+    assert submitted[0]["generation_id"] == str(generation.id)
+
+
+def test_async_retry_plan_generation_triggers_tiered_retry(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    submitted = []
+    started_at = datetime(2026, 4, 25, 10, 0, tzinfo=UTC)
+    with SessionLocal() as db:
+        home = _seed_completed_home(db)
+        generation = PlanGeneration(
+            user_id=42,
+            status="pending",
+            model="deepseek-v4-pro",
+            prompt_version="1.0",
+            started_at=started_at,
+        )
+        db.add(generation)
+        db.flush()
+        emit_assistant_message(
+            db,
+            thread=home,
+            content=[build_pending_plan_card(generation_id=str(generation.id), diagnostic_test_id=None)],
+        )
+        db.commit()
+        generation_id = str(generation.id)
+
+    result = jobs.async_retry_plan_generation(
+        now=started_at + timedelta(minutes=6),
+        session_factory=SessionLocal,
+        submit_generation=lambda **kwargs: submitted.append(kwargs),
+    )
+
+    assert result.triggered_users == 1
+    assert result.details["tier_1"] == 1
+    assert submitted[0]["generation_id"] == generation_id
+    with SessionLocal() as db:
+        generation = db.get(PlanGeneration, UUID(generation_id))
+        assert generation.response_json["async_retry"]["tier"] == 1
+
+
+def test_async_retry_plan_generation_emits_failure_dialog_after_two_hours(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    started_at = datetime(2026, 4, 25, 10, 0, tzinfo=UTC)
+    with SessionLocal() as db:
+        _seed_completed_home(db)
+        generation = PlanGeneration(
+            user_id=42,
+            status="pending",
+            model="deepseek-v4-pro",
+            prompt_version="1.0",
+            started_at=started_at,
+            response_json={"async_retry": {"tier": 3}},
+        )
+        db.add(generation)
+        db.commit()
+        generation_id = str(generation.id)
+
+    result = jobs.async_retry_plan_generation(
+        now=started_at + timedelta(hours=2, minutes=5),
+        session_factory=SessionLocal,
+        submit_generation=lambda **_kwargs: None,
+    )
+
+    assert result.triggered_users == 1
+    assert result.details["failed_dialogs"] == 1
+    with SessionLocal() as db:
+        generation = db.get(PlanGeneration, UUID(generation_id))
+        messages = db.scalars(select(Message).where(Message.user_id == 42).order_by(Message.created_at.desc())).all()
+        assert generation.status == "failed"
+        assert generation.error_code == "async_retry_exhausted"
+        assert any("反复尝试 2 小时" in str(message.content) for message in messages)

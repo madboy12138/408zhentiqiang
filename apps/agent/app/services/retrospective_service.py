@@ -34,7 +34,7 @@ from app.models import (
 )
 from app.prompts import load_prompt
 from app.services import background_tasks, deepseek
-from app.services.plan_service import load_latest_plan_card
+from app.services.plan import load_latest_plan_card
 from app.services.thread_events import append_card_update_event, find_owned_card, patch_message_card
 
 

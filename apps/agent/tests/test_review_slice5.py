@@ -20,7 +20,7 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
-from app.services.plan_service import build_plan_card_from_plan
+from app.services.plan import build_plan_card_from_plan
 from app.services.review_selection import STRATEGY_SRS_DUE_TODAY, select_review_items
 from app.services.thread_events import emit_assistant_message
 from tests.helpers import auth_headers, create_home_thread, post_card_action, read_thread_stream
@@ -100,7 +100,7 @@ def _create_review_plan_task(db, *, user_id: int = 42) -> tuple[StudyPlan, PlanT
     plan = StudyPlan(
         user_id=user_id,
         valid_from=today,
-        valid_to=today + timedelta(days=13),
+        valid_to=today + timedelta(days=6),
         is_active=True,
         generation_context_json={"rationale": "测试复习计划"},
     )
@@ -375,6 +375,7 @@ def test_review_thread_from_plan_task_finishes_and_patches_plan_card(app_client,
     assert submit_response.status_code == 200
     plan_card = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
     assert plan_card["payload"]["tasks"][0]["completed"] is True
+    assert plan_card["payload"]["tasks"][0]["status"] == "done"
 
     with SessionLocal() as db:
         activity = db.scalar(select(LearningActivity).where(LearningActivity.type == "review_session"))
@@ -382,6 +383,7 @@ def test_review_thread_from_plan_task_finishes_and_patches_plan_card(app_client,
 
     assert activity.ref_type == "plan_task"
     assert activity.ref_id == task_id
+    assert task_row.status == "done"
     assert task_row.completed_at is not None
 
 

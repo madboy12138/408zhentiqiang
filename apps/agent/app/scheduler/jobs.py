@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Callable
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import and_, func, select
@@ -20,6 +21,7 @@ from app.generators.retrospective import RetrospectiveInput
 from app.models import (
     DailyRetrospective,
     PlanGeneration,
+    PlanTask,
     Question,
     StudyPlan,
     Thread,
@@ -29,14 +31,14 @@ from app.models import (
 )
 from app.orchestrator.graph import build_agent_graph
 from app.proactive.engine import ProactiveEngine
-from app.services.plan_service import compute_plan_confidence, is_first_plan_for_user, submit_plan_generation
+from app.services.plan import compute_plan_confidence, is_first_plan_for_user, submit_plan_generation
 from app.services.retrospective_service import aggregate_previous_day_evidence
 from app.services.review_selection import (
     count_due_review_items,
     count_open_review_items,
     review_interval_days,
 )
-from app.services.thread_events import find_latest_card_by_type
+from app.services.thread_events import emit_assistant_message, find_latest_card_by_type
 
 
 LOGGER = logging.getLogger(__name__)
@@ -99,6 +101,113 @@ def _pending_generation_exists(db: Session, *, user_id: int) -> bool:
             .limit(1)
         )
     )
+
+
+def _autopilot_users(db: Session) -> list[tuple[int, str]]:
+    rows = db.execute(
+        select(UserProfile.user_id, Thread.id)
+        .join(Thread, and_(Thread.user_id == UserProfile.user_id, Thread.kind == "home"))
+        .where(
+            and_(
+                UserProfile.onboarding_status == "completed",
+                UserProfile.plan_autopilot_adopted_at.is_not(None),
+            )
+        )
+        .order_by(UserProfile.user_id.asc())
+    ).all()
+    return [(int(user_id), str(thread_id)) for user_id, thread_id in rows]
+
+
+def _week_bounds(today) -> tuple[Any, Any]:
+    start = today - timedelta(days=today.weekday())
+    return start, start + timedelta(days=6)
+
+
+def _next_week_bounds(today) -> tuple[Any, Any]:
+    start, _end = _week_bounds(today)
+    next_start = start + timedelta(days=7)
+    return next_start, next_start + timedelta(days=6)
+
+
+def _next_week_plan_exists(db: Session, *, user_id: int, next_start, next_end) -> bool:
+    return bool(
+        db.scalar(
+            select(StudyPlan.id)
+            .where(
+                and_(
+                    StudyPlan.user_id == user_id,
+                    StudyPlan.valid_from == next_start,
+                    StudyPlan.valid_to == next_end,
+                )
+            )
+            .limit(1)
+        )
+    )
+
+
+def _mark_current_week_pending_rollovers(db: Session, *, user_id: int, today) -> list[str]:
+    week_start, week_end = _week_bounds(today)
+    active_plan = db.scalar(
+        select(StudyPlan)
+        .where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True)))
+        .order_by(StudyPlan.generated_at.desc())
+        .with_for_update()
+    )
+    if active_plan is None:
+        return []
+    tasks = db.scalars(
+        select(PlanTask)
+        .where(
+            and_(
+                PlanTask.user_id == user_id,
+                PlanTask.plan_id == active_plan.id,
+                PlanTask.date >= week_start,
+                PlanTask.date <= week_end,
+                PlanTask.status.in_(["pending", "in_progress"]),
+                PlanTask.completed_at.is_(None),
+                PlanTask.skipped_at.is_(None),
+            )
+        )
+        .order_by(PlanTask.date.asc(), PlanTask.sort_order.asc(), PlanTask.id.asc())
+        .with_for_update()
+    ).all()
+    for task in tasks:
+        task.status = "rolled_over"
+    if tasks:
+        db.flush()
+    return [str(task.id) for task in tasks]
+
+
+def _find_plan_card_id_by_generation(db: Session, *, user_id: int, generation_id: str) -> str | None:
+    from app.models import Message
+
+    messages = db.scalars(
+        select(Message)
+        .where(Message.user_id == user_id)
+        .order_by(Message.created_at.desc())
+    ).all()
+    for message in messages:
+        for part in reversed(message.content or []):
+            if not isinstance(part, dict) or part.get("card_type") != "plan_card":
+                continue
+            payload = part.get("payload") if isinstance(part.get("payload"), dict) else {}
+            if str(payload.get("generation_id") or "") == str(generation_id):
+                return str(part.get("card_id") or "")
+    return None
+
+
+def _retry_meta(generation: PlanGeneration) -> dict[str, Any]:
+    response_json = generation.response_json if isinstance(generation.response_json, dict) else {}
+    retry = response_json.get("async_retry") if isinstance(response_json.get("async_retry"), dict) else {}
+    return retry
+
+
+def _retry_tier_for(age: timedelta, last_tier: int) -> int | None:
+    schedule = ((timedelta(minutes=5), 1), (timedelta(minutes=30), 2), (timedelta(hours=2), 3))
+    for delay, tier in schedule:
+        if age >= delay and last_tier < tier:
+            return tier
+    return None
 
 
 def _newer_candidate_plan_exists(db: Session, *, user_id: int, active_plan: StudyPlan) -> bool:
@@ -430,7 +539,7 @@ def run_plan_expiry_job(
                     user_id=user_id,
                     diagnostic_test_id=None,
                     status="pending",
-                    model=settings.deepseek_model,
+                    model=settings.deepseek_generator_model,
                     prompt_version=settings.llm_plan_prompt_version,
                     started_at=_utc(resolved_now),
                 )
@@ -477,6 +586,196 @@ def run_plan_expiry_job(
             errors.append({"user_id": user_id, "error": type(exc).__name__, "message": str(exc)})
 
     return JobResult(scanned_users=scanned, triggered_users=triggered, skipped_users=skipped, errors=errors)
+
+
+def weekly_autopilot_generate(
+    *,
+    now: datetime | None = None,
+    session_factory: sessionmaker | None = None,
+    graph_factory: GraphFactory | None = None,
+    submit_generation: Callable[..., None] = submit_plan_generation,
+) -> JobResult:
+    resolved_now = now or scheduler_now()
+    today = resolved_now.date()
+    next_start, next_end = _next_week_bounds(today)
+    factory = _session_factory(session_factory)
+    scanned = triggered = skipped = 0
+    errors: list[dict[str, Any]] = []
+    details = {"rollover_candidates": 0, "auto_active_candidates": 0}
+
+    with factory() as db:
+        users = _autopilot_users(db)
+    scanned = len(users)
+
+    for user_id, thread_id in users:
+        try:
+            generation_id: str | None = None
+            rollover_task_ids: list[str] = []
+            confidence_level = PLAN_CARD_DEFAULT_CONFIDENCE
+            is_first_plan = False
+            with factory() as db:
+                if _pending_generation_exists(db, user_id=user_id) or _next_week_plan_exists(
+                    db,
+                    user_id=user_id,
+                    next_start=next_start,
+                    next_end=next_end,
+                ):
+                    skipped += 1
+                    continue
+                rollover_task_ids = _mark_current_week_pending_rollovers(db, user_id=user_id, today=today)
+                generation = PlanGeneration(
+                    user_id=user_id,
+                    diagnostic_test_id=None,
+                    status="pending",
+                    model=settings.deepseek_generator_model,
+                    prompt_version=settings.llm_plan_prompt_version,
+                    started_at=_utc(resolved_now),
+                    response_json={
+                        "autopilot_scheduled": True,
+                        "rollover_task_ids": rollover_task_ids,
+                        "target_valid_from": next_start.isoformat(),
+                        "target_valid_to": next_end.isoformat(),
+                    },
+                )
+                db.add(generation)
+                db.flush()
+                generation_id = str(generation.id)
+                confidence_level = compute_plan_confidence(db, user_id=user_id, diagnostic_test_id=None)
+                is_first_plan = is_first_plan_for_user(db, user_id=user_id)
+                db.commit()
+
+            result = _graph(graph_factory).invoke(
+                {
+                    "user_id": user_id,
+                    "thread_id": thread_id,
+                    "source": "scheduler",
+                    "event_type": "scheduler",
+                    "event": {"event_type": "scheduler", "trigger_type": "weekly_autopilot_generate"},
+                    "route": {"route_kind": "generate_card"},
+                    "target_card_type": "plan_card",
+                    "generator_input": {
+                        "kind": "pending",
+                        "generation_id": generation_id,
+                        "diagnostic_test_id": None,
+                        "mode": PLAN_CARD_DEFAULT_MODE,
+                        "scope": PLAN_CARD_DEFAULT_SCOPE,
+                        "confidence_level": confidence_level,
+                        "rationale": "AI 正在生成下周计划。",
+                        "is_first_plan": is_first_plan,
+                    },
+                }
+            )
+            card = result.get("card") if isinstance(result, dict) else None
+            card_id = str(card.get("card_id") or "") if isinstance(card, dict) else ""
+            if generation_id and card_id:
+                submit_generation(
+                    user_id=user_id,
+                    card_id=card_id,
+                    generation_id=generation_id,
+                    diagnostic_test_id=None,
+                )
+            details["rollover_candidates"] += len(rollover_task_ids)
+            details["auto_active_candidates"] += 1
+            triggered += 1
+        except Exception as exc:
+            LOGGER.exception("weekly_autopilot_generate_user_failed user_id=%s", user_id)
+            errors.append({"user_id": user_id, "error": type(exc).__name__, "message": str(exc)})
+
+    return JobResult(scanned_users=scanned, triggered_users=triggered, skipped_users=skipped, errors=errors, details=details)
+
+
+def async_retry_plan_generation(
+    *,
+    now: datetime | None = None,
+    session_factory: sessionmaker | None = None,
+    submit_generation: Callable[..., None] = submit_plan_generation,
+) -> JobResult:
+    resolved_now = _utc(now or scheduler_now())
+    factory = _session_factory(session_factory)
+    scanned = triggered = skipped = 0
+    errors: list[dict[str, Any]] = []
+    details = {"tier_1": 0, "tier_2": 0, "tier_3": 0, "failed_dialogs": 0}
+
+    with factory() as db:
+        generation_ids = [
+            str(item)
+            for item in db.scalars(
+                select(PlanGeneration.id).where(PlanGeneration.status == "pending").order_by(PlanGeneration.created_at.asc())
+            ).all()
+        ]
+    scanned = len(generation_ids)
+
+    failure_text = (
+        "AI 深度规划暂时不稳定,已经反复尝试 2 小时。你可以继续等,也可以让我先给你一份基础模板。"
+    )
+
+    for generation_id in generation_ids:
+        try:
+            with factory() as db:
+                generation = db.scalar(
+                    select(PlanGeneration)
+                    .where(PlanGeneration.id == UUID(generation_id))
+                    .with_for_update()
+                )
+                if generation is None or generation.status != "pending":
+                    skipped += 1
+                    continue
+                started_at = generation.started_at or generation.created_at or resolved_now
+                started_at_utc = _utc(started_at)
+                age = resolved_now - started_at_utc
+                retry = _retry_meta(generation)
+                last_tier = int(retry.get("tier") or 0)
+                response_json = generation.response_json if isinstance(generation.response_json, dict) else {}
+
+                if age >= timedelta(hours=2) and last_tier >= 3:
+                    generation.status = "failed"
+                    generation.error_code = "async_retry_exhausted"
+                    generation.error_message = "plan generation failed after async retries"
+                    generation.completed_at = resolved_now
+                    response_json["async_retry"] = {**retry, "failed_dialog_emitted_at": resolved_now.isoformat()}
+                    generation.response_json = response_json
+                    home = db.scalar(select(Thread).where(and_(Thread.user_id == generation.user_id, Thread.kind == "home")).limit(1))
+                    if home is not None:
+                        emit_assistant_message(db, thread=home, content=[{"type": "text", "text": failure_text}])
+                    db.commit()
+                    details["failed_dialogs"] += 1
+                    triggered += 1
+                    continue
+
+                tier = _retry_tier_for(age, last_tier)
+                if tier is None:
+                    skipped += 1
+                    continue
+                card_id = _find_plan_card_id_by_generation(db, user_id=int(generation.user_id), generation_id=str(generation.id))
+                if not card_id:
+                    skipped += 1
+                    continue
+                submit_payload = {
+                    "user_id": int(generation.user_id),
+                    "card_id": card_id,
+                    "generation_id": str(generation.id),
+                    "diagnostic_test_id": str(generation.diagnostic_test_id) if generation.diagnostic_test_id else None,
+                }
+                response_json["async_retry"] = {
+                    **retry,
+                    "tier": tier,
+                    "scheduled_at": resolved_now.isoformat(),
+                }
+                generation.response_json = response_json
+                db.commit()
+
+                submit_generation(**submit_payload)
+                details[f"tier_{tier}"] += 1
+                triggered += 1
+        except Exception as exc:
+            LOGGER.exception("async_retry_plan_generation_failed generation_id=%s", generation_id)
+            errors.append({"generation_id": generation_id, "error": type(exc).__name__, "message": str(exc)})
+
+    return JobResult(scanned_users=scanned, triggered_users=triggered, skipped_users=skipped, errors=errors, details=details)
+
+
+run_weekly_autopilot_generate = weekly_autopilot_generate
+run_async_retry_plan_generation = async_retry_plan_generation
 
 
 def run_proactive_scan_job(

@@ -22,6 +22,7 @@ PlanMode = Literal["long_term", "mid_term", "today"]
 PlanScope = Literal["user", "goal", "subject"]
 PlanConfidenceLevel = Literal["high", "medium", "low"]
 PlanCardState = Literal["pending", "active", "completed", "error", "failed"]
+PlanTaskStatus = Literal["pending", "in_progress", "done", "skipped", "rolled_over"]
 
 
 class PendingPlanInput(BaseModel):
@@ -32,7 +33,7 @@ class PendingPlanInput(BaseModel):
     mode: PlanMode = PLAN_CARD_DEFAULT_MODE
     scope: PlanScope = PLAN_CARD_DEFAULT_SCOPE
     confidence_level: PlanConfidenceLevel = PLAN_CARD_DEFAULT_CONFIDENCE
-    rationale: str = Field(default="正在生成 14 天计划", min_length=1, max_length=240)
+    rationale: str = Field(default="正在生成本周计划", min_length=1, max_length=240)
     is_first_plan: bool = False
     previous_plan_id: str | None = None
     origin: CardOrigin | None = None
@@ -52,10 +53,21 @@ class PlanTaskInput(BaseModel):
     point_ids: list[str] = Field(default_factory=list)
     narrative: str | None = Field(default=None, max_length=300)
     sort_order: int = Field(default=0, ge=0)
+    status: PlanTaskStatus = "pending"
     completed: bool = False
 
     @classmethod
     def from_record(cls, record: Any) -> "PlanTaskInput":
+        status = str(getattr(record, "status", "") or "").strip()
+        completed_at = getattr(record, "completed_at", None)
+        skipped_at = getattr(record, "skipped_at", None)
+        if status not in {"pending", "in_progress", "done", "skipped", "rolled_over"}:
+            if completed_at is not None:
+                status = "done"
+            elif skipped_at is not None:
+                status = "skipped"
+            else:
+                status = "pending"
         return cls(
             id=str(getattr(record, "id")),
             date=getattr(record, "date"),
@@ -68,7 +80,8 @@ class PlanTaskInput(BaseModel):
             point_ids=[str(item) for item in (getattr(record, "point_ids", None) or [])],
             narrative=getattr(record, "narrative", None),
             sort_order=int(getattr(record, "sort_order", 0) or 0),
-            completed=bool(getattr(record, "completed", False) or getattr(record, "completed_at", None)),
+            status=status,
+            completed=bool(status == "done" or getattr(record, "completed", False) or completed_at),
         )
 
 
@@ -86,6 +99,8 @@ class PlanCardInput(BaseModel):
     rationale: str | None = Field(default=None, max_length=240)
     tasks: list[PlanTaskInput] = Field(default_factory=list)
     is_first_plan: bool = False
+    is_template: bool = False
+    rollover: dict | None = None
     diagnostic_test_id: str | None = None
     previous_plan_id: str | None = None
     origin: CardOrigin | None = None
@@ -118,7 +133,9 @@ class PlanGenerationResultPatchInput(BaseModel):
     rationale: str = Field(min_length=1, max_length=240)
     tasks: list[PlanTaskInput] = Field(default_factory=list)
     error: PlanErrorPayload | None = None
-    state: Literal["active"] = "active"
+    state: Literal["active", "completed"] = "active"
+    is_template: bool = False
+    rollover: dict | None = None
     previous_plan_id: str | None = None
     origin: CardOrigin | None = None
 
@@ -143,6 +160,7 @@ class PlanTaskPayload(BaseModel):
     point_ids: list[str] = Field(default_factory=list)
     narrative: str | None = None
     sort_order: int = 0
+    status: PlanTaskStatus = "pending"
     completed: bool = False
 
 
@@ -161,6 +179,8 @@ class PlanCardPayload(BaseModel):
     tasks: list[PlanTaskPayload] = Field(default_factory=list)
     error: PlanErrorPayload | None = None
     adopted_at: str | None = None
+    is_template: bool = False
+    rollover: dict | None = None
 
     @model_validator(mode="after")
     def valid_range_must_be_ordered(self) -> "PlanCardPayload":
@@ -172,7 +192,7 @@ class PlanCardPayload(BaseModel):
 class PlanCardAction(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    action_id: Literal["adopt", "regenerate", "start_task", "request_adjust"]
+    action_id: Literal["adopt", "regenerate", "start_task", "request_adjust", "set_task_status", "rollover_decision"]
     label: str
     kind: Literal["primary", "secondary", "ghost"] = "secondary"
     handler: Literal["server", "client"] = "server"
@@ -217,7 +237,7 @@ class PlanGenerator:
         return self._validated(card, force_diagnostic_test_id=True)
 
     def generate_plan_card(self, data: PlanCardInput) -> dict:
-        rationale = data.rationale or "已生成 14 天学习计划。"
+        rationale = data.rationale or "已生成本周学习计划。"
         payload = PlanCardPayload(
             mode=data.mode,
             scope=data.scope,
@@ -227,12 +247,14 @@ class PlanGenerator:
             confidence_level=data.confidence_level,
             rationale=rationale,
             tasks=[self.serialize_task(task) for task in data.tasks],
+            is_template=data.is_template,
+            rollover=data.rollover,
         )
         state = data.state or ("completed" if data.is_active else "active")
         card = PlanCard(
             state=state,
             payload=payload,
-            actions=[] if data.is_active else self.active_actions(plan_available=True),
+            actions=self.management_actions() if data.is_active else self.active_actions(plan_available=True),
             meta=self.meta(is_first_plan=data.is_first_plan),
             origin=data.origin or OriginAssembler.for_plan(
                 diagnostic_test_id=data.diagnostic_test_id,
@@ -255,13 +277,17 @@ class PlanGenerator:
             rationale=data.rationale,
             tasks=[self.serialize_task(task) for task in data.tasks],
             error=data.error,
+            is_template=data.is_template,
+            rollover=data.rollover,
         )
         payload_data = self._payload_data(payload)
         payload_data["error"] = data.error.model_dump(mode="json") if data.error is not None else None
         return {
             "state": data.state,
             "payload": payload_data,
-            "actions": self.active_actions(plan_available=data.plan_id is not None),
+            "actions": self.management_actions()
+            if data.state == "completed" and data.plan_id is not None
+            else self.active_actions(plan_available=data.plan_id is not None),
         }
 
     def generate_pending_patch(self, data: PendingPlanInput, *, clear_plan_fields: bool = False) -> dict:
@@ -284,10 +310,20 @@ class PlanGenerator:
         return {"action_id": "regenerate", "label": "重新生成", "kind": "secondary", "handler": "server"}
 
     def active_actions(self, *, plan_available: bool = True) -> list[dict]:
-        actions = [self.regenerate_action()]
-        if plan_available:
-            actions.insert(0, {"action_id": "adopt", "label": "采纳计划", "kind": "primary", "handler": "server"})
-        return actions
+        if not plan_available:
+            return [self.regenerate_action()]
+        return [
+            {"action_id": "adopt", "label": "采纳计划", "kind": "primary", "handler": "server"},
+            self.regenerate_action(),
+            *self.management_actions(),
+        ]
+
+    @staticmethod
+    def management_actions() -> list[dict]:
+        return [
+            {"action_id": "set_task_status", "label": "更新任务状态", "kind": "secondary", "handler": "server"},
+            {"action_id": "rollover_decision", "label": "处理补做任务", "kind": "secondary", "handler": "server"},
+        ]
 
     @staticmethod
     def meta(*, is_first_plan: bool = False) -> dict:
