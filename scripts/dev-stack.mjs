@@ -117,8 +117,18 @@ async function getListeningEntries(ports = fixedPorts) {
   const script = `
 $ports = @(${ports.join(',')})
 $processMap = @{}
+$reloadChildrenByParent = @{}
 Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object {
   $processMap[[string]$_.ProcessId] = $_
+  $commandLine = [string]$_.CommandLine
+  $match = [regex]::Match($commandLine, 'spawn_main\\(parent_pid=(\\d+)')
+  if ($match.Success) {
+    $parentPid = [string]$match.Groups[1].Value
+    if (-not $reloadChildrenByParent.ContainsKey($parentPid)) {
+      $reloadChildrenByParent[$parentPid] = @()
+    }
+    $reloadChildrenByParent[$parentPid] += $_
+  }
 }
 $items = @(
   Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
@@ -126,6 +136,22 @@ $items = @(
     Sort-Object LocalPort |
     ForEach-Object {
       $processInfo = $processMap[[string]$_.OwningProcess]
+      $reloadChildren = @()
+      if ($reloadChildrenByParent.ContainsKey([string]$_.OwningProcess)) {
+        $reloadChildren = @(
+          $reloadChildrenByParent[[string]$_.OwningProcess] |
+            Sort-Object ProcessId |
+            ForEach-Object {
+              [PSCustomObject]@{
+                processId = [int]$_.ProcessId
+                parentProcessId = [int]$_.ParentProcessId
+                name = [string]$_.Name
+                executablePath = [string]$_.ExecutablePath
+                commandLine = [string]$_.CommandLine
+              }
+            }
+        )
+      }
       [PSCustomObject]@{
         localPort = [int]$_.LocalPort
         localAddress = [string]$_.LocalAddress
@@ -133,6 +159,7 @@ $items = @(
         name = [string]$processInfo.Name
         executablePath = [string]$processInfo.ExecutablePath
         commandLine = [string]$processInfo.CommandLine
+        reloadChildren = $reloadChildren
       }
     }
 )
@@ -235,12 +262,41 @@ function isRepoBackendListener(entry, service) {
   const workspaceDir = resolveWorkspaceDir(service)
   const hasRepoPath = includesCI(commandLine, workspaceDir) || includesCI(executablePath, workspaceDir)
 
-  return (
+  const isDirectRepoListener =
     (hasRepoPath || service.key === 'agent') &&
     includesCI(commandLine, 'uvicorn') &&
     includesCI(commandLine, 'app.main:app') &&
     includesCI(commandLine, `--port ${service.port}`)
-  )
+
+  if (isDirectRepoListener) {
+    return true
+  }
+
+  return isRepoUvicornReloadOrphan(entry, service)
+}
+
+function getReloadChildren(listener) {
+  return toArray(listener?.reloadChildren).filter((child) => Number.isInteger(Number(child?.processId)))
+}
+
+function isRepoUvicornReloadOrphan(entry, service) {
+  if (!entry || Number(entry.localPort) !== Number(service.port)) {
+    return false
+  }
+
+  const listenerPid = Number(entry.processId)
+  if (!Number.isInteger(listenerPid)) {
+    return false
+  }
+
+  return getReloadChildren(entry).some((child) => {
+    const commandLine = child.commandLine || ''
+    return (
+      Number(child.parentProcessId) === listenerPid &&
+      includesCI(commandLine, 'multiprocessing.spawn') &&
+      includesCI(commandLine, `parent_pid=${listenerPid}`)
+    )
+  })
 }
 
 function isRepoFrontendListener(entry, port) {
@@ -279,6 +335,13 @@ async function inspectServices() {
 
 function formatListener(listener) {
   if (!listener) return '未监听'
+  const reloadChildren = getReloadChildren(listener)
+  if (!listener.commandLine && reloadChildren.length > 0) {
+    const childSummary = reloadChildren
+      .map((child) => `child PID ${child.processId} (${child.name || 'unknown'}) ${truncateText(child.commandLine)}`)
+      .join('; ')
+    return `PID ${listener.processId} (uvicorn reload parent missing) ${childSummary}`
+  }
   return `PID ${listener.processId} (${listener.name || 'unknown'}) ${truncateText(listener.commandLine)}`
 }
 
@@ -328,6 +391,9 @@ async function stopRepoListeners(serviceStates) {
     if (state.occupancy !== 'repo' || !state.listener?.processId) continue
     console.log(`[dev-stop] stopping ${state.label} listener on ${state.port}: ${formatListener(state.listener)}`)
     await killProcessTree(state.listener.processId)
+    for (const child of getReloadChildren(state.listener)) {
+      await killProcessTree(child.processId)
+    }
   }
 }
 
