@@ -55,6 +55,31 @@ async def test_llm_plan_repairs_first_validation_error(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_llm_plan_omits_named_tool_choice_for_deepseek_reasoner(monkeypatch) -> None:
+    calls = []
+
+    async def _fake_request_tool_completion(**_kwargs):
+        calls.append(_kwargs)
+        return ToolCall(name=PLAN_TOOL_NAME, arguments=_valid_plan_arguments())
+
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    monkeypatch.setattr(settings, "deepseek_generator_model", "deepseek-reasoner")
+    monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
+    monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
+
+    outcome = await generate_plan_preview(
+        user_id=42,
+        diagnostic_test_id="00000000-0000-0000-0000-000000000001",
+        valid_from=date(2026, 4, 20),
+    )
+
+    assert outcome.status == "succeeded"
+    assert calls[0]["model"] == "deepseek-reasoner"
+    assert calls[0]["tool_choice"] is None
+    assert calls[0]["thinking"] == {"type": "enabled"}
+
+
+@pytest.mark.asyncio
 async def test_llm_plan_degrades_after_repair_validation_error(monkeypatch) -> None:
     async def _fake_request_tool_completion(**_kwargs):
         return ToolCall(name=PLAN_TOOL_NAME, arguments={"rationale": "计划太短", "tasks": []})

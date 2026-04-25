@@ -29,6 +29,7 @@ PLAN_VALIDATION_MESSAGE = "计划生成结果未通过校验，请点击重新�
 PLAN_TOOL_NAME = "submit_plan"
 PLAN_TOOL_CHOICE = {"type": "function", "function": {"name": PLAN_TOOL_NAME}}
 PLAN_THINKING_ENABLED = {"type": "enabled"}
+PLAN_NAMED_TOOL_CHOICE_UNSUPPORTED_MODELS = {"deepseek-reasoner"}
 SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
 PLAN_TOOL_SCHEMA: list[dict[str, Any]] = [
     {
@@ -364,15 +365,22 @@ def _validated_tool_arguments(tool_call: ToolCall) -> dict:
     return tool_call.arguments
 
 
+def _plan_tool_choice_for_model(model: str) -> str | dict | None:
+    if model in PLAN_NAMED_TOOL_CHOICE_UNSUPPORTED_MODELS:
+        return None
+    return PLAN_TOOL_CHOICE
+
+
 async def _request_plan_tool(messages: list[dict], *, max_retries: int | None = None) -> dict:
+    model = settings.deepseek_generator_model
     tool_call = await request_tool_completion(
         messages=messages,
         tools=PLAN_TOOL_SCHEMA,
         timeout_seconds=settings.llm_plan_timeout_seconds,
         temperature=0.2,
         max_retries=max_retries,
-        model=settings.deepseek_generator_model,
-        tool_choice=PLAN_TOOL_CHOICE,
+        model=model,
+        tool_choice=_plan_tool_choice_for_model(model),
         thinking=PLAN_THINKING_ENABLED,
     )
     return _validated_tool_arguments(tool_call)
