@@ -18,6 +18,7 @@ from app.services.exam_duration import (
 from app.services.exam_stats import build_session_metric_map, refresh_session_metric_snapshots
 from app.services.exam_serializers import as_utc, now_utc, serialize_exam_item, serialize_exam_session
 from app.services.exam_streams import publish_exam_session_event
+from app.services.agent_mock_exam_bridge import record_mock_exam_submission_from_api
 from app.services.service_errors import ConflictError, NotFoundError, ValidationError
 from app.services.subjective_grading_service import prepare_subjective_grading_for_session
 from .shared import load_session_bundle, score_question_item
@@ -105,6 +106,11 @@ def finalize_session(db: Session, session: ExamSession, status: str = "submitted
     db.add(session)
     db.commit()
     db.refresh(session)
+    if status == "submitted" and session.mode == "year_full":
+        bridge_result = record_mock_exam_submission_from_api(db, session=session)
+        if bridge_result.get("matched"):
+            db.commit()
+            db.refresh(session)
     publish_exam_session_event(db, session.id, event="session_updated")
     return session
 

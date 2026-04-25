@@ -71,4 +71,29 @@ describe('ExamWorkspaceCard', () => {
     expect(wrapper.host.querySelector('.exam-workspace-illustration')).toBeNull()
     wrapper.unmount()
   })
+
+  it('hides the primary button when showPrimary is false', () => {
+    const wrapper = mountComponent({
+      card: buildWorkspaceDisplayCard('408'),
+      variant: 'compact',
+      showPrimary: false
+    })
+
+    expect(wrapper.host.querySelector('.enter-exam-button')).toBeNull()
+    expect(wrapper.host.querySelector('.workspace-card-actions')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('keeps the actions row when only favorite is enabled without primary', () => {
+    const wrapper = mountComponent({
+      card: buildWorkspaceDisplayCard('408'),
+      variant: 'compact',
+      showPrimary: false,
+      showFavorite: true
+    })
+
+    expect(wrapper.host.querySelector('.enter-exam-button')).toBeNull()
+    expect(wrapper.host.querySelector('.favorite-toggle')).not.toBeNull()
+    wrapper.unmount()
+  })
 })

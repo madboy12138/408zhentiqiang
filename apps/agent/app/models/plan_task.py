@@ -13,7 +13,7 @@ from app.models.message import JSONB_TYPE
 class PlanTask(Base):
     __tablename__ = "plan_tasks"
     __table_args__ = (
-        CheckConstraint("task_type IN ('lecture','practice','review','diagnostic')", name="ck_tasks_type"),
+        CheckConstraint("task_type IN ('lecture','practice','review','diagnostic','mock_exam')", name="ck_tasks_type"),
         CheckConstraint("task_source IN ('auto','manual','rollover','ad_hoc')", name="ck_tasks_source"),
         CheckConstraint("rolled_count BETWEEN 0 AND 3", name="ck_tasks_rolled_count"),
         CheckConstraint("NOT (completed_at IS NOT NULL AND skipped_at IS NOT NULL)", name="ck_tasks_not_both_states"),
@@ -32,6 +32,8 @@ class PlanTask(Base):
     date: Mapped[date] = mapped_column(Date, nullable=False)
     section: Mapped[str] = mapped_column(String(16), nullable=False)
     task_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    exam_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    mock_exam_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     task_source: Mapped[str] = mapped_column(String(16), nullable=False, server_default="auto")
     source: Mapped[str | None] = mapped_column(String(32), nullable=True)
     ref_json: Mapped[dict | None] = mapped_column(JSONB_TYPE, nullable=True)

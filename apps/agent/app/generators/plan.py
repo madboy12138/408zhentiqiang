@@ -45,6 +45,8 @@ class PlanTaskInput(BaseModel):
     date: date
     section: str = Field(min_length=1, max_length=16)
     task_type: str = Field(min_length=1, max_length=16)
+    exam_code: str | None = Field(default=None, max_length=16)
+    mock_exam_year: int | None = Field(default=None, ge=2000, le=2100)
     title: str = Field(min_length=1, max_length=160)
     estimated_minutes: int = Field(ge=0, le=240)
     point_ids: list[str] = Field(default_factory=list)
@@ -59,6 +61,8 @@ class PlanTaskInput(BaseModel):
             date=getattr(record, "date"),
             section=str(getattr(record, "section")),
             task_type=str(getattr(record, "task_type")),
+            exam_code=getattr(record, "exam_code", None),
+            mock_exam_year=getattr(record, "mock_exam_year", None),
             title=str(getattr(record, "title")),
             estimated_minutes=int(getattr(record, "estimated_minutes")),
             point_ids=[str(item) for item in (getattr(record, "point_ids", None) or [])],
@@ -132,6 +136,8 @@ class PlanTaskPayload(BaseModel):
     date: date
     section: str
     task_type: str
+    exam_code: str | None = None
+    mock_exam_year: int | None = None
     title: str
     estimated_minutes: int
     point_ids: list[str] = Field(default_factory=list)

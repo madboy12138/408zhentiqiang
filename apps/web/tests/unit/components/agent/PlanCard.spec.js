@@ -91,7 +91,7 @@ describe('PlanCard confidence_level rendering', () => {
     wrapper.unmount()
   })
 
-  it('renders compact exam context from card meta and opens exam selection', () => {
+  it('renders compact exam context from card meta without a switch button', () => {
     const wrapper = mountComponent({
       card: makeCard(
         {
@@ -118,15 +118,8 @@ describe('PlanCard confidence_level rendering', () => {
     expect(examCard).not.toBeNull()
     expect(examCard.textContent).toContain('408 计科')
     expect(examCard.textContent).toContain('计算机学科专业基础')
-
-    examCard.querySelector('.enter-exam-button').click()
-
-    expect(routerPush).toHaveBeenCalledWith({
-      path: '/exam-select',
-      query: {
-        redirect: '/practice?exam=408&mode=practice'
-      }
-    })
+    expect(examCard.querySelector('.enter-exam-button')).toBeNull()
+    expect(examCard.querySelector('.workspace-card-actions')).toBeNull()
     wrapper.unmount()
   })
 
@@ -148,6 +141,77 @@ describe('PlanCard confidence_level rendering', () => {
 
     expect(wrapper.host.querySelector('.plan-exam-context')).toBeNull()
     expect(wrapper.host.textContent).toContain('线性表练习')
+    wrapper.unmount()
+  })
+
+  it('opens mock exam tasks from the task button', () => {
+    const wrapper = mountComponent({
+      card: makeCard(
+        {
+          tasks: [
+            {
+              id: 'mock-task-1',
+              date: '2026-04-24',
+              section: 'DS',
+              task_type: 'mock_exam',
+              title: '2025 年整卷模考',
+              estimated_minutes: 180,
+              mock_exam_year: 2025
+            }
+          ]
+        },
+        {
+          meta: {
+            exam_code: '408'
+          }
+        }
+      )
+    })
+
+    const taskButton = wrapper.host.querySelector('.task-button')
+    expect(taskButton.textContent).toContain('模考')
+    expect(taskButton.textContent).toContain('进入模考')
+    expect(taskButton.disabled).toBe(false)
+
+    taskButton.click()
+
+    expect(routerPush).toHaveBeenCalledWith({
+      path: '/mock-exam',
+      query: {
+        exam: '408',
+        year: '2025'
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('disables mock exam tasks without a mock exam year', () => {
+    const wrapper = mountComponent({
+      card: makeCard(
+        {
+          tasks: [
+            {
+              id: 'mock-task-1',
+              date: '2026-04-24',
+              section: 'DS',
+              task_type: 'mock_exam',
+              title: '整卷模考',
+              estimated_minutes: 180
+            }
+          ]
+        },
+        {
+          meta: {
+            exam_code: '408'
+          }
+        }
+      )
+    })
+
+    const taskButton = wrapper.host.querySelector('.task-button')
+    expect(taskButton.disabled).toBe(true)
+    taskButton.click()
+    expect(routerPush).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

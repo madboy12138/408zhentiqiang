@@ -14,7 +14,7 @@ class LearningActivity(Base):
     __table_args__ = (
         CheckConstraint(
             "type IN ('lecture','practice','review','concept_explained','diagnostic','self_assessment',"
-            "'plan_adoption','practice_session','review_session')",
+            "'plan_adoption','practice_session','review_session','mock_exam_session')",
             name="ck_learning_activities_type",
         ),
         CheckConstraint(

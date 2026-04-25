@@ -35,8 +35,14 @@ const props = defineProps({
   primaryLabel: {
     type: String,
     default: '进入'
+  },
+  showPrimary: {
+    type: Boolean,
+    default: true
   }
 })
+
+const showActions = computed(() => props.showPrimary || props.showFavorite)
 
 const emit = defineEmits(['primary', 'favorite'])
 
@@ -90,7 +96,7 @@ function handleFavorite() {
       </div>
     </div>
 
-    <div class="workspace-card-actions">
+    <div v-if="showActions" class="workspace-card-actions">
       <button
         v-if="showFavorite"
         type="button"
@@ -104,7 +110,12 @@ function handleFavorite() {
         {{ favoriteLabel }}
       </button>
 
-      <button type="button" class="workspace-primary-button enter-exam-button" @click="handlePrimary">
+      <button
+        v-if="showPrimary"
+        type="button"
+        class="workspace-primary-button enter-exam-button"
+        @click="handlePrimary"
+      >
         {{ primaryText }}
       </button>
     </div>

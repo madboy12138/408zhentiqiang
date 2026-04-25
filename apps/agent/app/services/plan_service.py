@@ -238,6 +238,8 @@ def _persist_plan_generation_sync(
                         date=task.date,
                         section=task.section,
                         task_type=task.task_type,
+                        exam_code=task.exam_code,
+                        mock_exam_year=task.mock_exam_year,
                         task_source="auto",
                         point_ids=list(task.point_ids or []),
                         estimated_minutes=task.estimated_minutes,
