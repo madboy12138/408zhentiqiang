@@ -15,6 +15,10 @@ class PlanTask(Base):
     __table_args__ = (
         CheckConstraint("task_type IN ('lecture','practice','review','diagnostic','mock_exam')", name="ck_tasks_type"),
         CheckConstraint("task_source IN ('auto','manual','rollover','ad_hoc')", name="ck_tasks_source"),
+        CheckConstraint(
+            "status IN ('pending','in_progress','done','skipped','rolled_over')",
+            name="ck_tasks_status",
+        ),
         CheckConstraint("rolled_count BETWEEN 0 AND 3", name="ck_tasks_rolled_count"),
         CheckConstraint("NOT (completed_at IS NOT NULL AND skipped_at IS NOT NULL)", name="ck_tasks_not_both_states"),
         Index("idx_tasks_user_date", "user_id", "date"),
@@ -32,6 +36,12 @@ class PlanTask(Base):
     date: Mapped[date] = mapped_column(Date, nullable=False)
     section: Mapped[str] = mapped_column(String(16), nullable=False)
     task_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        default="pending",
+        server_default="pending",
+    )
     exam_code: Mapped[str | None] = mapped_column(String(16), nullable=True)
     mock_exam_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     task_source: Mapped[str] = mapped_column(String(16), nullable=False, server_default="auto")
