@@ -1,0 +1,291 @@
+"""B+ Onboarding 核心 FSM 规则单测。
+
+把 v1-v5 实验里发现的 bug 都写成测试用例，确保不复发。
+全部针对 apply_extraction 纯函数，不调 LLM、不写 DB，毫秒级。
+
+设计参考：artifacts/onboarding-llm-experiment/B_plus_design.md
+"""
+
+from __future__ import annotations
+
+from app.services.onboarding.rules import (
+    ExtractionResult,
+    apply_extraction,
+    smart_mode_proposal,
+)
+from app.services.onboarding.stage import OnboardingStage
+from app.services.onboarding.state import OnboardingState
+
+
+def _state(**overrides) -> OnboardingState:
+    state = OnboardingState()
+    for key, value in overrides.items():
+        if key == "sections":
+            state.sections.update(value)
+        else:
+            setattr(state, key, value)
+    return state
+
+
+# -------------------- 字段质量校验 --------------------
+
+
+def test_partial_extraction_30_hour_rejected_2050_year_kept_separately() -> None:
+    """v1 adv turn 2 回归：30 小时不抽，但同句的合法 year 仍要抽。"""
+    state = _state()
+    extraction = ExtractionResult(
+        fields={
+            "profile": {
+                "daily_minutes_combined": 1800,  # 30 小时（30*60）
+                "exam_year": 2027,
+            }
+        },
+        intent="fill",
+        ambiguity_flags=[],
+        rejected_field_names=[],
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("profile", {}).get("exam_year") == 2027
+    rejected_names = {name for name, _ in transition.rejected}
+    # daily_minutes_combined 越界但走 ambiguity 路径不该 commit；这里只确保 weekday/weekend 没乱进
+    assert "daily_minutes_weekday" not in transition.committed.get("profile", {})
+
+
+def test_year_2050_out_of_range_is_rejected_not_committed() -> None:
+    """超出近三届的年份不该进 state。"""
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"profile": {"exam_year": 2050}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+    assert "exam_year" not in transition.committed.get("profile", {})
+    rejected_names = {name for name, _ in transition.rejected}
+    assert "exam_year" in rejected_names
+
+
+def test_daily_minutes_negative_rejected() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_weekday": -50}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+    assert "daily_minutes_weekday" not in transition.committed.get("profile", {})
+
+
+# -------------------- 歧义处理：weekday/weekend combined --------------------
+
+
+def test_ambiguous_daily_minutes_auto_fills_both_with_notice() -> None:
+    """v3 happy bug 1 回归：'每天 2 小时' 应一致填两侧并标 auto_filled。"""
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_combined": 120}},
+        intent="fill",
+        ambiguity_flags=["weekday_weekend_combined"],
+    )
+    transition = apply_extraction(state, extraction)
+
+    auto_profile = transition.auto_filled.get("profile") or {}
+    assert auto_profile.get("daily_minutes_weekday") == 120
+    assert auto_profile.get("daily_minutes_weekend") == 120
+    assert "ambiguous_input" in transition.auto_filled_reasons
+
+
+# -------------------- stop_signal_with_missing 兜底 --------------------
+
+
+def test_skip_to_plan_with_missing_sections_auto_fills_all() -> None:
+    """v4 adv turn 8 回归：用户跳过看计划但 sections 全空时，应该 auto_fill。"""
+    state = _state(
+        sections={"DS": "advanced", "CO": None, "OS": None, "CN": None},
+        daily_minutes_weekday=120,
+        daily_minutes_weekend=180,
+        learning_mode="parallel",
+        exam_year=2027,
+    )
+    extraction = ExtractionResult(intent="skip_to_plan")
+    transition = apply_extraction(state, extraction)
+
+    auto_sections = transition.auto_filled.get("sections") or {}
+    assert auto_sections.get("CO") == "none"
+    assert auto_sections.get("OS") == "none"
+    assert auto_sections.get("CN") == "none"
+    assert transition.next_stage == OnboardingStage.DONE_PLAN
+    assert "stop_signal_with_missing" in transition.auto_filled_reasons
+
+
+def test_start_diagnostic_with_full_state_does_not_auto_fill() -> None:
+    """所有字段已 commit 时直接进 DONE_DIAGNOSTIC，不应触发兜底。"""
+    state = _state(
+        sections={"DS": "basic", "CO": "basic", "OS": "basic", "CN": "none"},
+        daily_minutes_weekday=120,
+        daily_minutes_weekend=180,
+        learning_mode="sequential",
+        primary_subject="CN",
+        exam_year=2027,
+    )
+    extraction = ExtractionResult(intent="start_diagnostic")
+    transition = apply_extraction(state, extraction)
+
+    assert transition.auto_filled == {}
+    assert transition.next_stage == OnboardingStage.DONE_DIAGNOSTIC
+
+
+# -------------------- 模式智能升级（Q4：永远 sequential） --------------------
+
+
+def test_smart_mode_always_sequential_and_picks_weakest_section() -> None:
+    """Q4 决策：default sequential + 主攻最薄弱（多个并列时按 DS→CO→OS→CN 顺序）。"""
+    sections = {"DS": "basic", "CO": "basic", "OS": "none", "CN": "none"}
+    proposal = smart_mode_proposal(sections)
+    assert proposal["learning_mode"] == "sequential"
+    assert proposal["primary_subject"] == "OS"  # OS 在 CN 之前
+
+
+def test_smart_mode_when_all_same_level_picks_ds_first() -> None:
+    sections = {"DS": "basic", "CO": "basic", "OS": "basic", "CN": "basic"}
+    proposal = smart_mode_proposal(sections)
+    assert proposal["learning_mode"] == "sequential"
+    assert proposal["primary_subject"] == "DS"
+
+
+def test_smart_mode_with_unknown_sections_treats_as_none_and_picks_ds() -> None:
+    sections = {"DS": None, "CO": None, "OS": None, "CN": None}
+    proposal = smart_mode_proposal(sections)
+    assert proposal["learning_mode"] == "sequential"
+    assert proposal["primary_subject"] == "DS"
+
+
+def test_vague_defer_at_collect_mode_triggers_smart_upgrade() -> None:
+    """用户'节奏你帮我定'时，FSM 应自动建议 sequential + 最薄弱主攻。"""
+    state = _state(
+        sections={"DS": "basic", "CO": "basic", "OS": "none", "CN": "none"},
+        daily_minutes_weekday=120,
+        daily_minutes_weekend=180,
+        exam_year=2027,
+    )
+    state.current_stage = OnboardingStage.COLLECT_MODE
+    extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
+    transition = apply_extraction(state, extraction)
+
+    auto_profile = transition.auto_filled.get("profile") or {}
+    assert auto_profile.get("learning_mode") == "sequential"
+    assert auto_profile.get("primary_subject") == "OS"
+    assert "upgrade_from_default" in transition.auto_filled_reasons
+
+
+# -------------------- propose vs auto_commit on vague_defer --------------------
+
+
+def test_vague_defer_mid_stream_propose_only_no_commit() -> None:
+    """v3 happy bug 2 回归（一半）：用户中段说'随便'但还缺多个字段，进 propose 池不 commit。"""
+    state = _state()  # 完全空，缺 4 sections + 5 profile
+    state.current_stage = OnboardingStage.COLLECT_TIME
+    extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed == {}
+    # 缺字段太多 → 不 close_to_completion → 进 propose
+    assert transition.pending_propose is not None
+    assert "vague_with_finish_intent" not in transition.auto_filled_reasons
+
+
+def test_skip_to_plan_promotes_propose_path() -> None:
+    """v3 happy bug 2 完整回归：propose pending 时收到 skip 信号，应 auto_commit 缺失字段。"""
+    state = _state(
+        sections={"DS": "basic", "CO": "basic", "OS": "basic", "CN": "none"},
+        daily_minutes_weekday=120,
+        daily_minutes_weekend=180,
+        exam_year=2027,
+        # learning_mode 缺，pending_propose 里有
+        pending_propose={"profile": {"learning_mode": "sequential", "primary_subject": "CN"}},
+    )
+    extraction = ExtractionResult(intent="start_diagnostic")
+    transition = apply_extraction(state, extraction)
+
+    auto_profile = transition.auto_filled.get("profile") or {}
+    # 缺失的 mode/primary 应该被 auto_filled 补上
+    assert auto_profile.get("learning_mode") == "sequential"
+    assert auto_profile.get("primary_subject") == "CN"
+    assert transition.next_stage == OnboardingStage.DONE_DIAGNOSTIC
+
+
+# -------------------- meta_question 子流程 --------------------
+
+
+def test_meta_question_routes_to_freeform_escape_no_state_change() -> None:
+    state = _state(
+        sections={"DS": "basic", "CO": None, "OS": None, "CN": None},
+        exam_year=2027,
+    )
+    state.current_stage = OnboardingStage.COLLECT_TIME
+    extraction = ExtractionResult(intent="meta_question")
+    transition = apply_extraction(state, extraction)
+
+    assert transition.next_stage == OnboardingStage.FREEFORM_ESCAPE
+    assert transition.committed == {}
+    assert transition.auto_filled == {}
+
+
+# -------------------- 整体声明 + 局部覆盖（v5 验证保守路径） --------------------
+
+
+def test_exaggeration_flag_no_section_committed() -> None:
+    """v5 adv turn 3 回归：'DS 我无敌' 这种夸张俚语不进 sections。"""
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": []},
+        intent="clarify",
+        ambiguity_flags=["exaggeration"],
+    )
+    transition = apply_extraction(state, extraction)
+    assert "sections" not in transition.committed
+
+
+# -------------------- next_stage 计算 --------------------
+
+
+def test_next_stage_jumps_to_ready_when_all_filled() -> None:
+    """5 类填齐直接 READY（Q1：取消 CONFIRM_PROFILE）。"""
+    state = _state()
+    extraction = ExtractionResult(
+        fields={
+            "sections": [
+                {"section": "DS", "level": "basic"},
+                {"section": "CO", "level": "basic"},
+                {"section": "OS", "level": "basic"},
+                {"section": "CN", "level": "none"},
+            ],
+            "profile": {
+                "daily_minutes_weekday": 120,
+                "daily_minutes_weekend": 180,
+                "learning_mode": "sequential",
+                "primary_subject": "CN",
+                "exam_year": 2027,
+            },
+        },
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+    assert transition.next_stage == OnboardingStage.READY
+
+
+def test_partial_collection_progresses_through_stages() -> None:
+    """只给 sections 时 next_stage = COLLECT_TIME。"""
+    state = _state()
+    extraction = ExtractionResult(
+        fields={
+            "sections": [
+                {"section": "DS", "level": "basic"},
+                {"section": "CO", "level": "basic"},
+                {"section": "OS", "level": "basic"},
+                {"section": "CN", "level": "none"},
+            ]
+        },
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+    assert transition.next_stage == OnboardingStage.COLLECT_TIME

@@ -33,7 +33,7 @@ from app.services.inline_service import (
     run_turn_with_failure_guard,
 )
 from app.services.agent_runtime_service import run_agent_runtime_v2_turn
-from app.services.onboarding_dialog_service import run_onboarding_turn
+from app.services.onboarding import run_onboarding_turn
 from app.services.onboarding_service import derive_onboarding_stage
 from app.services.plan.autopilot import handle_autopilot_control_intent
 from app.services.thread_service import (

@@ -1,0 +1,405 @@
+"""apply_extraction：纯 Python，把 LLM 抽取结果转换成 StateTransition。
+
+设计：artifacts/onboarding-llm-experiment/B_plus_design.md §7-§8
+
+任何分支都不调 LLM、不写 DB——只用 state + extraction 决定本轮要做什么。
+让所有 v1-v5 踩过的坑变成 ms 级单元测试。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Iterable, Optional
+
+from app.cards.self_assessment import SECTIONS
+from app.services.onboarding.stage import LEVEL_RANK, LEVELS, OnboardingStage, SECTION_ORDER
+from app.services.onboarding.state import OnboardingState
+
+
+# ---------- LLM 抽取结果（structured） ----------
+
+
+@dataclass
+class ExtractionResult:
+    """LLM #1 抽取产物。empty() 用于 LLM 失败时的兜底。"""
+
+    fields: dict[str, Any] = field(default_factory=dict)
+    intent: str = "none"
+    ambiguity_flags: list[str] = field(default_factory=list)
+    rejected_field_names: list[str] = field(default_factory=list)
+
+    @classmethod
+    def empty(cls) -> "ExtractionResult":
+        return cls(fields={}, intent="none", ambiguity_flags=[], rejected_field_names=[])
+
+
+# ---------- 输出：StateTransition ----------
+
+
+@dataclass
+class StateTransition:
+    """apply_extraction 产物，给 reply / persist 层使用。"""
+
+    committed: dict[str, Any] = field(default_factory=dict)        # 强 commit 字段
+    auto_filled: dict[str, Any] = field(default_factory=dict)      # 软 commit 字段（兜底+告知）
+    rejected: list[tuple[str, str]] = field(default_factory=list)  # (field_name, hint)
+    pending_propose: Optional[dict] = None                         # 暂存的 propose 池
+    next_stage: OnboardingStage = OnboardingStage.WELCOME
+    auto_filled_reasons: list[str] = field(default_factory=list)   # 审计 reason
+    intent: str = "none"
+
+    def has_changes(self) -> bool:
+        return bool(self.committed) or bool(self.auto_filled) or bool(self.rejected)
+
+
+# ---------- 字段质量校验 ----------
+
+
+_LEVEL_SET = set(LEVELS)
+_VALID_MODES = {"sequential", "parallel"}
+_VALID_YEARS = {2026, 2027, 2028}
+
+
+def _section_pair(item: Any) -> Optional[tuple[str, str]]:
+    if not isinstance(item, dict):
+        return None
+    section = str(item.get("section") or "").strip().upper()
+    level = str(item.get("level") or "").strip().lower()
+    if section not in SECTIONS or level not in _LEVEL_SET:
+        return None
+    return section, level
+
+
+def _coerce_int(value: Any) -> Optional[int]:
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return None
+
+
+def _validate_minutes(value: Any) -> tuple[bool, Optional[int]]:
+    n = _coerce_int(value)
+    if n is None:
+        return False, None
+    if 60 <= n <= 720:
+        return True, n
+    return False, None
+
+
+def _validate_year(value: Any) -> tuple[bool, Optional[int]]:
+    n = _coerce_int(value)
+    if n is None:
+        return False, None
+    if n in _VALID_YEARS:
+        return True, n
+    return False, None
+
+
+# ---------- 默认值 + 智能模式升级 ----------
+
+
+def _default_minutes(field_name: str) -> int:
+    return 120 if field_name == "daily_minutes_weekday" else 180
+
+
+def _default_year() -> int:
+    # B+ 设计：当前年份 + 1（按 2026 算 → 2027）
+    return 2027
+
+
+def smart_mode_proposal(state_sections: dict[str, Optional[str]]) -> dict:
+    """Q4 决策：永远建议 sequential，主攻最薄弱科。
+
+    多个科同 level 时按 408 常规学习顺序选：DS → CO → OS → CN。
+    sections 里 None 视作 'none'（最薄弱）。
+    """
+    def rank(section: str) -> tuple[int, int]:
+        level = state_sections.get(section) or "none"
+        return (LEVEL_RANK.get(level, 0), SECTION_ORDER.index(section))
+
+    weakest = min(SECTION_ORDER, key=rank)
+    return {"learning_mode": "sequential", "primary_subject": weakest}
+
+
+def _missing_after(state: OnboardingState, committed: dict, auto_filled: dict) -> dict:
+    """合并 state + 本轮新增后还缺的字段（用于 stop_signal_with_missing 兜底）。"""
+    sections = dict(state.sections)
+    for sec, lvl in (committed.get("sections") or {}).items():
+        sections[sec] = lvl
+    for sec, lvl in (auto_filled.get("sections") or {}).items():
+        sections[sec] = lvl
+
+    profile = {
+        "daily_minutes_weekday": state.daily_minutes_weekday,
+        "daily_minutes_weekend": state.daily_minutes_weekend,
+        "learning_mode": state.learning_mode,
+        "primary_subject": state.primary_subject,
+        "exam_year": state.exam_year,
+    }
+    profile.update(committed.get("profile") or {})
+    profile.update(auto_filled.get("profile") or {})
+
+    missing_sections = [s for s in SECTIONS if sections.get(s) is None]
+    missing_profile = []
+    if profile.get("daily_minutes_weekday") is None:
+        missing_profile.append("daily_minutes_weekday")
+    if profile.get("daily_minutes_weekend") is None:
+        missing_profile.append("daily_minutes_weekend")
+    if profile.get("learning_mode") is None:
+        missing_profile.append("learning_mode")
+    elif profile.get("learning_mode") == "sequential" and not profile.get("primary_subject"):
+        missing_profile.append("primary_subject")
+    if profile.get("exam_year") is None:
+        missing_profile.append("exam_year")
+
+    return {
+        "sections_after": sections,
+        "missing_sections": missing_sections,
+        "profile_after": profile,
+        "missing_profile": missing_profile,
+    }
+
+
+def _compute_stop_signal_defaults(
+    state: OnboardingState, committed: dict, auto_filled: dict
+) -> dict:
+    """stop_signal_with_missing：把缺字段全部用合理默认补齐。"""
+    snapshot = _missing_after(state, committed, auto_filled)
+    fill: dict = {"sections": {}, "profile": {}}
+
+    for sec in snapshot["missing_sections"]:
+        fill["sections"][sec] = "none"
+
+    for fname in snapshot["missing_profile"]:
+        if fname == "daily_minutes_weekday":
+            fill["profile"]["daily_minutes_weekday"] = _default_minutes(fname)
+        elif fname == "daily_minutes_weekend":
+            fill["profile"]["daily_minutes_weekend"] = _default_minutes(fname)
+        elif fname == "exam_year":
+            fill["profile"]["exam_year"] = _default_year()
+        elif fname in ("learning_mode", "primary_subject"):
+            # 走 smart proposal（Q4 默认 sequential + 最薄弱）
+            mode_proposal = smart_mode_proposal(snapshot["sections_after"])
+            fill["profile"]["learning_mode"] = mode_proposal["learning_mode"]
+            fill["profile"]["primary_subject"] = mode_proposal["primary_subject"]
+
+    return fill
+
+
+def _merge_fill(target: dict, fill: dict) -> None:
+    """把 fill 合并进 target（committed 或 auto_filled）。"""
+    if "sections" in fill and fill["sections"]:
+        target.setdefault("sections", {}).update(fill["sections"])
+    if "profile" in fill and fill["profile"]:
+        target.setdefault("profile", {}).update(fill["profile"])
+
+
+# ---------- next stage 决策 ----------
+
+
+def _compute_next_stage(state: OnboardingState, committed: dict, auto_filled: dict) -> OnboardingStage:
+    """看缺什么决定下一 stage。Q1：不再有 CONFIRM_PROFILE。"""
+    snapshot = _missing_after(state, committed, auto_filled)
+    if snapshot["missing_sections"]:
+        return OnboardingStage.COLLECT_SECTIONS
+    missing_profile = snapshot["missing_profile"]
+    if "daily_minutes_weekday" in missing_profile or "daily_minutes_weekend" in missing_profile:
+        return OnboardingStage.COLLECT_TIME
+    if "learning_mode" in missing_profile or "primary_subject" in missing_profile:
+        return OnboardingStage.COLLECT_MODE
+    if "exam_year" in missing_profile:
+        return OnboardingStage.COLLECT_YEAR
+    return OnboardingStage.READY
+
+
+# ---------- 主入口：apply_extraction ----------
+
+
+def apply_extraction(state: OnboardingState, extraction: ExtractionResult) -> StateTransition:
+    """纯 Python FSM 核心。给定当前 state + LLM 抽取结果，决定本轮要做什么。
+
+    任何分支都可单测；每个 v1-v5 踩过的坑都对应一个 case。
+    """
+    transition = StateTransition(intent=extraction.intent)
+    committed: dict = {"sections": {}, "profile": {}}
+    auto_filled: dict = {"sections": {}, "profile": {}}
+    rejected: list[tuple[str, str]] = []
+
+    # 1. 字段级校验（partial extraction）
+    raw_fields = extraction.fields if isinstance(extraction.fields, dict) else {}
+
+    # sections
+    for item in raw_fields.get("sections") or []:
+        pair = _section_pair(item)
+        if pair is None:
+            rejected.append(("section", "格式不对"))
+            continue
+        section, level = pair
+        committed["sections"][section] = level
+
+    # profile
+    profile_raw = raw_fields.get("profile") if isinstance(raw_fields.get("profile"), dict) else raw_fields
+    for fname in ("daily_minutes_weekday", "daily_minutes_weekend"):
+        raw = profile_raw.get(fname) if isinstance(profile_raw, dict) else None
+        if raw is None:
+            continue
+        ok, value = _validate_minutes(raw)
+        if ok:
+            committed["profile"][fname] = value
+        else:
+            rejected.append((fname, "一天 1-12 小时之间比较合理"))
+
+    raw_year = profile_raw.get("exam_year") if isinstance(profile_raw, dict) else None
+    if raw_year is not None:
+        ok, value = _validate_year(raw_year)
+        if ok:
+            committed["profile"]["exam_year"] = value
+        else:
+            rejected.append(("exam_year", "近两三届里挑一年"))
+
+    raw_mode = profile_raw.get("learning_mode") if isinstance(profile_raw, dict) else None
+    if isinstance(raw_mode, str) and raw_mode in _VALID_MODES:
+        committed["profile"]["learning_mode"] = raw_mode
+
+    raw_primary = profile_raw.get("primary_subject") if isinstance(profile_raw, dict) else None
+    if isinstance(raw_primary, str) and raw_primary.upper() in SECTIONS:
+        committed["profile"]["primary_subject"] = raw_primary.upper()
+
+    # 2. 处理 LLM 给的 rejected_field_names（双保险，LLM 可能也会标）
+    for fname in extraction.rejected_field_names or []:
+        if isinstance(fname, str) and fname.strip():
+            if not any(name == fname for name, _ in rejected):
+                rejected.append((fname, _hint_for_field(fname)))
+
+    # 3. 处理意图
+    intent = (extraction.intent or "").strip()
+    flags = set(extraction.ambiguity_flags or [])
+    reasons: list[str] = []
+
+    if intent == "skip_to_plan":
+        fill = _compute_stop_signal_defaults(state, committed, auto_filled)
+        _merge_fill(auto_filled, fill)
+        if fill.get("sections") or fill.get("profile"):
+            reasons.append("stop_signal_with_missing")
+        if "learning_mode" in (fill.get("profile") or {}):
+            reasons.append("upgrade_from_default")
+        transition.next_stage = OnboardingStage.DONE_PLAN
+
+    elif intent == "start_diagnostic":
+        fill = _compute_stop_signal_defaults(state, committed, auto_filled)
+        _merge_fill(auto_filled, fill)
+        if fill.get("sections") or fill.get("profile"):
+            reasons.append("stop_signal_with_missing")
+        if "learning_mode" in (fill.get("profile") or {}):
+            reasons.append("upgrade_from_default")
+        transition.next_stage = OnboardingStage.DONE_DIAGNOSTIC
+
+    elif intent == "meta_question":
+        transition.next_stage = OnboardingStage.FREEFORM_ESCAPE
+
+    elif intent in {"abandon", "injection", "offtopic"}:
+        transition.next_stage = state.current_stage  # stay
+
+    else:
+        # fill / clarify / confirm / reject_field / none
+        # 3a. 处理 weekday/weekend 歧义
+        if "weekday_weekend_combined" in flags:
+            base = _coerce_int(profile_raw.get("daily_minutes_combined")) if isinstance(profile_raw, dict) else None
+            # 没显式给 combined 时，沿用 default 兜底
+            base_value = base if base and 60 <= base <= 720 else _default_minutes("daily_minutes_weekday")
+            if state.daily_minutes_weekday is None and "daily_minutes_weekday" not in committed["profile"]:
+                auto_filled["profile"]["daily_minutes_weekday"] = base_value
+                reasons.append("ambiguous_input")
+            if state.daily_minutes_weekend is None and "daily_minutes_weekend" not in committed["profile"]:
+                auto_filled["profile"]["daily_minutes_weekend"] = base_value
+                reasons.append("ambiguous_input")
+
+        # 3b. 处理 vague_defer：propose vs auto_commit
+        if "vague_defer" in flags:
+            snapshot = _missing_after(state, committed, auto_filled)
+            close_to_completion = (
+                len(snapshot["missing_sections"]) + len(snapshot["missing_profile"]) <= 1
+            )
+            propose_fill = _compute_stop_signal_defaults(state, committed, auto_filled)
+            if close_to_completion:
+                _merge_fill(auto_filled, propose_fill)
+                if propose_fill.get("sections") or propose_fill.get("profile"):
+                    reasons.append("vague_with_finish_intent")
+                if "learning_mode" in (propose_fill.get("profile") or {}):
+                    reasons.append("upgrade_from_default")
+            else:
+                # 进 propose 池（不 commit）
+                transition.pending_propose = propose_fill
+
+        # 3c. 模式智能升级（Q4：用户不主动给 mode 时永远 sequential + 最薄弱）
+        # 触发条件：本轮没明示 mode，且 state 也没 mode，且当前在 COLLECT_MODE 阶段
+        snapshot_for_mode = _missing_after(state, committed, auto_filled)
+        if (
+            "learning_mode" in snapshot_for_mode["missing_profile"]
+            and state.current_stage == OnboardingStage.COLLECT_MODE
+            and ("vague_defer" in flags or intent == "clarify")
+        ):
+            proposal = smart_mode_proposal(snapshot_for_mode["sections_after"])
+            auto_filled["profile"]["learning_mode"] = proposal["learning_mode"]
+            auto_filled["profile"]["primary_subject"] = proposal["primary_subject"]
+            reasons.append("upgrade_from_default")
+
+        transition.next_stage = _compute_next_stage(state, committed, auto_filled)
+
+    # 4. 清理：committed 里若有 sections / profile 都为空，清掉
+    if not committed["sections"]:
+        committed.pop("sections")
+    if not committed["profile"]:
+        committed.pop("profile")
+    if not auto_filled["sections"]:
+        auto_filled.pop("sections")
+    if not auto_filled["profile"]:
+        auto_filled.pop("profile")
+
+    transition.committed = committed
+    transition.auto_filled = auto_filled
+    transition.rejected = rejected
+    transition.auto_filled_reasons = reasons
+    return transition
+
+
+def _hint_for_field(field_name: str) -> str:
+    if field_name in ("daily_minutes_weekday", "daily_minutes_weekend"):
+        return "一天 1-12 小时之间比较合理"
+    if field_name == "exam_year":
+        return "近两三届里挑一年"
+    if field_name == "learning_mode":
+        return "节奏需要在'一门一门攻'和'几门同时推进'里挑一个"
+    return "格式不对"
+
+
+# ---------- 工具：把 transition 数据展开供持久化使用 ----------
+
+
+def merged_section_updates(transition: StateTransition) -> dict[str, str]:
+    """供 apply_partial_self_assessment 用。"""
+    out: dict[str, str] = {}
+    out.update(transition.committed.get("sections") or {})
+    out.update(transition.auto_filled.get("sections") or {})
+    return out
+
+
+def merged_profile_updates(transition: StateTransition) -> dict[str, Any]:
+    """供 _upsert_user_profile 用。"""
+    out: dict[str, Any] = {}
+    out.update(transition.committed.get("profile") or {})
+    out.update(transition.auto_filled.get("profile") or {})
+    return out
+
+
+def auto_filled_field_names(transition: StateTransition) -> list[str]:
+    """转成扁平 audit list（供 onboarding_meta 持久化）。"""
+    names: list[str] = []
+    for sec in (transition.auto_filled.get("sections") or {}):
+        names.append(f"section.{sec}")
+    for fname in (transition.auto_filled.get("profile") or {}):
+        names.append(fname)
+    return names

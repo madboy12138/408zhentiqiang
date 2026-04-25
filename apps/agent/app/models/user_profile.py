@@ -57,6 +57,12 @@ class UserProfile(Base):
     exam_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     plan_autopilot_adopted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     onboarding_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    onboarding_meta: Mapped[dict] = mapped_column(
+        JSONB_TYPE,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'"),
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
