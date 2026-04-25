@@ -7,12 +7,14 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from sqlalchemy import select
 
 from app.cards.self_assessment import SECTIONS
 from app.core.config import settings
+from app.core.time import now_utc
 from app.db.session import SessionLocal
 from app.models import DiagnosticTest, SelfAssessment, StudyPlan, UserKnowledgeState, UserProfile
 from app.prompts import load_prompt
@@ -27,6 +29,7 @@ PLAN_VALIDATION_MESSAGE = "计划生成结果未通过校验，请点击重新�
 PLAN_TOOL_NAME = "submit_plan"
 PLAN_TOOL_CHOICE = {"type": "function", "function": {"name": PLAN_TOOL_NAME}}
 PLAN_THINKING_ENABLED = {"type": "enabled"}
+SHANGHAI_TZ = ZoneInfo("Asia/Shanghai")
 PLAN_TOOL_SCHEMA: list[dict[str, Any]] = [
     {
         "type": "function",
@@ -405,7 +408,7 @@ async def generate_plan_preview(
     diagnostic_test_id: str | None,
     valid_from: date | None = None,
 ) -> PlanGenerationOutcome:
-    start_date = valid_from or date.today()
+    start_date = valid_from or now_utc().astimezone(SHANGHAI_TZ).date()
     prompt_meta, prompt_text = load_prompt("plan_generate.md")
     loaded_context = await asyncio.to_thread(_load_plan_context_sync, user_id=user_id, diagnostic_test_id=diagnostic_test_id)
     week_window = natural_week_window(start_date, is_first_plan=bool(loaded_context.get("is_first_plan")))
