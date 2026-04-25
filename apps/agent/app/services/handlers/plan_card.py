@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.generators.plan import PendingPlanInput, PlanGenerator
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 from app.services.plan import apply_rollover_decision, adopt_plan, regenerate_plan, set_plan_task_status, submit_plan_generation
+from app.services.plan.dialog_hooks import build_plan_dialog_hook_content
 
 
 _PLAN_GENERATOR = PlanGenerator()
@@ -144,8 +145,20 @@ class PlanCardRolloverDecisionHandler(CardActionHandler):
             task_ids=task_ids,
             decision=parsed.decision,
         )
+        follow_up_messages: list[list[dict]] = []
+        if parsed.decision == "skip":
+            hook_content = build_plan_dialog_hook_content(
+                db,
+                user_id=context.user_id,
+                scenario="skipped_current_week_transition",
+                trigger="rollover_skip_selected",
+                context={"rollover_decision": {"decision": parsed.decision, "task_ids": task_ids}},
+            )
+            if hook_content is not None:
+                follow_up_messages.append(hook_content)
         return HandlerResult(
             response_result={"decision": parsed.decision, "task_ids": task_ids},
             card_patch=patch,
             idempotency_action="plan_card.rollover_decision",
+            follow_up_messages=follow_up_messages,
         )

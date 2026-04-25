@@ -20,6 +20,7 @@ from app.services.diagnostic_service import build_diagnostic_card
 from app.services.greeting_service import record_daily_home_visit
 from app.services.onboarding_service import derive_onboarding_stage
 from app.services.plan import load_latest_plan_card
+from app.services.plan.dialog_hooks import maybe_emit_plan_open_hooks
 from app.services.practice_service import (
     build_next_practice_question_card,
     create_practice_session_for_thread,
@@ -319,6 +320,7 @@ def ensure_initial_home_messages(
             if post_commit_callbacks is not None:
                 post_commit_callbacks.append(retrospective.post_commit)
         maybe_sync_wrong_book_card_on_home(db, user_id=user_id, apply_existing_patch=True)
+        maybe_emit_plan_open_hooks(db, user_id=user_id, thread=thread)
         return events
 
     if int(thread.last_event_seq or 0) > 0:

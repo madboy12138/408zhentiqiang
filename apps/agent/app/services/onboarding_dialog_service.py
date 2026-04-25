@@ -19,6 +19,7 @@ from app.services.diagnostic_service import build_diagnostic_card
 from app.services.handlers.self_assessment import apply_partial_self_assessment
 from app.services.onboarding_service import derive_onboarding_stage
 from app.services.plan import ensure_skip_to_plan_card, submit_plan_generation
+from app.services.plan.dialog_hooks import emit_exam_year_changed_hook
 from app.services.thread_events import build_chips_part, emit_assistant_message
 
 
@@ -569,16 +570,21 @@ def _skip_error_reply(exc: HTTPException) -> str:
     return "暂时无法生成计划,请稍后再试。"
 
 
-def _upsert_user_profile(db, *, user_id: int, profile_delta: OnboardingProfileDelta) -> None:
+def _upsert_user_profile(db, *, user_id: int, profile_delta: OnboardingProfileDelta) -> dict | None:
     if not profile_delta.has_any():
-        return
+        return None
     profile = db.get(UserProfile, user_id)
+    old_exam_year = profile.exam_year if profile is not None else None
     if profile is None:
         profile = UserProfile(user_id=user_id)
         db.add(profile)
         db.flush()
     for key, value in profile_delta.model_dump(exclude_none=True).items():
         setattr(profile, key, value)
+    new_exam_year = profile.exam_year
+    if old_exam_year is not None and new_exam_year is not None and int(old_exam_year) != int(new_exam_year):
+        return {"old_exam_year": int(old_exam_year), "new_exam_year": int(new_exam_year)}
+    return None
 
 
 async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> None:
@@ -628,8 +634,9 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
 
             if parsed.slots and not parsed.declined_408:
                 apply_partial_self_assessment(db, user_id=user_id, deltas=parsed.slots)
+            exam_year_change = None
             if not parsed.declined_408:
-                _upsert_user_profile(db, user_id=user_id, profile_delta=parsed.profile)
+                exam_year_change = _upsert_user_profile(db, user_id=user_id, profile_delta=parsed.profile)
 
             content: list[dict] = [{"type": "text", "text": parsed.reply_text}]
             if parsed.next_chip_set != "none":
@@ -640,6 +647,14 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
                     )
                 )
             emit_assistant_message(db, thread=thread, content=content)
+            if exam_year_change is not None:
+                emit_exam_year_changed_hook(
+                    db,
+                    user_id=user_id,
+                    thread=thread,
+                    old_exam_year=exam_year_change["old_exam_year"],
+                    new_exam_year=exam_year_change["new_exam_year"],
+                )
 
             refreshed = derive_onboarding_stage(db, user_id=user_id)
             if parsed.target_intent == "skip_to_plan":

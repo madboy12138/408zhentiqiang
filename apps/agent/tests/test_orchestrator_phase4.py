@@ -4,6 +4,7 @@ from datetime import date
 from importlib import import_module
 from uuid import UUID
 
+import pytest
 from langgraph.checkpoint.memory import MemorySaver
 from sqlalchemy import select
 
@@ -20,6 +21,17 @@ from app.models import Message, Thread, ThreadEvent
 from app.orchestrator.graph import build_agent_graph
 from app.orchestrator.nodes import router as router_module
 from app.services.thread_events import emit_assistant_message
+
+
+@pytest.fixture(autouse=True)
+def _patch_no_immersion(monkeypatch) -> None:
+    from app.orchestrator.nodes import immersion as immersion_node
+
+    class NoLockState:
+        def get_immersion_lock(self, user_id: int):
+            return None
+
+    monkeypatch.setattr(immersion_node, "get_session_state", lambda: NoLockState())
 
 
 def _patch_persist_session(monkeypatch, SessionLocal) -> None:

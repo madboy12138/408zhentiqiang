@@ -28,6 +28,7 @@ from app.generators.plan import (
 )
 from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessment, StudyPlan, Thread, UserProfile
 from app.services import background_tasks
+from app.services.plan.dialog_hooks import maybe_emit_skipped_current_week_hook
 from app.services.plan.llm import PlanGenerationOutcome, generate_plan_preview
 from app.services.thread_events import append_card_update_event, emit_assistant_message, find_owned_card, patch_message_card
 
@@ -434,8 +435,19 @@ def _persist_plan_generation_sync(
             )
             patch_message_card(located.message, card_id=UUID(card_id), patch=patch)
             append_card_update_event(db, message=located.message, card_id=UUID(card_id), patch=patch)
-            if generation_meta.get("async_retry") and outcome.status == "succeeded":
+            home_thread = None
+            if outcome.status == "succeeded":
                 home_thread = db.scalar(select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).limit(1))
+                if home_thread is not None:
+                    maybe_emit_skipped_current_week_hook(
+                        db,
+                        user_id=user_id,
+                        thread=home_thread,
+                        generation_context=plan.generation_context_json or {},
+                    )
+            if generation_meta.get("async_retry") and outcome.status == "succeeded":
+                if home_thread is None:
+                    home_thread = db.scalar(select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).limit(1))
                 if home_thread is not None:
                     emit_assistant_message(db, thread=home_thread, content=[{"type": "text", "text": "你的计划已生成。"}])
             db.commit()

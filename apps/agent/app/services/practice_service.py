@@ -222,6 +222,7 @@ class PracticeSubmitResult:
     card_patch: dict
     follow_up_messages: list[list[dict]]
     follow_up_card_type_patches: list[tuple[str, dict]]
+    dialog_hook_context: dict | None = None
 
 
 def _finish_session(
@@ -230,7 +231,7 @@ def _finish_session(
     user_id: int,
     session: PracticeSession,
     now: datetime,
-) -> tuple[dict, list[tuple[str, dict]], str | None]:
+) -> tuple[dict, list[tuple[str, dict]], str | None, dict | None]:
     session.status = "finished"
     session.finished_at = now
 
@@ -292,7 +293,21 @@ def _finish_session(
     )
     if wrong_book_patch:
         patches.append(("wrong_book_card", wrong_book_patch))
-    return summary_card, patches, plan_task_title
+    total_questions = int(session.total_questions or 0)
+    correct_count = int(session.correct_count or 0)
+    dialog_hook_context = None
+    if total_questions > 0 and correct_count / total_questions < 0.5:
+        dialog_hook_context = {
+            "practice_result": {
+                "session_id": str(session.id),
+                "plan_task_id": str(session.plan_task_id) if session.plan_task_id else None,
+                "plan_task_title": plan_task_title,
+                "correct": correct_count,
+                "total": total_questions,
+                "accuracy": round(correct_count / total_questions, 3),
+            }
+        }
+    return summary_card, patches, plan_task_title, dialog_hook_context
 
 
 def handle_practice_question_submit(
@@ -369,11 +384,17 @@ def handle_practice_question_submit(
     next_card = build_next_practice_question_card(db, session=session)
     follow_up_messages: list[list[dict]] = []
     follow_up_patches: list[tuple[str, dict]] = []
+    dialog_hook_context: dict | None = None
     finished = False
     if next_card is not None:
         follow_up_messages.append([next_card])
     else:
-        summary_card, follow_up_patches, _plan_task_title = _finish_session(db, user_id=user_id, session=session, now=now)
+        summary_card, follow_up_patches, _plan_task_title, dialog_hook_context = _finish_session(
+            db,
+            user_id=user_id,
+            session=session,
+            now=now,
+        )
         follow_up_messages.append([summary_card])
         finished = True
 
@@ -388,4 +409,5 @@ def handle_practice_question_submit(
         card_patch=card_patch,
         follow_up_messages=follow_up_messages,
         follow_up_card_type_patches=follow_up_patches,
+        dialog_hook_context=dialog_hook_context,
     )
