@@ -8,11 +8,13 @@ from sqlalchemy import select
 
 from app.core.errors import api_error
 from app.db.session import SessionLocal
-from app.models import Thread, ThreadEvent
+from app.models import Message, Thread, ThreadEvent
+from app.orchestrator.nodes.guard import validate_message_content
 from app.orchestrator.state import AgentState
 from app.services.thread_events import (
     StreamEvent,
     append_card_update_event,
+    build_message_events,
     emit_assistant_message,
     find_owned_card,
     patch_message_card,
@@ -66,6 +68,66 @@ def _latest_event(db, *, thread_id: UUID) -> ThreadEvent | None:
     )
 
 
+def _append_stream_event(
+    db,
+    *,
+    thread: Thread,
+    message_id: UUID,
+    event_name: str,
+    payload: dict[str, Any],
+) -> StreamEvent:
+    next_seq = int(thread.last_event_seq or 0) + 1
+    db.add(
+        ThreadEvent(
+            thread_id=thread.id,
+            seq=next_seq,
+            message_id=message_id,
+            event_name=event_name,
+            payload=payload,
+        )
+    )
+    thread.last_event_seq = next_seq
+    db.flush()
+    return StreamEvent(seq=next_seq, event_name=event_name, payload=payload)
+
+
+def _patch_placeholder_message(
+    db,
+    *,
+    thread: Thread,
+    user_id: int,
+    placeholder_message_id: str,
+    content: list[dict],
+) -> list[StreamEvent]:
+    try:
+        message_uuid = UUID(str(placeholder_message_id))
+    except ValueError as exc:
+        raise api_error(status.HTTP_422_UNPROCESSABLE_ENTITY, "message_id_invalid", "placeholder_message_id 无效") from exc
+
+    message = db.scalar(select(Message).where(Message.id == message_uuid).with_for_update())
+    if message is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, "message_not_found", "占位消息不存在")
+    if message.thread_id != thread.id or int(message.user_id) != int(user_id) or message.role != "assistant":
+        raise api_error(status.HTTP_409_CONFLICT, "message_mismatch", "占位消息不属于当前会话")
+
+    validate_message_content(content)
+    message.content = content
+    events: list[StreamEvent] = []
+    for event_name, payload in build_message_events(message_id=str(message_uuid), role="assistant", content=content):
+        if event_name == "message.start":
+            continue
+        events.append(
+            _append_stream_event(
+                db,
+                thread=thread,
+                message_id=message_uuid,
+                event_name=event_name,
+                payload=payload,
+            )
+        )
+    return events
+
+
 def persist_node(state: AgentState) -> dict[str, Any]:
     user_id = int(state.get("user_id") or 0)
     if user_id <= 0:
@@ -105,10 +167,21 @@ def persist_node(state: AgentState) -> dict[str, Any]:
                         "message content 需要 thread_id",
                     )
                 thread = _load_thread(db, user_id=user_id, thread_id=str(thread_id))
-                events = emit_assistant_message(db, thread=thread, content=content)
+                placeholder_message_id = state.get("placeholder_message_id")
+                if placeholder_message_id:
+                    events = _patch_placeholder_message(
+                        db,
+                        thread=thread,
+                        user_id=user_id,
+                        placeholder_message_id=str(placeholder_message_id),
+                        content=content,
+                    )
+                    update["message_id"] = str(placeholder_message_id)
+                else:
+                    events = emit_assistant_message(db, thread=thread, content=content)
+                    if events:
+                        update["message_id"] = str(events[0].payload.get("message_id") or "")
                 persisted_events.extend(_stream_event_data(event) for event in events)
-                if events:
-                    update["message_id"] = str(events[0].payload.get("message_id") or "")
 
             db.commit()
         except Exception:

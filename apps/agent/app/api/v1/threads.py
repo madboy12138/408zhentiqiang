@@ -200,11 +200,14 @@ def post_inline_message(
                 text=text,
             )
         )
-        if agent_runtime_v2_enabled():
-            runner = run_agent_runtime_v2_turn
-        elif thread.kind == "home":
+        if thread.kind == "home":
             stage = derive_onboarding_stage(db, user_id=current_user.user_id)
-            runner = run_onboarding_turn if stage.name != "completed" else run_orchestrated_turn
+            if stage.name != "completed":
+                runner = run_onboarding_turn
+            elif agent_runtime_v2_enabled():
+                runner = run_agent_runtime_v2_turn
+            else:
+                runner = run_orchestrated_turn
         else:
             runner = run_orchestrated_turn if is_home_origin_inline else run_inline_streaming_turn
         db.commit()

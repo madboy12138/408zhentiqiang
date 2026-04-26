@@ -36,5 +36,6 @@ class AgentState(TypedDict, total=False):
     chat_message: str
     persisted_events: list[dict[str, Any]]
     message_id: str
+    placeholder_message_id: str
     error: dict[str, Any] | str
     metadata: dict[str, Any]

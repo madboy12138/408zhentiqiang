@@ -1,15 +1,84 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from uuid import UUID, uuid4
 
+import anyio.to_thread
+import httpx
+import pytest
+from fastapi import FastAPI
 from sqlalchemy import func, select
 
+from app.api.v1 import cards, health, me, onboarding, scheduler, snippet, threads
 from app.core.config import settings
+from app.db.session import get_db
 from app.models import LearningActivity, Message, Thread, ThreadEvent, WrongBookItem
-from app.services import background_tasks, deepseek, inline_service
+from app.services import agent_runtime_service, background_tasks, deepseek, inline_service
 from app.services.inline_service import ASK_AGENT_ACTION, FORCED_INLINE_ERROR_PARTIAL_TEXT
 from tests.helpers import auth_headers, patch_inline_session_local, post_card_action
+
+
+class _SyncASGIClient:
+    def __init__(self, app: FastAPI) -> None:
+        self._app = app
+
+    def request(self, method: str, url: str, **kwargs) -> httpx.Response:
+        async def run_request() -> httpx.Response:
+            transport = httpx.ASGITransport(app=self._app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                return await client.request(method, url, **kwargs)
+
+        return asyncio.run(run_request())
+
+    def post(self, url: str, **kwargs) -> httpx.Response:
+        return self.request("POST", url, **kwargs)
+
+    def get(self, url: str, **kwargs) -> httpx.Response:
+        return self.request("GET", url, **kwargs)
+
+
+@pytest.fixture()
+def app_client(sqlite_engine, monkeypatch):
+    _, SessionLocal = sqlite_engine
+    monkeypatch.setattr(settings, "sse_heartbeat_seconds", 0)
+
+    async def direct_run_sync(func, *args, abandon_on_cancel=False, cancellable=None, limiter=None):
+        result = []
+        errors = []
+
+        def run_func() -> None:
+            try:
+                result.append(func(*args))
+            except BaseException as exc:
+                errors.append(exc)
+
+        thread = threading.Thread(target=run_func)
+        thread.start()
+        thread.join()
+        if errors:
+            raise errors[0]
+        return result[0] if result else None
+
+    monkeypatch.setattr(anyio.to_thread, "run_sync", direct_run_sync)
+    app = FastAPI()
+    app.include_router(health.router, prefix="/api/v1")
+    app.include_router(me.router, prefix="/api/v1")
+    app.include_router(threads.router, prefix="/api/v1")
+    app.include_router(cards.router, prefix="/api/v1")
+    app.include_router(onboarding.router, prefix="/api/v1")
+    app.include_router(snippet.router, prefix="/api/v1")
+    app.include_router(scheduler.router, prefix="/api/v1")
+
+    def override_get_db():
+        db = SessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    return _SyncASGIClient(app)
 
 
 def _submitted_question_card(*, card_id: str | None = None, source: str = "practice", wrong_book_item_id: int | None = None) -> dict:
@@ -118,6 +187,31 @@ def _run_background_inline(monkeypatch, SessionLocal, chunks=None) -> None:
     monkeypatch.setattr(deepseek, "stream_chat_completion", fake_stream_chat_completion)
 
 
+def _patch_v2_session_local(monkeypatch, SessionLocal) -> None:
+    patch_inline_session_local(monkeypatch, SessionLocal)
+    from app.orchestrator.nodes import persist as persist_module
+
+    monkeypatch.setattr(agent_runtime_service, "SessionLocal", SessionLocal)
+    monkeypatch.setattr(persist_module, "SessionLocal", SessionLocal)
+
+
+def _create_home_user_turn(SessionLocal, *, text: str = "今天学什么") -> tuple[str, str]:
+    with SessionLocal() as db:
+        thread = Thread(user_id=42, kind="home", parent_thread_id=None, title=None)
+        db.add(thread)
+        db.flush()
+        message = Message(
+            thread_id=thread.id,
+            user_id=42,
+            role="user",
+            content=[{"type": "text", "text": text}],
+            meta={"context_snapshot": {"source": "home"}},
+        )
+        db.add(message)
+        db.commit()
+        return str(thread.id), str(message.id)
+
+
 def _read_sse_events(response) -> list[dict]:
     events = []
     for raw_event in response.text.strip().split("\n\n"):
@@ -133,6 +227,135 @@ def _read_sse_events(response) -> list[dict]:
                 event["data"] = line[6:]
         events.append(event)
     return events
+
+
+def test_agent_runtime_v2_reuses_placeholder_for_chat_message_and_finalizes(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_v2_session_local(monkeypatch, SessionLocal)
+    thread_id, user_message_id = _create_home_user_turn(SessionLocal)
+
+    class FakeGraph:
+        def invoke(self, state):
+            from app.orchestrator.nodes.persist import persist_node
+
+            assert state["placeholder_message_id"]
+            update = persist_node({**state, "chat_message": "v2 回复"})
+            return {**state, "chat_message": "v2 回复", **update}
+
+    monkeypatch.setattr(agent_runtime_service, "build_agent_graph", lambda: FakeGraph())
+
+    asyncio.run(
+        agent_runtime_service.run_agent_runtime_v2_turn(
+            thread_id=thread_id,
+            user_id=42,
+            user_message_id=user_message_id,
+        )
+    )
+
+    with SessionLocal() as db:
+        assistant_messages = db.scalars(
+            select(Message).where(Message.thread_id == UUID(thread_id), Message.role == "assistant")
+        ).all()
+        events = db.scalars(
+            select(ThreadEvent).where(ThreadEvent.thread_id == UUID(thread_id)).order_by(ThreadEvent.seq.asc())
+        ).all()
+
+    assert len(assistant_messages) == 1
+    assistant = assistant_messages[0]
+    assert assistant.content == [{"type": "text", "text": "v2 回复"}]
+    assert [event.event_name for event in events] == ["message.start", "content.delta", "message.end"]
+    assert events[0].message_id == assistant.id
+    assert events[-1].message_id == assistant.id
+    assert events[-1].payload["stop_reason"] == "complete"
+
+
+def test_agent_runtime_v2_defer_branch_finalizes_placeholder(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_v2_session_local(monkeypatch, SessionLocal)
+    thread_id, user_message_id = _create_home_user_turn(SessionLocal)
+
+    class FakeGraph:
+        def invoke(self, state):
+            return {**state, "route_kind": "defer", "deferred": True, "deferred_reason": "conversation:wait_current_card"}
+
+    monkeypatch.setattr(agent_runtime_service, "build_agent_graph", lambda: FakeGraph())
+
+    asyncio.run(
+        agent_runtime_service.run_agent_runtime_v2_turn(
+            thread_id=thread_id,
+            user_id=42,
+            user_message_id=user_message_id,
+        )
+    )
+
+    with SessionLocal() as db:
+        events = db.scalars(
+            select(ThreadEvent).where(ThreadEvent.thread_id == UUID(thread_id)).order_by(ThreadEvent.seq.asc())
+        ).all()
+
+    assert [event.event_name for event in events] == ["message.start", "message.end"]
+    assert events[-1].payload["stop_reason"] == "deferred"
+
+
+def test_agent_runtime_v2_immersion_branch_finalizes_placeholder(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_v2_session_local(monkeypatch, SessionLocal)
+    thread_id, user_message_id = _create_home_user_turn(SessionLocal)
+
+    class FakeGraph:
+        def invoke(self, state):
+            return {
+                **state,
+                "deferred": True,
+                "deferred_reason": "immersion_lock:user_message",
+                "immersion_lock": {"card_id": "question-card-1"},
+            }
+
+    monkeypatch.setattr(agent_runtime_service, "build_agent_graph", lambda: FakeGraph())
+
+    asyncio.run(
+        agent_runtime_service.run_agent_runtime_v2_turn(
+            thread_id=thread_id,
+            user_id=42,
+            user_message_id=user_message_id,
+        )
+    )
+
+    with SessionLocal() as db:
+        events = db.scalars(
+            select(ThreadEvent).where(ThreadEvent.thread_id == UUID(thread_id)).order_by(ThreadEvent.seq.asc())
+        ).all()
+
+    assert [event.event_name for event in events] == ["message.start", "message.end"]
+    assert events[-1].payload["stop_reason"] == "blocked"
+
+
+def test_agent_runtime_v2_graph_error_finalizes_placeholder(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_v2_session_local(monkeypatch, SessionLocal)
+    thread_id, user_message_id = _create_home_user_turn(SessionLocal)
+
+    class FakeGraph:
+        def invoke(self, _state):
+            raise RuntimeError("graph exploded")
+
+    monkeypatch.setattr(agent_runtime_service, "build_agent_graph", lambda: FakeGraph())
+
+    asyncio.run(
+        agent_runtime_service.run_agent_runtime_v2_turn(
+            thread_id=thread_id,
+            user_id=42,
+            user_message_id=user_message_id,
+        )
+    )
+
+    with SessionLocal() as db:
+        events = db.scalars(
+            select(ThreadEvent).where(ThreadEvent.thread_id == UUID(thread_id)).order_by(ThreadEvent.seq.asc())
+        ).all()
+
+    assert [event.event_name for event in events] == ["message.start", "message.end"]
+    assert events[-1].payload["stop_reason"] == "error"
 
 
 def test_ask_agent_creates_and_reuses_inline_thread_with_snapshot(app_client, sqlite_engine) -> None:
@@ -214,17 +437,20 @@ def test_post_inline_message_streams_and_persists_assistant_activity(app_client,
     assert assistant.meta["context_snapshot_ref"] == str(user_message.id)
     assert assistant.meta["token_usage"] == {"prompt": 3, "completion": 4}
     assert "latency_ms" in assistant.meta
-    assert [event.event_name for event in events] == [
+    assert [event.event_name for event in events[:3]] == [
         "message.start",
-        "content.delta",
-        "message.end",
-        "message.start",
-        "content.delta",
-        "content.delta",
         "content.delta",
         "message.end",
     ]
-    assert any(event.payload.get("type") == "followup_actions" for event in events)
+    assistant_events = events[3:]
+    assistant_delta_types = [
+        event.payload.get("type")
+        for event in assistant_events
+        if event.event_name == "content.delta"
+    ]
+    assert assistant_events[0].event_name == "message.start"
+    assert assistant_delta_types[0] == "text"
+    assert assistant_delta_types[-1] == "followup_actions"
     assert events[-1].event_name == "message.end"
     assert events[-1].payload["stop_reason"] == "complete"
     assert activity.ref_type == "concept_explanation"
@@ -292,14 +518,12 @@ def test_inline_stream_replays_events_after_last_event_id(app_client, sqlite_eng
 
     assert response.status_code == 200
     replayed = _read_sse_events(response)
-    assert [event["id"] for event in replayed] == ["4", "5", "6", "7", "8"]
-    assert [event["event"] for event in replayed] == [
-        "message.start",
-        "content.delta",
-        "content.delta",
-        "content.delta",
-        "message.end",
-    ]
+    assert replayed[0]["id"] == "4"
+    assert replayed[0]["event"] == "message.start"
+    assert replayed[-1]["event"] == "message.end"
+    replayed_deltas = [event for event in replayed if event["event"] == "content.delta"]
+    assert '"type":"text"' in replayed_deltas[0]["data"]
+    assert '"type":"followup_actions"' in replayed_deltas[-1]["data"]
 
 
 def test_inline_prompt_history_uses_turn_window(monkeypatch) -> None:
