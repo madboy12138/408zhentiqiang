@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from app.services.onboarding.rules import (
     ExtractionResult,
     apply_extraction,
@@ -15,6 +17,7 @@ from app.services.onboarding.rules import (
 )
 from app.services.onboarding.stage import OnboardingStage
 from app.services.onboarding.state import OnboardingState
+from app.services.onboarding.time_context import default_exam_year
 
 
 def _state(**overrides) -> OnboardingState:
@@ -174,18 +177,15 @@ def test_vague_defer_at_collect_mode_triggers_smart_upgrade() -> None:
     auto_profile = transition.auto_filled.get("profile") or {}
     assert auto_profile.get("learning_mode") == "sequential"
     assert auto_profile.get("primary_subject") == "OS"
+    assert "vague_defer_stage_scoped" in transition.auto_filled_reasons
     assert "upgrade_from_default" in transition.auto_filled_reasons
 
 
 # -------------------- propose vs auto_commit on vague_defer --------------------
 
 
-def test_vague_defer_with_many_missing_fills_all_and_skips_propose() -> None:
-    """边界 #3 修复：'你看着办'不再卡在中段——所有 stage、缺多少字段都一次性兜底。
-
-    旧行为：缺 ≥2 字段时只写 pending_propose（无人消费），下一轮 agent 又再问一次。
-    新行为：vague_defer 一次性 auto_fill 全部缺失，next_stage = READY 让用户选诊断 vs 计划。
-    """
+def test_vague_defer_with_many_missing_only_fills_current_stage_and_skips_propose() -> None:
+    """vague_defer 在 COLLECT_TIME 只兜底时间字段，且不写 pending_propose。"""
     state = _state()  # 完全空，缺 4 sections + 5 profile
     state.current_stage = OnboardingStage.COLLECT_TIME
     extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
@@ -194,21 +194,20 @@ def test_vague_defer_with_many_missing_fills_all_and_skips_propose() -> None:
     auto_sections = transition.auto_filled.get("sections") or {}
     auto_profile = transition.auto_filled.get("profile") or {}
 
-    assert auto_sections == {"DS": "none", "CO": "none", "OS": "none", "CN": "none"}
-    assert auto_profile.get("daily_minutes_weekday") is not None
-    assert auto_profile.get("daily_minutes_weekend") is not None
-    assert auto_profile.get("learning_mode") == "sequential"
-    assert auto_profile.get("primary_subject") == "DS"  # 全 none 时按 SECTION_ORDER 取 DS
-    assert auto_profile.get("exam_year") is not None
+    assert auto_sections == {}
+    assert auto_profile == {
+        "daily_minutes_weekday": 120,
+        "daily_minutes_weekend": 180,
+    }
 
     assert transition.pending_propose is None
-    assert "vague_with_finish_intent" in transition.auto_filled_reasons
-    assert "upgrade_from_default" in transition.auto_filled_reasons
-    assert transition.next_stage == OnboardingStage.READY
+    assert "vague_defer_stage_scoped" in transition.auto_filled_reasons
+    assert "upgrade_from_default" not in transition.auto_filled_reasons
+    assert transition.next_stage == OnboardingStage.COLLECT_SECTIONS
 
 
-def test_vague_defer_at_collect_sections_fills_all_sections_and_profile() -> None:
-    """vague_defer 在 COLLECT_SECTIONS 阶段也应一次性兜底（不再分 stage）。"""
+def test_vague_defer_at_collect_sections_fills_sections_only() -> None:
+    """vague_defer 在 COLLECT_SECTIONS 阶段只应兜底 sections。"""
     state = _state()
     state.current_stage = OnboardingStage.COLLECT_SECTIONS
     extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
@@ -216,9 +215,10 @@ def test_vague_defer_at_collect_sections_fills_all_sections_and_profile() -> Non
 
     auto_sections = transition.auto_filled.get("sections") or {}
     auto_profile = transition.auto_filled.get("profile") or {}
-    assert len(auto_sections) == 4
-    assert auto_profile.get("learning_mode") == "sequential"
-    assert transition.next_stage == OnboardingStage.READY
+    assert auto_sections == {"DS": "none", "CO": "none", "OS": "none", "CN": "none"}
+    assert auto_profile == {}
+    assert "vague_defer_stage_scoped" in transition.auto_filled_reasons
+    assert transition.next_stage == OnboardingStage.COLLECT_TIME
 
 
 def test_clarify_alone_does_not_auto_fill() -> None:
@@ -260,6 +260,104 @@ def test_skip_to_plan_promotes_propose_path() -> None:
     assert auto_profile.get("learning_mode") == "sequential"
     assert auto_profile.get("primary_subject") == "CN"
     assert transition.next_stage == OnboardingStage.DONE_DIAGNOSTIC
+
+
+def test_vague_defer_welcome_only_fills_sections() -> None:
+    """WELCOME 的 vague_defer 只兜底 sections。"""
+    state = _state()
+    state.current_stage = OnboardingStage.WELCOME
+    extraction = ExtractionResult(
+        fields={},
+        intent="fill",
+        ambiguity_flags=["vague_defer"],
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.auto_filled.get("sections") == {
+        "DS": "none",
+        "CO": "none",
+        "OS": "none",
+        "CN": "none",
+    }
+    assert transition.auto_filled.get("profile", {}) == {}
+    assert "vague_defer_stage_scoped" in transition.auto_filled_reasons
+    assert transition.next_stage == OnboardingStage.COLLECT_TIME
+
+
+def test_vague_defer_collect_time_only_fills_minutes() -> None:
+    """COLLECT_TIME 的 vague_defer 只兜底 weekday/weekend minutes。"""
+    state = _state(sections={"DS": "basic", "CO": "basic", "OS": "none", "CN": "none"})
+    state.current_stage = OnboardingStage.COLLECT_TIME
+    extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
+    transition = apply_extraction(state, extraction)
+
+    assert "sections" not in transition.auto_filled
+    assert transition.auto_filled.get("profile") == {
+        "daily_minutes_weekday": 120,
+        "daily_minutes_weekend": 180,
+    }
+    assert "vague_defer_stage_scoped" in transition.auto_filled_reasons
+    assert transition.next_stage == OnboardingStage.COLLECT_MODE
+
+
+def test_vague_defer_collect_mode_only_fills_mode() -> None:
+    """COLLECT_MODE 的 vague_defer 只兜底 learning_mode/primary_subject。"""
+    state = _state(
+        sections={"DS": "basic", "CO": "basic", "OS": "none", "CN": "none"},
+        daily_minutes_weekday=120,
+        daily_minutes_weekend=180,
+    )
+    state.current_stage = OnboardingStage.COLLECT_MODE
+    extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
+    transition = apply_extraction(state, extraction)
+
+    assert "sections" not in transition.auto_filled
+    assert transition.auto_filled.get("profile") == {
+        "learning_mode": "sequential",
+        "primary_subject": "OS",
+    }
+    assert "vague_defer_stage_scoped" in transition.auto_filled_reasons
+    assert "upgrade_from_default" in transition.auto_filled_reasons
+    assert transition.next_stage == OnboardingStage.COLLECT_YEAR
+
+
+def test_vague_defer_collect_year_only_fills_year() -> None:
+    """COLLECT_YEAR 的 vague_defer 只兜底 exam_year。"""
+    today = date(2026, 4, 26)
+    state = _state(
+        sections={"DS": "basic", "CO": "basic", "OS": "none", "CN": "none"},
+        daily_minutes_weekday=120,
+        daily_minutes_weekend=180,
+        learning_mode="sequential",
+        primary_subject="OS",
+    )
+    state.current_stage = OnboardingStage.COLLECT_YEAR
+    extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
+    transition = apply_extraction(state, extraction, today=today)
+
+    assert "sections" not in transition.auto_filled
+    assert transition.auto_filled.get("profile") == {
+        "exam_year": default_exam_year(today),
+    }
+    assert "vague_defer_stage_scoped" in transition.auto_filled_reasons
+    assert transition.next_stage == OnboardingStage.READY
+
+
+def test_vague_defer_partial_fill_then_advance_stage() -> None:
+    """COLLECT_TIME 已 commit weekday 时，只兜底 weekend 并推进到 mode。"""
+    state = _state(sections={"DS": "basic", "CO": "basic", "OS": "none", "CN": "none"})
+    state.current_stage = OnboardingStage.COLLECT_TIME
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_weekday": 120}},
+        intent="fill",
+        ambiguity_flags=["vague_defer"],
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("profile") == {"daily_minutes_weekday": 120}
+    assert transition.auto_filled.get("profile") == {"daily_minutes_weekend": 180}
+    assert "vague_defer_stage_scoped" in transition.auto_filled_reasons
+    assert transition.next_stage == OnboardingStage.COLLECT_MODE
 
 
 # -------------------- meta_question 子流程 --------------------

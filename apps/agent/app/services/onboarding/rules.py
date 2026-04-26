@@ -199,6 +199,46 @@ def _compute_stop_signal_defaults(
     return fill
 
 
+def _compute_vague_defer_fill(
+    state: OnboardingState, committed: dict, auto_filled: dict, *, today: date
+) -> dict:
+    """vague_defer：只填当前 stage 该问的那一类字段。
+
+    与 _compute_stop_signal_defaults 不同：后者是用户明确终止信号（skip_to_plan /
+    start_diagnostic），把所有缺字段一把全填；前者是用户在当前问题上含糊
+    （"看你 / 先看看吧"），只针对当前 stage 该问的字段兜底，下一 stage 该问的
+    字段留给后续轮次继续问。
+    """
+    snapshot = _missing_after(state, committed, auto_filled)
+    fill: dict = {"sections": {}, "profile": {}}
+
+    current_stage = state.current_stage
+
+    if current_stage in (OnboardingStage.WELCOME, OnboardingStage.COLLECT_SECTIONS):
+        for sec in snapshot["missing_sections"]:
+            fill["sections"][sec] = "none"
+    elif current_stage == OnboardingStage.COLLECT_TIME:
+        for fname in snapshot["missing_profile"]:
+            if fname == "daily_minutes_weekday":
+                fill["profile"]["daily_minutes_weekday"] = _default_minutes(fname)
+            elif fname == "daily_minutes_weekend":
+                fill["profile"]["daily_minutes_weekend"] = _default_minutes(fname)
+    elif current_stage == OnboardingStage.COLLECT_MODE:
+        if (
+            "learning_mode" in snapshot["missing_profile"]
+            or "primary_subject" in snapshot["missing_profile"]
+        ):
+            mode_proposal = smart_mode_proposal(snapshot["sections_after"])
+            fill["profile"]["learning_mode"] = mode_proposal["learning_mode"]
+            fill["profile"]["primary_subject"] = mode_proposal["primary_subject"]
+    elif current_stage == OnboardingStage.COLLECT_YEAR:
+        if "exam_year" in snapshot["missing_profile"]:
+            fill["profile"]["exam_year"] = _default_year(today)
+    # READY / DONE_* / FREEFORM_ESCAPE 等不预期 vague_defer，留空 fill
+
+    return fill
+
+
 def _merge_fill(target: dict, fill: dict) -> None:
     """把 fill 合并进 target（committed 或 auto_filled）。"""
     if "sections" in fill and fill["sections"]:
@@ -335,15 +375,14 @@ def apply_extraction(
                 auto_filled["profile"]["daily_minutes_weekend"] = base_value
                 reasons.append("ambiguous_input")
 
-        # 3b. vague_defer = 广泛委托：不分 stage、不分缺多少字段，统一把所有缺失项
-        # 按 stop_signal 默认填齐（mode 走 smart_mode_proposal 永远 sequential + 最薄弱）。
+        # 3b. vague_defer = 当前 stage 上的委托：只填当前 stage 该问的那一类字段。
         # 不再写 pending_propose 池——原"propose 池等下一轮 yes 再消费"路径无人消费，
-        # 体感是 agent"短期失忆"；广泛委托一次性兜底反而更贴用户实际意图。
+        # 体感是 agent"短期失忆"；当前 stage 的委托直接兜底并继续推进。
         if "vague_defer" in flags:
-            fill = _compute_stop_signal_defaults(state, committed, auto_filled, today=today)
+            fill = _compute_vague_defer_fill(state, committed, auto_filled, today=today)
             _merge_fill(auto_filled, fill)
             if fill.get("sections") or fill.get("profile"):
-                reasons.append("vague_with_finish_intent")
+                reasons.append("vague_defer_stage_scoped")
             if "learning_mode" in (fill.get("profile") or {}):
                 reasons.append("upgrade_from_default")
 
