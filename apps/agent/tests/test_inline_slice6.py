@@ -236,6 +236,8 @@ def test_agent_runtime_v2_reuses_placeholder_for_chat_message_and_finalizes(app_
 
     class FakeGraph:
         def invoke(self, state):
+            with pytest.raises(RuntimeError, match="no running event loop"):
+                asyncio.get_running_loop()
             from app.orchestrator.nodes.persist import persist_node
 
             assert state["placeholder_message_id"]
