@@ -13,13 +13,14 @@
 - [后端数据库与迁移说明](../../docs/backend/数据库与迁移说明.md)
 - [录题工作流双端边界说明](../../docs/backend/录题工作流双端边界说明.md)
 
+> Windows 用户请通过 WSL2 进入仓库执行下面的命令；本仓库不再维护原生 Windows 入口与 `.ps1` 脚本。
+
 ## 1. 安装依赖
 
 ```bash
 cd apps/api
 python -m venv .venv
-# Windows PowerShell
-.\.venv\Scripts\Activate.ps1
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -92,7 +93,7 @@ uvicorn app.main:app --host 127.0.0.1 --reload --port 8000
 
 如果希望把日志统一收纳到仓库根目录的 `artifacts/logs/`，可以在仓库根执行：
 
-```powershell
+```bash
 npm run dev:api:logs
 ```
 
@@ -128,15 +129,15 @@ npm run test:api
 
 ```bash
 cd apps/api
-.\.venv\Scripts\python.exe scripts/check_backend_boundaries.py
-.\.venv\Scripts\python.exe -m pytest tests -q
-.\.venv\Scripts\python.exe -m compileall app
+.venv/bin/python scripts/check_backend_boundaries.py
+.venv/bin/python -m pytest tests -q
+.venv/bin/python -m compileall app
 ```
 
 可选 PostgreSQL smoke tests：
 
 ```bash
-# $env:TEST_POSTGRES_URL="postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang_test"
+# export TEST_POSTGRES_URL=postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang_test
 pytest apps/api/tests/test_migration_smoke.py -q
 pytest apps/api/tests/test_postgresql_smoke.py -q
 ```

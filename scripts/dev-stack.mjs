@@ -2,11 +2,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import readline from 'node:readline'
-import { execFile, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
-import { promisify } from 'node:util'
 
 import { resolveAgentDir, resolveAgentPython, resolveApiDir, resolveBackendPython } from './backend-python.mjs'
+import {
+  getListeningEntries as getRawListeningEntries,
+  getProcessEntries,
+  isProcessRunning,
+  killProcessTree
+} from './dev-processes.mjs'
 import {
   DEFAULT_API_BASE_URL,
   DEFAULT_AGENT_BASE_URL,
@@ -26,22 +31,12 @@ import {
   repoRoot
 } from './dev-config.mjs'
 
-const execFileAsync = promisify(execFile)
-
 const DEFAULT_COMMAND = 'start'
-const POWERSHELL = process.platform === 'win32' ? 'powershell.exe' : 'pwsh'
-const TASKKILL = process.platform === 'win32' ? 'taskkill.exe' : ''
 const apiDir = resolveApiDir()
 const agentDir = resolveAgentDir()
 const frontendStartScript = path.join(repoRoot, 'scripts', 'start-vite-dev.mjs')
 const viteBinPath = path.join(repoRoot, 'node_modules', 'vite', 'bin', 'vite.js')
 const fixedPorts = DEV_SERVICES.map((service) => service.port)
-
-function ensureWindows() {
-  if (process.platform !== 'win32') {
-    throw new Error('固定端口开发编排当前仅支持 Windows PowerShell 环境。')
-  }
-}
 
 function normalizeText(value = '') {
   return String(value || '')
@@ -92,164 +87,66 @@ function formatSecretFingerprint(value = '') {
   return `<set len=${text.length} suffix=${text.slice(-4)}>`
 }
 
-async function runPowerShell(script) {
-  const { stdout } = await execFileAsync(
-    POWERSHELL,
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
-    {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      windowsHide: true,
-      maxBuffer: 10 * 1024 * 1024
-    }
-  )
-
-  return stdout.trim()
-}
-
-async function runPowerShellJson(script) {
-  const stdout = await runPowerShell(script)
-  if (!stdout) return []
-  return toArray(JSON.parse(stdout))
-}
-
 async function getListeningEntries(ports = fixedPorts) {
-  const script = `
-$ports = @(${ports.join(',')})
-$processMap = @{}
-$reloadChildrenByParent = @{}
-Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object {
-  $processMap[[string]$_.ProcessId] = $_
-  $commandLine = [string]$_.CommandLine
-  $match = [regex]::Match($commandLine, 'spawn_main\\(parent_pid=(\\d+)')
-  if ($match.Success) {
-    $parentPid = [string]$match.Groups[1].Value
-    if (-not $reloadChildrenByParent.ContainsKey($parentPid)) {
-      $reloadChildrenByParent[$parentPid] = @()
-    }
-    $reloadChildrenByParent[$parentPid] += $_
+  const entries = await getRawListeningEntries(ports)
+  if (entries.length === 0) {
+    return []
   }
-}
-$items = @(
-  Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
-    Where-Object { $ports -contains $_.LocalPort } |
-    Sort-Object LocalPort |
-    ForEach-Object {
-      $processInfo = $processMap[[string]$_.OwningProcess]
-      $reloadChildren = @()
-      if ($reloadChildrenByParent.ContainsKey([string]$_.OwningProcess)) {
-        $reloadChildren = @(
-          $reloadChildrenByParent[[string]$_.OwningProcess] |
-            Sort-Object ProcessId |
-            ForEach-Object {
-              [PSCustomObject]@{
-                processId = [int]$_.ProcessId
-                parentProcessId = [int]$_.ParentProcessId
-                name = [string]$_.Name
-                executablePath = [string]$_.ExecutablePath
-                commandLine = [string]$_.CommandLine
-              }
-            }
-        )
-      }
-      [PSCustomObject]@{
-        localPort = [int]$_.LocalPort
-        localAddress = [string]$_.LocalAddress
-        processId = [int]$_.OwningProcess
-        name = [string]$processInfo.Name
-        executablePath = [string]$processInfo.ExecutablePath
-        commandLine = [string]$processInfo.CommandLine
-        reloadChildren = $reloadChildren
-      }
+
+  // 探测 uvicorn --reload spawn 出来的子进程（命令行里带 multiprocessing.spawn + parent_pid=N），
+  // 用于 isRepoUvicornReloadOrphan 判断 reload 父进程死了之后子进程还在监听端口的边缘情况。
+  const allProcesses = await getProcessEntries()
+  const reloadChildrenByParent = new Map()
+  for (const proc of allProcesses) {
+    const cmd = proc.commandLine || ''
+    const match = cmd.match(/parent_pid=(\d+)/)
+    if (!match) continue
+    if (!cmd.includes('multiprocessing.spawn')) continue
+    const parentPid = Number(match[1])
+    if (!Number.isInteger(parentPid)) continue
+    if (!reloadChildrenByParent.has(parentPid)) {
+      reloadChildrenByParent.set(parentPid, [])
     }
-)
+    reloadChildrenByParent.get(parentPid).push({
+      processId: proc.processId,
+      parentProcessId: parentPid,
+      name: proc.name,
+      executablePath: proc.executablePath,
+      commandLine: proc.commandLine
+    })
+  }
 
-if ($items.Count -eq 0) {
-  '[]'
-} else {
-  $items | ConvertTo-Json -Depth 4 -Compress
-}
-`
-
-  return await runPowerShellJson(script)
-}
-
-async function isProcessRunning(pid) {
-  if (!pid) return false
-
-  const script = `
-$process = Get-Process -Id ${Number(pid)} -ErrorAction SilentlyContinue
-if ($null -eq $process) {
-  'false'
-} else {
-  'true'
-}
-`
-
-  return (await runPowerShell(script)) === 'true'
+  return entries.map((entry) => ({
+    ...entry,
+    reloadChildren: reloadChildrenByParent.get(Number(entry.processId)) || []
+  }))
 }
 
 async function findNonDefaultRepoBackends() {
-  const escapedApiDir = apiDir.replace(/'/g, "''")
-  const escapedAgentDir = agentDir.replace(/'/g, "''")
-  const script = `
-$backendConfigs = @(
-  @{ dir = '${escapedApiDir}'; port = 8000; key = 'api' },
-  @{ dir = '${escapedAgentDir}'; port = 8100; key = 'agent' }
-)
-$items = @(
-  Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-    Where-Object {
-      $commandLine = [string]$_.CommandLine
-      $executablePath = [string]$_.ExecutablePath
-      $processName = [string]$_.Name
-      $isRepoBackend = $commandLine -and (
-        (
-          $commandLine.IndexOf('uvicorn', [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
-          $commandLine.IndexOf('app.main:app', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
-        ) -or
-        $commandLine.IndexOf('start_admin_e2e_backend.py', [System.StringComparison]::OrdinalIgnoreCase) -ge 0
-      )
-      $isShellProcess = $processName -and (
-        $processName.Equals('powershell.exe', [System.StringComparison]::OrdinalIgnoreCase) -or
-        $processName.Equals('pwsh.exe', [System.StringComparison]::OrdinalIgnoreCase)
-      )
-      $isNonDefaultRepoBackend = $false
-      foreach ($config in $backendConfigs) {
-        $backendDir = [string]$config.dir
-        $defaultPort = [string]$config.port
-        $hasRepoPath = (
-          ($commandLine -and $commandLine.IndexOf($backendDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) -or
-          ($executablePath -and $executablePath.IndexOf($backendDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
-        )
-        $isDefaultPort = $commandLine -and
-          $commandLine.IndexOf("--port $defaultPort", [System.StringComparison]::OrdinalIgnoreCase) -ge 0
-        if (-not $isShellProcess -and $hasRepoPath -and $isRepoBackend -and -not $isDefaultPort) {
-          $isNonDefaultRepoBackend = $true
-        }
-      }
+  const allProcesses = await getProcessEntries()
+  const backendConfigs = [
+    { dir: apiDir, port: 8000, key: 'api' },
+    { dir: agentDir, port: 8100, key: 'agent' }
+  ]
 
-      $isNonDefaultRepoBackend
-    } |
-    Sort-Object ProcessId |
-    ForEach-Object {
-      [PSCustomObject]@{
-        processId = [int]$_.ProcessId
-        name = [string]$_.Name
-        executablePath = [string]$_.ExecutablePath
-        commandLine = [string]$_.CommandLine
+  return allProcesses.filter((proc) => {
+    const commandLine = proc.commandLine || ''
+    const executablePath = proc.executablePath || ''
+    const isRepoBackend =
+      (includesCI(commandLine, 'uvicorn') && includesCI(commandLine, 'app.main:app')) ||
+      includesCI(commandLine, 'start_admin_e2e_backend.py')
+    if (!isRepoBackend) return false
+
+    for (const config of backendConfigs) {
+      const hasRepoPath =
+        includesCI(commandLine, config.dir) || includesCI(executablePath, config.dir)
+      const isDefaultPort = includesCI(commandLine, `--port ${config.port}`)
+      if (hasRepoPath && !isDefaultPort) {
+        return true
       }
     }
-)
-
-if ($items.Count -eq 0) {
-  '[]'
-} else {
-  $items | ConvertTo-Json -Depth 4 -Compress
-}
-`
-
-  return await runPowerShellJson(script)
+    return false
+  })
 }
 
 function resolveWorkspaceDir(service) {
@@ -343,39 +240,6 @@ function formatListener(listener) {
     return `PID ${listener.processId} (uvicorn reload parent missing) ${childSummary}`
   }
   return `PID ${listener.processId} (${listener.name || 'unknown'}) ${truncateText(listener.commandLine)}`
-}
-
-async function killProcessTree(pid) {
-  if (!pid) return
-
-  try {
-    await execFileAsync(TASKKILL, ['/PID', String(pid), '/T', '/F'], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-      windowsHide: true,
-      maxBuffer: 1024 * 1024
-    })
-  } catch (error) {
-    const stdout = String(error?.stdout || '')
-    const stderr = String(error?.stderr || '')
-    const combinedOutput = `${stdout}\n${stderr}`
-    const stillRunning = await isProcessRunning(pid)
-    if (!stillRunning) {
-      return
-    }
-    if (
-      combinedOutput.includes('not found') ||
-      combinedOutput.includes('没有找到') ||
-      combinedOutput.includes('没有运行的任务') ||
-      combinedOutput.includes('没有运行的实例') ||
-      combinedOutput.includes('没找到进程') ||
-      combinedOutput.includes('没有找到进程') ||
-      combinedOutput.includes('no running instance')
-    ) {
-      return
-    }
-    throw error
-  }
 }
 
 function cleanupRuntimeFiles(serviceStates) {
@@ -606,8 +470,6 @@ function printDoctorServiceState(state) {
 }
 
 async function commandDoctor() {
-  ensureWindows()
-
   const serviceStates = await inspectServices()
   const backendHealthStates = await Promise.all(
     DEV_SERVICES.filter((service) => service.type === 'backend').map(async (service) => ({
@@ -733,8 +595,6 @@ async function commandDoctor() {
 }
 
 async function commandStop() {
-  ensureWindows()
-
   const serviceStates = await inspectServices()
   const repoStates = serviceStates.filter((state) => state.occupancy === 'repo')
   let stopError = null
@@ -763,8 +623,6 @@ async function commandStop() {
 }
 
 async function commandStart() {
-  ensureWindows()
-
   const serviceStates = await inspectServices()
   const nonRepoStates = serviceStates.filter((state) => state.occupancy === 'other')
   if (nonRepoStates.length > 0) {

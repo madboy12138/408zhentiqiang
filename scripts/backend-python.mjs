@@ -19,7 +19,6 @@ export function resolveAgentDir(agentDir = defaultAgentDir) {
 
 function getPythonCandidates(workspaceDir, extraCandidates = []) {
   return [
-    path.join(workspaceDir, '.venv', 'Scripts', 'python.exe'),
     path.join(workspaceDir, '.venv', 'bin', 'python'),
     ...extraCandidates,
   ]
@@ -79,9 +78,8 @@ export function resolveBackendPython(apiDir = defaultApiDir, options = {}) {
 }
 
 export function resolveAgentPython(agentDir = defaultAgentDir) {
-  const fallbackCommands = process.platform === 'win32' ? ['py'] : ['python3', 'python']
+  const fallbackCommands = ['python3', 'python']
   const extraCandidates = [
-    path.join(repoRoot, '.venv', 'Scripts', 'python.exe'),
     path.join(repoRoot, '.venv', 'bin', 'python'),
   ]
   return resolveBackendPython(agentDir, {
@@ -94,16 +92,10 @@ export function resolveAgentPython(agentDir = defaultAgentDir) {
 
 function shellQuote(argument) {
   const value = String(argument)
-  const safePattern = process.platform === 'win32'
-    ? /^[A-Za-z0-9_./:\\:=-]+$/
-    : /^[A-Za-z0-9_./:@%+=,-]+$/
+  const safePattern = /^[A-Za-z0-9_./:@%+=,-]+$/
 
   if (safePattern.test(value)) {
     return value
-  }
-
-  if (process.platform === 'win32') {
-    return `"${value.replace(/"/g, '""')}"`
   }
 
   return `'${value.replace(/'/g, `'\\''`)}'`

@@ -37,13 +37,13 @@
 
 1. 已安装依赖：
 
-```powershell
+```bash
 npm install
 ```
 
 2. 已安装并登录 `ngrok`：
 
-```powershell
+```bash
 npm run dev:ngrok:auth -- -Authtoken <你的 ngrok token>
 ```
 
@@ -57,7 +57,7 @@ npm run dev:ngrok:auth -- -Authtoken <你的 ngrok token>
 
 先单开一个终端：
 
-```powershell
+```bash
 npm run dev:api:public
 ```
 
@@ -67,7 +67,7 @@ npm run dev:api:public
 
 再开一个终端：
 
-```powershell
+```bash
 npm run dev:web:public:dist
 ```
 
@@ -84,7 +84,7 @@ npm run dev:web:public:dist
 
 第三个终端执行：
 
-```powershell
+```bash
 npm run dev:ngrok:web
 ```
 
@@ -110,7 +110,7 @@ https://web-demo.ngrok-free.app/mock-exam
 
 ## 常用命令清单
 
-```powershell
+```bash
 npm run dev:ngrok:auth -- -Authtoken <你的 ngrok token>
 npm run dev:api:public
 npm run dev:web:public:dist
@@ -134,7 +134,7 @@ npm run dev:api:stop
 
 如果你走的是旧的 Vite 开发模式，通常说明后端没有放行当前学习端公网域名。重新执行：
 
-```powershell
+```bash
 npm run dev:api:stop
 npm run dev:api:public -- -FrontendOrigin https://当前最新的学习端域名
 ```
@@ -143,7 +143,7 @@ npm run dev:api:public -- -FrontendOrigin https://当前最新的学习端域名
 
 通常说明学习端不是通过生产静态文件模式重新构建，或者仍然跑在旧的 Vite 开发服上。优先重新执行：
 
-```powershell
+```bash
 npm run dev:web:public:dist
 ```
 
@@ -152,5 +152,5 @@ npm run dev:web:public:dist
 确认：
 
 - 已安装 `ngrok`
-- `ngrok.exe` 已加入系统 `PATH`
+- `ngrok` 已加入系统 `PATH`
 - 已执行 `npm run dev:ngrok:auth -- -Authtoken <token>`
