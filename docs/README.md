@@ -45,6 +45,7 @@
 - [考试复盘主观题待办](../apps/web/docs/考试复盘主观题待办.md)
 - [后端数据库与迁移说明](backend/数据库与迁移说明.md)
 - [临时外网访问（ngrok）说明](dev/临时外网访问-ngrok.md)
+- [Windows-WSL2 开发环境迁移方案](dev/Windows-WSL2-开发环境.md)
 
 ## 策略与架构
 
