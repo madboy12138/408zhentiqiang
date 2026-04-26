@@ -412,3 +412,143 @@ def test_alias_standard_codes_still_pass_baseline() -> None:
 
     assert transition.committed.get("sections") == {"DS": "basic"}
     assert transition.rejected == []
+
+
+# -------------------- 边界 #1：updates（用户改主意识别） --------------------
+
+
+def test_update_first_set_does_not_count_as_update() -> None:
+    """state 字段为空时本轮 commit 是首次设置，updates 应为空。"""
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_weekday": 120}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("profile", {}).get("daily_minutes_weekday") == 120
+    assert transition.updates == {}
+
+
+def test_update_profile_overwrite_recorded() -> None:
+    """state 已有非空值且新值不同时记 update。"""
+    state = _state(daily_minutes_weekday=120)
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_weekday": 180}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("profile", {}).get("daily_minutes_weekday") == 180
+    assert transition.updates == {"profile": {"daily_minutes_weekday": (120, 180)}}
+
+
+def test_update_profile_same_value_not_an_update() -> None:
+    """同值重申不记 update（committed 仍写）。"""
+    state = _state(daily_minutes_weekday=120)
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_weekday": 120}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("profile", {}).get("daily_minutes_weekday") == 120
+    assert transition.updates == {}
+
+
+def test_update_profile_rejected_value_no_update() -> None:
+    """改成无效值走 rejected，state 没变 → updates 不记。"""
+    state = _state(daily_minutes_weekday=120)
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_weekday": 30}},  # 越界
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    rejected_names = {name for name, _ in transition.rejected}
+    assert "daily_minutes_weekday" in rejected_names
+    assert transition.updates == {}
+    assert "daily_minutes_weekday" not in transition.committed.get("profile", {})
+
+
+def test_update_section_level_overwrite_recorded() -> None:
+    """section 已有 level 被改 → updates.sections 记 (old, new)。"""
+    state = _state(sections={"DS": "basic"})
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "DS", "level": "intermediate"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {"DS": "intermediate"}
+    assert transition.updates == {"sections": {"DS": ("basic", "intermediate")}}
+
+
+def test_update_multiple_fields_simultaneously() -> None:
+    """一轮里同时改两个字段 → updates 含两条。"""
+    state = _state(
+        daily_minutes_weekday=120,
+        daily_minutes_weekend=180,
+    )
+    extraction = ExtractionResult(
+        fields={
+            "profile": {
+                "daily_minutes_weekday": 150,
+                "daily_minutes_weekend": 240,
+            }
+        },
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.updates == {
+        "profile": {
+            "daily_minutes_weekday": (120, 150),
+            "daily_minutes_weekend": (180, 240),
+        }
+    }
+
+
+def test_update_learning_mode_changed() -> None:
+    """learning_mode 改也记 update。"""
+    state = _state(learning_mode="sequential", primary_subject="DS")
+    extraction = ExtractionResult(
+        fields={"profile": {"learning_mode": "parallel"}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.updates == {"profile": {"learning_mode": ("sequential", "parallel")}}
+
+
+def test_update_mixed_first_set_and_overwrite() -> None:
+    """一个字段首次设置 + 另一个字段被改 → updates 只含被改的那条。"""
+    state = _state(daily_minutes_weekday=120)  # weekend 仍为 None
+    extraction = ExtractionResult(
+        fields={
+            "profile": {
+                "daily_minutes_weekday": 150,  # update
+                "daily_minutes_weekend": 240,  # 首次
+            }
+        },
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("profile") == {
+        "daily_minutes_weekday": 150,
+        "daily_minutes_weekend": 240,
+    }
+    assert transition.updates == {"profile": {"daily_minutes_weekday": (120, 150)}}
+
+
+def test_update_exam_year_changed() -> None:
+    """exam_year 改也记 update。"""
+    state = _state(exam_year=2027)
+    extraction = ExtractionResult(
+        fields={"profile": {"exam_year": 2028}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.updates == {"profile": {"exam_year": (2027, 2028)}}

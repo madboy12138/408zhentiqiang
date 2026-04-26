@@ -113,6 +113,7 @@ def _humanize_this_turn(transition: StateTransition) -> dict:
         "auto_filled": transition.auto_filled,
         "auto_filled_reasons": transition.auto_filled_reasons,
         "rejected": transition.rejected,
+        "updates": transition.updates,
         "next_stage": transition.next_stage.value,
     }
 
@@ -171,11 +172,33 @@ async def call_reply_llm(
 # ---------- 模板 reply 兜底 ----------
 
 
+def _humanize_section_update(section: str, old: str, new: str) -> str:
+    sec = _humanize_section(section)
+    old_h = _humanize_level(old) or old
+    new_h = _humanize_level(new) or new
+    return f"{sec} 程度从'{old_h}'改成'{new_h}'"
+
+
+def _humanize_profile_update(field_name: str, old: Any, new: Any) -> str:
+    if field_name == "daily_minutes_weekday":
+        return f"工作日时间从 {_humanize_minutes(old)}改成 {_humanize_minutes(new)}"
+    if field_name == "daily_minutes_weekend":
+        return f"周末时间从 {_humanize_minutes(old)}改成 {_humanize_minutes(new)}"
+    if field_name == "learning_mode":
+        return f"节奏从'{_humanize_mode(old)}'改成'{_humanize_mode(new)}'"
+    if field_name == "primary_subject":
+        return f"主攻科目从 {_humanize_section(old)} 改成 {_humanize_section(new)}"
+    if field_name == "exam_year":
+        return f"考研年份从 {old} 年改成 {new} 年"
+    return ""
+
+
 def compose_template_reply(state: OnboardingState, transition: StateTransition) -> str:
     """LLM 失败时的 fallback。基于 transition 拼一个能用的回复。"""
     next_stage = transition.next_stage
     auto_filled = transition.auto_filled or {}
     rejected = transition.rejected or []
+    updates = transition.updates or {}
 
     parts: list[str] = []
 
@@ -187,6 +210,19 @@ def compose_template_reply(state: OnboardingState, transition: StateTransition) 
             if fname == "exam_year":
                 parts.append("考研年份请在最近两三届里挑一年（比如 2027）。")
                 break
+
+    if updates:
+        update_bits: list[str] = []
+        for section, value in (updates.get("sections") or {}).items():
+            old, new = value
+            update_bits.append(_humanize_section_update(section, old, new))
+        for fname, value in (updates.get("profile") or {}).items():
+            old, new = value
+            sentence = _humanize_profile_update(fname, old, new)
+            if sentence:
+                update_bits.append(sentence)
+        if update_bits:
+            parts.append("好，" + "、".join(update_bits) + "。")
 
     if auto_filled:
         sections = auto_filled.get("sections") or {}

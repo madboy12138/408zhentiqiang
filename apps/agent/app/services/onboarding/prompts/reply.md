@@ -40,6 +40,19 @@ version: "v1.0"
   
   想改的话直接告诉我哦～"
 
+**有 updates 字段时（用户改主意，必须显式承认）**：
+this_turn.updates 表示用户把已有非空字段改成了新值，结构是 `{"sections": {DS: [old, new]}, "profile": {weekday: [old, new]}}`。
+对每条用"改成 / 更新为"动词 + **明确引用旧值**，让用户感到 agent 注意到了修改、知道改前是什么。
+学科名用中文（数据结构 / 计算机组成 / 操作系统 / 计算机网络），level / mode 用日常说法，时长用"小时"。
+不要再把同字段的新值在 committed 里再说一遍（避免"工作日改成 3 小时，工作日 3 小时记下了"重复）。
+
+  示例：
+  updates.profile.daily_minutes_weekday: [120, 180]
+  → "好，工作日时间从 2 小时改成了 3 小时。"
+
+  updates.sections.DS: ["basic", "intermediate"]
+  → "数据结构 程度更新为'学过有印象'（之前是'知道点皮毛'）。"
+
 **有 rejected 字段时**：
 温和指出 + 给"日常合理范围"的人话表达（不要写出"60-720" 这种边界数字）。
 
@@ -94,3 +107,17 @@ Output: {"reply": "建档完成！要先做 8 题诊断（约 3 分钟，会让�
 本轮 auto_filled: 4 sections=none + weekday/weekend/mode/primary_subject + exam_year（reason=stop_signal_with_missing）
 next_stage: DONE_PLAN
 Output: {"reply": "好的，缺的几项我先帮你填了：四科都按零基础、工作日 2 小时、周末 3 小时、一门一门攻先攻 DS、2027 年考。\n\n任何一项想改告诉我，正在为你生成计划..."}
+
+【示例 6：用户改主意 update profile】
+state.profile.daily_minutes_weekday=120
+本轮 commit: weekday=180
+本轮 updates: {"profile": {"daily_minutes_weekday": [120, 180]}}
+next_stage: COLLECT_MODE
+Output: {"reply": "好，工作日时间从 2 小时改成了 3 小时。节奏想一门一门攻还是几门同时推？"}
+
+【示例 7：用户改主意 update section level】
+state.sections.DS="basic"
+本轮 commit: sections.DS=intermediate
+本轮 updates: {"sections": {"DS": ["basic", "intermediate"]}}
+next_stage: COLLECT_TIME
+Output: {"reply": "数据结构 程度更新为'学过有印象'（之前是'知道点皮毛'）。工作日和周末每天大概能学多久？"}

@@ -54,6 +54,9 @@ class StateTransition:
     next_stage: OnboardingStage = OnboardingStage.WELCOME
     auto_filled_reasons: list[str] = field(default_factory=list)   # 审计 reason
     intent: str = "none"
+    # 字段从已有值被覆盖：{"sections": {DS: (old, new)}, "profile": {weekday: (old, new)}}
+    # 仅当 state 当前值非空、本轮 commit 新值且新值 ≠ 旧值时记录；同值重申、首次设置、auto_filled 不进。
+    updates: dict[str, dict[str, tuple]] = field(default_factory=dict)
 
     def has_changes(self) -> bool:
         return bool(self.committed) or bool(self.auto_filled) or bool(self.rejected)
@@ -362,7 +365,28 @@ def apply_extraction(
 
         transition.next_stage = _compute_next_stage(state, committed, auto_filled)
 
-    # 4. 清理：committed 里若有 sections / profile 都为空，清掉
+    # 4. 计算 updates：本轮 committed 中的字段在 state 已有非空值且新值不同 → 记 (old, new)
+    updates: dict[str, dict[str, tuple]] = {}
+    for section, level in (committed.get("sections") or {}).items():
+        prior = state.sections.get(section)
+        if prior is not None and prior != level:
+            updates.setdefault("sections", {})[section] = (prior, level)
+    _PROFILE_FIELDS = (
+        "daily_minutes_weekday",
+        "daily_minutes_weekend",
+        "learning_mode",
+        "primary_subject",
+        "exam_year",
+    )
+    for fname in _PROFILE_FIELDS:
+        if fname not in (committed.get("profile") or {}):
+            continue
+        new_value = committed["profile"][fname]
+        prior = getattr(state, fname, None)
+        if prior is not None and prior != new_value:
+            updates.setdefault("profile", {})[fname] = (prior, new_value)
+
+    # 5. 清理：committed 里若有 sections / profile 都为空，清掉
     if not committed["sections"]:
         committed.pop("sections")
     if not committed["profile"]:
@@ -376,6 +400,7 @@ def apply_extraction(
     transition.auto_filled = auto_filled
     transition.rejected = rejected
     transition.auto_filled_reasons = reasons
+    transition.updates = updates
     return transition
 
 
