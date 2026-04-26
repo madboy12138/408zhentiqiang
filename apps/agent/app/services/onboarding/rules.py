@@ -333,35 +333,17 @@ def apply_extraction(
                 auto_filled["profile"]["daily_minutes_weekend"] = base_value
                 reasons.append("ambiguous_input")
 
-        # 3b. 处理 vague_defer：propose vs auto_commit
+        # 3b. vague_defer = 广泛委托：不分 stage、不分缺多少字段，统一把所有缺失项
+        # 按 stop_signal 默认填齐（mode 走 smart_mode_proposal 永远 sequential + 最薄弱）。
+        # 不再写 pending_propose 池——原"propose 池等下一轮 yes 再消费"路径无人消费，
+        # 体感是 agent"短期失忆"；广泛委托一次性兜底反而更贴用户实际意图。
         if "vague_defer" in flags:
-            snapshot = _missing_after(state, committed, auto_filled)
-            close_to_completion = (
-                len(snapshot["missing_sections"]) + len(snapshot["missing_profile"]) <= 1
-            )
-            propose_fill = _compute_stop_signal_defaults(state, committed, auto_filled, today=today)
-            if close_to_completion:
-                _merge_fill(auto_filled, propose_fill)
-                if propose_fill.get("sections") or propose_fill.get("profile"):
-                    reasons.append("vague_with_finish_intent")
-                if "learning_mode" in (propose_fill.get("profile") or {}):
-                    reasons.append("upgrade_from_default")
-            else:
-                # 进 propose 池（不 commit）
-                transition.pending_propose = propose_fill
-
-        # 3c. 模式智能升级（Q4：用户不主动给 mode 时永远 sequential + 最薄弱）
-        # 触发条件：本轮没明示 mode，且 state 也没 mode，且当前在 COLLECT_MODE 阶段
-        snapshot_for_mode = _missing_after(state, committed, auto_filled)
-        if (
-            "learning_mode" in snapshot_for_mode["missing_profile"]
-            and state.current_stage == OnboardingStage.COLLECT_MODE
-            and ("vague_defer" in flags or intent == "clarify")
-        ):
-            proposal = smart_mode_proposal(snapshot_for_mode["sections_after"])
-            auto_filled["profile"]["learning_mode"] = proposal["learning_mode"]
-            auto_filled["profile"]["primary_subject"] = proposal["primary_subject"]
-            reasons.append("upgrade_from_default")
+            fill = _compute_stop_signal_defaults(state, committed, auto_filled, today=today)
+            _merge_fill(auto_filled, fill)
+            if fill.get("sections") or fill.get("profile"):
+                reasons.append("vague_with_finish_intent")
+            if "learning_mode" in (fill.get("profile") or {}):
+                reasons.append("upgrade_from_default")
 
         transition.next_stage = _compute_next_stage(state, committed, auto_filled)
 

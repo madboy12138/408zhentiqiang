@@ -180,17 +180,66 @@ def test_vague_defer_at_collect_mode_triggers_smart_upgrade() -> None:
 # -------------------- propose vs auto_commit on vague_defer --------------------
 
 
-def test_vague_defer_mid_stream_propose_only_no_commit() -> None:
-    """v3 happy bug 2 回归（一半）：用户中段说'随便'但还缺多个字段，进 propose 池不 commit。"""
+def test_vague_defer_with_many_missing_fills_all_and_skips_propose() -> None:
+    """边界 #3 修复：'你看着办'不再卡在中段——所有 stage、缺多少字段都一次性兜底。
+
+    旧行为：缺 ≥2 字段时只写 pending_propose（无人消费），下一轮 agent 又再问一次。
+    新行为：vague_defer 一次性 auto_fill 全部缺失，next_stage = READY 让用户选诊断 vs 计划。
+    """
     state = _state()  # 完全空，缺 4 sections + 5 profile
     state.current_stage = OnboardingStage.COLLECT_TIME
     extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
     transition = apply_extraction(state, extraction)
 
-    assert transition.committed == {}
-    # 缺字段太多 → 不 close_to_completion → 进 propose
-    assert transition.pending_propose is not None
-    assert "vague_with_finish_intent" not in transition.auto_filled_reasons
+    auto_sections = transition.auto_filled.get("sections") or {}
+    auto_profile = transition.auto_filled.get("profile") or {}
+
+    assert auto_sections == {"DS": "none", "CO": "none", "OS": "none", "CN": "none"}
+    assert auto_profile.get("daily_minutes_weekday") is not None
+    assert auto_profile.get("daily_minutes_weekend") is not None
+    assert auto_profile.get("learning_mode") == "sequential"
+    assert auto_profile.get("primary_subject") == "DS"  # 全 none 时按 SECTION_ORDER 取 DS
+    assert auto_profile.get("exam_year") is not None
+
+    assert transition.pending_propose is None
+    assert "vague_with_finish_intent" in transition.auto_filled_reasons
+    assert "upgrade_from_default" in transition.auto_filled_reasons
+    assert transition.next_stage == OnboardingStage.READY
+
+
+def test_vague_defer_at_collect_sections_fills_all_sections_and_profile() -> None:
+    """vague_defer 在 COLLECT_SECTIONS 阶段也应一次性兜底（不再分 stage）。"""
+    state = _state()
+    state.current_stage = OnboardingStage.COLLECT_SECTIONS
+    extraction = ExtractionResult(intent="fill", ambiguity_flags=["vague_defer"])
+    transition = apply_extraction(state, extraction)
+
+    auto_sections = transition.auto_filled.get("sections") or {}
+    auto_profile = transition.auto_filled.get("profile") or {}
+    assert len(auto_sections) == 4
+    assert auto_profile.get("learning_mode") == "sequential"
+    assert transition.next_stage == OnboardingStage.READY
+
+
+def test_clarify_alone_does_not_auto_fill() -> None:
+    """边界 #3 配套：intent=clarify 但没 vague_defer 时不应自动填——
+    那是用户'我没听懂'，不是'你帮我决定'。原 3c 块对 clarify 的智能升级已删除。
+    """
+    state = _state(
+        sections={"DS": "basic", "CO": "basic", "OS": "none", "CN": "none"},
+        daily_minutes_weekday=120,
+        daily_minutes_weekend=180,
+        exam_year=2027,
+    )
+    state.current_stage = OnboardingStage.COLLECT_MODE
+    extraction = ExtractionResult(intent="clarify", ambiguity_flags=[])  # 无 vague_defer
+    transition = apply_extraction(state, extraction)
+
+    auto_profile = transition.auto_filled.get("profile") or {}
+    assert "learning_mode" not in auto_profile
+    assert "primary_subject" not in auto_profile
+    # 仍卡在 COLLECT_MODE，等用户回话
+    assert transition.next_stage == OnboardingStage.COLLECT_MODE
 
 
 def test_skip_to_plan_promotes_propose_path() -> None:
