@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -11,6 +12,10 @@ from app.services import deepseek
 
 
 ROUTER_TOOL_NAME = "route_agent_event"
+
+
+def _json_dumps(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
 
 
 class RouterDecision(BaseModel):
@@ -76,13 +81,21 @@ ROUTER_TOOL_CHOICE = {"type": "function", "function": {"name": ROUTER_TOOL_NAME}
 
 def _router_messages(state: AgentState) -> list[dict]:
     event = state.get("event") or {}
+    current_card = state.get("current_card") or {}
+    user_context = state.get("user_context") or {}
     return [
         {
             "role": "system",
             "content": (
                 "You are the Router node for a 408 exam learning agent. "
-                "Choose exactly one next step. Route natural conversation to chat. "
-                "Do not generate card payload content."
+                "Choose exactly one next step by calling route_agent_event. "
+                "Route natural conversation and coaching replies to chat; ConversationAgent will write the message. "
+                "Use push_chat_message only when an exact assistant message is already provided by state. "
+                "Use generate_card or update_existing_card only when trusted state/event data already provides "
+                "the target card type and enough generator_input or patch data; do not invent study time, "
+                "scores, answers, wrong-book counts, or card payload content. "
+                "Use defer when a proactive, scheduler, system, or other non-user request should wait for "
+                "the current card interaction to finish. Include a short reason when deferring."
             ),
         },
         {
@@ -91,7 +104,11 @@ def _router_messages(state: AgentState) -> list[dict]:
                 "Input text:\n"
                 f"{state.get('input_text') or ''}\n\n"
                 "Event JSON:\n"
-                f"{event}\n\n"
+                f"{_json_dumps(event)}\n\n"
+                "Current card JSON:\n"
+                f"{_json_dumps(current_card)}\n\n"
+                "User context JSON:\n"
+                f"{_json_dumps(user_context)}\n\n"
                 "Available target card types: plan_card, question_card, diagnostic_test, "
                 "session_summary, concept_explanation_card, wrong_book_card, "
                 "daily_retrospective, self_assessment."
@@ -115,6 +132,9 @@ def _decision_update(decision: RouterDecision) -> dict[str, Any]:
         update["card_id"] = decision.card_id
     if decision.chat_message:
         update["chat_message"] = decision.chat_message
+    if decision.route_kind == "defer":
+        reason = str(decision.reason or "wait_current_interaction").strip()
+        update["deferred_reason"] = f"router:{reason or 'wait_current_interaction'}"
     return update
 
 

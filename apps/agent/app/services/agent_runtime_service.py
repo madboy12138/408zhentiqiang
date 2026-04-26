@@ -5,6 +5,7 @@ import logging
 from typing import Any
 from uuid import UUID
 
+import anyio.to_thread
 from sqlalchemy import and_, select
 
 from app.db.session import SessionLocal
@@ -178,12 +179,11 @@ async def run_agent_runtime_v2_turn(*, thread_id, user_id: int, user_message_id)
         "input_text": input_text,
         "conversation_history": history,
         "user_context": user_context,
-        "route": {"route_kind": "chat"},
         "placeholder_message_id": str(assistant_message_id),
     }
 
     try:
-        final_state = await asyncio.to_thread(lambda: build_agent_graph().invoke(initial_state))
+        final_state = await anyio.to_thread.run_sync(lambda: build_agent_graph().invoke(initial_state))
     except Exception:
         logger.exception("agent runtime v2 graph failed")
         _emit_placeholder_message_end(

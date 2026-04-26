@@ -17,11 +17,12 @@ LOGGER = logging.getLogger(__name__)
 FALLBACK_CHAT_MESSAGE = "让我再确认一下要怎么帮你，可以再告诉我一次你想要做什么吗？"
 
 
-ConversationToolName = Literal["request_generate_card", "defer_request", "push_chat_message"]
+ConversationToolName = Literal["push_chat_message"]
 CoachPersona = Literal["gentle", "sparring", "balanced"]
 
 DEFAULT_COACH_PERSONA: CoachPersona = "balanced"
-CONVERSATION_TOOL_CHOICE = "required"
+CONVERSATION_TOOL_NAME = "push_chat_message"
+CONVERSATION_TOOL_CHOICE = {"type": "function", "function": {"name": CONVERSATION_TOOL_NAME}}
 CONVERSATION_THINKING_DISABLED = {"type": "disabled"}
 
 PERSONA_PROMPTS: dict[CoachPersona, str] = {
@@ -54,51 +55,17 @@ CONVERSATION_BUFFER_FEW_SHOTS = (
     "Balanced style: choose the softer or firmer variant from recent_response_pattern.\n"
     "3. Low mood. User: \"我今天状态很差，什么都不想干。\" "
     "Good push_chat_message: \"那今天先不追求完成量。我们把任务降到一个很小的动作：只整理一道错题，做完就算今天保住节奏。\"\n"
-    "4. Immersive interruption. If the user is answering an immersive QuestionCard and another-card "
-    "request appears, use defer_request instead of interrupting.\n"
-    "5. Perfect session. If hard data says 10/10 correct, still request or keep a SessionSummaryCard; "
-    "the chat can be brief and move to the next task."
+    "4. Routing boundary. If a card or deferral was required, Router handled it before this node; "
+    "do not invent card payloads, queue state, or hidden actions in chat.\n"
+    "5. Perfect session. If hard data says 10/10 correct, keep the chat brief, acknowledge it, "
+    "and move to the next task without claiming a card was generated."
 )
 
 CONVERSATION_TOOL_SCHEMA: list[dict] = [
     {
         "type": "function",
         "function": {
-            "name": "request_generate_card",
-            "description": "Ask LangGraph to generate or update a structured runtime card.",
-            "parameters": {
-                "type": "object",
-                "required": ["target_card_type", "generator_input"],
-                "properties": {
-                    "target_card_type": {"type": "string"},
-                    "target_card_state": {"type": "string"},
-                    "generator_input": {"type": "object"},
-                    "reason": {"type": "string"},
-                },
-                "additionalProperties": False,
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "defer_request",
-            "description": "Defer a request until the current interaction can safely resume.",
-            "parameters": {
-                "type": "object",
-                "required": ["reason"],
-                "properties": {
-                    "reason": {"type": "string"},
-                    "event": {"type": "object"},
-                },
-                "additionalProperties": False,
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "push_chat_message",
+            "name": CONVERSATION_TOOL_NAME,
             "description": "Send one assistant chat message to the current thread.",
             "parameters": {
                 "type": "object",
@@ -116,22 +83,6 @@ CONVERSATION_TOOL_SCHEMA: list[dict] = [
 
 class ConversationToolError(ValueError):
     pass
-
-
-class RequestGenerateCardArgs(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    target_card_type: str = Field(min_length=1, max_length=64)
-    target_card_state: str | None = Field(default=None, max_length=32)
-    generator_input: dict[str, Any] = Field(default_factory=dict)
-    reason: str | None = Field(default=None, max_length=240)
-
-
-class DeferRequestArgs(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    reason: str = Field(min_length=1, max_length=240)
-    event: dict[str, Any] = Field(default_factory=dict)
 
 
 class PushChatMessageArgs(BaseModel):
@@ -184,10 +135,9 @@ def _system_prompt(persona: CoachPersona) -> str:
     return (
         "You are ConversationAgent for a 408 exam learning agent.\n"
         f"{persona_prompt}\n"
-        "Always call exactly one tool. Never answer with plain text.\n"
-        "Use request_generate_card when the next user-visible result should be a card.\n"
-        "Use defer_request when the request should wait for the current interaction to finish.\n"
-        "Use push_chat_message for a concise assistant message.\n"
+        "Always call exactly one tool: push_chat_message. Never answer with plain text.\n"
+        "Router already handled card generation, card updates, and deferral before this node.\n"
+        "Use push_chat_message for one concise assistant message.\n"
         f"{CONVERSATION_BUFFER_FEW_SHOTS}\n"
         "System-provided data is read-only. Do not invent study time, scores, submitted answers, "
         "card state, card id, or wrong-book history."
@@ -252,34 +202,6 @@ def _route_update(route_kind: str, tool_name: ConversationToolName, args: dict[s
     }
 
 
-def _request_generate_card_update(arguments: dict[str, Any]) -> dict[str, Any]:
-    args = RequestGenerateCardArgs.model_validate(arguments)
-    update = _route_update(
-        "generate_card",
-        "request_generate_card",
-        args.model_dump(mode="json", exclude_none=True),
-    )
-    update["target_card_type"] = args.target_card_type
-    if args.target_card_state:
-        update["target_card_state"] = args.target_card_state
-    update["generator_input"] = args.generator_input
-    return update
-
-
-def _defer_request_update(state: AgentState, arguments: dict[str, Any]) -> dict[str, Any]:
-    args = DeferRequestArgs.model_validate(arguments)
-    event = args.event or state.get("event") or {}
-    update = {
-        "route_kind": "defer",
-        "conversation_tool": "defer_request",
-        "deferred_reason": f"conversation:{args.reason}",
-        "event": event,
-    }
-    if isinstance(event, dict) and event.get("input_text"):
-        update["input_text"] = str(event["input_text"])
-    return update
-
-
 def _push_chat_message_update(arguments: dict[str, Any]) -> dict[str, Any]:
     args = PushChatMessageArgs.model_validate(arguments)
     update = _route_update(
@@ -291,13 +213,9 @@ def _push_chat_message_update(arguments: dict[str, Any]) -> dict[str, Any]:
     return update
 
 
-def _tool_update(state: AgentState, *, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def _tool_update(*, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     try:
-        if tool_name == "request_generate_card":
-            return _request_generate_card_update(arguments)
-        if tool_name == "defer_request":
-            return _defer_request_update(state, arguments)
-        if tool_name == "push_chat_message":
+        if tool_name == CONVERSATION_TOOL_NAME:
             return _push_chat_message_update(arguments)
     except ValidationError as exc:
         raise ConversationToolError(str(exc)) from exc
@@ -316,7 +234,7 @@ async def converse_with_llm(state: AgentState) -> dict[str, Any]:
         tool_choice=CONVERSATION_TOOL_CHOICE,
         thinking=_conversation_thinking(model),
     )
-    update = _tool_update(state, tool_name=tool_call.name, arguments=tool_call.arguments)
+    update = _tool_update(tool_name=tool_call.name, arguments=tool_call.arguments)
     update["coach_persona"] = persona
     return update
 

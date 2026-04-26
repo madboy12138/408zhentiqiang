@@ -11,6 +11,7 @@ from app.models import Message, Thread
 from app.orchestrator import deferred_queue
 from app.orchestrator.graph import build_agent_graph
 from app.orchestrator.nodes import conversation as conversation_module
+from app.orchestrator.nodes import router as router_module
 from app.services import deepseek
 
 
@@ -83,7 +84,7 @@ def redis_session_state(monkeypatch):
         state.redis.delete(key)
 
 
-def test_conversation_chat_route_uses_v4_pro_tool_schema_and_persists_message(
+def test_conversation_chat_route_uses_v4_pro_push_tool_schema_and_persists_message(
     sqlite_engine,
     monkeypatch,
 ):
@@ -95,12 +96,14 @@ def test_conversation_chat_route_uses_v4_pro_tool_schema_and_persists_message(
     async def fake_chat_completion_tool(**kwargs):
         captured.update(kwargs)
         system_prompt = kwargs["messages"][0]["content"]
-        assert kwargs["model"] == "deepseek-v4-pro"
+        assert kwargs["model"] == settings.deepseek_conversation_model
         assert kwargs["tools"] == conversation_module.CONVERSATION_TOOL_SCHEMA
         assert kwargs["tool_choice"] == conversation_module.CONVERSATION_TOOL_CHOICE
-        assert kwargs["thinking"] == conversation_module.CONVERSATION_THINKING_DISABLED
+        assert kwargs["thinking"] == conversation_module._conversation_thinking(
+            settings.deepseek_conversation_model
+        )
         assert "Coach persona: balanced" in system_prompt
-        assert "Always call exactly one tool" in system_prompt
+        assert "Always call exactly one tool: push_chat_message" in system_prompt
         return deepseek.ToolCall(
             name="push_chat_message",
             arguments={"chat_message": "可以，今天先降强度，做一组 20 分钟轻量练习。"},
@@ -128,7 +131,7 @@ def test_conversation_chat_route_uses_v4_pro_tool_schema_and_persists_message(
     assert "今天不想写题" in captured["messages"][-1]["content"]
 
 
-def test_conversation_request_generate_card_dispatches_to_generator(
+def test_router_generate_card_dispatches_to_generator(
     sqlite_engine,
     monkeypatch,
 ):
@@ -136,28 +139,27 @@ def test_conversation_request_generate_card_dispatches_to_generator(
     _patch_sessions(monkeypatch, SessionLocal)
     thread_id = _create_home_thread(SessionLocal)
 
-    async def fake_chat_completion_tool(**_kwargs):
-        return deepseek.ToolCall(
-            name="request_generate_card",
-            arguments={
-                "target_card_type": "wrong_book_card",
-                "generator_input": {
-                    "kind": "card",
-                    "due_today_count": 1,
-                    "total_open_count": 3,
-                    "recent_added_count": 1,
-                },
-                "reason": "review_due",
+    async def fake_chat_completion_json(**kwargs):
+        assert kwargs["tool_choice"] == router_module.ROUTER_TOOL_CHOICE
+        assert "User context JSON" in kwargs["messages"][-1]["content"]
+        return {
+            "route_kind": "generate_card",
+            "target_card_type": "wrong_book_card",
+            "generator_input": {
+                "kind": "card",
+                "due_today_count": 1,
+                "total_open_count": 3,
+                "recent_added_count": 1,
             },
-        )
+            "reason": "review_due",
+        }
 
-    monkeypatch.setattr(conversation_module.deepseek, "chat_completion_tool", fake_chat_completion_tool)
+    monkeypatch.setattr(router_module.deepseek, "chat_completion_json", fake_chat_completion_json)
 
     result = build_agent_graph().invoke(
         {
             "user_id": 42,
             "thread_id": thread_id,
-            "route": "chat",
             "input_text": "我现在复习错题",
             "user_context": {"user_profile": {"coach_persona": "balanced"}},
         }
@@ -165,13 +167,12 @@ def test_conversation_request_generate_card_dispatches_to_generator(
 
     card = _latest_card(SessionLocal, thread_id=thread_id)
     assert result["route_kind"] == "generate_card"
-    assert result["conversation_tool"] == "request_generate_card"
     assert card["card_type"] == "wrong_book_card"
     assert card["payload"]["due_today_count"] == 1
     assert card["payload"]["total_open_count"] == 3
 
 
-def test_conversation_defer_request_enqueues_without_stale_route(
+def test_router_defer_request_enqueues_without_stale_route(
     sqlite_engine,
     monkeypatch,
     redis_session_state,
@@ -179,23 +180,20 @@ def test_conversation_defer_request_enqueues_without_stale_route(
     _, SessionLocal = sqlite_engine
     thread_id = _create_home_thread(SessionLocal)
 
-    async def fake_chat_completion_tool(**_kwargs):
-        return deepseek.ToolCall(
-            name="defer_request",
-            arguments={
-                "reason": "wait_current_card",
-                "event": {"event_type": "proactive", "input_text": "讲一下 B 树"},
-            },
-        )
+    async def fake_chat_completion_json(**kwargs):
+        assert "Current card JSON" in kwargs["messages"][-1]["content"]
+        return {"route_kind": "defer", "reason": "wait_current_card"}
 
-    monkeypatch.setattr(conversation_module.deepseek, "chat_completion_tool", fake_chat_completion_tool)
+    monkeypatch.setattr(router_module.deepseek, "chat_completion_json", fake_chat_completion_json)
 
     result = build_agent_graph().invoke(
         {
             "user_id": 42,
             "thread_id": thread_id,
-            "route": "chat",
-            "input_text": "先等等",
+            "event_type": "proactive",
+            "event": {"event_type": "proactive", "input_text": "讲一下 B 树"},
+            "input_text": "讲一下 B 树",
+            "current_card": {"card_type": "question_card", "card_id": "question-card-1", "state": "active"},
             "user_context": {"user_profile": {"coach_persona": "balanced"}},
         }
     )
@@ -203,6 +201,7 @@ def test_conversation_defer_request_enqueues_without_stale_route(
     assert result["route_kind"] == "defer"
     assert result["deferred"] is True
     assert result["deferred_queue_depth"] == 1
+    assert result["deferred_reason"] == "router:wait_current_card"
 
     events = deferred_queue.drain_deferred_queue(42)
     assert len(events) == 1
