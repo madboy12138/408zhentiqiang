@@ -37,6 +37,10 @@ class OnboardingState:
     # 暂存的 propose 池（用户全模糊但无完成意图时）
     pending_propose: Optional[dict] = None
 
+    # 上一轮持久化的 reject 字段名集合（跨轮跟踪）；本轮再次 reject 同字段即 recurring。
+    # 字段被本轮 commit / auto_filled 后会从该列表移出（视为已修复）。
+    recently_rejected_fields: list[str] = field(default_factory=list)
+
     # ---- 派生字段 ----
 
     def missing_sections(self) -> list[str]:
@@ -112,6 +116,7 @@ def load_state(db: Session, *, user_id: int) -> OnboardingState:
         state.auto_filled_fields = list(meta.get("auto_filled_fields") or [])
         pending = meta.get("pending_propose")
         state.pending_propose = pending if isinstance(pending, dict) else None
+        state.recently_rejected_fields = list(meta.get("recently_rejected_fields") or [])
 
     state.current_stage = _derive_current_stage(state)
     return state
@@ -123,8 +128,9 @@ def persist_meta(
     user_id: int,
     auto_filled_fields: list[str],
     pending_propose: Optional[dict],
+    recently_rejected_fields: Optional[list[str]] = None,
 ) -> None:
-    """持久化 audit + propose 池到 user_profile.onboarding_meta。"""
+    """持久化 audit + propose 池 + 跨轮 reject 跟踪到 user_profile.onboarding_meta。"""
     profile = db.get(UserProfile, user_id)
     if profile is None:
         # profile 应由上游 _upsert_user_profile 已创建；防御性：跳过
@@ -132,6 +138,7 @@ def persist_meta(
     profile.onboarding_meta = {
         "auto_filled_fields": list(auto_filled_fields),
         "pending_propose": pending_propose if pending_propose else None,
+        "recently_rejected_fields": list(recently_rejected_fields or []),
     }
 
 

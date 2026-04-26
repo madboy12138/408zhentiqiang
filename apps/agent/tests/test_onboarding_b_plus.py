@@ -601,3 +601,67 @@ def test_update_exam_year_changed() -> None:
     transition = apply_extraction(state, extraction)
 
     assert transition.updates == {"profile": {"exam_year": (2027, 2028)}}
+
+
+# -------------------- 边界 #5：recurring_rejected（同字段连续被拒） --------------------
+
+
+def test_recurring_rejected_first_time_not_marked() -> None:
+    """首次 reject 不算 recurring。"""
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_weekday": 30}},  # 越界
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    rejected_names = {name for name, _ in transition.rejected}
+    assert "daily_minutes_weekday" in rejected_names
+    assert transition.recurring_rejected == []
+
+
+def test_recurring_rejected_second_time_marked() -> None:
+    """state.recently_rejected 里有 weekday 时，本轮再次 reject 同字段 → recurring。"""
+    state = _state()
+    state.recently_rejected_fields = ["daily_minutes_weekday"]
+    extraction = ExtractionResult(
+        fields={"profile": {"daily_minutes_weekday": 30}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.recurring_rejected == ["daily_minutes_weekday"]
+
+
+def test_recurring_rejected_only_marks_overlapping_fields() -> None:
+    """多字段被拒时，recurring 只含与 prior 交集的那部分。"""
+    state = _state()
+    state.recently_rejected_fields = ["daily_minutes_weekday"]  # year 没在 prior
+    extraction = ExtractionResult(
+        fields={
+            "profile": {
+                "daily_minutes_weekday": 30,
+                "exam_year": 2050,
+            }
+        },
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    rejected_names = {name for name, _ in transition.rejected}
+    assert rejected_names == {"daily_minutes_weekday", "exam_year"}
+    assert transition.recurring_rejected == ["daily_minutes_weekday"]
+
+
+def test_recurring_rejected_empty_when_field_not_rejected_again() -> None:
+    """prior 里有 weekday，但本轮没拒任何字段 → recurring 空。"""
+    state = _state()
+    state.recently_rejected_fields = ["daily_minutes_weekday"]
+    extraction = ExtractionResult(
+        fields={"profile": {"exam_year": 2027}},  # 合法的 commit
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.rejected == []
+    assert transition.recurring_rejected == []

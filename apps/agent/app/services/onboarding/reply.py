@@ -113,6 +113,7 @@ def _humanize_this_turn(transition: StateTransition) -> dict:
         "auto_filled": transition.auto_filled,
         "auto_filled_reasons": transition.auto_filled_reasons,
         "rejected": transition.rejected,
+        "recurring_rejected": transition.recurring_rejected,
         "updates": transition.updates,
         "next_stage": transition.next_stage.value,
     }
@@ -199,16 +200,24 @@ def compose_template_reply(state: OnboardingState, transition: StateTransition) 
     auto_filled = transition.auto_filled or {}
     rejected = transition.rejected or []
     updates = transition.updates or {}
+    recurring = set(transition.recurring_rejected or [])
 
     parts: list[str] = []
 
     if rejected:
         for fname, hint in rejected:
+            is_recurring = fname in recurring
             if fname in ("daily_minutes_weekday", "daily_minutes_weekend"):
-                parts.append("学习时间不太合理（一天 1-12 小时之间比较常见），重新说一下吧。")
+                if is_recurring:
+                    parts.append("刚才提过一天 1-12 小时之间比较合理，这次还是越界了。再想想？")
+                else:
+                    parts.append("学习时间不太合理（一天 1-12 小时之间比较常见），重新说一下吧。")
                 break
             if fname == "exam_year":
-                parts.append("考研年份请在最近两三届里挑一年（比如 2027）。")
+                if is_recurring:
+                    parts.append("年份这事儿我刚才说过——近两三届里挑一年才赶得上。")
+                else:
+                    parts.append("考研年份请在最近两三届里挑一年（比如 2027）。")
                 break
 
     if updates:

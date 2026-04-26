@@ -57,6 +57,8 @@ class StateTransition:
     # 字段从已有值被覆盖：{"sections": {DS: (old, new)}, "profile": {weekday: (old, new)}}
     # 仅当 state 当前值非空、本轮 commit 新值且新值 ≠ 旧值时记录；同值重申、首次设置、auto_filled 不进。
     updates: dict[str, dict[str, tuple]] = field(default_factory=dict)
+    # 本轮 rejected 字段中，上一轮也被拒过的（连续两轮）→ reply 须换措辞避免复读
+    recurring_rejected: list[str] = field(default_factory=list)
 
     def has_changes(self) -> bool:
         return bool(self.committed) or bool(self.auto_filled) or bool(self.rejected)
@@ -378,11 +380,17 @@ def apply_extraction(
     if not auto_filled["profile"]:
         auto_filled.pop("profile")
 
+    # 5. 计算 recurring_rejected：本轮 rejected 字段名 ∩ state 上轮 reject 列表
+    prior_rejected = set(state.recently_rejected_fields or [])
+    rejected_names_this_turn = {fname for fname, _ in rejected}
+    recurring = sorted(rejected_names_this_turn & prior_rejected)
+
     transition.committed = committed
     transition.auto_filled = auto_filled
     transition.rejected = rejected
     transition.auto_filled_reasons = reasons
     transition.updates = updates
+    transition.recurring_rejected = recurring
     return transition
 
 

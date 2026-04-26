@@ -106,7 +106,7 @@ def _persist_sections(db, *, user_id: int, transition: StateTransition) -> None:
 
 
 def _persist_audit(db, *, user_id: int, transition: StateTransition, prior_state: OnboardingState) -> None:
-    """把 transition 的 auto_filled 与 propose 池写进 onboarding_meta。"""
+    """把 transition 的 auto_filled、propose 池、跨轮 reject 跟踪写进 onboarding_meta。"""
     new_auto_fields = auto_filled_field_names(transition)
     merged_audit = list(prior_state.auto_filled_fields)
     for fname in new_auto_fields:
@@ -114,11 +114,25 @@ def _persist_audit(db, *, user_id: int, transition: StateTransition, prior_state
             merged_audit.append(fname)
 
     pending = transition.pending_propose
+
+    # 计算下一轮要看的 recently_rejected：(prior - 本轮已修复) ∪ 本轮新 rejected
+    prior_rejected = set(prior_state.recently_rejected_fields or [])
+    fixed_this_turn: set[str] = set()
+    if (transition.committed.get("sections") or transition.auto_filled.get("sections")):
+        fixed_this_turn.add("section")
+    profile_resolved = set((transition.committed.get("profile") or {}).keys()) | set(
+        (transition.auto_filled.get("profile") or {}).keys()
+    )
+    fixed_this_turn |= profile_resolved
+    new_rejected_names = {fname for fname, _ in (transition.rejected or [])}
+    next_recently_rejected = sorted((prior_rejected - fixed_this_turn) | new_rejected_names)
+
     persist_meta(
         db,
         user_id=user_id,
         auto_filled_fields=merged_audit,
         pending_propose=pending,
+        recently_rejected_fields=next_recently_rejected,
     )
 
 

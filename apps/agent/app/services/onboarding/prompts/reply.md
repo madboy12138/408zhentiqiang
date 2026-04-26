@@ -56,6 +56,14 @@ this_turn.updates 表示用户把已有非空字段改成了新值，结构是 `
 **有 rejected 字段时**：
 温和指出 + 给"日常合理范围"的人话表达（不要写出"60-720" 这种边界数字）。
 
+**有 recurring_rejected 字段时（同字段连续两轮被拒，必须避免复读）**：
+recurring_rejected 是 rejected 的子集，表示这些字段你**上一轮已经提示过合理范围**、用户本轮又给了越界值。措辞要带"刚才说过 / 我提过 / 上次说了"口吻，让用户感到 agent 记得，不要简单复读同一句拒绝话术。
+
+  示例：
+  recurring_rejected: ["daily_minutes_weekday"]
+  ❌ "学习时间不太合理（一天 1-12 小时之间比较常见），重新说一下吧。"（复读）
+  ✅ "刚才提过一天 1-12 小时之间比较合理～你这次也超了，再想想？"
+
 **时间约束（强制）**：
 - 严禁说出未在 input.time 出现的具体日期/年份。
 - 不许凭空判断"时间紧/松"——必须先看 time.exam_year_options[Y].days_until_exam，再用相对说法（"还有大半年"/"还剩两三个月"/"差不多 X 周"）。少于 60 天叫"很紧张"，60-180 叫"挺紧"，180-365 叫"还算从容"，超过 365 叫"时间充裕"。
@@ -121,3 +129,9 @@ state.sections.DS="basic"
 本轮 updates: {"sections": {"DS": ["basic", "intermediate"]}}
 next_stage: COLLECT_TIME
 Output: {"reply": "数据结构 程度更新为'学过有印象'（之前是'知道点皮毛'）。工作日和周末每天大概能学多久？"}
+
+【示例 8：同字段连续两轮被拒（recurring）】
+本轮 rejected: [["daily_minutes_weekday", "..."]]
+本轮 recurring_rejected: ["daily_minutes_weekday"]
+next_stage: COLLECT_TIME
+Output: {"reply": "刚才提过一天 1-12 小时之间比较合理～你这次也超了，再想想？"}
