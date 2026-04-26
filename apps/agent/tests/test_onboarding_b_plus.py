@@ -289,3 +289,126 @@ def test_partial_collection_progresses_through_stages() -> None:
     )
     transition = apply_extraction(state, extraction)
     assert transition.next_stage == OnboardingStage.COLLECT_TIME
+
+
+# -------------------- alias 归一化（A+B 双保险） --------------------
+
+
+def test_alias_section_chinese_normalized() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "数据结构", "level": "basic"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {"DS": "basic"}
+
+
+def test_alias_section_nickname_normalized() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "计组", "level": "intermediate"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {"CO": "intermediate"}
+
+
+def test_alias_level_zero_foundation_normalized() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "OS", "level": "零基础"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {"OS": "none"}
+
+
+def test_alias_level_strength_normalized_to_advanced() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "CN", "level": "拿手"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {"CN": "advanced"}
+
+
+def test_alias_level_boundary_stays_intermediate() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "DS", "level": "基础不错"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {"DS": "intermediate"}
+
+
+def test_alias_mixed_standard_and_chinese_sections_normalized() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={
+            "sections": [
+                {"section": "DS", "level": "basic"},
+                {"section": "操作系统", "level": "学过"},
+            ]
+        },
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {
+        "DS": "basic",
+        "OS": "intermediate",
+    }
+
+
+def test_alias_section_with_internal_and_fullwidth_spaces_normalized() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "数据　结构", "level": "basic"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {"DS": "basic"}
+
+
+def test_alias_unknown_section_still_rejected() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "数据库", "level": "basic"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert "sections" not in transition.committed
+    assert ("section", "格式不对") in transition.rejected
+
+
+def test_alias_primary_subject_chinese_normalized() -> None:
+    state = _state(learning_mode="sequential")
+    extraction = ExtractionResult(
+        fields={"profile": {"primary_subject": "计组"}},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("profile", {}).get("primary_subject") == "CO"
+
+
+def test_alias_standard_codes_still_pass_baseline() -> None:
+    state = _state()
+    extraction = ExtractionResult(
+        fields={"sections": [{"section": "DS", "level": "basic"}]},
+        intent="fill",
+    )
+    transition = apply_extraction(state, extraction)
+
+    assert transition.committed.get("sections") == {"DS": "basic"}
+    assert transition.rejected == []

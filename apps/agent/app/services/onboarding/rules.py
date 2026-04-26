@@ -12,8 +12,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, Iterable, Optional
 
+from .aliases import normalize_level, normalize_section
 from app.cards.self_assessment import SECTIONS
-from app.services.onboarding.stage import LEVEL_RANK, LEVELS, OnboardingStage, SECTION_ORDER
+from app.services.onboarding.stage import LEVEL_RANK, OnboardingStage, SECTION_ORDER
 from app.services.onboarding.state import OnboardingState
 from app.services.onboarding.time_context import (
     default_exam_year,
@@ -61,16 +62,15 @@ class StateTransition:
 # ---------- 字段质量校验 ----------
 
 
-_LEVEL_SET = set(LEVELS)
 _VALID_MODES = {"sequential", "parallel"}
 
 
 def _section_pair(item: Any) -> Optional[tuple[str, str]]:
     if not isinstance(item, dict):
         return None
-    section = str(item.get("section") or "").strip().upper()
-    level = str(item.get("level") or "").strip().lower()
-    if section not in SECTIONS or level not in _LEVEL_SET:
+    section = normalize_section(item.get("section"))
+    level = normalize_level(item.get("level"))
+    if section is None or level is None:
         return None
     return section, level
 
@@ -277,8 +277,9 @@ def apply_extraction(
         committed["profile"]["learning_mode"] = raw_mode
 
     raw_primary = profile_raw.get("primary_subject") if isinstance(profile_raw, dict) else None
-    if isinstance(raw_primary, str) and raw_primary.upper() in SECTIONS:
-        committed["profile"]["primary_subject"] = raw_primary.upper()
+    primary_subject = normalize_section(raw_primary)
+    if primary_subject is not None:
+        committed["profile"]["primary_subject"] = primary_subject
 
     # 2. 处理 LLM 给的 rejected_field_names（双保险，LLM 可能也会标）
     for fname in extraction.rejected_field_names or []:

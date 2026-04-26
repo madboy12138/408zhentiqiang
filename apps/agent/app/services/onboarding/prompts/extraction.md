@@ -29,6 +29,8 @@ version: "v1.0"
   "rejected_field_names": ["..."]
 }
 
+- section 字段必须输出 DS/CO/OS/CN 之一；用户用中文（如"数据结构"）也必须翻译成代号再输出。同理 level 必须输出 none/basic/intermediate/advanced。
+
 == 抽取规则 ==
 - 仅抽用户**明确说出**的字段；推断、夸张、矛盾不抽
 - 字段越界或不合理 → 加进 rejected_field_names，**不**进 fields
@@ -156,4 +158,35 @@ Output: {
     }
   },
   "intent": "fill", "ambiguity_flags": [], "rejected_field_names": ["exam_year"]
+}
+
+【示例 8：中文俗称 + level 口语化】
+User: 数据结构基础不错，计组学过有印象
+Output: {
+  "fields": {
+    "sections": [
+      {"section": "DS", "level": "intermediate"},
+      {"section": "CO", "level": "intermediate"}
+    ],
+    "profile": {
+      "daily_minutes_weekday": null, "daily_minutes_weekend": null, "daily_minutes_combined": null,
+      "learning_mode": null, "primary_subject": null, "exam_year": null
+    }
+  },
+  "intent": "fill", "ambiguity_flags": [], "rejected_field_names": []
+}
+
+【示例 9：零基础口语化】
+User: OS 完全零基础
+Output: {
+  "fields": {
+    "sections": [
+      {"section": "OS", "level": "none"}
+    ],
+    "profile": {
+      "daily_minutes_weekday": null, "daily_minutes_weekend": null, "daily_minutes_combined": null,
+      "learning_mode": null, "primary_subject": null, "exam_year": null
+    }
+  },
+  "intent": "fill", "ambiguity_flags": [], "rejected_field_names": []
 }
