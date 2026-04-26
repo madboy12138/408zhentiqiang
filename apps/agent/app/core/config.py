@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     database_schema: str = "kaoyan_agent"
     langgraph_checkpoint_schema: str = "langgraph_checkpoints"
     redis_url: str = "redis://127.0.0.1:6379/0"
+    redis_connect_timeout_seconds: float = 1.0
+    redis_socket_timeout_seconds: float = 1.0
     immersion_lock_ttl_seconds: int = 7200
     scheduler_enabled: bool | str = True
     scheduler_timezone: str = "Asia/Shanghai"
