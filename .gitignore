@@ -1,4 +1,6 @@
 .codex-run/
+.codex
+.codex/
 /tmp_*
 /temp_*
 /debug_*
