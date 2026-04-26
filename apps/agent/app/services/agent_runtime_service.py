@@ -12,6 +12,7 @@ from app.db.session import SessionLocal
 from app.models import Message, Thread, ThreadEvent
 from app.orchestrator.graph import build_agent_graph
 from app.services.inline_service import _create_assistant_placeholder
+from app.services.plan import load_latest_plan_card
 
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,21 @@ def _context_snapshot(message: Message | None) -> dict[str, Any]:
     meta = message.meta if message is not None and isinstance(message.meta, dict) else {}
     snapshot = meta.get("context_snapshot")
     return dict(snapshot) if isinstance(snapshot, dict) else {}
+
+
+def _is_plan_card_request(text: str) -> bool:
+    normalized = str(text or "").strip()
+    if not normalized:
+        return False
+    if "学习计划" in normalized:
+        return any(token in normalized for token in ("看", "看看", "看下", "打开", "给我", "我的", "计划"))
+    return "计划" in normalized and any(token in normalized for token in ("看", "看看", "看下", "打开", "我的"))
+
+
+def _requested_card_for_input(db, *, user_id: int, input_text: str) -> dict[str, Any] | None:
+    if _is_plan_card_request(input_text):
+        return load_latest_plan_card(db, user_id=user_id)
+    return None
 
 
 def _conversation_history(messages: list[Message], *, user_message_id: UUID) -> list[dict[str, str]]:
@@ -159,6 +175,7 @@ async def run_agent_runtime_v2_turn(*, thread_id, user_id: int, user_message_id)
         input_text = _message_text(user_message)
         user_context = _context_snapshot(user_message)
         history = _conversation_history(messages, user_message_id=normalized_message_id)
+        requested_card = _requested_card_for_input(db, user_id=int(user_id), input_text=input_text)
 
     assistant_message_id = _create_assistant_placeholder(
         thread_id=normalized_thread_id,
@@ -181,6 +198,25 @@ async def run_agent_runtime_v2_turn(*, thread_id, user_id: int, user_message_id)
         "user_context": user_context,
         "placeholder_message_id": str(assistant_message_id),
     }
+    if isinstance(requested_card, dict):
+        card_type = str(requested_card.get("card_type") or "")
+        initial_state.update(
+            {
+                "route_kind": "generate_card",
+                "route": {
+                    "route_kind": "generate_card",
+                    "target_card_type": card_type,
+                    "reason": "deterministic:requested_existing_card",
+                },
+                "target_card_type": card_type,
+                "card": requested_card,
+            }
+        )
+        logger.info(
+            "agent_runtime_v2_preloaded_card user_id=%s route_kind=generate_card card_type=%s",
+            user_id,
+            card_type,
+        )
 
     try:
         final_state = await anyio.to_thread.run_sync(lambda: build_agent_graph().invoke(initial_state))

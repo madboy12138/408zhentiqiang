@@ -271,6 +271,55 @@ def test_agent_runtime_v2_reuses_placeholder_for_chat_message_and_finalizes(app_
     assert events[-1].payload["stop_reason"] == "complete"
 
 
+def test_agent_runtime_v2_plan_request_preloads_existing_plan_card(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    _patch_v2_session_local(monkeypatch, SessionLocal)
+    thread_id, user_message_id = _create_home_user_turn(SessionLocal, text="看下我的学习计划")
+    plan_card = {
+        "type": "card",
+        "card_id": str(uuid4()),
+        "card_type": "plan_card",
+        "card_version": "1.0",
+        "state": "active",
+        "payload": {"scope": "week", "rationale": "测试计划", "tasks": []},
+        "actions": [],
+        "meta": {"source": "system"},
+    }
+
+    class FakeGraph:
+        def invoke(self, state):
+            assert state["route_kind"] == "generate_card"
+            assert state["route"]["route_kind"] == "generate_card"
+            assert state["target_card_type"] == "plan_card"
+            assert state["card"] == plan_card
+            from app.orchestrator.nodes.guard import guard_node
+            from app.orchestrator.nodes.persist import persist_node
+
+            guarded = guard_node(state)
+            return {**guarded, **persist_node(guarded)}
+
+    monkeypatch.setattr(agent_runtime_service, "load_latest_plan_card", lambda db, *, user_id: plan_card)
+    monkeypatch.setattr(agent_runtime_service, "build_agent_graph", lambda: FakeGraph())
+
+    asyncio.run(
+        agent_runtime_service.run_agent_runtime_v2_turn(
+            thread_id=thread_id,
+            user_id=42,
+            user_message_id=user_message_id,
+        )
+    )
+
+    with SessionLocal() as db:
+        assistant = db.scalar(select(Message).where(Message.thread_id == UUID(thread_id), Message.role == "assistant"))
+        events = db.scalars(
+            select(ThreadEvent).where(ThreadEvent.thread_id == UUID(thread_id)).order_by(ThreadEvent.seq.asc())
+        ).all()
+
+    assert assistant is not None
+    assert assistant.content == [plan_card]
+    assert [event.event_name for event in events] == ["message.start", "content.delta", "message.end"]
+
+
 def test_agent_runtime_v2_defer_branch_finalizes_placeholder(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     _patch_v2_session_local(monkeypatch, SessionLocal)
