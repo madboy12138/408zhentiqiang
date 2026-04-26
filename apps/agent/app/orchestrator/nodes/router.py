@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -12,10 +13,21 @@ from app.services import deepseek
 
 
 ROUTER_TOOL_NAME = "route_agent_event"
+ROUTER_REASON_MAX_LENGTH = 240
+LOGGER = logging.getLogger(__name__)
 
 
 def _json_dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+def _truncate_optional_string(value: Any, max_length: int) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    return text[:max_length]
 
 
 class RouterDecision(BaseModel):
@@ -39,6 +51,9 @@ class RouterDecision(BaseModel):
             raw_kind = data.get("kind") or data.get("route")
             if isinstance(raw_kind, str):
                 data["route_kind"] = raw_kind
+        data["reason"] = _truncate_optional_string(data.get("reason"), ROUTER_REASON_MAX_LENGTH)
+        data["target_card_type"] = _truncate_optional_string(data.get("target_card_type"), 64)
+        data["target_card_state"] = _truncate_optional_string(data.get("target_card_state"), 32)
         return data
 
 
@@ -185,4 +200,14 @@ def router_node(state: AgentState) -> dict[str, Any]:
         return _decision_update(deterministic)
     if not str(state.get("input_text") or "").strip():
         return _decision_update(RouterDecision(route_kind="noop"))
-    return _decision_update(_run_route_with_llm(state))
+    try:
+        return _decision_update(_run_route_with_llm(state))
+    except Exception as exc:
+        LOGGER.warning(
+            "router_llm_fallback user_id=%s error=%s",
+            state.get("user_id"),
+            exc,
+        )
+        return _decision_update(
+            RouterDecision(route_kind="chat", reason=f"router_llm_error:{type(exc).__name__}")
+        )

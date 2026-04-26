@@ -172,6 +172,43 @@ def test_router_generate_card_dispatches_to_generator(
     assert card["payload"]["total_open_count"] == 3
 
 
+def test_router_truncates_long_llm_reason_before_validation(
+    sqlite_engine,
+    monkeypatch,
+):
+    _, SessionLocal = sqlite_engine
+    _patch_sessions(monkeypatch, SessionLocal)
+    thread_id = _create_home_thread(SessionLocal)
+    long_reason = "r" * 500
+
+    async def fake_chat_completion_json(**_kwargs):
+        return {
+            "route_kind": "generate_card",
+            "target_card_type": "wrong_book_card",
+            "generator_input": {
+                "kind": "card",
+                "due_today_count": 1,
+                "total_open_count": 3,
+                "recent_added_count": 1,
+            },
+            "reason": long_reason,
+        }
+
+    monkeypatch.setattr(router_module.deepseek, "chat_completion_json", fake_chat_completion_json)
+
+    result = build_agent_graph().invoke(
+        {
+            "user_id": 42,
+            "thread_id": thread_id,
+            "input_text": "我现在复习错题",
+            "user_context": {"user_profile": {"coach_persona": "balanced"}},
+        }
+    )
+
+    assert result["route_kind"] == "generate_card"
+    assert result["route"]["reason"] == long_reason[: router_module.ROUTER_REASON_MAX_LENGTH]
+
+
 def test_router_defer_request_enqueues_without_stale_route(
     sqlite_engine,
     monkeypatch,
