@@ -46,6 +46,151 @@ def test_extract_first_tool_call_accepts_object_arguments() -> None:
 
 
 @pytest.mark.asyncio
+async def test_request_tool_completion_omits_forced_tool_choice_for_v4(monkeypatch) -> None:
+    payloads: list[dict] = []
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "tool_calls": [
+                                {
+                                    "function": {
+                                        "name": "submit",
+                                        "arguments": {"ok": True},
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+
+    class FakeClient:
+        def __init__(self, *_args, **_kwargs) -> None:
+            return None
+
+        async def __aenter__(self) -> "FakeClient":
+            return self
+
+        async def __aexit__(self, *_args) -> None:
+            return None
+
+        async def post(self, *_args, **kwargs) -> FakeResponse:
+            payloads.append(kwargs["json"])
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    monkeypatch.setattr(deepseek.httpx, "AsyncClient", FakeClient)
+
+    tool_call = await deepseek.request_tool_completion(
+        model="deepseek-v4-flash",
+        messages=[{"role": "user", "content": "submit"}],
+        tools=[{"type": "function", "function": {"name": "submit", "parameters": {"type": "object"}}}],
+        tool_choice={"type": "function", "function": {"name": "submit"}},
+    )
+
+    assert tool_call.name == "submit"
+    assert tool_call.arguments == {"ok": True}
+    assert payloads[0]["tools"]
+    assert "tool_choice" not in payloads[0]
+
+
+@pytest.mark.asyncio
+async def test_json_completion_tool_choice_none_omits_tools_for_v4(monkeypatch) -> None:
+    payloads: list[dict] = []
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"choices": [{"message": {"content": '{"route_kind":"chat"}'}}]}
+
+    class FakeClient:
+        def __init__(self, *_args, **_kwargs) -> None:
+            return None
+
+        async def __aenter__(self) -> "FakeClient":
+            return self
+
+        async def __aexit__(self, *_args) -> None:
+            return None
+
+        async def post(self, *_args, **kwargs) -> FakeResponse:
+            payloads.append(kwargs["json"])
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    monkeypatch.setattr(deepseek.httpx, "AsyncClient", FakeClient)
+
+    result = await deepseek.chat_completion_json(
+        model="deepseek-v4-flash",
+        messages=[{"role": "user", "content": "route"}],
+        tools=[{"type": "function", "function": {"name": "route", "parameters": {"type": "object"}}}],
+        tool_choice="none",
+    )
+
+    assert result == {"route_kind": "chat"}
+    assert "tools" not in payloads[0]
+    assert "tool_choice" not in payloads[0]
+    assert payloads[0]["response_format"] == {"type": "json_object"}
+
+
+@pytest.mark.asyncio
+async def test_request_tool_completion_wraps_single_chat_message_text(monkeypatch) -> None:
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"choices": [{"message": {"content": "可以，今天先做 40 分钟数据结构。"}}]}
+
+    class FakeClient:
+        def __init__(self, *_args, **_kwargs) -> None:
+            return None
+
+        async def __aenter__(self) -> "FakeClient":
+            return self
+
+        async def __aexit__(self, *_args) -> None:
+            return None
+
+        async def post(self, *_args, **_kwargs) -> FakeResponse:
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    monkeypatch.setattr(deepseek.httpx, "AsyncClient", FakeClient)
+
+    tool_call = await deepseek.request_tool_completion(
+        model="deepseek-v4-flash",
+        messages=[{"role": "user", "content": "chat"}],
+        tools=[
+            {
+                "type": "function",
+                "function": {
+                    "name": "push_chat_message",
+                    "parameters": {
+                        "type": "object",
+                        "required": ["chat_message"],
+                        "properties": {"chat_message": {"type": "string"}},
+                    },
+                },
+            }
+        ],
+        tool_choice={"type": "function", "function": {"name": "push_chat_message"}},
+    )
+
+    assert tool_call.name == "push_chat_message"
+    assert tool_call.arguments == {"chat_message": "可以，今天先做 40 分钟数据结构。"}
+
+
+@pytest.mark.asyncio
 async def test_request_tool_completion_retries_malformed_arguments(monkeypatch) -> None:
     bodies = [
         {

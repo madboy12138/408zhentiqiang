@@ -96,6 +96,23 @@ def _is_tool_calling_unsupported_model(model: str | None) -> bool:
     return _normalized_model_name(model).startswith("deepseek-reasoner")
 
 
+def _does_not_support_tool_choice(model: str | None) -> bool:
+    return _normalized_model_name(model).startswith("deepseek-v4-")
+
+
+def _tool_payload_for_model(
+    *,
+    model: str | None,
+    tools: list[dict] | None,
+    tool_choice: str | dict | None,
+) -> tuple[list[dict] | None, str | dict | None]:
+    if tool_choice is None or not _does_not_support_tool_choice(model):
+        return tools, tool_choice
+    if tool_choice == "none":
+        return None, None
+    return tools, None
+
+
 def _ensure_tool_calling_supported(model: str | None) -> None:
     if _is_tool_calling_unsupported_model(model):
         raise DeepSeekError(
@@ -144,6 +161,48 @@ def _extract_first_tool_call(message: dict) -> ToolCall:
     return ToolCall(name=name, arguments=arguments, id=str(raw_id) if raw_id else None)
 
 
+def _single_text_tool_field(tools: list[dict]) -> tuple[str, str] | None:
+    if len(tools) != 1:
+        return None
+    function = tools[0].get("function") if isinstance(tools[0], dict) else {}
+    if not isinstance(function, dict):
+        return None
+    name = str(function.get("name") or "").strip()
+    parameters = function.get("parameters") if isinstance(function.get("parameters"), dict) else {}
+    properties = parameters.get("properties") if isinstance(parameters.get("properties"), dict) else {}
+    required = parameters.get("required") if isinstance(parameters.get("required"), list) else []
+    if name and "chat_message" in properties and (not required or "chat_message" in required):
+        return name, "chat_message"
+    return None
+
+
+def _tool_call_from_content(message: dict, tools: list[dict]) -> ToolCall | None:
+    target = _single_text_tool_field(tools)
+    if target is None:
+        return None
+    content = str(message.get("content") or "").strip() if isinstance(message, dict) else ""
+    if not content:
+        return None
+    name, field = target
+    try:
+        arguments = _extract_json_object(content)
+    except DeepSeekError:
+        arguments = {field: content}
+    return ToolCall(name=name, arguments=arguments)
+
+
+def _extract_tool_call(message: dict, tools: list[dict]) -> ToolCall:
+    try:
+        return _extract_first_tool_call(message)
+    except DeepSeekError as exc:
+        if exc.code != "missing_tool_call":
+            raise
+        fallback = _tool_call_from_content(message, tools)
+        if fallback is not None:
+            return fallback
+        raise
+
+
 def _json_http_timeout(timeout_seconds: int | None = None) -> httpx.Timeout:
     timeout = float(timeout_seconds or settings.llm_plan_timeout_seconds)
     return httpx.Timeout(
@@ -178,6 +237,11 @@ async def request_json_completion(
     resolved_model = model or settings.deepseek_model
     if tools is not None or tool_choice is not None:
         _ensure_tool_calling_supported(resolved_model)
+    payload_tools, payload_tool_choice = _tool_payload_for_model(
+        model=resolved_model,
+        tools=tools,
+        tool_choice=tool_choice,
+    )
     payload = {
         "model": resolved_model,
         "messages": messages,
@@ -185,12 +249,12 @@ async def request_json_completion(
     }
     if response_format is not None:
         payload["response_format"] = response_format
-    elif tools is None:
+    elif payload_tools is None:
         payload["response_format"] = {"type": "json_object"}
-    if tools is not None:
-        payload["tools"] = tools
-    if tool_choice is not None:
-        payload["tool_choice"] = tool_choice
+    if payload_tools is not None:
+        payload["tools"] = payload_tools
+    if payload_tool_choice is not None:
+        payload["tool_choice"] = payload_tool_choice
     if thinking is not None:
         payload["thinking"] = thinking
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
@@ -288,14 +352,20 @@ async def request_tool_completion(
     timeout = float(timeout_seconds or settings.llm_plan_timeout_seconds)
     resolved_model = model or settings.deepseek_model
     _ensure_tool_calling_supported(resolved_model)
+    payload_tools, payload_tool_choice = _tool_payload_for_model(
+        model=resolved_model,
+        tools=tools,
+        tool_choice=tool_choice,
+    )
     payload = {
         "model": resolved_model,
         "messages": messages,
         "temperature": temperature,
-        "tools": tools,
     }
-    if tool_choice is not None:
-        payload["tool_choice"] = tool_choice
+    if payload_tools is not None:
+        payload["tools"] = payload_tools
+    if payload_tool_choice is not None:
+        payload["tool_choice"] = payload_tool_choice
     if thinking is not None:
         payload["thinking"] = thinking
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
@@ -311,7 +381,7 @@ async def request_tool_completion(
                 message = body["choices"][0]["message"]
                 if not isinstance(message, dict):
                     raise DeepSeekError("invalid_json", "DeepSeek 响应结构不合法")
-                return _extract_first_tool_call(message)
+                return _extract_tool_call(message, tools)
             except httpx.TimeoutException as exc:
                 last_error = exc
                 error_code = "timeout"
@@ -397,16 +467,21 @@ async def stream_chat_completion(
     resolved_model = settings.deepseek_model
     if tools is not None or tool_choice is not None:
         _ensure_tool_calling_supported(resolved_model)
+    payload_tools, payload_tool_choice = _tool_payload_for_model(
+        model=resolved_model,
+        tools=tools,
+        tool_choice=tool_choice,
+    )
     payload = {
         "model": resolved_model,
         "messages": messages,
         "temperature": 0.3,
         "stream": True,
     }
-    if tools is not None:
-        payload["tools"] = tools
-    if tool_choice is not None:
-        payload["tool_choice"] = tool_choice
+    if payload_tools is not None:
+        payload["tools"] = payload_tools
+    if payload_tool_choice is not None:
+        payload["tool_choice"] = payload_tool_choice
     if thinking is not None:
         payload["thinking"] = thinking
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
