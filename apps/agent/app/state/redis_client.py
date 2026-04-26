@@ -109,7 +109,12 @@ class SessionState:
 
 
 def get_redis_client(redis_url: str | None = None) -> Redis:
-    return Redis.from_url(redis_url or settings.redis_url, decode_responses=False)
+    return Redis.from_url(
+        redis_url or settings.redis_url,
+        decode_responses=False,
+        socket_connect_timeout=float(settings.redis_connect_timeout_seconds),
+        socket_timeout=float(settings.redis_socket_timeout_seconds),
+    )
 
 
 def get_session_state() -> SessionState:
