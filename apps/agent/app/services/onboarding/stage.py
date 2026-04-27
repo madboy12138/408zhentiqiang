@@ -1,6 +1,6 @@
-"""Onboarding FSM stage 枚举与基础常量。
+"""Onboarding 内部提示枚举与基础常量。
 
-设计：artifacts/onboarding-llm-experiment/B_plus_design.md §1
+stage 只用于描述当前 picture 的缺口，不再驱动回复分支或提交决策。
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from typing import Final
 
 
 class OnboardingStage(str, Enum):
-    """对话阶段。stage 不强制顺序，FSM 看 missing 字段自动跳。"""
+    """根据已知字段派生出的缺口标签。"""
 
     WELCOME = "welcome"
     COLLECT_SECTIONS = "collect_sections"
@@ -18,9 +18,6 @@ class OnboardingStage(str, Enum):
     COLLECT_MODE = "collect_mode"
     COLLECT_YEAR = "collect_year"
     READY = "ready"
-    DONE_DIAGNOSTIC = "done_diagnostic"
-    DONE_PLAN = "done_plan"
-    FREEFORM_ESCAPE = "freeform_escape"
 
 
 SECTION_ORDER: Final = ("DS", "CO", "OS", "CN")
@@ -41,7 +38,3 @@ MODE_DESCRIPTION: Final = {
     "sequential": "一门一门攻",
     "parallel": "几门同时推进",
 }
-
-
-# 终态 set，用于判断是否结束 onboarding 主循环
-TERMINAL_STAGES: Final = {OnboardingStage.DONE_DIAGNOSTIC, OnboardingStage.DONE_PLAN}

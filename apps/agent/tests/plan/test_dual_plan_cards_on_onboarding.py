@@ -99,26 +99,27 @@ def _thread_sse_text(SessionLocal, *, thread_id: UUID) -> str:
 
 async def _fake_onboarding_json(*, messages, **_kwargs):
     payload = json.loads(messages[-1]["content"])
-    if "state" in payload:
+    user_text = (
+        "我 2027 年考 408，四科基础一般，工作日 2 小时，周末 4 小时，直接生成计划。"
+    )
+    if "gap_hint" in payload:
         return {
-            "fields": {
-                "sections": [
-                    {"section": "DS", "level": "basic"},
-                    {"section": "CO", "level": "basic"},
-                    {"section": "OS", "level": "basic"},
-                    {"section": "CN", "level": "basic"},
-                ],
-                "profile": {
-                    "daily_minutes_weekday": 120,
-                    "daily_minutes_weekend": 240,
-                    "learning_mode": "sequential",
-                    "primary_subject": "DS",
-                    "exam_year": 2027,
-                },
-            },
-            "intent": "skip_to_plan",
-            "ambiguity_flags": [],
-            "rejected_field_names": [],
+            "reply": "好的，正在同时生成全局路径和本周计划。",
+            "signals": {"mentioned": [], "implied": [], "stated": []},
+        }
+    if "signals" in payload:
+        return {
+            "candidate_slots": [
+                {"field": "sections.DS", "value": "basic", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "sections.CO", "value": "basic", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "sections.OS", "value": "basic", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "sections.CN", "value": "basic", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "daily_minutes_weekday", "value": 120, "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "daily_minutes_weekend", "value": 240, "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "learning_mode", "value": "sequential", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "primary_subject", "value": "DS", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "exam_year", "value": 2027, "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+            ],
         }
     return {"reply": "好的，正在同时生成全局路径和本周计划。"}
 

@@ -1,7 +1,4 @@
-"""B+ Onboarding 重构后入口。
-
-设计参考：artifacts/onboarding-llm-experiment/B_plus_design.md
-"""
+"""Picture Model onboarding 入口。"""
 
 from app.services.onboarding.runner import run_onboarding_turn
 

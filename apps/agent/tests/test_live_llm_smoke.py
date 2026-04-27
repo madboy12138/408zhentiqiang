@@ -17,11 +17,12 @@ from app.services import deepseek
 from app.services.concept_service import generate_concept_explanation_via_llm
 from app.services.home_context_service import build_home_context_snapshot
 from app.services.onboarding import run_onboarding_turn
-from app.services.onboarding.extraction import call_extraction_llm
-from app.services.onboarding.reply import call_reply_llm
-from app.services.onboarding.rules import StateTransition
+from app.services.onboarding.guard import build_gap_hint
+from app.services.onboarding.harvest import call_harvest_llm
+from app.services.onboarding.master import call_master_llm
 from app.services.onboarding.stage import OnboardingStage
 from app.services.onboarding.state import OnboardingState, load_state
+from app.services.onboarding.time_context import build_time_context
 from app.services.plan.candidates import LOW_PRACTICE_SCORE_SOURCE, upsert_review_task_candidate
 from app.services.plan.llm import GeneratedPlan, _request_plan_tool
 from app.services.retrospective_service import (
@@ -374,34 +375,31 @@ def test_live_concept_explanation_json_smoke(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_live_onboarding_extraction_and_reply_smoke(monkeypatch) -> None:
+async def test_live_onboarding_master_and_harvest_smoke(monkeypatch) -> None:
     _require_live_llm()
     monkeypatch.setattr(settings, "onboarding_dialog_llm_timeout_seconds", LIVE_LLM_TIMEOUT_SECONDS)
     state = OnboardingState(current_stage=OnboardingStage.COLLECT_SECTIONS)
     user_text = "我 2027 考研，数据结构一般，操作系统比较弱，工作日每天两小时，周末三小时。"
-    time_context = {"today": "2026-04-27", "timezone": "Asia/Shanghai"}
+    time_context = build_time_context(date(2026, 4, 27))
+    recent_turns = [{"role": "user", "content": user_text}]
 
-    extraction = await call_extraction_llm(state, user_text, time_context=time_context)
-    transition = StateTransition(
-        committed={
-            "sections": {"DS": "basic", "OS": "none"},
-            "profile": {
-                "daily_minutes_weekday": 120,
-                "daily_minutes_weekend": 180,
-                "exam_year": 2027,
-            },
-        },
-        next_stage=OnboardingStage.COLLECT_MODE,
-        intent=extraction.intent,
+    master = await call_master_llm(
+        state,
+        recent_turns=recent_turns,
+        time_context=time_context,
+        gap_hint=build_gap_hint(state),
     )
-    reply = await call_reply_llm(state, transition, user_text, time_context=time_context)
+    slots = await call_harvest_llm(
+        state,
+        user_utterances=[user_text],
+        signals=master.signals,
+    )
 
-    assert extraction.intent
-    assert extraction.fields
-    assert reply.strip()
-    assert len(reply) <= 800
-    assert "皮毛" not in reply
-    assert "完全没碰过" not in reply
+    assert master.reply.strip()
+    assert len(master.reply) <= 800
+    assert isinstance(slots, list)
+    assert "皮毛" not in master.reply
+    assert "完全没碰过" not in master.reply
 
 
 @pytest.mark.asyncio
@@ -485,10 +483,10 @@ async def test_live_onboarding_full_fsm_walks_to_terminal(sqlite_engine, monkeyp
     monkeypatch.setattr(runner_module, "SessionLocal", SessionLocal)
     monkeypatch.setattr(
         runner_module,
-        "ensure_skip_to_plan_card",
-        lambda _db, *, user_id: ({}, str(uuid4()), str(uuid4())),
+        "ensure_skip_to_plan_cards",
+        lambda _db, *, user_id: [({}, str(uuid4()), str(uuid4()))],
     )
-    monkeypatch.setattr(runner_module, "submit_plan_generation", lambda **_kwargs: None)
+    monkeypatch.setattr(runner_module, "submit_plan_card_generations", lambda **_kwargs: None)
     monkeypatch.setattr(runner_module, "emit_exam_year_changed_hook", lambda *_args, **_kwargs: None)
 
     initial_state = OnboardingState(current_stage=OnboardingStage.COLLECT_SECTIONS)
@@ -500,20 +498,14 @@ async def test_live_onboarding_full_fsm_walks_to_terminal(sqlite_engine, monkeyp
                 user_id=42,
                 onboarding_status="in_progress",
                 onboarding_meta={
-                    "auto_filled_fields": list(initial_state.auto_filled_fields),
-                    "pending_propose": initial_state.pending_propose,
-                    "recently_rejected_fields": list(initial_state.recently_rejected_fields),
+                    "pending_proposals": dict(initial_state.pending_proposals),
                 },
             )
         )
         db.commit()
         thread_id = thread.id
 
-    terminal_stages = {
-        OnboardingStage.DONE_DIAGNOSTIC,
-        OnboardingStage.DONE_PLAN,
-        OnboardingStage.READY,
-    }
+    terminal_stages = {OnboardingStage.READY}
     inputs = [
         "我2027考研，数据结构和操作系统比较弱，计组中等，计网零基础",
         "工作日每天90分钟，周末3小时",

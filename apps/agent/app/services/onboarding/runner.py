@@ -1,15 +1,12 @@
-"""B+ Onboarding 主入口：run_onboarding_turn。
-
-设计：artifacts/onboarding-llm-experiment/B_plus_design.md §9
+"""Picture Model onboarding runner.
 
 流程：
-  load state
-    → LLM #1 extraction (失败 → empty)
-    → apply_extraction (纯 Python FSM)
-    → 持久化 state
-    → 若 next_stage = FREEFORM_ESCAPE → LLM #3 freeform，return
-    → LLM #2 reply (失败 → 模板)
-    → emit assistant message + 终态卡片 (诊断 / 计划)
+  load_state
+    -> Master LLM: 自然回复 + signals
+    -> Harvest LLM: candidate_slots
+    -> Guard: 提交/待确认/丢弃
+    -> persist
+    -> emit reply
 """
 
 from __future__ import annotations
@@ -25,23 +22,19 @@ from app.db.session import SessionLocal
 from app.models import Message, Thread, UserProfile
 from app.services.diagnostic_service import build_diagnostic_card
 from app.services.handlers.self_assessment import apply_partial_self_assessment
-from app.services.onboarding.extraction import call_extraction_llm
-from app.services.onboarding.freeform import call_freeform_llm
-from app.services.onboarding.reply import call_reply_llm, compose_template_reply
-from app.services.onboarding.rules import (
-    StateTransition,
-    apply_extraction,
-    auto_filled_field_names,
-    merged_profile_updates,
-    merged_section_updates,
+from app.services.onboarding.guard import (
+    GuardResult,
+    apply_guard,
+    build_gap_hint,
+    is_ready_after_guard,
 )
-from app.services.onboarding.stage import OnboardingStage
+from app.services.onboarding.harvest import call_harvest_llm
+from app.services.onboarding.master import call_master_llm
 from app.services.onboarding.state import OnboardingState, load_state, persist_meta
 from app.services.onboarding.time_context import build_time_context, today_shanghai
 from app.services.plan import ensure_skip_to_plan_cards, submit_plan_card_generations
 from app.services.plan.dialog_hooks import emit_exam_year_changed_hook
 from app.services.thread_events import emit_assistant_message
-
 
 logger = logging.getLogger(__name__)
 
@@ -58,31 +51,49 @@ def _message_text(message: Message | None) -> str:
     return "".join(parts).strip()
 
 
-def _upsert_user_profile_from_transition(
-    db,
-    *,
-    user_id: int,
-    transition: StateTransition,
-) -> Optional[dict]:
-    """把 transition.committed + auto_filled 的 profile 字段写进 UserProfile 表。
+def _conversation_tail(db, *, thread_id, limit: int = 10) -> list[dict[str, str]]:
+    rows = db.scalars(
+        select(Message)
+        .where(Message.thread_id == UUID(str(thread_id)))
+        .order_by(Message.created_at.desc(), Message.id.desc())
+        .limit(limit)
+    ).all()
+    turns: list[dict[str, str]] = []
+    for row in reversed(rows):
+        text = _message_text(row)
+        if text:
+            turns.append({"role": row.role, "content": text})
+    return turns
 
-    返回 exam_year 变更信息（供 hook 用），无变更返回 None。
-    """
-    profile_updates = merged_profile_updates(transition)
-    if not profile_updates:
-        return None
 
+def _recent_user_utterances(turns: list[dict[str, str]], *, limit: int = 2) -> list[str]:
+    return [turn["content"] for turn in turns if turn.get("role") == "user"][-limit:]
+
+
+def _ensure_user_profile(db, *, user_id: int) -> UserProfile:
     profile = db.get(UserProfile, user_id)
-    old_exam_year = profile.exam_year if profile is not None else None
     if profile is None:
         profile = UserProfile(user_id=user_id)
         db.add(profile)
         db.flush()
+    return profile
 
-    for key, value in profile_updates.items():
-        if value is None:
-            continue
-        setattr(profile, key, value)
+
+def _upsert_user_profile_from_guard(
+    db,
+    *,
+    user_id: int,
+    result: GuardResult,
+) -> Optional[dict]:
+    if not result.committed_profile:
+        _ensure_user_profile(db, user_id=user_id)
+        return None
+
+    profile = _ensure_user_profile(db, user_id=user_id)
+    old_exam_year = profile.exam_year
+    for key, value in result.committed_profile.items():
+        if value is not None:
+            setattr(profile, key, value)
 
     new_exam_year = profile.exam_year
     if (
@@ -94,46 +105,14 @@ def _upsert_user_profile_from_transition(
     return None
 
 
-def _persist_sections(db, *, user_id: int, transition: StateTransition) -> None:
-    section_updates = merged_section_updates(transition)
-    if not section_updates:
+def _persist_sections(db, *, user_id: int, result: GuardResult) -> None:
+    if not result.committed_sections:
         return
     deltas = [
         {"section": section, "level": level, "notes": None}
-        for section, level in section_updates.items()
+        for section, level in result.committed_sections.items()
     ]
     apply_partial_self_assessment(db, user_id=user_id, deltas=deltas)
-
-
-def _persist_audit(db, *, user_id: int, transition: StateTransition, prior_state: OnboardingState) -> None:
-    """把 transition 的 auto_filled、propose 池、跨轮 reject 跟踪写进 onboarding_meta。"""
-    new_auto_fields = auto_filled_field_names(transition)
-    merged_audit = list(prior_state.auto_filled_fields)
-    for fname in new_auto_fields:
-        if fname not in merged_audit:
-            merged_audit.append(fname)
-
-    pending = transition.pending_propose
-
-    # 计算下一轮要看的 recently_rejected：(prior - 本轮已修复) ∪ 本轮新 rejected
-    prior_rejected = set(prior_state.recently_rejected_fields or [])
-    fixed_this_turn: set[str] = set()
-    if (transition.committed.get("sections") or transition.auto_filled.get("sections")):
-        fixed_this_turn.add("section")
-    profile_resolved = set((transition.committed.get("profile") or {}).keys()) | set(
-        (transition.auto_filled.get("profile") or {}).keys()
-    )
-    fixed_this_turn |= profile_resolved
-    new_rejected_names = {fname for fname, _ in (transition.rejected or [])}
-    next_recently_rejected = sorted((prior_rejected - fixed_this_turn) | new_rejected_names)
-
-    persist_meta(
-        db,
-        user_id=user_id,
-        auto_filled_fields=merged_audit,
-        pending_propose=pending,
-        recently_rejected_fields=next_recently_rejected,
-    )
 
 
 async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> None:
@@ -142,77 +121,48 @@ async def run_onboarding_turn(*, thread_id, user_id: int, user_message_id) -> No
             thread_id=thread_id, user_id=user_id, user_message_id=user_message_id
         )
     except Exception:
-        logger.exception("[B+] run_onboarding_turn failed")
+        logger.exception("[picture] run_onboarding_turn failed")
         raise
 
 
 async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id) -> None:
-    # ---- 1. load state + 用户输入 ----
     with SessionLocal() as db:
         state = load_state(db, user_id=user_id)
         user_message = db.get(Message, UUID(str(user_message_id)))
         user_text = _message_text(user_message)
+        recent_turns = _conversation_tail(db, thread_id=thread_id, limit=10)
 
     if not user_text:
-        # 没有有效输入，啥也不做（防御性）
         return
 
-    # 整轮共享一份 today + time_context，避免不同 LLM/FSM 看到不同的"今天"。
     today = today_shanghai()
     time_context = build_time_context(today)
+    gap_hint = build_gap_hint(state)
 
-    # ---- 2. LLM #1: extraction ----
-    extraction = await call_extraction_llm(state, user_text, time_context=time_context)
-
-    # ---- 3. FSM apply_extraction（纯 Python） ----
-    transition = apply_extraction(state, extraction, today=today)
-
-    # ---- 4. 处理 FREEFORM_ESCAPE 子流程（不改 state） ----
-    if transition.next_stage == OnboardingStage.FREEFORM_ESCAPE:
-        reply_text = await call_freeform_llm(
-            state.current_stage, user_text, time_context=time_context
-        )
-        with SessionLocal() as db:
-            thread = _load_thread_locked(db, thread_id=thread_id, user_id=user_id)
-            if thread is None:
-                return
-            emit_assistant_message(
-                db, thread=thread, content=[{"type": "text", "text": reply_text}]
-            )
-            db.commit()
-        return
-
-    # ---- 5. 持久化 state（committed + auto_filled） ----
-    post_commit = None
-    with SessionLocal() as db:
-        try:
-            thread = _load_thread_locked(db, thread_id=thread_id, user_id=user_id)
-            if thread is None:
-                db.rollback()
-                return
-
-            _persist_sections(db, user_id=user_id, transition=transition)
-            exam_year_change = _upsert_user_profile_from_transition(
-                db, user_id=user_id, transition=transition
-            )
-            _persist_audit(db, user_id=user_id, transition=transition, prior_state=state)
-
-            # ---- 6. LLM #2: reply（在事务里调，但失败兜底走模板） ----
-            # 注意：LLM 调用是 async，不能在事务里直接 await；改成先 commit state 再生成 reply。
-            db.commit()
-        except Exception:
-            db.rollback()
-            raise
-
-    # 重新加载 state 让 reply 看到最新值
-    with SessionLocal() as db:
-        refreshed_state = load_state(db, user_id=user_id)
-
-    reply_text = await call_reply_llm(
-        refreshed_state, transition, user_text, time_context=time_context
+    master = await call_master_llm(
+        state,
+        recent_turns=recent_turns,
+        time_context=time_context,
+        gap_hint=gap_hint,
+    )
+    candidate_slots = await call_harvest_llm(
+        state,
+        user_utterances=_recent_user_utterances(recent_turns, limit=2),
+        signals=master.signals,
+    )
+    guard_result = apply_guard(
+        state,
+        candidate_slots,
+        latest_user_text=user_text,
+        today=today,
+    )
+    terminal_action = _detect_terminal_action(
+        user_text,
+        ready=is_ready_after_guard(state, guard_result),
     )
 
-    # ---- 7. emit assistant message + 终态卡片 ----
+    post_commit = None
+    exam_year_change = None
     with SessionLocal() as db:
         try:
             thread = _load_thread_locked(db, thread_id=thread_id, user_id=user_id)
@@ -220,8 +170,18 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                 db.rollback()
                 return
 
+            _persist_sections(db, user_id=user_id, result=guard_result)
+            exam_year_change = _upsert_user_profile_from_guard(
+                db, user_id=user_id, result=guard_result
+            )
+            persist_meta(
+                db,
+                user_id=user_id,
+                pending_proposals=guard_result.pending_proposals,
+            )
+
             emit_assistant_message(
-                db, thread=thread, content=[{"type": "text", "text": reply_text}]
+                db, thread=thread, content=[{"type": "text", "text": master.reply}]
             )
 
             if exam_year_change is not None:
@@ -233,8 +193,7 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                     new_exam_year=exam_year_change["new_exam_year"],
                 )
 
-            # 终态：发送对应卡片
-            if transition.next_stage == OnboardingStage.DONE_PLAN:
+            if terminal_action == "plan":
                 try:
                     plan_cards = ensure_skip_to_plan_cards(db, user_id=user_id)
 
@@ -250,11 +209,9 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                     emit_assistant_message(
                         db,
                         thread=thread,
-                        content=[
-                            {"type": "text", "text": _skip_error_reply(exc)}
-                        ],
+                        content=[{"type": "text", "text": _skip_error_reply(exc)}],
                     )
-            elif transition.next_stage == OnboardingStage.DONE_DIAGNOSTIC:
+            elif terminal_action == "diagnostic":
                 emit_assistant_message(
                     db, thread=thread, content=[build_diagnostic_card(db, user_id=user_id)]
                 )
@@ -268,10 +225,33 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
         post_commit()
 
 
+def _detect_terminal_action(user_text: str, *, ready: bool) -> str | None:
+    if not ready:
+        return None
+    compact = str(user_text or "").replace(" ", "").lower()
+    plan_markers = (
+        "直接生成计划",
+        "直接看计划",
+        "直接出计划",
+        "看计划",
+        "给计划",
+        "生成计划",
+        "跳过诊断",
+        "不做诊断",
+        "先不做诊断",
+        "plancard",
+    )
+    if any(marker in compact for marker in plan_markers):
+        return "plan"
+    if "诊断" in compact:
+        return "diagnostic"
+    return None
+
+
 def _load_thread_locked(db, *, thread_id, user_id: int) -> Thread | None:
     return db.scalar(
         select(Thread)
-        .where(and_(Thread.id == thread_id, Thread.user_id == user_id, Thread.kind == "home"))
+        .where(and_(Thread.id == UUID(str(thread_id)), Thread.user_id == user_id, Thread.kind == "home"))
         .with_for_update()
     )
 

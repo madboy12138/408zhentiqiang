@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from datetime import date, timedelta
 
 import pytest
@@ -66,31 +67,52 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
 
     async def fake_chat_completion_json(*, messages, **_kwargs):
         payload = json.loads(messages[-1]["content"])
-        if "state" in payload:
+        print("fake_chat_completion_json", sorted(payload.keys()), flush=True)
+        if "gap_hint" in payload:
             return {
-                "fields": {
-                    "sections": [
-                        {"section": "DS", "level": "basic"},
-                        {"section": "CO", "level": "basic"},
-                        {"section": "OS", "level": "basic"},
-                        {"section": "CN", "level": "basic"},
-                    ],
-                    "profile": {
-                        "daily_minutes_weekday": 90,
-                        "daily_minutes_weekend": 180,
-                        "learning_mode": "sequential",
-                        "primary_subject": "DS",
-                        "exam_year": 2027,
-                    },
-                },
-                "intent": "skip_to_plan",
-                "ambiguity_flags": [],
-                "rejected_field_names": [],
+                "reply": "好的，正在为你生成计划。",
+                "signals": {"mentioned": [], "implied": [], "stated": []},
+            }
+        if "signals" in payload:
+            return {
+                "candidate_slots": [
+                    {"field": "sections.DS", "value": "basic", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "sections.CO", "value": "basic", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "sections.OS", "value": "basic", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "sections.CN", "value": "basic", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "daily_minutes_weekday", "value": 90, "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "daily_minutes_weekend", "value": 180, "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "learning_mode", "value": "sequential", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "primary_subject", "value": "DS", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "exam_year", "value": 2027, "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                ]
             }
         return {"reply": "好的，正在为你生成计划。"}
 
-    async def fake_request_tool_completion(*, messages, **_kwargs):
+    async def fake_request_tool_completion(*, messages, tools=None, **_kwargs):
         payload = json.loads(messages[-1]["content"])
+        tool_names = {
+            tool["function"]["name"]
+            for tool in (tools or [])
+            if isinstance(tool, dict) and isinstance(tool.get("function"), dict)
+        }
+        print("fake_request_tool_completion", sorted(tool_names), sorted(payload.keys()), flush=True)
+        if "submit_long_term_outline" in tool_names or "phase_windows" in payload:
+            return ToolCall(
+                name="submit_long_term_outline",
+                arguments={
+                    "rationale": "先补四科基础，再用真题强化，最后以模考和错题复盘收束。",
+                    "phases": [
+                        {
+                            **window,
+                            "primary_subjects": ["DS", "CO"] if window["phase_id"] == "foundation" else ["OS", "CN", "DS"],
+                            "goals": ["完成高频点首轮", "建立知识框架", "形成复盘节奏"],
+                            "key_milestones": ["阶段目标验收"],
+                        }
+                        for window in payload["phase_windows"]
+                    ],
+                },
+            )
         valid_from = date.fromisoformat(payload["valid_from"])
         sections = ["DS", "CO", "OS", "CN", "DS", "CO", "OS"]
         tasks = []
@@ -112,6 +134,8 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
 
     monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", fake_request_tool_completion)
+    import app.services.plan.llm as debug_plan_llm
+    print("patched request_tool_completion", debug_plan_llm.request_tool_completion, flush=True)
 
     case = probe.OnboardingCase(
         case_id="normal_fake",
@@ -123,7 +147,22 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
         ],
     )
 
-    result = await probe.run_case(case, SessionLocal=SessionLocal, user_id=42)
+    def trace_calls(frame, event, arg):
+        if event == "call" and (
+            frame.f_code.co_filename.endswith("services/onboarding/runner.py")
+            or frame.f_code.co_filename.endswith("scripts/onboarding_batch_probe.py")
+            or frame.f_code.co_filename.endswith("services/onboarding/guard.py")
+            or frame.f_code.co_filename.endswith("services/plan/orchestrator.py")
+            or frame.f_code.co_filename.endswith("services/plan/llm.py")
+        ):
+            print("TRACE", frame.f_code.co_filename.rsplit("/", 3)[-1], frame.f_code.co_name, frame.f_lineno, flush=True)
+        return trace_calls
+
+    sys.settrace(trace_calls)
+    try:
+        result = await probe.run_case(case, SessionLocal=SessionLocal, user_id=42)
+    finally:
+        sys.settrace(None)
 
     assert result.status == "passed"
     assert result.final["plan_generation"]["status"] == "succeeded"

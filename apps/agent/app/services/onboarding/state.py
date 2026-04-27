@@ -1,12 +1,13 @@
-"""OnboardingState：对话期内的全部 FSM 状态视图。
+"""Onboarding picture state.
 
-state 由 UserProfile + SelfAssessment 行 + 新增的 user_profile.onboarding_meta 字段拼装。
+state 由 SelfAssessment、UserProfile 和 user_profile.onboarding_meta 中的
+pending_proposals 拼装。它只描述当前画像，不负责提交决策。
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
@@ -16,9 +17,17 @@ from app.models import SelfAssessment, UserProfile
 from app.services.onboarding.stage import LEVELS, OnboardingStage
 
 
+PROFILE_FIELDS = (
+    "daily_minutes_weekday",
+    "daily_minutes_weekend",
+    "learning_mode",
+    "primary_subject",
+    "exam_year",
+)
+
+
 @dataclass
 class OnboardingState:
-    # 已 commit 字段（含 extracted + auto_filled）
     sections: dict[str, Optional[str]] = field(
         default_factory=lambda: {"DS": None, "CO": None, "OS": None, "CN": None}
     )
@@ -28,23 +37,14 @@ class OnboardingState:
     primary_subject: Optional[str] = None
     exam_year: Optional[int] = None
 
-    # FSM 当前阶段
+    # 仅作为 gap hint 标签使用，不参与回复分支或写库决策。
     current_stage: OnboardingStage = OnboardingStage.WELCOME
 
-    # 审计：哪些字段是 LLM 兜底的
-    auto_filled_fields: list[str] = field(default_factory=list)
-
-    # 暂存的 propose 池（用户全模糊但无完成意图时）
-    pending_propose: Optional[dict] = None
-
-    # 上一轮持久化的 reject 字段名集合（跨轮跟踪）；本轮再次 reject 同字段即 recurring。
-    # 字段被本轮 commit / auto_filled 后会从该列表移出（视为已修复）。
-    recently_rejected_fields: list[str] = field(default_factory=list)
-
-    # ---- 派生字段 ----
+    # Flat map: "sections.DS" / "daily_minutes_weekday" -> proposal dict.
+    pending_proposals: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def missing_sections(self) -> list[str]:
-        return [s for s in SECTIONS if self.sections.get(s) is None]
+        return [section for section in SECTIONS if self.sections.get(section) is None]
 
     def missing_profile(self) -> list[str]:
         missing: list[str] = []
@@ -63,35 +63,109 @@ class OnboardingState:
     def is_fully_collected(self) -> bool:
         return not self.missing_sections() and not self.missing_profile()
 
-    def to_summary_dict(self) -> dict:
-        """供 LLM prompt 注入使用，仅包含已 filled 字段。"""
+    def profile_values(self) -> dict[str, Any]:
+        return {field_name: getattr(self, field_name) for field_name in PROFILE_FIELDS}
+
+    def value_for_field(self, field_name: str) -> Any:
+        if field_name.startswith("sections."):
+            section = field_name.split(".", 1)[1]
+            return self.sections.get(section)
+        if field_name in PROFILE_FIELDS:
+            return getattr(self, field_name)
+        return None
+
+    def to_picture_dict(self) -> dict[str, Any]:
+        sections: dict[str, dict[str, Any]] = {}
+        for section in SECTIONS:
+            field_name = f"sections.{section}"
+            sections[section] = _picture_item(
+                value=self.sections.get(section),
+                pending=self.pending_proposals.get(field_name),
+            )
+
+        profile: dict[str, dict[str, Any]] = {}
+        for field_name in PROFILE_FIELDS:
+            profile[field_name] = _picture_item(
+                value=getattr(self, field_name),
+                pending=self.pending_proposals.get(field_name),
+            )
+
         return {
-            "sections": {k: v for k, v in self.sections.items() if v is not None},
+            "sections": sections,
+            "profile": profile,
+            "stage_hint": self.current_stage.value,
+        }
+
+    def render_picture_state(self) -> str:
+        """YAML-ish 半结构化文本，供 Master LLM 读取。"""
+        lines = ["sections:"]
+        for section in SECTIONS:
+            item = self.to_picture_dict()["sections"][section]
+            lines.extend(_render_picture_item(f"  {section}", item))
+        lines.append("profile:")
+        for field_name in PROFILE_FIELDS:
+            item = self.to_picture_dict()["profile"][field_name]
+            lines.extend(_render_picture_item(f"  {field_name}", item))
+        lines.append(f"stage_hint: {self.current_stage.value}")
+        return "\n".join(lines)
+
+    def to_summary_dict(self) -> dict[str, Any]:
+        """脚本和调试输出使用的紧凑视图。"""
+        return {
+            "sections": {key: value for key, value in self.sections.items() if value is not None},
             "profile": {
-                k: v
-                for k, v in {
-                    "daily_minutes_weekday": self.daily_minutes_weekday,
-                    "daily_minutes_weekend": self.daily_minutes_weekend,
-                    "learning_mode": self.learning_mode,
-                    "primary_subject": self.primary_subject,
-                    "exam_year": self.exam_year,
-                }.items()
-                if v is not None
+                key: value
+                for key, value in self.profile_values().items()
+                if value is not None
             },
             "missing_sections": self.missing_sections(),
             "missing_profile": self.missing_profile(),
-            "auto_filled_fields": list(self.auto_filled_fields),
+            "pending_proposals": dict(self.pending_proposals),
+            "stage_hint": self.current_stage.value,
         }
 
 
-# ---- load / persist ----
+def _picture_item(*, value: Any, pending: dict[str, Any] | None) -> dict[str, Any]:
+    if isinstance(pending, dict):
+        return {
+            "status": "pending",
+            "value": pending.get("value"),
+            "current_value": value,
+            "evidence": pending.get("evidence"),
+            "turns_remaining": pending.get("turns_remaining"),
+        }
+    if value is not None:
+        return {"status": "known", "value": value}
+    return {"status": "unknown", "value": None}
+
+
+def _render_picture_item(prefix: str, item: dict[str, Any]) -> list[str]:
+    lines = [f"{prefix}:"]
+    lines.append(f"{prefix}  status: {item.get('status')}")
+    if item.get("status") == "pending":
+        lines.append(f"{prefix}  proposed_value: {_yaml_scalar(item.get('value'))}")
+        lines.append(f"{prefix}  current_value: {_yaml_scalar(item.get('current_value'))}")
+        if item.get("evidence"):
+            lines.append(f"{prefix}  evidence: {_yaml_scalar(item.get('evidence'))}")
+        if item.get("turns_remaining") is not None:
+            lines.append(f"{prefix}  turns_remaining: {item.get('turns_remaining')}")
+    else:
+        lines.append(f"{prefix}  value: {_yaml_scalar(item.get('value'))}")
+    return lines
+
+
+def _yaml_scalar(value: Any) -> str:
+    if value is None:
+        return "null"
+    text = str(value)
+    if any(ch in text for ch in ":#{}[]\n"):
+        return repr(text)
+    return text
 
 
 def load_state(db: Session, *, user_id: int) -> OnboardingState:
-    """从 UserProfile + SelfAssessment + onboarding_meta 拼装 state。"""
     state = OnboardingState()
 
-    # sections
     rows = db.scalars(
         select(SelfAssessment).where(
             and_(
@@ -104,7 +178,6 @@ def load_state(db: Session, *, user_id: int) -> OnboardingState:
         if row.section in state.sections and row.self_level in LEVELS:
             state.sections[row.section] = row.self_level
 
-    # profile
     profile = db.get(UserProfile, user_id)
     if profile is not None:
         state.daily_minutes_weekday = profile.daily_minutes_weekday
@@ -113,45 +186,28 @@ def load_state(db: Session, *, user_id: int) -> OnboardingState:
         state.primary_subject = profile.primary_subject
         state.exam_year = profile.exam_year
         meta = profile.onboarding_meta if isinstance(profile.onboarding_meta, dict) else {}
-        state.auto_filled_fields = list(meta.get("auto_filled_fields") or [])
-        pending = meta.get("pending_propose")
-        state.pending_propose = pending if isinstance(pending, dict) else None
-        state.recently_rejected_fields = list(meta.get("recently_rejected_fields") or [])
+        pending = meta.get("pending_proposals")
+        state.pending_proposals = pending if isinstance(pending, dict) else {}
 
-    state.current_stage = _derive_current_stage(state)
+    state.current_stage = derive_stage_hint(state)
     return state
 
 
-def persist_meta(
-    db: Session,
-    *,
-    user_id: int,
-    auto_filled_fields: list[str],
-    pending_propose: Optional[dict],
-    recently_rejected_fields: Optional[list[str]] = None,
-) -> None:
-    """持久化 audit + propose 池 + 跨轮 reject 跟踪到 user_profile.onboarding_meta。"""
+def persist_meta(db: Session, *, user_id: int, pending_proposals: dict[str, dict[str, Any]]) -> None:
     profile = db.get(UserProfile, user_id)
     if profile is None:
-        # profile 应由上游 _upsert_user_profile 已创建；防御性：跳过
         return
-    profile.onboarding_meta = {
-        "auto_filled_fields": list(auto_filled_fields),
-        "pending_propose": pending_propose if pending_propose else None,
-        "recently_rejected_fields": list(recently_rejected_fields or []),
-    }
+    profile.onboarding_meta = {"pending_proposals": dict(pending_proposals)}
 
 
-def _derive_current_stage(state: OnboardingState) -> OnboardingStage:
-    """看缺什么决定下一个 stage。Q1 决策：不再有 CONFIRM_PROFILE。"""
+def derive_stage_hint(state: OnboardingState) -> OnboardingStage:
     if state.missing_sections():
         return OnboardingStage.COLLECT_SECTIONS
-    if state.daily_minutes_weekday is None or state.daily_minutes_weekend is None:
+    missing_profile = state.missing_profile()
+    if "daily_minutes_weekday" in missing_profile or "daily_minutes_weekend" in missing_profile:
         return OnboardingStage.COLLECT_TIME
-    if state.learning_mode is None or (
-        state.learning_mode == "sequential" and not state.primary_subject
-    ):
+    if "learning_mode" in missing_profile or "primary_subject" in missing_profile:
         return OnboardingStage.COLLECT_MODE
-    if state.exam_year is None:
+    if "exam_year" in missing_profile:
         return OnboardingStage.COLLECT_YEAR
     return OnboardingStage.READY
