@@ -28,8 +28,10 @@ from app.models import (
     WrongBookItem,
 )
 from app.services.plan.policy import evaluate_learning_activity, execute_policy_result
+from app.services.plan.policy import REVIEW_TASK_CANDIDATE_SOURCE
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
+    ReviewSelection,
     count_due_review_items,
     list_due_review_item_ids,
     count_open_review_items,
@@ -98,6 +100,55 @@ def find_in_progress_review_thread(db: Session, *, user_id: int) -> Thread | Non
     return db.scalar(select(Thread).where(and_(Thread.id == session.thread_id, Thread.user_id == user_id)))
 
 
+def _string_list(value) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return list(dict.fromkeys(str(item).strip() for item in value if str(item).strip()))
+
+
+def _select_plan_policy_review_items(
+    db: Session,
+    *,
+    user_id: int,
+    plan_task: PlanTask,
+    total_questions: int,
+) -> ReviewSelection | None:
+    ref_json = plan_task.ref_json if isinstance(plan_task.ref_json, dict) else {}
+    if ref_json.get("source") != REVIEW_TASK_CANDIDATE_SOURCE:
+        return None
+
+    question_uids = _string_list(ref_json.get("wrong_question_uids") or ref_json.get("question_uids"))
+    if not question_uids:
+        raise api_error(status.HTTP_409_CONFLICT, "directed_review_missing_questions", "复习任务缺少定向错题")
+
+    rows = db.scalars(
+        select(WrongBookItem)
+        .join(Question, Question.question_uid == WrongBookItem.question_uid)
+        .where(
+            and_(
+                WrongBookItem.user_id == user_id,
+                WrongBookItem.question_uid.in_(question_uids),
+                WrongBookItem.mastered.is_(False),
+                WrongBookItem.removed_at.is_(None),
+                Question.answer_type == "single_choice",
+            )
+        )
+        .with_for_update()
+    ).all()
+    by_uid = {item.question_uid: item for item in rows}
+    items = [by_uid[uid] for uid in question_uids if uid in by_uid][: max(1, int(total_questions or 10))]
+    if not items:
+        raise api_error(status.HTTP_409_CONFLICT, "directed_review_items_unavailable", "建议复习的错题已不可用")
+
+    return ReviewSelection(
+        strategy=REVIEW_TASK_CANDIDATE_SOURCE,
+        items=items,
+        skipped_item_ids=[],
+        open_count=count_open_review_items(db, user_id=user_id),
+        due_count=count_due_review_items(db, user_id=user_id, now=now_utc()),
+    )
+
+
 def create_or_get_review_thread(
     db: Session,
     *,
@@ -111,12 +162,22 @@ def create_or_get_review_thread(
     if existing is not None:
         return existing
 
-    selection = select_review_items(
-        db,
-        user_id=user_id,
-        total_questions=int(settings.review_questions_per_session),
-        now=now_utc(),
-    )
+    total_questions = int(settings.review_questions_per_session)
+    selection = None
+    if plan_task is not None:
+        selection = _select_plan_policy_review_items(
+            db,
+            user_id=user_id,
+            plan_task=plan_task,
+            total_questions=total_questions,
+        )
+    if selection is None:
+        selection = select_review_items(
+            db,
+            user_id=user_id,
+            total_questions=total_questions,
+            now=now_utc(),
+        )
     if selection.open_count <= 0:
         raise api_error(status.HTTP_409_CONFLICT, "wrong_book_empty", "错题本为空")
     if not selection.items:

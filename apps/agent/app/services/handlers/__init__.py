@@ -15,6 +15,7 @@ from app.services.handlers.plan_card import (
 )
 from app.services.handlers.question_card import QuestionCardAskAgentHandler, QuestionCardSubmitHandler
 from app.services.handlers.self_assessment import SelfAssessmentSubmitHandler
+from app.services.handlers.session_summary import SessionSummaryAdoptReviewSuggestionHandler
 from app.services.handlers.wrong_book_card import WrongBookCardStartReviewHandler
 
 _REGISTRY: dict[tuple[str, str], CardActionHandler] = {}
@@ -42,6 +43,7 @@ register(WrongBookCardStartReviewHandler())
 register(DailyRetrospectiveAddReflectionHandler())
 register(DailyRetrospectiveSkipNextPlanHandler())
 register(DailyRetrospectiveGenerateNextDayPlanHandler())
+register(SessionSummaryAdoptReviewSuggestionHandler())
 
 # v2.3 question_card: 注册到合并后的 type，并对历史 DB 行（旧 practice/review_question card_type）保留兜底。
 _question_submit = QuestionCardSubmitHandler()

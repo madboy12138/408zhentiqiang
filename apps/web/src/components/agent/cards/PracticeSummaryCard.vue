@@ -1,15 +1,21 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
   card: {
     type: Object,
     required: true
+  },
+  submitAction: {
+    type: Function,
+    default: null
   }
 })
 
 const router = useRouter()
+const busyAction = ref('')
+const errorText = ref('')
 const payload = computed(() => props.card?.payload || {})
 const actions = computed(() => Array.isArray(props.card?.actions) ? props.card.actions : [])
 const backToHomeAction = computed(() => {
@@ -17,7 +23,13 @@ const backToHomeAction = computed(() => {
     return action?.action_id === 'back_to_home' && action?.handler === 'client'
   }) || null
 })
+const adoptReviewAction = computed(() => {
+  return actions.value.find((action) => {
+    return action?.action_id === 'adopt_review_suggestion' && action?.handler === 'server'
+  }) || null
+})
 const backToHomeLabel = computed(() => String(backToHomeAction.value?.label || '返回首页'))
+const adoptReviewLabel = computed(() => String(adoptReviewAction.value?.label || '加入明日复习'))
 const accuracyPercent = computed(() => Math.round(Number(payload.value.accuracy || 0) * 100))
 const wrongQuestionUids = computed(() => Array.isArray(payload.value.wrong_question_uids) ? payload.value.wrong_question_uids : [])
 const timeSpent = computed(() => {
@@ -29,6 +41,23 @@ const timeSpent = computed(() => {
 
 function backToHome() {
   void router.push('/agent')
+}
+
+async function adoptReviewSuggestion() {
+  if (!props.submitAction || !adoptReviewAction.value || busyAction.value) return
+  busyAction.value = 'adopt_review_suggestion'
+  errorText.value = ''
+  try {
+    await props.submitAction({
+      cardId: props.card.card_id,
+      actionId: 'adopt_review_suggestion',
+      payload: {}
+    })
+  } catch (error) {
+    errorText.value = error?.message || '操作失败，请稍后重试'
+  } finally {
+    busyAction.value = ''
+  }
 }
 </script>
 
@@ -63,8 +92,18 @@ function backToHome() {
     </div>
 
     <p class="suggestion">{{ payload.next_suggestion || '返回首页查看下一项计划任务。' }}</p>
+    <p v-if="errorText" class="error-copy">{{ errorText }}</p>
 
     <footer class="card-foot">
+      <button
+        v-if="adoptReviewAction"
+        type="button"
+        class="primary-btn"
+        :disabled="Boolean(busyAction)"
+        @click="adoptReviewSuggestion"
+      >
+        {{ busyAction === 'adopt_review_suggestion' ? '处理中...' : adoptReviewLabel }}
+      </button>
       <button v-if="backToHomeAction" type="button" class="primary-btn" @click="backToHome">{{ backToHomeLabel }}</button>
     </footer>
   </article>
@@ -173,8 +212,10 @@ function backToHome() {
 }
 
 .card-foot {
-  display: grid;
-  justify-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
 }
 
 .primary-btn {
@@ -187,6 +228,18 @@ function backToHome() {
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.primary-btn:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.error-copy {
+  margin: 0;
+  color: #b91c1c;
+  font-size: 0.84rem;
+  line-height: 1.5;
 }
 
 @media (max-width: 720px) {

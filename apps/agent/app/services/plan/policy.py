@@ -31,7 +31,9 @@ PLAN_TASK_ACTIVITY_TYPES = {
 }
 LOW_PRACTICE_SCORE_THRESHOLD = 0.5
 LOW_PRACTICE_POINT_LIMIT = 5
+SUGGESTED_REVIEW_ESTIMATED_MINUTES = 20
 DEFAULT_NEXT_SUGGESTION = "返回首页查看下一项计划任务。"
+REVIEW_TASK_CANDIDATE_SOURCE = "plan_policy_low_practice_score"
 
 
 @dataclass(frozen=True)
@@ -169,6 +171,31 @@ def _low_practice_next_suggestion(practice_result: dict[str, Any]) -> str:
     return "建议先复盘本次错题，再安排一次同主题复习。"
 
 
+def _normalize_section(value: Any) -> str:
+    normalized = str(value or "").strip().upper()
+    section_map = {"NET": "CN"}
+    normalized = section_map.get(normalized, normalized)
+    return normalized if normalized in {"DS", "CO", "OS", "CN"} else "DS"
+
+
+def _review_task_candidate(*, practice_result: dict[str, Any], point_ids: list[str], question_uids: list[str]) -> dict:
+    plan_task_title = str(practice_result.get("plan_task_title") or "").strip()
+    title = f"复习：{plan_task_title}" if plan_task_title else "复习本次错题"
+    return {
+        "source": REVIEW_TASK_CANDIDATE_SOURCE,
+        "session_id": str(practice_result.get("session_id") or ""),
+        "source_plan_task_id": practice_result.get("plan_task_id"),
+        "section": _normalize_section(practice_result.get("section")),
+        "question_uids": question_uids,
+        "wrong_question_uids": question_uids,
+        "point_ids": point_ids,
+        "title": title,
+        "estimated_minutes": SUGGESTED_REVIEW_ESTIMATED_MINUTES,
+        "target_date_policy": "tomorrow",
+        "accuracy": practice_result.get("accuracy"),
+    }
+
+
 def _low_practice_decisions(db, context: dict[str, Any]) -> list[PlanPolicyDecision]:
     accuracy = _practice_accuracy(context)
     if accuracy is None or accuracy >= LOW_PRACTICE_SCORE_THRESHOLD:
@@ -183,17 +210,28 @@ def _low_practice_decisions(db, context: dict[str, Any]) -> list[PlanPolicyDecis
         "point_ids": point_ids,
     }
     next_suggestion = _low_practice_next_suggestion(enriched_practice_result)
+    candidate = _review_task_candidate(
+        practice_result=enriched_practice_result,
+        point_ids=point_ids,
+        question_uids=wrong_question_uids,
+    )
     suggestion_payload = {
-        "source": "low_practice_score",
+        "source": REVIEW_TASK_CANDIDATE_SOURCE,
         "session_id": str(enriched_practice_result.get("session_id") or ""),
         "plan_task_id": enriched_practice_result.get("plan_task_id"),
         "plan_task_title": enriched_practice_result.get("plan_task_title"),
+        "section": candidate["section"],
         "accuracy": accuracy,
         "correct": enriched_practice_result.get("correct"),
         "total": enriched_practice_result.get("total"),
         "wrong_question_uids": wrong_question_uids,
+        "question_uids": wrong_question_uids,
         "point_ids": point_ids,
+        "title": candidate["title"],
+        "estimated_minutes": candidate["estimated_minutes"],
+        "target_date_policy": candidate["target_date_policy"],
         "next_suggestion": next_suggestion,
+        "review_task_candidate": candidate,
     }
     return [
         PlanPolicyDecision(
@@ -365,6 +403,11 @@ def execute_policy_result(db, *, user_id: int, result: PlanPolicyResult) -> Plan
             next_suggestion = str(decision.payload.get("next_suggestion") or "").strip()
             if next_suggestion and next_suggestion != DEFAULT_NEXT_SUGGESTION:
                 summary_payload_patch["next_suggestion"] = next_suggestion
+                record["executed"] = True
+                record["target"] = "session_summary"
+            candidate = decision.payload.get("review_task_candidate")
+            if isinstance(candidate, dict) and _string_list(candidate.get("question_uids")):
+                summary_payload_patch["review_task_candidate"] = dict(candidate)
                 record["executed"] = True
                 record["target"] = "session_summary"
         elif decision.type == "update_learning_focus":

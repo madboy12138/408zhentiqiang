@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+import pytest
 from sqlalchemy import func, select
 
 from app.cards.plan_card import PLAN_CARD_TYPE
@@ -406,6 +407,203 @@ def test_low_practice_summary_suggests_review_and_keeps_hook(app_client, sqlite_
     assert summary_card["payload"]["next_suggestion"] == "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。"
     assert "HOOK:low_practice_score:learning_activity_created" in text_parts
     assert plan_card["payload"]["tasks"][0]["completed"] is True
+
+
+def test_low_practice_review_suggestion_can_be_adopted_and_started(app_client, sqlite_engine, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.services.plan.dialog_hooks.build_plan_dialog_hook_content",
+        lambda *args, **kwargs: [{"type": "text", "text": "HOOK"}],
+    )
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        questions = _seed_questions(db, point_ids=["408-DS-P3"], start_id=720)
+        plan, task = _create_plan_task(db, point_ids=["408-DS-P3"])
+        plan.is_active = True
+        db.commit()
+        task_id = str(task.id)
+        seeded_question_uids = {question.question_uid for question in questions}
+    _emit_home_plan_card(SessionLocal, home_thread_id=home_thread["id"], plan=plan, task=task)
+
+    practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
+    assert practice_response.status_code == 200
+    read_thread_stream(app_client, thread_id=practice_response.json()["id"])
+
+    for _ in range(10):
+        card = _latest_card(SessionLocal, card_type="question_card", state="active")
+        response = post_card_action(
+            app_client,
+            card_id=card["card_id"],
+            action_id="submit",
+            payload={"selected": "C", "time_spent_ms": 100},
+        )
+        assert response.status_code == 200
+
+    summary_card = _latest_card(SessionLocal, card_type="session_summary")
+    action_ids = [action["action_id"] for action in summary_card["actions"]]
+    assert "adopt_review_suggestion" in action_ids
+    expected_wrong_uids = summary_card["payload"]["wrong_question_uids"]
+    assert set(expected_wrong_uids) == seeded_question_uids
+    assert summary_card["payload"]["review_task_candidate"]["question_uids"] == expected_wrong_uids
+
+    adopt_response = post_card_action(
+        app_client,
+        card_id=summary_card["card_id"],
+        action_id="adopt_review_suggestion",
+    )
+
+    assert adopt_response.status_code == 200
+    review_task_id = adopt_response.json()["result"]["plan_task_id"]
+    patched_summary = _latest_card(SessionLocal, card_type="session_summary")
+    patched_plan = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
+    assert [action["action_id"] for action in patched_summary["actions"]] == ["back_to_home"]
+    assert patched_summary["payload"]["review_task_candidate"] is None
+    assert any(task["id"] == review_task_id and task["task_type"] == "review" for task in patched_plan["payload"]["tasks"])
+
+    review_response = app_client.post(
+        "/api/v1/threads",
+        json={
+            "kind": "review",
+            "client": "web",
+            "parent_thread_id": home_thread["id"],
+            "ref": {"plan_task_id": review_task_id},
+        },
+        headers=auth_headers(),
+    )
+    assert review_response.status_code == 200
+    read_thread_stream(app_client, thread_id=review_response.json()["id"])
+    review_question_card = _latest_card(SessionLocal, card_type="question_card", state="active")
+    assert review_question_card["payload"]["context"] == "review"
+    assert review_question_card["payload"]["question_uid"] in expected_wrong_uids
+
+    with SessionLocal() as db:
+        review_task = db.scalar(select(PlanTask).where(PlanTask.id == UUID(review_task_id)))
+    assert review_task.task_source == "ad_hoc"
+    assert review_task.source == "plan_policy_low_practice_score"
+    assert review_task.ref_json["wrong_question_uids"] == expected_wrong_uids
+
+
+def test_adopt_review_suggestion_is_idempotent_by_source_session(sqlite_engine) -> None:
+    from app.services.plan.review_suggestions import adopt_review_suggestion
+
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        plan, task = _create_plan_task(db, point_ids=["408-DS-P4"])
+        plan.is_active = True
+        db.flush()
+        candidate = {
+            "source": "plan_policy_low_practice_score",
+            "session_id": "practice-session-duplicate",
+            "source_plan_task_id": str(task.id),
+            "section": "DS",
+            "question_uids": ["q-duplicate"],
+            "wrong_question_uids": ["q-duplicate"],
+            "point_ids": ["408-DS-P4"],
+            "title": "复习：线性表 10 题练习",
+            "estimated_minutes": 20,
+            "target_date_policy": "tomorrow",
+            "accuracy": 0.0,
+        }
+        card = {"payload": {"review_task_candidate": candidate}}
+
+        first = adopt_review_suggestion(db, user_id=42, card=card)
+        second = adopt_review_suggestion(db, user_id=42, card=card)
+        count = db.scalar(
+            select(func.count())
+            .select_from(PlanTask)
+            .where(PlanTask.source == "plan_policy_low_practice_score")
+        )
+
+    assert first["plan_task_id"] == second["plan_task_id"]
+    assert second["duplicate"] is True
+    assert count == 1
+
+
+def test_adopt_review_suggestion_rejects_without_active_plan(sqlite_engine) -> None:
+    from fastapi import HTTPException
+
+    from app.services.plan.review_suggestions import adopt_review_suggestion
+
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        candidate = {
+            "session_id": "practice-session-no-plan",
+            "question_uids": ["q-no-plan"],
+            "wrong_question_uids": ["q-no-plan"],
+        }
+        with pytest.raises(HTTPException) as exc_info:
+            adopt_review_suggestion(db, user_id=42, card={"payload": {"review_task_candidate": candidate}})
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail["code"] == "active_plan_not_found"
+
+
+def test_adopt_review_suggestion_rejects_when_tomorrow_is_outside_active_plan(sqlite_engine) -> None:
+    from fastapi import HTTPException
+
+    from app.services.plan.review_suggestions import adopt_review_suggestion
+
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        today = date.today()
+        plan = StudyPlan(user_id=42, valid_from=today, valid_to=today, is_active=True)
+        db.add(plan)
+        db.flush()
+        candidate = {
+            "session_id": "practice-session-outside-plan",
+            "question_uids": ["q-outside-plan"],
+            "wrong_question_uids": ["q-outside-plan"],
+        }
+        with pytest.raises(HTTPException) as exc_info:
+            adopt_review_suggestion(db, user_id=42, card={"payload": {"review_task_candidate": candidate}})
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail["code"] == "target_date_out_of_plan"
+
+
+def test_directed_review_rejects_unavailable_candidate_items(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        plan, _task = _create_plan_task(db, point_ids=["408-DS-P5"])
+        plan.is_active = True
+        review_task = PlanTask(
+            plan_id=plan.id,
+            user_id=42,
+            date=date.today() + timedelta(days=1),
+            section="DS",
+            task_type="review",
+            task_source="ad_hoc",
+            source="plan_policy_low_practice_score",
+            ref_json={
+                "source": "plan_policy_low_practice_score",
+                "session_id": "practice-session-missing-items",
+                "wrong_question_uids": ["missing-question"],
+                "point_ids": ["408-DS-P5"],
+                "accuracy": 0.0,
+            },
+            point_ids=["408-DS-P5"],
+            estimated_minutes=20,
+            title="复习：线性表 10 题练习",
+            sort_order=2,
+        )
+        db.add(review_task)
+        db.commit()
+        review_task_id = str(review_task.id)
+
+    response = app_client.post(
+        "/api/v1/threads",
+        json={
+            "kind": "review",
+            "client": "web",
+            "parent_thread_id": home_thread["id"],
+            "ref": {"plan_task_id": review_task_id},
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "directed_review_items_unavailable"
 
 
 def test_practice_submit_rejects_finished_session_with_card_state_invalid(app_client, sqlite_engine) -> None:

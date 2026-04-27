@@ -289,6 +289,7 @@ def _finish_session(
                 "session_id": str(session.id),
                 "plan_task_id": str(session.plan_task_id) if session.plan_task_id else None,
                 "plan_task_title": plan_task_title,
+                "section": str(session.section or "").upper(),
                 "correct": correct_count,
                 "total": total_questions,
                 "accuracy": round(correct_count / total_questions, 3),
@@ -312,6 +313,7 @@ def _finish_session(
         wrong_question_uids=wrong_question_uid_values,
         wrong_book_added=wrong_book_added,
         next_suggestion=policy_execution.summary_payload_patch.get("next_suggestion"),
+        review_task_candidate=policy_execution.summary_payload_patch.get("review_task_candidate"),
     )
     patches = list(policy_execution.follow_up_card_type_patches)
     from app.services.review_service import maybe_sync_wrong_book_card_on_home

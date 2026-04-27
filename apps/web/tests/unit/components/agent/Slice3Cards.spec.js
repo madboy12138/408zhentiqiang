@@ -274,4 +274,56 @@ describe('Slice 3 agent cards', () => {
     expect(routerPush).toHaveBeenCalledWith('/agent')
     wrapper.unmount()
   })
+
+  it('submits practice summary review suggestion action', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountComponent(PracticeSummaryCard, {
+      card: {
+        card_id: 'summary-card',
+        state: 'active',
+        payload: {
+          plan_task_title: '线性表 10 题练习',
+          correct: 0,
+          total: 10,
+          accuracy: 0,
+          time_spent_ms: 1200,
+          wrong_question_uids: ['q-1'],
+          wrong_book_added: 1,
+          next_suggestion: '建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。',
+          review_task_candidate: {
+            question_uids: ['q-1']
+          }
+        },
+        actions: [
+          {
+            action_id: 'adopt_review_suggestion',
+            label: '加入明日复习',
+            kind: 'primary',
+            handler: 'server'
+          },
+          {
+            action_id: 'back_to_home',
+            label: '返回首页',
+            kind: 'primary',
+            handler: 'client'
+          }
+        ]
+      },
+      submitAction
+    })
+
+    const buttons = Array.from(wrapper.host.querySelectorAll('button.primary-btn'))
+    const adoptButton = buttons.find((button) => button.textContent === '加入明日复习')
+    expect(adoptButton).toBeTruthy()
+    adoptButton.click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'summary-card',
+      actionId: 'adopt_review_suggestion',
+      payload: {}
+    })
+    wrapper.unmount()
+  })
 })

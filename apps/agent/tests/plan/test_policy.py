@@ -210,6 +210,7 @@ def test_policy_emits_low_practice_score_decisions_with_focus(sqlite_engine) -> 
                     "session_id": "practice-session-1",
                     "plan_task_id": "plan-task-1",
                     "plan_task_title": "线性表 10 题练习",
+                    "section": "DS",
                     "correct": 1,
                     "total": 4,
                     "accuracy": 0.25,
@@ -223,17 +224,27 @@ def test_policy_emits_low_practice_score_decisions_with_focus(sqlite_engine) -> 
         assert "update_learning_focus" in _decision_types(result)
         suggestion = next(decision for decision in result.decisions if decision.type == "suggest_review_task")
         focus = next(decision for decision in result.decisions if decision.type == "update_learning_focus")
-        assert suggestion.payload == {
-            "source": "low_practice_score",
+        assert suggestion.payload["source"] == "plan_policy_low_practice_score"
+        assert suggestion.payload["session_id"] == "practice-session-1"
+        assert suggestion.payload["section"] == "DS"
+        assert suggestion.payload["question_uids"] == ["q-low-1", "q-low-2"]
+        assert suggestion.payload["point_ids"] == ["408-DS-1", "408-DS-2", "408-OS-1"]
+        assert suggestion.payload["title"] == "复习：线性表 10 题练习"
+        assert suggestion.payload["estimated_minutes"] == 20
+        assert suggestion.payload["target_date_policy"] == "tomorrow"
+        assert suggestion.payload["next_suggestion"] == "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。"
+        assert suggestion.payload["review_task_candidate"] == {
+            "source": "plan_policy_low_practice_score",
             "session_id": "practice-session-1",
-            "plan_task_id": "plan-task-1",
-            "plan_task_title": "线性表 10 题练习",
-            "accuracy": 0.25,
-            "correct": 1,
-            "total": 4,
+            "source_plan_task_id": "plan-task-1",
+            "section": "DS",
+            "question_uids": ["q-low-1", "q-low-2"],
             "wrong_question_uids": ["q-low-1", "q-low-2"],
             "point_ids": ["408-DS-1", "408-DS-2", "408-OS-1"],
-            "next_suggestion": "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。",
+            "title": "复习：线性表 10 题练习",
+            "estimated_minutes": 20,
+            "target_date_policy": "tomorrow",
+            "accuracy": 0.25,
         }
         assert focus.payload == {
             "source": "low_practice_score",
@@ -248,6 +259,7 @@ def test_policy_emits_low_practice_score_decisions_with_focus(sqlite_engine) -> 
                 "session_id": "practice-session-1",
                 "plan_task_id": "plan-task-1",
                 "plan_task_title": "线性表 10 题练习",
+                "section": "DS",
                 "correct": 1,
                 "total": 4,
                 "accuracy": 0.25,
@@ -287,6 +299,7 @@ def test_policy_low_practice_suggests_review_without_wrong_point_ids(sqlite_engi
         suggestion = next(decision for decision in result.decisions if decision.type == "suggest_review_task")
         assert suggestion.payload["point_ids"] == []
         assert suggestion.payload["wrong_question_uids"] == []
+        assert suggestion.payload["review_task_candidate"]["question_uids"] == []
         assert suggestion.payload["next_suggestion"] == "建议先复盘本次错题，再安排一次同主题复习。"
 
 
@@ -393,6 +406,19 @@ def test_policy_executor_turns_review_suggestion_into_summary_payload_patch(sqli
                     reason="low_practice_score",
                     payload={
                         "next_suggestion": "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。",
+                        "review_task_candidate": {
+                            "source": "plan_policy_low_practice_score",
+                            "session_id": "practice-session-1",
+                            "source_plan_task_id": "plan-task-1",
+                            "section": "DS",
+                            "question_uids": ["q-low-1"],
+                            "wrong_question_uids": ["q-low-1"],
+                            "point_ids": ["408-DS-1"],
+                            "title": "复习：线性表 10 题练习",
+                            "estimated_minutes": 20,
+                            "target_date_policy": "tomorrow",
+                            "accuracy": 0.25,
+                        },
                     },
                 )
             ]
@@ -403,7 +429,20 @@ def test_policy_executor_turns_review_suggestion_into_summary_payload_patch(sqli
         assert execution.follow_up_messages == []
         assert execution.follow_up_card_type_patches == []
         assert execution.summary_payload_patch == {
-            "next_suggestion": "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。"
+            "next_suggestion": "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。",
+            "review_task_candidate": {
+                "source": "plan_policy_low_practice_score",
+                "session_id": "practice-session-1",
+                "source_plan_task_id": "plan-task-1",
+                "section": "DS",
+                "question_uids": ["q-low-1"],
+                "wrong_question_uids": ["q-low-1"],
+                "point_ids": ["408-DS-1"],
+                "title": "复习：线性表 10 题练习",
+                "estimated_minutes": 20,
+                "target_date_policy": "tomorrow",
+                "accuracy": 0.25,
+            },
         }
         assert execution.executed_decisions == [
             {

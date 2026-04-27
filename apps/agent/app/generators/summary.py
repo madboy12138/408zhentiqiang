@@ -23,6 +23,7 @@ class PracticeSummaryInput(BaseModel):
     wrong_question_uids: list[str] = Field(default_factory=list)
     wrong_book_added: int = Field(ge=0)
     next_suggestion: str | None = None
+    review_task_candidate: dict | None = None
     origin: CardOrigin | None = None
 
 
@@ -57,6 +58,7 @@ class SessionSummaryPayload(BaseModel):
     mastered_added: int | None = Field(default=None, ge=0)
     new_next_review_summary: str | None = None
     next_suggestion: str | None = None
+    review_task_candidate: dict | None = None
 
     @model_validator(mode="after")
     def counts_must_be_consistent(self) -> "SessionSummaryPayload":
@@ -71,10 +73,10 @@ class SessionSummaryPayload(BaseModel):
 class SessionSummaryAction(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    action_id: Literal["back_to_home"]
+    action_id: Literal["back_to_home", "adopt_review_suggestion"]
     label: str
-    kind: Literal["primary"] = "primary"
-    handler: Literal["client"] = "client"
+    kind: Literal["primary", "secondary"] = "primary"
+    handler: Literal["client", "server"] = "client"
 
 
 class SessionSummaryCard(BaseModel):
@@ -105,10 +107,22 @@ class SummaryGenerator:
             wrong_question_uids=data.wrong_question_uids,
             wrong_book_added=data.wrong_book_added,
             next_suggestion=data.next_suggestion or "返回首页查看下一项计划任务。",
+            review_task_candidate=data.review_task_candidate,
         )
+        actions = [SessionSummaryAction(action_id="back_to_home", label="返回首页")]
+        if data.review_task_candidate:
+            actions.insert(
+                0,
+                SessionSummaryAction(
+                    action_id="adopt_review_suggestion",
+                    label="加入明日复习",
+                    kind="primary",
+                    handler="server",
+                ),
+            )
         card = SessionSummaryCard(
             payload=payload,
-            actions=[SessionSummaryAction(action_id="back_to_home", label="返回首页")],
+            actions=actions,
             meta={"source": "system", "journey": "journey_5_practice"},
             origin=data.origin or OriginAssembler.for_session_summary(
                 session_id=data.session_id,

@@ -33,7 +33,9 @@ PLAN_CARD_ACTIONS = frozenset(
     {"adopt", "regenerate", "start_task", "request_adjust", "set_task_status", "rollover_decision"}
 )
 QUESTION_CARD_ACTIONS = frozenset({"submit", "save_draft", "dismiss", "ask_agent"})
-SESSION_SUMMARY_ACTIONS = frozenset({"toggle_wrong_book", "expand_analysis", "dismiss", "back_to_home"})
+SESSION_SUMMARY_ACTIONS = frozenset(
+    {"toggle_wrong_book", "expand_analysis", "dismiss", "back_to_home", "adopt_review_suggestion"}
+)
 CONCEPT_EXPLANATION_ACTIONS = frozenset(
     {"annotate", "append", "mark_understood", "request_redo", "dismiss", "mark_helpful", "practice_with_concept"}
 )
