@@ -7,6 +7,37 @@
 
 ---
 
+## 实现状态索引
+
+状态口径:
+
+- `[已实现]`: 已有代码路径和测试覆盖,可按当前实现理解。
+- `[部分实现]`: 主路径已落地,但文档中的部分边界、自动化或产品流仍未完整串联。
+- `[预留]`: 文档明确写给后续迭代,当前不应按已实现理解。
+- `[架构方向]`: 已确认为后续 Runtime v2 / plan 策略层设计,当前仅作为架构约束。
+- `[参考]`: 背景、附录、历史决策或经验列表,不直接对应实现完成度。
+
+| 章节 | 状态 | 当前判断 |
+|---|---|---|
+| §0.1-§0.4 架构定位 / Agent-decides | `[已实现]` | plan 旧路径改造、conversational onboarding、Agent-decides 产品原则已进入实现主线。 |
+| §0.5 Plan 策略层 | `[架构方向]` | `PlanContext` / `PlanPolicy` 尚未成为独立 runtime v2 节点或 service。 |
+| §0.6 每日结果回流 | `[架构方向]` | 当前已有 `LearningActivity` / `PlanTask` / `UserKnowledgeState` / `DailyRetrospective` 分散回流,但没有统一 `DailyPlanOutcome`。 |
+| §1 备考阶段划分 | `[已实现]` | `plan/phases.py`、`plan/arc.py` 已落地阶段、距考天数、自然周窗口。 |
+| §2 阶段重点与任务配比 | `[已实现]` | 阶段配比、冷启动配比、学习模式 / 主攻科已进入规则与 prompt。 |
+| §3.1-§3.5 周任务生成 | `[已实现]` | 周任务、自然周、任务数/时长、知识点来源、rollover/adopt 主路径已落地。 |
+| §3.6 月主题 | `[预留]` | `month_theme` 仅为字段/展示预留,当前不生成。 |
+| §4 任务状态与未完成处理 | `[已实现]` | `PlanTask.status`、auto-done、PlanCard task status、rollover decision 主路径已落地。 |
+| §5 再规划触发 | `[部分实现]` | weekly autopilot、manual regenerate、关闭 autopilot 已落地; N=3/N=7 无活动重排与完整 proactive 策略仍未按文档串联。 |
+| §6 失败与降级 | `[部分实现]` | pending generation、异步重试、错误落库已落地; `template_plan` / `demo_plan` 的完整用户选择流和 onboarding 30 分钟降级流仍未完整串联。 |
+| §7 领域状态映射 | `[部分实现]` | 自评、诊断、mastery 已进入 plan context / prompt; 部分加权细则仍主要靠 prompt 约束,不是全部确定性规则。 |
+| §8 Onboarding 流程改造 | `[已实现]` | slot 收集、删除非 408 chip、学习模式 + 主攻科、exam_year 已落地到 onboarding FSM。 |
+| §9 跨模块落地清单 | `[参考]` | 对应 Phase A-G 的实施清单与拆分记录; 以实际代码和实施报告为准。 |
+| §10 规则层 vs Prompt 层分工 | `[部分实现]` | 7 个 plan dialog hooks 已落地; 部分未来 prompt 场景仍是设计约束。 |
+| §11 题库与 mock_exam 集成 | `[部分实现]` | `mock_exam_year`、schema、bridge、auto-done 主路径已落地; 未来题库扩容和部分前端/资源策略仍按预留处理。 |
+| 附录 | `[参考]` | 历史硬编码、关键决策与经验点列表,不代表全部已有代码实现。 |
+
+---
+
 ## 0. 本次 patch 的架构定位
 
 ### 0.1 改造旧路径,不接 Agent Runtime v2
@@ -54,6 +85,86 @@
 **反面教材**:Settings 页面里堆一堆开关("自动规划 [开/关]"、"考试类型 [下拉]"、"学习模式 [单选]"...)。这是 SaaS 产品做法,不是 Agent 产品做法。
 
 **未来的多场次扩展(政治/英语/数学/专业课)**:仍然遵循这条原则——不让用户勾选"我考什么",而是 Agent 通过对话识别学硕/专硕、数一/数二、英一/英二等组合,自动配齐多场 plan。
+
+### 0.5 Plan 作为学习策略层,不是全局巨型控制器
+
+Plan 模块应深度参与 Agent 的学习决策,但职责边界必须清楚:
+
+- **LangGraph / Runtime 负责流程编排**:这次输入走聊天、出卡、延迟、持久化,还是进入某个专门子流程。
+- **Plan 负责学习策略判断**:当前目标是什么、今日优先做什么、为什么现在做、是否该补做、是否该降负荷、是否该复盘薄弱点。
+- **Domain generator 负责具体卡片生成**:`question_card`、`concept_explanation_card`、`wrong_book_card`、`daily_retrospective` 等仍由各自领域生成器产出 payload,但输入必须带 plan context 或明确说明本次与 plan 无关。
+
+因此,不是"所有卡片都由 plan 生成",而是"所有学习相关卡片都应被 plan-aware 的策略层影响"。Plan 是学习控制层,不是取代 LangGraph 的总入口,也不是把所有 service 都塞进 `plan/orchestrator.py`。
+
+Runtime v2 接入时建议新增两个显式抽象:
+
+| 抽象 | 职责 | 禁止 |
+|---|---|---|
+| `PlanContext` | 统一加载 active plan、今日任务、逾期 / rollover、薄弱点、考试阶段、可用时间、最近执行结果 | 不做决策,只提供可信上下文 |
+| `PlanPolicy` | 基于 `PlanContext` 给出 next best action、优先级、负荷调整、是否需要复盘 / 练习 / 讲解 / 重排 | 不直接生成卡片 payload,不直接写 DB |
+
+推荐 Runtime v2 流程:
+
+```text
+user/system event
+  -> LangGraph router
+  -> PlanContext
+  -> PlanPolicy
+  -> domain generator / conversation
+  -> guard
+  -> persist
+```
+
+### 0.6 每日执行结果必须反向影响后续决策
+
+Plan 不应只是静态周计划表。每天的执行结果必须沉淀为可读信号,并在下一次 `PlanContext` / `PlanPolicy` 决策时被读取。
+
+当前系统已经有分散回流:
+
+- `LearningActivity` 记录练习、复习、诊断、采纳计划等行为。
+- `PlanTask.completed_at / manual_completed_at / skipped_at / rolled_over` 记录任务执行状态。
+- `UserKnowledgeState` 记录 point 级 mastery 变化。
+- `DailyRetrospective` 汇总当天活动、错题变化与用户反思。
+- rollover 机制会把未完成任务带入后续计划。
+
+但这些信号目前仍是分散使用,未来应收敛成统一的每日结果摘要,建议命名为 `DailyPlanOutcome`。它不是新卡片,而是 plan 策略层的决策记忆。
+
+```json
+{
+  "date": "2026-04-26",
+  "planned_minutes": 90,
+  "actual_minutes": 62,
+  "completed_tasks": 3,
+  "missed_tasks": 2,
+  "weak_points_changed": ["os.process", "ds.tree"],
+  "user_reflection": "今天操作系统卡住了",
+  "adherence_score": 0.68,
+  "next_day_bias": {
+    "prefer_review": true,
+    "reduce_new_content": true,
+    "rollover_task_ids": ["..."]
+  }
+}
+```
+
+闭环定义:
+
+```text
+PlanContext
+  -> PlanPolicy 决策
+  -> LangGraph 执行
+  -> LearningActivity / PlanTask / mastery / retrospective 记录结果
+  -> DailyPlanOutcome 聚合
+  -> 下一次 PlanContext 读取
+```
+
+后续决策至少应读取这些信号:
+
+- 昨日 / 近 3 日任务完成率,连续低完成度时降低任务量或优先处理 rollover。
+- 实际学习时长 vs 计划时长,长期偏低时调整 `daily_minutes_*` 或生成澄清对话。
+- 新增错题与 mastery 下降点,优先生成 review / concept explanation / targeted practice。
+- 用户反思文本中的显式偏好,例如"太难""太多""想先学 OS"。
+- 卡片忽略 / 跳过行为,用于降低同类主动推送频率。
 
 ---
 
