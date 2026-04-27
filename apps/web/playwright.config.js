@@ -2,7 +2,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 import { resolveDesktopBrowserUse } from '../../scripts/playwright-browser.mjs'
-import { buildBackendPythonCommand, resolveApiDir } from '../../scripts/backend-python.mjs'
+import {
+  buildAgentPythonCommand,
+  buildBackendPythonCommand,
+  resolveAgentDir,
+  resolveApiDir
+} from '../../scripts/backend-python.mjs'
 import {
   createPlaywrightE2ERuntime,
   ensureLocalNoProxy,
@@ -12,6 +17,7 @@ import {
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 const apiDir = resolveApiDir(path.resolve(__dirname, '../api'))
+const agentDir = resolveAgentDir(path.resolve(__dirname, '../agent'))
 const host = '127.0.0.1'
 
 ensureLocalNoProxy()
@@ -22,8 +28,14 @@ const aiMockBaseUrl = await resolvePlaywrightFrontendBaseUrl({
   host,
   usedBaseUrls: [webBaseUrl]
 })
+const agentBaseUrl = await resolvePlaywrightFrontendBaseUrl({
+  envName: 'PLAYWRIGHT_AGENT_BASE_URL',
+  host,
+  usedBaseUrls: [webBaseUrl, aiMockBaseUrl, e2eRuntime.backendBaseUrl]
+})
 const webPort = new URL(webBaseUrl).port
 const aiMockPort = new URL(aiMockBaseUrl).port
+const agentPort = new URL(agentBaseUrl).port
 const aiMockEnv = {
   SUBJECTIVE_OCR_API_KEY: 'e2e-dummy-key',
   SUBJECTIVE_OCR_BASE_URL: aiMockBaseUrl,
@@ -95,6 +107,17 @@ export default defineConfig({
       }
     },
     {
+      command: buildAgentPythonCommand(['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(agentPort)], agentDir),
+      url: `${agentBaseUrl}/api/v1/healthz`,
+      cwd: agentDir,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: {
+        ...e2eRuntime.serverEnv,
+        CORS_ORIGINS: JSON.stringify([webBaseUrl])
+      }
+    },
+    {
       command: `npm run dev -- --host ${host} --port ${webPort} --strictPort`,
       url: webBaseUrl,
       cwd: __dirname,
@@ -102,7 +125,8 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         ...e2eRuntime.serverEnv,
-        VITE_API_BASE_URL: e2eRuntime.backendBaseUrl
+        VITE_API_BASE_URL: e2eRuntime.backendBaseUrl,
+        VITE_AGENT_BASE_URL: agentBaseUrl
       }
     }
   ]

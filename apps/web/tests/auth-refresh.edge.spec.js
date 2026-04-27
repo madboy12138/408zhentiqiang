@@ -45,7 +45,7 @@ function fulfillSse(route, events) {
 
 async function openLoginDialog(page) {
   await page.goto('/')
-  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.getByRole('button', { name: /点击登录学习助手/ }).click()
   await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
 }
 

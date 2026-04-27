@@ -104,3 +104,7 @@ function shellQuote(argument) {
 export function buildBackendPythonCommand(args, apiDir = defaultApiDir) {
   return [resolveBackendPython(apiDir), ...args].map(shellQuote).join(' ')
 }
+
+export function buildAgentPythonCommand(args, agentDir = defaultAgentDir) {
+  return [resolveAgentPython(agentDir), ...args].map(shellQuote).join(' ')
+}

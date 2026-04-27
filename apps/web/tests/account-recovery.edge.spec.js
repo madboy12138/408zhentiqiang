@@ -8,7 +8,7 @@ const VALID_PNG_BUFFER = Buffer.from(
 
 async function openLoginDialog(page) {
   await page.goto('/')
-  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.getByRole('button', { name: /点击登录学习助手/ }).click()
   await expect(page.getByRole('dialog', { name: '登录' })).toBeVisible()
 }
 
@@ -35,10 +35,11 @@ test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
       cleanupToken = await getAccessToken(page)
       expect(cleanupToken).not.toBe('')
 
-      await page.locator('.logout-btn').click()
-      await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible()
+      await page.locator('.account-dock .dock-trigger').click()
+      await page.getByRole('menuitem', { name: /退出登录/ }).click()
+      await expect(page.getByRole('button', { name: /点击登录学习助手/ })).toBeVisible()
 
-      await page.getByRole('button', { name: '登录', exact: true }).click()
+      await page.getByRole('button', { name: /点击登录学习助手/ }).click()
       const loginDialog = page.getByRole('dialog', { name: '登录' })
       await expect(loginDialog).toBeVisible()
       await loginDialog.getByRole('link', { name: '忘记密码？' }).click()
@@ -76,7 +77,7 @@ test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
       await submitLoginForm(loginDialog)
 
       await expect(loginDialog).toBeHidden()
-      await expect(page.locator('.user-pill .user-name')).toHaveText(credentials.nickname)
+      await expect(page.locator('.account-dock .trigger-text .primary')).toContainText(credentials.nickname)
       cleanupPassword = updatedPassword
     } finally {
       if (cleanupToken) {
@@ -96,7 +97,8 @@ test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
       accessToken = await getAccessToken(page)
       expect(accessToken).not.toBe('')
 
-      await page.locator('.user-pill').click()
+      await page.locator('.account-dock .dock-trigger').click()
+      await page.getByRole('menuitem', { name: /账号设置/ }).click()
       const avatarDialog = page.getByRole('dialog', { name: '个人资料' })
       await expect(avatarDialog).toBeVisible()
 
@@ -109,7 +111,7 @@ test.describe.serial('账号恢复与资料体验 Edge 测试', () => {
 
       await expect(avatarDialog.getByText('头像已上传并保存')).toBeVisible()
       await expect
-        .poll(async () => await page.locator('.user-pill .user-avatar').getAttribute('src'))
+        .poll(async () => await page.locator('.account-dock .avatar img').getAttribute('src'))
         .toContain('/uploads/avatars/')
 
       await fileInput.setInputFiles({

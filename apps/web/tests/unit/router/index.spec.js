@@ -1,72 +1,50 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-describe('router welcome routing', () => {
+describe('router 408 Agent cutover', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/')
   })
 
   afterEach(async () => {
     const { router } = await import('../../../src/router/index.js')
-    await router.push('/')
+    await router.push('/agent?exam=408')
   })
 
-  it('keeps the root path on the welcome page', async () => {
+  it('redirects root to the 408 Agent workspace', async () => {
     const { router } = await import('../../../src/router/index.js')
 
     await router.push('/')
     await router.isReady()
 
-    expect(router.currentRoute.value.path).toBe('/')
-    expect(router.currentRoute.value.name).toBe('welcome')
+    expect(router.currentRoute.value.path).toBe('/agent')
+    expect(router.currentRoute.value.name).toBe('agent')
+    expect(router.currentRoute.value.query).toEqual({ exam: '408' })
   })
 
-  it('redirects guarded mock-exam route without exam to /exam-select and preserves redirect', async () => {
+  it('defaults /agent to exam=408', async () => {
     const { router } = await import('../../../src/router/index.js')
 
-    await router.push('/mock-exam')
-    await router.isReady()
-
-    expect(router.currentRoute.value.path).toBe('/exam-select')
-    expect(router.currentRoute.value.query).toEqual({
-      redirect: '/mock-exam'
-    })
-  })
-
-  it('redirects guarded practice route without exam to /exam-select and preserves redirect', async () => {
-    const { router } = await import('../../../src/router/index.js')
-
-    await router.push('/practice')
-    await router.isReady()
-
-    expect(router.currentRoute.value.path).toBe('/exam-select')
-    expect(router.currentRoute.value.query).toEqual({
-      redirect: '/practice'
-    })
-  })
-
-  it('redirects unsupported practice exams back to mock-exam landing', async () => {
-    const { router } = await import('../../../src/router/index.js')
-
-    await router.push('/practice?exam=396')
-    await router.isReady()
-
-    expect(router.currentRoute.value.path).toBe('/mock-exam')
-    expect(router.currentRoute.value.query).toEqual({
-      exam: '396'
-    })
-  })
-
-  it('keeps the agent route outside the exam guard', async () => {
-    const { router } = await import('../../../src/router/index.js')
-
+    await router.push('/agent/inline/reset-thread?exam=408')
     await router.push('/agent')
     await router.isReady()
 
     expect(router.currentRoute.value.path).toBe('/agent')
     expect(router.currentRoute.value.name).toBe('agent')
+    expect(router.currentRoute.value.query).toEqual({ exam: '408' })
   })
 
-  it('keeps the agent practice route outside the exam guard', async () => {
+  it('keeps explicit Agent exam context', async () => {
+    const { router } = await import('../../../src/router/index.js')
+
+    await router.push('/agent?exam=408')
+    await router.isReady()
+
+    expect(router.currentRoute.value.path).toBe('/agent')
+    expect(router.currentRoute.value.name).toBe('agent')
+    expect(router.currentRoute.value.query).toEqual({ exam: '408' })
+  })
+
+  it('keeps Agent practice routes and injects 408 context', async () => {
     const { router } = await import('../../../src/router/index.js')
 
     await router.push('/agent/practice/thread-1')
@@ -74,17 +52,17 @@ describe('router welcome routing', () => {
 
     expect(router.currentRoute.value.path).toBe('/agent/practice/thread-1')
     expect(router.currentRoute.value.name).toBe('agent-practice')
+    expect(router.currentRoute.value.query).toEqual({ exam: '408' })
   })
 
-  it('sanitizes strong-context routes to landing before entering exam-select', async () => {
+  it('redirects legacy learning routes back to Agent', async () => {
     const { router } = await import('../../../src/router/index.js')
 
-    await router.push('/mock-exam/result/12?year=2024')
+    await router.push('/legacy-learning/result/12?year=2024')
     await router.isReady()
 
-    expect(router.currentRoute.value.path).toBe('/exam-select')
-    expect(router.currentRoute.value.query).toEqual({
-      redirect: '/mock-exam?year=2024'
-    })
+    expect(router.currentRoute.value.path).toBe('/agent')
+    expect(router.currentRoute.value.name).toBe('agent')
+    expect(router.currentRoute.value.query).toEqual({ exam: '408' })
   })
 })

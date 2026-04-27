@@ -1,9 +1,5 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
-import ExamWorkspaceCard from '../../workspace/ExamWorkspaceCard.vue'
-import { buildMockExamLandingLocation, normalizeMockExamYear } from '../../../router/mockExamRouteContext'
-import { buildWorkspaceDisplayCard } from '../../../utils/examWorkspaceVisuals'
 import CardSkeleton from './_shared/CardSkeleton.vue'
 
 const props = defineProps({
@@ -28,11 +24,9 @@ const props = defineProps({
 const busyAction = ref('')
 const busyPracticeId = ref('')
 const busyReviewId = ref('')
-const busyMockExamId = ref('')
 const busyTaskStatusId = ref('')
 const busyRolloverDecision = ref('')
 const errorText = ref('')
-const router = useRouter()
 
 const SCOPE_LABELS = {
   user: '总调度',
@@ -68,7 +62,6 @@ const planExamCode = computed(() => {
       ''
   ).trim()
 })
-const planWorkspaceCard = computed(() => buildWorkspaceDisplayCard(planExamCode.value))
 const scopeLabel = computed(() => SCOPE_LABELS[String(payload.value.scope || 'goal')] || '')
 const confidenceLevel = computed(() => {
   const value = String(payload.value.confidence_level || '').toLowerCase()
@@ -158,18 +151,9 @@ function isDiagnosticTask(task) {
   return String(task?.task_type || '') === 'diagnostic'
 }
 
-function resolveMockExamYear(task) {
-  return normalizeMockExamYear(task?.mock_exam_year ?? task?.mockExamYear)
-}
-
-function resolveTaskExamCode(task) {
-  return String(task?.exam_code || task?.examCode || planWorkspaceCard.value?.code || '408').trim()
-}
-
 function isSupportedTask(task) {
   if (isPracticeTask(task)) return Boolean(props.startPracticeTask)
   if (isReviewTask(task)) return Boolean(props.startReviewTask)
-  if (isMockExamTask(task)) return resolveMockExamYear(task) > 0
   if (isLectureTask(task) || isDiagnosticTask(task)) return Boolean(props.submitAction)
   return false
 }
@@ -195,7 +179,7 @@ function taskActionLabel(task) {
     return busyReviewId.value === String(task?.id || '') ? '打开中...' : '开始复习'
   }
   if (isMockExamTask(task)) {
-    return busyMockExamId.value === String(task?.id || '') ? '打开中...' : '进入模考'
+    return '等待 Agent 编排'
   }
   if (isLectureTask(task)) return busyTaskStatusId.value === String(task?.id || '') ? '处理中...' : '开始讲解'
   if (isDiagnosticTask(task)) return busyTaskStatusId.value === String(task?.id || '') ? '处理中...' : '开始诊断'
@@ -208,7 +192,6 @@ function taskDisabled(task) {
     isTaskClosed(task) ||
     Boolean(busyPracticeId.value) ||
     Boolean(busyReviewId.value) ||
-    Boolean(busyMockExamId.value) ||
     Boolean(busyTaskStatusId.value)
   )
 }
@@ -236,21 +219,6 @@ async function startReview(task) {
     errorText.value = error?.message || '无法开始复习，请稍后重试'
   } finally {
     busyReviewId.value = ''
-  }
-}
-
-async function startMockExam(task) {
-  if (taskDisabled(task)) return
-  const year = resolveMockExamYear(task)
-  if (!year) return
-  busyMockExamId.value = String(task.id || '')
-  errorText.value = ''
-  try {
-    await router.push(buildMockExamLandingLocation(year, resolveTaskExamCode(task)))
-  } catch (error) {
-    errorText.value = error?.message || '无法进入模考，请稍后重试'
-  } finally {
-    busyMockExamId.value = ''
   }
 }
 
@@ -308,7 +276,6 @@ function startDiagnostic(task) {
 }
 
 function handleTaskClick(task) {
-  if (isMockExamTask(task)) return startMockExam(task)
   if (isReviewTask(task)) return startReview(task)
   if (isPracticeTask(task)) return startPractice(task)
   if (isLectureTask(task)) return startLecture(task)
@@ -362,13 +329,13 @@ function handleTaskClick(task) {
       </div>
     </section>
 
-    <ExamWorkspaceCard
-      v-if="planWorkspaceCard"
+    <div
+      v-if="planExamCode"
       class="plan-exam-context"
-      variant="compact"
-      :card="planWorkspaceCard"
-      :show-primary="false"
-    />
+    >
+      <span>当前 MVP</span>
+      <strong>{{ planExamCode }} 考研 Agent</strong>
+    </div>
 
     <div v-if="groupedTasks.length" class="task-groups">
       <section v-for="group in groupedTasks" :key="group.date" class="task-day">
@@ -622,6 +589,22 @@ function handleTaskClick(task) {
 
 .plan-exam-context {
   margin-top: 0.1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 0.7rem;
+  border: 1px solid var(--agent-line);
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-plan-bg);
+  color: var(--agent-ink-2);
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.plan-exam-context strong {
+  color: var(--agent-plan);
+  font-weight: 800;
 }
 
 .task-day {

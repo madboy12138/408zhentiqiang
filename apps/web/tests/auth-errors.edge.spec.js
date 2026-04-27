@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 async function openLoginDialog(page) {
   await page.goto('/')
-  await page.getByRole('button', { name: '登录', exact: true }).click()
+  await page.getByRole('button', { name: /点击登录学习助手/ }).click()
   const loginDialog = page.getByRole('dialog', { name: '登录' })
   await expect(loginDialog).toBeVisible()
   return loginDialog

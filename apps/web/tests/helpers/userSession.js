@@ -44,7 +44,7 @@ function appendQueryToPath(pathOrUrl, query = {}) {
   return `${url.pathname}${url.search}${url.hash}`
 }
 
-export function buildExamPath(path = '/mock-exam', examCode = E2E_EXAM_CODE, extraQuery = {}) {
+export function buildExamPath(path = '/agent', examCode = E2E_EXAM_CODE, extraQuery = {}) {
   return appendQueryToPath(path, {
     exam: examCode,
     ...extraQuery
@@ -282,7 +282,7 @@ export async function registerAccount(page, credentials) {
   await registerDialog.getByRole('button', { name: /^(创建并继续|注册并登录)$/ }).click()
 
   await expect(registerDialog).toBeHidden()
-  await expect(page.locator('.user-pill .user-name')).toHaveText(credentials.nickname)
+  await expect(page.locator('.account-dock .trigger-text .primary')).toContainText(credentials.nickname)
 }
 
 export async function getAccessToken(page) {
@@ -307,7 +307,7 @@ export async function deleteAccountByApi(request, token, password) {
   return response.ok()
 }
 
-export async function writeAuthSessionToPage(page, authPayload, startPath = '/mock-exam') {
+export async function writeAuthSessionToPage(page, authPayload, startPath = '/agent') {
   await page.goto(buildExamPath(startPath))
   await page.evaluate((session) => {
     sessionStorage.setItem('auth.session.v1', JSON.stringify({
