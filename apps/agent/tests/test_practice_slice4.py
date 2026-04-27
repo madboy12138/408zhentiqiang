@@ -363,6 +363,51 @@ def test_practice_submit_finishes_session_and_patches_home_plan_card(app_client,
     assert task_row.completed_at is not None
 
 
+def test_low_practice_summary_suggests_review_and_keeps_hook(app_client, sqlite_engine, monkeypatch) -> None:
+    def fake_hook_content(db, *, user_id, scenario, trigger, context=None):
+        return [{"type": "text", "text": f"HOOK:{scenario}:{trigger}"}]
+
+    monkeypatch.setattr("app.services.plan.dialog_hooks.build_plan_dialog_hook_content", fake_hook_content)
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_questions(db, point_ids=["408-DS-P2"], start_id=700)
+        plan, task = _create_plan_task(db, point_ids=["408-DS-P2"])
+        db.commit()
+        task_id = str(task.id)
+    _emit_home_plan_card(SessionLocal, home_thread_id=home_thread["id"], plan=plan, task=task)
+
+    practice_response = _create_practice_thread(app_client, home_thread_id=home_thread["id"], plan_task_id=task_id)
+    assert practice_response.status_code == 200
+    read_thread_stream(app_client, thread_id=practice_response.json()["id"])
+
+    for _ in range(10):
+        card = _latest_card(SessionLocal, card_type="question_card", state="active")
+        response = post_card_action(
+            app_client,
+            card_id=card["card_id"],
+            action_id="submit",
+            payload={"selected": "C", "time_spent_ms": 100},
+        )
+        assert response.status_code == 200
+
+    summary_card = _latest_card(SessionLocal, card_type="session_summary")
+    plan_card = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
+    with SessionLocal() as db:
+        messages = db.scalars(select(Message).where(Message.user_id == 42).order_by(Message.created_at.asc())).all()
+        text_parts = [
+            part.get("text")
+            for message in messages
+            for part in (message.content or [])
+            if isinstance(part, dict) and part.get("type") == "text"
+        ]
+
+    assert summary_card["payload"]["correct"] == 0
+    assert summary_card["payload"]["next_suggestion"] == "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。"
+    assert "HOOK:low_practice_score:learning_activity_created" in text_parts
+    assert plan_card["payload"]["tasks"][0]["completed"] is True
+
+
 def test_practice_submit_rejects_finished_session_with_card_state_invalid(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     home_thread = create_home_thread(app_client)

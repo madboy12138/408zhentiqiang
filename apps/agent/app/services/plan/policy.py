@@ -6,8 +6,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from sqlalchemy import select
 
-PlanPolicyDecisionType = Literal["mark_task_done", "emit_dialog_hook", "patch_plan_card", "no_op"]
+PlanPolicyDecisionType = Literal[
+    "mark_task_done",
+    "emit_dialog_hook",
+    "patch_plan_card",
+    "suggest_review_task",
+    "update_learning_focus",
+    "no_op",
+]
 
 AUTO_DONE_MODULE_NAME = "_kaoyan_agent_plan_auto_done"
 SUPPORTED_AUTO_DONE_ACTIVITY_TYPES = {
@@ -22,6 +30,8 @@ PLAN_TASK_ACTIVITY_TYPES = {
     "mock_exam_session",
 }
 LOW_PRACTICE_SCORE_THRESHOLD = 0.5
+LOW_PRACTICE_POINT_LIMIT = 5
+DEFAULT_NEXT_SUGGESTION = "返回首页查看下一项计划任务。"
 
 
 @dataclass(frozen=True)
@@ -45,6 +55,7 @@ class PlanPolicyResult:
 class PlanPolicyExecution:
     follow_up_messages: list[list[dict]]
     follow_up_card_type_patches: list[tuple[str, dict]]
+    summary_payload_patch: dict[str, Any]
     executed_decisions: list[dict[str, Any]]
 
 
@@ -126,20 +137,92 @@ def _practice_accuracy(context: dict[str, Any]) -> float | None:
     return correct / total
 
 
-def _low_practice_decision(context: dict[str, Any]) -> PlanPolicyDecision | None:
+def _string_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip() for item in value if str(item).strip()]
+
+
+def _dedupe(values: list[str], *, limit: int | None = None) -> list[str]:
+    deduped = list(dict.fromkeys(value for value in values if value))
+    return deduped[:limit] if limit is not None else deduped
+
+
+def _wrong_question_point_ids(db, *, wrong_question_uids: list[str]) -> list[str]:
+    uids = _dedupe(wrong_question_uids)
+    if not uids:
+        return []
+    from app.models import Question
+
+    rows = db.scalars(select(Question).where(Question.question_uid.in_(uids))).all()
+    by_uid = {str(row.question_uid): _string_list(row.point_ids) for row in rows}
+    point_ids: list[str] = []
+    for uid in uids:
+        point_ids.extend(by_uid.get(uid, []))
+    return _dedupe(point_ids, limit=LOW_PRACTICE_POINT_LIMIT)
+
+
+def _low_practice_next_suggestion(practice_result: dict[str, Any]) -> str:
+    title = str(practice_result.get("plan_task_title") or "").strip()
+    if title:
+        return f"建议先复盘「{title}」里的错题，再安排一次同主题复习。"
+    return "建议先复盘本次错题，再安排一次同主题复习。"
+
+
+def _low_practice_decisions(db, context: dict[str, Any]) -> list[PlanPolicyDecision]:
     accuracy = _practice_accuracy(context)
     if accuracy is None or accuracy >= LOW_PRACTICE_SCORE_THRESHOLD:
-        return None
+        return []
     practice_result = context.get("practice_result") if isinstance(context.get("practice_result"), dict) else {}
-    return PlanPolicyDecision(
-        type="emit_dialog_hook",
-        reason="low_practice_score",
-        payload={
-            "scenario": "low_practice_score",
-            "trigger": "learning_activity_created",
-            "context": {"practice_result": dict(practice_result)},
-        },
-    )
+    wrong_question_uids = _string_list(practice_result.get("wrong_question_uids"))
+    point_ids = _wrong_question_point_ids(db, wrong_question_uids=wrong_question_uids)
+    enriched_practice_result = {
+        **dict(practice_result),
+        "accuracy": accuracy,
+        "wrong_question_uids": wrong_question_uids,
+        "point_ids": point_ids,
+    }
+    next_suggestion = _low_practice_next_suggestion(enriched_practice_result)
+    suggestion_payload = {
+        "source": "low_practice_score",
+        "session_id": str(enriched_practice_result.get("session_id") or ""),
+        "plan_task_id": enriched_practice_result.get("plan_task_id"),
+        "plan_task_title": enriched_practice_result.get("plan_task_title"),
+        "accuracy": accuracy,
+        "correct": enriched_practice_result.get("correct"),
+        "total": enriched_practice_result.get("total"),
+        "wrong_question_uids": wrong_question_uids,
+        "point_ids": point_ids,
+        "next_suggestion": next_suggestion,
+    }
+    return [
+        PlanPolicyDecision(
+            type="emit_dialog_hook",
+            reason="low_practice_score",
+            payload={
+                "scenario": "low_practice_score",
+                "trigger": "learning_activity_created",
+                "context": {"practice_result": enriched_practice_result},
+            },
+        ),
+        PlanPolicyDecision(
+            type="suggest_review_task",
+            reason="low_practice_score",
+            payload=suggestion_payload,
+        ),
+        PlanPolicyDecision(
+            type="update_learning_focus",
+            reason="low_practice_score",
+            payload={
+                "source": "low_practice_score",
+                "session_id": suggestion_payload["session_id"],
+                "plan_task_id": suggestion_payload["plan_task_id"],
+                "point_ids": point_ids,
+                "wrong_count": len(wrong_question_uids),
+                "accuracy": accuracy,
+            },
+        ),
+    ]
 
 
 def evaluate_learning_activity(
@@ -198,11 +281,17 @@ def evaluate_learning_activity(
             )
         )
 
-    low_practice = _low_practice_decision(policy_context)
+    low_practice_decisions = _low_practice_decisions(db, policy_context)
     dialog_hook_context = None
-    if low_practice is not None:
-        decisions.append(low_practice)
+    if low_practice_decisions:
+        decisions.extend(low_practice_decisions)
+        low_practice = low_practice_decisions[0]
         dialog_hook_context = low_practice.payload.get("context") if isinstance(low_practice.payload, dict) else None
+        for decision in low_practice_decisions:
+            if decision.type == "suggest_review_task":
+                effects["suggest_review_task"] = decision.payload
+            elif decision.type == "update_learning_focus":
+                effects["learning_focus"] = decision.payload
 
     return PlanPolicyResult(
         decisions=decisions,
@@ -251,6 +340,7 @@ def execute_policy_result(db, *, user_id: int, result: PlanPolicyResult) -> Plan
 
     follow_up_messages: list[list[dict]] = []
     follow_up_card_type_patches: list[tuple[str, dict]] = []
+    summary_payload_patch: dict[str, Any] = {}
     executed_decisions: list[dict[str, Any]] = []
 
     for decision in result.decisions:
@@ -271,10 +361,20 @@ def execute_policy_result(db, *, user_id: int, result: PlanPolicyResult) -> Plan
                 follow_up_messages.append(content)
                 record["executed"] = True
                 record["message_parts"] = len(content)
+        elif decision.type == "suggest_review_task":
+            next_suggestion = str(decision.payload.get("next_suggestion") or "").strip()
+            if next_suggestion and next_suggestion != DEFAULT_NEXT_SUGGESTION:
+                summary_payload_patch["next_suggestion"] = next_suggestion
+                record["executed"] = True
+                record["target"] = "session_summary"
+        elif decision.type == "update_learning_focus":
+            record["executed"] = True
+            record["target"] = "learning_focus"
         executed_decisions.append(record)
 
     return PlanPolicyExecution(
         follow_up_messages=follow_up_messages,
         follow_up_card_type_patches=follow_up_card_type_patches,
+        summary_payload_patch=summary_payload_patch,
         executed_decisions=executed_decisions,
     )

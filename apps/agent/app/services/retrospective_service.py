@@ -647,6 +647,21 @@ def _rolled_task_payload(task: PlanTask) -> dict:
     }
 
 
+def _dedupe_point_ids(point_ids: list[str]) -> list[str]:
+    return list(dict.fromkeys(str(point_id).strip() for point_id in point_ids if str(point_id).strip()))
+
+
+def _policy_focus_context(*, wrong_book_point_ids: list[str], weakest_point_ids: list[str]) -> dict:
+    new_wrong_book_point_ids = _dedupe_point_ids(wrong_book_point_ids)
+    weakest = _dedupe_point_ids(weakest_point_ids)
+    return {
+        "source": "retrospective_signals",
+        "new_wrong_book_point_ids": new_wrong_book_point_ids,
+        "weakest_point_ids": weakest,
+        "focus_point_ids": _dedupe_point_ids(new_wrong_book_point_ids + weakest)[:5],
+    }
+
+
 def _next_day_plan_context(db: Session, *, row: DailyRetrospective, target_date: date, rolled_tasks: list[PlanTask]) -> dict:
     wrong_book = row.wrong_book_delta_json if isinstance(row.wrong_book_delta_json, dict) else {}
     weakest = db.scalars(
@@ -655,11 +670,17 @@ def _next_day_plan_context(db: Session, *, row: DailyRetrospective, target_date:
         .order_by(UserKnowledgeState.mastery_score.asc())
         .limit(3)
     ).all()
+    wrong_book_point_ids = wrong_book.get("point_ids") if isinstance(wrong_book.get("point_ids"), list) else []
+    weakest_point_ids = [item.point_id for item in weakest]
     return {
         "target_date": target_date.isoformat(),
         "rolled_tasks": [_rolled_task_payload(task) for task in rolled_tasks],
-        "new_wrong_book_point_ids": wrong_book.get("point_ids") or [],
-        "weakest_point_ids": [item.point_id for item in weakest],
+        "new_wrong_book_point_ids": wrong_book_point_ids,
+        "weakest_point_ids": weakest_point_ids,
+        "policy_focus": _policy_focus_context(
+            wrong_book_point_ids=wrong_book_point_ids,
+            weakest_point_ids=weakest_point_ids,
+        ),
         "user_reflection_text": row.user_reflection_text,
         "exam_days_remaining": max((settings.default_exam_date - target_date).days, 0),
     }

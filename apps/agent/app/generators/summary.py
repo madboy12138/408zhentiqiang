@@ -22,6 +22,7 @@ class PracticeSummaryInput(BaseModel):
     time_spent_ms: int = Field(ge=0)
     wrong_question_uids: list[str] = Field(default_factory=list)
     wrong_book_added: int = Field(ge=0)
+    next_suggestion: str | None = None
     origin: CardOrigin | None = None
 
 
@@ -103,7 +104,7 @@ class SummaryGenerator:
             time_spent_ms=data.time_spent_ms,
             wrong_question_uids=data.wrong_question_uids,
             wrong_book_added=data.wrong_book_added,
-            next_suggestion="返回首页查看下一项计划任务。",
+            next_suggestion=data.next_suggestion or "返回首页查看下一项计划任务。",
         )
         card = SessionSummaryCard(
             payload=payload,

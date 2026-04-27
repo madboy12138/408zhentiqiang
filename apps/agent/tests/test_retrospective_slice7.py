@@ -2,13 +2,27 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import func, select
 
 from app.cards.daily_retrospective import DAILY_RETROSPECTIVE_CARD_TYPE
-from app.models import DailyRetrospective, LearningActivity, Message, PlanTask, StudyPlan, Thread, ThreadEvent
-from app.services.retrospective_service import build_daily_retrospective_card, try_build_daily_retrospective
+from app.models import (
+    DailyRetrospective,
+    LearningActivity,
+    Message,
+    PlanTask,
+    StudyPlan,
+    Thread,
+    ThreadEvent,
+    UserKnowledgeState,
+)
+from app.services.retrospective_service import (
+    _next_day_plan_context,
+    build_daily_retrospective_card,
+    try_build_daily_retrospective,
+)
 from app.services.thread_events import emit_assistant_message
 from tests.helpers import create_home_thread, find_first_card, post_card_action, read_thread_stream
 
@@ -95,6 +109,43 @@ def _latest_card(SessionLocal, *, card_type: str = DAILY_RETROSPECTIVE_CARD_TYPE
                 if isinstance(part, dict) and part.get("card_type") == card_type:
                     return part
     raise AssertionError("card not found")
+
+
+def test_next_day_plan_context_includes_policy_focus(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        row = _seed_retrospective(db)
+        row.wrong_book_delta_json = {"added_count": 2, "point_ids": ["408-DS-P1", "408-DS-P2", "408-DS-P1"]}
+        db.add_all(
+            [
+                UserKnowledgeState(
+                    user_id=42,
+                    point_id="408-OS-P3",
+                    mastery_score=Decimal("0.100"),
+                    confidence=Decimal("0.900"),
+                    last_activity_at=_at(YESTERDAY),
+                    updated_at=_at(YESTERDAY),
+                ),
+                UserKnowledgeState(
+                    user_id=42,
+                    point_id="408-DS-P2",
+                    mastery_score=Decimal("0.200"),
+                    confidence=Decimal("0.900"),
+                    last_activity_at=_at(YESTERDAY),
+                    updated_at=_at(YESTERDAY),
+                ),
+            ]
+        )
+        db.flush()
+
+        context = _next_day_plan_context(db, row=row, target_date=TODAY, rolled_tasks=[])
+
+    assert context["policy_focus"] == {
+        "source": "retrospective_signals",
+        "new_wrong_book_point_ids": ["408-DS-P1", "408-DS-P2"],
+        "weakest_point_ids": ["408-OS-P3", "408-DS-P2"],
+        "focus_point_ids": ["408-DS-P1", "408-DS-P2", "408-OS-P3"],
+    }
 
 
 def test_zero_activity_day_does_not_generate_retrospective(app_client, sqlite_engine, monkeypatch) -> None:

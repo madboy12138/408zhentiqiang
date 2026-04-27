@@ -18,6 +18,7 @@ def build_practice_summary_card(
     time_spent_ms: int,
     wrong_question_uids: list[str],
     wrong_book_added: int,
+    next_suggestion: str | None = None,
 ) -> dict:
     return SummaryGenerator().generate_practice_card(
         PracticeSummaryInput(
@@ -29,5 +30,6 @@ def build_practice_summary_card(
             time_spent_ms=int(time_spent_ms),
             wrong_question_uids=wrong_question_uids,
             wrong_book_added=int(wrong_book_added),
+            next_suggestion=next_suggestion,
         )
     )

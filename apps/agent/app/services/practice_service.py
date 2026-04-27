@@ -279,16 +279,7 @@ def _finish_session(
             "occurred_at": now,
         }
 
-    summary_card = build_practice_summary_card(
-        session_id=str(session.id),
-        plan_task_id=str(session.plan_task_id) if session.plan_task_id else None,
-        plan_task_title=plan_task_title,
-        correct=int(session.correct_count or 0),
-        total=int(session.total_questions),
-        time_spent_ms=int(session.total_time_ms or 0),
-        wrong_question_uids=[str(uid) for uid in wrong_question_uids],
-        wrong_book_added=wrong_book_added,
-    )
+    wrong_question_uid_values = [str(uid) for uid in wrong_question_uids]
     total_questions = int(session.total_questions or 0)
     correct_count = int(session.correct_count or 0)
     policy_context = {}
@@ -301,6 +292,7 @@ def _finish_session(
                 "correct": correct_count,
                 "total": total_questions,
                 "accuracy": round(correct_count / total_questions, 3),
+                "wrong_question_uids": wrong_question_uid_values,
             }
         }
     policy_result = evaluate_learning_activity(
@@ -310,6 +302,17 @@ def _finish_session(
         context=policy_context,
     )
     policy_execution = execute_policy_result(db, user_id=user_id, result=policy_result)
+    summary_card = build_practice_summary_card(
+        session_id=str(session.id),
+        plan_task_id=str(session.plan_task_id) if session.plan_task_id else None,
+        plan_task_title=plan_task_title,
+        correct=correct_count,
+        total=total_questions,
+        time_spent_ms=int(session.total_time_ms or 0),
+        wrong_question_uids=wrong_question_uid_values,
+        wrong_book_added=wrong_book_added,
+        next_suggestion=policy_execution.summary_payload_patch.get("next_suggestion"),
+    )
     patches = list(policy_execution.follow_up_card_type_patches)
     from app.services.review_service import maybe_sync_wrong_book_card_on_home
 

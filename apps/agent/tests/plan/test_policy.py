@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.models import DiagnosticTest, LearningActivity, PlanTask, StudyPlan
+from app.models import DiagnosticTest, LearningActivity, PlanTask, Question, StudyPlan
 from app.services.plan import dialog_hooks
 from app.services.plan.policy import (
     PlanPolicyDecision,
@@ -43,6 +43,36 @@ def _plan_task(db, *, plan: StudyPlan, task_type: str) -> PlanTask:
     db.add(task)
     db.flush()
     return task
+
+
+def _question(db, *, uid: str, point_ids: list[str], question_id: int) -> Question:
+    question = Question(
+        id=question_id,
+        question_uid=uid,
+        exam_code="408",
+        year=2026,
+        question_id=question_id,
+        answer_type="single_choice",
+        question_type="choice",
+        scorer_key="",
+        rubric_template_key="",
+        rubric_template_version="",
+        result_view_key="",
+        section="ds",
+        score=2,
+        title=f"题目 {question_id}",
+        stem=f"题干 {question_id}",
+        analysis="解析",
+        point_ids=point_ids,
+        options=[],
+        answer="A",
+        sub_questions=[],
+        grading_rubric={},
+        grading_rubric_draft={},
+    )
+    db.add(question)
+    db.flush()
+    return question
 
 
 def _activity(*, activity_type: str, ref_type: str, ref_id: str) -> LearningActivity:
@@ -159,7 +189,77 @@ def test_policy_ignores_ad_hoc_concept_activity(sqlite_engine) -> None:
         assert result.decisions[0].reason == "non_plan_activity"
 
 
-def test_policy_emits_low_practice_score_decision(sqlite_engine) -> None:
+def test_policy_emits_low_practice_score_decisions_with_focus(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        _question(db, uid="q-low-1", point_ids=["408-DS-1", "408-DS-2"], question_id=9101)
+        _question(db, uid="q-low-2", point_ids=["408-DS-2", "408-OS-1"], question_id=9102)
+        activity = {
+            "type": "practice_session",
+            "ref_type": "practice_session",
+            "ref_id": "practice-session-1",
+            "occurred_at": datetime(2026, 4, 25, 10, 0, tzinfo=UTC),
+        }
+
+        result = evaluate_learning_activity(
+            db,
+            user_id=42,
+            activity=activity,
+            context={
+                "practice_result": {
+                    "session_id": "practice-session-1",
+                    "plan_task_id": "plan-task-1",
+                    "plan_task_title": "线性表 10 题练习",
+                    "correct": 1,
+                    "total": 4,
+                    "accuracy": 0.25,
+                    "wrong_question_uids": ["q-low-1", "q-low-2"],
+                }
+            },
+        )
+
+        assert "emit_dialog_hook" in _decision_types(result)
+        assert "suggest_review_task" in _decision_types(result)
+        assert "update_learning_focus" in _decision_types(result)
+        suggestion = next(decision for decision in result.decisions if decision.type == "suggest_review_task")
+        focus = next(decision for decision in result.decisions if decision.type == "update_learning_focus")
+        assert suggestion.payload == {
+            "source": "low_practice_score",
+            "session_id": "practice-session-1",
+            "plan_task_id": "plan-task-1",
+            "plan_task_title": "线性表 10 题练习",
+            "accuracy": 0.25,
+            "correct": 1,
+            "total": 4,
+            "wrong_question_uids": ["q-low-1", "q-low-2"],
+            "point_ids": ["408-DS-1", "408-DS-2", "408-OS-1"],
+            "next_suggestion": "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。",
+        }
+        assert focus.payload == {
+            "source": "low_practice_score",
+            "session_id": "practice-session-1",
+            "plan_task_id": "plan-task-1",
+            "point_ids": ["408-DS-1", "408-DS-2", "408-OS-1"],
+            "wrong_count": 2,
+            "accuracy": 0.25,
+        }
+        assert result.dialog_hook_context == {
+            "practice_result": {
+                "session_id": "practice-session-1",
+                "plan_task_id": "plan-task-1",
+                "plan_task_title": "线性表 10 题练习",
+                "correct": 1,
+                "total": 4,
+                "accuracy": 0.25,
+                "wrong_question_uids": ["q-low-1", "q-low-2"],
+                "point_ids": ["408-DS-1", "408-DS-2", "408-OS-1"],
+            }
+        }
+        assert result.effects["suggest_review_task"] == suggestion.payload
+        assert result.effects["learning_focus"] == focus.payload
+
+
+def test_policy_low_practice_suggests_review_without_wrong_point_ids(sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     with SessionLocal() as db:
         activity = {
@@ -179,19 +279,15 @@ def test_policy_emits_low_practice_score_decision(sqlite_engine) -> None:
                     "correct": 1,
                     "total": 4,
                     "accuracy": 0.25,
+                    "wrong_question_uids": [],
                 }
             },
         )
 
-        assert "emit_dialog_hook" in _decision_types(result)
-        assert result.dialog_hook_context == {
-            "practice_result": {
-                "session_id": "practice-session-1",
-                "correct": 1,
-                "total": 4,
-                "accuracy": 0.25,
-            }
-        }
+        suggestion = next(decision for decision in result.decisions if decision.type == "suggest_review_task")
+        assert suggestion.payload["point_ids"] == []
+        assert suggestion.payload["wrong_question_uids"] == []
+        assert suggestion.payload["next_suggestion"] == "建议先复盘本次错题，再安排一次同主题复习。"
 
 
 def test_policy_does_not_emit_low_practice_hook_for_passing_score(sqlite_engine) -> None:
@@ -219,6 +315,8 @@ def test_policy_does_not_emit_low_practice_hook_for_passing_score(sqlite_engine)
         )
 
         assert "emit_dialog_hook" not in _decision_types(result)
+        assert "suggest_review_task" not in _decision_types(result)
+        assert "update_learning_focus" not in _decision_types(result)
         assert result.dialog_hook_context is None
 
 
@@ -241,6 +339,7 @@ def test_policy_executor_turns_plan_patch_decision_into_card_type_patch(sqlite_e
             ("plan_card", {"payload": {"tasks": [{"task_id": "task-1", "status": "done"}]}})
         ]
         assert execution.follow_up_messages == []
+        assert execution.summary_payload_patch == {}
         assert execution.executed_decisions == [
             {
                 "type": "patch_plan_card",
@@ -279,8 +378,41 @@ def test_policy_executor_turns_dialog_hook_decision_into_follow_up_message(sqlit
             [{"type": "text", "text": "HOOK:low_practice_score:learning_activity_created:0.25"}]
         ]
         assert execution.follow_up_card_type_patches == []
+        assert execution.summary_payload_patch == {}
         assert execution.executed_decisions[0]["executed"] is True
         assert execution.executed_decisions[0]["message_parts"] == 1
+
+
+def test_policy_executor_turns_review_suggestion_into_summary_payload_patch(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        result = PlanPolicyResult(
+            decisions=[
+                PlanPolicyDecision(
+                    type="suggest_review_task",
+                    reason="low_practice_score",
+                    payload={
+                        "next_suggestion": "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。",
+                    },
+                )
+            ]
+        )
+
+        execution = execute_policy_result(db, user_id=42, result=result)
+
+        assert execution.follow_up_messages == []
+        assert execution.follow_up_card_type_patches == []
+        assert execution.summary_payload_patch == {
+            "next_suggestion": "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。"
+        }
+        assert execution.executed_decisions == [
+            {
+                "type": "suggest_review_task",
+                "reason": "low_practice_score",
+                "executed": True,
+                "target": "session_summary",
+            }
+        ]
 
 
 def test_policy_executor_skips_empty_dialog_hook_without_error(sqlite_engine, monkeypatch) -> None:
@@ -305,6 +437,7 @@ def test_policy_executor_skips_empty_dialog_hook_without_error(sqlite_engine, mo
 
         assert execution.follow_up_messages == []
         assert execution.follow_up_card_type_patches == []
+        assert execution.summary_payload_patch == {}
         assert execution.executed_decisions == [
             {
                 "type": "emit_dialog_hook",
