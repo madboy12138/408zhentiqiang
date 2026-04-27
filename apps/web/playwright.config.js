@@ -22,11 +22,15 @@ const host = '127.0.0.1'
 
 ensureLocalNoProxy()
 const e2eRuntime = await createPlaywrightE2ERuntime({ label: 'web-playwright' })
-const webBaseUrl = await resolvePlaywrightFrontendBaseUrl({ envName: 'PLAYWRIGHT_WEB_BASE_URL', host })
+const webBaseUrl = await resolvePlaywrightFrontendBaseUrl({
+  envName: 'PLAYWRIGHT_WEB_BASE_URL',
+  host,
+  usedBaseUrls: [e2eRuntime.backendBaseUrl]
+})
 const aiMockBaseUrl = await resolvePlaywrightFrontendBaseUrl({
   envName: 'PLAYWRIGHT_WEB_AI_MOCK_BASE_URL',
   host,
-  usedBaseUrls: [webBaseUrl]
+  usedBaseUrls: [e2eRuntime.backendBaseUrl, webBaseUrl]
 })
 const agentBaseUrl = await resolvePlaywrightFrontendBaseUrl({
   envName: 'PLAYWRIGHT_AGENT_BASE_URL',

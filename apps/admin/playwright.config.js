@@ -16,16 +16,20 @@ const host = '127.0.0.1'
 
 ensureLocalNoProxy()
 const e2eRuntime = await createPlaywrightE2ERuntime({ label: 'admin-playwright' })
-const learningBaseUrl = await resolvePlaywrightFrontendBaseUrl({ envName: 'PLAYWRIGHT_ADMIN_LEARNING_BASE_URL', host })
+const learningBaseUrl = await resolvePlaywrightFrontendBaseUrl({
+  envName: 'PLAYWRIGHT_ADMIN_LEARNING_BASE_URL',
+  host,
+  usedBaseUrls: [e2eRuntime.backendBaseUrl]
+})
 const adminBaseUrl = await resolvePlaywrightFrontendBaseUrl({
   envName: 'PLAYWRIGHT_ADMIN_BASE_URL',
   host,
-  usedBaseUrls: [learningBaseUrl]
+  usedBaseUrls: [e2eRuntime.backendBaseUrl, learningBaseUrl]
 })
 const aiMockBaseUrl = await resolvePlaywrightFrontendBaseUrl({
   envName: 'PLAYWRIGHT_ADMIN_AI_MOCK_BASE_URL',
   host,
-  usedBaseUrls: [learningBaseUrl, adminBaseUrl]
+  usedBaseUrls: [e2eRuntime.backendBaseUrl, learningBaseUrl, adminBaseUrl]
 })
 process.env.ADMIN_E2E_LEARNING_BASE_URL = learningBaseUrl
 const learningPort = new URL(learningBaseUrl).port

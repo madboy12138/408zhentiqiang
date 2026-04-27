@@ -17,15 +17,36 @@ const host = '127.0.0.1'
 ensureLocalNoProxy()
 const e2eRuntime = await createPlaywrightE2ERuntime({ label: 'root-playwright' })
 process.env.ADMIN_E2E_RUNTIME_ID = `port-${e2eRuntime.backendPort}`
-const webBaseUrl = await resolvePlaywrightFrontendBaseUrl({ envName: 'PLAYWRIGHT_WEB_BASE_URL', host })
+const webBaseUrl = await resolvePlaywrightFrontendBaseUrl({
+  envName: 'PLAYWRIGHT_WEB_BASE_URL',
+  host,
+  usedBaseUrls: [e2eRuntime.backendBaseUrl]
+})
 const adminBaseUrl = await resolvePlaywrightFrontendBaseUrl({
   envName: 'PLAYWRIGHT_ADMIN_BASE_URL',
   host,
-  usedBaseUrls: [webBaseUrl]
+  usedBaseUrls: [e2eRuntime.backendBaseUrl, webBaseUrl]
+})
+const aiMockBaseUrl = await resolvePlaywrightFrontendBaseUrl({
+  envName: 'PLAYWRIGHT_ADMIN_AI_MOCK_BASE_URL',
+  host,
+  usedBaseUrls: [e2eRuntime.backendBaseUrl, webBaseUrl, adminBaseUrl]
 })
 process.env.ADMIN_E2E_LEARNING_BASE_URL = webBaseUrl
 const webPort = new URL(webBaseUrl).port
 const adminPort = new URL(adminBaseUrl).port
+const aiMockPort = new URL(aiMockBaseUrl).port
+const aiMockEnv = {
+  SUBJECTIVE_OCR_API_KEY: 'e2e-dummy-key',
+  SUBJECTIVE_OCR_BASE_URL: aiMockBaseUrl,
+  SUBJECTIVE_OCR_MODEL: 'e2e-ai-mock',
+  SUBJECTIVE_GRADING_API_KEY: 'e2e-dummy-key',
+  SUBJECTIVE_GRADING_BASE_URL: aiMockBaseUrl,
+  SUBJECTIVE_GRADING_MODEL: 'e2e-ai-mock',
+  RUBRIC_GENERATION_API_KEY: 'e2e-dummy-key',
+  RUBRIC_GENERATION_BASE_URL: aiMockBaseUrl,
+  RUBRIC_GENERATION_MODEL: 'e2e-ai-mock'
+}
 const desktopBrowserUse = resolveDesktopBrowserUse({ label: 'root-playwright' })
 
 const sharedUse = {
@@ -86,6 +107,13 @@ export default defineConfig({
   ],
   webServer: [
     {
+      command: `node scripts/e2e-ai-mock.mjs --host ${host} --port ${aiMockPort}`,
+      url: `${aiMockBaseUrl}/health`,
+      cwd: __dirname,
+      reuseExistingServer: false,
+      timeout: 120_000
+    },
+    {
       command: buildBackendPythonCommand(
         ['scripts/start_admin_e2e_backend.py', '--host', '127.0.0.1', '--port', String(e2eRuntime.backendPort)],
         apiDir
@@ -96,6 +124,7 @@ export default defineConfig({
       timeout: 120_000,
       env: {
         ...e2eRuntime.serverEnv,
+        ...aiMockEnv,
         CORS_ORIGINS: `${webBaseUrl},${adminBaseUrl}`
       }
     },
