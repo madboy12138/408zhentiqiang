@@ -26,8 +26,7 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
-from app.services.plan import patch_plan_card_task_completed
-from app.services.plan.auto_done import check_and_complete
+from app.services.plan.policy import evaluate_learning_activity
 from app.services.practice_selection import select_practice_questions
 
 
@@ -250,7 +249,7 @@ def _finish_session(
     )
 
     plan_task_title = None
-    plan_card_patch: dict | None = None
+    activity: LearningActivity | dict | None = None
     if session.plan_task_id is not None:
         plan_task = db.scalar(
             select(PlanTask)
@@ -270,8 +269,16 @@ def _finish_session(
             )
             db.add(activity)
             db.flush()
-            check_and_complete(db, user_id=user_id, activity=activity)
-            plan_card_patch = patch_plan_card_task_completed(db, user_id=user_id, plan_task_id=plan_task.id)
+    if activity is None:
+        activity = {
+            "user_id": user_id,
+            "type": "practice_session",
+            "ref_type": "practice_session",
+            "ref_id": str(session.id),
+            "duration_ms": int(session.total_time_ms or 0),
+            "alignment": "ad_hoc_far",
+            "occurred_at": now,
+        }
 
     summary_card = build_practice_summary_card(
         session_id=str(session.id),
@@ -283,21 +290,11 @@ def _finish_session(
         wrong_question_uids=[str(uid) for uid in wrong_question_uids],
         wrong_book_added=wrong_book_added,
     )
-    patches = [("plan_card", plan_card_patch)] if plan_card_patch else []
-    from app.services.review_service import maybe_sync_wrong_book_card_on_home
-
-    wrong_book_patch = maybe_sync_wrong_book_card_on_home(
-        db,
-        user_id=user_id,
-        recent_added_count=wrong_book_added,
-    )
-    if wrong_book_patch:
-        patches.append(("wrong_book_card", wrong_book_patch))
     total_questions = int(session.total_questions or 0)
     correct_count = int(session.correct_count or 0)
-    dialog_hook_context = None
-    if total_questions > 0 and correct_count / total_questions < 0.5:
-        dialog_hook_context = {
+    policy_context = {}
+    if total_questions > 0:
+        policy_context = {
             "practice_result": {
                 "session_id": str(session.id),
                 "plan_task_id": str(session.plan_task_id) if session.plan_task_id else None,
@@ -307,6 +304,23 @@ def _finish_session(
                 "accuracy": round(correct_count / total_questions, 3),
             }
         }
+    policy_result = evaluate_learning_activity(
+        db,
+        user_id=user_id,
+        activity=activity,
+        context=policy_context,
+    )
+    patches = [("plan_card", policy_result.plan_card_patch)] if policy_result.plan_card_patch else []
+    from app.services.review_service import maybe_sync_wrong_book_card_on_home
+
+    wrong_book_patch = maybe_sync_wrong_book_card_on_home(
+        db,
+        user_id=user_id,
+        recent_added_count=wrong_book_added,
+    )
+    if wrong_book_patch:
+        patches.append(("wrong_book_card", wrong_book_patch))
+    dialog_hook_context = policy_result.dialog_hook_context
     return summary_card, patches, plan_task_title, dialog_hook_context
 
 

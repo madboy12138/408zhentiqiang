@@ -15,7 +15,7 @@ from app.core.time import now_utc
 from app.generators.question import DiagnosticCardInput, DiagnosticQuestionInput, QuestionGenerator
 from app.models import DiagnosticAnswer, DiagnosticTest, LearningActivity, Question, UserKnowledgeState
 from app.services.diagnostic_seed import load_seed_questions
-from app.services.plan.auto_done import check_and_complete
+from app.services.plan.policy import evaluate_learning_activity
 
 
 _QUESTION_GENERATOR = QuestionGenerator()
@@ -165,7 +165,7 @@ def handle_diagnostic_submit(db: Session, *, user_id: int, payload: DiagnosticSu
     )
     db.add(activity)
     db.flush()
-    check_and_complete(db, user_id=user_id, activity=activity)
+    evaluate_learning_activity(db, user_id=user_id, activity=activity)
 
     for point_id, bucket in point_stats.items():
         _upsert_mastery(

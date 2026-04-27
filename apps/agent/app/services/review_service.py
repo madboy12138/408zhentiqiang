@@ -27,8 +27,7 @@ from app.models import (
     Thread,
     WrongBookItem,
 )
-from app.services.plan import patch_plan_card_task_completed
-from app.services.plan.auto_done import check_and_complete
+from app.services.plan.policy import evaluate_learning_activity
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
     count_due_review_items,
@@ -384,7 +383,7 @@ def _finish_review_session(
     mastered_added = sum(1 for attempt in attempts if attempt.mastered_after)
 
     plan_task_title = None
-    plan_card_patch: dict | None = None
+    activity: LearningActivity | None = None
     if session.plan_task_id is not None:
         plan_task = db.scalar(
             select(PlanTask)
@@ -404,20 +403,19 @@ def _finish_review_session(
             )
             db.add(activity)
             db.flush()
-            check_and_complete(db, user_id=user_id, activity=activity)
-            plan_card_patch = patch_plan_card_task_completed(db, user_id=user_id, plan_task_id=plan_task.id)
     else:
-        db.add(
-            LearningActivity(
-                user_id=user_id,
-                type="review_session",
-                ref_type="review_session",
-                ref_id=str(session.id),
-                duration_ms=int(session.total_time_ms or 0),
-                alignment="ad_hoc_far",
-                occurred_at=now,
-            )
+        activity = LearningActivity(
+            user_id=user_id,
+            type="review_session",
+            ref_type="review_session",
+            ref_id=str(session.id),
+            duration_ms=int(session.total_time_ms or 0),
+            alignment="ad_hoc_far",
+            occurred_at=now,
         )
+        db.add(activity)
+        db.flush()
+    policy_result = evaluate_learning_activity(db, user_id=user_id, activity=activity)
 
     wrong_book_patch = maybe_sync_wrong_book_card_on_home(db, user_id=user_id)
     summary_card = build_review_summary_card(
@@ -432,8 +430,8 @@ def _finish_review_session(
         new_next_review_summary=_format_next_review_summary(db, attempts=attempts),
     )
     patches: list[tuple[str, dict]] = []
-    if plan_card_patch:
-        patches.append(("plan_card", plan_card_patch))
+    if policy_result.plan_card_patch:
+        patches.append(("plan_card", policy_result.plan_card_patch))
     if wrong_book_patch:
         patches.append((WRONG_BOOK_CARD_TYPE, wrong_book_patch))
     return summary_card, patches

@@ -31,6 +31,7 @@ from app.services.plan.orchestrator import (
 )
 from app.services.plan.auto_done import check_and_complete
 from app.services.plan.autopilot import handle_autopilot_control_intent, is_disable_autopilot_intent
+from app.services.plan.policy import PlanPolicyDecision, PlanPolicyResult, evaluate_learning_activity
 from app.services.plan.phases import (
     COLD_START_FOUNDATION_RATIOS,
     PHASE_LABELS,
@@ -52,6 +53,8 @@ __all__ = [
     "PHASE_RATIO_TABLE",
     "PlanPhase",
     "PlanGenerationOutcome",
+    "PlanPolicyDecision",
+    "PlanPolicyResult",
     "TaskRatios",
     "WeekWindow",
     "adopt_plan",
@@ -66,6 +69,7 @@ __all__ = [
     "default_learning_mode_for_phase",
     "ensure_skip_to_plan_card",
     "generate_plan_preview",
+    "evaluate_learning_activity",
     "get_exam_date",
     "handle_autopilot_control_intent",
     "is_disable_autopilot_intent",

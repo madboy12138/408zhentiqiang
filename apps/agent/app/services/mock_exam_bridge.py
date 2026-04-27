@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 AGENT_SCHEMA = "kaoyan_agent"
 MOCK_EXAM_ACTIVITY_TYPE = "mock_exam_session"
-AUTO_DONE_MODULE_NAME = "_kaoyan_agent_plan_auto_done"
+PLAN_POLICY_MODULE_NAME = "_kaoyan_agent_plan_policy"
 
 metadata = MetaData()
 
@@ -112,18 +112,18 @@ def _agent_tables_available(db: Session) -> bool:
     return {"exam_code", "mock_exam_year", "status"}.issubset(plan_task_columns)
 
 
-def _load_auto_done_module():
-    existing = sys.modules.get(AUTO_DONE_MODULE_NAME)
+def _load_plan_policy_module():
+    existing = sys.modules.get(PLAN_POLICY_MODULE_NAME)
     if existing is not None:
         return existing
 
-    module_path = Path(__file__).resolve().parent / "plan" / "auto_done.py"
-    spec = importlib.util.spec_from_file_location(AUTO_DONE_MODULE_NAME, module_path)
+    module_path = Path(__file__).resolve().parent / "plan" / "policy.py"
+    spec = importlib.util.spec_from_file_location(PLAN_POLICY_MODULE_NAME, module_path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"Cannot load plan auto_done hook from {module_path}")
+        raise ImportError(f"Cannot load plan policy hook from {module_path}")
 
     module = importlib.util.module_from_spec(spec)
-    sys.modules[AUTO_DONE_MODULE_NAME] = module
+    sys.modules[PLAN_POLICY_MODULE_NAME] = module
     spec.loader.exec_module(module)
     return module
 
@@ -224,7 +224,12 @@ def record_mock_exam_submission(
                 )
             )
 
-        _load_auto_done_module().check_and_complete(db, user_id=user_id, activity=activity_payload)
+        _load_plan_policy_module().evaluate_learning_activity(
+            db,
+            user_id=user_id,
+            activity=activity_payload,
+            include_plan_card_patch=False,
+        )
     except SQLAlchemyError:
         raise
 
