@@ -1,0 +1,35 @@
+{
+  "name": "graph_concept_followup_card_flow",
+  "description": "Scripted concept follow-up that generates a concept explanation card.",
+  "steps": [
+    {
+      "id": "route-concept-followup-to-card",
+      "method": "chat_completion_json",
+      "expect": {
+        "last_message_contains": "讲一下数组与顺序表",
+        "tools_include": ["route_agent_event"]
+      },
+      "response": {
+        "json": {
+          "route_kind": "generate_card",
+          "target_card_type": "concept_explanation_card",
+          "generator_input": {
+            "kind": "card",
+            "concept_explanation_id": "scripted-concept-array",
+            "point_id": "ds.linear.array",
+            "point_name": "数组与顺序表",
+            "subject": "DS",
+            "chapter": "线性表",
+            "in_today_plan": true,
+            "alignment": "aligned",
+            "explanation_md": "顺序表是线性表的顺序存储形式，核心特点是逻辑相邻的元素在物理位置上也相邻。它支持按下标随机访问，但插入和删除通常需要移动元素。",
+            "is_shared": true,
+            "related_questions": [],
+            "trigger": "direct_request"
+          },
+          "reason": "user_requests_concept_explanation"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "name": "graph_multi_turn_chat_card_flow",
+  "description": "Two-turn scripted flow: coaching chat first, then a wrong-book card.",
+  "steps": [
+    {
+      "id": "route-low-energy-to-chat",
+      "method": "chat_completion_json",
+      "expect": {
+        "last_message_contains": "今天不想写题",
+        "tools_include": ["route_agent_event"]
+      },
+      "response": {
+        "json": {
+          "route_kind": "chat",
+          "reason": "low_energy_user_needs_coaching"
+        }
+      }
+    },
+    {
+      "id": "push-low-energy-chat",
+      "method": "chat_completion_tool",
+      "expect": {
+        "last_message_contains": "今天不想写题",
+        "tools_include": ["push_chat_message"]
+      },
+      "response": {
+        "tool_call": {
+          "id": "call-multi-turn-chat-1",
+          "name": "push_chat_message",
+          "arguments": {
+            "chat_message": "可以，今天先降强度。我们只复盘一道错题，做完就收。"
+          }
+        }
+      }
+    },
+    {
+      "id": "route-review-request-to-wrong-book-card",
+      "method": "chat_completion_json",
+      "expect": {
+        "last_message_contains": "那就复习错题吧",
+        "tools_include": ["route_agent_event"]
+      },
+      "response": {
+        "json": {
+          "route_kind": "generate_card",
+          "target_card_type": "wrong_book_card",
+          "generator_input": {
+            "kind": "card",
+            "due_today_count": 2,
+            "total_open_count": 5,
+            "recent_added_count": 1,
+            "due_item_ids": ["wb-scripted-1", "wb-scripted-2"]
+          },
+          "reason": "user_requests_wrong_book_review"
+        }
+      }
+    }
+  ]
+}
