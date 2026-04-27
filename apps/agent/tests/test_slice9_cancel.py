@@ -166,16 +166,6 @@ def test_cancel_endpoint_imports_turn_cancellation_module() -> None:
     assert threads_api.turn_cancellation is turn_cancellation
 
 
-def _stub_run_classifier(_query: str) -> dict:
-    return {
-        "intent_type": "learn_concept",
-        "confidence": 0.94,
-        "point_ids": ["ds.linear.array"],
-        "normalized_query": "线性表",
-        "out_of_scope": False,
-    }
-
-
 def _set_cancel_before_first_chunk(thread_id: str):
     async def fake_stream_chat_completion(**_kwargs):
         # Simulate cancel arriving while the first LLM chunk is still in flight.
@@ -185,61 +175,6 @@ def _set_cancel_before_first_chunk(thread_id: str):
         yield deepseek.StreamChunk(text_delta="部分回答片段。", finish_reason="stop")
 
     return fake_stream_chat_completion
-
-
-def test_orchestrated_turn_user_cancelled_emits_stop_reason_and_skips_followup(
-    app_client, sqlite_engine, monkeypatch
-) -> None:
-    import asyncio
-    from sqlalchemy import select
-    from uuid import UUID as _UUID
-
-    from app.models import AdHocIntent, LearningActivity, Message, ThreadEvent
-
-    _engine, SessionLocal = sqlite_engine
-    patch_inline_session_local(monkeypatch, SessionLocal)
-    monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
-    inline_thread_id = _seed_inline_thread(SessionLocal)
-
-    from app.services import deepseek
-
-    monkeypatch.setattr(deepseek, "stream_chat_completion", _set_cancel_before_first_chunk(inline_thread_id))
-
-    response = app_client.post(
-        f"/api/v1/threads/{inline_thread_id}/messages",
-        json={
-            "role": "user",
-            "content": [{"type": "text", "text": "讲一下线性表"}],
-            "idempotency_key": str(uuid4()),
-        },
-        headers=auth_headers(),
-    )
-    assert response.status_code == 200
-
-    with SessionLocal() as db:
-        events = db.scalars(
-            select(ThreadEvent)
-            .where(ThreadEvent.thread_id == _UUID(inline_thread_id))
-            .order_by(ThreadEvent.seq.asc())
-        ).all()
-        assistant = db.scalar(
-            select(Message).where(Message.thread_id == _UUID(inline_thread_id), Message.role == "assistant")
-        )
-        activity_count = db.scalar(select(LearningActivity).where(LearningActivity.user_id == 42))
-        intent_count = db.scalar(select(AdHocIntent).where(AdHocIntent.user_id == 42))
-
-    end_events = [event for event in events if event.event_name == "message.end" and event.message_id == assistant.id]
-    assert len(end_events) == 1
-    assert end_events[0].payload["stop_reason"] == "user_cancelled"
-    followup_deltas = [
-        event for event in events
-        if event.event_name == "content.delta" and event.payload.get("type") == "followup_actions"
-    ]
-    assert followup_deltas == []
-    # No tools were able to fire — assistant message has no learning evidence.
-    assert activity_count is None
-    assert intent_count is None
-    assert turn_cancellation.is_cancelled(inline_thread_id) is False  # finally unregistered
 
 
 def _seed_practice_inline_thread(SessionLocal, *, user_id: int = 42) -> str:

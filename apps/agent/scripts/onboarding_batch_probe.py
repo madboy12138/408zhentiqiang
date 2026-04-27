@@ -293,7 +293,6 @@ def configure_openrouter(config: BatchConfig, *, require_api_key: bool = True) -
     settings.deepseek_router_model = config.model
     settings.deepseek_generator_model = config.model
     settings.deepseek_conversation_model = config.model
-    settings.agent_runtime_v2_enabled = False
     settings.onboarding_dialog_llm_timeout_seconds = config.onboarding_timeout_seconds
     settings.llm_plan_timeout_seconds = config.plan_timeout_seconds
     plan_llm.PLAN_THINKING_DISABLED = None

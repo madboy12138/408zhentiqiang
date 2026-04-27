@@ -12,7 +12,6 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.errors import api_error
-from app.core.feature_flags import agent_runtime_v2_enabled
 from app.core.security import CurrentUser, get_current_user
 from app.db.session import get_db
 from app.models import Thread
@@ -29,7 +28,6 @@ from app.services.inline.thread_io import (
 from app.services.home_context_service import build_home_context_snapshot
 from app.services.inline_service import (
     run_inline_streaming_turn,
-    run_orchestrated_turn,
     run_turn_with_failure_guard,
 )
 from app.services.agent_runtime_service import run_agent_runtime_v2_turn
@@ -204,12 +202,10 @@ def post_inline_message(
             stage = derive_onboarding_stage(db, user_id=current_user.user_id)
             if stage.name != "completed":
                 runner = run_onboarding_turn
-            elif agent_runtime_v2_enabled():
-                runner = run_agent_runtime_v2_turn
             else:
-                runner = run_orchestrated_turn
+                runner = run_agent_runtime_v2_turn
         else:
-            runner = run_orchestrated_turn if is_home_origin_inline else run_inline_streaming_turn
+            runner = run_agent_runtime_v2_turn if is_home_origin_inline else run_inline_streaming_turn
         db.commit()
     except HTTPException:
         db.rollback()

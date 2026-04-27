@@ -51,9 +51,9 @@ def test_snippet_question_calls_deepseek_and_returns_answer(app_client, monkeypa
     assert response.status_code == 200
     body = response.json()
     assert body["answer_md"].startswith("这段强调")
-    assert body["model"] == "deepseek-v4-pro"
+    assert body["model"] == snippet_module.settings.deepseek_conversation_model
     assert isinstance(body["latency_ms"], int)
-    assert captured["model"] == "deepseek-v4-pro"
+    assert captured["model"] == snippet_module.settings.deepseek_conversation_model
     user_content = captured["messages"][1]["content"]
     assert "x" * snippet_module.SELECTION_TEXT_MAX_CHARS in user_content
     assert "x" * (snippet_module.SELECTION_TEXT_MAX_CHARS + 1) not in user_content

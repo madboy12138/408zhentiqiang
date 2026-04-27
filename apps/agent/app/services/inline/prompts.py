@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from app.core.config import AGENT_ROOT, settings
@@ -8,7 +7,6 @@ from app.models import Message
 
 
 CONCEPT_PROMPT_PATH = Path(AGENT_ROOT) / "app" / "prompts" / "concept_explain.md"
-HOME_ORCHESTRATOR_PROMPT_PATH = Path(AGENT_ROOT) / "app" / "prompts" / "home_orchestrator.md"
 
 
 def _split_prompt_frontmatter(raw: str) -> tuple[dict, str]:
@@ -32,11 +30,6 @@ def _prompt_version(path: Path, *, default: str = "1.0") -> str:
 
 
 CONCEPT_EXPLAIN_PROMPT_VERSION = _prompt_version(CONCEPT_PROMPT_PATH)
-HOME_ORCHESTRATOR_PROMPT_VERSION = _prompt_version(HOME_ORCHESTRATOR_PROMPT_PATH)
-
-
-def _json_compact(value) -> str:
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
 def _message_text(message: Message) -> str:
@@ -85,37 +78,6 @@ def _render_system_prompt(snapshot: dict) -> str:
 
 def build_prompt_messages(*, context_snapshot: dict, history: list[Message]) -> list[dict]:
     prompt_messages = [{"role": "system", "content": _render_system_prompt(context_snapshot)}]
-    window_size = max(int(settings.inline_max_turns_window), 1) * 2
-    non_system = [message for message in history if message.role in {"user", "assistant"}]
-    for message in non_system[-window_size:]:
-        text = _message_text(message).strip()
-        if not text:
-            continue
-        prompt_messages.append({"role": message.role, "content": text})
-    return prompt_messages
-
-
-def _home_prompt_template_body() -> str:
-    _meta, body = _split_prompt_frontmatter(HOME_ORCHESTRATOR_PROMPT_PATH.read_text(encoding="utf-8"))
-    return body
-
-
-def _render_home_system_prompt(snapshot: dict) -> str:
-    profile = snapshot.get("user_profile") if isinstance(snapshot.get("user_profile"), dict) else {}
-    today_plan = snapshot.get("today_plan_summary") if isinstance(snapshot.get("today_plan_summary"), dict) else {}
-    mastery = snapshot.get("mastery_top3_weak") if isinstance(snapshot.get("mastery_top3_weak"), list) else []
-    exam_code = str(profile.get("exam_code") or "").strip()
-    return _home_prompt_template_body().format(
-        exam_code_label=exam_code or "未设置",
-        streak_current=int(profile.get("streak_current") or 0),
-        streak_longest=int(profile.get("streak_longest") or 0),
-        today_plan_summary_json=_json_compact(today_plan),
-        mastery_top3_weak_json=_json_compact(mastery),
-    ).strip()
-
-
-def build_orchestrated_prompt_messages(*, context_snapshot: dict, history: list[Message]) -> list[dict]:
-    prompt_messages = [{"role": "system", "content": _render_home_system_prompt(context_snapshot)}]
     window_size = max(int(settings.inline_max_turns_window), 1) * 2
     non_system = [message for message in history if message.role in {"user", "assistant"}]
     for message in non_system[-window_size:]:

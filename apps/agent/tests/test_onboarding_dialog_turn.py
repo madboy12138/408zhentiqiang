@@ -5,7 +5,7 @@
 test_onboarding_b_plus.py。
 
 本文件聚焦：
-- 路由：根据 onboarding stage 决定调 onboarding_turn / orchestrated_turn / runtime_v2
+- 路由：根据 onboarding stage 决定调 onboarding_turn / runtime_v2
 - 后台任务失败兜底（P0 死锁修复）
 """
 
@@ -102,21 +102,15 @@ def test_chip_sets_remain_available() -> None:
 
 def test_routing_picks_onboarding_runner_for_self_assessment_stage(app_client, sqlite_engine, monkeypatch) -> None:
     onboarding_calls = []
-    orchestrator_calls = []
     runtime_v2_calls = []
 
     async def fake_onboarding(**kwargs):
         onboarding_calls.append(kwargs)
 
-    async def fake_orchestrator(**kwargs):
-        orchestrator_calls.append(kwargs)
-
     async def fake_runtime_v2(**kwargs):
         runtime_v2_calls.append(kwargs)
 
-    monkeypatch.setattr("app.core.config.settings.agent_runtime_v2_enabled", True)
     monkeypatch.setattr("app.api.v1.threads.run_onboarding_turn", fake_onboarding)
-    monkeypatch.setattr("app.api.v1.threads.run_orchestrated_turn", fake_orchestrator)
     monkeypatch.setattr("app.api.v1.threads.run_agent_runtime_v2_turn", fake_runtime_v2)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     thread = create_home_thread(app_client)
@@ -129,11 +123,10 @@ def test_routing_picks_onboarding_runner_for_self_assessment_stage(app_client, s
 
     assert response.status_code == 200
     assert len(onboarding_calls) == 1
-    assert orchestrator_calls == []
     assert runtime_v2_calls == []
 
 
-def test_routing_picks_orchestrator_when_onboarding_completed(app_client, sqlite_engine, monkeypatch) -> None:
+def test_routing_picks_runtime_v2_when_onboarding_completed(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     today = date.today()
     with SessionLocal() as db:
@@ -148,17 +141,16 @@ def test_routing_picks_orchestrator_when_onboarding_completed(app_client, sqlite
         db.commit()
 
     onboarding_calls = []
-    orchestrator_calls = []
+    runtime_v2_calls = []
 
     async def fake_onboarding(**kwargs):
         onboarding_calls.append(kwargs)
 
-    async def fake_orchestrator(**kwargs):
-        orchestrator_calls.append(kwargs)
+    async def fake_runtime_v2(**kwargs):
+        runtime_v2_calls.append(kwargs)
 
-    monkeypatch.setattr("app.core.config.settings.agent_runtime_v2_enabled", False)
     monkeypatch.setattr("app.api.v1.threads.run_onboarding_turn", fake_onboarding)
-    monkeypatch.setattr("app.api.v1.threads.run_orchestrated_turn", fake_orchestrator)
+    monkeypatch.setattr("app.api.v1.threads.run_agent_runtime_v2_turn", fake_runtime_v2)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     thread = create_home_thread(app_client)
 
@@ -170,7 +162,7 @@ def test_routing_picks_orchestrator_when_onboarding_completed(app_client, sqlite
 
     assert response.status_code == 200
     assert onboarding_calls == []
-    assert len(orchestrator_calls) == 1
+    assert len(runtime_v2_calls) == 1
 
 
 def test_runtime_v2_default_routes_completed_home_messages_to_langgraph(app_client, sqlite_engine, monkeypatch) -> None:
@@ -188,20 +180,15 @@ def test_runtime_v2_default_routes_completed_home_messages_to_langgraph(app_clie
         db.commit()
 
     onboarding_calls = []
-    orchestrator_calls = []
     runtime_v2_calls = []
 
     async def fake_onboarding(**kwargs):
         onboarding_calls.append(kwargs)
 
-    async def fake_orchestrator(**kwargs):
-        orchestrator_calls.append(kwargs)
-
     async def fake_runtime_v2(**kwargs):
         runtime_v2_calls.append(kwargs)
 
     monkeypatch.setattr("app.api.v1.threads.run_onboarding_turn", fake_onboarding)
-    monkeypatch.setattr("app.api.v1.threads.run_orchestrated_turn", fake_orchestrator)
     monkeypatch.setattr("app.api.v1.threads.run_agent_runtime_v2_turn", fake_runtime_v2)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     thread = create_home_thread(app_client)
@@ -214,7 +201,6 @@ def test_runtime_v2_default_routes_completed_home_messages_to_langgraph(app_clie
 
     assert response.status_code == 200
     assert onboarding_calls == []
-    assert orchestrator_calls == []
     assert len(runtime_v2_calls) == 1
 
 
@@ -227,7 +213,6 @@ def test_background_runner_failure_finalizes_turn_and_allows_next_message(app_cl
         calls.append(kwargs)
         raise RuntimeError("runner exploded")
 
-    monkeypatch.setattr("app.core.config.settings.agent_runtime_v2_enabled", False)
     monkeypatch.setattr("app.api.v1.threads.run_onboarding_turn", failing_onboarding)
     monkeypatch.setattr(background_tasks, "submit", lambda coro_factory: asyncio.run(coro_factory()))
     thread = create_home_thread(app_client)

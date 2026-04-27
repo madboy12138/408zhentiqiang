@@ -65,10 +65,6 @@ class Settings(BaseSettings):
     immersion_lock_ttl_seconds: int = 7200
     scheduler_enabled: bool | str = True
     scheduler_timezone: str = "Asia/Shanghai"
-    # v2 home runtime 默认上线：onboarding 完成后的 home thread 走 LangGraph + 新 Generators；
-    # onboarding 阶段路由仍走旧 run_onboarding_turn 守卫。可通过 AGENT_RUNTIME_V2_ENABLED=false
-    # 临时回退。详见 docs/kaoyan-agent/implementation/cutover_plan.md。
-    agent_runtime_v2_enabled: bool | str = True
     scheduler_wrong_book_batch_size: int = 200
     scheduler_wrong_book_sleep_seconds: float = 0.0
     proactive_scan_interval_seconds: int = 300

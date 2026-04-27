@@ -14,17 +14,15 @@ from app.services.thread_events import emit_assistant_message
 def patch_inline_session_local(monkeypatch, session_local) -> None:
     """Patch SessionLocal across every inline-service module that looks it up.
 
-    inline_service.py, services/inline/events.py and services/inline/tool_runner.py each
-    hold their own SessionLocal binding; tests that mock the DB need all of them patched
-    for background turns to land in the test session.
+    inline_service.py and services/inline/events.py each hold their own SessionLocal
+    binding; tests that mock the DB need both patched for background turns to land
+    in the test session.
     """
     from app.services import inline_service
     from app.services.inline import events as inline_events
-    from app.services.inline import tool_runner as inline_tool_runner
 
     monkeypatch.setattr(inline_service, "SessionLocal", session_local)
     monkeypatch.setattr(inline_events, "SessionLocal", session_local)
-    monkeypatch.setattr(inline_tool_runner, "SessionLocal", session_local)
 
 
 def make_token(account: str) -> str:
