@@ -25,8 +25,6 @@ from app.services.handlers.self_assessment import apply_partial_self_assessment
 from app.services.onboarding.guard import (
     GuardResult,
     apply_guard,
-    build_gap_hint,
-    is_ready_for_initial_plan_after_guard,
 )
 from app.services.onboarding.harvest import (
     CandidateSlot,
@@ -35,6 +33,7 @@ from app.services.onboarding.harvest import (
     deterministic_section_slots,
 )
 from app.services.onboarding.master import call_master_llm, fallback_reply_for_state
+from app.services.onboarding.policy import CoachingDecision, decide_next_action
 from app.services.onboarding.state import OnboardingState, derive_stage_hint, load_state, persist_meta
 from app.services.onboarding.time_context import build_time_context, today_shanghai
 from app.services.plan import ensure_skip_to_plan_cards, submit_plan_card_generations
@@ -142,13 +141,20 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
 
     today = today_shanghai()
     time_context = build_time_context(today)
-    gap_hint = build_gap_hint(state)
+    dialogue_meta = dict(state.dialogue_meta)
+    pre_decision = decide_next_action(
+        state,
+        dialogue_meta=dialogue_meta,
+        user_intent="casual",
+        latest_user_text=user_text,
+    )
 
     master = await call_master_llm(
         state,
         recent_turns=recent_turns,
         time_context=time_context,
-        gap_hint=gap_hint,
+        decision=pre_decision,
+        dialogue_meta=dialogue_meta,
     )
     candidate_slots = await call_harvest_llm(
         state,
@@ -166,11 +172,21 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
         latest_user_text=user_text,
         today=today,
     )
-    terminal_action = _detect_terminal_action(
-        user_text,
-        ready=is_ready_for_initial_plan_after_guard(state, guard_result),
+    next_state = _state_after_guard(state, guard_result)
+    decision = decide_next_action(
+        next_state,
+        dialogue_meta=dialogue_meta,
+        user_intent=master.user_intent,
+        latest_user_text=user_text,
     )
     profile_beliefs = {**state.beliefs, **guard_result.belief_updates}
+    next_dialogue_meta = _updated_dialogue_meta(
+        current=dialogue_meta,
+        previous_state=state,
+        guard_result=guard_result,
+        decision=decision,
+        last_question_topic=master.last_question_topic,
+    )
 
     post_commit = None
     exam_year_change = None
@@ -190,11 +206,10 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                 user_id=user_id,
                 pending_proposals=guard_result.pending_proposals,
                 profile_beliefs=profile_beliefs,
+                dialogue_meta=next_dialogue_meta,
             )
 
-            reply_text = master.reply
-            if master.fallback_used:
-                reply_text = fallback_reply_for_state(_state_after_guard(state, guard_result))
+            reply_text = _reply_for_decision(master_reply=master.reply, master_fallback_used=master.fallback_used, decision=decision)
             emit_assistant_message(
                 db, thread=thread, content=[{"type": "text", "text": reply_text}]
             )
@@ -208,7 +223,7 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                     new_exam_year=exam_year_change["new_exam_year"],
                 )
 
-            if terminal_action == "plan":
+            if decision.next_action == "generate_initial_plan":
                 try:
                     plan_cards = ensure_skip_to_plan_cards(db, user_id=user_id)
 
@@ -226,7 +241,7 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                         thread=thread,
                         content=[{"type": "text", "text": _skip_error_reply(exc)}],
                     )
-            elif terminal_action == "diagnostic":
+            elif decision.next_action == "suggest_diagnostic":
                 emit_assistant_message(
                     db, thread=thread, content=[build_diagnostic_card(db, user_id=user_id)]
                 )
@@ -264,32 +279,65 @@ def _state_after_guard(state: OnboardingState, result: GuardResult) -> Onboardin
         exam_year=profile.get("exam_year"),
         pending_proposals=dict(result.pending_proposals),
         beliefs={**state.beliefs, **result.belief_updates},
+        dialogue_meta=dict(state.dialogue_meta),
     )
     next_state.current_stage = derive_stage_hint(next_state)
     return next_state
 
 
-def _detect_terminal_action(user_text: str, *, ready: bool) -> str | None:
-    if not ready:
-        return None
-    compact = str(user_text or "").replace(" ", "").lower()
-    plan_markers = (
-        "直接生成计划",
-        "直接看计划",
-        "直接出计划",
-        "看计划",
-        "给计划",
-        "生成计划",
-        "跳过诊断",
-        "不做诊断",
-        "先不做诊断",
-        "plancard",
-    )
-    if any(marker in compact for marker in plan_markers):
-        return "plan"
-    if "诊断" in compact:
-        return "diagnostic"
-    return None
+def _reply_for_decision(
+    *,
+    master_reply: str,
+    master_fallback_used: bool,
+    decision: CoachingDecision,
+) -> str:
+    if decision.next_action in {"generate_initial_plan", "suggest_diagnostic"}:
+        return fallback_reply_for_state(decision)
+    if master_fallback_used:
+        return fallback_reply_for_state(decision)
+    return master_reply
+
+
+def _updated_dialogue_meta(
+    *,
+    current: dict,
+    previous_state: OnboardingState,
+    guard_result: GuardResult,
+    decision: CoachingDecision,
+    last_question_topic: str | None,
+) -> dict:
+    recent_raw = current.get("recent_focus_count") if isinstance(current, dict) else {}
+    recent = dict(recent_raw) if isinstance(recent_raw, dict) else {}
+    if decision.next_action == "ask_light_question" and decision.focus_topic:
+        recent[decision.focus_topic] = int(recent.get(decision.focus_topic) or 0) + 1
+
+    if _guard_made_progress(previous_state, guard_result):
+        no_progress_streak = 0
+    else:
+        no_progress_streak = int(current.get("no_progress_streak") or 0) + 1
+
+    return {
+        "recent_focus_count": recent,
+        "no_progress_streak": no_progress_streak,
+        "last_assistant_topic": last_question_topic,
+    }
+
+
+def _guard_made_progress(previous_state: OnboardingState, guard_result: GuardResult) -> bool:
+    if guard_result.has_commits():
+        return True
+    return _has_new_pending(previous_state.pending_proposals, guard_result.pending_proposals)
+
+
+def _has_new_pending(
+    previous_pending: dict[str, dict],
+    next_pending: dict[str, dict],
+) -> bool:
+    for field_name, proposal in next_pending.items():
+        previous = previous_pending.get(field_name)
+        if previous is None or previous.get("value") != proposal.get("value"):
+            return True
+    return False
 
 
 def _load_thread_locked(db, *, thread_id, user_id: int) -> Thread | None:

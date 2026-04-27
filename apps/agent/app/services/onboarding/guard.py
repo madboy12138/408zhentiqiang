@@ -42,13 +42,6 @@ DEFAULT_ALLOWED = {
     "primary_subject",
 }
 
-_SECTION_NAMES = {
-    "DS": "数据结构",
-    "CO": "计算机组成",
-    "OS": "操作系统",
-    "CN": "计算机网络",
-}
-
 _AFFIRM_RE = re.compile(r"^(对|可以|就这样|好的?|好|行|嗯|没问题|是的|确认)[。！!，,.\s]*$")
 _DENY_RE = re.compile(r"(不对|不是|别|不用|不要|算了|否|改成|更正|重新)")
 _VALID_MODES = {"sequential", "parallel"}
@@ -143,30 +136,6 @@ def apply_guard(
 
     result.pending_proposals = pending
     return result
-
-
-def build_gap_hint(state: OnboardingState) -> str:
-    if state.pending_proposals:
-        fields = "、".join(_human_field_name(field_name) for field_name in state.pending_proposals)
-        return f"用户前面有待确认的推断：{fields}，可以先自然确认一下。"
-
-    missing_sections = state.missing_sections()
-    if len(missing_sections) == len(SECTIONS):
-        return "用户还没有提到四科各科基础，可以自然地在合适时机了解一下。"
-    if missing_sections:
-        names = "、".join(_SECTION_NAMES.get(section, section) for section in missing_sections)
-        return f"用户还没有提到{names}的基础，可以顺着话题补问。"
-
-    missing_profile = state.missing_profile()
-    if "daily_minutes_weekday" in missing_profile or "daily_minutes_weekend" in missing_profile:
-        return "用户还没有说明工作日和周末每天能学多久，可以自然了解一下时间投入。"
-    if "learning_mode" in missing_profile:
-        return "用户还没有提到偏好的学习节奏，可以自然了解是一门一门攻还是几门同时推进。"
-    if "primary_subject" in missing_profile:
-        return "用户选择一门一门攻时，还没有说明想先主攻哪科，可以自然确认。"
-    if "exam_year" in missing_profile:
-        return "用户还没有提到准备哪年考，可以自然确认目标年份。"
-    return "用户画像已基本齐，可以自然询问是先做 8 题诊断还是直接看大致计划。"
 
 
 def is_complete_picture_after_guard(state: OnboardingState, result: GuardResult) -> bool:
@@ -454,16 +423,3 @@ def _state_with_belief_updates(state: OnboardingState, result: GuardResult) -> O
     )
     return next_state
 
-
-def _human_field_name(field_name: str) -> str:
-    if field_name.startswith("sections."):
-        section = field_name.split(".", 1)[1]
-        return _SECTION_NAMES.get(section, section)
-    mapping = {
-        "daily_minutes_weekday": "工作日学习时间",
-        "daily_minutes_weekend": "周末学习时间",
-        "learning_mode": "学习节奏",
-        "primary_subject": "主攻科目",
-        "exam_year": "考试年份",
-    }
-    return mapping.get(field_name, field_name)

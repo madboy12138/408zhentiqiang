@@ -70,7 +70,7 @@ async def test_master_fallback_does_not_leak_gap_hint_when_llm_key_missing(sqlit
 
     async def fake_chat_completion_json(*, messages, **_kwargs):
         payload = json.loads(messages[-1]["content"])
-        if "gap_hint" in payload:
+        if "next_action" in payload:
             raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
         return {"candidate_slots": []}
 
@@ -114,8 +114,7 @@ async def test_all_weak_sections_commit_with_deterministic_fallback(sqlite_engin
         }
         assistant_text = _last_assistant_text(db, thread_id)
         assert "用户还没有" not in assistant_text
-        assert "工作日" in assistant_text
-        assert "周末" in assistant_text
+        assert "哪一年" in assistant_text
 
 
 @pytest.mark.asyncio
@@ -422,9 +421,11 @@ async def _run_scripted_turn(
 ) -> None:
     async def fake_chat_completion_json(*, messages, **_kwargs):
         payload = json.loads(messages[-1]["content"])
-        if "gap_hint" in payload:
+        if "next_action" in payload:
             return {
                 "reply": master_reply,
+                "user_intent": "give_info",
+                "last_question_topic": None,
                 "signals": {"mentioned": [], "implied": [], "stated": []},
             }
         return {"candidate_slots": candidate_slots}

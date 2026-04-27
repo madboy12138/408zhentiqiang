@@ -1,7 +1,7 @@
 """Onboarding picture state.
 
 state 由 SelfAssessment、UserProfile 和 user_profile.onboarding_meta 中的
-pending_proposals / profile_beliefs 拼装。它只描述当前画像，不负责提交决策。
+pending_proposals / profile_beliefs / dialogue_meta 拼装。它只描述当前画像，不负责提交决策。
 """
 
 from __future__ import annotations
@@ -34,6 +34,15 @@ BELIEF_FIELD_KEYS = (
 )
 
 PLAN_REQUIRED_FACT_SOURCES = {"user_explicit", "user_implied_confirmed"}
+DIALOGUE_TOPICS = {"sections", "time", "mode", "primary", "year", "action"}
+
+
+def default_dialogue_meta() -> dict[str, Any]:
+    return {
+        "recent_focus_count": {},
+        "no_progress_streak": 0,
+        "last_assistant_topic": None,
+    }
 
 
 @dataclass(frozen=True)
@@ -57,7 +66,7 @@ class OnboardingState:
     primary_subject: Optional[str] = None
     exam_year: Optional[int] = None
 
-    # 仅作为 gap hint 标签使用，不参与回复分支或写库决策。
+    # 仅作为画像阶段提示使用，不参与回复分支或写库决策。
     current_stage: OnboardingStage = OnboardingStage.WELCOME
 
     # Flat map: "sections.DS" / "daily_minutes_weekday" -> proposal dict.
@@ -65,6 +74,8 @@ class OnboardingState:
 
     # Flat map: "sections.DS" / "daily_minutes_weekday" -> ProfileBelief.
     beliefs: dict[str, ProfileBelief] = field(default_factory=dict)
+
+    dialogue_meta: dict[str, Any] = field(default_factory=default_dialogue_meta)
 
     def missing_sections(self) -> list[str]:
         return [section for section in SECTIONS if self.sections.get(section) is None]
@@ -144,6 +155,7 @@ class OnboardingState:
             "missing_sections": self.missing_sections(),
             "missing_profile": self.missing_profile(),
             "pending_proposals": dict(self.pending_proposals),
+            "dialogue_meta": serialize_dialogue_meta(self.dialogue_meta),
             "stage_hint": self.current_stage.value,
         }
 
@@ -212,6 +224,7 @@ def load_state(db: Session, *, user_id: int) -> OnboardingState:
         pending = meta.get("pending_proposals")
         state.pending_proposals = pending if isinstance(pending, dict) else {}
         state.beliefs = _parse_profile_beliefs(meta.get("profile_beliefs"))
+        state.dialogue_meta = parse_dialogue_meta(meta.get("dialogue_meta"))
 
     state.current_stage = derive_stage_hint(state)
     return state
@@ -223,6 +236,7 @@ def persist_meta(
     user_id: int,
     pending_proposals: dict[str, dict[str, Any]],
     profile_beliefs: dict[str, ProfileBelief],
+    dialogue_meta: dict[str, Any],
 ) -> None:
     profile = db.get(UserProfile, user_id)
     if profile is None:
@@ -230,6 +244,7 @@ def persist_meta(
     profile.onboarding_meta = {
         "pending_proposals": dict(pending_proposals),
         "profile_beliefs": serialize_profile_beliefs(profile_beliefs),
+        "dialogue_meta": serialize_dialogue_meta(dialogue_meta),
     }
 
 
@@ -239,6 +254,40 @@ def serialize_profile_beliefs(beliefs: dict[str, ProfileBelief]) -> dict[str, di
         for field_name, belief in beliefs.items()
         if field_name in BELIEF_FIELD_KEYS and isinstance(belief, ProfileBelief)
     }
+
+
+def serialize_dialogue_meta(raw: dict[str, Any] | None) -> dict[str, Any]:
+    return parse_dialogue_meta(raw)
+
+
+def parse_dialogue_meta(raw: Any) -> dict[str, Any]:
+    meta = default_dialogue_meta()
+    if not isinstance(raw, dict):
+        return meta
+
+    try:
+        recent_raw = raw.get("recent_focus_count")
+        if isinstance(recent_raw, dict):
+            recent: dict[str, int] = {}
+            for topic, count in recent_raw.items():
+                topic_key = str(topic or "").strip()
+                if topic_key not in DIALOGUE_TOPICS:
+                    continue
+                value = int(count)
+                if value > 0:
+                    recent[topic_key] = value
+            meta["recent_focus_count"] = recent
+
+        streak = int(raw.get("no_progress_streak") or 0)
+        meta["no_progress_streak"] = max(0, streak)
+
+        last_topic = raw.get("last_assistant_topic")
+        last_topic_key = str(last_topic or "").strip()
+        meta["last_assistant_topic"] = last_topic_key if last_topic_key in DIALOGUE_TOPICS else None
+    except (TypeError, ValueError):
+        return default_dialogue_meta()
+
+    return meta
 
 
 def _parse_profile_beliefs(raw: Any) -> dict[str, ProfileBelief]:

@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.cards.self_assessment import SECTIONS
 from app.core.config import settings
 from app.services import deepseek
+from app.services.onboarding.policy import CoachingDecision
 from app.services.onboarding.prompt_loader import load_prompt
 from app.services.onboarding.state import OnboardingState
 
@@ -32,11 +33,24 @@ class MasterResult:
     signals: dict[str, list[PictureSignal]] = field(
         default_factory=lambda: {"mentioned": [], "implied": [], "stated": []}
     )
+    user_intent: str = "casual"
+    last_question_topic: str | None = None
     fallback_used: bool = False
 
 
 _PROMPT_BODY: str | None = None
 _SIGNAL_BUCKETS = ("mentioned", "implied", "stated")
+_USER_INTENTS = {"ask_for_plan", "ask_for_diagnostic", "give_info", "deny", "casual"}
+_QUESTION_TOPICS = {"sections", "time", "mode", "primary", "year", "action"}
+_INTERNAL_TERMS = (
+    "slot",
+    "known",
+    "pending",
+    "gap_hint",
+    "profile_beliefs",
+    "commit_policy",
+    "usable_for_plan",
+)
 
 
 def _get_prompt() -> str:
@@ -52,13 +66,18 @@ def _build_messages(
     *,
     recent_turns: list[dict[str, str]],
     time_context: dict,
-    gap_hint: str,
+    decision: CoachingDecision,
+    dialogue_meta: dict[str, Any],
 ) -> list[dict[str, str]]:
     payload = {
         "picture_state": state.render_picture_state(),
         "recent_turns": recent_turns[-10:],
         "time": time_context,
-        "gap_hint": gap_hint,
+        "next_action": decision.next_action,
+        "conversation_goal": decision.conversation_goal,
+        "avoid_topics": decision.avoid_topics,
+        "dialogue_meta": dialogue_meta,
+        "previous_topic": dialogue_meta.get("last_assistant_topic") if isinstance(dialogue_meta, dict) else None,
     }
     return [
         {"role": "system", "content": _get_prompt()},
@@ -71,13 +90,15 @@ async def call_master_llm(
     *,
     recent_turns: list[dict[str, str]],
     time_context: dict,
-    gap_hint: str,
+    decision: CoachingDecision,
+    dialogue_meta: dict[str, Any],
 ) -> MasterResult:
     messages = _build_messages(
         state,
         recent_turns=recent_turns,
         time_context=time_context,
-        gap_hint=gap_hint,
+        decision=decision,
+        dialogue_meta=dialogue_meta,
     )
     try:
         raw = await deepseek.chat_completion_json(
@@ -87,13 +108,17 @@ async def call_master_llm(
         )
     except deepseek.DeepSeekError as exc:
         logger.warning("onboarding master LLM failed: %s", exc)
-        return MasterResult(reply=fallback_reply_for_state(state), fallback_used=True)
+        return MasterResult(reply=fallback_reply_for_state(decision), fallback_used=True)
 
     result = _parse_master_payload(raw)
-    if not result.reply:
+    violation = _reply_quality_violation(result.reply, recent_turns, result.last_question_topic, dialogue_meta)
+    if not result.reply or violation:
+        fallback_decision = _fallback_decision(decision, violation)
         return MasterResult(
-            reply=fallback_reply_for_state(state),
+            reply=fallback_reply_for_state(fallback_decision),
             signals=result.signals,
+            user_intent=result.user_intent,
+            last_question_topic=None if violation == "repeated_topic" else result.last_question_topic,
             fallback_used=True,
         )
     return result
@@ -109,7 +134,14 @@ def _parse_master_payload(raw: Any) -> MasterResult:
     for bucket in _SIGNAL_BUCKETS:
         items = signals_raw.get(bucket) if isinstance(signals_raw, dict) else []
         signals[bucket] = _parse_signal_items(items)
-    return MasterResult(reply=reply, signals=signals)
+    user_intent = _parse_user_intent(raw.get("user_intent"))
+    last_question_topic = _parse_question_topic(raw.get("last_question_topic"))
+    return MasterResult(
+        reply=reply,
+        signals=signals,
+        user_intent=user_intent,
+        last_question_topic=last_question_topic,
+    )
 
 
 def _parse_signal_items(items: Any) -> list[PictureSignal]:
@@ -133,36 +165,96 @@ def _parse_signal_items(items: Any) -> list[PictureSignal]:
     return parsed
 
 
-def fallback_reply_for_state(state: OnboardingState) -> str:
-    if state.pending_proposals:
-        return "我先确认一下：刚才那些基础判断是否符合你的情况？如果不准，也可以直接改。"
+def fallback_reply_for_state(decision: CoachingDecision) -> str:
+    if decision.next_action == "generate_initial_plan":
+        return "好的，先按你给的信息生成初版计划。"
+    if decision.next_action == "suggest_diagnostic":
+        return "可以，先做一组 8 题诊断。"
+    if decision.next_action == "confirm_pending":
+        return "我先确认一下：刚才那些基础判断是否符合你的情况？"
+    if decision.next_action == "ask_light_question":
+        return _fallback_question(decision.focus_topic)
+    return "明白。"
 
-    missing_sections = state.missing_sections()
-    if len(missing_sections) == len(SECTIONS):
-        return "先确认一下四科基础：数据结构、计组、操作系统和计网，大概是零基础、基础薄、学过有印象，还是比较熟？"
-    if missing_sections:
-        return f"{_section_names(missing_sections)}这几科我还差一点基础信息，可以简单说零基础、基础薄、学过有印象，或比较熟。"
 
-    missing_profile = state.missing_profile()
-    if "daily_minutes_weekday" in missing_profile or "daily_minutes_weekend" in missing_profile:
-        return "四科基础我先记下了。再说说时间：工作日和周末每天大概能学多久？"
-    if "learning_mode" in missing_profile:
-        return "时间我先记下了。接下来你更想一门一门攻，还是几门同时推进？"
-    if "primary_subject" in missing_profile:
+def _fallback_question(focus_topic: str | None) -> str:
+    if focus_topic == "sections":
+        return "先聊聊四科基础？数据结构 / 计组 / 操作系统 / 计网，大概是零基础、薄弱、有印象，还是熟？"
+    if focus_topic == "time":
+        return "再说说时间：工作日和周末每天大概能学多久？"
+    if focus_topic == "mode":
+        return "学习节奏上，你更想一门一门攻，还是几门同时推进？"
+    if focus_topic == "primary":
         return "如果一门一门攻，你想先主攻哪一科？"
-    if "exam_year" in missing_profile:
+    if focus_topic == "year":
         return "还差目标年份：你准备哪一年考？"
-    return "信息差不多了。你想先做一组 8 题诊断，还是直接看一个初版计划？"
+    if focus_topic == "action":
+        return "信息差不多了，你想先做一组 8 题诊断，还是直接看初版计划？"
+    return "明白。"
 
 
-def _section_names(sections: list[str]) -> str:
-    names = {
-        "DS": "数据结构",
-        "CO": "计组",
-        "OS": "操作系统",
-        "CN": "计网",
-    }
-    return "、".join(names.get(section, section) for section in sections)
+def _parse_user_intent(raw: Any) -> str:
+    value = str(raw or "").strip()
+    return value if value in _USER_INTENTS else "casual"
+
+
+def _parse_question_topic(raw: Any) -> str | None:
+    value = str(raw or "").strip()
+    if value in {"", "none", "null", "None"}:
+        return None
+    return value if value in _QUESTION_TOPICS else None
+
+
+def _reply_quality_violation(
+    reply: str,
+    recent_turns: list[dict[str, str]],
+    last_question_topic: str | None,
+    dialogue_meta: dict[str, Any],
+) -> str | None:
+    if _contains_internal_term(reply):
+        return "internal_term"
+    if _echoes_user_text(reply, recent_turns):
+        return "echo"
+    previous_topic = dialogue_meta.get("last_assistant_topic") if isinstance(dialogue_meta, dict) else None
+    if last_question_topic is not None and last_question_topic == previous_topic:
+        return "repeated_topic"
+    return None
+
+
+def _fallback_decision(decision: CoachingDecision, violation: str | None) -> CoachingDecision:
+    if violation == "repeated_topic":
+        return CoachingDecision(
+            next_action="answer_only",
+            focus_topic=None,
+            conversation_goal="正面回应用户这一轮内容，先不追问新信息。",
+            avoid_topics=decision.avoid_topics,
+        )
+    return decision
+
+
+def _contains_internal_term(reply: str) -> bool:
+    lowered = reply.lower()
+    return any(term in lowered for term in _INTERNAL_TERMS)
+
+
+def _echoes_user_text(reply: str, recent_turns: list[dict[str, str]]) -> bool:
+    compact_reply = _compact_text(reply)
+    if len(compact_reply) < 10:
+        return False
+    for turn in recent_turns:
+        if turn.get("role") != "user":
+            continue
+        user_text = _compact_text(turn.get("content") or "")
+        if len(user_text) < 10:
+            continue
+        for index in range(0, len(user_text) - 9):
+            if user_text[index : index + 10] in compact_reply:
+                return True
+    return False
+
+
+def _compact_text(text: str) -> str:
+    return re.sub(r"[\s，。！？!?,.;；:：\"'“”‘’、（）()\[\]{}-]+", "", str(text or "")).lower()
 
 
 def serialize_signals(signals: dict[str, list[PictureSignal]]) -> dict[str, list[dict[str, Any]]]:

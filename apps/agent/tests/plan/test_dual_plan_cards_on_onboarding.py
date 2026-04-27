@@ -102,9 +102,11 @@ async def _fake_onboarding_json(*, messages, **_kwargs):
     user_text = (
         "我 2027 年考 408，四科基础一般，工作日 2 小时，周末 4 小时，直接生成计划。"
     )
-    if "gap_hint" in payload:
+    if "next_action" in payload:
         return {
             "reply": "好的，正在同时生成全局路径和本周计划。",
+            "user_intent": "ask_for_plan",
+            "last_question_topic": "action",
             "signals": {"mentioned": [], "implied": [], "stated": []},
         }
     if "signals" in payload:
