@@ -25,6 +25,7 @@
     "dev:ngrok:web": "node ./scripts/start-ngrok-tunnel.mjs --port 5173",
     "build:web": "npm --workspace apps/web run build",
     "build:admin": "npm --workspace apps/admin run build",
+    "test:e2e:install": "npm --workspace apps/web exec playwright install chromium",
     "test:api": "node ./scripts/test-api.mjs",
     "test:agent": "node ./scripts/test-agent.mjs",
     "test:phase9:agent": "node ./scripts/phase9-agent-9a.mjs",

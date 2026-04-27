@@ -105,6 +105,9 @@ npm run test:web
 # 运行管理端测试
 npm run test:admin
 
+# 首次运行前端 E2E 前，安装 Playwright 浏览器
+npm run test:e2e:install
+
 # 依次运行后端、学习端、管理端全部测试
 npm test
 ```

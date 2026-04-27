@@ -12,9 +12,7 @@ from app.adapters.image_uploads import (
     resolve_image_extension,
 )
 from app.core.config import settings
-
-
-backend_root = Path(__file__).resolve().parents[2]
+from app.core.upload_paths import resolve_upload_route_prefix, resolve_upload_storage_root
 
 
 @dataclass(frozen=True)
@@ -27,11 +25,11 @@ class SavedExamSubjectiveAttachment:
 
 
 def get_exam_subjective_upload_root() -> Path:
-    return (backend_root / settings.upload_root / settings.exam_subjective_upload_dir).resolve()
+    return (resolve_upload_storage_root(settings.upload_root) / settings.exam_subjective_upload_dir).resolve()
 
 
 def get_exam_subjective_upload_route_prefix() -> str:
-    return f"/{settings.upload_root}/{settings.exam_subjective_upload_dir}/"
+    return f"{resolve_upload_route_prefix(settings.upload_root)}/{settings.exam_subjective_upload_dir}/"
 
 
 def ensure_exam_subjective_upload_dir() -> None:
@@ -103,8 +101,9 @@ def remove_managed_exam_subjective_attachment(attachment: dict | str | None) -> 
     if not parsed.path.startswith(route_prefix):
         return
 
-    candidate = (backend_root / parsed.path.lstrip("/")).resolve()
     upload_root = get_exam_subjective_upload_root()
+    relative_upload_path = parsed.path.removeprefix(resolve_upload_route_prefix(settings.upload_root)).lstrip("/")
+    candidate = (resolve_upload_storage_root(settings.upload_root) / relative_upload_path).resolve()
     try:
         candidate.relative_to(upload_root)
     except ValueError:
@@ -131,8 +130,9 @@ def resolve_managed_exam_subjective_attachment_path(attachment: dict | str | Non
     if not parsed.path.startswith(route_prefix):
         return None
 
-    candidate = (backend_root / parsed.path.lstrip("/")).resolve()
     upload_root = get_exam_subjective_upload_root()
+    relative_upload_path = parsed.path.removeprefix(resolve_upload_route_prefix(settings.upload_root)).lstrip("/")
+    candidate = (resolve_upload_storage_root(settings.upload_root) / relative_upload_path).resolve()
     try:
         candidate.relative_to(upload_root)
     except ValueError:
