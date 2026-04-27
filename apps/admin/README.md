@@ -28,7 +28,7 @@
 
 ```bash
 npm run dev
-npm run dev:admin
+npm run dev:admin:start
 npm run build:admin
 npm run test:admin
 ```

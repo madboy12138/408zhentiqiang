@@ -19,6 +19,7 @@ import {
   DEV_ADMIN_PORT,
   DEV_AGENT_HEALTH_URL,
   DEV_AGENT_PORT,
+  DEV_BACKEND_PORT,
   DEV_BACKEND_HEALTH_URL,
   DEV_HOST,
   DEV_SERVICES,
@@ -295,7 +296,24 @@ async function waitForRepoListeners(serviceKeys, timeoutMs = 20_000) {
   throw new Error(`Timed out waiting for ${serviceKeys.join(', ')} listeners to become ready.`)
 }
 
+function formatHealthFailure(health) {
+  if (!health) return 'unknown'
+  const elapsed = Number.isFinite(health.elapsedMs) ? ` (${health.elapsedMs}ms)` : ''
+  if (health.error) return `${health.error}${elapsed}`
+  if (health.status) return `HTTP ${health.status}${elapsed}${health.body ? ` ${truncateText(health.body, 120)}` : ''}`
+  return `unknown${elapsed}`
+}
+
+function formatHealthStatus(health) {
+  if (health?.ok) {
+    const elapsed = Number.isFinite(health.elapsedMs) ? ` (${health.elapsedMs}ms)` : ''
+    return `正常 ${health.status || ''}${elapsed}`.trim()
+  }
+  return `失败 ${formatHealthFailure(health)}`
+}
+
 async function fetchHealth(url = DEV_BACKEND_HEALTH_URL) {
+  const startedAt = Date.now()
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 1_500)
 
@@ -307,13 +325,16 @@ async function fetchHealth(url = DEV_BACKEND_HEALTH_URL) {
     return {
       ok: response.ok,
       status: response.status,
-      body: payload
+      body: payload.slice(0, 240),
+      elapsedMs: Date.now() - startedAt
     }
   } catch (error) {
+    const isAbort = error?.name === 'AbortError'
     return {
       ok: false,
       status: 0,
-      error: error instanceof Error ? error.message : String(error)
+      error: isAbort ? 'timeout after 1500ms' : error instanceof Error ? error.message : String(error),
+      elapsedMs: Date.now() - startedAt
     }
   } finally {
     clearTimeout(timeout)
@@ -322,21 +343,22 @@ async function fetchHealth(url = DEV_BACKEND_HEALTH_URL) {
 
 async function waitForBackendHealth(backendChild, healthUrl = DEV_BACKEND_HEALTH_URL, timeoutMs = 20_000) {
   const deadline = Date.now() + timeoutMs
+  let lastHealth = null
 
   while (Date.now() < deadline) {
     if (backendChild.exitCode !== null) {
       throw new Error(`Backend exited before becoming healthy (exit=${backendChild.exitCode}).`)
     }
 
-    const health = await fetchHealth(healthUrl)
-    if (health.ok) {
-      return health
+    lastHealth = await fetchHealth(healthUrl)
+    if (lastHealth.ok) {
+      return lastHealth
     }
 
     await delay(500)
   }
 
-  throw new Error(`Backend health check did not pass within ${timeoutMs}ms.`)
+  throw new Error(`Backend health check did not pass within ${timeoutMs}ms. Last check: ${formatHealthStatus(lastHealth)}`)
 }
 
 function createApiStderrLineFilter() {
@@ -491,7 +513,7 @@ async function commandDoctor() {
   }
 
   for (const { service, health } of backendHealthStates) {
-    console.log(`[doctor] ${service.label} 健康检查: ${health.ok ? '正常' : '失败'} ${health.status || ''}`.trim())
+    console.log(`[doctor] ${service.label} 健康检查: ${formatHealthStatus(health)}`)
   }
   console.log(`[doctor] 固定 API 后端地址: ${DEFAULT_API_BASE_URL}`)
   console.log(`[doctor] 固定 Agent 后端地址: ${DEFAULT_AGENT_BASE_URL}`)
@@ -531,19 +553,29 @@ async function commandDoctor() {
     }
 
     if (runtime.state === 'stale') {
+      const listenerHint =
+        service.occupancy === 'repo'
+          ? '固定端口有仓库 Vite，但 runtime childPid 不匹配'
+          : '固定端口当前不是仓库 Vite'
       console.log(
-        `[doctor] ${service.label} 运行时记录已过期: ${runtime.runtime.apiBaseUrl} (file=${runtime.filePath})`
+        `[doctor] ${service.label} 运行时记录已过期: API=${runtime.runtime.apiBaseUrl}, Agent=${
+          runtime.runtime.agentBaseUrl || DEFAULT_AGENT_BASE_URL
+        }; ${listenerHint}; file=${runtime.filePath}`
       )
       continue
     }
 
     if (runtime.state === 'invalid') {
-      console.log(`[doctor] ${service.label} 运行时记录损坏: ${runtime.error}`)
+      const listenerHint = service.occupancy === 'repo' ? '固定端口有仓库 Vite' : '固定端口当前不是仓库 Vite'
+      console.log(`[doctor] ${service.label} 运行时记录损坏: ${runtime.error}; ${listenerHint}; file=${runtime.filePath}`)
       continue
     }
 
+    const missingHint = service.occupancy === 'repo' ? '固定端口有仓库 Vite，但未发现运行时记录' : '未发现运行时记录'
     console.log(
-      `[doctor] ${service.label} 当前目标后端: ${DEFAULT_API_BASE_URL} (${runtime.cleaned ? '已清理过期记录' : '未发现运行时记录'})`
+      `[doctor] ${service.label} 当前目标后端: ${DEFAULT_API_BASE_URL}; 当前 Agent 后端: ${DEFAULT_AGENT_BASE_URL} (${
+        runtime.cleaned ? '已清理过期记录' : missingHint
+      })`
     )
   }
 
@@ -663,7 +695,7 @@ async function commandStart() {
     key: 'api',
     prefix: '[api]',
     command: resolveBackendPython(apiDir),
-    args: ['-m', 'uvicorn', 'app.main:app', '--host', DEV_HOST, '--port', '8000', '--reload'],
+    args: ['-m', 'uvicorn', 'app.main:app', '--host', DEV_HOST, '--port', String(DEV_BACKEND_PORT), '--reload'],
     cwd: apiDir,
     env: {
       ...process.env,

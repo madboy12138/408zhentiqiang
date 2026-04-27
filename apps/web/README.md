@@ -30,7 +30,7 @@
 
 ```bash
 npm run dev
-npm run dev:web
+npm run dev:web:start
 npm run build:web
 npm run test:web
 ```

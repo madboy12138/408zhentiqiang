@@ -118,7 +118,7 @@ npm run dev:api:stop
 - `ngrok` 免费域名每次启动可能变化，但生产静态文件模式默认同源访问 API，因此通常不需要为新域名重新构建学习端。
 - 当前仓库存在 SSE 流式接口，推荐优先使用 `ngrok`，不要默认换成随手的静态网页隧道工具。
 - 不建议把管理端暴露给外网，尤其是保留开发管理员账号时。
-- 如果后端健康检查失败，先看 `artifacts/logs/backend-8000.out.log` 和 `artifacts/logs/backend-8000.err.log`。
+- 如果后端健康检查失败，先看 `artifacts/logs/api-8000.out.log` 和 `artifacts/logs/api-8000.err.log`。
 
 ## 故障排查
 

@@ -7,7 +7,8 @@
   "python.testing.unittestEnabled": false,
   "python.testing.cwd": "${workspaceFolder}",
   "python.analysis.extraPaths": [
-    "${workspaceFolder}/apps/api"
+    "${workspaceFolder}/apps/api",
+    "${workspaceFolder}/apps/agent"
   ],
   "search.exclude": {
     "**/node_modules": true,

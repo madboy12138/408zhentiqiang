@@ -2,11 +2,18 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "Dev Stack: npm run dev",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev"
+    },
+    {
       "name": "API: FastAPI (uvicorn)",
       "type": "debugpy",
       "request": "launch",
       "module": "uvicorn",
       "cwd": "${workspaceFolder}/apps/api",
+      "envFile": "${workspaceFolder}/apps/api/.env",
       "args": [
         "app.main:app",
         "--reload",
@@ -14,6 +21,23 @@
         "127.0.0.1",
         "--port",
         "8000"
+      ],
+      "jinja": true
+    },
+    {
+      "name": "Agent: FastAPI (uvicorn)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "cwd": "${workspaceFolder}/apps/agent",
+      "envFile": "${workspaceFolder}/apps/agent/.env",
+      "args": [
+        "app.main:app",
+        "--reload",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8100"
       ],
       "jinja": true
     },
@@ -29,20 +53,21 @@
       "name": "Web: Vite dev server",
       "type": "node-terminal",
       "request": "launch",
-      "command": "npm run dev:web"
+      "command": "npm run dev:web:start"
     },
     {
       "name": "Admin: Vite dev server",
       "type": "node-terminal",
       "request": "launch",
-      "command": "npm run dev:admin"
+      "command": "npm run dev:admin:start"
     }
   ],
   "compounds": [
     {
-      "name": "Full Stack: API + Web",
+      "name": "Full Stack: API + Agent + Web",
       "configurations": [
         "API: FastAPI (uvicorn)",
+        "Agent: FastAPI (uvicorn)",
         "Web: Vite dev server"
       ]
     },

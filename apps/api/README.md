@@ -78,12 +78,19 @@ npm run dev
 
 这个命令会固定启动：
 
-- 后端 `http://127.0.0.1:8000`
+- API 后端 `http://127.0.0.1:8000`
+- Agent 后端 `http://127.0.0.1:8100`
 - 学习端 `http://127.0.0.1:5173`
 - 管理端 `http://127.0.0.1:5174/admin/`
 - `env=dev` 且数据库为 PostgreSQL 时，后端启动阶段会自动补跑待执行的 Alembic 迁移
 
-如果只想单独调试后端，再使用下面的方式：
+如果只想单独启动 API 后端，推荐从仓库根执行：
+
+```bash
+npm run dev:api:start
+```
+
+如果正在 `apps/api` 目录中做底层调试，也可以直接运行：
 
 ```bash
 cd apps/api
@@ -99,8 +106,14 @@ npm run dev:api:logs
 
 这个命令会后台启动后端，并将输出写入：
 
-- `artifacts/logs/backend-8000.out.log`
-- `artifacts/logs/backend-8000.err.log`
+- `artifacts/logs/api-8000.out.log`
+- `artifacts/logs/api-8000.err.log`
+
+停止单独启动的 API 后端：
+
+```bash
+npm run dev:api:stop
+```
 
 也可以直接运行：
 

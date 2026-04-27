@@ -40,11 +40,21 @@ npm run dev:stop
 # 检查本地开发链路状态与常见问题
 npm run dev:doctor
 
+# 启动 / 停止单个后端服务
+npm run dev:api:start
+npm run dev:api:stop
+npm run dev:agent:start
+npm run dev:agent:stop
+
+# 后台启动单个后端服务并写入 artifacts/logs/
+npm run dev:api:logs
+npm run dev:agent:logs
+
 # 启动学习端
-npm run dev:web
+npm run dev:web:start
 
 # 启动管理端
-npm run dev:admin
+npm run dev:admin:start
 
 # 构建学习端生产包
 npm run build:web
@@ -74,6 +84,12 @@ npm test
 - Agent 后端：`http://127.0.0.1:8100`
 - Agent 学习端：`http://127.0.0.1:5173/`
 - 管理端：`http://127.0.0.1:5174/admin/`
+
+单服务命令统一使用 `dev:<service>:<action>`：
+
+- `service`：`api`、`agent`、`web`、`admin`
+- `action`：后端支持 `start`、`stop`、`logs`；前端支持 `start`
+- `logs` 会后台启动对应后端，并把 stdout / stderr 写入 `artifacts/logs/`
 
 ## 正式入口
 
