@@ -46,6 +46,7 @@ apps/admin/test-results/
 artifacts/
 output/
 .claude/settings.json
+.claude/scheduled_tasks.lock
 
 # Logs
 *.log
