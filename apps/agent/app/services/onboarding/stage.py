@@ -31,8 +31,8 @@ LEVEL_RANK: Final = {"none": 0, "basic": 1, "intermediate": 2, "advanced": 3}
 
 # 用户面日常说法映射（reply prompt 引用）
 LEVEL_DESCRIPTION: Final = {
-    "none": "完全没碰过",
-    "basic": "知道点皮毛",
+    "none": "还没系统学过",
+    "basic": "基础比较薄",
     "intermediate": "学过有印象",
     "advanced": "已经挺熟",
 }

@@ -157,6 +157,7 @@ export function createThreadState() {
       card_type: String(rawCard.card_type || ''),
       card_version: String(rawCard.card_version || ''),
       state: String(rawCard.state || 'active'),
+      focus_hint: rawCard.focus_hint === true,
       payload: rawCard.payload && typeof rawCard.payload === 'object' ? rawCard.payload : {},
       actions: Array.isArray(rawCard.actions) ? rawCard.actions : [],
       meta: rawCard.meta && typeof rawCard.meta === 'object' ? rawCard.meta : {},
@@ -354,6 +355,9 @@ export function createThreadState() {
 
       if (patch.state !== undefined) {
         cardPart.state = String(patch.state || '')
+      }
+      if (patch.focus_hint !== undefined) {
+        cardPart.focus_hint = patch.focus_hint === true
       }
       if (patch.payload && typeof patch.payload === 'object') {
         cardPart.payload = {

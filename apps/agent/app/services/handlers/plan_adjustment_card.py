@@ -19,10 +19,12 @@ _GENERATOR = PlanAdjustmentGenerator()
 
 def _center_patch(db: Session, *, user_id: int, current_card: dict) -> dict:
     candidates = list_pending_plan_candidates(db, user_id=user_id)
+    governance_summary = build_plan_adjustment_governance_summary(db, user_id=user_id, candidates=candidates)
     return _GENERATOR.generate_patch(
         PlanAdjustmentInput(
             candidates=candidates,
-            governance_summary=build_plan_adjustment_governance_summary(db, user_id=user_id, candidates=candidates),
+            governance_summary=governance_summary,
+            focus_hint=int(governance_summary.get("visible_count") or 0) > 0,
         ),
         current_card=current_card,
     )

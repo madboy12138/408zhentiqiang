@@ -38,7 +38,7 @@ from app.services.onboarding.rules import (
 from app.services.onboarding.stage import OnboardingStage
 from app.services.onboarding.state import OnboardingState, load_state, persist_meta
 from app.services.onboarding.time_context import build_time_context, today_shanghai
-from app.services.plan import ensure_skip_to_plan_card, submit_plan_generation
+from app.services.plan import ensure_skip_to_plan_cards, submit_plan_card_generations
 from app.services.plan.dialog_hooks import emit_exam_year_changed_hook
 from app.services.thread_events import emit_assistant_message
 
@@ -236,15 +236,12 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
             # 终态：发送对应卡片
             if transition.next_stage == OnboardingStage.DONE_PLAN:
                 try:
-                    _plan_card, card_id, generation_id = ensure_skip_to_plan_card(
-                        db, user_id=user_id
-                    )
+                    plan_cards = ensure_skip_to_plan_cards(db, user_id=user_id)
 
                     def submit_pending_plan_generation() -> None:
-                        submit_plan_generation(
+                        submit_plan_card_generations(
                             user_id=user_id,
-                            card_id=card_id,
-                            generation_id=generation_id,
+                            cards=plan_cards,
                             diagnostic_test_id=None,
                         )
 

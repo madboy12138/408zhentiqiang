@@ -11,6 +11,8 @@ version: "2.0"
 - 若 `context.plan_rules.dynamic_min_tasks` 大于 5，任务数量不得低于该值。
 - 若 `context.plan_rules.skipped_current_week=true`，说明本周剩余不超过 3 天，计划已经跳到下周一开始；不要再为本周日期安排任务。
 - 每天 0-4 个任务；0 个任务代表休息日，若出现需在 `rationale` 中解释。
+- 每日 `estimated_minutes` 总和应接近 `daily_minutes_weekday`（工作日）或 `daily_minutes_weekend`（周末/休息日）；低于 70% 需在 `rationale` 显式解释。
+- `plan_rules.is_cold_start=true` 时，允许首 3-5 天降至 50%，但需在 `rationale` 写明“前 X 天冷启动温和,后续恢复”。
 - `section` 只能是 `DS`、`CO`、`OS`、`CN`。
 - `task_type` 只能是 `lecture`、`practice`、`review`、`diagnostic`、`mock_exam`。
 - `estimated_minutes`：`lecture/practice/review/diagnostic` 为 20-120；`mock_exam` 为 20-180。

@@ -1,0 +1,21 @@
+{
+  "name": "evasive",
+  "display_name": "逃避型 - 拒绝表态",
+  "account_prefix": "evasive",
+  "summary": "用户每轮都拒绝表态:不知道/随便/你决定。验证 onboarding FSM 在用户不配合时是否会死循环或给出兜底。",
+  "all_facts": "我不知道，你帮我决定就好。",
+  "stage_replies": {
+    "collect_sections": "我自己也说不清四科什么水平，反正都很差，你帮我看着办。",
+    "collect_time": "时间不定，看心情。你按一般情况安排吧。",
+    "collect_mode": "我不懂顺序还是并行，你决定。",
+    "collect_year": "还没想好哪一年考，你先按通常的来。",
+    "ready_or_plan": "你直接给我一个就行，我不挑。"
+  },
+  "stage_hint_keywords": {
+    "collect_sections": ["基础", "薄弱", "自评"],
+    "collect_time": ["工作日", "周末", "多久", "每天"],
+    "collect_mode": ["一门一门", "同时推进", "节奏", "顺序"],
+    "collect_year": ["哪年", "年份", "2027", "考期"],
+    "ready_or_plan": ["诊断", "计划", "直接看"]
+  }
+}

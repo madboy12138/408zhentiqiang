@@ -130,6 +130,7 @@ const timelineItems = computed(() => {
         cardType: String(card.card_type || ''),
         cardState: state,
         completed: COMPLETED_CARD_STATES.has(state),
+        focusHint: isPlanAdjustmentFocusHint(card),
         filter: meta.filter,
         groupLabel: isPinnedFirstPlan ? '建档' : formatGroupLabel(date),
         isPinned: isPinnedFirstPlan,
@@ -233,6 +234,10 @@ function firstText(...values) {
 
 function visibleHomeMessageParts(parts) {
   return Array.isArray(parts) ? parts : []
+}
+
+function isPlanAdjustmentFocusHint(card) {
+  return String(card?.card_type || '') === 'plan_adjustment_card' && card?.focus_hint === true
 }
 
 function cardTitle(card) {
@@ -409,6 +414,16 @@ watch(
     return `${message.id}:${message.text}:${message.status}:${partState}`
   }).join('|'),
   () => void scrollFeedToBottom()
+)
+
+watch(
+  () => timelineItems.value.find((item) => item.focusHint)?.id || '',
+  (itemId) => {
+    if (itemId && !activeTimelineItemId.value) {
+      activeTimelineItemId.value = itemId
+    }
+  },
+  { immediate: true }
 )
 
 onBeforeUnmount(() => {

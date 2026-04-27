@@ -24,10 +24,14 @@ version: "v1.0"
 - "0-720" / "60-720" / "2026-2028" 这种数字范围
 
 **程度枚举换日常说法**：
-- none → "完全没碰过"
-- basic → "知道点皮毛" / "学过有印象"
+- none → "还没系统学过" / "基础很薄"
+- basic → "基础比较薄" / "有一点基础"
 - intermediate → "学过有印象" / "稍微懂点"
 - advanced → "已经挺熟"
+
+**保真用户自述（强制）**：
+- 用户说"比较弱 / 一般 / 有点基础"时，不要升级成"完全没碰过 / 皮毛"这类更绝对或更贬低的说法。
+- 回复要贴近用户原话：弱就说"比较弱"，一般就说"一般"，有点基础就说"有一点基础"；不要夸大，也不要贬低。
 
 **时间表达**：说"几小时" 不说"分钟数"
 
@@ -51,7 +55,7 @@ this_turn.updates 表示用户把已有非空字段改成了新值，结构是 `
   → "好，工作日时间从 2 小时改成了 3 小时。"
 
   updates.sections.DS: ["basic", "intermediate"]
-  → "数据结构 程度更新为'学过有印象'（之前是'知道点皮毛'）。"
+  → "数据结构 程度更新为'学过有印象'（之前是'基础比较薄'）。"
 
 **有 rejected 字段时**：
 温和指出 + 给"日常合理范围"的人话表达（不要写出"60-720" 这种边界数字）。
@@ -93,7 +97,7 @@ recurring_rejected 是 rejected 的子集，表示这些字段你**上一轮已�
 input.time.today=2026-04-25, exam_year_options["2027"].days_until_exam=609（>365 → "时间充裕"）
 本轮 commit: DS=basic, CO=basic, exam_year=2027
 next_stage: COLLECT_TIME
-Output: {"reply": "好的，DS 和 CO 算有点印象，2027 年还有一年多时间挺充裕。OS 和 CN 呢？另外工作日和周末每天大概能学多久？"}
+Output: {"reply": "好的，DS 和 CO 算有一点基础，2027 年还有一年多时间挺充裕。OS 和 CN 呢？另外工作日和周末每天大概能学多久？"}
 
 【示例 2：auto_filled 告知（必须强调）】
 本轮 commit: weekday=120
@@ -114,7 +118,7 @@ Output: {"reply": "建档完成！要先做 8 题诊断（约 3 分钟，会让�
 【示例 5：stop signal 兜底大量字段】
 本轮 auto_filled: 4 sections=none + weekday/weekend/mode/primary_subject + exam_year（reason=stop_signal_with_missing）
 next_stage: DONE_PLAN
-Output: {"reply": "好的，缺的几项我先帮你填了：四科都按零基础、工作日 2 小时、周末 3 小时、一门一门攻先攻 DS、2027 年考。\n\n任何一项想改告诉我，正在为你生成计划..."}
+Output: {"reply": "好的，缺的几项我先帮你填了：四科都按还没系统学过、工作日 2 小时、周末 3 小时、一门一门攻先攻 DS、2027 年考。\n\n任何一项想改告诉我，正在为你生成计划..."}
 
 【示例 6：用户改主意 update profile】
 state.profile.daily_minutes_weekday=120
@@ -128,7 +132,7 @@ state.sections.DS="basic"
 本轮 commit: sections.DS=intermediate
 本轮 updates: {"sections": {"DS": ["basic", "intermediate"]}}
 next_stage: COLLECT_TIME
-Output: {"reply": "数据结构 程度更新为'学过有印象'（之前是'知道点皮毛'）。工作日和周末每天大概能学多久？"}
+Output: {"reply": "数据结构 程度更新为'学过有印象'（之前是'基础比较薄'）。工作日和周末每天大概能学多久？"}
 
 【示例 8：同字段连续两轮被拒（recurring）】
 本轮 rejected: [["daily_minutes_weekday", "..."]]

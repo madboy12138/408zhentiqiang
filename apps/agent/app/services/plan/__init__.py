@@ -10,7 +10,11 @@ from app.services.plan.arc import (
 from app.services.plan.llm import (
     GeneratedPlan,
     GeneratedPlanTask,
+    GeneratedLongTermOutline,
+    GeneratedLongTermPhase,
+    LongTermOutlineOutcome,
     PlanGenerationOutcome,
+    generate_long_term_outline_preview,
     generate_plan_preview,
 )
 from app.services.plan.orchestrator import (
@@ -19,7 +23,9 @@ from app.services.plan.orchestrator import (
     build_plan_card_from_plan,
     compute_plan_confidence,
     create_pending_plan_card,
+    ensure_skip_to_plan_cards,
     ensure_skip_to_plan_card,
+    generate_long_term_outline_for_card,
     is_first_plan_for_user,
     load_latest_plan_card,
     apply_rollover_decision,
@@ -27,6 +33,8 @@ from app.services.plan.orchestrator import (
     patch_plan_card_task_completed,
     regenerate_plan,
     set_plan_task_status,
+    submit_long_term_outline_generation,
+    submit_plan_card_generations,
     submit_plan_generation,
 )
 from app.services.plan.auto_done import check_and_complete
@@ -55,6 +63,9 @@ __all__ = [
     "ExamArc",
     "GeneratedPlan",
     "GeneratedPlanTask",
+    "GeneratedLongTermOutline",
+    "GeneratedLongTermPhase",
+    "LongTermOutlineOutcome",
     "PHASE_LABELS",
     "PHASE_RATIO_TABLE",
     "PlanPhase",
@@ -74,7 +85,10 @@ __all__ = [
     "current_exam_arc",
     "days_until_exam",
     "default_learning_mode_for_phase",
+    "ensure_skip_to_plan_cards",
     "ensure_skip_to_plan_card",
+    "generate_long_term_outline_for_card",
+    "generate_long_term_outline_preview",
     "generate_plan_preview",
     "evaluate_learning_activity",
     "execute_policy_result",
@@ -91,6 +105,8 @@ __all__ = [
     "phase_for_days_until_exam",
     "regenerate_plan",
     "set_plan_task_status",
+    "submit_long_term_outline_generation",
+    "submit_plan_card_generations",
     "submit_plan_generation",
     "task_ratios_for_phase",
 ]

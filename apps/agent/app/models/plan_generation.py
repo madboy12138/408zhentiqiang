@@ -14,6 +14,7 @@ class PlanGeneration(Base):
     __tablename__ = "plan_generations"
     __table_args__ = (
         CheckConstraint("status IN ('pending','succeeded','failed')", name="ck_plan_generations_status"),
+        CheckConstraint("mode IN ('weekly','long_term')", name="ck_plan_generations_mode"),
         Index("idx_plan_generations_user_created", "user_id", "created_at"),
         {"schema": "kaoyan_agent"},
     )
@@ -26,6 +27,7 @@ class PlanGeneration(Base):
         nullable=True,
     )
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
+    mode: Mapped[str] = mapped_column(String(16), nullable=False, default="weekly", server_default="weekly")
     provider: Mapped[str] = mapped_column(String(32), nullable=False, server_default="deepseek")
     model: Mapped[str] = mapped_column(String(64), nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(32), nullable=False)

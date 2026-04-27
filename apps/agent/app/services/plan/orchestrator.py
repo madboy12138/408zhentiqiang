@@ -30,6 +30,7 @@ from app.models import LearningActivity, PlanGeneration, PlanTask, SelfAssessmen
 from app.services import background_tasks
 from app.services.plan.dialog_hooks import maybe_emit_skipped_current_week_hook
 from app.services.plan.llm import PlanGenerationOutcome, generate_plan_preview
+from app.services.plan.llm import LongTermOutlineOutcome, generate_long_term_outline_preview
 from app.services.thread_events import append_card_update_event, emit_assistant_message, find_owned_card, patch_message_card
 
 
@@ -71,11 +72,15 @@ def create_pending_plan_card(
     *,
     user_id: int,
     diagnostic_test_id: str | None = None,
+    mode: str = PLAN_CARD_DEFAULT_MODE,
+    scope: str | None = None,
+    rationale: str | None = None,
 ) -> dict:
     generation = PlanGeneration(
         user_id=user_id,
         diagnostic_test_id=UUID(str(diagnostic_test_id)) if diagnostic_test_id else None,
         status="pending",
+        mode=mode,
         model=settings.deepseek_generator_model,
         prompt_version=settings.llm_plan_prompt_version,
         started_at=now_utc(),
@@ -94,7 +99,10 @@ def create_pending_plan_card(
     return build_pending_plan_card(
         generation_id=str(generation.id),
         diagnostic_test_id=diagnostic_test_id,
+        mode=mode,
+        scope=scope or ("user" if mode == "long_term" else PLAN_CARD_DEFAULT_SCOPE),
         confidence_level=confidence_level,
+        rationale=rationale or ("正在生成长期备考路径" if mode == "long_term" else "正在生成本周计划"),
         is_first_plan=is_first_plan,
         previous_plan_id=str(previous_plan_id) if previous_plan_id else None,
     )
@@ -126,12 +134,58 @@ def ensure_skip_to_plan_card(db: Session, *, user_id: int) -> tuple[dict, str, s
     return plan_card, plan_card["card_id"], plan_card["payload"]["generation_id"]
 
 
+def ensure_skip_to_plan_cards(db: Session, *, user_id: int) -> list[tuple[dict, str, str]]:
+    already_active = db.scalar(
+        select(StudyPlan.id).where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True))).limit(1)
+    )
+    if already_active is not None:
+        raise api_error(status.HTTP_409_CONFLICT, "plan_already_active", "用户已有激活计划")
+
+    in_flight = db.scalar(
+        select(PlanGeneration.id)
+        .where(and_(PlanGeneration.user_id == user_id, PlanGeneration.status == "pending"))
+        .limit(1)
+    )
+    if in_flight is not None:
+        raise api_error(status.HTTP_503_SERVICE_UNAVAILABLE, "llm_unavailable", "计划正在生成中")
+
+    home_thread = db.scalar(
+        select(Thread).where(and_(Thread.user_id == user_id, Thread.kind == "home")).with_for_update()
+    )
+    if home_thread is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, "home_thread_not_found", "未找到主页会话，请先打开首页")
+
+    long_term_card = create_pending_plan_card(
+        db,
+        user_id=user_id,
+        diagnostic_test_id=None,
+        mode="long_term",
+        scope="user",
+        rationale="正在生成长期备考路径",
+    )
+    weekly_card = create_pending_plan_card(
+        db,
+        user_id=user_id,
+        diagnostic_test_id=None,
+        mode="weekly",
+        scope=PLAN_CARD_DEFAULT_SCOPE,
+        rationale="正在生成本周计划",
+    )
+    emit_assistant_message(db, thread=home_thread, content=[long_term_card, weekly_card])
+    return [
+        (long_term_card, long_term_card["card_id"], long_term_card["payload"]["generation_id"]),
+        (weekly_card, weekly_card["card_id"], weekly_card["payload"]["generation_id"]),
+    ]
+
+
 def build_pending_plan_card(
     *,
     generation_id: str,
     diagnostic_test_id: str | None,
+    mode: str = PLAN_CARD_DEFAULT_MODE,
     scope: str = PLAN_CARD_DEFAULT_SCOPE,
     confidence_level: str = PLAN_CARD_DEFAULT_CONFIDENCE,
+    rationale: str = "正在生成本周计划",
     is_first_plan: bool = False,
     previous_plan_id: str | None = None,
 ) -> dict:
@@ -139,8 +193,10 @@ def build_pending_plan_card(
         PendingPlanInput(
             generation_id=generation_id,
             diagnostic_test_id=diagnostic_test_id,
+            mode=mode,
             scope=scope,
             confidence_level=confidence_level,
+            rationale=rationale,
             is_first_plan=is_first_plan,
             previous_plan_id=previous_plan_id,
         )
@@ -456,6 +512,65 @@ def _persist_plan_generation_sync(
             raise
 
 
+def _persist_long_term_outline_generation_sync(
+    *,
+    user_id: int,
+    card_id: str,
+    generation_id: str,
+    outcome: LongTermOutlineOutcome,
+) -> None:
+    with SessionLocal() as db:
+        try:
+            generation = db.scalar(
+                select(PlanGeneration)
+                .where(and_(PlanGeneration.id == UUID(generation_id), PlanGeneration.user_id == user_id))
+                .with_for_update()
+            )
+            if generation is None:
+                return
+
+            generation.status = outcome.status
+            generation.request_json = outcome.request_json
+            generation.response_json = outcome.response_json
+            generation.error_code = outcome.error_code
+            generation.error_message = outcome.error_message
+            generation.completed_at = now_utc()
+
+            valid_from = date.fromisoformat(outcome.request_json["valid_from"])
+            valid_to = date.fromisoformat(outcome.request_json["valid_to"])
+            located = find_owned_card(db, user_id=user_id, card_id=UUID(card_id))
+            original_payload = located.card.get("payload") or {}
+            original_confidence = original_payload.get("confidence_level") or PLAN_CARD_DEFAULT_CONFIDENCE
+            original_scope = original_payload.get("scope") or "user"
+            patch = _PLAN_GENERATOR.generate_result_patch(
+                PlanGenerationResultPatchInput(
+                    generation_id=str(generation.id),
+                    plan_id=None,
+                    valid_from=valid_from,
+                    valid_to=valid_to,
+                    mode="long_term",
+                    scope=original_scope,
+                    confidence_level=original_confidence,
+                    rationale=outcome.rationale,
+                    phases=[phase.model_dump(mode="python") for phase in outcome.phases],
+                    is_template=False,
+                    state="active",
+                    error={
+                        "code": outcome.error_code,
+                        "message": outcome.error_message,
+                    }
+                    if outcome.status == "failed"
+                    else None,
+                )
+            )
+            patch_message_card(located.message, card_id=UUID(card_id), patch=patch)
+            append_card_update_event(db, message=located.message, card_id=UUID(card_id), patch=patch)
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+
+
 async def generate_plan_for_card(
     *,
     user_id: int,
@@ -466,6 +581,26 @@ async def generate_plan_for_card(
     outcome = await generate_plan_preview(user_id=user_id, diagnostic_test_id=diagnostic_test_id)
     await asyncio.to_thread(
         _persist_plan_generation_sync,
+        user_id=user_id,
+        card_id=card_id,
+        generation_id=generation_id,
+        outcome=outcome,
+    )
+
+
+async def generate_long_term_outline_for_card(
+    *,
+    user_id: int,
+    card_id: str,
+    generation_id: str,
+    diagnostic_test_id: str | None,
+) -> None:
+    outcome = await generate_long_term_outline_preview(
+        user_id=user_id,
+        diagnostic_test_id=diagnostic_test_id,
+    )
+    await asyncio.to_thread(
+        _persist_long_term_outline_generation_sync,
         user_id=user_id,
         card_id=card_id,
         generation_id=generation_id,
@@ -488,6 +623,48 @@ def submit_plan_generation(
             diagnostic_test_id=diagnostic_test_id,
         )
     )
+
+
+def submit_long_term_outline_generation(
+    *,
+    user_id: int,
+    card_id: str,
+    generation_id: str,
+    diagnostic_test_id: str | None,
+) -> None:
+    background_tasks.submit(
+        lambda: generate_long_term_outline_for_card(
+            user_id=user_id,
+            card_id=card_id,
+            generation_id=generation_id,
+            diagnostic_test_id=diagnostic_test_id,
+        )
+    )
+
+
+def submit_plan_card_generations(
+    *,
+    user_id: int,
+    cards: list[tuple[dict, str, str]],
+    diagnostic_test_id: str | None,
+) -> None:
+    for card, card_id, generation_id in cards:
+        payload = card.get("payload") if isinstance(card.get("payload"), dict) else {}
+        mode = str(payload.get("mode") or PLAN_CARD_DEFAULT_MODE)
+        if mode == "long_term":
+            submit_long_term_outline_generation(
+                user_id=user_id,
+                card_id=card_id,
+                generation_id=generation_id,
+                diagnostic_test_id=diagnostic_test_id,
+            )
+        else:
+            submit_plan_generation(
+                user_id=user_id,
+                card_id=card_id,
+                generation_id=generation_id,
+                diagnostic_test_id=diagnostic_test_id,
+            )
 
 
 def adopt_plan(db: Session, *, user_id: int, plan_id: str) -> dict:
@@ -657,6 +834,7 @@ def regenerate_plan(db: Session, *, user_id: int, diagnostic_test_id: str) -> Pl
         user_id=user_id,
         diagnostic_test_id=UUID(str(diagnostic_test_id)),
         status="pending",
+        mode="weekly",
         model=settings.deepseek_generator_model,
         prompt_version=settings.llm_plan_prompt_version,
         started_at=now_utc(),

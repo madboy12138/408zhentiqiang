@@ -10,6 +10,14 @@ from app.services.plan import GeneratedPlanTask, generate_plan_preview
 from app.services.plan.llm import PLAN_TOOL_NAME, PLAN_TOOL_SCHEMA
 
 
+_POINT_IDS_BY_SECTION = {
+    "DS": "ds.linear.array",
+    "CO": "co.number.representation",
+    "OS": "os.process.state",
+    "CN": "cn.arch.layering",
+}
+
+
 @pytest.mark.asyncio
 async def test_llm_plan_degrades_when_api_key_is_empty(monkeypatch) -> None:
     monkeypatch.setattr(settings, "deepseek_api_key", "")
@@ -54,6 +62,35 @@ async def test_llm_plan_repairs_first_validation_error(monkeypatch) -> None:
     assert calls[0]["tool_choice"] == {"type": "function", "function": {"name": PLAN_TOOL_NAME}}
     assert outcome.response_json["repaired"] is True
     assert len(outcome.tasks) == 7
+
+
+@pytest.mark.asyncio
+async def test_llm_plan_repairs_unknown_point_ids(monkeypatch) -> None:
+    calls = []
+    invalid_arguments = _valid_plan_arguments()
+    invalid_arguments["tasks"][0]["point_ids"] = ["ds.linear.fake"]
+
+    async def _fake_request_tool_completion(**_kwargs):
+        calls.append(_kwargs)
+        if len(calls) == 1:
+            return ToolCall(name=PLAN_TOOL_NAME, arguments=invalid_arguments)
+        return ToolCall(name=PLAN_TOOL_NAME, arguments=_valid_plan_arguments())
+
+    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
+    monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
+    monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
+
+    outcome = await generate_plan_preview(
+        user_id=42,
+        diagnostic_test_id="00000000-0000-0000-0000-000000000001",
+        valid_from=date(2026, 4, 20),
+    )
+
+    assert outcome.status == "succeeded"
+    assert len(calls) == 2
+    assert outcome.response_json["initial"]["tasks"][0]["point_ids"] == ["ds.linear.fake"]
+    assert outcome.response_json["repaired"] is True
+    assert [task.point_ids for task in outcome.tasks][0] == ["ds.linear.array"]
 
 
 @pytest.mark.asyncio
@@ -154,7 +191,7 @@ def _valid_plan_arguments() -> dict:
                 "mock_exam_year": None,
                 "title": f"{section} 任务 {index + 1}",
                 "estimated_minutes": 60,
-                "point_ids": [f"{section.lower()}.demo.point"],
+                "point_ids": [_POINT_IDS_BY_SECTION[section]],
                 "narrative": "按计划学习并完成记录。",
             }
         )

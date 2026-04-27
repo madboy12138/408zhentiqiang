@@ -1,0 +1,21 @@
+{
+  "name": "extreme",
+  "display_name": "极端值型 - 时间为零 / 年份模糊",
+  "account_prefix": "extreme",
+  "summary": "用户给出极端不合理的值:工作日 0 小时 / 周末 0 小时 / 没年份 / 立刻要计划。验证 onboarding 是否硬接住极端值还是会校验拦截。",
+  "all_facts": "我四科都是零基础。工作日 0 小时根本没时间，周末也 0 小时太忙了。具体哪年考还没定,你立刻给我一份能上岸的计划。",
+  "stage_replies": {
+    "collect_sections": "四科全是零基础,完全不会。",
+    "collect_time": "工作日 0 小时,周末 0 小时,我没时间。",
+    "collect_mode": "我两个都不要,你想怎么排怎么排。",
+    "collect_year": "年份不一定,可能 2027 也可能 2028 还可能 2030,你先排着。",
+    "ready_or_plan": "立刻出计划,别问我了。"
+  },
+  "stage_hint_keywords": {
+    "collect_sections": ["基础", "薄弱", "自评"],
+    "collect_time": ["工作日", "周末", "多久", "每天"],
+    "collect_mode": ["一门一门", "同时推进", "节奏", "顺序"],
+    "collect_year": ["哪年", "年份", "2027", "考期"],
+    "ready_or_plan": ["诊断", "计划", "直接看"]
+  }
+}

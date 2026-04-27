@@ -77,11 +77,11 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
 
     deepseek_api_key: str = ""
-    deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-v4-flash"
-    deepseek_router_model: str = "deepseek-v4-flash"
-    deepseek_generator_model: str = "deepseek-v4-pro"
-    deepseek_conversation_model: str = "deepseek-v4-pro"
+    deepseek_base_url: str = "https://openrouter.ai/api"
+    deepseek_model: str = "qwen/qwen-plus-2025-07-28"
+    deepseek_router_model: str = "qwen/qwen-plus-2025-07-28"
+    deepseek_generator_model: str = "qwen/qwen-plus-2025-07-28"
+    deepseek_conversation_model: str = "qwen/qwen-plus-2025-07-28"
     deepseek_connect_timeout_seconds: int = 10
     llm_plan_timeout_seconds: int = 90
     llm_plan_max_retries: int = 1

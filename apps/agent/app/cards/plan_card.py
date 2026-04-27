@@ -6,8 +6,8 @@ from pydantic import BaseModel, ConfigDict
 PLAN_CARD_TYPE = "plan_card"
 PLAN_CARD_VERSION = "1.0"
 
-PLAN_CARD_MODES = ("long_term", "mid_term", "today")
-PLAN_CARD_DEFAULT_MODE = "mid_term"
+PLAN_CARD_MODES = ("long_term", "weekly", "mid_term", "today")
+PLAN_CARD_DEFAULT_MODE = "weekly"
 
 PLAN_CARD_SCOPES = ("user", "goal", "subject")
 PLAN_CARD_DEFAULT_SCOPE = "goal"

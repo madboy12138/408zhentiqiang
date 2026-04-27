@@ -616,11 +616,39 @@ def build_plan_adjustment_governance_summary(
             "kind": top_candidate.get("kind"),
             "title": top_candidate.get("title"),
             "priority_score": int(top_candidate.get("priority_score") or 0),
+            "explanation": str(top_candidate.get("explanation") or ""),
+            "source_breakdown": top_candidate.get("source_breakdown")
+            if isinstance(top_candidate.get("source_breakdown"), dict)
+            else {},
         }
         if top_candidate
         else None,
         "review_focus": review_focus,
         "load_reduction": load_reduction,
+    }
+
+
+def build_plan_candidate_source_explanation(governance_summary: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not isinstance(governance_summary, dict):
+        return None
+    top_candidate = governance_summary.get("top_candidate")
+    if not isinstance(top_candidate, dict):
+        return None
+
+    explanation = str(top_candidate.get("explanation") or "").strip()
+    raw_breakdown = top_candidate.get("source_breakdown")
+    source_breakdown = raw_breakdown if isinstance(raw_breakdown, dict) else {}
+    if not explanation and not source_breakdown:
+        return None
+
+    review_focus = governance_summary.get("review_focus")
+    load_reduction = governance_summary.get("load_reduction")
+    return {
+        "candidate_id": str(top_candidate.get("candidate_id") or ""),
+        "explanation": explanation,
+        "source_breakdown": source_breakdown,
+        "review_focus": review_focus if isinstance(review_focus, dict) else None,
+        "load_reduction": load_reduction if isinstance(load_reduction, dict) else None,
     }
 
 

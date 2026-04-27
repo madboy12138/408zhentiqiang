@@ -8,6 +8,7 @@ from app.generators.plan import (
     PlanCardPayload,
     PlanGenerationResultPatchInput,
     PlanGenerator,
+    PlanPhaseInput,
     PlanTaskInput,
 )
 from app.generators.question import (
@@ -54,6 +55,7 @@ __all__ = [
     "PlanCardPayload",
     "PlanGenerationResultPatchInput",
     "PlanGenerator",
+    "PlanPhaseInput",
     "PlanTaskInput",
     "DiagnosticCard",
     "DiagnosticCardInput",

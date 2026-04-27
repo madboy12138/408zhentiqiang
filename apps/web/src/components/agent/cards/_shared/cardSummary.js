@@ -96,12 +96,21 @@ function collectPlanDays(payload) {
 }
 
 function countPlanDays(payload) {
+  if (String(payload?.mode || '') === 'long_term') {
+    const phases = Array.isArray(payload?.phases) ? payload.phases : []
+    if (phases.length > 0) return phases.length
+  }
   const { sortedDates } = collectPlanDays(payload)
   if (sortedDates.length > 0) return sortedDates.length
   return Number(payload?.total_days || payload?.day_count || 0)
 }
 
 function resolvePlanCardSubtitle(payload) {
+  if (String(payload?.mode || '') === 'long_term') {
+    const phases = Array.isArray(payload?.phases) ? payload.phases : []
+    const firstPhase = phases[0] || {}
+    return truncate(firstText(firstPhase.phase_name, payload.rationale, '长期路径'), 48)
+  }
   const { sortedDates, tasksByDate } = collectPlanDays(payload)
   const scopeLabel = SCOPE_LABELS[String(payload.scope || 'goal')] || ''
   if (sortedDates.length === 0) {
@@ -292,6 +301,10 @@ function resolveDurationLabel(card) {
   const payload = card?.payload || {}
   const cardType = String(card?.card_type || '')
   if (cardType === 'plan_card') {
+    if (String(payload?.mode || '') === 'long_term') {
+      const phases = Array.isArray(payload?.phases) ? payload.phases : []
+      if (phases.length > 0) return `${phases.length} 阶段`
+    }
     const dayCount = countPlanDays(payload)
     if (dayCount > 0) return `${dayCount} 天`
     return ''

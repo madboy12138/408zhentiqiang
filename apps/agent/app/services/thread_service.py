@@ -16,6 +16,7 @@ from app.core.ids import coerce_uuid
 from app.generators.self_assessment import SelfAssessmentGenerator, SelfAssessmentInput, SelfAssessmentRowInput
 from app.models import Message, PlanTask, PracticeSession, SelfAssessment, Thread, ThreadEvent
 from app.orchestrator.nodes.guard import validate_message_content
+from app.proactive.plan_adjustment_check import maybe_emit_plan_adjustment_proactive_reminder
 from app.services.diagnostic_service import build_diagnostic_card
 from app.services.greeting_service import record_daily_home_visit
 from app.services.onboarding_service import derive_onboarding_stage
@@ -447,10 +448,14 @@ def build_thread_stream(
         if not thread:
             db.rollback()
             raise _not_found()
-        if last_event_id is None:
-            if thread.kind == "home":
+        if thread.kind == "home":
+            if last_event_id is None:
                 ensure_initial_home_messages(db, thread=thread, post_commit_callbacks=post_commit_callbacks)
-            elif thread.kind == "practice":
+            else:
+                sync_plan_adjustment_card_on_home(db, user_id=user_id, apply_existing_patch=True)
+            maybe_emit_plan_adjustment_proactive_reminder(db, user_id=user_id, thread=thread)
+        elif last_event_id is None:
+            if thread.kind == "practice":
                 ensure_initial_practice_thread_messages(db, thread=thread)
             elif thread.kind == "review":
                 ensure_initial_review_thread_messages(db, thread=thread)

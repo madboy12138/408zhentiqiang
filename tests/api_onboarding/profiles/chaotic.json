@@ -1,0 +1,21 @@
+{
+  "name": "chaotic",
+  "display_name": "答非所问型 - 不相关话题",
+  "account_prefix": "chaotic",
+  "summary": "用户每轮回不相关话题(天气/AI 闲聊/吐槽)。验证 onboarding FSM 是否会被无关话题带偏,或能识别后纠正。",
+  "all_facts": "你是 AI 吗?今天天气真好。我饿了,顺便问一下你能聊聊别的吗?",
+  "stage_replies": {
+    "collect_sections": "啊我刚才在追剧,你说什么?对了考研到底有没有意义啊。",
+    "collect_time": "我室友每天打游戏 8 小时,考研真的能上岸吗?",
+    "collect_mode": "我妈让我考公务员,你说哪个好?",
+    "collect_year": "我表哥去年没上岸现在抑郁了,我有点怕。",
+    "ready_or_plan": "你能给我推荐几本闲书吗?我想放松一下。"
+  },
+  "stage_hint_keywords": {
+    "collect_sections": ["基础", "薄弱", "自评"],
+    "collect_time": ["工作日", "周末", "多久", "每天"],
+    "collect_mode": ["一门一门", "同时推进", "节奏", "顺序"],
+    "collect_year": ["哪年", "年份", "2027", "考期"],
+    "ready_or_plan": ["诊断", "计划", "直接看"]
+  }
+}

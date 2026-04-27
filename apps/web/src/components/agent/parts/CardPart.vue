@@ -28,6 +28,9 @@ const props = defineProps({
 
 const renderer = computed(() => resolveCardRenderer(props.part))
 const summary = computed(() => getCardSummary(props.part))
+const focusHint = computed(() => {
+  return String(props.part?.card_type || '') === 'plan_adjustment_card' && props.part?.focus_hint === true
+})
 const surfaceOpen = ref(false)
 const {
   defaultMode: defaultSurfaceMode,
@@ -37,11 +40,12 @@ const {
 } = useSurfaceMode(computed(() => props.part))
 
 watch(
-  () => props.part?.card_id,
+  () => [props.part?.card_id, focusHint.value],
   () => {
-    surfaceOpen.value = false
+    surfaceOpen.value = focusHint.value
     resetSurfaceMode()
-  }
+  },
+  { immediate: true }
 )
 
 function openSurface() {
@@ -56,7 +60,7 @@ function closeSurface() {
 </script>
 
 <template>
-  <div class="card-part-shell" :data-open="surfaceOpen">
+  <div class="card-part-shell" :data-open="surfaceOpen" :data-focus-hint="focusHint">
     <CardSkeleton v-if="part.state === 'pending'" />
     <div v-else-if="!renderer" class="unsupported-card">
       <p>暂不支持的卡片：{{ part.card_type || 'unknown' }}</p>
@@ -65,6 +69,7 @@ function closeSurface() {
       <CardSummaryTile
         :card="part"
         :expanded="surfaceOpen"
+        :focus-hint="focusHint"
         @toggle="openSurface"
       />
       <CardOpenSurface
@@ -89,6 +94,10 @@ function closeSurface() {
   display: grid;
   gap: 0.55rem;
   min-width: 0;
+}
+
+.card-part-shell[data-focus-hint='true'] {
+  border-radius: var(--agent-radius-md);
 }
 
 .unsupported-card {

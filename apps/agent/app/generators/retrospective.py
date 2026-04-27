@@ -10,6 +10,7 @@ from app.cards.contracts import CardOrigin
 from app.cards.daily_retrospective import DAILY_RETROSPECTIVE_CARD_TYPE, DAILY_RETROSPECTIVE_CARD_VERSION
 from app.orchestrator.nodes.guard import validate_card_part, validate_card_patch, validate_card_payload
 from app.orchestrator.origin_assembler import OriginAssembler
+from app.services.plan.candidates import build_plan_candidate_source_explanation
 
 
 SUMMARY_ERROR_KEY = "_error"
@@ -77,6 +78,7 @@ class RetrospectivePayload(BaseModel):
     summary_error: str | None = None
     segments: dict
     agent_summary: dict | None = None
+    plan_adjustment_source_explanation: dict | None = None
     next_day_suggestions: list[str] = Field(default_factory=list)
     plan_adjustment_candidates: list[dict] = Field(default_factory=list)
     plan_adjustment_governance: dict = Field(default_factory=dict)
@@ -142,6 +144,7 @@ class RetrospectiveGenerator:
         payload = {
             "status": "active",
             "agent_summary": summary,
+            "plan_adjustment_source_explanation": build_plan_candidate_source_explanation(plan_adjustment_governance),
             "next_day_suggestions": suggestions,
             "plan_adjustment_candidates": candidates,
             "plan_adjustment_governance": dict(plan_adjustment_governance or {}),
@@ -170,6 +173,7 @@ class RetrospectiveGenerator:
             "payload": {
                 "plan_adjustment_candidates": list(plan_adjustment_candidates or []),
                 "plan_adjustment_governance": dict(plan_adjustment_governance or {}),
+                "plan_adjustment_source_explanation": build_plan_candidate_source_explanation(plan_adjustment_governance),
             },
             "actions": [
                 action.model_dump(mode="json")
@@ -237,6 +241,7 @@ class RetrospectiveGenerator:
                 "streak": data.streak,
             },
             agent_summary=data.agent_summary,
+            plan_adjustment_source_explanation=build_plan_candidate_source_explanation(data.plan_adjustment_governance),
             next_day_suggestions=data.next_day_suggestions,
             plan_adjustment_candidates=data.plan_adjustment_candidates,
             plan_adjustment_governance=data.plan_adjustment_governance,

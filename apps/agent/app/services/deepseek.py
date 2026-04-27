@@ -117,7 +117,7 @@ def _ensure_tool_calling_supported(model: str | None) -> None:
     if _is_tool_calling_unsupported_model(model):
         raise DeepSeekError(
             "model_tool_calling_unsupported",
-            "当前 DeepSeek 模型不支持工具调用，请改用 deepseek-v4-pro 或 deepseek-v4-flash",
+            "当前 LLM 模型不支持工具调用，请联系管理员检查模型配置。",
         )
 
 

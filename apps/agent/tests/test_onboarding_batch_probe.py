@@ -9,6 +9,14 @@ from app.services.deepseek import ToolCall
 from scripts import onboarding_batch_probe as probe
 
 
+_POINT_IDS_BY_SECTION = {
+    "DS": "ds.linear.array",
+    "CO": "co.number.representation",
+    "OS": "os.process.state",
+    "CN": "cn.arch.layering",
+}
+
+
 def test_generate_cases_is_reproducible_and_scaled() -> None:
     first = probe.generate_cases(count=30, seed=408)
     second = probe.generate_cases(count=30, seed=408)
@@ -96,7 +104,7 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
                     "mock_exam_year": None,
                     "title": f"{section} 基础任务 {index + 1}",
                     "estimated_minutes": 60,
-                    "point_ids": [f"408-{section}-1-1"],
+                    "point_ids": [_POINT_IDS_BY_SECTION[section]],
                     "narrative": "补基础并做少量练习。",
                 }
             )

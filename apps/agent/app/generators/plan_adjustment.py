@@ -10,6 +10,7 @@ from app.cards.contracts import CardOrigin
 from app.cards.plan_adjustment import PLAN_ADJUSTMENT_CARD_TYPE, PLAN_ADJUSTMENT_CARD_VERSION
 from app.core.time import now_utc
 from app.orchestrator.nodes.guard import validate_card_part, validate_card_patch
+from app.services.plan.candidates import build_plan_candidate_source_explanation
 
 
 PlanAdjustmentState = Literal["active", "completed"]
@@ -20,6 +21,7 @@ class PlanAdjustmentInput(BaseModel):
 
     candidates: list[dict] = Field(default_factory=list)
     governance_summary: dict = Field(default_factory=dict)
+    focus_hint: bool = False
     updated_at: datetime | str | None = None
     origin: CardOrigin | None = None
 
@@ -63,6 +65,7 @@ class PlanAdjustmentPayload(BaseModel):
     pending_count: int = Field(ge=0)
     candidates: list[PlanAdjustmentCandidateItem] = Field(default_factory=list)
     governance_summary: dict = Field(default_factory=dict)
+    source_explanation: dict | None = None
     updated_at: datetime | str
 
 
@@ -83,6 +86,7 @@ class PlanAdjustmentCard(BaseModel):
     card_type: Literal["plan_adjustment_card"] = PLAN_ADJUSTMENT_CARD_TYPE
     card_version: Literal["1.0"] = PLAN_ADJUSTMENT_CARD_VERSION
     state: PlanAdjustmentState
+    focus_hint: bool = False
     payload: PlanAdjustmentPayload
     actions: list[PlanAdjustmentAction]
     meta: dict
@@ -93,6 +97,7 @@ class PlanAdjustmentGenerator:
     def generate_card(self, data: PlanAdjustmentInput) -> dict:
         card = PlanAdjustmentCard(
             state=data.state,
+            focus_hint=bool(data.focus_hint),
             payload=self.payload(data),
             actions=self.actions(data.state),
             meta={"source": "system", "journey": "journey_plan_adjustment_center"},
@@ -104,6 +109,7 @@ class PlanAdjustmentGenerator:
         origin = data.origin or CardOrigin(type="analytical", refs=[], label="待确认计划建议")
         patch = {
             "state": data.state,
+            "focus_hint": bool(data.focus_hint),
             "payload": self.payload(data).model_dump(mode="json"),
             "actions": [action.model_dump(mode="json") for action in self.actions(data.state)],
             "origin": origin.model_dump(mode="json", exclude_none=True),
@@ -148,6 +154,7 @@ class PlanAdjustmentGenerator:
                 for candidate in data.candidates
             ],
             governance_summary=dict(data.governance_summary or {}),
+            source_explanation=build_plan_candidate_source_explanation(data.governance_summary),
             updated_at=data.updated_at or now_utc(),
         )
 

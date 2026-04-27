@@ -15,7 +15,7 @@ from app.services.onboarding.rules import (
     apply_extraction,
     smart_mode_proposal,
 )
-from app.services.onboarding.stage import OnboardingStage
+from app.services.onboarding.stage import LEVEL_DESCRIPTION, OnboardingStage
 from app.services.onboarding.state import OnboardingState
 from app.services.onboarding.time_context import default_exam_year
 
@@ -31,6 +31,15 @@ def _state(**overrides) -> OnboardingState:
 
 
 # -------------------- 字段质量校验 --------------------
+
+
+def test_level_descriptions_use_neutral_user_facing_copy() -> None:
+    combined = "\n".join(LEVEL_DESCRIPTION.values())
+
+    assert LEVEL_DESCRIPTION["none"] == "还没系统学过"
+    assert LEVEL_DESCRIPTION["basic"] == "基础比较薄"
+    assert "完全没碰过" not in combined
+    assert "皮毛" not in combined
 
 
 def test_partial_extraction_30_hour_rejected_2050_year_kept_separately() -> None:
@@ -50,7 +59,6 @@ def test_partial_extraction_30_hour_rejected_2050_year_kept_separately() -> None
     transition = apply_extraction(state, extraction)
 
     assert transition.committed.get("profile", {}).get("exam_year") == 2027
-    rejected_names = {name for name, _ in transition.rejected}
     # daily_minutes_combined 越界但走 ambiguity 路径不该 commit；这里只确保 weekday/weekend 没乱进
     assert "daily_minutes_weekday" not in transition.committed.get("profile", {})
 

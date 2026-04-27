@@ -21,9 +21,11 @@ _GENERATOR = PlanAdjustmentGenerator()
 
 
 def _input(db: Session, *, user_id: int, candidates: list[dict]) -> PlanAdjustmentInput:
+    governance_summary = build_plan_adjustment_governance_summary(db, user_id=user_id, candidates=candidates)
     return PlanAdjustmentInput(
         candidates=candidates,
-        governance_summary=build_plan_adjustment_governance_summary(db, user_id=user_id, candidates=candidates),
+        governance_summary=governance_summary,
+        focus_hint=int(governance_summary.get("visible_count") or 0) > 0,
     )
 
 

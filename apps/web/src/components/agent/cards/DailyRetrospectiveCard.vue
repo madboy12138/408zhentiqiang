@@ -24,6 +24,23 @@ const nextDaySuggestions = computed(() => Array.isArray(payload.value.next_day_s
 const planCandidates = computed(() => {
   return Array.isArray(payload.value.plan_adjustment_candidates) ? payload.value.plan_adjustment_candidates : []
 })
+const planSourceExplanation = computed(() => {
+  const value = payload.value.plan_adjustment_source_explanation
+  return value && typeof value === 'object' ? value : null
+})
+const planSourceFocus = computed(() => {
+  const focus = planSourceExplanation.value?.review_focus
+  if (!focus || typeof focus !== 'object') return ''
+  return focus.point_name || focus.title || ''
+})
+const planSourceBreakdownRows = computed(() => {
+  const breakdown = planSourceExplanation.value?.source_breakdown
+  if (!breakdown || typeof breakdown !== 'object') return []
+  return Object.entries(breakdown)
+    .filter(([source]) => source)
+    .map(([source, count]) => ({ source, count: Number(count || 0) }))
+})
+const hasPlanSourceExplanation = computed(() => Boolean(planSourceExplanation.value?.explanation) || planSourceBreakdownRows.value.length > 0)
 const isPending = computed(() => props.card?.state === 'pending')
 const isError = computed(() => Boolean(payload.value.summary_error))
 const isCompleted = computed(() => props.card?.state === 'completed')
@@ -244,6 +261,18 @@ watch(
       <p class="summary-copy">{{ agentSummary.affirmation || '正在生成评价摘要。' }}</p>
       <p class="summary-copy">{{ agentSummary.issue || '正在整理今日偏差。' }}</p>
       <p class="summary-copy">{{ agentSummary.suggestion || '正在生成可执行建议。' }}</p>
+      <div v-if="hasPlanSourceExplanation" class="source-note">
+        <div class="source-head">
+          <h4>为什么有这些建议</h4>
+          <span v-if="planSourceFocus">{{ planSourceFocus }}</span>
+        </div>
+        <p v-if="planSourceExplanation?.explanation" class="summary-copy">{{ planSourceExplanation.explanation }}</p>
+        <div v-if="planSourceBreakdownRows.length" class="source-chip-list">
+          <span v-for="row in planSourceBreakdownRows" :key="row.source" class="source-chip">
+            {{ row.source }} × {{ row.count }}
+          </span>
+        </div>
+      </div>
       <ul v-if="nextDaySuggestions.length" class="suggestion-list">
         <li v-for="suggestion in nextDaySuggestions" :key="suggestion">{{ suggestion }}</li>
       </ul>
@@ -500,6 +529,51 @@ watch(
 
 .summary-block {
   background: var(--agent-paper);
+}
+
+.source-note {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.45rem;
+}
+
+.source-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.source-head h4 {
+  margin: 0;
+  color: var(--agent-warn);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.source-head span {
+  color: var(--agent-warn);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.source-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.45rem;
+  padding: 0 0.45rem;
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-white);
+  color: var(--agent-ink-3);
+  font-size: 0.72rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .candidate-row {

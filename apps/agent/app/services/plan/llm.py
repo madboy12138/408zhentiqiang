@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID
@@ -22,19 +22,22 @@ from app.services.deepseek import DeepSeekError, ToolCall, request_tool_completi
 from app.services.plan.arc import default_learning_mode_for_phase, get_exam_date, natural_week_window
 from app.services.plan.phases import PlanPhase, is_foundation_cold_start, phase_for_days_until_exam
 from app.services.plan.repair import build_repair_messages
+from app.services.syllabus_service import valid_point_ids
 
 
 PLAN_GENERATION_FALLBACK_RATIONALE = "计划暂未生成完整。可以稍后重新生成计划。"
 PLAN_VALIDATION_MESSAGE = "计划生成结果未通过校验，请点击重新生成。"
 PLAN_TOOL_NAME = "submit_plan"
+LONG_TERM_OUTLINE_TOOL_NAME = "submit_long_term_outline"
 PLAN_TOOL_CHOICE = {"type": "function", "function": {"name": PLAN_TOOL_NAME}}
+LONG_TERM_OUTLINE_TOOL_CHOICE = {"type": "function", "function": {"name": LONG_TERM_OUTLINE_TOOL_NAME}}
 PLAN_THINKING_DISABLED = {"type": "disabled"}
 PLAN_USER_MESSAGES = {
     "http_400": "计划生成模型配置不兼容，请检查 DeepSeek 模型配置后重新生成。",
     "timeout": "计划生成超时，请稍后重新生成。",
     "missing_tool_call": "计划生成结果不完整，请点击重新生成。",
-    "model_tool_calling_unsupported": "当前计划生成模型不支持计划生成，请改用 deepseek-v4-pro 或 deepseek-v4-flash 后重新生成。",
-    "missing_api_key": "计划生成暂不可用，请检查 DeepSeek API Key 后重试。",
+    "model_tool_calling_unsupported": "当前计划生成模型不支持工具调用，请联系管理员检查 LLM 配置。",
+    "missing_api_key": "计划生成暂不可用，请联系管理员检查 LLM API Key 配置。",
     "invalid_json": "计划生成结果不完整，请点击重新生成。",
     "unexpected_tool_call": "计划生成结果不完整，请点击重新生成。",
     "plan_validation_failed": PLAN_VALIDATION_MESSAGE,
@@ -97,6 +100,71 @@ PLAN_TOOL_SCHEMA: list[dict[str, Any]] = [
         },
     }
 ]
+LONG_TERM_OUTLINE_TOOL_SCHEMA: list[dict[str, Any]] = [
+    {
+        "type": "function",
+        "function": {
+            "name": LONG_TERM_OUTLINE_TOOL_NAME,
+            "description": "提交 408 考研长期三阶段路径 outline JSON。",
+            "parameters": {
+                "type": "object",
+                "required": ["rationale", "phases"],
+                "properties": {
+                    "rationale": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "phases": {
+                        "type": "array",
+                        "minItems": 3,
+                        "maxItems": 3,
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "phase_id",
+                                "phase_name",
+                                "start_date",
+                                "end_date",
+                                "primary_subjects",
+                                "goals",
+                                "key_milestones",
+                            ],
+                            "properties": {
+                                "phase_id": {
+                                    "type": "string",
+                                    "enum": ["foundation", "intensive", "sprint"],
+                                },
+                                "phase_name": {
+                                    "type": "string",
+                                    "enum": ["基础期", "强化期", "冲刺期"],
+                                },
+                                "start_date": {"type": "string", "format": "date"},
+                                "end_date": {"type": "string", "format": "date"},
+                                "primary_subjects": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 4,
+                                    "items": {"type": "string", "enum": ["DS", "OS", "CN", "CO"]},
+                                },
+                                "goals": {
+                                    "type": "array",
+                                    "minItems": 3,
+                                    "maxItems": 5,
+                                    "items": {"type": "string", "minLength": 1, "maxLength": 30},
+                                },
+                                "key_milestones": {
+                                    "type": "array",
+                                    "minItems": 1,
+                                    "maxItems": 3,
+                                    "items": {"type": "string", "minLength": 1, "maxLength": 60},
+                                },
+                            },
+                            "additionalProperties": False,
+                        },
+                    },
+                },
+                "additionalProperties": False,
+            },
+        },
+    }
+]
 
 
 class GeneratedPlanTask(BaseModel):
@@ -140,6 +208,66 @@ class PlanGenerationOutcome(BaseModel):
     status: Literal["succeeded", "failed"]
     rationale: str
     tasks: list[GeneratedPlanTask] = Field(default_factory=list)
+    request_json: dict
+    response_json: dict | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+
+
+class GeneratedLongTermPhase(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    phase_id: Literal["foundation", "intensive", "sprint"]
+    phase_name: str = Field(min_length=1, max_length=16)
+    start_date: date
+    end_date: date
+    primary_subjects: list[Literal["DS", "OS", "CN", "CO"]] = Field(min_length=1, max_length=4)
+    goals: list[str] = Field(min_length=3, max_length=5)
+    key_milestones: list[str] = Field(min_length=1, max_length=3)
+
+    @model_validator(mode="after")
+    def validate_phase_shape(self) -> "GeneratedLongTermPhase":
+        expected_names = {
+            "foundation": "基础期",
+            "intensive": "强化期",
+            "sprint": "冲刺期",
+        }
+        if self.phase_name != expected_names[self.phase_id]:
+            raise ValueError("phase_name must match phase_id")
+        if self.end_date < self.start_date:
+            raise ValueError("end_date cannot be earlier than start_date")
+        if len(set(self.primary_subjects)) != len(self.primary_subjects):
+            raise ValueError("primary_subjects must not contain duplicates")
+        for goal in self.goals:
+            if len(str(goal)) > 30:
+                raise ValueError("goal must be at most 30 chars")
+        for milestone in self.key_milestones:
+            if len(str(milestone)) > 60:
+                raise ValueError("key_milestone must be at most 60 chars")
+        return self
+
+
+class GeneratedLongTermOutline(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    rationale: str = Field(min_length=1, max_length=200)
+    phases: list[GeneratedLongTermPhase] = Field(min_length=3, max_length=3)
+
+    @model_validator(mode="after")
+    def validate_phase_order(self) -> "GeneratedLongTermOutline":
+        expected = ["foundation", "intensive", "sprint"]
+        actual = [phase.phase_id for phase in self.phases]
+        if actual != expected:
+            raise ValueError("phases must be ordered foundation/intensive/sprint")
+        return self
+
+
+class LongTermOutlineOutcome(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    status: Literal["succeeded", "failed"]
+    rationale: str
+    phases: list[GeneratedLongTermPhase] = Field(default_factory=list)
     request_json: dict
     response_json: dict | None = None
     error_code: str | None = None
@@ -282,6 +410,124 @@ def _fallback_outcome(*, request_json: dict, code: str, message: str) -> PlanGen
     )
 
 
+def _fallback_long_term_outline_outcome(*, request_json: dict, code: str, message: str) -> LongTermOutlineOutcome:
+    user_message = PLAN_USER_MESSAGES.get(code) or "计划生成失败，请稍后重新生成。"
+    return LongTermOutlineOutcome(
+        status="failed",
+        rationale=PLAN_GENERATION_FALLBACK_RATIONALE,
+        phases=[],
+        request_json=request_json,
+        response_json=None,
+        error_code=code,
+        error_message=user_message,
+    )
+
+
+def _phase_window_payload(*, phase_id: str, phase_name: str, start_date: date, end_date: date) -> dict:
+    return {
+        "phase_id": phase_id,
+        "phase_name": phase_name,
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+    }
+
+
+def _long_term_phase_windows(*, valid_from: date, exam_date: date) -> list[dict]:
+    total_days = max(1, (exam_date - valid_from).days + 1)
+    if total_days <= 3:
+        foundation_days = 1
+        intensive_days = 1 if total_days >= 2 else 0
+        sprint_days = max(0, total_days - foundation_days - intensive_days)
+    else:
+        sprint_days = min(total_days - 2, max(30, round(total_days * 0.10)))
+        remaining = total_days - sprint_days
+        foundation_days = max(1, round(remaining * 2 / 3))
+        intensive_days = max(1, remaining - foundation_days)
+        if foundation_days + intensive_days + sprint_days > total_days:
+            foundation_days = max(1, total_days - intensive_days - sprint_days)
+        if foundation_days + intensive_days + sprint_days < total_days:
+            intensive_days += total_days - foundation_days - intensive_days - sprint_days
+
+    foundation_start = valid_from
+    foundation_end = foundation_start + timedelta(days=foundation_days - 1)
+    intensive_start = foundation_end + timedelta(days=1)
+    intensive_end = intensive_start + timedelta(days=max(0, intensive_days - 1))
+    sprint_start = intensive_end + timedelta(days=1)
+    sprint_end = exam_date
+    return [
+        _phase_window_payload(
+            phase_id="foundation",
+            phase_name="基础期",
+            start_date=foundation_start,
+            end_date=foundation_end,
+        ),
+        _phase_window_payload(
+            phase_id="intensive",
+            phase_name="强化期",
+            start_date=intensive_start,
+            end_date=intensive_end,
+        ),
+        _phase_window_payload(
+            phase_id="sprint",
+            phase_name="冲刺期",
+            start_date=sprint_start,
+            end_date=sprint_end,
+        ),
+    ]
+
+
+def _validate_long_term_application_rules(
+    outline: GeneratedLongTermOutline,
+    *,
+    phase_windows: list[dict],
+) -> None:
+    errors: list[dict] = []
+    for index, phase in enumerate(outline.phases):
+        expected = phase_windows[index]
+        if phase.phase_id != expected["phase_id"]:
+            _append_application_error(
+                errors,
+                loc=("phases", index, "phase_id"),
+                message="phase_id must match phase_windows order",
+            )
+        if phase.phase_name != expected["phase_name"]:
+            _append_application_error(
+                errors,
+                loc=("phases", index, "phase_name"),
+                message="phase_name must match phase_windows",
+            )
+        if phase.start_date.isoformat() != expected["start_date"] or phase.end_date.isoformat() != expected["end_date"]:
+            _append_application_error(
+                errors,
+                loc=("phases", index, "date_range"),
+                message="phase dates must match phase_windows",
+            )
+
+    for previous, current in zip(outline.phases, outline.phases[1:], strict=False):
+        expected_start = previous.end_date + timedelta(days=1)
+        if current.start_date != expected_start:
+            _append_application_error(
+                errors,
+                loc=("phases", current.phase_id, "start_date"),
+                message="phase dates must be contiguous and monotonic",
+            )
+
+    sprint = outline.phases[-1]
+    sprint_days = (sprint.end_date - sprint.start_date).days + 1
+    total_days = (
+        date.fromisoformat(phase_windows[-1]["end_date"]) - date.fromisoformat(phase_windows[0]["start_date"])
+    ).days + 1
+    if total_days >= 30 and sprint_days < 30:
+        _append_application_error(
+            errors,
+            loc=("phases", "sprint", "date_range"),
+            message="sprint phase must contain at least 30 days",
+        )
+
+    if errors:
+        raise PlanApplicationValidationError("long term outline application rules failed", errors=errors)
+
+
 def _available_minutes_for_date(day: date, context: dict) -> int:
     rules = context.get("plan_rules") if isinstance(context.get("plan_rules"), dict) else {}
     if day.weekday() >= 5:
@@ -311,6 +557,7 @@ def _validate_plan_application_rules(
         )
 
     tasks_by_date: dict[date, list[GeneratedPlanTask]] = defaultdict(list)
+    allowed_point_ids = valid_point_ids()
     for task in plan.tasks:
         tasks_by_date[task.date].append(task)
         if (valid_from is not None and task.date < valid_from) or (
@@ -333,6 +580,20 @@ def _validate_plan_application_rules(
                 loc=("tasks", task.date.isoformat(), task.title),
                 message=f"{task.task_type} estimated_minutes must be at most 120",
             )
+        if task.task_type != "mock_exam":
+            if not task.point_ids:
+                _append_application_error(
+                    errors,
+                    loc=("tasks", task.date.isoformat(), task.title, "point_ids"),
+                    message="non mock_exam task requires at least one point_id",
+                )
+            unknown_point_ids = [point_id for point_id in task.point_ids if point_id not in allowed_point_ids]
+            if unknown_point_ids:
+                _append_application_error(
+                    errors,
+                    loc=("tasks", task.date.isoformat(), task.title, "point_ids"),
+                    message=f"point_ids must exist in syllabus: {', '.join(unknown_point_ids[:5])}",
+                )
 
     for day, items in tasks_by_date.items():
         if len(items) > 4:
@@ -377,6 +638,12 @@ def _validated_tool_arguments(tool_call: ToolCall) -> dict:
     return tool_call.arguments
 
 
+def _validated_long_term_outline_tool_arguments(tool_call: ToolCall) -> dict:
+    if tool_call.name != LONG_TERM_OUTLINE_TOOL_NAME:
+        raise DeepSeekError("unexpected_tool_call", "DeepSeek 返回了不支持的长期计划 tool_call")
+    return tool_call.arguments
+
+
 async def _request_plan_tool(messages: list[dict], *, max_retries: int | None = None) -> dict:
     model = settings.deepseek_generator_model
     effective_max_retries = max_retries
@@ -395,9 +662,37 @@ async def _request_plan_tool(messages: list[dict], *, max_retries: int | None = 
     return _validated_tool_arguments(tool_call)
 
 
+async def _request_long_term_outline_tool(messages: list[dict], *, max_retries: int | None = None) -> dict:
+    model = settings.deepseek_generator_model
+    effective_max_retries = max_retries
+    if effective_max_retries is None:
+        effective_max_retries = max(1, int(settings.llm_plan_max_retries))
+    tool_call = await request_tool_completion(
+        messages=messages,
+        tools=LONG_TERM_OUTLINE_TOOL_SCHEMA,
+        timeout_seconds=settings.llm_plan_timeout_seconds,
+        temperature=0.2,
+        max_retries=effective_max_retries,
+        model=model,
+        tool_choice=LONG_TERM_OUTLINE_TOOL_CHOICE,
+        thinking=PLAN_THINKING_DISABLED,
+    )
+    return _validated_long_term_outline_tool_arguments(tool_call)
+
+
 def _parse_and_validate_arguments(raw: dict, *, context: dict, min_tasks: int) -> GeneratedPlan:
     parsed = GeneratedPlan.model_validate(raw)
     _validate_plan_application_rules(parsed, context=context, min_tasks=min_tasks)
+    return parsed
+
+
+def _parse_and_validate_long_term_outline_arguments(
+    raw: dict,
+    *,
+    phase_windows: list[dict],
+) -> GeneratedLongTermOutline:
+    parsed = GeneratedLongTermOutline.model_validate(raw)
+    _validate_long_term_application_rules(parsed, phase_windows=phase_windows)
     return parsed
 
 
@@ -417,6 +712,83 @@ async def _parse_with_repair(messages: list[dict], *, context: dict, min_tasks: 
             "repair": repaired_raw,
             "repaired": True,
         }
+
+
+def _resolve_exam_year(context: dict, exam_year: int | None) -> int:
+    if exam_year is not None:
+        return int(exam_year)
+    profile = context.get("profile") if isinstance(context.get("profile"), dict) else {}
+    if profile.get("exam_year"):
+        return int(profile["exam_year"])
+    return int(settings.default_exam_date.year)
+
+
+async def generate_long_term_outline_preview(
+    *,
+    user_id: int,
+    request_context: dict | None = None,
+    valid_from: date | None = None,
+    exam_year: int | None = None,
+    diagnostic_test_id: str | None = None,
+) -> LongTermOutlineOutcome:
+    start_date = valid_from or now_utc().astimezone(SHANGHAI_TZ).date()
+    prompt_meta, prompt_text = load_prompt("plan_long_term.md")
+    loaded_context = request_context
+    if loaded_context is None:
+        loaded_context = await asyncio.to_thread(
+            _load_plan_context_sync,
+            user_id=user_id,
+            diagnostic_test_id=diagnostic_test_id,
+        )
+    resolved_exam_year = _resolve_exam_year(loaded_context, exam_year)
+    exam_date = get_exam_date(resolved_exam_year)
+    phase_windows = _long_term_phase_windows(valid_from=start_date, exam_date=exam_date)
+    request_json = {
+        "prompt_version": prompt_meta.get("version") or settings.llm_plan_prompt_version,
+        "model": settings.deepseek_generator_model,
+        "tool_calling": True,
+        "thinking": PLAN_THINKING_DISABLED,
+        "valid_from": start_date.isoformat(),
+        "valid_to": exam_date.isoformat(),
+        "exam_year": resolved_exam_year,
+        "exam_date": exam_date.isoformat(),
+        "phase_windows": phase_windows,
+        "context": loaded_context,
+    }
+    messages = [
+        {"role": "system", "content": prompt_text},
+        {
+            "role": "user",
+            "content": json.dumps(request_json, ensure_ascii=False),
+        },
+    ]
+
+    if settings.agent_force_action_error == "llm_plan":
+        return _fallback_long_term_outline_outcome(
+            request_json=request_json,
+            code="plan_validation_failed",
+            message=PLAN_VALIDATION_MESSAGE,
+        )
+
+    try:
+        raw = await _request_long_term_outline_tool(messages)
+        parsed = _parse_and_validate_long_term_outline_arguments(raw, phase_windows=phase_windows)
+    except DeepSeekError as exc:
+        return _fallback_long_term_outline_outcome(request_json=request_json, code=exc.code, message=exc.message)
+    except (ValidationError, PlanApplicationValidationError):
+        return _fallback_long_term_outline_outcome(
+            request_json=request_json,
+            code="plan_validation_failed",
+            message=PLAN_VALIDATION_MESSAGE,
+        )
+
+    return LongTermOutlineOutcome(
+        status="succeeded",
+        rationale=parsed.rationale,
+        phases=parsed.phases,
+        request_json=request_json,
+        response_json=raw,
+    )
 
 
 async def generate_plan_preview(

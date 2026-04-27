@@ -17,6 +17,23 @@ const errorText = ref('')
 
 const payload = computed(() => props.card?.payload || {})
 const candidates = computed(() => Array.isArray(payload.value.candidates) ? payload.value.candidates : [])
+const sourceExplanation = computed(() => {
+  const value = payload.value.source_explanation
+  return value && typeof value === 'object' ? value : null
+})
+const sourceFocus = computed(() => {
+  const focus = sourceExplanation.value?.review_focus
+  if (!focus || typeof focus !== 'object') return ''
+  return focus.point_name || focus.title || ''
+})
+const sourceBreakdownRows = computed(() => {
+  const breakdown = sourceExplanation.value?.source_breakdown
+  if (!breakdown || typeof breakdown !== 'object') return []
+  return Object.entries(breakdown)
+    .filter(([source]) => source)
+    .map(([source, count]) => ({ source, count: Number(count || 0) }))
+})
+const hasSourceExplanation = computed(() => Boolean(sourceExplanation.value?.explanation) || sourceBreakdownRows.value.length > 0)
 const isCompleted = computed(() => String(props.card?.state || '') === 'completed')
 const actionMap = computed(() => {
   const actions = Array.isArray(props.card?.actions) ? props.card.actions : []
@@ -97,6 +114,19 @@ async function runCandidateAction(actionId, candidate) {
       <span class="count-badge">{{ Number(payload.pending_count || candidates.length || 0) }} 项</span>
     </header>
 
+    <section v-if="hasSourceExplanation" class="source-block">
+      <div class="source-head">
+        <h4>为什么有这条建议</h4>
+        <span v-if="sourceFocus">{{ sourceFocus }}</span>
+      </div>
+      <p v-if="sourceExplanation?.explanation" class="source-copy">{{ sourceExplanation.explanation }}</p>
+      <div v-if="sourceBreakdownRows.length" class="source-chip-list">
+        <span v-for="row in sourceBreakdownRows" :key="row.source" class="source-chip">
+          {{ row.source }} × {{ row.count }}
+        </span>
+      </div>
+    </section>
+
     <div v-if="candidates.length" class="candidate-list">
       <section
         v-for="candidate in candidates"
@@ -154,6 +184,60 @@ async function runCandidateAction(actionId, candidate) {
   justify-content: space-between;
   gap: 0.7rem;
   align-items: flex-start;
+}
+
+.source-block {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.65rem 0.7rem;
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-plan-bg);
+}
+
+.source-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.source-head h4 {
+  margin: 0;
+  color: var(--agent-plan);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.source-head span {
+  color: var(--agent-plan);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.source-copy {
+  margin: 0;
+  color: var(--agent-ink-2);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.source-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.source-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.45rem;
+  padding: 0 0.45rem;
+  border-radius: var(--agent-radius-sm);
+  background: var(--agent-white);
+  color: var(--agent-ink-3);
+  font-size: 0.72rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .card-kicker {

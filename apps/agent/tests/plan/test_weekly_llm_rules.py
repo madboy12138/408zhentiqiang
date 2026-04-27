@@ -10,6 +10,14 @@ from app.services.plan import generate_plan_preview
 from app.services.plan.llm import PLAN_TOOL_NAME
 
 
+_POINT_IDS_BY_SECTION = {
+    "DS": "ds.linear.array",
+    "CO": "co.number.representation",
+    "OS": "os.process.state",
+    "CN": "cn.arch.layering",
+}
+
+
 @pytest.mark.asyncio
 async def test_generate_plan_preview_uses_natural_week_window(monkeypatch) -> None:
     captured = []
@@ -168,7 +176,7 @@ def _plan_arguments(start: date, *, count: int = 7, include_review: bool) -> dic
                 "mock_exam_year": None,
                 "title": f"{section} {task_type} {index + 1}",
                 "estimated_minutes": 60,
-                "point_ids": [f"{section.lower()}.demo.point"],
+                "point_ids": [_POINT_IDS_BY_SECTION[section]],
                 "narrative": "完成本周计划任务。",
             }
         )

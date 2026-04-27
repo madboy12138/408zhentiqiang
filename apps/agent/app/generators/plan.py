@@ -18,7 +18,7 @@ from app.orchestrator.nodes.guard import validate_card_part
 from app.orchestrator.origin_assembler import OriginAssembler
 
 
-PlanMode = Literal["long_term", "mid_term", "today"]
+PlanMode = Literal["long_term", "weekly", "mid_term", "today"]
 PlanScope = Literal["user", "goal", "subject"]
 PlanConfidenceLevel = Literal["high", "medium", "low"]
 PlanCardState = Literal["pending", "active", "completed", "error", "failed"]
@@ -85,10 +85,28 @@ class PlanTaskInput(BaseModel):
         )
 
 
+class PlanPhaseInput(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    phase_id: Literal["foundation", "intensive", "sprint"]
+    phase_name: str = Field(min_length=1, max_length=16)
+    start_date: date
+    end_date: date
+    primary_subjects: list[Literal["DS", "OS", "CN", "CO"]] = Field(default_factory=list, max_length=4)
+    goals: list[str] = Field(default_factory=list, max_length=5)
+    key_milestones: list[str] = Field(default_factory=list, max_length=3)
+
+    @model_validator(mode="after")
+    def valid_range_must_be_ordered(self) -> "PlanPhaseInput":
+        if self.end_date < self.start_date:
+            raise ValueError("end_date cannot be earlier than start_date")
+        return self
+
+
 class PlanCardInput(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    plan_id: str = Field(min_length=1)
+    plan_id: str | None = Field(default=None, min_length=1)
     valid_from: date
     valid_to: date
     is_active: bool = False
@@ -98,6 +116,7 @@ class PlanCardInput(BaseModel):
     confidence_level: PlanConfidenceLevel = PLAN_CARD_DEFAULT_CONFIDENCE
     rationale: str | None = Field(default=None, max_length=240)
     tasks: list[PlanTaskInput] = Field(default_factory=list)
+    phases: list[PlanPhaseInput] = Field(default_factory=list)
     is_first_plan: bool = False
     is_template: bool = False
     rollover: dict | None = None
@@ -109,6 +128,10 @@ class PlanCardInput(BaseModel):
     def valid_range_must_be_ordered(self) -> "PlanCardInput":
         if self.valid_to < self.valid_from:
             raise ValueError("valid_to cannot be earlier than valid_from")
+        if self.mode != "long_term" and not self.plan_id:
+            raise ValueError("plan_id is required for weekly plan cards")
+        if self.mode == "long_term" and len(self.phases) != 3:
+            raise ValueError("long_term plan cards require exactly 3 phases")
         return self
 
 
@@ -132,6 +155,7 @@ class PlanGenerationResultPatchInput(BaseModel):
     confidence_level: PlanConfidenceLevel = PLAN_CARD_DEFAULT_CONFIDENCE
     rationale: str = Field(min_length=1, max_length=240)
     tasks: list[PlanTaskInput] = Field(default_factory=list)
+    phases: list[PlanPhaseInput] = Field(default_factory=list)
     error: PlanErrorPayload | None = None
     state: Literal["active", "completed"] = "active"
     is_template: bool = False
@@ -143,6 +167,8 @@ class PlanGenerationResultPatchInput(BaseModel):
     def valid_range_must_be_ordered(self) -> "PlanGenerationResultPatchInput":
         if self.valid_to < self.valid_from:
             raise ValueError("valid_to cannot be earlier than valid_from")
+        if self.mode == "long_term" and self.error is None and len(self.phases) != 3:
+            raise ValueError("successful long_term patches require exactly 3 phases")
         return self
 
 
@@ -164,6 +190,18 @@ class PlanTaskPayload(BaseModel):
     completed: bool = False
 
 
+class PlanPhasePayload(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    phase_id: Literal["foundation", "intensive", "sprint"]
+    phase_name: str
+    start_date: date
+    end_date: date
+    primary_subjects: list[str] = Field(default_factory=list)
+    goals: list[str] = Field(default_factory=list)
+    key_milestones: list[str] = Field(default_factory=list)
+
+
 class PlanCardPayload(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -176,7 +214,8 @@ class PlanCardPayload(BaseModel):
     valid_to: date | None = None
     confidence_level: PlanConfidenceLevel = PLAN_CARD_DEFAULT_CONFIDENCE
     rationale: str
-    tasks: list[PlanTaskPayload] = Field(default_factory=list)
+    tasks: list[PlanTaskPayload] | None = None
+    phases: list[PlanPhasePayload] | None = None
     error: PlanErrorPayload | None = None
     adopted_at: str | None = None
     is_template: bool = False
@@ -186,6 +225,13 @@ class PlanCardPayload(BaseModel):
     def valid_range_must_be_ordered(self) -> "PlanCardPayload":
         if self.valid_from is not None and self.valid_to is not None and self.valid_to < self.valid_from:
             raise ValueError("valid_to cannot be earlier than valid_from")
+        if self.mode == "long_term":
+            if self.phases is None:
+                raise ValueError("long_term payload requires phases")
+            if self.tasks:
+                raise ValueError("long_term payload must not contain tasks")
+        elif self.tasks is None:
+            raise ValueError("weekly payload requires tasks")
         return self
 
 
@@ -214,6 +260,7 @@ class PlanCard(BaseModel):
 
 class PlanGenerator:
     def generate_pending_card(self, data: PendingPlanInput) -> dict:
+        is_long_term = data.mode == "long_term"
         payload = PlanCardPayload(
             mode=data.mode,
             scope=data.scope,
@@ -221,12 +268,13 @@ class PlanGenerator:
             generation_id=data.generation_id,
             confidence_level=data.confidence_level,
             rationale=data.rationale,
-            tasks=[],
+            tasks=None if is_long_term else [],
+            phases=[] if is_long_term else None,
         )
         card = PlanCard(
             state="pending",
             payload=payload,
-            actions=[self.regenerate_action()],
+            actions=[] if is_long_term else [self.regenerate_action()],
             meta=self.meta(is_first_plan=data.is_first_plan),
             origin=data.origin or OriginAssembler.for_plan(
                 diagnostic_test_id=data.diagnostic_test_id,
@@ -237,7 +285,8 @@ class PlanGenerator:
         return self._validated(card, force_diagnostic_test_id=True)
 
     def generate_plan_card(self, data: PlanCardInput) -> dict:
-        rationale = data.rationale or "已生成本周学习计划。"
+        is_long_term = data.mode == "long_term"
+        rationale = data.rationale or ("已生成长期备考路径。" if is_long_term else "已生成本周学习计划。")
         payload = PlanCardPayload(
             mode=data.mode,
             scope=data.scope,
@@ -246,7 +295,8 @@ class PlanGenerator:
             valid_to=data.valid_to,
             confidence_level=data.confidence_level,
             rationale=rationale,
-            tasks=[self.serialize_task(task) for task in data.tasks],
+            tasks=None if is_long_term else [self.serialize_task(task) for task in data.tasks],
+            phases=[self.serialize_phase(phase) for phase in data.phases] if is_long_term else None,
             is_template=data.is_template,
             rollover=data.rollover,
         )
@@ -254,7 +304,11 @@ class PlanGenerator:
         card = PlanCard(
             state=state,
             payload=payload,
-            actions=self.management_actions() if data.is_active else self.active_actions(plan_available=True),
+            actions=[]
+            if is_long_term
+            else self.management_actions()
+            if data.is_active
+            else self.active_actions(plan_available=True),
             meta=self.meta(is_first_plan=data.is_first_plan),
             origin=data.origin or OriginAssembler.for_plan(
                 diagnostic_test_id=data.diagnostic_test_id,
@@ -265,6 +319,7 @@ class PlanGenerator:
         return self._validated(card)
 
     def generate_result_patch(self, data: PlanGenerationResultPatchInput) -> dict:
+        is_long_term = data.mode == "long_term"
         payload = PlanCardPayload(
             mode=data.mode,
             scope=data.scope,
@@ -275,7 +330,8 @@ class PlanGenerator:
             valid_to=data.valid_to,
             confidence_level=data.confidence_level,
             rationale=data.rationale,
-            tasks=[self.serialize_task(task) for task in data.tasks],
+            tasks=None if is_long_term else [self.serialize_task(task) for task in data.tasks],
+            phases=[self.serialize_phase(phase) for phase in data.phases] if is_long_term else None,
             error=data.error,
             is_template=data.is_template,
             rollover=data.rollover,
@@ -285,12 +341,15 @@ class PlanGenerator:
         return {
             "state": data.state,
             "payload": payload_data,
-            "actions": self.management_actions()
+            "actions": []
+            if is_long_term
+            else self.management_actions()
             if data.state == "completed" and data.plan_id is not None
             else self.active_actions(plan_available=data.plan_id is not None),
         }
 
     def generate_pending_patch(self, data: PendingPlanInput, *, clear_plan_fields: bool = False) -> dict:
+        is_long_term = data.mode == "long_term"
         payload = PlanCardPayload(
             mode=data.mode,
             scope=data.scope,
@@ -298,12 +357,17 @@ class PlanGenerator:
             generation_id=data.generation_id,
             confidence_level=data.confidence_level,
             rationale=data.rationale,
-            tasks=[],
+            tasks=None if is_long_term else [],
+            phases=[] if is_long_term else None,
         )
         payload_data = self._payload_data(payload, force_diagnostic_test_id=True)
         if clear_plan_fields:
             payload_data.update({"plan_id": None, "valid_from": None, "valid_to": None, "error": None})
-        return {"state": "pending", "payload": payload_data, "actions": [self.regenerate_action()]}
+        return {
+            "state": "pending",
+            "payload": payload_data,
+            "actions": [] if is_long_term else [self.regenerate_action()],
+        }
 
     @staticmethod
     def regenerate_action() -> dict:
@@ -337,6 +401,11 @@ class PlanGenerator:
         task_input = task if isinstance(task, PlanTaskInput) else PlanTaskInput.model_validate(task)
         return PlanTaskPayload(**task_input.model_dump(mode="python")).model_dump(mode="json")
 
+    @staticmethod
+    def serialize_phase(phase: PlanPhaseInput | dict) -> dict:
+        phase_input = phase if isinstance(phase, PlanPhaseInput) else PlanPhaseInput.model_validate(phase)
+        return PlanPhasePayload(**phase_input.model_dump(mode="python")).model_dump(mode="json")
+
     @classmethod
     def _validated(cls, card: PlanCard, *, force_diagnostic_test_id: bool = False) -> dict:
         data = card.model_dump(mode="json", exclude_none=True)
@@ -347,7 +416,10 @@ class PlanGenerator:
     @staticmethod
     def _payload_data(payload: PlanCardPayload, *, force_diagnostic_test_id: bool = False) -> dict:
         data = payload.model_dump(mode="json", exclude_none=True)
-        data["tasks"] = [task.model_dump(mode="json") for task in payload.tasks]
+        if payload.tasks is not None:
+            data["tasks"] = [task.model_dump(mode="json") for task in payload.tasks]
+        if payload.phases is not None:
+            data["phases"] = [phase.model_dump(mode="json") for phase in payload.phases]
         if force_diagnostic_test_id:
             data["diagnostic_test_id"] = payload.diagnostic_test_id
         return data

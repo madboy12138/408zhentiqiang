@@ -21,6 +21,7 @@ const props = defineProps({
   tone: { type: String, default: '' },
   deprecated: { type: Boolean, default: null },
   versionBadge: { type: String, default: '' },
+  focusHint: { type: Boolean, default: false },
   originTrail: {
     type: Object,
     default: null
@@ -51,6 +52,7 @@ const resolved = computed(() => ({
     :data-tone="resolved.tone"
     :data-expanded="expanded"
     :data-deprecated="resolved.deprecated"
+    :data-focus-hint="focusHint"
     :data-version-flag="resolved.versionBadge ? 'updated' : ''"
     :aria-expanded="expanded"
     @click="emit('toggle')"
@@ -210,6 +212,11 @@ const resolved = computed(() => ({
 .card-summary-tile[data-expanded='true'] {
   border-color: color-mix(in srgb, var(--agent-plan) 32%, var(--agent-line));
   box-shadow: var(--agent-shadow-card);
+}
+
+.card-summary-tile[data-focus-hint='true'] {
+  border-color: color-mix(in srgb, var(--agent-plan) 48%, var(--agent-line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent-plan) 14%, transparent), var(--agent-shadow-card);
 }
 
 .card-summary-tile[data-deprecated='true'] {

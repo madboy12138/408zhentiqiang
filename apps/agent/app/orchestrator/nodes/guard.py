@@ -28,9 +28,22 @@ class _PayloadModel(BaseModel):
 
 
 class PlanCardPayload(_PayloadModel):
+    mode: str = "weekly"
     scope: str
     rationale: str
-    tasks: list[dict]
+    tasks: list[dict] | None = None
+    phases: list[dict] | None = None
+
+    @model_validator(mode="after")
+    def payload_shape_must_match_mode(self) -> "PlanCardPayload":
+        if self.mode == "long_term":
+            if self.phases is None:
+                raise ValueError("long_term plan_card requires phases")
+            if self.tasks:
+                raise ValueError("long_term plan_card must not include tasks")
+        elif self.tasks is None:
+            raise ValueError("weekly plan_card requires tasks")
+        return self
 
 
 class QuestionCardPayload(_PayloadModel):
@@ -252,11 +265,13 @@ def _object_schema(required: list[str], properties: dict[str, dict]) -> dict:
 
 PAYLOAD_JSON_SCHEMAS: dict[str, dict] = {
     "plan_card": _object_schema(
-        ["scope", "rationale", "tasks"],
+        ["scope", "rationale"],
         {
+            "mode": {"type": "string", "enum": ["long_term", "weekly", "mid_term", "today"]},
             "scope": {"type": "string", "minLength": 1},
             "rationale": {"type": "string"},
             "tasks": {"type": "array"},
+            "phases": {"type": "array"},
         },
     ),
     "question_card": _object_schema(
