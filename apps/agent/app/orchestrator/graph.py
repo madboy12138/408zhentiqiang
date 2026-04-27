@@ -7,6 +7,7 @@ from typing import Any
 from langgraph.graph import END, StateGraph
 
 from app.orchestrator.checkpointer import open_checkpointer
+from app.orchestrator.nodes.concept_enricher import concept_enricher_node
 from app.orchestrator.nodes.conversation import conversation_node
 from app.orchestrator.nodes.defer import defer_node
 from app.orchestrator.nodes.generator_dispatch import generator_dispatch_node
@@ -34,6 +35,8 @@ def _after_router(state: AgentState) -> str:
     if kind == "chat":
         return "conversation"
     if kind == "generate_card":
+        if state.get("target_card_type") == "concept_explanation_card":
+            return "concept_enricher"
         return "dispatch"
     if kind == "update_existing_card":
         if state.get("card_patch") is None and state.get("generator_input"):
@@ -71,6 +74,7 @@ def build_agent_graph(*, checkpointer: Any | None = None):
     graph.add_node("defer", defer_node)
     graph.add_node("router", router_node)
     graph.add_node("conversation", conversation_node)
+    graph.add_node("concept_enricher", concept_enricher_node)
     graph.add_node("generator_dispatch", generator_dispatch_node)
     graph.add_node("guard", guard_node)
     graph.add_node("persist", persist_node)
@@ -89,6 +93,7 @@ def build_agent_graph(*, checkpointer: Any | None = None):
         _after_router,
         {
             "conversation": "conversation",
+            "concept_enricher": "concept_enricher",
             "dispatch": "generator_dispatch",
             "guard": "guard",
             "persist": "persist",
@@ -107,6 +112,7 @@ def build_agent_graph(*, checkpointer: Any | None = None):
             "end": END,
         },
     )
+    graph.add_edge("concept_enricher", "generator_dispatch")
     graph.add_edge("generator_dispatch", "guard")
     graph.add_edge("guard", "persist")
     graph.add_edge("persist", END)

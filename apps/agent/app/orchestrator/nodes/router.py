@@ -94,6 +94,27 @@ ROUTER_TOOL_SCHEMA: list[dict] = [
 ROUTER_TOOL_CHOICE = {"type": "function", "function": {"name": ROUTER_TOOL_NAME}}
 
 
+GENERATOR_INPUT_SHAPES = (
+    "generator_input shape by target:\n"
+    "- wrong_book_card: due_today_count: int, total_open_count: int, recent_added_count: int. "
+    "Pull values from user_context.wrong_book.*. Do NOT wrap under any sub-key.\n"
+    "- concept_explanation_card: point_id: str only; concept_enricher fills the rest.\n"
+    "- plan_adjustment_card: no required top-level fields.\n"
+    "- plan_card: plan_id: str, valid_from: date, valid_to: date\n"
+    "- question_card: context: str, mode: str, sequence_number: int, total_questions: int, "
+    "question_uid: str, exam_code: str, section: str, stem: str\n"
+    "- diagnostic_test: diagnostic_test_id: str, questions: list[{sequence_number: int, "
+    "question_uid: str, section: str, difficulty: str, stem: str}]\n"
+    "- session_summary: practice: session_id: str, correct: int, total: int, "
+    "time_spent_ms: int, wrong_book_added: int; review: session_id: str, correct: int, "
+    "total: int, time_spent_ms: int, mastered_added: int, new_next_review_summary: str\n"
+    "- daily_retrospective: retrospective_id: str, local_date: date | str, status: str\n"
+    "- self_assessment: no required top-level fields.\n"
+    "When you choose target_card_type, generator_input must match that target's required field set exactly. "
+    "Do not wrap fields under any extra sub-key."
+)
+
+
 def _router_messages(state: AgentState) -> list[dict]:
     event = state.get("event") or {}
     current_card = state.get("current_card") or {}
@@ -109,8 +130,15 @@ def _router_messages(state: AgentState) -> list[dict]:
                 "Use generate_card or update_existing_card only when trusted state/event data already provides "
                 "the target card type and enough generator_input or patch data; do not invent study time, "
                 "scores, answers, wrong-book counts, or card payload content. "
+                "generator_input must match the target's required field set exactly at the top level. "
+                "Do NOT wrap fields under any sub-key. "
+                "For concept_explanation_card, generator_input only needs point_id; concept_enricher node "
+                "fetches explanation_md and fills remaining fields. Use a concrete point_id already present "
+                "in user_context.current_plan.point_ids when it matches the user's concept request. "
+                "For wrong_book_card, copy count fields from user_context.wrong_book. "
                 "Use defer when a proactive, scheduler, system, or other non-user request should wait for "
-                "the current card interaction to finish. Include a short reason when deferring."
+                "the current card interaction to finish. Include a short reason when deferring.\n\n"
+                f"{GENERATOR_INPUT_SHAPES}"
             ),
         },
         {
