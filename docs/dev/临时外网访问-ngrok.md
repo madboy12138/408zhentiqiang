@@ -99,13 +99,7 @@ https://web-demo.ngrok-free.app
 用户访问：
 
 ```text
-https://web-demo.ngrok-free.app/mock-exam
-```
-
-如果你要从模考入口开始，也可以发：
-
-```text
-https://web-demo.ngrok-free.app/mock-exam
+https://web-demo.ngrok-free.app/agent?exam=408
 ```
 
 ## 常用命令清单

@@ -1,52 +1,63 @@
-# kaoyan-agent
+# 408 考研学习 Agent 后端
 
-kaoyanAgent MVP 后端：Agent 编排、LLM 调度、学习证据管理、错题/掌握度算法。
+`apps/agent` 是当前仓库的主战场：408 考研学习 Agent MVP 的运行时、对话编排、卡片生成、学习计划、错题复习、每日复盘和主动触发都在这里落地。
 
-FastAPI + SQLAlchemy + PostgreSQL + DeepSeek。
+本应用默认面向 `408` 打磨完整学习闭环。未来可抽象成更通用的考试学习 Agent 底座，但当前不把多考试 Agent 作为产品承诺。
+
+## 架构定位
+
+| 层 | 当前职责 |
+| --- | --- |
+| LangGraph Runtime | 日常 Agent 对话与卡片生成主路径 |
+| Onboarding 子流程 | 收集 408 基础、时间、节奏和自评，写入用户画像 |
+| Card Generators | 生成计划卡、题卡、总结卡、错题卡、讲解卡、复盘卡、自评卡 |
+| Guard | 校验卡片 schema、action 白名单和状态转换 |
+| Scheduler / Proactive | 每日复盘、错题到期、计划推进和主动触发 |
+| API 数据底座 | 通过共享数据库和内部接口读取题库、用户、模考、错题等事实 |
 
 ## 开发
 
 ```bash
-# 创建虚拟环境
+cd apps/agent
 python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-
-# 安装依赖
+source .venv/bin/activate
 pip install -e ".[dev]"
-
-# 运行；默认会先读取 apps/api/.env，再读取 apps/agent/.env 覆盖
 uvicorn app.main:app --reload --port 8100
+```
+
+本地推荐从仓库根直接运行：
+
+```bash
+npm run dev
+npm run test:agent
 ```
 
 `apps/agent/.env` 的值优先级高于当前 shell 环境变量；本地更新 `DEEPSEEK_API_KEY` 后需重启 Agent 进程。
 
-## 目录
+## 本地脚本
 
-```
-apps/agent/
-├── app/
-│   ├── main.py              # FastAPI 入口
-│   ├── core/
-│   │   └── config.py        # pydantic-settings 配置
-│   └── api/v1/
-│       ├── health.py        # /healthz
-│       ├── sse.py           # SSE 主通道（待实现）
-│       └── cards.py         # POST /cards/action（待实现）
-├── tests/
-└── pyproject.toml
-```
+- `scripts/onboarding_batch_probe.py` —— 批量跑 onboarding 多 case，落地 JSON 报告，用于离线评测 prompt 与策略改动。
+- `scripts/onboarding_real_dialog_demo.py` —— 单 case 真实 LLM 链路 demo，复用上面的临时 SQLite，按手写 turn 序列调用 DeepSeek，打印 agent 回复，不写报告。
 
 ## 与 apps/api 的关系
 
-| 资源 | 所在 | 共享方式 |
-|------|------|---------|
-| `public.users` 表 | apps/api 拥有 | apps/agent 读写（Integer user_id FK） |
-| `public.questions` 表 | apps/api 拥有 | apps/agent 只读（按 question_uid JOIN） |
-| JWT 签名密钥 | 共享 `secret_key` 环境变量 | HS256，apps/agent 独立验证 access token |
-| `kaoyan_agent` schema | apps/agent 独立拥有 | 独立 Alembic 实例管理迁移 |
+| 资源 | 所在 | 关系 |
+| --- | --- | --- |
+| 用户与 JWT | `apps/api` 拥有 | `apps/agent` 独立验证 access token |
+| 题库与作答事实 | `apps/api` 拥有 | `apps/agent` 读取或桥接写入 |
+| `kaoyan_agent` schema | `apps/agent` 拥有 | 独立 Alembic 管理 |
+| LangGraph checkpoints | `apps/agent` 使用 | 独立 schema 存储 runtime 状态 |
 
-## 参考
+## 当前边界
 
-- [MVP Agent 对话协议](../../docs/kaoyan-agent/architecture/mvp_agent_protocol.md)
-- [MVP 数据模型参考](../../docs/kaoyan-agent/architecture/mvp_data_model_reference.md)
-- [MVP Schema DDL](../../docs/kaoyan-agent/architecture/mvp_schema.sql)
+- Runtime v2 是当前默认 Agent 日常对话路径。
+- Onboarding 仍作为专门子流程保留，因为它承担画像和自评写库职责。
+- 旧 service 只允许作为内部 adapter 临时存在，不再作为产品架构方向描述。
+- 不为旧学习端产品做兼容性设计。
+
+## 必读文档
+
+- [产品契约 · 卡片系统规范](../../docs/kaoyan-agent/ui/card-system.md)
+- [Agent Runtime 重构计划](../../docs/kaoyan-agent/implementation/agent_runtime_rebuild_plan.md)
+- [学习计划 · 领域规则](../../docs/kaoyan-agent/implementation/plan_domain_rules.md)
+- [Agent Runtime v2 切换 Runbook](../../docs/kaoyan-agent/implementation/cutover_plan.md)

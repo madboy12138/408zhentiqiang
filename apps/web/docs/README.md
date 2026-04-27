@@ -1,12 +1,18 @@
-# 学习端专属文档入口
+# Web Agent Docs
 
-本目录存放学习端的局部深度文档。推荐先看架构索引，再按需要进入测试清单或专题待办。
+学习端 Web 已硬切到 408 考研 Agent 工作台。当前可维护的公开入口是 `/` 与 `/agent`，以及 Agent 必需的 `/agent/*` 内部路由。
 
-## 文档清单
+## 当前结构
 
-- [前端架构索引](前端架构索引.md)
-  - 用于快速定位学习端当前的真实结构、分层规则和主要落点。
-- [测试补齐优先级](测试补齐优先级.md)
-  - 用于查看当前 E2E / 单测覆盖现状与建议补测顺序。
-- [考试复盘主观题待办](考试复盘主观题待办.md)
-  - 用于追踪模考链路中主观题复盘与批改体验的后续策略问题。
+- `src/router/index.js`：Agent-only router，默认 `exam=408`。
+- `src/views/AgentHomeView.vue`：主工作台与 timeline。
+- `src/views/AgentPracticeView.vue`：练习 thread。
+- `src/views/AgentReviewView.vue`：复盘 thread。
+- `src/views/AgentInlineView.vue`：卡片内追问。
+- `src/components/agent/`：卡片、消息块、surface、timeline 组件。
+
+## 测试口径
+
+- Web build：`npm run build:web`
+- Web unit：`npm --workspace apps/web run test:unit`
+- Web E2E：优先补 AgentHome、卡片 surface、认证、408 MVP cutover smoke。

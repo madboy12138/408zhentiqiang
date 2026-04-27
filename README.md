@@ -1,47 +1,27 @@
-# zhentiqiang Monorepo
+# 408 考研 Agent MVP
 
-本仓库当前是一个围绕多学科、多考试题库运行的 monorepo，已包含学习端、管理端、FastAPI 后端、共享考试配置、Markdown 题库源与静态资源目录约定。
+本仓库当前是一个从传统真题刷题网站硬切换而来的 **408 考研学习 Agent MVP**。后续开发默认围绕 Agent 工作台、卡片系统、学习计划、做题与复盘闭环推进；旧题库站能力只作为 Agent 的内部学习数据底座保留。
 
-正式目录如下：
+当前产品承诺只面向 `408`。仓库里已有的多考试配置、题库内容、模考、错题、主观题批改和管理端能力，暂时不作为对外产品形态维护，只作为未来演进为通用考试学习 Agent 底座的储备。
 
+## 当前主线
+
+- `apps/agent`
+  - 408 学习 Agent 后端，负责 LangGraph Runtime、DeepSeek 调用、onboarding、学习计划、卡片生成、错题复习、每日复盘和主动触发。
 - `apps/web`
-  - 学习端 Vue 应用
-- `apps/admin`
-  - 管理端 Vue 应用
+  - Agent-first 学习端。正式入口为 `/` 与 `/agent`，默认进入 408 Agent 工作台。
 - `apps/api`
-  - FastAPI 后端
-- `packages/frontend-shared`
-  - 前端共享考试配置、Markdown 与 session 能力
-- `config/exams`
-  - 考试定义入口、考试结构配置、学习端展示卡片配置
-- `content`
-  - 题目 Markdown 源
-- `assets`
-  - 题图与讲解资源
-- `docs`
-  - 正式说明文档
-- `artifacts`
-  - 调试输出与非源码产物
+  - 内部学习数据底座：认证、题库、模考、作答、错题、笔记、评论、主观题 OCR / AI 批改、静态资源。
+- `apps/admin`
+  - 内容运营后台：录题、题图、Rubric、讲义录入。
+- `content` / `assets` / `config`
+  - 题源、资源与考试配置。当前服务 408 MVP，同时保留未来泛化基础。
 
-## 文档入口
+## 非当前产品目标
 
-- [项目文档总入口](docs/README.md)
-
-## 当前考试范围
-
-当前正式口径覆盖 `408 / 396 / 333 / 199 / 301 / 302 / 303` 七个考试实例。
-
-其中题库源文件覆盖情况如下：
-
-| examCode | 当前年份覆盖 | 题目文件数 | 当前定位 |
-| --- | --- | --- | --- |
-| `408` | `2009-2026` | `846` | 主线真题题库 |
-| `396` | `2011-2020`、`2022-2026` | `656` | 已有多年题源，支持客观题、综合题、写作题与填空题 |
-| `333` | `2024-2026` | `80` | 已有近三年题源 |
-| `199` | `2026` | `10` | 联调样卷，覆盖数学、逻辑、写作 |
-| `301` | `2010`、`2026` | `32` | 公共课题源起点，含解答题与填空题 |
-| `302` | `2026` | `1` | smoke 题 |
-| `303` | `2026` | `1` | smoke 题 |
+- 不继续维护传统“选科页 + 真题模考 + 专项训练 + 错题中心”的公开学习端产品形态。
+- 不为旧学习端 URL、旧前端状态、旧测试做兼容。
+- 不把多考试题库平台作为当前主叙事；多考试能力只作为未来底座能力。
 
 ## 常用命令
 
@@ -51,7 +31,7 @@
 # 安装根工作区依赖
 npm install
 
-# 同时启动后端、学习端、管理端的本地开发环境
+# 同时启动 API、Agent、学习端、管理端
 npm run dev
 
 # 停止仓库占用的固定开发端口进程
@@ -60,35 +40,11 @@ npm run dev:stop
 # 检查本地开发链路状态与常见问题
 npm run dev:doctor
 
-# 后台启动后端，并把日志写入 artifacts/logs/
-npm run dev:api:logs
-
-# 以临时外网访问模式启动后端，并把学习端公网地址加入 CORS 白名单
-npm run dev:api:public -- -FrontendOrigin https://web-xxxx.ngrok-free.app
-
-# 停止本地后端开发进程
-npm run dev:api:stop
-
-# 启动学习端本地开发服务
+# 启动学习端
 npm run dev:web
 
-# 以指定公网后端地址启动学习端开发服务，便于外网联调
-npm run dev:web:public -- -ApiBaseUrl https://api-xxxx.ngrok-free.app
-
-# 构建学习端 dist 并启动可对外转发的静态服务
-npm run dev:web:public:dist
-
-# 启动管理端本地开发服务
+# 启动管理端
 npm run dev:admin
-
-# 配置本机 ngrok Authtoken
-npm run dev:ngrok:auth -- -Authtoken <你的token>
-
-# 为本地后端 8000 端口启动 ngrok 隧道
-npm run dev:ngrok:api
-
-# 为本地学习端 5173 端口启动 ngrok 隧道
-npm run dev:ngrok:web
 
 # 构建学习端生产包
 npm run build:web
@@ -96,8 +52,11 @@ npm run build:web
 # 构建管理端生产包
 npm run build:admin
 
-# 运行后端测试
+# 运行 API 数据底座测试
 npm run test:api
+
+# 运行 Agent 测试
+npm run test:agent
 
 # 运行学习端测试
 npm run test:web
@@ -105,60 +64,42 @@ npm run test:web
 # 运行管理端测试
 npm run test:admin
 
-# 首次运行前端 E2E 前，安装 Playwright 浏览器
-npm run test:e2e:install
-
-# 依次运行后端、学习端、管理端全部测试
+# 依次运行全部测试
 npm test
 ```
 
-当前默认测试入口不包含 PostgreSQL smoke；相关步骤仍按 [apps/api/README.md](apps/api/README.md) 中的可选说明执行。
+`npm run dev` 默认固定启动：
 
-推荐优先使用 `npm run dev`，它会固定启动：
+- API 数据底座：`http://127.0.0.1:8000`
+- Agent 后端：`http://127.0.0.1:8100`
+- Agent 学习端：`http://127.0.0.1:5173/`
+- 管理端：`http://127.0.0.1:5174/admin/`
 
-- 后端 `http://127.0.0.1:8000`
-- 学习端 `http://127.0.0.1:5173`
-- 管理端 `http://127.0.0.1:5174/admin/`
-
-`npm run dev:stop` 会清理当前仓库残余的固定端口进程，`npm run dev:doctor` 会打印开发链路诊断结果。
-
-`npm run dev:api:logs` 会在后台启动后端，并把日志统一写到 `artifacts/logs/`。如果再次启动时提示 `Port 8000 is already in use`，通常说明后端已经在运行，或上一次进程还未退出；可以先执行 `npm run dev:api:stop`。
-
-## 临时外网访问
-
-仓库默认开发脚本固定绑定 `127.0.0.1`。如果需要给外网用户临时访问，推荐用 `ngrok`：
-
-- 先跑 `npm run dev:ngrok:auth -- -Authtoken <你的token>`
-- 再跑 `npm run dev:api:public`
-- 优先跑 `npm run dev:web:public:dist`
-- 最后跑 `npm run dev:ngrok:web`
-
-详细步骤见 [临时外网访问（ngrok）说明](docs/dev/临时外网访问-ngrok.md)。
-
-## 应用入口
+## 正式入口
 
 ### 学习端
 
 - `/`
-  - 默认选科页
-- `/exam-select`
-  - 显式选科页
-- `/wrong-book`
-- `/wrong-book/review`
-- `/mock-exam`
-- `/mock-exam/session/:sessionId`
-- `/mock-exam/result/:sessionId`
-- `/mock-exam/review/:sessionId`
+  - 408 Agent 工作台
+- `/agent`
+  - 408 Agent 工作台 canonical URL
+- `/agent/practice/:threadId`
+  - Agent 练习卡沉浸页
+- `/agent/inline/:threadId`
+  - Agent 卡片内追问页
+- `/agent/review/:threadId`
+  - Agent 错题 / 复盘页
 
 ### 管理端
 
 - `/admin/login`
 - `/admin/authoring`
 
-### 后端与静态资源
+### API 与资源
 
 - `/api/v1/*`
 - `/question-assets/*`
+- `/guide-assets/*`
 - `/uploads/*`
 
 ## 托管约束
@@ -167,8 +108,16 @@ npm test
 
 | 路径 | 回退目标 |
 | --- | --- |
+| `/`、`/agent*` | 学习端 `index.html` |
 | `/admin/*` | 管理端 `index.html` |
-| `/`、`/exam-select`、`/wrong-book*`、`/mock-exam*` | 学习端 `index.html` |
-| `/api/v1/*`、`/question-assets/*`、`/uploads/*` | 直接交给后端或静态资源服务 |
+| `/api/v1/*`、`/question-assets/*`、`/guide-assets/*`、`/uploads/*` | 直接交给后端或静态资源服务 |
 
-仓库当前只约束必须满足的路由行为，不绑定具体 Nginx、Caddy 或 Docker 配置。
+仓库当前未上线，没有真实用户数据；后续改造以清晰的新 Agent 架构为先，不做旧产品兼容。
+
+## 文档入口
+
+- [项目文档总入口](docs/README.md)
+- [Agent 后端说明](apps/agent/README.md)
+- [学习端说明](apps/web/README.md)
+- [API 数据底座说明](apps/api/README.md)
+- [管理端说明](apps/admin/README.md)
