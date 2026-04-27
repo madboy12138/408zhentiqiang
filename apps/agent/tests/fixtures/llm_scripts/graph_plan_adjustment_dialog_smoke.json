@@ -1,0 +1,37 @@
+{
+  "name": "graph_plan_adjustment_dialog_smoke",
+  "description": "Phase 3A: 用户聊到 '明天怎么安排' 时, conversation LLM 应在 user_message 中看到 plan_adjustment 摘要并自然引用其中的事实, 而不是凭空发挥。",
+  "steps": [
+    {
+      "id": "route-to-chat",
+      "method": "chat_completion_json",
+      "expect": {
+        "last_message_contains": "明天怎么安排",
+        "tools_include": ["route_agent_event"]
+      },
+      "response": {
+        "json": {
+          "route_kind": "chat",
+          "reason": "user_planning_next_day"
+        }
+      }
+    },
+    {
+      "id": "push-chat-message-with-plan-adjustment",
+      "method": "chat_completion_tool",
+      "expect": {
+        "last_message_contains": ["明天怎么安排", "数组与顺序表"],
+        "tools_include": ["push_chat_message"]
+      },
+      "response": {
+        "tool_call": {
+          "id": "call-graph-plan-3a",
+          "name": "push_chat_message",
+          "arguments": {
+            "chat_message": "明白。其实候选里我已经替你准备了一组关于「数组与顺序表」的针对性复习，要不要先打开看一下再决定？"
+          }
+        }
+      }
+    }
+  ]
+}

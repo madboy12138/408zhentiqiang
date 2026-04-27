@@ -7,6 +7,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.models import PlanGeneration, PlanTask, StudyPlan, User, UserActivityStreak, UserKnowledgeState
+from app.services.plan.candidates import build_plan_adjustment_governance_summary
 
 
 def _today():
@@ -93,4 +94,5 @@ def build_home_context_snapshot(db: Session, *, user_id: int) -> dict:
         "plan_generation_status": build_plan_generation_status(db, user_id=user_id),
         "today_plan_summary": build_today_plan_summary(db, user_id=user_id),
         "mastery_top3_weak": build_mastery_top3_weak(db, user_id=user_id),
+        "plan_adjustment": build_plan_adjustment_governance_summary(db, user_id=user_id),
     }

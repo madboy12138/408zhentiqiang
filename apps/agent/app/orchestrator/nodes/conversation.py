@@ -130,6 +130,21 @@ def _conversation_thinking(model: str) -> dict[str, str] | None:
     return None
 
 
+PLAN_ADJUSTMENT_GUIDANCE = (
+    "Plan adjustment guidance (system-managed via user_context.plan_adjustment):\n"
+    "- plan_adjustment summarizes pending review/load-reduction candidates that the system has already detected. "
+    "Plan changes only happen after the user confirms on the candidate card; you cannot adopt them.\n"
+    "- Mention these candidates only when the user's current or recent turns are about planning the next day, "
+    "asking how recent practice went, expressing overload, or asking for more review on a topic. "
+    "On unrelated turns, do not surface them.\n"
+    "- When you do mention them, paraphrase only facts already present in plan_adjustment (e.g. review_focus.point_name, "
+    "the count of affected tasks under load_reduction). Never invent diagnoses such as "
+    "\"seems like you're not in good shape today\" or \"you've improved a lot recently\" unless that fact is in the data.\n"
+    "- Never claim a pending candidate is already on the user's plan, and never speak as if you have adopted it. "
+    "Direct the user to the candidate card if they want to act."
+)
+
+
 def _system_prompt(persona: CoachPersona) -> str:
     persona_prompt = PERSONA_PROMPTS.get(persona) or PERSONA_PROMPTS[DEFAULT_COACH_PERSONA]
     return (
@@ -140,7 +155,8 @@ def _system_prompt(persona: CoachPersona) -> str:
         "Use push_chat_message for one concise assistant message.\n"
         f"{CONVERSATION_BUFFER_FEW_SHOTS}\n"
         "System-provided data is read-only. Do not invent study time, scores, submitted answers, "
-        "card state, card id, or wrong-book history."
+        "card state, card id, or wrong-book history.\n"
+        f"{PLAN_ADJUSTMENT_GUIDANCE}"
     )
 
 
