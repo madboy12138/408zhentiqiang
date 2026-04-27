@@ -7,7 +7,7 @@
 ## 当前主线
 
 - `apps/agent`
-  - 408 学习 Agent 后端，负责 LangGraph Runtime、DeepSeek 调用、onboarding、学习计划、卡片生成、错题复习、每日复盘和主动触发。
+  - 408 学习 Agent 后端，负责 LangGraph Runtime、DeepSeek 调用、onboarding、学习计划、PlanPolicy、计划调整候选治理、卡片生成、错题复习、每日复盘和主动触发。
 - `apps/web`
   - Agent-first 学习端。正式入口为 `/` 与 `/agent`，默认进入 408 Agent 工作台。
 - `apps/api`
@@ -22,6 +22,14 @@
 - 不继续维护传统“选科页 + 真题模考 + 专项训练 + 错题中心”的公开学习端产品形态。
 - 不为旧学习端 URL、旧前端状态、旧测试做兼容。
 - 不把多考试题库平台作为当前主叙事；多考试能力只作为未来底座能力。
+
+## 当前架构状态
+
+- Runtime v2 是日常 Agent 对话主路径，onboarding 作为独立子流程保留。
+- PlanPolicy 已成为学习结果进入计划域的统一策略入口。
+- `plan_adjustment_candidates` 是计划调整建议队列，承接低分复习、错题积压、连续低分和 rollover 减负等信号。
+- `plan_adjustment_card` 是 Agent Home 上的候选中心。用户采纳前，候选只作为建议存在；采纳后才写入或修改计划。
+- Phase 2G 已引入 review 候选治理：同主知识点的复习建议会聚合为 `review_group`，并产出 `governance_summary`，为后续 LangGraph 读取策略状态做准备。
 
 ## 常用命令
 

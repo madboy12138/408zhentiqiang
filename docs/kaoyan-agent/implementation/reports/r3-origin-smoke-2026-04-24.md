@@ -1,5 +1,7 @@
 # R3 Origin Breadcrumb Smoke 验证报告
 
+> 历史验证报告，仅用于追溯当时的 smoke 结果，不作为当前施工计划依据。当前迭代计划以 [408 Agent MVP Next Plan](../mvp_next_plan.md) 为准。
+
 ## 环境
 
 - 时间：2026-04-24 18:51
@@ -89,4 +91,3 @@
 - 合并前必修：bug #1。否则 R3 后端 origin 已写入，但前端真实用户完全看不到 breadcrumb。
 - 合并前建议修：bug #2。wrong_book_card 的 active patch 场景会产生过期 origin label。
 - 合并后待办：bug #3、bug #4。它们影响验证路径完整性，但不属于所有 breadcrumb 消失的主因。
-

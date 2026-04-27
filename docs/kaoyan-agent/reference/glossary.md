@@ -8,7 +8,7 @@
 | --- | --- |
 | 考试通用学习 Agent | 面向考试备考用户，能**自主编排**学习流程、生成卡片、主动推送、协商用户决策的学习 Agent |
 | 卡片（Card / CardPart） | 交互的基本单元。每张卡在消息流里以 `part` 对象存在，含 `card_id / card_type / card_version / payload / state / origin` |
-| card_type | 卡片类型。当前共 12 种：PlanCard / QuestionCard / SessionSummaryCard / ConceptExplanationCard / WrongBookCard / DailyRetrospectiveCard / SelfAssessmentCard（及 MockExamCard 预留，Diagnostic 并入 QuestionCard 的 mode）|
+| card_type | 卡片类型。当前核心类型包括 PlanCard / QuestionCard / SessionSummaryCard / ConceptExplanationCard / WrongBookCard / DailyRetrospectiveCard / SelfAssessmentCard / PlanAdjustmentCard（MockExam 作为 QuestionCard mode 预留，Diagnostic 并入 QuestionCard 的 mode）|
 | Variant | 同一 card_type 的多种渲染形态（如 WrongBookCard 有 digest / overview / session_entry / list 四种）|
 | Attention Mode | 卡片的用户注意力档位：`canvas`（讨论型，卡 + 对话并排）/ `immersive`（沉浸型，全屏聚焦）/ `modal`（浏览型，居中浮层）|
 | 溯源线（Origin Trail） | 卡片的生成来源面包屑。用户可点击跳回触发这张卡的原上下文 |
@@ -43,6 +43,12 @@
 | Scheduler | APScheduler 实现的定时任务（22:30 兜底复盘、错题到期批处理、阶段切换触发）|
 | ProactiveEngine | 监测主动推送时机（长时间静默、薄弱点积累等），触发后走标准 Orchestrator 入口 |
 | Checkpointer | LangGraph 的状态持久化层，用 PostgresSaver 存到 `langgraph_checkpoints` schema |
+| PlanPolicy | 学习结果进入计划域的统一策略入口。它产出结构化决策，不直接写 assistant message，也不绕过用户确认改计划 |
+| PlanAdjustmentCandidate | 持久化计划调整候选，表示待用户确认的复习、减负等计划建议 |
+| PlanAdjustmentCard | Agent Home 上的计划调整候选中心，展示 pending 候选并承接采纳 / 忽略操作 |
+| review_group | 同主知识点的多个 `review_task` 候选聚合后的可见候选；采纳后只创建一条聚合 review task |
+| load_reduction | rollover 后的减负候选；采纳后跳过候选 payload 指定的低优先级未开始任务 |
+| governance_summary | 候选治理后的稳定摘要，包含可见候选数、隐藏子候选数、最高优先级候选、复习焦点和减负摘要 |
 
 ## 学习数据
 

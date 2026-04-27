@@ -1,5 +1,7 @@
 # Plan Rebuild Phase A-G 实施报告
 
+> 历史实施报告，仅用于追溯当时的改造与验证结果，不作为当前施工计划依据。当前迭代计划以 [408 Agent MVP Next Plan](../mvp_next_plan.md) 为准。
+
 ## Phase A · 领域基础
 
 - 主要文件: `apps/agent/app/services/plan/phases.py`, `apps/agent/app/services/plan/arc.py`, `apps/agent/app/data/exam_dates_408.json`, `apps/agent/app/data/demo_plan.json`, `apps/agent/alembic/versions/0013_plan_rebuild_phase_a.py`

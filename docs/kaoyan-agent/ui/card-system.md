@@ -62,7 +62,7 @@
 ```ts
 interface CardPart {
   card_id: string;          // 全局唯一
-  card_type: string;        // 12 种之一（见 §3）
+  card_type: string;        // 注册表中的卡片类型（见 §3）
   card_version: string;     // "major.minor"，如 "1.0"
   payload: object;          // 按 card_type 各自 schema
   state: CardState;         // 见 §1.3
@@ -126,7 +126,7 @@ submitAction({
 
 | Mode | 视觉契约 | 典型用途 |
 |---|---|---|
-| **canvas** | 卡片占右侧 55%，左侧 45% 常驻主对话；输入栏持续可用 | Plan 族、ConceptExplanation、WrongBook、DailyRetrospective、SessionSummary、SelfAssessment |
+| **canvas** | 卡片占右侧 55%，左侧 45% 常驻主对话；输入栏持续可用 | Plan 族、PlanAdjustment、ConceptExplanation、WrongBook、DailyRetrospective、SessionSummary、SelfAssessment |
 | **immersive** | 卡片占满视口，主对话与消息流被遮蔽；AI 入口只有"划选问 AI"浮层 | QuestionCard 答题中（所有 mode） |
 | **modal** | 卡片居中浮出（720×760），背景暗化；对话虽可见但处于后景 | 保留给未来轻量提示、确认弹层；当前调色盘无常用 modal 卡 |
 
@@ -221,7 +221,7 @@ ConceptExplanationCard 专属能力（但规范通用化）。payload 里预留�
 
 ## 3. 类型调色盘（Type Catalog）
 
-**12 张核心卡 + 1 张预留**。每节格式：用户心智 → attention mode → payload schema → variants → 交互契约 → 权界表 → 典型事件流 → 反例。
+**核心卡片调色盘 + 预留形态**。每节格式：用户心智 → attention mode → payload schema → variants → 交互契约 → 权界表 → 典型事件流 → 反例。
 
 ### 3.1 PlanCard · 计划家族
 
@@ -312,7 +312,7 @@ ConceptExplanationCard 专属能力（但规范通用化）。payload 里预留�
 - 用户关闭 Summary ≠ 拒绝对话，Agent 仍然可以在消息流推下一张卡
 - 任务完成**双重回流**：Summary 上的 chip + canvas 左侧 Agent 口播
 
-**action 白名单**：`toggle_wrong_book` · `expand_analysis` · `dismiss`
+**action 白名单**：`toggle_wrong_book` · `expand_analysis` · `adopt_review_suggestion` · `back_to_home` · `dismiss`
 
 **权界表**
 
@@ -399,7 +399,9 @@ ConceptExplanationCard 专属能力（但规范通用化）。payload 里预留�
 
 **历史**：不做独立 UI。用户想看过去 → Agent 在对话里引用（"你这周周一到周三都很稳，周四开始下滑"）。历史数据是 Agent 的弹药，不是独立视图。
 
-**action 白名单**：`acknowledge` · `request_detail` · `dismiss`
+**action 白名单**：`acknowledge` · `request_detail` · `adopt_plan_candidate` · `dismiss_plan_candidate` · `dismiss`
+
+日报卡可展示治理后的待确认计划建议，并复用候选中心的采纳 / 忽略操作。它不是候选中心的替代入口；用户在日报中采纳或忽略后，候选中心也必须同步更新。
 
 **权界表**
 
@@ -439,7 +441,51 @@ ConceptExplanationCard 专属能力（但规范通用化）。payload 里预留�
 | 历史保留 | 硬栏（保留全量）| 不可覆盖 |
 | attention mode | 硬栏（canvas）| 不可覆盖 |
 
-### 3.8 MockExamCard（预留）
+### 3.8 PlanAdjustmentCard · 计划调整候选中心
+
+**用户心智**：这里不是“系统已经替我改了计划”，而是“Agent 根据学习证据提出了几条待我确认的计划调整建议”。
+
+**attention mode**：canvas
+
+**出现规则**：
+
+- 有 pending 候选时，在 Agent Home 同步或学习行为完成后出现/更新。
+- 没有 pending 候选时，不主动创建空卡；如果已经存在候选中心卡，则 patch 为 completed。
+- 日报卡可以展示同一批候选，但候选中心是首页主入口。
+
+**payload 关键字段**：
+
+- `pending_count`
+- `candidates[]`
+- `governance_summary`
+- `updated_at`
+
+`candidates[]` 当前支持：
+
+| kind | 用户看到的含义 | 主按钮 |
+| --- | --- | --- |
+| `review_task` | 单条复习建议 | `加入计划` |
+| `review_group` | 同主知识点的聚合复习建议 | `加入聚合复习` |
+| `load_reduction` | rollover 后的减负建议 | `采纳减负` |
+
+`review_group` 需要展示知识点名、来源数量、错题数、来源 breakdown 和解释文案。它代表多条原始复习建议的治理结果；用户采纳后只创建一条聚合 review task。
+
+**action 白名单**：`adopt_plan_candidate` · `dismiss_plan_candidate`
+
+**权界表**
+
+| 决策维度 | 权威归属 | 覆盖路径 |
+|---|---|---|
+| 候选是否出现 | 模型/策略层 | 用户可忽略 |
+| 候选聚合 | 硬栏（PlanPolicy governance）| 不可由前端拆分 |
+| 采纳候选 | **用户** | 模型不可代替 |
+| 忽略候选 | **用户** | 模型不可代替 |
+| `governance_summary` | 硬栏（系统计算）| 模型只读 |
+| attention mode | 硬栏（canvas）| 不可覆盖 |
+
+**反例**：用户完成一次低分练习后，系统直接把复习任务插入明日计划——禁止。合法路径是生成候选，展示到 `plan_adjustment_card`，用户点击采纳后再写入计划。
+
+### 3.9 MockExamCard（预留）
 
 未实现。规范声明：未来模考将以 `QuestionCard(mode='mock_exam')` + `SessionSummaryCard(mode='mock_exam')` 的组合承接，不新增独立 card_type。MockExam 特有的约束（倒计时、不可暂存、不可回改）通过 payload 字段表达。
 
@@ -456,6 +502,7 @@ ConceptExplanationCard 专属能力（但规范通用化）。payload 里预留�
 | 首次使用 + 对话已收集基本信息 | SelfAssessmentCard 或 QuestionCard(diagnostic) | 模型自决 |
 | diagnostic session submitted | PlanCard(long_term) | 必然 |
 | Practice/Review session submitted | SessionSummaryCard | **必然**，即便全对也出极简版 |
+| PlanPolicy 产生 pending 候选 | PlanAdjustmentCard | 有候选时出现或 patch；无候选时只完成已有卡 |
 | SessionSummary 打开、有错题、判断薄弱 | ConceptExplanationCard | 可选 |
 | 讲解卡闭环、用户表示"想再试" | QuestionCard(review, 单题) | 模型自决 |
 | 用户说"看看错题本" | WrongBookCard | 按 variant 选择 |
@@ -465,6 +512,7 @@ ConceptExplanationCard 专属能力（但规范通用化）。payload 里预留�
 
 - 用户处于 immersive 态时**禁止任何卡片插入**消息流（必须排队）
 - card_type 不在注册表的一律**禁止**（没有 `motivation_card`、没有 `weekly_report_card`——这些都走 Agent 对话或归入现有卡的 variant）
+- pending 计划调整候选不得被模型当成已存在 PlanTask；只有用户采纳后才能改变计划。
 
 ### 4.2 对话缓冲区行为范式
 
@@ -581,6 +629,7 @@ session submit 到模型决策下一张卡的 3–8 秒延迟里，**用户不�
        → 用户 submit
        → 原 QuestionCard morph 成 canvas（降为 tile）
        → SessionSummaryCard 立即出现（无需模型决策）
+       → PlanPolicy 评估本次结果；若触发候选，同步 PlanAdjustmentCard
        → canvas 左侧 Agent 流式思考，2-3 秒后第一句开口
        → 模型推 ConceptExplanationCard（canvas，讲 3 道错题涉及的知识点）
        → 用户对话深入、批注、追加

@@ -19,7 +19,7 @@
 | 模块 | 当前定位 |
 | --- | --- |
 | AgentHome | 默认学习工作台，承载对话、timeline、卡片流和 408 倒计时 |
-| 卡片系统 | 渲染 plan、question、summary、wrong-book、retrospective、self-assessment、concept explanation 等卡片 |
+| 卡片系统 | 渲染 plan、plan-adjustment、question、summary、wrong-book、retrospective、self-assessment、concept explanation 等卡片 |
 | Attention Mode | 支持 canvas / immersive / modal 三种卡片打开形态 |
 | 划选问 AI | immersive 卡片中的局部追问入口 |
 | Auth | 学习端账号体系，供 Agent 工作台和数据底座鉴权使用 |
@@ -40,6 +40,7 @@ npm run test:web
 ## 边界约束
 
 - 新增学习端能力默认进入 Agent 工作台或 Agent 卡片系统。
+- 计划调整建议通过 `plan_adjustment_card` 展示，用户采纳前不得在前端假设候选已写入计划。
 - 不新增传统选科页、传统模考页、传统专项训练页、传统错题中心页。
 - 与题库、作答、错题、批改相关的数据访问可以继续走 `apps/api`，但前端产品表达必须回到 Agent 语境。
 - 与管理端共享的代码只允许来自 `packages/frontend-shared`。

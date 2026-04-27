@@ -1,5 +1,7 @@
 # R3 Origin Breadcrumb Smoke 复测报告
 
+> 历史验证报告，仅用于追溯当时的 smoke 结果，不作为当前施工计划依据。当前迭代计划以 [408 Agent MVP Next Plan](../mvp_next_plan.md) 为准。
+
 ## 环境
 
 - 时间：2026-04-24 19:29
@@ -91,4 +93,3 @@
 - 合并前必修：bug #1。wrong_book_card 的 >3 到期场景与预期 origin 结构不一致。
 - 合并前建议确认：bug #2 是否属于本轮 R3 范围；如果 D 流程必须产出 concept_explanation_card，则需要修。
 - 合并后待办：bug #3、bug #4。它们不影响 breadcrumb 可见性，但影响交互完整性与文案一致性。
-

@@ -9,6 +9,7 @@
 | 产品定位 | 408 考研学习 Agent MVP |
 | 用户入口 | `/` 与 `/agent` 均进入 Agent 工作台 |
 | 主战场 | `apps/agent` + `apps/web/src/views/AgentHomeView.vue` |
+| 计划策略 | PlanPolicy + `plan_adjustment_candidates` 候选治理 |
 | 数据底座 | `apps/api` 提供认证、题库、作答、模考、错题、笔记、批改、资源 |
 | 内容后台 | `apps/admin` 继续承担录题、题图、Rubric、讲义运营 |
 | 多考试能力 | 未来泛化储备，不作为当前对外产品承诺 |
@@ -26,11 +27,13 @@
 
 `docs/kaoyan-agent/` 是当前产品与技术主线。开发前优先阅读：
 
+- [408 Agent MVP 后续计划](kaoyan-agent/implementation/mvp_next_plan.md) —— 唯一施工计划与 MVP2 迭代总表
 - [产品契约 · 卡片系统规范](kaoyan-agent/ui/card-system.md)
-- [实施计划 · Agent Runtime 重构](kaoyan-agent/implementation/agent_runtime_rebuild_plan.md)
 - [学习计划 · 领域规则](kaoyan-agent/implementation/plan_domain_rules.md)
-- [Agent Runtime v2 切换 Runbook](kaoyan-agent/implementation/cutover_plan.md)
-- [408 Agent MVP 后续计划](kaoyan-agent/implementation/mvp_next_plan.md)
+- [Runtime 架构口径](kaoyan-agent/implementation/agent_runtime_rebuild_plan.md)
+- [Agent Runtime v2 切换 Runbook](kaoyan-agent/implementation/cutover_plan.md) —— 历史 runbook，不作为当前施工计划
+
+当前计划域已经进入候选治理阶段：学习结果先进入 PlanPolicy，策略信号落到 `plan_adjustment_candidates`，再由 `plan_adjustment_card` 和日报卡展示给用户确认。开发计划调整能力时，优先阅读“学习计划 · 领域规则”，不要绕过候选队列直接改计划。
 
 ## 内部底座文档
 
