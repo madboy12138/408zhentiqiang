@@ -171,7 +171,8 @@ def test_plan_open_hooks_emit_phase_and_primary_subject_prompts(sqlite_engine, m
         assert "HOOK:primary_subject_switch_question:first_open_primary_subject_milestone" in text
 
 
-def test_low_practice_score_context_is_prepared_when_activity_is_written(sqlite_engine) -> None:
+def test_low_practice_score_context_is_prepared_when_activity_is_written(sqlite_engine, monkeypatch) -> None:
+    _patch_hook_message(monkeypatch)
     _, SessionLocal = sqlite_engine
     with SessionLocal() as db:
         thread = Thread(user_id=42, kind="practice")
@@ -207,7 +208,7 @@ def test_low_practice_score_context_is_prepared_when_activity_is_written(sqlite_
         db.add(session)
         db.flush()
 
-        _summary_card, _patches, _title, hook_context = _finish_session(
+        _summary_card, follow_up_messages, _patches, title = _finish_session(
             db,
             user_id=42,
             session=session,
@@ -216,6 +217,5 @@ def test_low_practice_score_context_is_prepared_when_activity_is_written(sqlite_
         db.flush()
 
         assert task.status == "done"
-        assert hook_context["practice_result"]["correct"] == 3
-        assert hook_context["practice_result"]["total"] == 8
-        assert hook_context["practice_result"]["accuracy"] == 0.375
+        assert title == "DS 低分练习"
+        assert follow_up_messages == [[{"type": "text", "text": "HOOK:low_practice_score:learning_activity_created"}]]

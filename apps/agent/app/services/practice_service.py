@@ -26,7 +26,7 @@ from app.models import (
     UserKnowledgeState,
     WrongBookItem,
 )
-from app.services.plan.policy import evaluate_learning_activity
+from app.services.plan.policy import evaluate_learning_activity, execute_policy_result
 from app.services.practice_selection import select_practice_questions
 
 
@@ -221,7 +221,6 @@ class PracticeSubmitResult:
     card_patch: dict
     follow_up_messages: list[list[dict]]
     follow_up_card_type_patches: list[tuple[str, dict]]
-    dialog_hook_context: dict | None = None
 
 
 def _finish_session(
@@ -230,7 +229,7 @@ def _finish_session(
     user_id: int,
     session: PracticeSession,
     now: datetime,
-) -> tuple[dict, list[tuple[str, dict]], str | None, dict | None]:
+) -> tuple[dict, list[list[dict]], list[tuple[str, dict]], str | None]:
     session.status = "finished"
     session.finished_at = now
 
@@ -310,7 +309,8 @@ def _finish_session(
         activity=activity,
         context=policy_context,
     )
-    patches = [("plan_card", policy_result.plan_card_patch)] if policy_result.plan_card_patch else []
+    policy_execution = execute_policy_result(db, user_id=user_id, result=policy_result)
+    patches = list(policy_execution.follow_up_card_type_patches)
     from app.services.review_service import maybe_sync_wrong_book_card_on_home
 
     wrong_book_patch = maybe_sync_wrong_book_card_on_home(
@@ -320,8 +320,7 @@ def _finish_session(
     )
     if wrong_book_patch:
         patches.append(("wrong_book_card", wrong_book_patch))
-    dialog_hook_context = policy_result.dialog_hook_context
-    return summary_card, patches, plan_task_title, dialog_hook_context
+    return summary_card, policy_execution.follow_up_messages, patches, plan_task_title
 
 
 def handle_practice_question_submit(
@@ -398,18 +397,18 @@ def handle_practice_question_submit(
     next_card = build_next_practice_question_card(db, session=session)
     follow_up_messages: list[list[dict]] = []
     follow_up_patches: list[tuple[str, dict]] = []
-    dialog_hook_context: dict | None = None
     finished = False
     if next_card is not None:
         follow_up_messages.append([next_card])
     else:
-        summary_card, follow_up_patches, _plan_task_title, dialog_hook_context = _finish_session(
+        summary_card, policy_follow_up_messages, follow_up_patches, _plan_task_title = _finish_session(
             db,
             user_id=user_id,
             session=session,
             now=now,
         )
         follow_up_messages.append([summary_card])
+        follow_up_messages.extend(policy_follow_up_messages)
         finished = True
 
     return PracticeSubmitResult(
@@ -423,5 +422,4 @@ def handle_practice_question_submit(
         card_patch=card_patch,
         follow_up_messages=follow_up_messages,
         follow_up_card_type_patches=follow_up_patches,
-        dialog_hook_context=dialog_hook_context,
     )

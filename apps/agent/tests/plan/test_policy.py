@@ -5,7 +5,13 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import select
 
 from app.models import DiagnosticTest, LearningActivity, PlanTask, StudyPlan
-from app.services.plan.policy import evaluate_learning_activity
+from app.services.plan import dialog_hooks
+from app.services.plan.policy import (
+    PlanPolicyDecision,
+    PlanPolicyResult,
+    evaluate_learning_activity,
+    execute_policy_result,
+)
 
 
 def _active_plan(db, *, is_active: bool = True) -> StudyPlan:
@@ -214,3 +220,95 @@ def test_policy_does_not_emit_low_practice_hook_for_passing_score(sqlite_engine)
 
         assert "emit_dialog_hook" not in _decision_types(result)
         assert result.dialog_hook_context is None
+
+
+def test_policy_executor_turns_plan_patch_decision_into_card_type_patch(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        result = PlanPolicyResult(
+            decisions=[
+                PlanPolicyDecision(
+                    type="patch_plan_card",
+                    reason="plan_task_status_changed",
+                    payload={"payload": {"tasks": [{"task_id": "task-1", "status": "done"}]}},
+                )
+            ]
+        )
+
+        execution = execute_policy_result(db, user_id=42, result=result)
+
+        assert execution.follow_up_card_type_patches == [
+            ("plan_card", {"payload": {"tasks": [{"task_id": "task-1", "status": "done"}]}})
+        ]
+        assert execution.follow_up_messages == []
+        assert execution.executed_decisions == [
+            {
+                "type": "patch_plan_card",
+                "reason": "plan_task_status_changed",
+                "executed": True,
+                "target": "plan_card",
+            }
+        ]
+
+
+def test_policy_executor_turns_dialog_hook_decision_into_follow_up_message(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+
+    def fake_hook_content(db, *, user_id, scenario, trigger, context=None):
+        return [{"type": "text", "text": f"HOOK:{scenario}:{trigger}:{context['practice_result']['accuracy']}"}]
+
+    monkeypatch.setattr(dialog_hooks, "build_plan_dialog_hook_content", fake_hook_content)
+    with SessionLocal() as db:
+        result = PlanPolicyResult(
+            decisions=[
+                PlanPolicyDecision(
+                    type="emit_dialog_hook",
+                    reason="low_practice_score",
+                    payload={
+                        "scenario": "low_practice_score",
+                        "trigger": "learning_activity_created",
+                        "context": {"practice_result": {"accuracy": 0.25}},
+                    },
+                )
+            ]
+        )
+
+        execution = execute_policy_result(db, user_id=42, result=result)
+
+        assert execution.follow_up_messages == [
+            [{"type": "text", "text": "HOOK:low_practice_score:learning_activity_created:0.25"}]
+        ]
+        assert execution.follow_up_card_type_patches == []
+        assert execution.executed_decisions[0]["executed"] is True
+        assert execution.executed_decisions[0]["message_parts"] == 1
+
+
+def test_policy_executor_skips_empty_dialog_hook_without_error(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    monkeypatch.setattr(dialog_hooks, "build_plan_dialog_hook_content", lambda *args, **kwargs: None)
+    with SessionLocal() as db:
+        result = PlanPolicyResult(
+            decisions=[
+                PlanPolicyDecision(
+                    type="emit_dialog_hook",
+                    reason="low_practice_score",
+                    payload={
+                        "scenario": "low_practice_score",
+                        "trigger": "learning_activity_created",
+                        "context": {"practice_result": {"accuracy": 0.25}},
+                    },
+                )
+            ]
+        )
+
+        execution = execute_policy_result(db, user_id=42, result=result)
+
+        assert execution.follow_up_messages == []
+        assert execution.follow_up_card_type_patches == []
+        assert execution.executed_decisions == [
+            {
+                "type": "emit_dialog_hook",
+                "reason": "low_practice_score",
+                "executed": False,
+            }
+        ]

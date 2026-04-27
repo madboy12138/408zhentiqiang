@@ -27,7 +27,7 @@ from app.models import (
     Thread,
     WrongBookItem,
 )
-from app.services.plan.policy import evaluate_learning_activity
+from app.services.plan.policy import evaluate_learning_activity, execute_policy_result
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
     count_due_review_items,
@@ -370,7 +370,7 @@ def _finish_review_session(
     user_id: int,
     session: ReviewSession,
     now: datetime,
-) -> tuple[dict, list[tuple[str, dict]]]:
+) -> tuple[dict, list[list[dict]], list[tuple[str, dict]]]:
     session.status = "finished"
     session.finished_at = now
 
@@ -416,6 +416,7 @@ def _finish_review_session(
         db.add(activity)
         db.flush()
     policy_result = evaluate_learning_activity(db, user_id=user_id, activity=activity)
+    policy_execution = execute_policy_result(db, user_id=user_id, result=policy_result)
 
     wrong_book_patch = maybe_sync_wrong_book_card_on_home(db, user_id=user_id)
     summary_card = build_review_summary_card(
@@ -429,12 +430,10 @@ def _finish_review_session(
         wrong_question_uids=[str(uid) for uid in wrong_uids],
         new_next_review_summary=_format_next_review_summary(db, attempts=attempts),
     )
-    patches: list[tuple[str, dict]] = []
-    if policy_result.plan_card_patch:
-        patches.append(("plan_card", policy_result.plan_card_patch))
+    patches: list[tuple[str, dict]] = list(policy_execution.follow_up_card_type_patches)
     if wrong_book_patch:
         patches.append((WRONG_BOOK_CARD_TYPE, wrong_book_patch))
-    return summary_card, patches
+    return summary_card, policy_execution.follow_up_messages, patches
 
 
 @dataclass(frozen=True)
@@ -528,8 +527,14 @@ def handle_review_question_submit(
     if next_card is not None:
         follow_up_messages.append([next_card])
     else:
-        summary_card, follow_up_patches = _finish_review_session(db, user_id=user_id, session=session, now=now)
+        summary_card, policy_follow_up_messages, follow_up_patches = _finish_review_session(
+            db,
+            user_id=user_id,
+            session=session,
+            now=now,
+        )
         follow_up_messages.append([summary_card])
+        follow_up_messages.extend(policy_follow_up_messages)
         finished = True
 
     return ReviewSubmitResult(

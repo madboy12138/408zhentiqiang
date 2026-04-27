@@ -41,6 +41,13 @@ class PlanPolicyResult:
     effects: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class PlanPolicyExecution:
+    follow_up_messages: list[list[dict]]
+    follow_up_card_type_patches: list[tuple[str, dict]]
+    executed_decisions: list[dict[str, Any]]
+
+
 def _value(activity: Any, key: str) -> Any:
     if isinstance(activity, dict):
         return activity.get(key)
@@ -204,4 +211,70 @@ def evaluate_learning_activity(
         plan_card_patch=plan_card_patch,
         dialog_hook_context=dialog_hook_context,
         effects=effects,
+    )
+
+
+def _execute_patch_plan_card(decision: PlanPolicyDecision) -> tuple[str, dict] | None:
+    patch = decision.payload if isinstance(decision.payload, dict) else {}
+    if not patch:
+        return None
+    return "plan_card", patch
+
+
+def _execute_dialog_hook(db, *, user_id: int, decision: PlanPolicyDecision) -> list[dict] | None:
+    payload = decision.payload if isinstance(decision.payload, dict) else {}
+    scenario = str(payload.get("scenario") or "").strip()
+    trigger = str(payload.get("trigger") or "").strip()
+    if not scenario or not trigger:
+        return None
+    context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    try:
+        from app.services.plan.dialog_hooks import build_plan_dialog_hook_content
+
+        return build_plan_dialog_hook_content(
+            db,
+            user_id=user_id,
+            scenario=scenario,
+            trigger=trigger,
+            context=context,
+        )
+    except Exception:
+        return None
+
+
+def execute_policy_result(db, *, user_id: int, result: PlanPolicyResult) -> PlanPolicyExecution:
+    """Convert policy decisions into card-action follow-up data.
+
+    The executor deliberately does not write messages or events. It only returns
+    data that the existing card action service already knows how to persist.
+    """
+
+    follow_up_messages: list[list[dict]] = []
+    follow_up_card_type_patches: list[tuple[str, dict]] = []
+    executed_decisions: list[dict[str, Any]] = []
+
+    for decision in result.decisions:
+        record: dict[str, Any] = {
+            "type": decision.type,
+            "reason": decision.reason,
+            "executed": False,
+        }
+        if decision.type == "patch_plan_card":
+            patch = _execute_patch_plan_card(decision)
+            if patch is not None:
+                follow_up_card_type_patches.append(patch)
+                record["executed"] = True
+                record["target"] = patch[0]
+        elif decision.type == "emit_dialog_hook":
+            content = _execute_dialog_hook(db, user_id=user_id, decision=decision)
+            if content is not None:
+                follow_up_messages.append(content)
+                record["executed"] = True
+                record["message_parts"] = len(content)
+        executed_decisions.append(record)
+
+    return PlanPolicyExecution(
+        follow_up_messages=follow_up_messages,
+        follow_up_card_type_patches=follow_up_card_type_patches,
+        executed_decisions=executed_decisions,
     )

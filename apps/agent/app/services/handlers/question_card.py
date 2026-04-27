@@ -7,7 +7,6 @@ from app.core.config import settings
 from app.orchestrator.deferred_queue import release_immersion_and_drain_deferred
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 from app.services.inline.thread_io import create_or_get_inline_thread
-from app.services.plan.dialog_hooks import build_plan_dialog_hook_content
 from app.services.practice_service import handle_practice_question_submit
 from app.services.review_service import handle_review_question_submit
 
@@ -38,22 +37,11 @@ class QuestionCardSubmitHandler(CardActionHandler):
             card=context.card,
             payload=parsed,
         )
-        follow_up_messages = list(result.follow_up_messages)
-        if not is_review and result.dialog_hook_context is not None:
-            hook_content = build_plan_dialog_hook_content(
-                db,
-                user_id=context.user_id,
-                scenario="low_practice_score",
-                trigger="learning_activity_created",
-                context=result.dialog_hook_context,
-            )
-            if hook_content is not None:
-                follow_up_messages.append(hook_content)
         return HandlerResult(
             response_result=result.response_result,
             card_patch=result.card_patch,
             idempotency_action=force_key,
-            follow_up_messages=follow_up_messages,
+            follow_up_messages=result.follow_up_messages,
             follow_up_card_type_patches=result.follow_up_card_type_patches,
             post_commit=lambda: release_immersion_and_drain_deferred(context.user_id),
         )
