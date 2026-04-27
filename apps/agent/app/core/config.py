@@ -65,10 +65,10 @@ class Settings(BaseSettings):
     immersion_lock_ttl_seconds: int = 7200
     scheduler_enabled: bool | str = True
     scheduler_timezone: str = "Asia/Shanghai"
-    # Phase 9b 占位：上线切换开关。False 时走旧 service 路径；True 时走新 Agent Runtime
-    # （Orchestrator + LangGraph + 新 Generators）。当前还没串入读取此 flag 的代码，
-    # Phase 10 真上线前接入。详见 docs/kaoyan-agent/implementation/cutover_plan.md。
-    agent_runtime_v2_enabled: bool | str = False
+    # v2 home runtime 默认上线：onboarding 完成后的 home thread 走 LangGraph + 新 Generators；
+    # onboarding 阶段路由仍走旧 run_onboarding_turn 守卫。可通过 AGENT_RUNTIME_V2_ENABLED=false
+    # 临时回退。详见 docs/kaoyan-agent/implementation/cutover_plan.md。
+    agent_runtime_v2_enabled: bool | str = True
     scheduler_wrong_book_batch_size: int = 200
     scheduler_wrong_book_sleep_seconds: float = 0.0
     proactive_scan_interval_seconds: int = 300

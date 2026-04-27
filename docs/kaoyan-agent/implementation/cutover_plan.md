@@ -103,7 +103,7 @@ Phase 9a 的 [9a_langgraph_load.json](reports/phase9/9a_langgraph_load.json) 是
 
 - [ ] 冻结所有后端 schema 变更（本次重构后 `message` / `user_profile` / `thread_events` / `session_state` / `langgraph_checkpoints` 已稳定）
 - [ ] 最终数据快照（pg_dump 生产主库 + Redis SAVE）
-- [ ] 确认 `agent_runtime_v2_enabled = False`（当前默认，见 `apps/agent/app/core/config.py`）
+- [ ] 确认 `agent_runtime_v2_enabled = True`（当前默认；现阶段仅切 onboarding 已完成后的 `home` 日常对话，见 `apps/agent/app/core/config.py` 与 `apps/agent/app/api/v1/threads.py`）
 - [ ] 确认以下都已通过：
   - [ ] `node scripts/phase9-agent-9a.mjs --with-playwright` 全绿（当前覆盖为 11/11，含恢复的 account-recovery 与新增 auth-refresh）
   - [ ] 9a known-fail 清单全部清零
@@ -191,23 +191,37 @@ redis-cli --scan --pattern 'deferred:*' | xargs redis-cli del
 [apps/agent/app/core/config.py](../../../apps/agent/app/core/config.py)：
 
 ```python
-agent_runtime_v2_enabled: bool | str = False
+agent_runtime_v2_enabled: bool | str = True
 ```
 
 当前已接入读取点：
 
-- [apps/agent/app/api/v1/threads.py](../../../apps/agent/app/api/v1/threads.py)：`POST /threads/{thread_id}/messages` 在 `agent_runtime_v2_enabled = true` 时走 `run_agent_runtime_v2_turn`，否则保留旧 `run_onboarding_turn` / `run_orchestrated_turn` / `run_inline_streaming_turn`
+- [apps/agent/app/api/v1/threads.py](../../../apps/agent/app/api/v1/threads.py)：`POST /threads/{thread_id}/messages` 会先判定 onboarding stage；未完成 onboarding 的 `home` 继续走 `run_onboarding_turn`，已完成 onboarding 且 `agent_runtime_v2_enabled = true` 才走 `run_agent_runtime_v2_turn`；其余入口暂保留旧 `run_orchestrated_turn` / `run_inline_streaming_turn`
 - [apps/agent/app/api/v1/health.py](../../../apps/agent/app/api/v1/health.py)：`/healthz` 返回当前 flag 状态，方便切换前后确认
 
 `cards/action`、`onboarding/skip-to-plan`、`snippet-question` 等非通用对话入口仍保持原业务路径；未来决定删除旧 service 前，再按实际保留能力逐项清理。
 
-### 5.2 上线后生命周期
+### 5.2 Onboarding 与 Runtime v2 边界
+
+Onboarding 当前不能由通用 `conversation_node` 接管。旧 `run_onboarding_turn` 内含完整 onboarding FSM：LLM 抽取、`apply_extraction` 状态转移、`UserProfile` / `SelfAssessment` 持久化、回复生成，以及诊断/计划入口卡片。当前 runtime v2 的日常对话节点只处理 onboarding 已完成后的对话，不具备这些写库职责。
+
+因此现阶段路由规则固定为：先判定 onboarding stage；未完成 onboarding 的 `home` 继续走 `run_onboarding_turn`；只有 `completed` 后才允许进入 runtime v2。
+
+未来如果要把 onboarding 纳入 LangGraph，正确方式是把 onboarding FSM 迁成独立 subgraph 或专门节点链路，例如：
+
+```text
+onboarding_extract -> onboarding_fsm -> persist_profile/self_assessment -> onboarding_reply -> terminal_card
+```
+
+不要让通用 `conversation_node` 直接处理 onboarding 输入。
+
+### 5.3 上线后生命周期
 
 - T-0：置 True，新 Runtime 生效
 - T+7d：无重大事故 → 维持 True
 - T+30d：重新评估是否启动旧代码清理，以及是否移除 flag 本身
 
-### 5.3 env 覆盖
+### 5.4 env 覆盖
 
 运行期覆盖优先级（高到低）：
 1. `AGENT_RUNTIME_V2_ENABLED` 环境变量
