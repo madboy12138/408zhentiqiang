@@ -10,6 +10,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.cards.self_assessment import SECTIONS
 from app.core.config import settings
 from app.services import deepseek
 from app.services.onboarding.prompt_loader import load_prompt
@@ -31,6 +32,7 @@ class MasterResult:
     signals: dict[str, list[PictureSignal]] = field(
         default_factory=lambda: {"mentioned": [], "implied": [], "stated": []}
     )
+    fallback_used: bool = False
 
 
 _PROMPT_BODY: str | None = None
@@ -85,11 +87,15 @@ async def call_master_llm(
         )
     except deepseek.DeepSeekError as exc:
         logger.warning("onboarding master LLM failed: %s", exc)
-        return MasterResult(reply=_fallback_reply(gap_hint))
+        return MasterResult(reply=fallback_reply_for_state(state), fallback_used=True)
 
     result = _parse_master_payload(raw)
     if not result.reply:
-        return MasterResult(reply=_fallback_reply(gap_hint), signals=result.signals)
+        return MasterResult(
+            reply=fallback_reply_for_state(state),
+            signals=result.signals,
+            fallback_used=True,
+        )
     return result
 
 
@@ -127,11 +133,36 @@ def _parse_signal_items(items: Any) -> list[PictureSignal]:
     return parsed
 
 
-def _fallback_reply(gap_hint: str) -> str:
-    hint = str(gap_hint or "").strip()
-    if hint:
-        return hint
-    return "我刚才没太理解。你可以直接说说现在的 408 基础、每天能学多久，或者准备哪年考。"
+def fallback_reply_for_state(state: OnboardingState) -> str:
+    if state.pending_proposals:
+        return "我先确认一下：刚才那些基础判断是否符合你的情况？如果不准，也可以直接改。"
+
+    missing_sections = state.missing_sections()
+    if len(missing_sections) == len(SECTIONS):
+        return "先确认一下四科基础：数据结构、计组、操作系统和计网，大概是零基础、基础薄、学过有印象，还是比较熟？"
+    if missing_sections:
+        return f"{_section_names(missing_sections)}这几科我还差一点基础信息，可以简单说零基础、基础薄、学过有印象，或比较熟。"
+
+    missing_profile = state.missing_profile()
+    if "daily_minutes_weekday" in missing_profile or "daily_minutes_weekend" in missing_profile:
+        return "四科基础我先记下了。再说说时间：工作日和周末每天大概能学多久？"
+    if "learning_mode" in missing_profile:
+        return "时间我先记下了。接下来你更想一门一门攻，还是几门同时推进？"
+    if "primary_subject" in missing_profile:
+        return "如果一门一门攻，你想先主攻哪一科？"
+    if "exam_year" in missing_profile:
+        return "还差目标年份：你准备哪一年考？"
+    return "信息差不多了。你想先做一组 8 题诊断，还是直接看一个初版计划？"
+
+
+def _section_names(sections: list[str]) -> str:
+    names = {
+        "DS": "数据结构",
+        "CO": "计组",
+        "OS": "操作系统",
+        "CN": "计网",
+    }
+    return "、".join(names.get(section, section) for section in sections)
 
 
 def serialize_signals(signals: dict[str, list[PictureSignal]]) -> dict[str, list[dict[str, Any]]]:

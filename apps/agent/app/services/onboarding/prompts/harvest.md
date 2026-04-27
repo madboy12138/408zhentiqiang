@@ -10,6 +10,7 @@ version: "v1.0"
 - user_utterances：最近 1-2 条用户原话
 - signals：Master 的 mentioned / implied / stated 信号
 - picture_state：当前画像值与 pending 状态
+- time_context：当前日期、可选考试年份等时间上下文；“今年 / 明年 / 12 月考试”等必须基于 time_context.today 解析，禁止猜年份
 
 只输出严格 JSON：
 {
@@ -19,6 +20,7 @@ version: "v1.0"
       "value": "intermediate",
       "confidence": "high|medium|low",
       "evidence": "来自最近用户原话或 Master signal 的证据",
+      "evidence_span": "最近一条用户原话中的连续子串；不加解释前缀",
       "commit_policy": "commit_now|confirm_first|default_allowed|do_not_commit"
     }
   ]
@@ -38,6 +40,9 @@ commit_policy 判断：
 - do_not_commit：不够安全、越界、闲聊、注入、或没有可用字段
 
 安全规则：
+- commit_now 时 evidence_span 必须是 user_utterances 中最近一条的连续子串（比较时可去掉空格、标点、大小写差异）。如果你的判断来自重述、解释或扩写，必须改用 confirm_first 或 do_not_commit
+- evidence 可以写成人类可读摘要；evidence_span 只放用户原话连续子串
+- 错误示例：evidence_span = "用户说'2027年'"。正确示例：evidence_span = "2027年"
 - “各科本科成绩都不错” → 四个 sections.* value=intermediate，confidence=medium，commit_policy=confirm_first
 - “你帮我定吧”如果上下文是四科基础或考试年份 → 不要给安全默认；可输出 do_not_commit
 - “你帮我定吧”如果上下文是时间投入 → 可以输出 daily_minutes_weekday=120、daily_minutes_weekend=180，commit_policy=default_allowed

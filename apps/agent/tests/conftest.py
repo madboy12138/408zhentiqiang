@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 import tempfile
 import json
 from pathlib import Path
 
+import anyio.to_thread
+import httpx
 import pytest
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
@@ -27,6 +29,60 @@ DIAGNOSTIC_SEED_ROWS = [
     ("q_c7b4f0dcb6a04123965eacfbc13e3234", "CN", "B", ["408-CN-1-1"]),
     ("q_133427bd4ee641f1a9e912bb457d39e5", "CN", "B", ["408-CN-3-2"]),
 ]
+
+
+@pytest.fixture(autouse=True)
+def patch_anyio_run_sync_for_tests(monkeypatch):
+    async def direct_run_sync(func, *args, abandon_on_cancel=False, cancellable=None, limiter=None):
+        return func(*args)
+
+    monkeypatch.setattr(anyio.to_thread, "run_sync", direct_run_sync)
+
+
+class _SyncASGIClient:
+    def __init__(self, app: FastAPI) -> None:
+        self._app = app
+
+    def request(self, method: str, url: str, **kwargs) -> httpx.Response:
+        async def run_request() -> httpx.Response:
+            transport = httpx.ASGITransport(app=self._app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                return await client.request(method, url, **kwargs)
+
+        return asyncio.run(run_request())
+
+    def post(self, url: str, **kwargs) -> httpx.Response:
+        return self.request("POST", url, **kwargs)
+
+    def get(self, url: str, **kwargs) -> httpx.Response:
+        return self.request("GET", url, **kwargs)
+
+    def put(self, url: str, **kwargs) -> httpx.Response:
+        return self.request("PUT", url, **kwargs)
+
+    def patch(self, url: str, **kwargs) -> httpx.Response:
+        return self.request("PATCH", url, **kwargs)
+
+    def delete(self, url: str, **kwargs) -> httpx.Response:
+        return self.request("DELETE", url, **kwargs)
+
+    def stream(self, method: str, url: str, **kwargs):
+        response = self.request(method, url, **kwargs)
+        return _BufferedStreamResponse(response)
+
+    def close(self) -> None:
+        return None
+
+
+class _BufferedStreamResponse:
+    def __init__(self, response: httpx.Response) -> None:
+        self._response = response
+
+    def __enter__(self) -> httpx.Response:
+        return self._response
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        return None
 
 
 @pytest.fixture()
@@ -122,7 +178,7 @@ def app_client(sqlite_engine, monkeypatch):
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    client = TestClient(app)
+    client = _SyncASGIClient(app)
     try:
         yield client
     finally:

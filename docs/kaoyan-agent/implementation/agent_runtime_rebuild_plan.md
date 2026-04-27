@@ -23,6 +23,7 @@
 - Phase 2H 先固化测试基线，重点覆盖 PlanPolicy/candidate governance、408 Agent 最小学习闭环和 Scripted LLM 回放。
 - Phase 3A 再让 LangGraph 只读接入 `governance_summary`，把计划策略状态纳入 turn 编排上下文。
 - Phase 3B 完成后，以“408 学习 Agent 的计划策略闭环 MVP 阶段性完成”为产品验收点；之后进入体验打磨、内容覆盖和通用底座泛化。
+- onboarding 子系统采用「渐进画像 + 教练策略」分层：`profile_beliefs`（持久化在 `onboarding_meta`）是 Policy 决策视图，记录每字段的 `value/confidence/source/evidence_span`；`UserProfile / SelfAssessment` 列是已确信事实的最终结构化视图（已采纳的 belief 同步写入），Plan 服务读这里。Harvest 做 evidence-backed 抽取、Guard 是 belief updater、Coaching Policy 是 deterministic 决策层（输出固定 `next_action` 枚举）、Master 只生成自然回复并顺带产出 `user_intent + last_question_topic`。最终编排载体是 LangGraph，与 runtime v2 共享 checkpoint。施工分阶段见 `mvp_next_plan.md` Phase 4 Onboarding 重构子方案。
 - mock exam 只保留为计划与数据模型里的未来任务类型；用户入口需要重新设计为 Agent-native 流程。
 - 多考试能力只作为配置储备，不作为当前产品承诺。
 

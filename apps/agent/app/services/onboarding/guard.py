@@ -15,7 +15,13 @@ from app.cards.self_assessment import SECTIONS
 from app.services.onboarding.aliases import normalize_level, normalize_section
 from app.services.onboarding.harvest import CandidateSlot
 from app.services.onboarding.stage import LEVELS
-from app.services.onboarding.state import OnboardingState, PROFILE_FIELDS
+from app.services.onboarding.state import (
+    OnboardingState,
+    PROFILE_FIELDS,
+    ProfileBelief,
+    is_complete_picture,
+    is_ready_for_initial_plan,
+)
 from app.services.onboarding.time_context import today_shanghai, valid_exam_years
 
 
@@ -33,6 +39,7 @@ DEFAULT_ALLOWED = {
     "daily_minutes_weekday",
     "daily_minutes_weekend",
     "learning_mode",
+    "primary_subject",
 }
 
 _SECTION_NAMES = {
@@ -53,6 +60,7 @@ class NormalizedSlot:
     value: Any
     confidence: str
     evidence: str
+    evidence_span: str
     commit_policy: str
 
 
@@ -63,6 +71,7 @@ class GuardResult:
     pending_proposals: dict[str, dict[str, Any]] = field(default_factory=dict)
     discarded: list[dict[str, Any]] = field(default_factory=list)
     consumed_pending: dict[str, Any] = field(default_factory=dict)
+    belief_updates: dict[str, ProfileBelief] = field(default_factory=dict)
 
     def has_commits(self) -> bool:
         return bool(self.committed_sections or self.committed_profile)
@@ -91,7 +100,7 @@ def apply_guard(
         for field_name, proposal in list(pending.items()):
             if field_name in conflicting_fields:
                 continue
-            if _commit_pending(result, proposal, today=today):
+            if _commit_pending(result, proposal, today=today, latest_user_text=latest):
                 result.consumed_pending[field_name] = proposal.get("value")
             pending.pop(field_name, None)
     else:
@@ -107,19 +116,24 @@ def apply_guard(
 
         if slot.commit_policy == "confirm_first":
             pending[slot.field] = _proposal_from_slot(slot)
+            result.belief_updates[slot.field] = _belief_from_slot(
+                slot,
+                source="user_implied",
+                usable_for_plan=False,
+            )
             continue
 
         if slot.commit_policy == "default_allowed":
             if slot.field in DEFAULT_ALLOWED and slot.field not in NEVER_DEFAULT:
-                _commit_slot(result, slot)
+                _commit_slot(result, slot, source="system_default", usable_for_plan=True)
                 pending.pop(slot.field, None)
             else:
                 result.discarded.append(_discard(slot, "default_not_allowed"))
             continue
 
         if slot.commit_policy == "commit_now":
-            if _evidence_from_latest(slot.evidence, latest):
-                _commit_slot(result, slot)
+            if _evidence_span_in_latest(slot.evidence_span, latest):
+                _commit_slot(result, slot, source="user_explicit", usable_for_plan=True)
                 pending.pop(slot.field, None)
             else:
                 result.discarded.append(_discard(slot, "evidence_not_from_latest_user"))
@@ -155,25 +169,12 @@ def build_gap_hint(state: OnboardingState) -> str:
     return "用户画像已基本齐，可以自然询问是先做 8 题诊断还是直接看大致计划。"
 
 
-def is_ready_after_guard(state: OnboardingState, result: GuardResult) -> bool:
-    sections = dict(state.sections)
-    sections.update(result.committed_sections)
-    if any(sections.get(section) is None for section in SECTIONS):
-        return False
+def is_complete_picture_after_guard(state: OnboardingState, result: GuardResult) -> bool:
+    return is_complete_picture(_state_with_belief_updates(state, result))
 
-    profile = state.profile_values()
-    profile.update(result.committed_profile)
-    if profile.get("daily_minutes_weekday") is None:
-        return False
-    if profile.get("daily_minutes_weekend") is None:
-        return False
-    if profile.get("learning_mode") is None:
-        return False
-    if profile.get("learning_mode") == "sequential" and not profile.get("primary_subject"):
-        return False
-    if profile.get("exam_year") is None:
-        return False
-    return True
+
+def is_ready_for_initial_plan_after_guard(state: OnboardingState, result: GuardResult) -> bool:
+    return is_ready_for_initial_plan(_state_with_belief_updates(state, result))
 
 
 def _normalize_slots(
@@ -210,6 +211,7 @@ def _normalize_slot(slot: CandidateSlot, *, today: date) -> NormalizedSlot | Non
         value=value,
         confidence=slot.confidence,
         evidence=slot.evidence,
+        evidence_span=slot.evidence_span,
         commit_policy=slot.commit_policy,
     )
 
@@ -284,6 +286,7 @@ def _normalize_pending_pool(raw: dict[str, Any] | None) -> dict[str, dict[str, A
             "value": proposal.get("value"),
             "confidence": str(proposal.get("confidence") or "medium"),
             "evidence": str(proposal.get("evidence") or ""),
+            "evidence_span": str(proposal.get("evidence_span") or ""),
             "turns_remaining": turns_remaining,
         }
     return pending
@@ -305,6 +308,7 @@ def _proposal_from_slot(slot: NormalizedSlot) -> dict[str, Any]:
         "value": slot.value,
         "confidence": slot.confidence,
         "evidence": slot.evidence,
+        "evidence_span": slot.evidence_span,
         "turns_remaining": PENDING_TTL_TURNS,
     }
 
@@ -320,26 +324,71 @@ def _conflicting_pending_fields(
     return conflicts
 
 
-def _commit_pending(result: GuardResult, proposal: dict[str, Any], *, today: date) -> bool:
+def _commit_pending(
+    result: GuardResult,
+    proposal: dict[str, Any],
+    *,
+    today: date,
+    latest_user_text: str,
+) -> bool:
     field_name = _normalize_field_name(str(proposal.get("field") or ""))
     if field_name is None:
         return False
     value = _normalize_value(field_name, proposal.get("value"), today=today)
     if value is None:
         return False
-    _commit_field(result, field_name, value)
+    _commit_field(
+        result,
+        field_name,
+        value,
+        confidence=str(proposal.get("confidence") or "medium"),
+        source="user_implied_confirmed",
+        evidence_span=latest_user_text,
+        usable_for_plan=True,
+    )
     return True
 
 
-def _commit_slot(result: GuardResult, slot: NormalizedSlot) -> None:
-    _commit_field(result, slot.field, slot.value)
+def _commit_slot(
+    result: GuardResult,
+    slot: NormalizedSlot,
+    *,
+    source: str,
+    usable_for_plan: bool,
+) -> None:
+    _commit_field(
+        result,
+        slot.field,
+        slot.value,
+        confidence=slot.confidence,
+        source=source,
+        evidence_span=slot.evidence_span,
+        usable_for_plan=usable_for_plan,
+    )
 
 
-def _commit_field(result: GuardResult, field_name: str, value: Any) -> None:
+def _commit_field(
+    result: GuardResult,
+    field_name: str,
+    value: Any,
+    *,
+    confidence: str,
+    source: str,
+    evidence_span: str,
+    usable_for_plan: bool,
+) -> None:
     if field_name.startswith("sections."):
         result.committed_sections[field_name.split(".", 1)[1]] = value
-        return
-    result.committed_profile[field_name] = value
+    else:
+        result.committed_profile[field_name] = value
+    result.belief_updates[field_name] = ProfileBelief(
+        value=value,
+        confidence=confidence,
+        source=source,
+        evidence_span=evidence_span,
+        updated_turn_id=None,
+        usable_for_plan=usable_for_plan,
+    )
 
 
 def _is_affirmation(text: str) -> bool:
@@ -351,12 +400,12 @@ def _is_denial(text: str) -> bool:
     return bool(_DENY_RE.search(text))
 
 
-def _evidence_from_latest(evidence: str, latest_user_text: str) -> bool:
-    if not evidence.strip() or not latest_user_text.strip():
+def _evidence_span_in_latest(span: str, latest_user_text: str) -> bool:
+    if not span.strip() or not latest_user_text.strip():
         return False
-    compact_evidence = _compact(evidence)
     compact_latest = _compact(latest_user_text)
-    return compact_evidence in compact_latest or compact_latest in compact_evidence
+    compact_span = _compact(span)
+    return bool(compact_span and compact_span in compact_latest)
 
 
 def _compact(text: str) -> str:
@@ -369,9 +418,41 @@ def _discard(slot: NormalizedSlot, reason: str) -> dict[str, Any]:
         "value": slot.value,
         "confidence": slot.confidence,
         "evidence": slot.evidence,
+        "evidence_span": slot.evidence_span,
         "commit_policy": slot.commit_policy,
         "reason": reason,
     }
+
+
+def _belief_from_slot(
+    slot: NormalizedSlot,
+    *,
+    source: str,
+    usable_for_plan: bool,
+) -> ProfileBelief:
+    return ProfileBelief(
+        value=slot.value,
+        confidence=slot.confidence,
+        source=source,
+        evidence_span=slot.evidence_span,
+        updated_turn_id=None,
+        usable_for_plan=usable_for_plan,
+    )
+
+
+def _state_with_belief_updates(state: OnboardingState, result: GuardResult) -> OnboardingState:
+    next_state = OnboardingState(
+        sections=dict(state.sections),
+        daily_minutes_weekday=state.daily_minutes_weekday,
+        daily_minutes_weekend=state.daily_minutes_weekend,
+        learning_mode=state.learning_mode,
+        primary_subject=state.primary_subject,
+        exam_year=state.exam_year,
+        current_stage=state.current_stage,
+        pending_proposals=dict(result.pending_proposals),
+        beliefs={**state.beliefs, **result.belief_updates},
+    )
+    return next_state
 
 
 def _human_field_name(field_name: str) -> str:

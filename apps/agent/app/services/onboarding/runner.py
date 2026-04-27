@@ -26,11 +26,16 @@ from app.services.onboarding.guard import (
     GuardResult,
     apply_guard,
     build_gap_hint,
-    is_ready_after_guard,
+    is_ready_for_initial_plan_after_guard,
 )
-from app.services.onboarding.harvest import call_harvest_llm
-from app.services.onboarding.master import call_master_llm
-from app.services.onboarding.state import OnboardingState, load_state, persist_meta
+from app.services.onboarding.harvest import (
+    CandidateSlot,
+    call_harvest_llm,
+    deterministic_profile_slots,
+    deterministic_section_slots,
+)
+from app.services.onboarding.master import call_master_llm, fallback_reply_for_state
+from app.services.onboarding.state import OnboardingState, derive_stage_hint, load_state, persist_meta
 from app.services.onboarding.time_context import build_time_context, today_shanghai
 from app.services.plan import ensure_skip_to_plan_cards, submit_plan_card_generations
 from app.services.plan.dialog_hooks import emit_exam_year_changed_hook
@@ -149,6 +154,11 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
         state,
         user_utterances=_recent_user_utterances(recent_turns, limit=2),
         signals=master.signals,
+        time_context=time_context,
+    )
+    candidate_slots = _merge_candidate_slots(
+        candidate_slots,
+        deterministic_section_slots(user_text) + deterministic_profile_slots(user_text),
     )
     guard_result = apply_guard(
         state,
@@ -158,8 +168,9 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
     )
     terminal_action = _detect_terminal_action(
         user_text,
-        ready=is_ready_after_guard(state, guard_result),
+        ready=is_ready_for_initial_plan_after_guard(state, guard_result),
     )
+    profile_beliefs = {**state.beliefs, **guard_result.belief_updates}
 
     post_commit = None
     exam_year_change = None
@@ -178,10 +189,14 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                 db,
                 user_id=user_id,
                 pending_proposals=guard_result.pending_proposals,
+                profile_beliefs=profile_beliefs,
             )
 
+            reply_text = master.reply
+            if master.fallback_used:
+                reply_text = fallback_reply_for_state(_state_after_guard(state, guard_result))
             emit_assistant_message(
-                db, thread=thread, content=[{"type": "text", "text": master.reply}]
+                db, thread=thread, content=[{"type": "text", "text": reply_text}]
             )
 
             if exam_year_change is not None:
@@ -223,6 +238,35 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
 
     if post_commit is not None:
         post_commit()
+
+
+def _merge_candidate_slots(
+    llm_slots: list[CandidateSlot],
+    deterministic_slots: list[CandidateSlot],
+) -> list[CandidateSlot]:
+    if not deterministic_slots:
+        return llm_slots
+    deterministic_fields = {slot.field for slot in deterministic_slots}
+    return [slot for slot in llm_slots if slot.field not in deterministic_fields] + deterministic_slots
+
+
+def _state_after_guard(state: OnboardingState, result: GuardResult) -> OnboardingState:
+    sections = dict(state.sections)
+    sections.update(result.committed_sections)
+    profile = state.profile_values()
+    profile.update(result.committed_profile)
+    next_state = OnboardingState(
+        sections=sections,
+        daily_minutes_weekday=profile.get("daily_minutes_weekday"),
+        daily_minutes_weekend=profile.get("daily_minutes_weekend"),
+        learning_mode=profile.get("learning_mode"),
+        primary_subject=profile.get("primary_subject"),
+        exam_year=profile.get("exam_year"),
+        pending_proposals=dict(result.pending_proposals),
+        beliefs={**state.beliefs, **result.belief_updates},
+    )
+    next_state.current_stage = derive_stage_hint(next_state)
+    return next_state
 
 
 def _detect_terminal_action(user_text: str, *, ready: bool) -> str | None:

@@ -182,9 +182,120 @@ phase4 范围内的主链路 bug 不再靠手测发现。
 
 phase4 内部按此顺序施工，每一步完成后再启动下一步：
 
-1. **修通 onboarding 闭环** —— phase4 体感门槛。新用户跑不通这一段，下游闭环都没意义。先回放批测脚本定位退化，再补 E2E 测试与首句 / Onboarding 评分卡。
+1. **修通 onboarding 闭环** —— phase4 体感门槛。新用户跑不通这一段，下游闭环都没意义。详见下方"Onboarding 重构子方案"，分阶段 A/B/C 交付；评分卡（首句 / Onboarding）在阶段 B 落地后补。
 2. **日常练习闭环工程硬 + Summary 后接话评分卡** —— 用户每天走的路，体感权重最高的链路。
 3. **候选采纳闭环工程硬 + 候选交互评分卡** —— 依赖 Phase 3B 完成后“主动提候选”的稳定行为，所以排在最后；与此同时讲解后接续评分卡可以并行。
+
+#### Onboarding 重构子方案（Phase 4 #1 实施方案）
+
+**问题诊断**
+
+当前 onboarding 是 FSM + 双 LLM（Master/Harvest/Guard）「抽槽填满再行动」范式。批测中暴露：
+
+- 同一缺口连续两轮重复追问，对话像表单
+- 用户给出「直接生成计划」时仍因单字段缺失绕圈
+- system default（"你帮我定吧" → 默认 120 分钟）与用户明确事实在 committed 列里无法区分
+- 部分 deterministic regex（单科+程度、主攻科目推断）覆盖窄、对真实表述脆弱
+
+**最终架构**
+
+| 组件 | 职责 |
+| --- | --- |
+| **Profile Beliefs** | `onboarding_meta.profile_beliefs`：每字段记录 `value / confidence / source / evidence_span / updated_turn_id / usable_for_plan`，是 Policy 决策视图 |
+| **UserProfile / SelfAssessment 列** | 已确信事实的最终结构化视图（已采纳的 belief 同步写入），Plan 服务读这里不变 |
+| **Harvest** | evidence-backed 抽取：`commit_now` 必须 `evidence_span` 是用户原话连续子串；输入加 `time_context` |
+| **Guard** | belief updater：校验字段/值/证据 → 更新 committed/pending belief；不再决定文案 |
+| **Coaching Policy** | deterministic 策略层，基于 `beliefs + dialogue_meta + user_intent` → `next_action ∈ { answer_only, ask_light_question, confirm_pending, generate_initial_plan, suggest_diagnostic }` |
+| **Master** | 自然回复生成器：接 `next_action / conversation_goal / avoid_repeating`，最多带出一个轻问题；输出顺带 `user_intent + last_question_topic` 给下一轮 Policy |
+| **LangGraph** | 编排载体：runner 拆纯函数节点 → 接入 graph，与 runtime v2 共享 checkpoint |
+
+**双阈值 plan-readiness**
+
+- `is_complete_picture`：所有字段都 `usable_for_plan=True` 且 `source != system_default`（保留为完整画像判定）
+- `is_ready_for_initial_plan`：`sections × 4 + exam_year` 必须 `source ∈ {user_explicit, user_implied_confirmed}`；`daily_minutes / learning_mode / primary_subject` 可 `source=system_default` 通过
+- 用户明确请求计划时按 `is_ready_for_initial_plan` 决策；缺失低风险字段用安全默认 + 在初版计划里说明可后续修正
+
+**反重复机制**
+
+- Master 输出多一个 `last_question_topic ∈ {sections, time, mode, primary, year, action, none}`
+- `onboarding_meta.dialogue_meta`：`recent_focus_count`（每个 topic 累计追问次数）+ `no_progress_streak`（本轮 Guard 既无 committed 也无新增 pending → +1，否则归零）
+- Policy 直接禁止 `ask_light_question` 命中 `recent_focus_count[topic] >= 2` 的 focus；连续无进展 ≥ 2 时强制 `answer_only` 或 `generate_initial_plan`
+
+**生命周期**
+
+- pending belief 沿用现有 2 轮 TTL（`PENDING_TTL_TURNS`）
+- pending → committed 时，`belief.source` 从 `user_implied` 升到 `user_implied_confirmed`，`evidence_span` 更新为最新确认轮原话
+- `system_default` 写的 belief 永远 `usable_for_plan=True` 但 `source=system_default`，便于后续主动追问升级
+
+**分阶段交付**
+
+phase4 #1 内部按 A → B → C 顺序施工，每阶段独立 ship、独立验证：
+
+##### 阶段 A：belief 模型 + 双阈值
+
+范围：
+
+- `apps/agent/app/services/onboarding/state.py` 引入 `ProfileBelief` dataclass + `OnboardingState.beliefs` 字段
+- `apps/agent/app/services/onboarding/guard.py` 改为 belief updater：commit 时同步写 UserProfile/SelfAssessment 列 + belief；区分 `source ∈ {user_explicit, user_implied, user_implied_confirmed, system_default}`
+- `apps/agent/app/services/onboarding/harvest.py` 的 `CandidateSlot` 增加 `evidence_span`；Harvest 输入加 `time_context`；prompt 改为「`evidence_span` 必须是 `user_utterances` 中最近一条的连续子串（去标点空格大小写比较）」
+- `apps/agent/app/services/onboarding/runner.py` 的 `is_ready_after_guard` 拆成 `is_complete_picture` + `is_ready_for_initial_plan`；`_detect_terminal_action` 改用后者
+- 删除 `_specific_section_slots / _detect_primary_subject / _LEVEL_PATTERNS` 等过拟合 regex；保留「四科零基础/挺弱」「显式数字时间」「sequential/parallel 关键词」三类低风险兜底
+- `onboarding_meta` schema 升级为 `{pending_proposals, profile_beliefs}`，缺失字段降级为空（不做 legacy migration）
+
+不在范围：Coaching Policy 抽出 / Master 改造 / LangGraph 节点化
+
+测试：
+
+- `test_onboarding_b_plus.py` 受影响约 5-6 个用例：pending 改读 `profile_beliefs`、`default_allowed` 后断言 `belief.source == system_default`、consumed 后断言升级为 `user_implied_confirmed`
+- `test_onboarding_harvest.py` 删除 `test_deterministic_section_slots_extract_specific_mixed_levels`、`test_deterministic_profile_slots_extract_mode_and_primary_subject`，改为同 prompt 下 LLM mock 输出验证；新增 evidence_span 子串校验测试
+- 新增 `test_onboarding_belief.py`：belief schema 序列化、source 升级、双阈值判定
+
+验收：上述 pytest 全绿；`onboarding_walkthrough.py` 跑通且生成 plan 卡（不要求文案不重复——那是阶段 B）。
+
+##### 阶段 B：Coaching Policy + dialogue_meta
+
+范围：
+
+- 新增 `apps/agent/app/services/onboarding/policy.py`：deterministic `decide_next_action(beliefs, dialogue_meta, user_intent, latest_user_text) -> CoachingDecision`
+- `dialogue_meta` 落到 `onboarding_meta`，Master 输出 `last_question_topic + user_intent`，runner 在 persist 时累计 `recent_focus_count + no_progress_streak`
+- Master prompt 改造：删除 `gap_hint`，改接 `next_action / conversation_goal / avoid_repeating: [{topic, last_text}]`；约束「每轮最多一个轻问题」「不重复上一轮原句」「不 echo 用户整段原话」
+- `fallback_reply_for_state` 改为接 `CoachingDecision` 路由模板，避免 LLM 失败时退化成表单
+
+不在范围：LangGraph 节点化
+
+测试：
+
+- 新增 `test_onboarding_policy.py`：5 种 next_action 决策矩阵、`recent_focus_count` 上限、`no_progress_streak` 触发的 `answer_only / generate_initial_plan`
+- 新增 `test_onboarding_dialog_quality.py`：assistant 不 echo 用户整段原话、不出现内部词（slot/known/pending/gap_hint）、同 focus 不连续追问
+- `onboarding_walkthrough.py` 加 3 个 persona：一次性给全 / 分轮给 / 含糊后更正；通过标准升级为「无重复追问、无表单化、无内部状态泄露」
+
+验收：上述测试全绿；live walkthrough 三 persona 在 ≤ 6 轮内生成 plan 或 diagnostic 卡。
+
+##### 阶段 C：LangGraph 节点化
+
+范围：
+
+- runner 拆纯函数节点：
+  - **IO 节点**：`load_state`（DB → state）、`persist`（state diff → DB）、`execute_action`（emit 卡片/消息）
+  - **纯函数节点**：`harvest` / `guard_update` / `decide_policy` / `generate_reply`
+- 新增 `build_onboarding_graph`，复用 runtime v2 LangGraph checkpoint 基础设施
+- `run_onboarding_turn` 内部从手写编排切换到 `graph.invoke`；`/threads/{id}/messages` 路由不变；onboarding 完成后仍走 runtime v2 graph
+
+测试：
+
+- 阶段 A/B 契约测试不动（断言层在节点输出和 DB 状态，不绑定节点顺序）
+- 新增 graph-level smoke：onboarding graph 可中断/重放、checkpoint 与 runtime v2 共享 store 不冲突
+- 沿用 Phase 2H 测试边界：不绑定 LangGraph 节点顺序、prompt 逐字内容、service helper 调用关系
+
+验收：阶段 A/B 测试在 graph 路径下全绿；live walkthrough 与阶段 B 对齐。
+
+**与暂不做的边界**
+
+- 不引入 Rasa / BAML / Instructor（schema 稳定后再考虑）
+- 不改前端 API、SSE 协议、卡片 payload、数据库表
+- 不在 Master 里做 belief 提交决策；Master 只生成回复 + `user_intent` 分类
+- 不让 Coaching Policy 调 LLM；Policy 是 deterministic
+- 不为 `onboarding_meta` 老格式做 legacy migration；项目未上线，缺失字段降级为空即可
 
 #### 完工标准
 

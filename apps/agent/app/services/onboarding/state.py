@@ -1,12 +1,12 @@
 """Onboarding picture state.
 
 state 由 SelfAssessment、UserProfile 和 user_profile.onboarding_meta 中的
-pending_proposals 拼装。它只描述当前画像，不负责提交决策。
+pending_proposals / profile_beliefs 拼装。它只描述当前画像，不负责提交决策。
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any, Optional
 
 from sqlalchemy import and_, select
@@ -25,6 +25,26 @@ PROFILE_FIELDS = (
     "exam_year",
 )
 
+BELIEF_FIELD_KEYS = (
+    "sections.DS",
+    "sections.CO",
+    "sections.OS",
+    "sections.CN",
+    *PROFILE_FIELDS,
+)
+
+PLAN_REQUIRED_FACT_SOURCES = {"user_explicit", "user_implied_confirmed"}
+
+
+@dataclass(frozen=True)
+class ProfileBelief:
+    value: Any
+    confidence: str
+    source: str
+    evidence_span: str
+    updated_turn_id: str | None
+    usable_for_plan: bool
+
 
 @dataclass
 class OnboardingState:
@@ -42,6 +62,9 @@ class OnboardingState:
 
     # Flat map: "sections.DS" / "daily_minutes_weekday" -> proposal dict.
     pending_proposals: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    # Flat map: "sections.DS" / "daily_minutes_weekday" -> ProfileBelief.
+    beliefs: dict[str, ProfileBelief] = field(default_factory=dict)
 
     def missing_sections(self) -> list[str]:
         return [section for section in SECTIONS if self.sections.get(section) is None]
@@ -188,16 +211,97 @@ def load_state(db: Session, *, user_id: int) -> OnboardingState:
         meta = profile.onboarding_meta if isinstance(profile.onboarding_meta, dict) else {}
         pending = meta.get("pending_proposals")
         state.pending_proposals = pending if isinstance(pending, dict) else {}
+        state.beliefs = _parse_profile_beliefs(meta.get("profile_beliefs"))
 
     state.current_stage = derive_stage_hint(state)
     return state
 
 
-def persist_meta(db: Session, *, user_id: int, pending_proposals: dict[str, dict[str, Any]]) -> None:
+def persist_meta(
+    db: Session,
+    *,
+    user_id: int,
+    pending_proposals: dict[str, dict[str, Any]],
+    profile_beliefs: dict[str, ProfileBelief],
+) -> None:
     profile = db.get(UserProfile, user_id)
     if profile is None:
         return
-    profile.onboarding_meta = {"pending_proposals": dict(pending_proposals)}
+    profile.onboarding_meta = {
+        "pending_proposals": dict(pending_proposals),
+        "profile_beliefs": serialize_profile_beliefs(profile_beliefs),
+    }
+
+
+def serialize_profile_beliefs(beliefs: dict[str, ProfileBelief]) -> dict[str, dict[str, Any]]:
+    return {
+        field_name: asdict(belief)
+        for field_name, belief in beliefs.items()
+        if field_name in BELIEF_FIELD_KEYS and isinstance(belief, ProfileBelief)
+    }
+
+
+def _parse_profile_beliefs(raw: Any) -> dict[str, ProfileBelief]:
+    if not isinstance(raw, dict):
+        return {}
+    beliefs: dict[str, ProfileBelief] = {}
+    try:
+        for field_name, item in raw.items():
+            if field_name not in BELIEF_FIELD_KEYS or not isinstance(item, dict):
+                continue
+            beliefs[field_name] = ProfileBelief(
+                value=item.get("value"),
+                confidence=str(item.get("confidence") or "low"),
+                source=str(item.get("source") or ""),
+                evidence_span=str(item.get("evidence_span") or ""),
+                updated_turn_id=(
+                    str(item.get("updated_turn_id"))
+                    if item.get("updated_turn_id") is not None
+                    else None
+                ),
+                usable_for_plan=bool(item.get("usable_for_plan")),
+            )
+    except (TypeError, ValueError):
+        return {}
+    return beliefs
+
+
+def is_complete_picture(state: OnboardingState) -> bool:
+    for field_name in BELIEF_FIELD_KEYS:
+        belief = state.beliefs.get(field_name)
+        if belief is None:
+            return False
+        if belief.source == "system_default" or not belief.usable_for_plan:
+            return False
+    return True
+
+
+def is_ready_for_initial_plan(state: OnboardingState) -> bool:
+    for section in SECTIONS:
+        belief = state.beliefs.get(f"sections.{section}")
+        if belief is None or belief.source not in PLAN_REQUIRED_FACT_SOURCES:
+            return False
+        if not belief.usable_for_plan:
+            return False
+
+    exam_year = state.beliefs.get("exam_year")
+    if exam_year is None or exam_year.source not in PLAN_REQUIRED_FACT_SOURCES:
+        return False
+    if not exam_year.usable_for_plan:
+        return False
+
+    for field_name in ("daily_minutes_weekday", "daily_minutes_weekend", "learning_mode"):
+        belief = state.beliefs.get(field_name)
+        if belief is None or not belief.usable_for_plan:
+            return False
+
+    learning_mode = state.beliefs.get("learning_mode")
+    if learning_mode is not None and learning_mode.value == "sequential":
+        primary_subject = state.beliefs.get("primary_subject")
+        if primary_subject is None or not primary_subject.usable_for_plan:
+            return False
+
+    return True
 
 
 def derive_stage_hint(state: OnboardingState) -> OnboardingStage:

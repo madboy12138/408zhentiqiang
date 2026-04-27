@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.cards.self_assessment import SELF_ASSESSMENT_EXAM_CODE
 from app.models import Message, SelfAssessment, Thread, UserProfile
+from app.services import deepseek
 from app.services.onboarding.runner import run_onboarding_turn
 
 
@@ -34,6 +35,9 @@ async def test_implied_good_undergrad_grades_create_section_pending_only(sqlite_
         pending = profile.onboarding_meta["pending_proposals"]
         assert set(pending) == {"sections.DS", "sections.CO", "sections.OS", "sections.CN"}
         assert {item["value"] for item in pending.values()} == {"intermediate"}
+        beliefs = profile.onboarding_meta["profile_beliefs"]
+        assert beliefs["sections.DS"]["source"] == "user_implied"
+        assert beliefs["sections.DS"]["usable_for_plan"] is False
 
 
 @pytest.mark.asyncio
@@ -60,6 +64,86 @@ async def test_default_request_in_sections_context_never_defaults_sections(sqlit
 
 
 @pytest.mark.asyncio
+async def test_master_fallback_does_not_leak_gap_hint_when_llm_key_missing(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    thread_id = _create_thread(SessionLocal)
+
+    async def fake_chat_completion_json(*, messages, **_kwargs):
+        payload = json.loads(messages[-1]["content"])
+        if "gap_hint" in payload:
+            raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
+        return {"candidate_slots": []}
+
+    await _run_turn_with_completion(
+        SessionLocal,
+        monkeypatch,
+        thread_id=thread_id,
+        text="先聊聊我的情况",
+        fake_chat_completion_json=fake_chat_completion_json,
+    )
+
+    with SessionLocal() as db:
+        assistant_text = _last_assistant_text(db, thread_id)
+        assert "用户还没有" not in assistant_text
+        assert "gap_hint" not in assistant_text
+        assert "四科基础" in assistant_text
+
+
+@pytest.mark.asyncio
+async def test_all_weak_sections_commit_with_deterministic_fallback(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    thread_id = _create_thread(SessionLocal)
+
+    async def failing_chat_completion_json(**_kwargs):
+        raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
+
+    await _run_turn_with_completion(
+        SessionLocal,
+        monkeypatch,
+        thread_id=thread_id,
+        text="我是跨考生，这四门科目都挺弱的",
+        fake_chat_completion_json=failing_chat_completion_json,
+    )
+
+    with SessionLocal() as db:
+        assert _assessments(db) == {
+            "DS": "basic",
+            "CO": "basic",
+            "OS": "basic",
+            "CN": "basic",
+        }
+        assistant_text = _last_assistant_text(db, thread_id)
+        assert "用户还没有" not in assistant_text
+        assert "工作日" in assistant_text
+        assert "周末" in assistant_text
+
+
+@pytest.mark.asyncio
+async def test_all_zero_sections_commit_with_deterministic_fallback(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    thread_id = _create_thread(SessionLocal)
+
+    async def failing_chat_completion_json(**_kwargs):
+        raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
+
+    await _run_turn_with_completion(
+        SessionLocal,
+        monkeypatch,
+        thread_id=thread_id,
+        text="四科都零基础",
+        fake_chat_completion_json=failing_chat_completion_json,
+    )
+
+    with SessionLocal() as db:
+        assert _assessments(db) == {
+            "DS": "none",
+            "CO": "none",
+            "OS": "none",
+            "CN": "none",
+        }
+
+
+@pytest.mark.asyncio
 async def test_default_request_in_time_context_writes_time_defaults(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     thread_id = _create_thread(SessionLocal)
@@ -81,6 +165,9 @@ async def test_default_request_in_time_context_writes_time_defaults(sqlite_engin
         profile = db.get(UserProfile, 42)
         assert profile.daily_minutes_weekday == 120
         assert profile.daily_minutes_weekend == 180
+        beliefs = profile.onboarding_meta["profile_beliefs"]
+        assert beliefs["daily_minutes_weekday"]["source"] == "system_default"
+        assert beliefs["daily_minutes_weekday"]["usable_for_plan"] is True
 
 
 @pytest.mark.asyncio
@@ -95,7 +182,7 @@ async def test_exam_year_can_be_committed_cross_stage(sqlite_engine, monkeypatch
         thread_id=thread_id,
         text=user_text,
         master_reply="可以，年份先记住。四科基础我们后面再自然补一下。",
-        candidate_slots=[_slot("exam_year", 2027, "我准备2027年考", "commit_now")],
+        candidate_slots=[_slot("exam_year", 2027, "我准备2027年考", "commit_now", evidence_span="2027")],
     )
 
     with SessionLocal() as db:
@@ -118,7 +205,7 @@ async def test_mixed_exam_year_commit_and_sections_pending(sqlite_engine, monkey
         master_reply="2027 年先记下。四科都按学过有印象理解对吗？",
         candidate_slots=[
             *_section_slots("我各科本科成绩都不错", policy="confirm_first"),
-            _slot("exam_year", 2027, "我准备2027年考", "commit_now"),
+            _slot("exam_year", 2027, "我准备2027年考", "commit_now", evidence_span="2027"),
         ],
     )
 
@@ -159,6 +246,55 @@ async def test_explicit_weekday_weekend_time_commits_directly(sqlite_engine, mon
 
 
 @pytest.mark.asyncio
+async def test_commit_now_accepts_quoted_evidence_from_latest_user(sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    thread_id = _create_thread(SessionLocal)
+    user_text = "目标是 2027 年，工作日每天 3 小时，周末每天 6 小时。"
+
+    await _run_scripted_turn(
+        SessionLocal,
+        monkeypatch,
+        thread_id=thread_id,
+        text=user_text,
+        master_reply="好，年份和时间我先记下。",
+        candidate_slots=[
+            _slot("exam_year", 2027, "用户明确说‘目标是 2027 年’", "commit_now", evidence_span="2027"),
+            _slot(
+                "daily_minutes_weekday",
+                180,
+                "用户说‘工作日每天 3 小时’",
+                "commit_now",
+                evidence_span="工作日每天 3 小时",
+            ),
+            _slot(
+                "daily_minutes_weekend",
+                360,
+                "用户说‘周末每天 6 小时’",
+                "commit_now",
+                evidence_span="周末每天 6 小时",
+            ),
+            _slot(
+                "learning_mode",
+                "parallel",
+                "用户明确说‘并行’",
+                "commit_now",
+                evidence_span="用户说2030年",
+            ),
+        ],
+    )
+
+    with SessionLocal() as db:
+        profile = db.get(UserProfile, 42)
+        assert profile.exam_year == 2027
+        assert profile.daily_minutes_weekday == 180
+        assert profile.daily_minutes_weekend == 360
+        assert profile.learning_mode is None
+        beliefs = profile.onboarding_meta["profile_beliefs"]
+        assert beliefs["exam_year"]["source"] == "user_explicit"
+        assert "learning_mode" not in beliefs
+
+
+@pytest.mark.asyncio
 async def test_pending_consumed_by_confirmation(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     thread_id = _create_thread(SessionLocal)
@@ -189,6 +325,9 @@ async def test_pending_consumed_by_confirmation(sqlite_engine, monkeypatch) -> N
         }
         profile = db.get(UserProfile, 42)
         assert profile.onboarding_meta["pending_proposals"] == {}
+        beliefs = profile.onboarding_meta["profile_beliefs"]
+        assert beliefs["sections.DS"]["source"] == "user_implied_confirmed"
+        assert beliefs["sections.DS"]["evidence_span"] == "对"
 
 
 @pytest.mark.asyncio
@@ -228,6 +367,8 @@ async def test_pending_denied_and_contradicted_uses_new_values(sqlite_engine, mo
         }
         profile = db.get(UserProfile, 42)
         assert profile.onboarding_meta["pending_proposals"] == {}
+        beliefs = profile.onboarding_meta["profile_beliefs"]
+        assert beliefs["sections.DS"]["source"] == "user_explicit"
 
 
 @pytest.mark.asyncio
@@ -279,8 +420,6 @@ async def _run_scripted_turn(
     master_reply: str,
     candidate_slots: list[dict],
 ) -> None:
-    monkeypatch.setattr("app.services.onboarding.runner.SessionLocal", SessionLocal)
-
     async def fake_chat_completion_json(*, messages, **_kwargs):
         payload = json.loads(messages[-1]["content"])
         if "gap_hint" in payload:
@@ -290,6 +429,24 @@ async def _run_scripted_turn(
             }
         return {"candidate_slots": candidate_slots}
 
+    await _run_turn_with_completion(
+        SessionLocal,
+        monkeypatch,
+        thread_id=thread_id,
+        text=text,
+        fake_chat_completion_json=fake_chat_completion_json,
+    )
+
+
+async def _run_turn_with_completion(
+    SessionLocal,
+    monkeypatch,
+    *,
+    thread_id: UUID,
+    text: str,
+    fake_chat_completion_json,
+) -> None:
+    monkeypatch.setattr("app.services.onboarding.runner.SessionLocal", SessionLocal)
     monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
 
     with SessionLocal() as db:
@@ -355,11 +512,19 @@ def _section_slots(evidence: str, *, value: str = "intermediate", policy: str) -
     return [_slot(f"sections.{section}", value, evidence, policy) for section in ("DS", "CO", "OS", "CN")]
 
 
-def _slot(field: str, value, evidence: str, policy: str, confidence: str = "medium") -> dict:
+def _slot(
+    field: str,
+    value,
+    evidence: str,
+    policy: str,
+    confidence: str = "medium",
+    evidence_span: str | None = None,
+) -> dict:
     return {
         "field": field,
         "value": value,
         "confidence": confidence,
         "evidence": evidence,
+        "evidence_span": evidence if evidence_span is None else evidence_span,
         "commit_policy": policy,
     }

@@ -393,6 +393,7 @@ async def test_live_onboarding_master_and_harvest_smoke(monkeypatch) -> None:
         state,
         user_utterances=[user_text],
         signals=master.signals,
+        time_context=time_context,
     )
 
     assert master.reply.strip()
