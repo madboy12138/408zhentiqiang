@@ -110,15 +110,15 @@ async def _fake_onboarding_json(*, messages, **_kwargs):
     if "signals" in payload:
         return {
             "candidate_slots": [
-                {"field": "sections.DS", "value": "basic", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
-                {"field": "sections.CO", "value": "basic", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
-                {"field": "sections.OS", "value": "basic", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
-                {"field": "sections.CN", "value": "basic", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
-                {"field": "daily_minutes_weekday", "value": 120, "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
-                {"field": "daily_minutes_weekend", "value": 240, "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
-                {"field": "learning_mode", "value": "sequential", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
-                {"field": "primary_subject", "value": "DS", "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
-                {"field": "exam_year", "value": 2027, "confidence": "high", "evidence": user_text, "commit_policy": "commit_now"},
+                {"field": "sections.DS", "value": "basic", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
+                {"field": "sections.CO", "value": "basic", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
+                {"field": "sections.OS", "value": "basic", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
+                {"field": "sections.CN", "value": "basic", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
+                {"field": "daily_minutes_weekday", "value": 120, "confidence": "high", "evidence": user_text, "evidence_span": "工作日 2 小时", "commit_policy": "commit_now"},
+                {"field": "daily_minutes_weekend", "value": 240, "confidence": "high", "evidence": user_text, "evidence_span": "周末 4 小时", "commit_policy": "commit_now"},
+                {"field": "learning_mode", "value": "sequential", "confidence": "high", "evidence": user_text, "evidence_span": "直接生成计划", "commit_policy": "commit_now"},
+                {"field": "primary_subject", "value": "DS", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
+                {"field": "exam_year", "value": 2027, "confidence": "high", "evidence": user_text, "evidence_span": "2027 年", "commit_policy": "commit_now"},
             ],
         }
     return {"reply": "好的，正在同时生成全局路径和本周计划。"}
