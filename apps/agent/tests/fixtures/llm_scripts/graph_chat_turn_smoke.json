@@ -1,0 +1,37 @@
+{
+  "name": "graph_chat_turn_smoke",
+  "description": "Deterministic graph replay for a router chat decision followed by a conversation tool call.",
+  "steps": [
+    {
+      "id": "route-to-chat",
+      "method": "chat_completion_json",
+      "expect": {
+        "last_message_contains": "今天不想写题",
+        "tools_include": ["route_agent_event"]
+      },
+      "response": {
+        "json": {
+          "route_kind": "chat",
+          "reason": "user_needs_coaching_reply"
+        }
+      }
+    },
+    {
+      "id": "push-chat-message",
+      "method": "chat_completion_tool",
+      "expect": {
+        "last_message_contains": "今天不想写题",
+        "tools_include": ["push_chat_message"]
+      },
+      "response": {
+        "tool_call": {
+          "id": "call-graph-chat-1",
+          "name": "push_chat_message",
+          "arguments": {
+            "chat_message": "可以，今天先降强度，先做一个 10 分钟复盘。"
+          }
+        }
+      }
+    }
+  ]
+}

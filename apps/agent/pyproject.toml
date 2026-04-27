@@ -39,9 +39,10 @@ target-version = "py311"
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-addopts = ["-m", "not dialogue_eval"]
+addopts = ["-m", "not dialogue_eval and not live_llm"]
 markers = [
-  "dialogue_eval: optional subjective ConversationAgent golden review"
+  "dialogue_eval: optional subjective ConversationAgent golden review",
+  "live_llm: optional live DeepSeek smoke tests"
 ]
 
 [build-system]
