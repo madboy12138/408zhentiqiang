@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.cards.plan_adjustment import PLAN_ADJUSTMENT_CARD_TYPE
 from app.generators.plan_adjustment import PlanAdjustmentGenerator, PlanAdjustmentInput
 from app.models import Thread
-from app.services.plan.candidates import list_pending_plan_candidates
+from app.services.plan.candidates import build_plan_adjustment_governance_summary, list_pending_plan_candidates
 from app.services.thread_events import (
     append_card_update_event,
     emit_assistant_message,
@@ -20,8 +20,11 @@ from app.services.thread_events import (
 _GENERATOR = PlanAdjustmentGenerator()
 
 
-def _input(candidates: list[dict]) -> PlanAdjustmentInput:
-    return PlanAdjustmentInput(candidates=candidates)
+def _input(db: Session, *, user_id: int, candidates: list[dict]) -> PlanAdjustmentInput:
+    return PlanAdjustmentInput(
+        candidates=candidates,
+        governance_summary=build_plan_adjustment_governance_summary(db, user_id=user_id, candidates=candidates),
+    )
 
 
 def refresh_plan_adjustment_candidates(db: Session, *, user_id: int) -> None:
@@ -59,7 +62,7 @@ def sync_plan_adjustment_card_on_home(
         emit_assistant_message(
             db,
             thread=home,
-            content=[_GENERATOR.generate_card(_input(candidates))],
+            content=[_GENERATOR.generate_card(_input(db, user_id=user_id, candidates=candidates))],
         )
         return None
 
@@ -67,14 +70,14 @@ def sync_plan_adjustment_card_on_home(
         emit_assistant_message(
             db,
             thread=home,
-            content=[_GENERATOR.generate_card(_input(candidates))],
+            content=[_GENERATOR.generate_card(_input(db, user_id=user_id, candidates=candidates))],
         )
         return None
 
     if existing.card.get("state") == "completed" and not candidates:
         return None
 
-    patch = _GENERATOR.generate_patch(_input(candidates), current_card=existing.card)
+    patch = _GENERATOR.generate_patch(_input(db, user_id=user_id, candidates=candidates), current_card=existing.card)
     if apply_existing_patch:
         card_id = UUID(str(existing.card["card_id"]))
         patch_message_card(existing.message, card_id=card_id, patch=patch)

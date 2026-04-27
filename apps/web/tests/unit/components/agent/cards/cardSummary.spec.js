@@ -282,6 +282,28 @@ describe('cardSummary.getCardSummary', () => {
       expect(summary.subtitle).toBe('1 项待确认 · 为补做任务减负 · 减少 45 分钟')
       expect(summary.durationLabel).toBe('1 项')
     })
+
+    it('summarizes grouped review candidates with point and question count', () => {
+      const summary = getCardSummary({
+        card_type: 'plan_adjustment_card',
+        state: 'active',
+        payload: {
+          pending_count: 1,
+          candidates: [
+            {
+              kind: 'review_group',
+              is_group: true,
+              title: '复习：数组与顺序表',
+              point_name: '数组与顺序表',
+              question_uids: ['q-1', 'q-2', 'q-3'],
+              metrics: { question_count: 3 }
+            }
+          ]
+        }
+      })
+      expect(summary.subtitle).toBe('1 项待确认 · 数组与顺序表 · 3 道错题')
+      expect(summary.durationLabel).toBe('1 项')
+    })
   })
 
   describe('practice_question / review_question (transitional)', () => {

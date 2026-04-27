@@ -6,15 +6,24 @@ from app.cards.plan_adjustment import PLAN_ADJUSTMENT_CARD_TYPE, PlanAdjustmentC
 from app.core.config import settings
 from app.generators.plan_adjustment import PlanAdjustmentGenerator, PlanAdjustmentInput
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
-from app.services.plan.candidates import adopt_plan_candidate, dismiss_plan_candidate, list_pending_plan_candidates
+from app.services.plan.candidates import (
+    adopt_plan_candidate,
+    build_plan_adjustment_governance_summary,
+    dismiss_plan_candidate,
+    list_pending_plan_candidates,
+)
 
 
 _GENERATOR = PlanAdjustmentGenerator()
 
 
 def _center_patch(db: Session, *, user_id: int, current_card: dict) -> dict:
+    candidates = list_pending_plan_candidates(db, user_id=user_id)
     return _GENERATOR.generate_patch(
-        PlanAdjustmentInput(candidates=list_pending_plan_candidates(db, user_id=user_id)),
+        PlanAdjustmentInput(
+            candidates=candidates,
+            governance_summary=build_plan_adjustment_governance_summary(db, user_id=user_id, candidates=candidates),
+        ),
         current_card=current_card,
     )
 

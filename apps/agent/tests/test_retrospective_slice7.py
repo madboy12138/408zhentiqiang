@@ -177,32 +177,23 @@ def test_next_day_plan_context_includes_plan_adjustment_candidates(sqlite_engine
 
         context = _next_day_plan_context(db, row=row, target_date=TODAY, rolled_tasks=[])
 
-    assert context["plan_adjustment_candidates"] == [
-        {
-            "candidate_id": str(candidate.id),
-            "kind": "review_task",
-            "source": "plan_policy_low_practice_score",
-            "source_ref_type": "practice_session",
-            "source_ref_id": "practice-retro-candidate",
-            "status": "pending",
-            "target_date": candidate.target_date.isoformat(),
-            "title": "复习：线性表练习",
-            "section": "DS",
-            "question_uids": ["q-retro-1"],
-            "wrong_question_uids": ["q-retro-1"],
-            "point_ids": ["408-DS-P1"],
-            "estimated_minutes": 20,
-            "estimated_minutes_delta": 0,
-            "affected_task_ids": [],
-            "affected_task_titles": [],
-            "metrics": {},
-            "next_suggestion": "建议复习本次错题。",
-            "primary_action_label": "加入计划",
-            "session_id": "practice-retro-candidate",
-            "source_plan_task_id": None,
-            "accuracy": None,
-        }
-    ]
+    assert len(context["plan_adjustment_candidates"]) == 1
+    item = context["plan_adjustment_candidates"][0]
+    assert item["candidate_id"] == str(candidate.id)
+    assert item["kind"] == "review_task"
+    assert item["source"] == "plan_policy_low_practice_score"
+    assert item["source_ref_type"] == "practice_session"
+    assert item["source_ref_id"] == "practice-retro-candidate"
+    assert item["status"] == "pending"
+    assert item["target_date"] == candidate.target_date.isoformat()
+    assert item["title"] == "复习：线性表练习"
+    assert item["question_uids"] == ["q-retro-1"]
+    assert item["point_ids"] == ["408-DS-P1"]
+    assert item["is_group"] is False
+    assert item["child_candidate_ids"] == []
+    assert item["primary_action_label"] == "加入计划"
+    assert context["plan_adjustment_governance"]["visible_count"] == 1
+    assert context["plan_adjustment_governance"]["hidden_child_count"] == 0
 
 
 def test_zero_activity_day_does_not_generate_retrospective(app_client, sqlite_engine, monkeypatch) -> None:

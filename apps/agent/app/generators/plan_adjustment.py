@@ -19,6 +19,7 @@ class PlanAdjustmentInput(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     candidates: list[dict] = Field(default_factory=list)
+    governance_summary: dict = Field(default_factory=dict)
     updated_at: datetime | str | None = None
     origin: CardOrigin | None = None
 
@@ -43,6 +44,17 @@ class PlanAdjustmentCandidateItem(BaseModel):
     affected_task_ids: list[str] = Field(default_factory=list)
     affected_task_titles: list[str] = Field(default_factory=list)
     metrics: dict = Field(default_factory=dict)
+    is_group: bool = False
+    child_candidate_ids: list[str] = Field(default_factory=list)
+    group_key_type: str = ""
+    group_key: str = ""
+    primary_point_id: str = ""
+    point_name: str = ""
+    subject: str = ""
+    chapter: str = ""
+    source_breakdown: dict = Field(default_factory=dict)
+    priority_score: int = 0
+    explanation: str = ""
 
 
 class PlanAdjustmentPayload(BaseModel):
@@ -50,6 +62,7 @@ class PlanAdjustmentPayload(BaseModel):
 
     pending_count: int = Field(ge=0)
     candidates: list[PlanAdjustmentCandidateItem] = Field(default_factory=list)
+    governance_summary: dict = Field(default_factory=dict)
     updated_at: datetime | str
 
 
@@ -119,10 +132,22 @@ class PlanAdjustmentGenerator:
                         "affected_task_ids": [str(item) for item in candidate.get("affected_task_ids") or []],
                         "affected_task_titles": [str(item) for item in candidate.get("affected_task_titles") or []],
                         "metrics": candidate.get("metrics") if isinstance(candidate.get("metrics"), dict) else {},
+                        "is_group": bool(candidate.get("is_group")),
+                        "child_candidate_ids": [str(item) for item in candidate.get("child_candidate_ids") or []],
+                        "group_key_type": str(candidate.get("group_key_type") or ""),
+                        "group_key": str(candidate.get("group_key") or ""),
+                        "primary_point_id": str(candidate.get("primary_point_id") or ""),
+                        "point_name": str(candidate.get("point_name") or ""),
+                        "subject": str(candidate.get("subject") or ""),
+                        "chapter": str(candidate.get("chapter") or ""),
+                        "source_breakdown": candidate.get("source_breakdown") if isinstance(candidate.get("source_breakdown"), dict) else {},
+                        "priority_score": int(candidate.get("priority_score") or 0),
+                        "explanation": str(candidate.get("explanation") or ""),
                     }
                 )
                 for candidate in data.candidates
             ],
+            governance_summary=dict(data.governance_summary or {}),
             updated_at=data.updated_at or now_utc(),
         )
 

@@ -34,6 +34,7 @@ class RetrospectiveInput(BaseModel):
     agent_summary: dict | None = None
     next_day_suggestions: list[str] = Field(default_factory=list)
     plan_adjustment_candidates: list[dict] = Field(default_factory=list)
+    plan_adjustment_governance: dict = Field(default_factory=dict)
     user_reflection_text: str | None = None
     next_plan_tasks_added: int = Field(default=0, ge=0)
     next_plan_generated_at: datetime | str | None = None
@@ -78,6 +79,7 @@ class RetrospectivePayload(BaseModel):
     agent_summary: dict | None = None
     next_day_suggestions: list[str] = Field(default_factory=list)
     plan_adjustment_candidates: list[dict] = Field(default_factory=list)
+    plan_adjustment_governance: dict = Field(default_factory=dict)
     user_reflection_text: str | None = None
     next_plan_summary: dict | None = None
 
@@ -133,6 +135,7 @@ class RetrospectiveGenerator:
         suggestions: list[str],
         error_message: str | None,
         plan_adjustment_candidates: list[dict] | None = None,
+        plan_adjustment_governance: dict | None = None,
         current_card: dict | None = None,
     ) -> dict:
         candidates = list(plan_adjustment_candidates or [])
@@ -141,6 +144,7 @@ class RetrospectiveGenerator:
             "agent_summary": summary,
             "next_day_suggestions": suggestions,
             "plan_adjustment_candidates": candidates,
+            "plan_adjustment_governance": dict(plan_adjustment_governance or {}),
             "summary_error": error_message,
         }
         patch = {
@@ -159,10 +163,14 @@ class RetrospectiveGenerator:
         self,
         *,
         plan_adjustment_candidates: list[dict],
+        plan_adjustment_governance: dict | None = None,
         current_card: dict | None = None,
     ) -> dict:
         patch = {
-            "payload": {"plan_adjustment_candidates": list(plan_adjustment_candidates or [])},
+            "payload": {
+                "plan_adjustment_candidates": list(plan_adjustment_candidates or []),
+                "plan_adjustment_governance": dict(plan_adjustment_governance or {}),
+            },
             "actions": [
                 action.model_dump(mode="json")
                 for action in self.actions("active", has_plan_candidates=bool(plan_adjustment_candidates))
@@ -231,6 +239,7 @@ class RetrospectiveGenerator:
             agent_summary=data.agent_summary,
             next_day_suggestions=data.next_day_suggestions,
             plan_adjustment_candidates=data.plan_adjustment_candidates,
+            plan_adjustment_governance=data.plan_adjustment_governance,
             user_reflection_text=data.user_reflection_text,
             next_plan_summary=cls.next_plan_summary(data),
         )

@@ -151,4 +151,61 @@ describe('PlanAdjustmentCard', () => {
     })
     wrapper.unmount()
   })
+
+  it('renders grouped review candidates', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountComponent({
+      card: planAdjustmentCard({
+        payload: {
+          pending_count: 1,
+          candidates: [
+            {
+              candidate_id: 'candidate-group-1',
+              kind: 'review_group',
+              is_group: true,
+              title: '复习：数组与顺序表',
+              point_name: '数组与顺序表',
+              primary_point_id: 'ds.linear.array',
+              question_uids: ['q-1', 'q-2', 'q-3'],
+              child_candidate_ids: ['child-1', 'child-2'],
+              source_breakdown: {
+                plan_policy_low_practice_score: 1,
+                plan_policy_consecutive_low_score: 1
+              },
+              metrics: { child_count: 2, question_count: 3 },
+              explanation: '已合并 2 条同类复习建议，来源：单次低分、连续低分。',
+              primary_action_label: '加入聚合复习'
+            }
+          ],
+          governance_summary: {
+            visible_count: 1,
+            hidden_child_count: 2
+          },
+          updated_at: '2026-04-27T10:00:00+08:00'
+        }
+      }),
+      submitAction
+    })
+
+    expect(wrapper.host.textContent).toContain('复习：数组与顺序表')
+    expect(wrapper.host.textContent).toContain('已合并 2 条同类复习建议')
+    expect(wrapper.host.textContent).toContain('2 条建议')
+    expect(wrapper.host.textContent).toContain('3 道错题')
+    expect(wrapper.host.textContent).toContain('加入聚合复习')
+
+    Array.from(wrapper.host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('加入聚合复习'))
+      .click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'plan-adjustment-card',
+      actionId: 'adopt_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-group-1'
+      }
+    })
+    wrapper.unmount()
+  })
 })

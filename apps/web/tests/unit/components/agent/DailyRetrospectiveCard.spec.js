@@ -270,6 +270,66 @@ describe('DailyRetrospectiveCard', () => {
     wrapper.unmount()
   })
 
+  it('renders grouped review plan candidates in retrospective', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const baseCard = retrospectiveCard()
+    const wrapper = mountComponent({
+      card: retrospectiveCard({
+        payload: {
+          ...baseCard.payload,
+          plan_adjustment_candidates: [
+            {
+              candidate_id: 'candidate-group-1',
+              kind: 'review_group',
+              is_group: true,
+              title: '复习：数组与顺序表',
+              point_name: '数组与顺序表',
+              question_uids: ['q-1', 'q-2', 'q-3'],
+              child_candidate_ids: ['child-1', 'child-2'],
+              source_breakdown: {
+                plan_policy_low_practice_score: 1,
+                plan_policy_wrong_book_backlog: 1
+              },
+              metrics: { child_count: 2, question_count: 3 },
+              explanation: '已合并 2 条同类复习建议，来源：单次低分、错题积压。',
+              primary_action_label: '加入聚合复习'
+            }
+          ],
+          plan_adjustment_governance: {
+            visible_count: 1,
+            hidden_child_count: 2
+          }
+        },
+        actions: [
+          ...baseCard.actions,
+          { action_id: 'adopt_plan_candidate', label: '加入计划', handler: 'server' },
+          { action_id: 'dismiss_plan_candidate', label: '忽略建议', handler: 'server' }
+        ]
+      }),
+      submitAction
+    })
+
+    expect(wrapper.host.textContent).toContain('加入聚合复习')
+    expect(wrapper.host.textContent).toContain('数组与顺序表')
+    expect(wrapper.host.textContent).toContain('2 条建议')
+    expect(wrapper.host.textContent).toContain('3 道错题')
+
+    Array.from(wrapper.host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('加入聚合复习'))
+      .click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'retrospective-card',
+      actionId: 'adopt_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-group-1'
+      }
+    })
+    wrapper.unmount()
+  })
+
   it('renders completed state as read-only', () => {
     const baseCard = retrospectiveCard()
     const wrapper = mountComponent({

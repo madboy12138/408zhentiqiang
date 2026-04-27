@@ -15,7 +15,12 @@ from app.core.config import settings
 from app.generators.retrospective import RetrospectiveGenerator
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
 from app.services.plan.adjustment_center import sync_plan_adjustment_card_on_home
-from app.services.plan.candidates import adopt_plan_candidate, dismiss_plan_candidate, list_pending_plan_candidates
+from app.services.plan.candidates import (
+    adopt_plan_candidate,
+    build_plan_adjustment_governance_summary,
+    dismiss_plan_candidate,
+    list_pending_plan_candidates,
+)
 from app.services.retrospective_service import (
     regenerate_next_day_plan,
     skip_next_plan,
@@ -139,6 +144,7 @@ class DailyRetrospectiveAdoptPlanCandidateHandler(CardActionHandler):
             follow_up_patches.append(("plan_card", result.plan_card_patch))
         adjustment_patch = sync_plan_adjustment_card_on_home(db, user_id=context.user_id)
         candidates = list_pending_plan_candidates(db, user_id=context.user_id)
+        governance = build_plan_adjustment_governance_summary(db, user_id=context.user_id, candidates=candidates)
         if adjustment_patch:
             follow_up_patches.append(("plan_adjustment_card", adjustment_patch))
         return HandlerResult(
@@ -151,6 +157,7 @@ class DailyRetrospectiveAdoptPlanCandidateHandler(CardActionHandler):
             },
             card_patch=_RETROSPECTIVE_GENERATOR.generate_plan_candidates_patch(
                 plan_adjustment_candidates=candidates,
+                plan_adjustment_governance=governance,
                 current_card=context.card,
             ),
             idempotency_action="daily_retrospective.adopt_plan_candidate",
@@ -172,12 +179,14 @@ class DailyRetrospectiveDismissPlanCandidateHandler(CardActionHandler):
         follow_up_patches = []
         adjustment_patch = sync_plan_adjustment_card_on_home(db, user_id=context.user_id)
         candidates = list_pending_plan_candidates(db, user_id=context.user_id)
+        governance = build_plan_adjustment_governance_summary(db, user_id=context.user_id, candidates=candidates)
         if adjustment_patch:
             follow_up_patches.append(("plan_adjustment_card", adjustment_patch))
         return HandlerResult(
             response_result={"candidate_id": parsed.candidate_id, "status": "dismissed"},
             card_patch=_RETROSPECTIVE_GENERATOR.generate_plan_candidates_patch(
                 plan_adjustment_candidates=candidates,
+                plan_adjustment_governance=governance,
                 current_card=context.card,
             ),
             idempotency_action="daily_retrospective.dismiss_plan_candidate",

@@ -27,6 +27,7 @@ class PlanAdjustmentCandidate(Base):
         ),
         Index("idx_plan_adjustment_candidates_user_status_target", "user_id", "status", "target_date"),
         Index("idx_plan_adjustment_candidates_expires_at", "expires_at"),
+        Index("idx_plan_adjustment_candidates_parent", "parent_candidate_id"),
         {"schema": "kaoyan_agent"},
     )
 
@@ -43,6 +44,11 @@ class PlanAdjustmentCandidate(Base):
     adopted_plan_task_id: Mapped[UUID | None] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("kaoyan_agent.plan_tasks.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    parent_candidate_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("kaoyan_agent.plan_adjustment_candidates.id", ondelete="SET NULL"),
         nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

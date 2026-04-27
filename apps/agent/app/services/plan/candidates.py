@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
+from hashlib import sha1
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -11,23 +12,35 @@ from fastapi import status
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.models import PlanAdjustmentCandidate, PlanTask, StudyPlan
 from app.services.plan.orchestrator import load_latest_plan_card
+from app.services.syllabus_service import point_by_id
 
 
 REVIEW_TASK_CANDIDATE_KIND = "review_task"
+REVIEW_GROUP_CANDIDATE_KIND = "review_group"
 LOAD_REDUCTION_CANDIDATE_KIND = "load_reduction"
 
 LOW_PRACTICE_SCORE_SOURCE = "plan_policy_low_practice_score"
 WRONG_BOOK_BACKLOG_SOURCE = "plan_policy_wrong_book_backlog"
 CONSECUTIVE_LOW_SCORE_SOURCE = "plan_policy_consecutive_low_score"
+REVIEW_GROUP_CANDIDATE_SOURCE = "plan_policy_review_point_group"
 ROLLOVER_LOAD_REDUCTION_SOURCE = "plan_policy_rollover_load_reduction"
 
 REVIEW_TASK_CANDIDATE_SOURCE = LOW_PRACTICE_SCORE_SOURCE
 REVIEW_TASK_CANDIDATE_REF_TYPE = "practice_session"
 REVIEW_TASK_CANDIDATE_SOURCES = frozenset(
+    {
+        LOW_PRACTICE_SCORE_SOURCE,
+        WRONG_BOOK_BACKLOG_SOURCE,
+        CONSECUTIVE_LOW_SCORE_SOURCE,
+        REVIEW_GROUP_CANDIDATE_SOURCE,
+    }
+)
+REVIEW_TASK_SIGNAL_SOURCES = frozenset(
     {
         LOW_PRACTICE_SCORE_SOURCE,
         WRONG_BOOK_BACKLOG_SOURCE,
@@ -115,6 +128,8 @@ def _mark_expired_if_needed(row: PlanAdjustmentCandidate, *, now: datetime | Non
 def _primary_action_label(kind: str) -> str:
     if kind == LOAD_REDUCTION_CANDIDATE_KIND:
         return "采纳减负"
+    if kind == REVIEW_GROUP_CANDIDATE_KIND:
+        return "加入聚合复习"
     return "加入计划"
 
 
@@ -127,19 +142,22 @@ def serialize_plan_candidate(row: PlanAdjustmentCandidate) -> dict[str, Any]:
     estimated_delta = payload.get("estimated_minutes_delta")
     if estimated_delta is None and row.kind == LOAD_REDUCTION_CANDIDATE_KIND:
         estimated_delta = payload.get("estimated_minutes")
+    point_ids = _string_list(payload.get("point_ids"))
+    child_candidate_ids = _string_list(payload.get("child_candidate_ids"))
     return {
         "candidate_id": str(row.id),
         "kind": row.kind,
         "source": row.source,
         "source_ref_type": row.source_ref_type,
         "source_ref_id": row.source_ref_id,
+        "parent_candidate_id": str(row.parent_candidate_id) if row.parent_candidate_id is not None else None,
         "status": row.status,
         "target_date": target_date,
         "title": str(payload.get("title") or ("为补做任务减负" if row.kind == LOAD_REDUCTION_CANDIDATE_KIND else "复习本次错题")),
         "section": str(payload.get("section") or "DS"),
         "question_uids": question_uids,
         "wrong_question_uids": question_uids,
-        "point_ids": _string_list(payload.get("point_ids")),
+        "point_ids": point_ids,
         "estimated_minutes": int(payload.get("estimated_minutes") or 20),
         "estimated_minutes_delta": int(estimated_delta or 0),
         "affected_task_ids": affected_task_ids,
@@ -150,6 +168,17 @@ def serialize_plan_candidate(row: PlanAdjustmentCandidate) -> dict[str, Any]:
         "session_id": str(payload.get("session_id") or row.source_ref_id),
         "source_plan_task_id": payload.get("source_plan_task_id"),
         "accuracy": payload.get("accuracy"),
+        "is_group": row.kind == REVIEW_GROUP_CANDIDATE_KIND,
+        "child_candidate_ids": child_candidate_ids,
+        "group_key_type": str(payload.get("group_key_type") or ""),
+        "group_key": str(payload.get("group_key") or ""),
+        "primary_point_id": str(payload.get("primary_point_id") or (point_ids[0] if point_ids else "")),
+        "point_name": str(payload.get("point_name") or ""),
+        "subject": str(payload.get("subject") or ""),
+        "chapter": str(payload.get("chapter") or ""),
+        "source_breakdown": payload.get("source_breakdown") if isinstance(payload.get("source_breakdown"), dict) else {},
+        "priority_score": int(payload.get("priority_score") or 0),
+        "explanation": str(payload.get("explanation") or ""),
     }
 
 
@@ -290,12 +319,205 @@ def upsert_load_reduction_candidate(
     )
 
 
-def list_pending_plan_candidates(
+def _review_question_limit() -> int:
+    return max(1, min(int(settings.review_questions_per_session or 10), 50))
+
+
+def _group_key_for_review_candidate(row: PlanAdjustmentCandidate) -> tuple[str, str]:
+    payload = row.payload_json if isinstance(row.payload_json, dict) else {}
+    point_ids = _string_list(payload.get("point_ids"))
+    if point_ids:
+        return "point", point_ids[0]
+    return "source", str(row.source or "").strip() or "review_task"
+
+
+def _group_source_ref_id(*, group_key_type: str, group_key: str, target_date: date | None) -> str:
+    raw = f"{group_key_type}:{group_key}:{(target_date or now_utc().astimezone(SHANGHAI_TZ).date()).isoformat()}"
+    if len(raw) <= 128:
+        return raw
+    digest = sha1(raw.encode("utf-8")).hexdigest()[:16]
+    return f"{group_key_type}:{digest}:{(target_date or now_utc().astimezone(SHANGHAI_TZ).date()).isoformat()}"
+
+
+def _source_label(source: str) -> str:
+    labels = {
+        LOW_PRACTICE_SCORE_SOURCE: "单次低分",
+        WRONG_BOOK_BACKLOG_SOURCE: "错题积压",
+        CONSECUTIVE_LOW_SCORE_SOURCE: "连续低分",
+        REVIEW_GROUP_CANDIDATE_SOURCE: "聚合复习",
+    }
+    return labels.get(str(source), str(source))
+
+
+def _source_breakdown(children: list[PlanAdjustmentCandidate]) -> dict[str, int]:
+    breakdown: dict[str, int] = {}
+    for child in children:
+        breakdown[child.source] = breakdown.get(child.source, 0) + 1
+    return breakdown
+
+
+def _priority_score(children: list[PlanAdjustmentCandidate], *, question_count: int) -> int:
+    source_priority = {
+        CONSECUTIVE_LOW_SCORE_SOURCE: 90,
+        WRONG_BOOK_BACKLOG_SOURCE: 80,
+        LOW_PRACTICE_SCORE_SOURCE: 60,
+    }
+    base = max(source_priority.get(child.source, 40) for child in children)
+    return base + min(len(children) * 5, 25) + min(question_count, 20)
+
+
+def _group_payload(
+    *,
+    group_key_type: str,
+    group_key: str,
+    children: list[PlanAdjustmentCandidate],
+    target_date: date | None,
+) -> dict[str, Any]:
+    question_uids: list[str] = []
+    point_ids: list[str] = []
+    child_ids: list[str] = []
+    source_titles: list[str] = []
+    for child in children:
+        payload = child.payload_json if isinstance(child.payload_json, dict) else {}
+        child_ids.append(str(child.id))
+        question_uids.extend(_string_list(payload.get("question_uids") or payload.get("wrong_question_uids")))
+        point_ids.extend(_string_list(payload.get("point_ids")))
+        title = str(payload.get("title") or "").strip()
+        if title:
+            source_titles.append(title)
+    question_uids = _string_list(question_uids)[: _review_question_limit()]
+    point_ids = _string_list(point_ids)
+
+    primary_point_id = group_key if group_key_type == "point" else (point_ids[0] if point_ids else "")
+    point = point_by_id(primary_point_id) if primary_point_id else None
+    point_name = str((point or {}).get("name") or "")
+    subject = str((point or {}).get("subject") or (children[0].payload_json or {}).get("section") or "DS")
+    chapter = str((point or {}).get("chapter") or "")
+    breakdown = _source_breakdown(children)
+    source_labels = [_source_label(source) for source in sorted(breakdown.keys())]
+    source_label_text = "、".join(source_labels) if source_labels else "同类建议"
+    title = f"复习：{point_name}" if point_name else f"复习：{source_label_text}"
+    explanation = f"已合并 {len(children)} 条同类复习建议，来源：{source_label_text}。"
+    next_suggestion = f"建议把这些错题合并成一次聚合复习，先集中处理「{point_name or source_label_text}」。"
+    priority_score = _priority_score(children, question_count=len(question_uids))
+    return {
+        "source": REVIEW_GROUP_CANDIDATE_SOURCE,
+        "source_ref_type": "review_group",
+        "source_ref_id": _group_source_ref_id(
+            group_key_type=group_key_type,
+            group_key=group_key,
+            target_date=target_date,
+        ),
+        "group_key_type": group_key_type,
+        "group_key": group_key,
+        "primary_point_id": primary_point_id,
+        "point_name": point_name,
+        "subject": subject,
+        "chapter": chapter,
+        "child_candidate_ids": child_ids,
+        "section": subject,
+        "question_uids": question_uids,
+        "wrong_question_uids": question_uids,
+        "point_ids": point_ids,
+        "title": title,
+        "estimated_minutes": max(20, min(45, sum(_coerce_minutes((child.payload_json or {}).get("estimated_minutes")) for child in children))),
+        "target_date": target_date.isoformat() if target_date else None,
+        "source_breakdown": breakdown,
+        "priority_score": priority_score,
+        "explanation": explanation,
+        "next_suggestion": next_suggestion,
+        "primary_action_label": "加入聚合复习",
+        "metrics": {
+            "child_count": len(children),
+            "question_count": len(question_uids),
+            "point_count": len(point_ids),
+        },
+    }
+
+
+def _group_is_visible(row: PlanAdjustmentCandidate) -> bool:
+    payload = row.payload_json if isinstance(row.payload_json, dict) else {}
+    return row.status == "pending" and row.kind == REVIEW_GROUP_CANDIDATE_KIND and len(_string_list(payload.get("child_candidate_ids"))) >= 2
+
+
+def regroup_review_candidates(db: Session, *, user_id: int) -> None:
+    """Persist review candidate groups and hide grouped child candidates."""
+
+    rows = db.scalars(
+        select(PlanAdjustmentCandidate)
+        .where(
+            and_(
+                PlanAdjustmentCandidate.user_id == user_id,
+                PlanAdjustmentCandidate.status == "pending",
+                PlanAdjustmentCandidate.kind.in_([REVIEW_TASK_CANDIDATE_KIND, REVIEW_GROUP_CANDIDATE_KIND]),
+            )
+        )
+        .with_for_update()
+    ).all()
+    current = now_utc()
+    review_children: list[PlanAdjustmentCandidate] = []
+    existing_groups: dict[str, PlanAdjustmentCandidate] = {}
+    for row in rows:
+        if _mark_expired_if_needed(row, now=current):
+            continue
+        if row.kind == REVIEW_TASK_CANDIDATE_KIND:
+            row.parent_candidate_id = None
+            review_children.append(row)
+        elif row.kind == REVIEW_GROUP_CANDIDATE_KIND:
+            existing_groups[row.source_ref_id] = row
+
+    grouped: dict[tuple[str, str, date | None], list[PlanAdjustmentCandidate]] = {}
+    for child in review_children:
+        group_key_type, group_key = _group_key_for_review_candidate(child)
+        grouped.setdefault((group_key_type, group_key, child.target_date), []).append(child)
+
+    valid_group_ids: set[str] = set()
+    for (group_key_type, group_key, target_date), children in grouped.items():
+        if len(children) < 2:
+            continue
+        payload = _group_payload(
+            group_key_type=group_key_type,
+            group_key=group_key,
+            children=children,
+            target_date=target_date,
+        )
+        group = upsert_plan_adjustment_candidate(
+            db,
+            user_id=user_id,
+            kind=REVIEW_GROUP_CANDIDATE_KIND,
+            source=REVIEW_GROUP_CANDIDATE_SOURCE,
+            source_ref_type="review_group",
+            source_ref_id=payload["source_ref_id"],
+            payload=payload,
+        )
+        if group is None:
+            continue
+        if group.status != "pending":
+            continue
+        valid_group_ids.add(str(group.id))
+        for child in children:
+            child.parent_candidate_id = group.id
+
+    for group in existing_groups.values():
+        if str(group.id) in valid_group_ids:
+            continue
+        payload = group.payload_json if isinstance(group.payload_json, dict) else {}
+        group.payload_json = {
+            **payload,
+            "child_candidate_ids": [],
+            "question_uids": [],
+            "wrong_question_uids": [],
+            "metrics": {**(payload.get("metrics") if isinstance(payload.get("metrics"), dict) else {}), "child_count": 0},
+        }
+    db.flush()
+
+
+def _visible_candidate_rows(
     db: Session,
     *,
     user_id: int,
     target_date: date | None = None,
-) -> list[dict[str, Any]]:
+) -> list[PlanAdjustmentCandidate]:
     clauses = [PlanAdjustmentCandidate.user_id == user_id, PlanAdjustmentCandidate.status == "pending"]
     if target_date is not None:
         clauses.append(PlanAdjustmentCandidate.target_date == target_date)
@@ -306,13 +528,100 @@ def list_pending_plan_candidates(
         .with_for_update()
     ).all()
     current = now_utc()
-    pending: list[dict[str, Any]] = []
+    visible: list[PlanAdjustmentCandidate] = []
     for row in rows:
         if _mark_expired_if_needed(row, now=current):
             continue
-        pending.append(serialize_plan_candidate(row))
+        if row.kind == REVIEW_TASK_CANDIDATE_KIND and row.parent_candidate_id is not None:
+            continue
+        if row.kind == REVIEW_GROUP_CANDIDATE_KIND and not _group_is_visible(row):
+            continue
+        visible.append(row)
     db.flush()
-    return pending
+    return visible
+
+
+def _candidate_sort_key(candidate: dict[str, Any]) -> tuple[int, str, int, str]:
+    kind = str(candidate.get("kind") or "")
+    kind_rank = 0 if kind == LOAD_REDUCTION_CANDIDATE_KIND else 1 if kind == REVIEW_GROUP_CANDIDATE_KIND else 2
+    date_text = str(candidate.get("target_date") or "9999-12-31")
+    return (kind_rank, date_text, -int(candidate.get("priority_score") or 0), str(candidate.get("candidate_id") or ""))
+
+
+def list_pending_plan_candidates(
+    db: Session,
+    *,
+    user_id: int,
+    target_date: date | None = None,
+) -> list[dict[str, Any]]:
+    regroup_review_candidates(db, user_id=user_id)
+    pending = [serialize_plan_candidate(row) for row in _visible_candidate_rows(db, user_id=user_id, target_date=target_date)]
+    return sorted(pending, key=_candidate_sort_key)
+
+
+def build_plan_adjustment_governance_summary(
+    db: Session,
+    *,
+    user_id: int,
+    candidates: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    visible = list(candidates if candidates is not None else list_pending_plan_candidates(db, user_id=user_id))
+    hidden_child_count = int(
+        db.scalar(
+            select(func.count())
+            .select_from(PlanAdjustmentCandidate)
+            .where(
+                and_(
+                    PlanAdjustmentCandidate.user_id == user_id,
+                    PlanAdjustmentCandidate.status == "pending",
+                    PlanAdjustmentCandidate.kind == REVIEW_TASK_CANDIDATE_KIND,
+                    PlanAdjustmentCandidate.parent_candidate_id.is_not(None),
+                )
+            )
+        )
+        or 0
+    )
+    review_candidates = [item for item in visible if item.get("kind") in {REVIEW_TASK_CANDIDATE_KIND, REVIEW_GROUP_CANDIDATE_KIND}]
+    load_reduction_candidates = [item for item in visible if item.get("kind") == LOAD_REDUCTION_CANDIDATE_KIND]
+    top_candidate = visible[0] if visible else None
+    top_review = review_candidates[0] if review_candidates else None
+    review_focus = None
+    if top_review is not None:
+        review_focus = {
+            "candidate_id": top_review.get("candidate_id"),
+            "title": top_review.get("title"),
+            "point_ids": top_review.get("point_ids") or [],
+            "primary_point_id": top_review.get("primary_point_id"),
+            "point_name": top_review.get("point_name"),
+            "question_count": len(top_review.get("question_uids") or []),
+            "is_group": bool(top_review.get("is_group")),
+        }
+    load_reduction = None
+    if load_reduction_candidates:
+        first = load_reduction_candidates[0]
+        load_reduction = {
+            "candidate_id": first.get("candidate_id"),
+            "title": first.get("title"),
+            "affected_task_count": len(first.get("affected_task_ids") or []),
+            "estimated_minutes_delta": int(first.get("estimated_minutes_delta") or 0),
+        }
+    return {
+        "visible_count": len(visible),
+        "hidden_child_count": hidden_child_count,
+        "review_group_count": sum(1 for item in visible if item.get("kind") == REVIEW_GROUP_CANDIDATE_KIND),
+        "review_candidate_count": len(review_candidates),
+        "load_reduction_count": len(load_reduction_candidates),
+        "top_candidate": {
+            "candidate_id": top_candidate.get("candidate_id"),
+            "kind": top_candidate.get("kind"),
+            "title": top_candidate.get("title"),
+            "priority_score": int(top_candidate.get("priority_score") or 0),
+        }
+        if top_candidate
+        else None,
+        "review_focus": review_focus,
+        "load_reduction": load_reduction,
+    }
 
 
 def _coerce_candidate_id(candidate_id: Any):
@@ -334,6 +643,24 @@ def _load_candidate(db: Session, *, user_id: int, candidate_id: Any) -> PlanAdju
     if row is None:
         raise api_error(status.HTTP_409_CONFLICT, "plan_candidate_missing", "计划建议已失效")
     _mark_expired_if_needed(row)
+    return row
+
+
+def _action_candidate(db: Session, *, user_id: int, candidate_id: Any) -> PlanAdjustmentCandidate:
+    row = _load_candidate(db, user_id=user_id, candidate_id=candidate_id)
+    if row.kind == REVIEW_TASK_CANDIDATE_KIND and row.status == "pending" and row.parent_candidate_id is not None:
+        parent = db.scalar(
+            select(PlanAdjustmentCandidate)
+            .where(
+                and_(
+                    PlanAdjustmentCandidate.id == row.parent_candidate_id,
+                    PlanAdjustmentCandidate.user_id == user_id,
+                )
+            )
+            .with_for_update()
+        )
+        if parent is not None and parent.kind == REVIEW_GROUP_CANDIDATE_KIND and parent.status == "pending":
+            return parent
     return row
 
 
@@ -505,6 +832,52 @@ def _adopt_review_task_candidate(db: Session, *, user_id: int, candidate: PlanAd
     return _review_adopted_result(db, user_id=user_id, candidate=candidate, task=task, duplicate=False)
 
 
+def _review_group_children(db: Session, *, user_id: int, group: PlanAdjustmentCandidate) -> list[PlanAdjustmentCandidate]:
+    rows = db.scalars(
+        select(PlanAdjustmentCandidate)
+        .where(
+            and_(
+                PlanAdjustmentCandidate.user_id == user_id,
+                PlanAdjustmentCandidate.parent_candidate_id == group.id,
+                PlanAdjustmentCandidate.kind == REVIEW_TASK_CANDIDATE_KIND,
+                PlanAdjustmentCandidate.status == "pending",
+            )
+        )
+        .with_for_update()
+    ).all()
+    if rows:
+        return rows
+    payload = group.payload_json if isinstance(group.payload_json, dict) else {}
+    child_ids = _string_list(payload.get("child_candidate_ids"))
+    if not child_ids:
+        return []
+    return db.scalars(
+        select(PlanAdjustmentCandidate)
+        .where(
+            and_(
+                PlanAdjustmentCandidate.user_id == user_id,
+                PlanAdjustmentCandidate.id.in_(_uuid_list(child_ids)),
+                PlanAdjustmentCandidate.kind == REVIEW_TASK_CANDIDATE_KIND,
+                PlanAdjustmentCandidate.status == "pending",
+            )
+        )
+        .with_for_update()
+    ).all()
+
+
+def _adopt_review_group_candidate(db: Session, *, user_id: int, candidate: PlanAdjustmentCandidate) -> CandidateActionResult:
+    children = _review_group_children(db, user_id=user_id, group=candidate)
+    result = _adopt_review_task_candidate(db, user_id=user_id, candidate=candidate)
+    current = now_utc()
+    task_id = UUID(str(result.plan_task_id)) if result.plan_task_id else candidate.adopted_plan_task_id
+    for child in children:
+        child.status = "adopted"
+        child.adopted_plan_task_id = task_id
+        child.adopted_at = child.adopted_at or current
+    db.flush()
+    return result
+
+
 def _uuid_list(values: list[str]) -> list[UUID]:
     uuids: list[UUID] = []
     for value in values:
@@ -570,9 +943,9 @@ def _adopt_load_reduction_candidate(db: Session, *, user_id: int, candidate: Pla
 
 
 def adopt_plan_candidate(db: Session, *, user_id: int, candidate_id: Any) -> CandidateActionResult:
-    candidate = _load_candidate(db, user_id=user_id, candidate_id=candidate_id)
+    candidate = _action_candidate(db, user_id=user_id, candidate_id=candidate_id)
     if candidate.status == "adopted":
-        if candidate.kind == REVIEW_TASK_CANDIDATE_KIND and candidate.adopted_plan_task_id is not None:
+        if candidate.kind in {REVIEW_TASK_CANDIDATE_KIND, REVIEW_GROUP_CANDIDATE_KIND} and candidate.adopted_plan_task_id is not None:
             task = db.scalar(select(PlanTask).where(PlanTask.id == candidate.adopted_plan_task_id).with_for_update())
             if task is not None:
                 return _review_adopted_result(db, user_id=user_id, candidate=candidate, task=task, duplicate=True)
@@ -589,15 +962,21 @@ def adopt_plan_candidate(db: Session, *, user_id: int, candidate_id: Any) -> Can
 
     if candidate.kind == REVIEW_TASK_CANDIDATE_KIND:
         return _adopt_review_task_candidate(db, user_id=user_id, candidate=candidate)
+    if candidate.kind == REVIEW_GROUP_CANDIDATE_KIND:
+        return _adopt_review_group_candidate(db, user_id=user_id, candidate=candidate)
     if candidate.kind == LOAD_REDUCTION_CANDIDATE_KIND:
         return _adopt_load_reduction_candidate(db, user_id=user_id, candidate=candidate)
     raise api_error(status.HTTP_409_CONFLICT, "plan_candidate_invalid", "计划建议类型暂不支持")
 
 
 def dismiss_plan_candidate(db: Session, *, user_id: int, candidate_id: Any) -> CandidateActionResult:
-    candidate = _load_candidate(db, user_id=user_id, candidate_id=candidate_id)
+    candidate = _action_candidate(db, user_id=user_id, candidate_id=candidate_id)
     _assert_pending(candidate)
     candidate.status = "dismissed"
     candidate.dismissed_at = now_utc()
+    if candidate.kind == REVIEW_GROUP_CANDIDATE_KIND:
+        for child in _review_group_children(db, user_id=user_id, group=candidate):
+            child.status = "dismissed"
+            child.dismissed_at = child.dismissed_at or candidate.dismissed_at
     db.flush()
     return CandidateActionResult(candidate=serialize_plan_candidate(candidate))

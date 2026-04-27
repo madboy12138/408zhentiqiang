@@ -200,6 +200,12 @@ function resolvePlanAdjustmentSubtitle(card) {
     const minuteLabel = minutes > 0 ? `减少 ${minutes} 分钟` : ''
     return truncate([`${count} 项待确认`, firstText(first.title), minuteLabel].filter(Boolean).join(' · '), 48)
   }
+  if (String(first.kind || '') === 'review_group' || Boolean(first.is_group)) {
+    const metrics = first.metrics || {}
+    const questionCount = Array.isArray(first.question_uids) ? first.question_uids.length : Number(metrics.question_count || 0)
+    const questionLabel = questionCount > 0 ? `${questionCount} 道错题` : ''
+    return truncate([`${count} 项待确认`, firstText(first.point_name, first.title), questionLabel].filter(Boolean).join(' · '), 48)
+  }
   const title = firstText(first.title)
   const date = firstText(first.target_date)
   return truncate([`${count} 项待确认`, title, date].filter(Boolean).join(' · '), 48)

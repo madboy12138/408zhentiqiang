@@ -18,7 +18,13 @@ from app.models import (
     WrongBookItem,
 )
 from app.services.plan import dialog_hooks
-from app.services.plan.candidates import adopt_plan_candidate
+from app.services.plan.candidates import (
+    adopt_plan_candidate,
+    build_plan_adjustment_governance_summary,
+    dismiss_plan_candidate,
+    list_pending_plan_candidates,
+    upsert_review_task_candidate,
+)
 from app.services.plan.policy import (
     PlanPolicyDecision,
     PlanPolicyResult,
@@ -722,6 +728,181 @@ def test_policy_executor_does_not_reopen_closed_review_candidate(sqlite_engine) 
     assert row.status == "dismissed"
     assert "review_task_candidate" not in execution.summary_payload_patch
     assert execution.executed_decisions[0]["candidate_status"] == "dismissed"
+
+
+def _review_candidate(db, *, session_id: str, point_ids: list[str], source: str = "plan_policy_low_practice_score"):
+    return upsert_review_task_candidate(
+        db,
+        user_id=42,
+        payload={
+            "source": source,
+            "session_id": session_id,
+            "source_ref_id": session_id if source != "plan_policy_low_practice_score" else None,
+            "section": "DS",
+            "question_uids": [f"q-{session_id}"],
+            "wrong_question_uids": [f"q-{session_id}"],
+            "point_ids": point_ids,
+            "title": f"复习：{session_id}",
+            "target_date_policy": "tomorrow",
+        },
+    )
+
+
+def test_plan_candidate_governance_groups_same_primary_point(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        first = _review_candidate(db, session_id="group-1", point_ids=["ds.linear.array", "ds.linear.linkedlist"])
+        second = _review_candidate(db, session_id="group-2", point_ids=["ds.linear.array"])
+
+        visible = list_pending_plan_candidates(db, user_id=42)
+        rows = db.scalars(select(PlanAdjustmentCandidate)).all()
+        db.refresh(first)
+        db.refresh(second)
+
+    assert [item["kind"] for item in visible] == ["review_group"]
+    group = visible[0]
+    assert group["is_group"] is True
+    assert group["primary_point_id"] == "ds.linear.array"
+    assert group["point_name"] == "数组与顺序表"
+    assert group["primary_action_label"] == "加入聚合复习"
+    assert set(group["child_candidate_ids"]) == {str(first.id), str(second.id)}
+    assert first.parent_candidate_id is not None
+    assert second.parent_candidate_id == first.parent_candidate_id
+    assert len(rows) == 3
+
+
+def test_plan_candidate_governance_keeps_different_primary_points_visible(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        first = _review_candidate(db, session_id="point-1", point_ids=["ds.linear.array"])
+        second = _review_candidate(db, session_id="point-2", point_ids=["ds.linear.linkedlist"])
+
+        visible = list_pending_plan_candidates(db, user_id=42)
+
+    assert {item["candidate_id"] for item in visible} == {str(first.id), str(second.id)}
+    assert [item["kind"] for item in visible] == ["review_task", "review_task"]
+
+
+def test_plan_candidate_governance_groups_no_point_by_source(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        first = _review_candidate(db, session_id="source-1", point_ids=[])
+        second = _review_candidate(db, session_id="source-2", point_ids=[])
+
+        visible = list_pending_plan_candidates(db, user_id=42)
+
+    assert [item["kind"] for item in visible] == ["review_group"]
+    assert visible[0]["group_key_type"] == "source"
+    assert visible[0]["group_key"] == "plan_policy_low_practice_score"
+    assert set(visible[0]["child_candidate_ids"]) == {str(first.id), str(second.id)}
+
+
+def test_plan_candidate_governance_excludes_closed_children(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        pending = _review_candidate(db, session_id="closed-1", point_ids=["ds.linear.array"])
+        closed = _review_candidate(db, session_id="closed-2", point_ids=["ds.linear.array"])
+        closed.status = "dismissed"
+        db.flush()
+
+        visible = list_pending_plan_candidates(db, user_id=42)
+
+    assert [item["candidate_id"] for item in visible] == [str(pending.id)]
+    assert visible[0]["kind"] == "review_task"
+
+
+def test_plan_candidate_governance_updates_existing_group(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        first = _review_candidate(db, session_id="update-1", point_ids=["ds.linear.array"])
+        second = _review_candidate(db, session_id="update-2", point_ids=["ds.linear.array"])
+        first_visible = list_pending_plan_candidates(db, user_id=42)
+        group_id = first_visible[0]["candidate_id"]
+        third = _review_candidate(db, session_id="update-3", point_ids=["ds.linear.array"])
+
+        second_visible = list_pending_plan_candidates(db, user_id=42)
+
+    assert second_visible[0]["candidate_id"] == group_id
+    assert set(second_visible[0]["child_candidate_ids"]) == {str(first.id), str(second.id), str(third.id)}
+    assert len(second_visible[0]["question_uids"]) == 3
+
+
+def test_plan_candidate_governance_summary_counts_visible_and_hidden(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        _review_candidate(db, session_id="summary-1", point_ids=["ds.linear.array"])
+        _review_candidate(db, session_id="summary-2", point_ids=["ds.linear.array"])
+        visible = list_pending_plan_candidates(db, user_id=42)
+
+        summary = build_plan_adjustment_governance_summary(db, user_id=42, candidates=visible)
+
+    assert summary["visible_count"] == 1
+    assert summary["hidden_child_count"] == 2
+    assert summary["review_group_count"] == 1
+    assert summary["top_candidate"]["kind"] == "review_group"
+    assert summary["review_focus"]["point_name"] == "数组与顺序表"
+
+
+def test_adopting_review_group_creates_one_task_and_adopts_children(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        _active_plan(db)
+        first = _review_candidate(db, session_id="adopt-group-1", point_ids=["ds.linear.array"])
+        second = _review_candidate(db, session_id="adopt-group-2", point_ids=["ds.linear.array"])
+        group = list_pending_plan_candidates(db, user_id=42)[0]
+
+        result = adopt_plan_candidate(db, user_id=42, candidate_id=group["candidate_id"])
+        db.flush()
+        db.refresh(first)
+        db.refresh(second)
+        tasks = db.scalars(select(PlanTask).where(PlanTask.task_type == "review")).all()
+        parent = db.scalar(select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.id == first.parent_candidate_id))
+
+    assert result.plan_task_id == str(tasks[0].id)
+    assert len(tasks) == 1
+    assert tasks[0].title == "复习：数组与顺序表"
+    assert set(tasks[0].ref_json["wrong_question_uids"]) == {"q-adopt-group-1", "q-adopt-group-2"}
+    assert parent.status == "adopted"
+    assert first.status == "adopted"
+    assert second.status == "adopted"
+    assert str(first.adopted_plan_task_id) == result.plan_task_id
+    assert str(second.adopted_plan_task_id) == result.plan_task_id
+
+
+def test_adopting_child_candidate_uses_pending_parent_group(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        _active_plan(db)
+        first = _review_candidate(db, session_id="child-adopt-1", point_ids=["ds.linear.array"])
+        second = _review_candidate(db, session_id="child-adopt-2", point_ids=["ds.linear.array"])
+        list_pending_plan_candidates(db, user_id=42)
+
+        result = adopt_plan_candidate(db, user_id=42, candidate_id=str(first.id))
+        db.flush()
+        db.refresh(first)
+        db.refresh(second)
+
+    assert result.plan_task_id
+    assert first.status == "adopted"
+    assert second.status == "adopted"
+
+
+def test_dismissing_review_group_dismisses_children(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        first = _review_candidate(db, session_id="dismiss-group-1", point_ids=["ds.linear.array"])
+        second = _review_candidate(db, session_id="dismiss-group-2", point_ids=["ds.linear.array"])
+        group = list_pending_plan_candidates(db, user_id=42)[0]
+
+        dismiss_plan_candidate(db, user_id=42, candidate_id=group["candidate_id"])
+        db.flush()
+        db.refresh(first)
+        db.refresh(second)
+        parent = db.scalar(select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.id == first.parent_candidate_id))
+
+    assert parent.status == "dismissed"
+    assert first.status == "dismissed"
+    assert second.status == "dismissed"
 
 
 def test_policy_executor_skips_empty_dialog_hook_without_error(sqlite_engine, monkeypatch) -> None:

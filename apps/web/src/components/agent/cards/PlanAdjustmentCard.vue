@@ -31,6 +31,19 @@ function candidateBusyKey(actionId, candidate) {
 }
 
 function candidateMeta(candidate) {
+  if (candidate?.is_group || String(candidate?.kind || '') === 'review_group') {
+    const metrics = candidate?.metrics || {}
+    const childCount = Number(metrics.child_count || candidate?.child_candidate_ids?.length || 0)
+    const questionCount = Array.isArray(candidate?.question_uids) ? candidate.question_uids.length : Number(metrics.question_count || 0)
+    const pointName = candidate?.point_name || candidate?.primary_point_id || ''
+    const sources = candidate?.source_breakdown && typeof candidate.source_breakdown === 'object'
+      ? Object.keys(candidate.source_breakdown).length
+      : 0
+    const sourceText = sources ? `${sources} 类来源` : ''
+    const childText = childCount ? `${childCount} 条建议` : '聚合建议'
+    const questionText = questionCount ? `${questionCount} 道错题` : ''
+    return [pointName, childText, questionText, sourceText].filter(Boolean).join(' / ')
+  }
   if (String(candidate?.kind || '') === 'load_reduction') {
     const count = Array.isArray(candidate?.affected_task_ids) ? candidate.affected_task_ids.length : 0
     const minutes = Number(candidate?.estimated_minutes_delta || 0)
@@ -92,7 +105,7 @@ async function runCandidateAction(actionId, candidate) {
       >
         <div class="candidate-copy">
           <strong>{{ candidate.title || '复习本次错题' }}</strong>
-          <span>{{ candidate.next_suggestion || candidateMeta(candidate) }}</span>
+          <span>{{ candidate.explanation || candidate.next_suggestion || candidateMeta(candidate) }}</span>
           <small>{{ candidateMeta(candidate) }}</small>
         </div>
         <div class="candidate-actions">
