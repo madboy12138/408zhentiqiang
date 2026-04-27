@@ -137,14 +137,15 @@ class DailyRetrospectiveAdoptPlanCandidateHandler(CardActionHandler):
         follow_up_patches = []
         if result.plan_card_patch:
             follow_up_patches.append(("plan_card", result.plan_card_patch))
-        candidates = list_pending_plan_candidates(db, user_id=context.user_id)
         adjustment_patch = sync_plan_adjustment_card_on_home(db, user_id=context.user_id)
+        candidates = list_pending_plan_candidates(db, user_id=context.user_id)
         if adjustment_patch:
             follow_up_patches.append(("plan_adjustment_card", adjustment_patch))
         return HandlerResult(
             response_result={
                 "candidate_id": parsed.candidate_id,
                 "plan_task_id": result.plan_task_id,
+                "affected_task_ids": result.affected_task_ids,
                 "target_date": result.target_date,
                 "duplicate": result.duplicate,
             },
@@ -168,9 +169,9 @@ class DailyRetrospectiveDismissPlanCandidateHandler(CardActionHandler):
 
         parsed = DailyRetrospectivePlanCandidatePayload.model_validate(payload)
         dismiss_plan_candidate(db, user_id=context.user_id, candidate_id=parsed.candidate_id)
-        candidates = list_pending_plan_candidates(db, user_id=context.user_id)
         follow_up_patches = []
         adjustment_patch = sync_plan_adjustment_card_on_home(db, user_id=context.user_id)
+        candidates = list_pending_plan_candidates(db, user_id=context.user_id)
         if adjustment_patch:
             follow_up_patches.append(("plan_adjustment_card", adjustment_patch))
         return HandlerResult(

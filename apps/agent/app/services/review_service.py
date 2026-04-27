@@ -28,7 +28,7 @@ from app.models import (
     WrongBookItem,
 )
 from app.services.plan.policy import evaluate_learning_activity, execute_policy_result
-from app.services.plan.candidates import REVIEW_TASK_CANDIDATE_SOURCE
+from app.services.plan.candidates import REVIEW_TASK_CANDIDATE_SOURCE, REVIEW_TASK_CANDIDATE_SOURCES
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
     ReviewSelection,
@@ -114,7 +114,8 @@ def _select_plan_policy_review_items(
     total_questions: int,
 ) -> ReviewSelection | None:
     ref_json = plan_task.ref_json if isinstance(plan_task.ref_json, dict) else {}
-    if ref_json.get("source") != REVIEW_TASK_CANDIDATE_SOURCE:
+    source = str(ref_json.get("source") or "")
+    if source not in REVIEW_TASK_CANDIDATE_SOURCES:
         return None
 
     question_uids = _string_list(ref_json.get("wrong_question_uids") or ref_json.get("question_uids"))
@@ -141,7 +142,7 @@ def _select_plan_policy_review_items(
         raise api_error(status.HTTP_409_CONFLICT, "directed_review_items_unavailable", "建议复习的错题已不可用")
 
     return ReviewSelection(
-        strategy=REVIEW_TASK_CANDIDATE_SOURCE,
+        strategy=source or REVIEW_TASK_CANDIDATE_SOURCE,
         items=items,
         skipped_item_ids=[],
         open_count=count_open_review_items(db, user_id=user_id),
@@ -480,6 +481,9 @@ def _finish_review_session(
     policy_execution = execute_policy_result(db, user_id=user_id, result=policy_result)
 
     wrong_book_patch = maybe_sync_wrong_book_card_on_home(db, user_id=user_id)
+    from app.services.plan.adjustment_center import sync_plan_adjustment_card_on_home
+
+    adjustment_patch = sync_plan_adjustment_card_on_home(db, user_id=user_id)
     summary_card = build_review_summary_card(
         session_id=str(session.id),
         plan_task_id=str(session.plan_task_id) if session.plan_task_id else None,
@@ -494,6 +498,8 @@ def _finish_review_session(
     patches: list[tuple[str, dict]] = list(policy_execution.follow_up_card_type_patches)
     if wrong_book_patch:
         patches.append((WRONG_BOOK_CARD_TYPE, wrong_book_patch))
+    if adjustment_patch:
+        patches.append(("plan_adjustment_card", adjustment_patch))
     return summary_card, policy_execution.follow_up_messages, patches
 
 

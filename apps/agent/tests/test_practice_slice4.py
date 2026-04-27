@@ -675,6 +675,67 @@ def test_directed_review_rejects_unavailable_candidate_items(app_client, sqlite_
     assert response.json()["detail"]["code"] == "directed_review_items_unavailable"
 
 
+def test_directed_review_accepts_multi_signal_review_candidate_source(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    home_thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        questions = _seed_questions(db, point_ids=["408-DS-P6"], start_id=680)
+        plan, _task = _create_plan_task(db, point_ids=["408-DS-P6"])
+        plan.is_active = True
+        item = WrongBookItem(
+            user_id=42,
+            exam_code="408",
+            question_uid=questions[0].question_uid,
+            year=2026,
+            question_id=questions[0].question_id,
+            count=1,
+            next_review_at=datetime.now(UTC) + timedelta(days=7),
+            mastered=False,
+            removed_at=None,
+            last_triggered_at=datetime.now(UTC),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
+        )
+        review_task = PlanTask(
+            plan_id=plan.id,
+            user_id=42,
+            date=date.today() + timedelta(days=1),
+            section="DS",
+            task_type="review",
+            task_source="ad_hoc",
+            source="plan_policy_review_candidate",
+            ref_json={
+                "source": "plan_policy_consecutive_low_score",
+                "candidate_id": "candidate-consecutive",
+                "wrong_question_uids": [questions[0].question_uid],
+                "point_ids": ["408-DS-P6"],
+            },
+            point_ids=["408-DS-P6"],
+            estimated_minutes=20,
+            title="连续低分复盘",
+            sort_order=2,
+        )
+        db.add_all([item, review_task])
+        db.commit()
+        review_task_id = str(review_task.id)
+
+    response = app_client.post(
+        "/api/v1/threads",
+        json={
+            "kind": "review",
+            "client": "web",
+            "parent_thread_id": home_thread["id"],
+            "ref": {"plan_task_id": review_task_id},
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    read_thread_stream(app_client, thread_id=response.json()["id"])
+    card = _latest_card(SessionLocal, card_type="question_card", state="active")
+    assert card["payload"]["question_uid"] == questions[0].question_uid
+
+
 def test_practice_submit_rejects_finished_session_with_card_state_invalid(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     home_thread = create_home_thread(app_client)

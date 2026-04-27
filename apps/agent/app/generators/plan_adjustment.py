@@ -38,6 +38,11 @@ class PlanAdjustmentCandidateItem(BaseModel):
     point_ids: list[str] = Field(default_factory=list)
     question_uids: list[str] = Field(default_factory=list)
     next_suggestion: str = ""
+    primary_action_label: str = "加入计划"
+    estimated_minutes_delta: int = 0
+    affected_task_ids: list[str] = Field(default_factory=list)
+    affected_task_titles: list[str] = Field(default_factory=list)
+    metrics: dict = Field(default_factory=dict)
 
 
 class PlanAdjustmentPayload(BaseModel):
@@ -109,6 +114,11 @@ class PlanAdjustmentGenerator:
                         "point_ids": [str(item) for item in candidate.get("point_ids") or []],
                         "question_uids": [str(item) for item in candidate.get("question_uids") or []],
                         "next_suggestion": str(candidate.get("next_suggestion") or ""),
+                        "primary_action_label": str(candidate.get("primary_action_label") or "加入计划"),
+                        "estimated_minutes_delta": int(candidate.get("estimated_minutes_delta") or 0),
+                        "affected_task_ids": [str(item) for item in candidate.get("affected_task_ids") or []],
+                        "affected_task_titles": [str(item) for item in candidate.get("affected_task_titles") or []],
+                        "metrics": candidate.get("metrics") if isinstance(candidate.get("metrics"), dict) else {},
                     }
                 )
                 for candidate in data.candidates

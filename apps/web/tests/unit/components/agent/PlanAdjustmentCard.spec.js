@@ -105,4 +105,50 @@ describe('PlanAdjustmentCard', () => {
     expect(wrapper.host.querySelector('button')).toBeNull()
     wrapper.unmount()
   })
+
+  it('renders load reduction candidates with candidate-specific action label', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountComponent({
+      card: planAdjustmentCard({
+        payload: {
+          pending_count: 1,
+          candidates: [
+            {
+              candidate_id: 'candidate-load-1',
+              kind: 'load_reduction',
+              source: 'plan_policy_rollover_load_reduction',
+              title: '为补做任务减负',
+              next_suggestion: '建议跳过低优先级任务。',
+              primary_action_label: '采纳减负',
+              estimated_minutes_delta: 45,
+              affected_task_ids: ['task-1', 'task-2'],
+              affected_task_titles: ['低优先讲解', '低优先练习']
+            }
+          ],
+          updated_at: '2026-04-27T10:00:00+08:00'
+        }
+      }),
+      submitAction
+    })
+
+    expect(wrapper.host.textContent).toContain('采纳减负')
+    expect(wrapper.host.textContent).toContain('跳过 2 项任务')
+    expect(wrapper.host.textContent).toContain('减少 45 分钟')
+    expect(wrapper.host.textContent).toContain('低优先讲解')
+
+    Array.from(wrapper.host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('采纳减负'))
+      .click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'plan-adjustment-card',
+      actionId: 'adopt_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-load-1'
+      }
+    })
+    wrapper.unmount()
+  })
 })

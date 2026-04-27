@@ -37,6 +37,7 @@ class PlanAdjustmentAdoptCandidateHandler(CardActionHandler):
             response_result={
                 "candidate_id": parsed.candidate_id,
                 "plan_task_id": result.plan_task_id,
+                "affected_task_ids": result.affected_task_ids,
                 "target_date": result.target_date,
                 "duplicate": result.duplicate,
             },

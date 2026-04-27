@@ -1,15 +1,29 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from uuid import uuid4
 
 from sqlalchemy import select
 
-from app.models import DiagnosticTest, LearningActivity, PlanAdjustmentCandidate, PlanTask, Question, StudyPlan
+from app.models import (
+    DiagnosticTest,
+    LearningActivity,
+    PlanAdjustmentCandidate,
+    PlanTask,
+    PracticeSession,
+    Question,
+    QuestionAttempt,
+    StudyPlan,
+    Thread,
+    WrongBookItem,
+)
 from app.services.plan import dialog_hooks
+from app.services.plan.candidates import adopt_plan_candidate
 from app.services.plan.policy import (
     PlanPolicyDecision,
     PlanPolicyResult,
     evaluate_learning_activity,
+    evaluate_plan_adjustment_signals,
     execute_policy_result,
 )
 
@@ -73,6 +87,72 @@ def _question(db, *, uid: str, point_ids: list[str], question_id: int) -> Questi
     db.add(question)
     db.flush()
     return question
+
+
+def _wrong_book_item(db, *, uid: str, question_id: int, due: bool = True) -> WrongBookItem:
+    _question(db, uid=uid, point_ids=[f"408-DS-P{question_id}"], question_id=question_id)
+    item = WrongBookItem(
+        user_id=42,
+        exam_code="408",
+        question_uid=uid,
+        year=2026,
+        question_id=question_id,
+        count=1,
+        next_review_at=datetime(2026, 4, 24, 10, 0, tzinfo=UTC) if due else datetime(2026, 4, 30, 10, 0, tzinfo=UTC),
+        mastered=False,
+        removed_at=None,
+        last_triggered_at=datetime(2026, 4, 20, 10, 0, tzinfo=UTC),
+        created_at=datetime(2026, 4, 20, 10, 0, tzinfo=UTC),
+        updated_at=datetime(2026, 4, 20, 10, 0, tzinfo=UTC),
+    )
+    db.add(item)
+    db.flush()
+    return item
+
+
+def _finished_practice_session(
+    db,
+    *,
+    correct: int,
+    total: int,
+    question_uids: list[str],
+    finished_at: datetime,
+) -> PracticeSession:
+    thread = Thread(user_id=42, kind="practice")
+    db.add(thread)
+    db.flush()
+    session = PracticeSession(
+        user_id=42,
+        thread_id=thread.id,
+        section="ds",
+        mode="study",
+        total_questions=total,
+        correct_count=correct,
+        total_time_ms=1000,
+        status="finished",
+        strategy_json={"question_uids": question_uids},
+        finished_at=finished_at,
+    )
+    db.add(session)
+    db.flush()
+    question_id_base = 9300 + int(finished_at.day) * 10 + int(finished_at.hour)
+    for index, uid in enumerate(question_uids, start=1):
+        _question(db, uid=uid, point_ids=[f"408-DS-C{index}"], question_id=question_id_base + index)
+        db.add(
+            QuestionAttempt(
+                session_id=session.id,
+                user_id=42,
+                question_uid=uid,
+                sequence_number=index,
+                card_id=uuid4(),
+                user_answer={"selected": "B"},
+                correct=index <= correct,
+                time_spent_ms=100,
+                submitted_at=finished_at,
+            )
+        )
+    db.flush()
+    return session
 
 
 def _activity(*, activity_type: str, ref_type: str, ref_id: str) -> LearningActivity:
@@ -331,6 +411,131 @@ def test_policy_does_not_emit_low_practice_hook_for_passing_score(sqlite_engine)
         assert "suggest_review_task" not in _decision_types(result)
         assert "update_learning_focus" not in _decision_types(result)
         assert result.dialog_hook_context is None
+
+
+def test_policy_creates_wrong_book_backlog_candidate_when_threshold_reached(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        for index in range(10):
+            _wrong_book_item(db, uid=f"q-backlog-{index}", question_id=9200 + index, due=True)
+
+        result = evaluate_plan_adjustment_signals(db, user_id=42)
+        suggestion = next(decision for decision in result.decisions if decision.reason == "wrong_book_backlog")
+        execution = execute_policy_result(db, user_id=42, result=result)
+        row = db.scalar(select(PlanAdjustmentCandidate))
+
+    assert suggestion.type == "suggest_review_task"
+    assert suggestion.payload["review_task_candidate"]["source"] == "plan_policy_wrong_book_backlog"
+    assert suggestion.payload["review_task_candidate"]["metrics"]["due_today"] == 10
+    assert row is not None
+    assert row.kind == "review_task"
+    assert row.source == "plan_policy_wrong_book_backlog"
+    assert row.source_ref_type == "wrong_book_backlog"
+    assert row.status == "pending"
+    assert execution.executed_decisions[0]["candidate_id"] == str(row.id)
+
+
+def test_policy_skips_wrong_book_backlog_below_threshold(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        for index in range(9):
+            _wrong_book_item(db, uid=f"q-small-backlog-{index}", question_id=9250 + index, due=True)
+
+        result = evaluate_plan_adjustment_signals(db, user_id=42)
+
+    assert _decision_types(result) == ["no_op"]
+    assert result.decisions[0].reason == "plan_adjustment_signals_noop"
+
+
+def test_policy_uses_oldest_open_items_for_wrong_book_open_backlog(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        for index in range(30):
+            _wrong_book_item(db, uid=f"q-open-backlog-{index}", question_id=9260 + index, due=False)
+
+        result = evaluate_plan_adjustment_signals(db, user_id=42)
+        suggestion = next(decision for decision in result.decisions if decision.reason == "wrong_book_backlog")
+
+    candidate = suggestion.payload["review_task_candidate"]
+    assert candidate["metrics"]["due_today"] == 0
+    assert candidate["metrics"]["open_total"] == 30
+    assert len(candidate["question_uids"]) == 10
+
+
+def test_policy_creates_consecutive_low_score_candidate(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        _finished_practice_session(
+            db,
+            correct=1,
+            total=4,
+            question_uids=["q-low-a1", "q-low-a2", "q-low-a3", "q-low-a4"],
+            finished_at=datetime(2026, 4, 24, 10, 0, tzinfo=UTC),
+        )
+        latest = _finished_practice_session(
+            db,
+            correct=1,
+            total=4,
+            question_uids=["q-low-b1", "q-low-b2", "q-low-b3", "q-low-b4"],
+            finished_at=datetime(2026, 4, 25, 11, 0, tzinfo=UTC),
+        )
+
+        result = evaluate_plan_adjustment_signals(db, user_id=42)
+        suggestion = next(decision for decision in result.decisions if decision.reason == "consecutive_low_score")
+        execute_policy_result(db, user_id=42, result=result)
+        row = db.scalar(
+            select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.source == "plan_policy_consecutive_low_score")
+        )
+
+    assert suggestion.payload["review_task_candidate"]["source_ref_id"] == str(latest.id)
+    assert suggestion.payload["review_task_candidate"]["question_uids"] == [
+        "q-low-a2",
+        "q-low-a3",
+        "q-low-a4",
+        "q-low-b2",
+        "q-low-b3",
+        "q-low-b4",
+    ]
+    assert row is not None
+    assert row.source_ref_type == "practice_streak"
+    assert row.payload_json["metrics"]["threshold"] == 0.5
+
+
+def test_policy_creates_rollover_load_reduction_candidate_and_adopts(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        plan = _active_plan(db)
+        rollover = _plan_task(db, plan=plan, task_type="practice")
+        rollover.task_source = "rollover"
+        lecture = _plan_task(db, plan=plan, task_type="lecture")
+        lecture.title = "低优先讲解"
+        lecture.estimated_minutes = 25
+        practice = _plan_task(db, plan=plan, task_type="practice")
+        practice.title = "低优先练习"
+        practice.estimated_minutes = 20
+        review = _plan_task(db, plan=plan, task_type="review")
+
+        result = evaluate_plan_adjustment_signals(db, user_id=42)
+        decision = next(decision for decision in result.decisions if decision.reason == "rollover_load_reduction")
+        execution = execute_policy_result(db, user_id=42, result=result)
+        row = db.scalar(
+            select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.source == "plan_policy_rollover_load_reduction")
+        )
+        action = adopt_plan_candidate(db, user_id=42, candidate_id=str(row.id))
+        db.flush()
+        db.refresh(lecture)
+        db.refresh(practice)
+        db.refresh(review)
+
+    assert decision.type == "suggest_load_reduction"
+    assert decision.payload["affected_task_ids"] == [str(lecture.id), str(practice.id)]
+    assert execution.executed_decisions[0]["candidate_status"] == "pending"
+    assert row.kind == "load_reduction"
+    assert row.status == "adopted"
+    assert action.affected_task_ids == [str(lecture.id), str(practice.id)]
+    assert lecture.status == "skipped"
+    assert practice.status == "skipped"
+    assert review.status == "pending"
 
 
 def test_policy_executor_turns_plan_patch_decision_into_card_type_patch(sqlite_engine) -> None:

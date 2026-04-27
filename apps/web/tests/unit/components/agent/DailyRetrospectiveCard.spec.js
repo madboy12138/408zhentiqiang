@@ -221,6 +221,55 @@ describe('DailyRetrospectiveCard', () => {
     wrapper.unmount()
   })
 
+  it('renders load reduction plan candidates in retrospective', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const baseCard = retrospectiveCard()
+    const wrapper = mountComponent({
+      card: retrospectiveCard({
+        payload: {
+          ...baseCard.payload,
+          plan_adjustment_candidates: [
+            {
+              candidate_id: 'candidate-load-1',
+              kind: 'load_reduction',
+              title: '为补做任务减负',
+              next_suggestion: '建议跳过低优先级任务。',
+              primary_action_label: '采纳减负',
+              estimated_minutes_delta: 35,
+              affected_task_ids: ['task-1'],
+              affected_task_titles: ['低优先讲解']
+            }
+          ]
+        },
+        actions: [
+          ...baseCard.actions,
+          { action_id: 'adopt_plan_candidate', label: '加入计划', handler: 'server' },
+          { action_id: 'dismiss_plan_candidate', label: '忽略建议', handler: 'server' }
+        ]
+      }),
+      submitAction
+    })
+
+    expect(wrapper.host.textContent).toContain('采纳减负')
+    expect(wrapper.host.textContent).toContain('跳过 1 项任务')
+    expect(wrapper.host.textContent).toContain('减少 35 分钟')
+
+    Array.from(wrapper.host.querySelectorAll('button'))
+      .find((button) => button.textContent.includes('采纳减负'))
+      .click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'retrospective-card',
+      actionId: 'adopt_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-load-1'
+      }
+    })
+    wrapper.unmount()
+  })
+
   it('renders completed state as read-only', () => {
     const baseCard = retrospectiveCard()
     const wrapper = mountComponent({

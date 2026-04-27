@@ -31,6 +31,16 @@ function candidateBusyKey(actionId, candidate) {
 }
 
 function candidateMeta(candidate) {
+  if (String(candidate?.kind || '') === 'load_reduction') {
+    const count = Array.isArray(candidate?.affected_task_ids) ? candidate.affected_task_ids.length : 0
+    const minutes = Number(candidate?.estimated_minutes_delta || 0)
+    const countText = count ? `跳过 ${count} 项任务` : '减负建议'
+    const minuteText = minutes > 0 ? `减少 ${minutes} 分钟` : ''
+    const titles = Array.isArray(candidate?.affected_task_titles) && candidate.affected_task_titles.length
+      ? candidate.affected_task_titles.slice(0, 2).join(' · ')
+      : ''
+    return [countText, minuteText, titles].filter(Boolean).join(' / ')
+  }
   const dateText = candidate?.target_date ? `目标 ${candidate.target_date}` : '待确认日期'
   const count = Array.isArray(candidate?.question_uids) ? candidate.question_uids.length : 0
   const countText = count ? `${count} 道错题` : '错题复习'
@@ -38,6 +48,10 @@ function candidateMeta(candidate) {
     ? candidate.point_ids.slice(0, 3).join(' · ')
     : ''
   return [dateText, countText, points].filter(Boolean).join(' / ')
+}
+
+function candidateActionLabel(candidate) {
+  return candidate?.primary_action_label || actionMap.value.get('adopt_plan_candidate')?.label || '加入计划'
 }
 
 async function runCandidateAction(actionId, candidate) {
@@ -89,7 +103,7 @@ async function runCandidateAction(actionId, candidate) {
             :disabled="Boolean(busyAction)"
             @click="runCandidateAction('adopt_plan_candidate', candidate)"
           >
-            {{ busyAction === candidateBusyKey('adopt_plan_candidate', candidate) ? '处理中...' : (actionMap.get('adopt_plan_candidate')?.label || '加入计划') }}
+            {{ busyAction === candidateBusyKey('adopt_plan_candidate', candidate) ? '处理中...' : candidateActionLabel(candidate) }}
           </button>
           <button
             v-if="actionMap.get('dismiss_plan_candidate')"

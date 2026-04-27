@@ -263,6 +263,25 @@ describe('cardSummary.getCardSummary', () => {
       expect(summary.subtitle).toBe('暂无待确认建议')
       expect(summary.ctaTone).toBe('neutral')
     })
+
+    it('summarizes load reduction candidates with minutes delta', () => {
+      const summary = getCardSummary({
+        card_type: 'plan_adjustment_card',
+        state: 'active',
+        payload: {
+          pending_count: 1,
+          candidates: [
+            {
+              kind: 'load_reduction',
+              title: '为补做任务减负',
+              estimated_minutes_delta: 45
+            }
+          ]
+        }
+      })
+      expect(summary.subtitle).toBe('1 项待确认 · 为补做任务减负 · 减少 45 分钟')
+      expect(summary.durationLabel).toBe('1 项')
+    })
   })
 
   describe('practice_question / review_question (transitional)', () => {

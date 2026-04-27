@@ -126,6 +126,9 @@ def _retrospective_actions(row: DailyRetrospective) -> list[dict]:
 def _plan_adjustment_candidates_for_card(db: Session | None, *, user_id: int) -> list[dict]:
     if db is None:
         return []
+    from app.services.plan.adjustment_center import refresh_plan_adjustment_candidates
+
+    refresh_plan_adjustment_candidates(db, user_id=user_id)
     return list_pending_plan_candidates(db, user_id=user_id)
 
 
@@ -675,6 +678,9 @@ def _policy_focus_context(*, wrong_book_point_ids: list[str], weakest_point_ids:
 
 
 def _next_day_plan_context(db: Session, *, row: DailyRetrospective, target_date: date, rolled_tasks: list[PlanTask]) -> dict:
+    from app.services.plan.adjustment_center import refresh_plan_adjustment_candidates
+
+    refresh_plan_adjustment_candidates(db, user_id=int(row.user_id))
     wrong_book = row.wrong_book_delta_json if isinstance(row.wrong_book_delta_json, dict) else {}
     weakest = db.scalars(
         select(UserKnowledgeState)

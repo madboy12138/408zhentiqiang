@@ -3,14 +3,23 @@ from __future__ import annotations
 import importlib.util
 import sys
 from dataclasses import dataclass, field
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 
+from app.core.config import settings
+from app.core.time import now_utc
 from app.services.plan.candidates import (
+    CONSECUTIVE_LOW_SCORE_SOURCE,
+    LOAD_REDUCTION_CANDIDATE_KIND,
+    ROLLOVER_LOAD_REDUCTION_SOURCE,
     REVIEW_TASK_CANDIDATE_SOURCE,
+    WRONG_BOOK_BACKLOG_SOURCE,
     serialize_plan_candidate,
+    upsert_load_reduction_candidate,
     upsert_review_task_candidate,
 )
 
@@ -19,6 +28,7 @@ PlanPolicyDecisionType = Literal[
     "emit_dialog_hook",
     "patch_plan_card",
     "suggest_review_task",
+    "suggest_load_reduction",
     "update_learning_focus",
     "no_op",
 ]
@@ -39,6 +49,10 @@ LOW_PRACTICE_SCORE_THRESHOLD = 0.5
 LOW_PRACTICE_POINT_LIMIT = 5
 SUGGESTED_REVIEW_ESTIMATED_MINUTES = 20
 DEFAULT_NEXT_SUGGESTION = "返回首页查看下一项计划任务。"
+WRONG_BOOK_DUE_BACKLOG_THRESHOLD = 10
+WRONG_BOOK_OPEN_BACKLOG_THRESHOLD = 30
+CONSECUTIVE_LOW_SCORE_COUNT = 2
+LOAD_REDUCTION_MAX_SKIP_TASKS = 2
 
 
 @dataclass(frozen=True)
@@ -199,6 +213,289 @@ def _review_task_candidate(*, practice_result: dict[str, Any], point_ids: list[s
         "target_date_policy": "tomorrow",
         "accuracy": practice_result.get("accuracy"),
     }
+
+
+def _tomorrow_policy_payload() -> dict[str, str]:
+    return {"target_date_policy": "tomorrow"}
+
+
+def _today_shanghai_iso() -> str:
+    return now_utc().astimezone(ZoneInfo("Asia/Shanghai")).date().isoformat()
+
+
+def _question_limit() -> int:
+    return max(1, min(int(settings.review_questions_per_session or 10), 50))
+
+
+def _review_candidate_decision(*, reason: str, candidate: dict[str, Any], next_suggestion: str) -> PlanPolicyDecision:
+    return PlanPolicyDecision(
+        type="suggest_review_task",
+        reason=reason,
+        payload={
+            "source": candidate.get("source"),
+            "question_uids": _string_list(candidate.get("question_uids")),
+            "point_ids": _string_list(candidate.get("point_ids")),
+            "title": candidate.get("title"),
+            "estimated_minutes": candidate.get("estimated_minutes"),
+            "target_date_policy": candidate.get("target_date_policy"),
+            "next_suggestion": next_suggestion,
+            "review_task_candidate": candidate,
+        },
+    )
+
+
+def _wrong_book_backlog_decision(db, *, user_id: int) -> PlanPolicyDecision | None:
+    from app.models import Question, WrongBookItem
+    from app.services.review_selection import count_due_review_items, count_open_review_items
+
+    current = now_utc()
+    due_today = count_due_review_items(db, user_id=user_id, now=current)
+    open_total = count_open_review_items(db, user_id=user_id)
+    if due_today < WRONG_BOOK_DUE_BACKLOG_THRESHOLD and open_total < WRONG_BOOK_OPEN_BACKLOG_THRESHOLD:
+        return None
+
+    limit = _question_limit()
+    due_items = db.scalars(
+        select(WrongBookItem)
+        .join(Question, Question.question_uid == WrongBookItem.question_uid)
+        .where(
+            and_(
+                WrongBookItem.user_id == user_id,
+                WrongBookItem.mastered.is_(False),
+                WrongBookItem.removed_at.is_(None),
+                WrongBookItem.next_review_at.is_not(None),
+                WrongBookItem.next_review_at <= current,
+                Question.answer_type == "single_choice",
+            )
+        )
+        .order_by(WrongBookItem.next_review_at.asc(), WrongBookItem.last_triggered_at.asc(), WrongBookItem.id.asc())
+        .limit(limit)
+        .with_for_update()
+    ).all()
+    selected = list(due_items)
+    if len(selected) < limit and open_total >= WRONG_BOOK_OPEN_BACKLOG_THRESHOLD:
+        selected_uids = {item.question_uid for item in selected}
+        extra_items = db.scalars(
+            select(WrongBookItem)
+            .join(Question, Question.question_uid == WrongBookItem.question_uid)
+            .where(
+                and_(
+                    WrongBookItem.user_id == user_id,
+                    WrongBookItem.mastered.is_(False),
+                    WrongBookItem.removed_at.is_(None),
+                    Question.answer_type == "single_choice",
+                    WrongBookItem.question_uid.not_in(selected_uids or {"__none__"}),
+                )
+            )
+            .order_by(WrongBookItem.last_triggered_at.asc(), WrongBookItem.id.asc())
+            .limit(limit - len(selected))
+            .with_for_update()
+        ).all()
+        selected.extend(extra_items)
+    question_uids = _dedupe([item.question_uid for item in selected])
+    if not question_uids:
+        return None
+
+    point_ids = _wrong_question_point_ids(db, wrong_question_uids=question_uids)
+    next_suggestion = "错题本已积压，建议明天安排一次集中复习。"
+    candidate = {
+        "source": WRONG_BOOK_BACKLOG_SOURCE,
+        "source_ref_type": "wrong_book_backlog",
+        "source_ref_id": _today_shanghai_iso(),
+        "signal_date": _today_shanghai_iso(),
+        "section": "DS",
+        "question_uids": question_uids,
+        "wrong_question_uids": question_uids,
+        "point_ids": point_ids,
+        "title": "清理错题积压",
+        "estimated_minutes": 30,
+        **_tomorrow_policy_payload(),
+        "next_suggestion": next_suggestion,
+        "metrics": {
+            "due_today": due_today,
+            "open_total": open_total,
+            "threshold_due": WRONG_BOOK_DUE_BACKLOG_THRESHOLD,
+            "threshold_open": WRONG_BOOK_OPEN_BACKLOG_THRESHOLD,
+        },
+    }
+    return _review_candidate_decision(reason="wrong_book_backlog", candidate=candidate, next_suggestion=next_suggestion)
+
+
+def _consecutive_low_score_decision(db, *, user_id: int) -> PlanPolicyDecision | None:
+    from app.models import PracticeSession, QuestionAttempt
+
+    sessions = db.scalars(
+        select(PracticeSession)
+        .where(
+            and_(
+                PracticeSession.user_id == user_id,
+                PracticeSession.status == "finished",
+                PracticeSession.total_questions > 0,
+            )
+        )
+        .order_by(PracticeSession.finished_at.desc(), PracticeSession.started_at.desc())
+        .limit(CONSECUTIVE_LOW_SCORE_COUNT)
+        .with_for_update()
+    ).all()
+    if len(sessions) < CONSECUTIVE_LOW_SCORE_COUNT:
+        return None
+    accuracies = [int(session.correct_count or 0) / int(session.total_questions or 1) for session in sessions]
+    if any(accuracy >= LOW_PRACTICE_SCORE_THRESHOLD for accuracy in accuracies):
+        return None
+
+    session_ids = [session.id for session in sessions]
+    wrong_question_uids = db.scalars(
+        select(QuestionAttempt.question_uid)
+        .where(and_(QuestionAttempt.session_id.in_(session_ids), QuestionAttempt.correct.is_(False)))
+        .order_by(QuestionAttempt.submitted_at.asc(), QuestionAttempt.sequence_number.asc())
+    ).all()
+    question_uids = _dedupe([str(uid) for uid in wrong_question_uids], limit=_question_limit())
+    if not question_uids:
+        return None
+
+    point_ids = _wrong_question_point_ids(db, wrong_question_uids=question_uids)
+    latest = sessions[0]
+    next_suggestion = "最近两次练习都偏低，建议明天安排一次聚合错题复盘。"
+    candidate = {
+        "source": CONSECUTIVE_LOW_SCORE_SOURCE,
+        "source_ref_type": "practice_streak",
+        "source_ref_id": str(latest.id),
+        "latest_session_id": str(latest.id),
+        "session_ids": [str(session.id) for session in sessions],
+        "section": _normalize_section(latest.section),
+        "question_uids": question_uids,
+        "wrong_question_uids": question_uids,
+        "point_ids": point_ids,
+        "title": "连续低分复盘",
+        "estimated_minutes": 30,
+        **_tomorrow_policy_payload(),
+        "next_suggestion": next_suggestion,
+        "metrics": {
+            "session_ids": [str(session.id) for session in sessions],
+            "accuracies": [round(accuracy, 3) for accuracy in accuracies],
+            "threshold": LOW_PRACTICE_SCORE_THRESHOLD,
+        },
+    }
+    return _review_candidate_decision(reason="consecutive_low_score", candidate=candidate, next_suggestion=next_suggestion)
+
+
+def _load_reduction_decision(db, *, user_id: int) -> PlanPolicyDecision | None:
+    from app.models import PlanTask, StudyPlan
+
+    plan = db.scalar(
+        select(StudyPlan)
+        .where(and_(StudyPlan.user_id == user_id, StudyPlan.is_active.is_(True)))
+        .order_by(StudyPlan.generated_at.desc())
+        .with_for_update()
+    )
+    if plan is None:
+        return None
+
+    rollover_count = int(
+        db.scalar(
+            select(func.count())
+            .select_from(PlanTask)
+            .where(
+                and_(
+                    PlanTask.plan_id == plan.id,
+                    PlanTask.user_id == user_id,
+                    PlanTask.task_source == "rollover",
+                    PlanTask.status.in_(["pending", "in_progress", "rolled_over"]),
+                    PlanTask.completed_at.is_(None),
+                    PlanTask.manual_completed_at.is_(None),
+                    PlanTask.skipped_at.is_(None),
+                )
+            )
+        )
+        or 0
+    )
+    if rollover_count <= 0:
+        return None
+
+    priority = {"lecture": 0, "mock_exam": 1, "practice": 2}
+    candidates = db.scalars(
+        select(PlanTask)
+        .where(
+            and_(
+                PlanTask.plan_id == plan.id,
+                PlanTask.user_id == user_id,
+                PlanTask.task_source == "auto",
+                PlanTask.status == "pending",
+                PlanTask.completed_at.is_(None),
+                PlanTask.manual_completed_at.is_(None),
+                PlanTask.skipped_at.is_(None),
+                PlanTask.task_type.in_(["lecture", "mock_exam", "practice"]),
+                or_(PlanTask.source.is_(None), ~PlanTask.source.like("plan_policy_%")),
+            )
+        )
+        .order_by(PlanTask.date.asc(), PlanTask.sort_order.asc(), PlanTask.created_at.asc())
+        .with_for_update()
+    ).all()
+    filtered = [
+        task
+        for task in candidates
+        if not (
+            isinstance(task.ref_json, dict)
+            and str(task.ref_json.get("source") or "").startswith("plan_policy_")
+        )
+    ]
+    selected = sorted(filtered, key=lambda task: (priority.get(str(task.task_type), 99), task.date, int(task.sort_order or 0)))[
+        :LOAD_REDUCTION_MAX_SKIP_TASKS
+    ]
+    if not selected:
+        return None
+
+    today = now_utc().astimezone(ZoneInfo("Asia/Shanghai")).date().isoformat()
+    affected_task_ids = [str(task.id) for task in selected]
+    affected_task_titles = [str(task.title) for task in selected]
+    estimated_delta = sum(int(task.estimated_minutes or 0) for task in selected)
+    next_suggestion = "已有补做压力，建议跳过低优先级任务，先把关键任务补齐。"
+    payload = {
+        "kind": LOAD_REDUCTION_CANDIDATE_KIND,
+        "source": ROLLOVER_LOAD_REDUCTION_SOURCE,
+        "source_ref_type": "active_plan_rollover",
+        "source_ref_id": f"{plan.id}:{today}",
+        "target_date_policy": "today",
+        "title": "为补做任务减负",
+        "next_suggestion": next_suggestion,
+        "affected_task_ids": affected_task_ids,
+        "skip_task_ids": affected_task_ids,
+        "affected_task_titles": affected_task_titles,
+        "estimated_minutes_delta": estimated_delta,
+        "primary_action_label": "采纳减负",
+        "metrics": {
+            "rollover_task_count": rollover_count,
+            "skipped_task_count": len(selected),
+            "estimated_minutes_delta": estimated_delta,
+        },
+    }
+    return PlanPolicyDecision(
+        type="suggest_load_reduction",
+        reason="rollover_load_reduction",
+        payload=payload,
+    )
+
+
+def evaluate_plan_adjustment_signals(db, *, user_id: int) -> PlanPolicyResult:
+    decisions = [
+        decision
+        for decision in (
+            _wrong_book_backlog_decision(db, user_id=user_id),
+            _consecutive_low_score_decision(db, user_id=user_id),
+            _load_reduction_decision(db, user_id=user_id),
+        )
+        if decision is not None
+    ]
+    if not decisions:
+        decisions = [
+            PlanPolicyDecision(
+                type="no_op",
+                reason="plan_adjustment_signals_noop",
+                payload={},
+            )
+        ]
+    effects = {decision.reason: decision.payload for decision in decisions if decision.type != "no_op"}
+    return PlanPolicyResult(decisions=decisions, effects=effects)
 
 
 def _low_practice_decisions(db, context: dict[str, Any]) -> list[PlanPolicyDecision]:
@@ -424,6 +721,13 @@ def execute_policy_result(db, *, user_id: int, result: PlanPolicyResult) -> Plan
                     if row.status == "pending":
                         summary_payload_patch["review_task_candidate"] = serialize_plan_candidate(row)
                         record["summary_target"] = "session_summary"
+        elif decision.type == "suggest_load_reduction":
+            row = upsert_load_reduction_candidate(db, user_id=user_id, payload=decision.payload)
+            if row is not None:
+                record["candidate_id"] = str(row.id)
+                record["candidate_status"] = row.status
+                record["executed"] = True
+                record["target"] = "plan_adjustment_candidate"
         elif decision.type == "update_learning_focus":
             record["executed"] = True
             record["target"] = "learning_focus"

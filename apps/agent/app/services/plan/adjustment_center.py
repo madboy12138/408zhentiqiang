@@ -24,6 +24,15 @@ def _input(candidates: list[dict]) -> PlanAdjustmentInput:
     return PlanAdjustmentInput(candidates=candidates)
 
 
+def refresh_plan_adjustment_candidates(db: Session, *, user_id: int) -> None:
+    """Evaluate lightweight plan-policy signals and persist pending candidates."""
+
+    from app.services.plan.policy import evaluate_plan_adjustment_signals, execute_policy_result
+
+    result = evaluate_plan_adjustment_signals(db, user_id=user_id)
+    execute_policy_result(db, user_id=user_id, result=result)
+
+
 def sync_plan_adjustment_card_on_home(
     db: Session,
     *,
@@ -40,6 +49,7 @@ def sync_plan_adjustment_card_on_home(
     if home is None:
         return None
 
+    refresh_plan_adjustment_candidates(db, user_id=user_id)
     candidates = list_pending_plan_candidates(db, user_id=user_id)
     existing = find_latest_card_by_type(db, user_id=user_id, card_type=PLAN_ADJUSTMENT_CARD_TYPE)
 

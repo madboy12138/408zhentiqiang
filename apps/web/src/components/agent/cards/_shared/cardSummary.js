@@ -195,6 +195,11 @@ function resolvePlanAdjustmentSubtitle(card) {
   if (count <= 0) return '暂无待确认建议'
   const candidates = Array.isArray(payload.candidates) ? payload.candidates : []
   const first = candidates[0] || {}
+  if (String(first.kind || '') === 'load_reduction') {
+    const minutes = Number(first.estimated_minutes_delta || 0)
+    const minuteLabel = minutes > 0 ? `减少 ${minutes} 分钟` : ''
+    return truncate([`${count} 项待确认`, firstText(first.title), minuteLabel].filter(Boolean).join(' · '), 48)
+  }
   const title = firstText(first.title)
   const date = firstText(first.target_date)
   return truncate([`${count} 项待确认`, title, date].filter(Boolean).join(' · '), 48)
