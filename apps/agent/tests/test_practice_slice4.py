@@ -12,6 +12,7 @@ from app.cards.plan_card import PLAN_CARD_TYPE
 from app.models import (
     LearningActivity,
     Message,
+    PlanAdjustmentCandidate,
     PlanTask,
     PracticeSession,
     Question,
@@ -22,6 +23,7 @@ from app.models import (
     WrongBookItem,
 )
 from app.services.plan import build_plan_card_from_plan
+from app.services.plan.candidates import serialize_plan_candidate, upsert_review_task_candidate
 from app.services.practice_selection import (
     STRATEGY_BY_POINTS,
     STRATEGY_BY_SECTION,
@@ -445,6 +447,8 @@ def test_low_practice_review_suggestion_can_be_adopted_and_started(app_client, s
     expected_wrong_uids = summary_card["payload"]["wrong_question_uids"]
     assert set(expected_wrong_uids) == seeded_question_uids
     assert summary_card["payload"]["review_task_candidate"]["question_uids"] == expected_wrong_uids
+    candidate_id = summary_card["payload"]["review_task_candidate"]["candidate_id"]
+    assert candidate_id
 
     adopt_response = post_card_action(
         app_client,
@@ -478,12 +482,16 @@ def test_low_practice_review_suggestion_can_be_adopted_and_started(app_client, s
 
     with SessionLocal() as db:
         review_task = db.scalar(select(PlanTask).where(PlanTask.id == UUID(review_task_id)))
+        candidate = db.scalar(select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.id == UUID(candidate_id)))
     assert review_task.task_source == "ad_hoc"
     assert review_task.source == "plan_policy_low_practice_score"
+    assert review_task.ref_json["candidate_id"] == candidate_id
     assert review_task.ref_json["wrong_question_uids"] == expected_wrong_uids
+    assert candidate.status == "adopted"
+    assert str(candidate.adopted_plan_task_id) == review_task_id
 
 
-def test_adopt_review_suggestion_is_idempotent_by_source_session(sqlite_engine) -> None:
+def test_adopt_review_suggestion_is_idempotent_by_candidate(sqlite_engine) -> None:
     from app.services.plan.review_suggestions import adopt_review_suggestion
 
     _, SessionLocal = sqlite_engine
@@ -491,20 +499,24 @@ def test_adopt_review_suggestion_is_idempotent_by_source_session(sqlite_engine) 
         plan, task = _create_plan_task(db, point_ids=["408-DS-P4"])
         plan.is_active = True
         db.flush()
-        candidate = {
-            "source": "plan_policy_low_practice_score",
-            "session_id": "practice-session-duplicate",
-            "source_plan_task_id": str(task.id),
-            "section": "DS",
-            "question_uids": ["q-duplicate"],
-            "wrong_question_uids": ["q-duplicate"],
-            "point_ids": ["408-DS-P4"],
-            "title": "复习：线性表 10 题练习",
-            "estimated_minutes": 20,
-            "target_date_policy": "tomorrow",
-            "accuracy": 0.0,
-        }
-        card = {"payload": {"review_task_candidate": candidate}}
+        candidate_row = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "source": "plan_policy_low_practice_score",
+                "session_id": "practice-session-duplicate",
+                "source_plan_task_id": str(task.id),
+                "section": "DS",
+                "question_uids": ["q-duplicate"],
+                "wrong_question_uids": ["q-duplicate"],
+                "point_ids": ["408-DS-P4"],
+                "title": "复习：线性表 10 题练习",
+                "estimated_minutes": 20,
+                "target_date_policy": "tomorrow",
+                "accuracy": 0.0,
+            },
+        )
+        card = {"payload": {"review_task_candidate": serialize_plan_candidate(candidate_row)}}
 
         first = adopt_review_suggestion(db, user_id=42, card=card)
         second = adopt_review_suggestion(db, user_id=42, card=card)
@@ -526,13 +538,21 @@ def test_adopt_review_suggestion_rejects_without_active_plan(sqlite_engine) -> N
 
     _, SessionLocal = sqlite_engine
     with SessionLocal() as db:
-        candidate = {
-            "session_id": "practice-session-no-plan",
-            "question_uids": ["q-no-plan"],
-            "wrong_question_uids": ["q-no-plan"],
-        }
+        candidate_row = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-session-no-plan",
+                "question_uids": ["q-no-plan"],
+                "wrong_question_uids": ["q-no-plan"],
+            },
+        )
         with pytest.raises(HTTPException) as exc_info:
-            adopt_review_suggestion(db, user_id=42, card={"payload": {"review_task_candidate": candidate}})
+            adopt_review_suggestion(
+                db,
+                user_id=42,
+                card={"payload": {"review_task_candidate": serialize_plan_candidate(candidate_row)}},
+            )
 
     assert exc_info.value.status_code == 409
     assert exc_info.value.detail["code"] == "active_plan_not_found"
@@ -549,16 +569,56 @@ def test_adopt_review_suggestion_rejects_when_tomorrow_is_outside_active_plan(sq
         plan = StudyPlan(user_id=42, valid_from=today, valid_to=today, is_active=True)
         db.add(plan)
         db.flush()
-        candidate = {
-            "session_id": "practice-session-outside-plan",
-            "question_uids": ["q-outside-plan"],
-            "wrong_question_uids": ["q-outside-plan"],
-        }
+        candidate_row = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-session-outside-plan",
+                "question_uids": ["q-outside-plan"],
+                "wrong_question_uids": ["q-outside-plan"],
+            },
+        )
         with pytest.raises(HTTPException) as exc_info:
-            adopt_review_suggestion(db, user_id=42, card={"payload": {"review_task_candidate": candidate}})
+            adopt_review_suggestion(
+                db,
+                user_id=42,
+                card={"payload": {"review_task_candidate": serialize_plan_candidate(candidate_row)}},
+            )
 
     assert exc_info.value.status_code == 409
     assert exc_info.value.detail["code"] == "target_date_out_of_plan"
+
+
+def test_adopt_review_suggestion_rejects_dismissed_candidate(sqlite_engine) -> None:
+    from fastapi import HTTPException
+
+    from app.services.plan.review_suggestions import adopt_review_suggestion
+
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        plan, _task = _create_plan_task(db, point_ids=["408-DS-P4"])
+        plan.is_active = True
+        candidate_row = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-session-dismissed",
+                "question_uids": ["q-dismissed"],
+                "wrong_question_uids": ["q-dismissed"],
+            },
+        )
+        candidate_row.status = "dismissed"
+        db.flush()
+
+        with pytest.raises(HTTPException) as exc_info:
+            adopt_review_suggestion(
+                db,
+                user_id=42,
+                card={"payload": {"review_task_candidate": serialize_plan_candidate(candidate_row)}},
+            )
+
+    assert exc_info.value.status_code == 409
+    assert exc_info.value.detail["code"] == "plan_candidate_dismissed"
 
 
 def test_directed_review_rejects_unavailable_candidate_items(app_client, sqlite_engine) -> None:

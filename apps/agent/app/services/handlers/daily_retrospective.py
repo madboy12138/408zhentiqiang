@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.cards.daily_retrospective import (
     DAILY_RETROSPECTIVE_CARD_TYPE,
     DailyRetrospectiveAddReflectionPayload,
+    DailyRetrospectivePlanCandidatePayload,
     EmptyDailyRetrospectiveActionPayload,
 )
 from app.core.config import settings
@@ -18,6 +19,7 @@ from app.services.retrospective_service import (
     skip_next_plan,
     update_retrospective_reflection,
 )
+from app.services.plan.candidates import adopt_plan_candidate, dismiss_plan_candidate, list_pending_plan_candidates
 
 
 _RETROSPECTIVE_GENERATOR = RetrospectiveGenerator()
@@ -117,4 +119,57 @@ class DailyRetrospectiveGenerateNextDayPlanHandler(CardActionHandler):
             ),
             idempotency_action="daily_retrospective.generate_next_day_plan",
             follow_up_card_type_patches=follow_up_patches,
+        )
+
+
+class DailyRetrospectiveAdoptPlanCandidateHandler(CardActionHandler):
+    card_type = DAILY_RETROSPECTIVE_CARD_TYPE
+    action_id = "adopt_plan_candidate"
+    allowed_states = {"active"}
+
+    def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
+        if settings.agent_force_action_error == "daily_retrospective.adopt_plan_candidate":
+            raise RuntimeError("forced daily_retrospective.adopt_plan_candidate error")
+
+        parsed = DailyRetrospectivePlanCandidatePayload.model_validate(payload)
+        result = adopt_plan_candidate(db, user_id=context.user_id, candidate_id=parsed.candidate_id)
+        follow_up_patches = []
+        if result.plan_card_patch:
+            follow_up_patches.append(("plan_card", result.plan_card_patch))
+        candidates = list_pending_plan_candidates(db, user_id=context.user_id)
+        return HandlerResult(
+            response_result={
+                "candidate_id": parsed.candidate_id,
+                "plan_task_id": result.plan_task_id,
+                "target_date": result.target_date,
+                "duplicate": result.duplicate,
+            },
+            card_patch=_RETROSPECTIVE_GENERATOR.generate_plan_candidates_patch(
+                plan_adjustment_candidates=candidates,
+                current_card=context.card,
+            ),
+            idempotency_action="daily_retrospective.adopt_plan_candidate",
+            follow_up_card_type_patches=follow_up_patches,
+        )
+
+
+class DailyRetrospectiveDismissPlanCandidateHandler(CardActionHandler):
+    card_type = DAILY_RETROSPECTIVE_CARD_TYPE
+    action_id = "dismiss_plan_candidate"
+    allowed_states = {"active"}
+
+    def handle(self, db: Session, *, context: CardActionContext, payload: dict) -> HandlerResult:
+        if settings.agent_force_action_error == "daily_retrospective.dismiss_plan_candidate":
+            raise RuntimeError("forced daily_retrospective.dismiss_plan_candidate error")
+
+        parsed = DailyRetrospectivePlanCandidatePayload.model_validate(payload)
+        dismiss_plan_candidate(db, user_id=context.user_id, candidate_id=parsed.candidate_id)
+        candidates = list_pending_plan_candidates(db, user_id=context.user_id)
+        return HandlerResult(
+            response_result={"candidate_id": parsed.candidate_id, "status": "dismissed"},
+            card_patch=_RETROSPECTIVE_GENERATOR.generate_plan_candidates_patch(
+                plan_adjustment_candidates=candidates,
+                current_card=context.card,
+            ),
+            idempotency_action="daily_retrospective.dismiss_plan_candidate",
         )

@@ -35,6 +35,7 @@ from app.models import (
 from app.prompts import load_prompt
 from app.services import background_tasks, deepseek
 from app.services.plan import load_latest_plan_card
+from app.services.plan.candidates import list_pending_plan_candidates
 from app.services.thread_events import append_card_update_event, find_owned_card, patch_message_card
 
 
@@ -122,10 +123,19 @@ def _retrospective_actions(row: DailyRetrospective) -> list[dict]:
     return [action.model_dump(mode="json") for action in _RETROSPECTIVE_GENERATOR.actions(row.status)]
 
 
-def build_daily_retrospective_card(row: DailyRetrospective) -> dict:
+def _plan_adjustment_candidates_for_card(db: Session | None, *, user_id: int) -> list[dict]:
+    if db is None:
+        return []
+    return list_pending_plan_candidates(db, user_id=user_id)
+
+
+def build_daily_retrospective_card(row: DailyRetrospective, *, db: Session | None = None) -> dict:
     _agent_summary, summary_error = _summary_and_error(row.agent_summary_json)
+    data = RetrospectiveInput.from_record(row).model_copy(
+        update={"plan_adjustment_candidates": _plan_adjustment_candidates_for_card(db, user_id=int(row.user_id))}
+    )
     return _RETROSPECTIVE_GENERATOR.generate_card(
-        RetrospectiveInput.from_record(row),
+        data,
         summary_error=summary_error,
     )
 
@@ -493,7 +503,7 @@ def try_build_daily_retrospective(
     except IntegrityError:
         return None
 
-    card = build_daily_retrospective_card(row)
+    card = build_daily_retrospective_card(row, db=db)
     return RetrospectiveBuildResult(
         card=card,
         post_commit=lambda: submit_retrospective_summary_generation(retrospective_id=str(row.id), card_id=card["card_id"]),
@@ -587,10 +597,12 @@ async def run_retrospective_summary_generation(*, retrospective_id: str, card_id
             row.status = "active"
             row.agent_summary_json = {**summary, **({SUMMARY_ERROR_KEY: error_payload} if error_payload else {})}
             row.next_day_suggestions_json = suggestions
+            candidates = _plan_adjustment_candidates_for_card(db, user_id=int(row.user_id))
             patch = _RETROSPECTIVE_GENERATOR.generate_summary_patch(
                 summary=summary,
                 suggestions=suggestions,
                 error_message=error_payload.get("message") if error_payload else None,
+                plan_adjustment_candidates=candidates,
             )
             _patch_retrospective_card(db, user_id=int(row.user_id), card_id=card_id, patch=patch)
             db.commit()
@@ -681,6 +693,7 @@ def _next_day_plan_context(db: Session, *, row: DailyRetrospective, target_date:
             wrong_book_point_ids=wrong_book_point_ids,
             weakest_point_ids=weakest_point_ids,
         ),
+        "plan_adjustment_candidates": list_pending_plan_candidates(db, user_id=int(row.user_id)),
         "user_reflection_text": row.user_reflection_text,
         "exam_days_remaining": max((settings.default_exam_date - target_date).days, 0),
     }

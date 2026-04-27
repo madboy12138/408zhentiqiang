@@ -4,6 +4,7 @@ from app.models.diagnostic_answer import DiagnosticAnswer
 from app.models.diagnostic_test import DiagnosticTest
 from app.models.daily_retrospective import DailyRetrospective
 from app.models.learning_activity import LearningActivity
+from app.models.plan_adjustment_candidate import PlanAdjustmentCandidate
 from app.models.plan_generation import PlanGeneration
 from app.models.plan_task import PlanTask
 from app.models.practice_session import PracticeSession
@@ -32,6 +33,7 @@ __all__ = [
     "ConceptExplanation",
     "IdempotencyKey",
     "LearningActivity",
+    "PlanAdjustmentCandidate",
     "Message",
     "PlanGeneration",
     "PlanTask",

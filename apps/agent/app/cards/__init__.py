@@ -3,6 +3,7 @@ from app.cards.daily_retrospective import (
     DAILY_RETROSPECTIVE_CARD_TYPE,
     DAILY_RETROSPECTIVE_CARD_VERSION,
     DailyRetrospectiveAddReflectionPayload,
+    DailyRetrospectivePlanCandidatePayload,
     EmptyDailyRetrospectiveActionPayload,
 )
 from app.cards.plan_card import PLAN_CARD_TYPE, EmptyPlanActionPayload
@@ -30,6 +31,7 @@ __all__ = [
     "DAILY_RETROSPECTIVE_CARD_TYPE",
     "DAILY_RETROSPECTIVE_CARD_VERSION",
     "DailyRetrospectiveAddReflectionPayload",
+    "DailyRetrospectivePlanCandidatePayload",
     "DiagnosticSubmitPayload",
     "EmptyPlanActionPayload",
     "EmptyDailyRetrospectiveActionPayload",

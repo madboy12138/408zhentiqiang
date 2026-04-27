@@ -9,6 +9,7 @@ version: "1.0"
 - rolled_tasks
 - new_wrong_book_point_ids
 - weakest_point_ids
+- plan_adjustment_candidates（用户尚未确认加入计划的候选建议，只能作为参考，不要当成已存在任务）
 - user_reflection_text
 - exam_days_remaining
 
@@ -29,4 +30,5 @@ version: "1.0"
 规则：
 1. 生成 3-8 个任务，优先安排 review 与 practice。
 2. 不生成 lecture 或 diagnostic。
-3. 中文回答；严格 JSON；不要 Markdown。
+3. plan_adjustment_candidates 里的条目尚未写入计划；不要在输出中假设它们已经被采纳。
+4. 中文回答；严格 JSON；不要 Markdown。

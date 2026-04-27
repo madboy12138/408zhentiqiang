@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.models import DiagnosticTest, LearningActivity, PlanTask, Question, StudyPlan
+from app.models import DiagnosticTest, LearningActivity, PlanAdjustmentCandidate, PlanTask, Question, StudyPlan
 from app.services.plan import dialog_hooks
 from app.services.plan.policy import (
     PlanPolicyDecision,
@@ -425,33 +425,98 @@ def test_policy_executor_turns_review_suggestion_into_summary_payload_patch(sqli
         )
 
         execution = execute_policy_result(db, user_id=42, result=result)
+        candidate_row = db.scalar(select(PlanAdjustmentCandidate))
 
         assert execution.follow_up_messages == []
         assert execution.follow_up_card_type_patches == []
-        assert execution.summary_payload_patch == {
-            "next_suggestion": "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。",
-            "review_task_candidate": {
-                "source": "plan_policy_low_practice_score",
-                "session_id": "practice-session-1",
-                "source_plan_task_id": "plan-task-1",
-                "section": "DS",
-                "question_uids": ["q-low-1"],
-                "wrong_question_uids": ["q-low-1"],
-                "point_ids": ["408-DS-1"],
-                "title": "复习：线性表 10 题练习",
-                "estimated_minutes": 20,
-                "target_date_policy": "tomorrow",
-                "accuracy": 0.25,
+        assert candidate_row is not None
+        assert candidate_row.status == "pending"
+        assert candidate_row.kind == "review_task"
+        assert candidate_row.source == "plan_policy_low_practice_score"
+        assert candidate_row.source_ref_type == "practice_session"
+        assert candidate_row.source_ref_id == "practice-session-1"
+        assert candidate_row.payload_json["question_uids"] == ["q-low-1"]
+        assert execution.summary_payload_patch["next_suggestion"] == "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。"
+        candidate = execution.summary_payload_patch["review_task_candidate"]
+        assert candidate["candidate_id"] == str(candidate_row.id)
+        assert candidate["status"] == "pending"
+        assert candidate["source"] == "plan_policy_low_practice_score"
+        assert candidate["session_id"] == "practice-session-1"
+        assert candidate["question_uids"] == ["q-low-1"]
+        assert candidate["point_ids"] == ["408-DS-1"]
+        assert candidate["next_suggestion"] == "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。"
+        assert execution.executed_decisions[0]["type"] == "suggest_review_task"
+        assert execution.executed_decisions[0]["executed"] is True
+        assert execution.executed_decisions[0]["target"] == "plan_adjustment_candidate"
+        assert execution.executed_decisions[0]["summary_target"] == "session_summary"
+        assert execution.executed_decisions[0]["candidate_id"] == str(candidate_row.id)
+
+
+def test_policy_executor_dedupes_review_candidate_by_session(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        decision = PlanPolicyDecision(
+            type="suggest_review_task",
+            reason="low_practice_score",
+            payload={
+                "next_suggestion": "建议先复盘本次错题，再安排一次同主题复习。",
+                "review_task_candidate": {
+                    "source": "plan_policy_low_practice_score",
+                    "session_id": "practice-session-dedupe",
+                    "section": "DS",
+                    "question_uids": ["q-low-1"],
+                    "wrong_question_uids": ["q-low-1"],
+                    "point_ids": ["408-DS-1"],
+                    "title": "复习本次错题",
+                    "estimated_minutes": 20,
+                    "target_date_policy": "tomorrow",
+                    "accuracy": 0.25,
+                },
             },
-        }
-        assert execution.executed_decisions == [
-            {
-                "type": "suggest_review_task",
-                "reason": "low_practice_score",
-                "executed": True,
-                "target": "session_summary",
-            }
-        ]
+        )
+
+        first = execute_policy_result(db, user_id=42, result=PlanPolicyResult(decisions=[decision]))
+        second = execute_policy_result(db, user_id=42, result=PlanPolicyResult(decisions=[decision]))
+        rows = db.scalars(select(PlanAdjustmentCandidate)).all()
+
+    assert len(rows) == 1
+    assert first.summary_payload_patch["review_task_candidate"]["candidate_id"] == str(rows[0].id)
+    assert second.summary_payload_patch["review_task_candidate"]["candidate_id"] == str(rows[0].id)
+
+
+def test_policy_executor_does_not_reopen_closed_review_candidate(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        decision = PlanPolicyDecision(
+            type="suggest_review_task",
+            reason="low_practice_score",
+            payload={
+                "next_suggestion": "建议先复盘本次错题，再安排一次同主题复习。",
+                "review_task_candidate": {
+                    "source": "plan_policy_low_practice_score",
+                    "session_id": "practice-session-dismissed",
+                    "section": "DS",
+                    "question_uids": ["q-low-1"],
+                    "wrong_question_uids": ["q-low-1"],
+                    "point_ids": ["408-DS-1"],
+                    "title": "复习本次错题",
+                    "estimated_minutes": 20,
+                    "target_date_policy": "tomorrow",
+                    "accuracy": 0.25,
+                },
+            },
+        )
+        execute_policy_result(db, user_id=42, result=PlanPolicyResult(decisions=[decision]))
+        row = db.scalar(select(PlanAdjustmentCandidate))
+        row.status = "dismissed"
+        db.flush()
+
+        execution = execute_policy_result(db, user_id=42, result=PlanPolicyResult(decisions=[decision]))
+        db.refresh(row)
+
+    assert row.status == "dismissed"
+    assert "review_task_candidate" not in execution.summary_payload_patch
+    assert execution.executed_decisions[0]["candidate_status"] == "dismissed"
 
 
 def test_policy_executor_skips_empty_dialog_hook_without_error(sqlite_engine, monkeypatch) -> None:

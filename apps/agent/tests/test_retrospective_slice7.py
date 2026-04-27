@@ -12,6 +12,7 @@ from app.models import (
     DailyRetrospective,
     LearningActivity,
     Message,
+    PlanAdjustmentCandidate,
     PlanTask,
     StudyPlan,
     Thread,
@@ -23,6 +24,7 @@ from app.services.retrospective_service import (
     build_daily_retrospective_card,
     try_build_daily_retrospective,
 )
+from app.services.plan.candidates import upsert_review_task_candidate
 from app.services.thread_events import emit_assistant_message
 from tests.helpers import create_home_thread, find_first_card, post_card_action, read_thread_stream
 
@@ -95,7 +97,7 @@ def _emit_retrospective_card(SessionLocal, *, home_thread_id: str, row_id: str) 
     with SessionLocal() as db:
         thread = db.scalar(select(Thread).where(Thread.id == UUID(str(home_thread_id))))
         row = db.scalar(select(DailyRetrospective).where(DailyRetrospective.id == UUID(str(row_id))))
-        card = build_daily_retrospective_card(row)
+        card = build_daily_retrospective_card(row, db=db)
         emit_assistant_message(db, thread=thread, content=[card])
         db.commit()
         return card
@@ -146,6 +148,50 @@ def test_next_day_plan_context_includes_policy_focus(sqlite_engine) -> None:
         "weakest_point_ids": ["408-OS-P3", "408-DS-P2"],
         "focus_point_ids": ["408-DS-P1", "408-DS-P2", "408-OS-P3"],
     }
+    assert context["plan_adjustment_candidates"] == []
+
+
+def test_next_day_plan_context_includes_plan_adjustment_candidates(sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    with SessionLocal() as db:
+        row = _seed_retrospective(db)
+        candidate = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-retro-candidate",
+                "section": "DS",
+                "question_uids": ["q-retro-1"],
+                "wrong_question_uids": ["q-retro-1"],
+                "point_ids": ["408-DS-P1"],
+                "title": "复习：线性表练习",
+                "next_suggestion": "建议复习本次错题。",
+            },
+        )
+
+        context = _next_day_plan_context(db, row=row, target_date=TODAY, rolled_tasks=[])
+
+    assert context["plan_adjustment_candidates"] == [
+        {
+            "candidate_id": str(candidate.id),
+            "kind": "review_task",
+            "source": "plan_policy_low_practice_score",
+            "source_ref_type": "practice_session",
+            "source_ref_id": "practice-retro-candidate",
+            "status": "pending",
+            "target_date": candidate.target_date.isoformat(),
+            "title": "复习：线性表练习",
+            "section": "DS",
+            "question_uids": ["q-retro-1"],
+            "wrong_question_uids": ["q-retro-1"],
+            "point_ids": ["408-DS-P1"],
+            "estimated_minutes": 20,
+            "next_suggestion": "建议复习本次错题。",
+            "session_id": "practice-retro-candidate",
+            "source_plan_task_id": None,
+            "accuracy": None,
+        }
+    ]
 
 
 def test_zero_activity_day_does_not_generate_retrospective(app_client, sqlite_engine, monkeypatch) -> None:
@@ -353,6 +399,151 @@ def test_skip_next_plan_completes_card_without_tasks(app_client, sqlite_engine) 
     assert task_count == 0
     assert card["state"] == "completed"
     assert card["actions"] == []
+
+
+def test_retrospective_card_shows_pending_plan_candidates(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_active_plan(db)
+        row = _seed_retrospective(db)
+        candidate = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-retro-card",
+                "section": "DS",
+                "question_uids": ["q-retro-card"],
+                "wrong_question_uids": ["q-retro-card"],
+                "point_ids": ["408-DS-P1"],
+                "title": "复习：线性表练习",
+                "next_suggestion": "建议复习本次错题。",
+            },
+        )
+        db.commit()
+        row_id = str(row.id)
+        candidate_id = str(candidate.id)
+
+    card = _emit_retrospective_card(SessionLocal, home_thread_id=thread["id"], row_id=row_id)
+
+    assert card["payload"]["plan_adjustment_candidates"][0]["candidate_id"] == candidate_id
+    assert "adopt_plan_candidate" in [action["action_id"] for action in card["actions"]]
+    assert "dismiss_plan_candidate" in [action["action_id"] for action in card["actions"]]
+
+
+def test_retrospective_adopts_and_dismisses_plan_candidates(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_active_plan(db)
+        row = _seed_retrospective(db)
+        adopt_candidate = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-retro-adopt",
+                "section": "DS",
+                "question_uids": ["q-retro-adopt"],
+                "wrong_question_uids": ["q-retro-adopt"],
+                "point_ids": ["408-DS-P1"],
+                "title": "复习：线性表练习",
+            },
+        )
+        dismiss_candidate = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-retro-dismiss",
+                "section": "OS",
+                "question_uids": ["q-retro-dismiss"],
+                "wrong_question_uids": ["q-retro-dismiss"],
+                "point_ids": ["408-OS-P1"],
+                "title": "复习：进程练习",
+            },
+        )
+        db.commit()
+        row_id = str(row.id)
+        adopt_candidate_id = str(adopt_candidate.id)
+        dismiss_candidate_id = str(dismiss_candidate.id)
+    card = _emit_retrospective_card(SessionLocal, home_thread_id=thread["id"], row_id=row_id)
+
+    adopt_response = post_card_action(
+        app_client,
+        card_id=card["card_id"],
+        action_id="adopt_plan_candidate",
+        payload={"candidate_id": adopt_candidate_id},
+    )
+    assert adopt_response.status_code == 200
+    patched_card = _latest_card(SessionLocal)
+    assert [item["candidate_id"] for item in patched_card["payload"]["plan_adjustment_candidates"]] == [
+        dismiss_candidate_id
+    ]
+
+    dismiss_response = post_card_action(
+        app_client,
+        card_id=card["card_id"],
+        action_id="dismiss_plan_candidate",
+        payload={"candidate_id": dismiss_candidate_id},
+    )
+    assert dismiss_response.status_code == 200
+    patched_card = _latest_card(SessionLocal)
+    assert patched_card["payload"]["plan_adjustment_candidates"] == []
+    assert "adopt_plan_candidate" not in [action["action_id"] for action in patched_card["actions"]]
+
+    with SessionLocal() as db:
+        adopted = db.scalar(select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.id == UUID(adopt_candidate_id)))
+        dismissed = db.scalar(
+            select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.id == UUID(dismiss_candidate_id))
+        )
+        task = db.scalar(select(PlanTask).where(PlanTask.source == "plan_policy_low_practice_score"))
+
+    assert adopted.status == "adopted"
+    assert dismissed.status == "dismissed"
+    assert task.ref_json["candidate_id"] == adopt_candidate_id
+
+
+def test_generate_next_day_plan_does_not_auto_adopt_plan_candidates(
+    app_client,
+    sqlite_engine,
+    monkeypatch,
+) -> None:
+    from app.core.config import settings
+
+    _, SessionLocal = sqlite_engine
+    monkeypatch.setattr("app.services.retrospective_service._today_utc", lambda: TODAY)
+    monkeypatch.setattr(settings, "agent_force_action_error", "daily_retrospective.next_day_plan")
+    thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        _seed_active_plan(db)
+        row = _seed_retrospective(db)
+        candidate = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-retro-generate",
+                "section": "DS",
+                "question_uids": ["q-retro-generate"],
+                "wrong_question_uids": ["q-retro-generate"],
+                "point_ids": ["408-DS-P1"],
+                "title": "复习：线性表练习",
+            },
+        )
+        db.commit()
+        row_id = str(row.id)
+        candidate_id = str(candidate.id)
+    card = _emit_retrospective_card(SessionLocal, home_thread_id=thread["id"], row_id=row_id)
+
+    response = post_card_action(app_client, card_id=card["card_id"], action_id="generate_next_day_plan")
+
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        candidate = db.scalar(select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.id == UUID(candidate_id)))
+        candidate_task_count = db.scalar(
+            select(func.count()).select_from(PlanTask).where(PlanTask.source == "plan_policy_low_practice_score")
+        )
+
+    assert candidate.status == "pending"
+    assert candidate_task_count == 0
 
 
 def test_generate_next_day_plan_rolls_unfinished_tasks_and_preserves_rollover_when_ai_fails(

@@ -28,7 +28,7 @@ from app.models import (
     WrongBookItem,
 )
 from app.services.plan.policy import evaluate_learning_activity, execute_policy_result
-from app.services.plan.policy import REVIEW_TASK_CANDIDATE_SOURCE
+from app.services.plan.candidates import REVIEW_TASK_CANDIDATE_SOURCE
 from app.services.review_selection import (
     STRATEGY_SRS_DUE_TODAY,
     ReviewSelection,

@@ -24,6 +24,7 @@ def test_agent_metadata_includes_expected_tables() -> None:
     assert "kaoyan_agent.diagnostic_tests" in table_names
     assert "kaoyan_agent.diagnostic_answers" in table_names
     assert "kaoyan_agent.daily_retrospectives" in table_names
+    assert "kaoyan_agent.plan_adjustment_candidates" in table_names
     assert "kaoyan_agent.study_plans" in table_names
     assert "kaoyan_agent.plan_tasks" in table_names
     assert "kaoyan_agent.practice_sessions" in table_names
@@ -64,6 +65,7 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "diagnostic_tests" in names
     assert "diagnostic_answers" in names
     assert "daily_retrospectives" in names
+    assert "plan_adjustment_candidates" in names
     assert "study_plans" in names
     assert "plan_tasks" in names
     assert "practice_sessions" in names
@@ -76,7 +78,7 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
     assert "wrong_book_items" in names
 
 
-def test_agent_alembic_head_is_onboarding_meta() -> None:
+def test_agent_alembic_head_is_plan_adjustment_candidates() -> None:
     versions_dir = Path(__file__).resolve().parents[1] / "alembic" / "versions"
     revisions = sorted(path.stem for path in versions_dir.glob("*.py"))
-    assert revisions[-1] == "0014_onboarding_meta"
+    assert revisions[-1] == "0015_plan_adjustment_candidates"

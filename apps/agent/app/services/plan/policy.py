@@ -8,6 +8,12 @@ from typing import Any, Literal
 
 from sqlalchemy import select
 
+from app.services.plan.candidates import (
+    REVIEW_TASK_CANDIDATE_SOURCE,
+    serialize_plan_candidate,
+    upsert_review_task_candidate,
+)
+
 PlanPolicyDecisionType = Literal[
     "mark_task_done",
     "emit_dialog_hook",
@@ -33,7 +39,6 @@ LOW_PRACTICE_SCORE_THRESHOLD = 0.5
 LOW_PRACTICE_POINT_LIMIT = 5
 SUGGESTED_REVIEW_ESTIMATED_MINUTES = 20
 DEFAULT_NEXT_SUGGESTION = "返回首页查看下一项计划任务。"
-REVIEW_TASK_CANDIDATE_SOURCE = "plan_policy_low_practice_score"
 
 
 @dataclass(frozen=True)
@@ -407,9 +412,18 @@ def execute_policy_result(db, *, user_id: int, result: PlanPolicyResult) -> Plan
                 record["target"] = "session_summary"
             candidate = decision.payload.get("review_task_candidate")
             if isinstance(candidate, dict) and _string_list(candidate.get("question_uids")):
-                summary_payload_patch["review_task_candidate"] = dict(candidate)
-                record["executed"] = True
-                record["target"] = "session_summary"
+                candidate_payload = dict(candidate)
+                if next_suggestion:
+                    candidate_payload["next_suggestion"] = next_suggestion
+                row = upsert_review_task_candidate(db, user_id=user_id, payload=candidate_payload)
+                if row is not None:
+                    record["candidate_id"] = str(row.id)
+                    record["candidate_status"] = row.status
+                    record["executed"] = True
+                    record["target"] = "plan_adjustment_candidate"
+                    if row.status == "pending":
+                        summary_payload_patch["review_task_candidate"] = serialize_plan_candidate(row)
+                        record["summary_target"] = "session_summary"
         elif decision.type == "update_learning_focus":
             record["executed"] = True
             record["target"] = "learning_focus"

@@ -164,6 +164,63 @@ describe('DailyRetrospectiveCard', () => {
     wrapper.unmount()
   })
 
+  it('renders plan adjustment candidates and submits candidate actions', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const baseCard = retrospectiveCard()
+    const wrapper = mountComponent({
+      card: retrospectiveCard({
+        payload: {
+          ...baseCard.payload,
+          plan_adjustment_candidates: [
+            {
+              candidate_id: 'candidate-1',
+              title: '复习：线性表练习',
+              target_date: '2026-04-22',
+              question_uids: ['q-1', 'q-2'],
+              point_ids: ['408-DS-P1'],
+              next_suggestion: '建议复盘本次错题。'
+            }
+          ]
+        },
+        actions: [
+          ...baseCard.actions,
+          { action_id: 'adopt_plan_candidate', label: '加入计划', handler: 'server' },
+          { action_id: 'dismiss_plan_candidate', label: '忽略建议', handler: 'server' }
+        ]
+      }),
+      submitAction
+    })
+
+    expect(wrapper.host.textContent).toContain('待确认计划建议')
+    expect(wrapper.host.textContent).toContain('复习：线性表练习')
+    expect(wrapper.host.textContent).toContain('建议复盘本次错题。')
+
+    const buttons = Array.from(wrapper.host.querySelectorAll('button'))
+    buttons.find((button) => button.textContent.includes('加入计划')).click()
+    await nextTick()
+    await Promise.resolve()
+
+    buttons.find((button) => button.textContent.includes('忽略建议')).click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenNthCalledWith(1, {
+      cardId: 'retrospective-card',
+      actionId: 'adopt_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-1'
+      }
+    })
+    expect(submitAction).toHaveBeenNthCalledWith(2, {
+      cardId: 'retrospective-card',
+      actionId: 'dismiss_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-1'
+      }
+    })
+    wrapper.unmount()
+  })
+
   it('renders completed state as read-only', () => {
     const baseCard = retrospectiveCard()
     const wrapper = mountComponent({

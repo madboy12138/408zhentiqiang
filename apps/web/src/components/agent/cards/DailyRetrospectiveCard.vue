@@ -21,6 +21,9 @@ const payload = computed(() => props.card?.payload || {})
 const segments = computed(() => payload.value.segments || {})
 const agentSummary = computed(() => payload.value.agent_summary || {})
 const nextDaySuggestions = computed(() => Array.isArray(payload.value.next_day_suggestions) ? payload.value.next_day_suggestions : [])
+const planCandidates = computed(() => {
+  return Array.isArray(payload.value.plan_adjustment_candidates) ? payload.value.plan_adjustment_candidates : []
+})
 const isPending = computed(() => props.card?.state === 'pending')
 const isError = computed(() => Boolean(payload.value.summary_error))
 const isCompleted = computed(() => props.card?.state === 'completed')
@@ -65,9 +68,9 @@ function planTaskLabel(task) {
   return labels[String(task?.status || '')] || '未完成'
 }
 
-async function runAction(actionId, payload = {}) {
+async function runAction(actionId, payload = {}, busyKey = actionId) {
   if (!props.submitAction || busyAction.value || isCompleted.value) return
-  busyAction.value = actionId
+  busyAction.value = busyKey
   errorText.value = ''
   try {
     await props.submitAction({
@@ -80,6 +83,26 @@ async function runAction(actionId, payload = {}) {
   } finally {
     busyAction.value = ''
   }
+}
+
+function candidateBusyKey(actionId, candidate) {
+  return `${actionId}:${candidate?.candidate_id || ''}`
+}
+
+async function runCandidateAction(actionId, candidate) {
+  const candidateId = String(candidate?.candidate_id || '').trim()
+  if (!candidateId) return
+  await runAction(actionId, { candidate_id: candidateId }, candidateBusyKey(actionId, candidate))
+}
+
+function candidateMeta(candidate) {
+  const dateText = candidate?.target_date ? `目标 ${candidate.target_date}` : '待确认日期'
+  const count = Array.isArray(candidate?.question_uids) ? candidate.question_uids.length : 0
+  const countText = count ? `${count} 道错题` : '错题复习'
+  const points = Array.isArray(candidate?.point_ids) && candidate.point_ids.length
+    ? candidate.point_ids.slice(0, 3).join(' · ')
+    : ''
+  return [dateText, countText, points].filter(Boolean).join(' / ')
 }
 
 async function submitReflection() {
@@ -197,6 +220,46 @@ watch(
       <ul v-if="nextDaySuggestions.length" class="suggestion-list">
         <li v-for="suggestion in nextDaySuggestions" :key="suggestion">{{ suggestion }}</li>
       </ul>
+    </section>
+
+    <section v-if="planCandidates.length" class="section-block candidate-block">
+      <div class="section-head">
+        <h4>待确认计划建议</h4>
+        <span>{{ planCandidates.length }} 项</span>
+      </div>
+      <div class="candidate-list">
+        <div
+          v-for="candidate in planCandidates"
+          :key="candidate.candidate_id || candidate.title"
+          class="candidate-row"
+        >
+          <div class="candidate-copy">
+            <strong>{{ candidate.title || '复习本次错题' }}</strong>
+            <span>{{ candidate.next_suggestion || candidateMeta(candidate) }}</span>
+            <small>{{ candidateMeta(candidate) }}</small>
+          </div>
+          <div class="candidate-actions">
+            <button
+              v-if="actionMap.get('adopt_plan_candidate')"
+              type="button"
+              class="secondary-btn"
+              :disabled="Boolean(busyAction)"
+              @click="runCandidateAction('adopt_plan_candidate', candidate)"
+            >
+              {{ busyAction === candidateBusyKey('adopt_plan_candidate', candidate) ? '处理中...' : (actionMap.get('adopt_plan_candidate')?.label || '加入计划') }}
+            </button>
+            <button
+              v-if="actionMap.get('dismiss_plan_candidate')"
+              type="button"
+              class="ghost-btn"
+              :disabled="Boolean(busyAction)"
+              @click="runCandidateAction('dismiss_plan_candidate', candidate)"
+            >
+              {{ busyAction === candidateBusyKey('dismiss_plan_candidate', candidate) ? '处理中...' : (actionMap.get('dismiss_plan_candidate')?.label || '忽略建议') }}
+            </button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section v-if="hasReflectionAction && !isCompleted" class="section-block reflection-block">
@@ -344,7 +407,8 @@ watch(
 
 .task-list,
 .metric-list,
-.suggestion-list {
+.suggestion-list,
+.candidate-list {
   display: grid;
   gap: 0.45rem;
 }
@@ -409,6 +473,54 @@ watch(
 
 .summary-block {
   background: var(--agent-paper);
+}
+
+.candidate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  align-items: center;
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--agent-line);
+}
+
+.candidate-row:first-child {
+  border-top: 0;
+}
+
+.candidate-copy {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.candidate-copy strong,
+.candidate-copy span,
+.candidate-copy small {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.candidate-copy strong {
+  color: var(--agent-ink);
+  font-size: 0.86rem;
+}
+
+.candidate-copy span {
+  color: var(--agent-ink-2);
+  font-size: 0.82rem;
+}
+
+.candidate-copy small {
+  color: var(--agent-ink-3);
+  font-size: 0.76rem;
+}
+
+.candidate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  justify-content: flex-end;
 }
 
 .summary-copy {
@@ -494,6 +606,14 @@ watch(
 
   .task-row {
     grid-template-columns: 1fr;
+  }
+
+  .candidate-row {
+    grid-template-columns: 1fr;
+  }
+
+  .candidate-actions {
+    justify-content: flex-start;
   }
 }
 </style>

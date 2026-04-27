@@ -33,6 +33,7 @@ class RetrospectiveInput(BaseModel):
     streak: dict = Field(default_factory=dict)
     agent_summary: dict | None = None
     next_day_suggestions: list[str] = Field(default_factory=list)
+    plan_adjustment_candidates: list[dict] = Field(default_factory=list)
     user_reflection_text: str | None = None
     next_plan_tasks_added: int = Field(default=0, ge=0)
     next_plan_generated_at: datetime | str | None = None
@@ -76,6 +77,7 @@ class RetrospectivePayload(BaseModel):
     segments: dict
     agent_summary: dict | None = None
     next_day_suggestions: list[str] = Field(default_factory=list)
+    plan_adjustment_candidates: list[dict] = Field(default_factory=list)
     user_reflection_text: str | None = None
     next_plan_summary: dict | None = None
 
@@ -83,7 +85,13 @@ class RetrospectivePayload(BaseModel):
 class RetrospectiveAction(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    action_id: Literal["generate_next_day_plan", "skip_next_plan", "add_reflection"]
+    action_id: Literal[
+        "generate_next_day_plan",
+        "skip_next_plan",
+        "add_reflection",
+        "adopt_plan_candidate",
+        "dismiss_plan_candidate",
+    ]
     label: str
     kind: Literal["primary", "secondary", "ghost"]
     handler: Literal["server"] = "server"
@@ -108,7 +116,7 @@ class RetrospectiveGenerator:
         card = RetrospectiveCard(
             state=data.status,
             payload=self.payload(data, summary_error=summary_error),
-            actions=self.actions(data.status),
+            actions=self.actions(data.status, has_plan_candidates=bool(data.plan_adjustment_candidates)),
             meta={"source": "system", "journey": "journey_8_daily_retrospective"},
             origin=data.origin or OriginAssembler.for_retrospective(
                 retrospective_id=data.retrospective_id,
@@ -124,18 +132,41 @@ class RetrospectiveGenerator:
         summary: dict,
         suggestions: list[str],
         error_message: str | None,
+        plan_adjustment_candidates: list[dict] | None = None,
         current_card: dict | None = None,
     ) -> dict:
+        candidates = list(plan_adjustment_candidates or [])
         payload = {
             "status": "active",
             "agent_summary": summary,
             "next_day_suggestions": suggestions,
+            "plan_adjustment_candidates": candidates,
             "summary_error": error_message,
         }
         patch = {
             "state": "active",
             "payload": payload,
-            "actions": [action.model_dump(mode="json") for action in self.actions("active")],
+            "actions": [
+                action.model_dump(mode="json")
+                for action in self.actions("active", has_plan_candidates=bool(candidates))
+            ],
+        }
+        if current_card is not None:
+            validate_card_patch(current_card, patch)
+        return patch
+
+    def generate_plan_candidates_patch(
+        self,
+        *,
+        plan_adjustment_candidates: list[dict],
+        current_card: dict | None = None,
+    ) -> dict:
+        patch = {
+            "payload": {"plan_adjustment_candidates": list(plan_adjustment_candidates or [])},
+            "actions": [
+                action.model_dump(mode="json")
+                for action in self.actions("active", has_plan_candidates=bool(plan_adjustment_candidates))
+            ],
         }
         if current_card is not None:
             validate_card_patch(current_card, patch)
@@ -199,15 +230,16 @@ class RetrospectiveGenerator:
             },
             agent_summary=data.agent_summary,
             next_day_suggestions=data.next_day_suggestions,
+            plan_adjustment_candidates=data.plan_adjustment_candidates,
             user_reflection_text=data.user_reflection_text,
             next_plan_summary=cls.next_plan_summary(data),
         )
 
     @staticmethod
-    def actions(state: RetrospectiveState) -> list[RetrospectiveAction]:
+    def actions(state: RetrospectiveState, *, has_plan_candidates: bool = False) -> list[RetrospectiveAction]:
         if state != "active":
             return []
-        return [
+        actions = [
             RetrospectiveAction(
                 action_id="generate_next_day_plan",
                 label="生成明日计划",
@@ -227,6 +259,24 @@ class RetrospectiveGenerator:
                 handler="server",
             ),
         ]
+        if has_plan_candidates:
+            actions.extend(
+                [
+                    RetrospectiveAction(
+                        action_id="adopt_plan_candidate",
+                        label="加入计划",
+                        kind="primary",
+                        handler="server",
+                    ),
+                    RetrospectiveAction(
+                        action_id="dismiss_plan_candidate",
+                        label="忽略建议",
+                        kind="secondary",
+                        handler="server",
+                    ),
+                ]
+            )
+        return actions
 
     @staticmethod
     def summary_and_error(agent_summary_json: dict | None) -> tuple[dict | None, str | None]:

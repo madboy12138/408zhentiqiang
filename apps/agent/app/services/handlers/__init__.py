@@ -3,6 +3,8 @@ from app.cards.review_question import REVIEW_QUESTION_CARD_TYPE
 from app.services.handlers.base import CardActionHandler
 from app.services.handlers.daily_retrospective import (
     DailyRetrospectiveAddReflectionHandler,
+    DailyRetrospectiveAdoptPlanCandidateHandler,
+    DailyRetrospectiveDismissPlanCandidateHandler,
     DailyRetrospectiveGenerateNextDayPlanHandler,
     DailyRetrospectiveSkipNextPlanHandler,
 )
@@ -43,6 +45,8 @@ register(WrongBookCardStartReviewHandler())
 register(DailyRetrospectiveAddReflectionHandler())
 register(DailyRetrospectiveSkipNextPlanHandler())
 register(DailyRetrospectiveGenerateNextDayPlanHandler())
+register(DailyRetrospectiveAdoptPlanCandidateHandler())
+register(DailyRetrospectiveDismissPlanCandidateHandler())
 register(SessionSummaryAdoptReviewSuggestionHandler())
 
 # v2.3 question_card: 注册到合并后的 type，并对历史 DB 行（旧 practice/review_question card_type）保留兜底。

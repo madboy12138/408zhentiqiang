@@ -41,7 +41,16 @@ CONCEPT_EXPLANATION_ACTIONS = frozenset(
 )
 WRONG_BOOK_ACTIONS = frozenset({"start_review", "remove_permanently", "dismiss"})
 DAILY_RETROSPECTIVE_ACTIONS = frozenset(
-    {"acknowledge", "request_detail", "dismiss", "add_reflection", "skip_next_plan", "generate_next_day_plan"}
+    {
+        "acknowledge",
+        "request_detail",
+        "dismiss",
+        "add_reflection",
+        "skip_next_plan",
+        "generate_next_day_plan",
+        "adopt_plan_candidate",
+        "dismiss_plan_candidate",
+    }
 )
 SELF_ASSESSMENT_ACTIONS = frozenset({"submit", "retake", "dismiss"})
 DIAGNOSTIC_TEST_ACTIONS = frozenset({"submit", "dismiss"})
