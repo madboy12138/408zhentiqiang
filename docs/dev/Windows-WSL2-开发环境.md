@@ -249,7 +249,7 @@ Windows 端浏览器访问：
 
 | URL | 作用 |
 |---|---|
-| http://localhost:5173/practice | 学习端 |
+| http://localhost:5173/ | 408 Agent 学习端 |
 | http://localhost:5174/admin/ | 管理端 |
 | http://localhost:8000/api/v1/health | api 健康 |
 | http://localhost:8100/api/v1/healthz | agent 健康 |

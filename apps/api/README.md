@@ -203,6 +203,6 @@ python scripts/scrape_csgraduates_408.py --year 2009 --overwrite
 
 - 这些后端与静态资源路径不能参与前端 SPA rewrite
 - `/admin/*` 需要回退到 admin 前端
-- `/`、`/exam-select`、`/wrong-book*`、`/mock-exam*` 需要回退到学习端前端
+- `/`、`/agent*` 需要回退到学习端前端
 
 仓库当前只记录必须满足的路由行为，不绑定具体的网关或服务器实现。
