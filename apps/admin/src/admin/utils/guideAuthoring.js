@@ -1,5 +1,5 @@
 import { getSyllabusTreeBySubject } from '../../data/questionBank/syllabus'
-import { specialPracticeSubjectNameMap } from '../../utils/specialPracticeTreeBuilder'
+import { guideTaxonomySubjectNameMap } from '../../utils/guideTaxonomySubjectMap'
 import {
   getSectionLabel,
   getSectionOptions,
@@ -56,7 +56,7 @@ export function formatGuideSyncStatus(status) {
 
 function resolveSyllabusSubject(examCode, section) {
   const taxonomyKey = getSectionTaxonomyKey(examCode, section)
-  return specialPracticeSubjectNameMap[taxonomyKey] || ''
+  return guideTaxonomySubjectNameMap[taxonomyKey] || ''
 }
 
 export function getGuideSectionOptions(examCode) {

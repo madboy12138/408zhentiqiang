@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { BACKEND_BASE_URL } from './helpers/backendRuntime.js'
 
-const LEARNING_BASE_URL = process.env.ADMIN_E2E_LEARNING_BASE_URL || 'http://127.0.0.1:5173'
 const ADMIN_ACCOUNT = 'admin'
 const ADMIN_PASSWORD = 'admin123456'
 const E2E_EXAM_CODE = '408'
@@ -116,7 +115,9 @@ async function publishAuthoringDraftApi(request, accessToken, payload) {
 
 async function getAdminQuestionFixture(request, accessToken) {
   const listPayload = await searchAuthoringQuestionsApi(request, accessToken)
-  const items = Array.isArray(listPayload?.items) ? listPayload.items : []
+  const items = Array.isArray(listPayload?.items)
+    ? listPayload.items.filter((item) => !String(item?.title || '').startsWith('E2E 主观题评分依据链路'))
+    : []
   const target =
     items.find((item) => item?.questionUid && item?.title && relationCountTotal(item?.relationSummary) > 0) ||
     items.find((item) => item?.questionUid && item?.title)

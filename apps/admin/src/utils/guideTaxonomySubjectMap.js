@@ -1,4 +1,4 @@
-export const specialPracticeSubjectNameMap = {
+export const guideTaxonomySubjectNameMap = {
   ds: '数据结构',
   co: '组成原理',
   os: '操作系统',
