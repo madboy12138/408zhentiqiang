@@ -6,7 +6,6 @@ from app.cards.question_card import QUESTION_CARD_TYPE, QuestionCardSubmitPayloa
 from app.core.config import settings
 from app.orchestrator.deferred_queue import release_immersion_and_drain_deferred
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
-from app.services.inline.thread_io import create_or_get_inline_thread
 from app.services.practice_service import handle_practice_question_submit
 from app.services.review_service import handle_review_question_submit
 
@@ -59,16 +58,13 @@ class QuestionCardAskAgentHandler(CardActionHandler):
         if settings.agent_force_action_error == force_key:
             raise RuntimeError(f"forced {force_key} error")
 
-        thread = create_or_get_inline_thread(
-            db,
-            user_id=context.user_id,
-            parent_thread_id=context.thread_id,
-            card_id=context.card_id,
-            card=context.card,
-            source=source,
-        )
         return HandlerResult(
-            response_result={"thread_id": str(thread.id)},
+            response_result={
+                "source_card_id": str(context.card_id),
+                "source_card_type": str(context.card.get("card_type") or QUESTION_CARD_TYPE),
+                "source": source,
+                "target": "home",
+            },
             card_patch=None,
             idempotency_action=force_key,
         )

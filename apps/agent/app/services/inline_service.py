@@ -330,7 +330,7 @@ def _create_assistant_placeholder(*, thread_id, user_id: int, user_message_id, p
             thread=thread,
             message_id=assistant_id,
             event_name="message.start",
-            payload={"message_id": str(assistant_id), "role": "assistant"},
+            payload={"message_id": str(assistant_id), "role": "assistant", "meta": message.meta},
         )
         db.commit()
     return assistant_id

@@ -24,7 +24,7 @@ describe('router 408 Agent cutover', () => {
   it('defaults /agent to exam=408', async () => {
     const { router } = await import('../../../src/router/index.js')
 
-    await router.push('/agent/inline/reset-thread?exam=408')
+    await router.push('/agent/practice/reset-thread?exam=408')
     await router.push('/agent')
     await router.isReady()
 
@@ -52,6 +52,17 @@ describe('router 408 Agent cutover', () => {
 
     expect(router.currentRoute.value.path).toBe('/agent/practice/thread-1')
     expect(router.currentRoute.value.name).toBe('agent-practice')
+    expect(router.currentRoute.value.query).toEqual({ exam: '408' })
+  })
+
+  it('redirects removed inline routes back to Home', async () => {
+    const { router } = await import('../../../src/router/index.js')
+
+    await router.push('/agent/inline/thread-1?exam=408')
+    await router.isReady()
+
+    expect(router.currentRoute.value.path).toBe('/agent')
+    expect(router.currentRoute.value.name).toBe('agent')
     expect(router.currentRoute.value.query).toEqual({ exam: '408' })
   })
 

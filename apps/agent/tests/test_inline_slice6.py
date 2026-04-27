@@ -15,6 +15,7 @@ from app.core.config import AGENT_DEFAULT_TASK, llm_task_model, settings
 from app.db.session import get_db
 from app.models import LearningActivity, Message, Thread, ThreadEvent, WrongBookItem
 from app.services import agent_runtime_service, background_tasks, deepseek, inline_service
+from app.services.inline.thread_io import create_or_get_inline_thread
 from app.services.inline_service import ASK_AGENT_ACTION, FORCED_INLINE_ERROR_PARTIAL_TEXT
 from tests.helpers import auth_headers, patch_inline_session_local, post_card_action
 
@@ -166,8 +167,40 @@ def _create_parent_with_cards(SessionLocal, *, cards: list[dict]) -> str:
         return str(parent.id)
 
 
+def _create_home_thread_with_card(SessionLocal) -> tuple[str, str]:
+    with SessionLocal() as db:
+        home = Thread(user_id=42, kind="home", parent_thread_id=None, title=None)
+        db.add(home)
+        db.flush()
+        card = _submitted_question_card(source="practice")
+        db.add(Message(thread_id=home.id, user_id=42, role="assistant", content=[card], meta={}))
+        db.commit()
+        return str(card["card_id"]), str(home.id)
+
+
 def _ask_agent(app_client, *, card_id: str):
     return post_card_action(app_client, card_id=card_id, action_id="ask_agent")
+
+
+def _create_legacy_inline_thread(SessionLocal, *, card_id: str) -> str:
+    with SessionLocal() as db:
+        messages = db.scalars(select(Message).where(Message.user_id == 42).order_by(Message.created_at.asc())).all()
+        for message in messages:
+            for part in message.content or []:
+                if isinstance(part, dict) and str(part.get("card_id") or "") == str(card_id):
+                    parent = db.scalar(select(Thread).where(Thread.id == message.thread_id))
+                    source = "review" if parent and parent.kind == "review" else "practice"
+                    thread = create_or_get_inline_thread(
+                        db,
+                        user_id=42,
+                        parent_thread_id=message.thread_id,
+                        card_id=card_id,
+                        card=part,
+                        source=source,
+                    )
+                    db.commit()
+                    return str(thread.id)
+    raise AssertionError(f"card not found: {card_id}")
 
 
 def _run_background_inline(monkeypatch, SessionLocal, chunks=None) -> None:
@@ -316,8 +349,11 @@ def test_agent_runtime_v2_plan_request_preloads_existing_plan_card(app_client, s
         ).all()
 
     assert assistant is not None
-    assert assistant.content == [plan_card]
-    assert [event.event_name for event in events] == ["message.start", "content.delta", "message.end"]
+    assert assistant.content == [
+        {"type": "text", "text": "我把学习计划整理成卡片了，你可以先看安排，再决定下一步。"},
+        plan_card,
+    ]
+    assert [event.event_name for event in events] == ["message.start", "content.delta", "content.delta", "message.end"]
 
 
 def test_agent_runtime_v2_defer_branch_finalizes_placeholder(app_client, sqlite_engine, monkeypatch) -> None:
@@ -409,56 +445,124 @@ def test_agent_runtime_v2_graph_error_finalizes_placeholder(app_client, sqlite_e
     assert events[-1].payload["stop_reason"] == "error"
 
 
-def test_ask_agent_creates_and_reuses_inline_thread_with_snapshot(app_client, sqlite_engine) -> None:
+def test_ask_agent_returns_home_source_card_context_without_creating_inline_thread(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
-    card_id, parent_thread_id = _create_parent_card(SessionLocal)
+    card_id, _parent_thread_id = _create_parent_card(SessionLocal)
 
     first = _ask_agent(app_client, card_id=card_id)
     second = _ask_agent(app_client, card_id=card_id)
 
     assert first.status_code == 200
     assert second.status_code == 200
-    first_thread_id = first.json()["result"]["thread_id"]
-    assert second.json()["result"]["thread_id"] == first_thread_id
+    assert first.json()["result"] == {
+        "source_card_id": card_id,
+        "source_card_type": "question_card",
+        "source": "practice",
+        "target": "home",
+    }
+    assert second.json()["result"] == first.json()["result"]
 
     with SessionLocal() as db:
         inline_threads = db.scalars(select(Thread).where(Thread.kind == "inline")).all()
-        system_message = db.scalar(select(Message).where(Message.thread_id == UUID(first_thread_id), Message.role == "system"))
 
-    assert len(inline_threads) == 1
-    assert str(inline_threads[0].parent_thread_id) == parent_thread_id
-    snapshot = system_message.meta["context_snapshot"]
-    assert snapshot["card_id"] == card_id
-    assert snapshot["source"] == "practice"
-    assert snapshot["question_uid"] == "practice-inline-q1"
+    assert inline_threads == []
 
 
-def test_ask_agent_creates_distinct_inline_threads_for_distinct_cards(app_client, sqlite_engine) -> None:
+def test_ask_agent_returns_distinct_source_card_context_for_distinct_cards(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     card_one = _submitted_question_card(card_id=str(uuid4()))
     card_two = _submitted_question_card(card_id=str(uuid4()))
     _create_parent_with_cards(SessionLocal, cards=[card_one, card_two])
 
-    first_thread_id = _ask_agent(app_client, card_id=card_one["card_id"]).json()["result"]["thread_id"]
-    second_thread_id = _ask_agent(app_client, card_id=card_two["card_id"]).json()["result"]["thread_id"]
+    first_result = _ask_agent(app_client, card_id=card_one["card_id"]).json()["result"]
+    second_result = _ask_agent(app_client, card_id=card_two["card_id"]).json()["result"]
 
-    assert first_thread_id != second_thread_id
+    assert first_result["source_card_id"] == card_one["card_id"]
+    assert second_result["source_card_id"] == card_two["card_id"]
     with SessionLocal() as db:
         inline_threads = db.scalars(select(Thread).where(Thread.kind == "inline")).all()
-        snapshots = [
-            db.scalar(select(Message).where(Message.thread_id == thread.id, Message.role == "system")).meta["context_snapshot"]
-            for thread in inline_threads
-        ]
 
-    assert len(inline_threads) == 2
-    assert {snapshot["card_id"] for snapshot in snapshots} == {card_one["card_id"], card_two["card_id"]}
+    assert inline_threads == []
+
+
+def test_home_message_with_source_card_injects_current_card_context(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    patch_inline_session_local(monkeypatch, SessionLocal)
+    monkeypatch.setattr(background_tasks, "submit", lambda _factory: None)
+    card_id, home_thread_id = _create_home_thread_with_card(SessionLocal)
+    key = str(uuid4())
+
+    response = app_client.post(
+        f"/api/v1/threads/{home_thread_id}/messages",
+        json={
+            "role": "user",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "这张题为什么选 A？",
+                    "source_card_id": card_id,
+                    "source_card_type": "question_card",
+                }
+            ],
+            "idempotency_key": key,
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        user_message = db.scalar(
+            select(Message)
+            .where(Message.thread_id == UUID(home_thread_id), Message.role == "user")
+            .order_by(Message.created_at.desc())
+        )
+
+    snapshot = user_message.meta["context_snapshot"]
+    assert snapshot["source_card_id"] == card_id
+    assert snapshot["source_card"]["card_id"] == card_id
+    assert snapshot["source_card"]["card_type"] == "question_card"
+    assert user_message.meta["client"] == {
+        "source_card_id": card_id,
+        "source_card_type": "question_card",
+    }
+
+
+def test_home_message_ignores_invalid_source_card_without_blocking(app_client, sqlite_engine, monkeypatch) -> None:
+    _, SessionLocal = sqlite_engine
+    patch_inline_session_local(monkeypatch, SessionLocal)
+    monkeypatch.setattr(background_tasks, "submit", lambda _factory: None)
+    home = app_client.post("/api/v1/threads", json={"kind": "home"}, headers=auth_headers()).json()
+
+    response = app_client.post(
+        f"/api/v1/threads/{home['id']}/messages",
+        json={
+            "role": "user",
+            "content": [
+                {
+                    "type": "text",
+                    "text": "普通追问",
+                    "source_card_id": str(uuid4()),
+                    "source_card_type": "question_card",
+                }
+            ],
+            "idempotency_key": str(uuid4()),
+        },
+        headers=auth_headers(),
+    )
+
+    assert response.status_code == 200
+    with SessionLocal() as db:
+        user_message = db.scalar(select(Message).where(Message.thread_id == UUID(home["id"]), Message.role == "user"))
+
+    assert "source_card" not in user_message.meta["context_snapshot"]
+    assert user_message.meta["context_snapshot"]["source"] == "home"
 
 
 def test_post_inline_message_streams_and_persists_assistant_activity(app_client, sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     _run_background_inline(monkeypatch, SessionLocal)
     card_id, _parent_thread_id = _create_parent_card(SessionLocal)
-    inline_thread_id = _ask_agent(app_client, card_id=card_id).json()["result"]["thread_id"]
+    inline_thread_id = _create_legacy_inline_thread(SessionLocal, card_id=card_id)
 
     response = app_client.post(
         f"/api/v1/threads/{inline_thread_id}/messages",
@@ -512,7 +616,7 @@ def test_inline_user_context_snapshot_is_written_once_then_referenced(app_client
     _, SessionLocal = sqlite_engine
     _run_background_inline(monkeypatch, SessionLocal)
     card_id, _parent_thread_id = _create_parent_card(SessionLocal)
-    inline_thread_id = _ask_agent(app_client, card_id=card_id).json()["result"]["thread_id"]
+    inline_thread_id = _create_legacy_inline_thread(SessionLocal, card_id=card_id)
 
     for text in ("第一轮", "第二轮"):
         response = app_client.post(
@@ -550,7 +654,7 @@ def test_inline_stream_replays_events_after_last_event_id(app_client, sqlite_eng
     _, SessionLocal = sqlite_engine
     _run_background_inline(monkeypatch, SessionLocal)
     card_id, _parent_thread_id = _create_parent_card(SessionLocal)
-    inline_thread_id = _ask_agent(app_client, card_id=card_id).json()["result"]["thread_id"]
+    inline_thread_id = _create_legacy_inline_thread(SessionLocal, card_id=card_id)
     post_response = app_client.post(
         f"/api/v1/threads/{inline_thread_id}/messages",
         json={
@@ -612,7 +716,7 @@ def test_inline_message_idempotency_and_pending_turn_guard(app_client, sqlite_en
     patch_inline_session_local(monkeypatch, SessionLocal)
     monkeypatch.setattr(background_tasks, "submit", lambda _factory: None)
     card_id, _parent_thread_id = _create_parent_card(SessionLocal)
-    inline_thread_id = _ask_agent(app_client, card_id=card_id).json()["result"]["thread_id"]
+    inline_thread_id = _create_legacy_inline_thread(SessionLocal, card_id=card_id)
     key = str(uuid4())
     payload = {
         "role": "user",
@@ -649,7 +753,7 @@ def test_force_inline_stream_error_preserves_partial_text_without_activity(app_c
     _run_background_inline(monkeypatch, SessionLocal)
     monkeypatch.setattr(settings, "agent_force_inline_stream_error", True)
     card_id, _parent_thread_id = _create_parent_card(SessionLocal)
-    inline_thread_id = _ask_agent(app_client, card_id=card_id).json()["result"]["thread_id"]
+    inline_thread_id = _create_legacy_inline_thread(SessionLocal, card_id=card_id)
 
     response = app_client.post(
         f"/api/v1/threads/{inline_thread_id}/messages",
@@ -677,7 +781,7 @@ def test_force_inline_stream_error_preserves_partial_text_without_activity(app_c
 def test_review_context_snapshot_and_cross_user_post_guard(app_client, sqlite_engine) -> None:
     _, SessionLocal = sqlite_engine
     card_id, _parent_thread_id = _create_parent_card(SessionLocal, kind="review", source="review")
-    inline_thread_id = _ask_agent(app_client, card_id=card_id).json()["result"]["thread_id"]
+    inline_thread_id = _create_legacy_inline_thread(SessionLocal, card_id=card_id)
 
     other_user_response = app_client.post(
         f"/api/v1/threads/{inline_thread_id}/messages",

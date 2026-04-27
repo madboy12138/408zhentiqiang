@@ -19,10 +19,10 @@ from app.services import background_tasks, turn_cancellation
 from app.services.inline.cache import cache_inline_response, get_cached_inline_response
 from app.services.inline.context import load_context_snapshot
 from app.services.inline.thread_io import (
-    create_or_get_home_inline_thread,
     extract_inline_client_meta,
     extract_inline_text,
     has_in_progress_turn,
+    resolve_source_card_context,
     write_user_message,
 )
 from app.services.home_context_service import build_home_context_snapshot
@@ -125,21 +125,7 @@ def create_home_inline_thread(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ThreadResponse:
-    try:
-        thread = create_or_get_home_inline_thread(
-            db,
-            user_id=current_user.user_id,
-            parent_thread_id=thread_id,
-        )
-        db.commit()
-        db.refresh(thread)
-        return ThreadResponse(**serialize_thread(thread))
-    except HTTPException:
-        db.rollback()
-        raise
-    except Exception as exc:
-        db.rollback()
-        raise api_error(status.HTTP_500_INTERNAL_SERVER_ERROR, "server_error", "创建 Agent 对话失败，请稍后重试") from exc
+    raise api_error(status.HTTP_410_GONE, "inline_removed", "独立追问页已下线，请回到 Home 工作台提问")
 
 
 @router.post("/threads/{thread_id}/messages", response_model=InlineMessageResponse)
@@ -176,6 +162,11 @@ def post_inline_message(
             context_snapshot["parent_thread_id"] = str(thread.id)
             context_snapshot["card_id"] = "home_sticky_composer"
             context_snapshot["source"] = "home"
+            source_card = resolve_source_card_context(db, user_id=current_user.user_id, client_meta=client_meta)
+            if source_card:
+                context_snapshot["source_card"] = source_card
+                context_snapshot["source_card_id"] = source_card["card_id"]
+                context_snapshot["source_card_type"] = source_card["card_type"]
             is_home_origin_inline = True
         else:
             context_snapshot = load_context_snapshot(db, thread_id=thread.id)

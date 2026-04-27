@@ -22,10 +22,18 @@ defineProps({
   startReviewTask: {
     type: Function,
     default: null
+  },
+  workspaceExpandable: {
+    type: Boolean,
+    default: false
+  },
+  workspaceActiveCardId: {
+    type: String,
+    default: ''
   }
 })
 
-const emit = defineEmits(['select-chip', 'close-followup'])
+const emit = defineEmits(['select-chip', 'close-followup', 'open-workspace-card'])
 </script>
 
 <template>
@@ -50,6 +58,9 @@ const emit = defineEmits(['select-chip', 'close-followup'])
               :submit-action="submitCardAction"
               :start-practice-task="startPracticeTask"
               :start-review-task="startReviewTask"
+              :workspace-expandable="workspaceExpandable"
+              :workspace-active-card-id="workspaceActiveCardId"
+              @open-workspace-card="emit('open-workspace-card', { card: $event, messageId: message.id })"
             />
           </div>
           <template v-else>

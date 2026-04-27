@@ -117,7 +117,7 @@ export function useAgentHomePage() {
       return result
     }
 
-    if (actionId === 'ask_agent' && nextThreadId) {
+    if (actionId === 'ask_agent') {
       return result
     }
 
@@ -174,7 +174,9 @@ export function useAgentHomePage() {
         text: content,
         idempotencyKey: createInlineIdempotencyKey(),
         sourceChipId: options.sourceChipId || '',
-        sourceChipSetId: options.sourceChipSetId || ''
+        sourceChipSetId: options.sourceChipSetId || '',
+        sourceCardId: options.sourceCardId || '',
+        sourceCardType: options.sourceCardType || ''
       })
       return result
     } catch (error) {

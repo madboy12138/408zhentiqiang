@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from typing import Any
+from uuid import UUID
+
 from fastapi import HTTPException, status
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
@@ -15,9 +18,13 @@ from app.services.inline.context import (
     _title_from_snapshot,
 )
 from app.services.inline.events import _append_event_to_thread
+from app.services.thread_events import find_owned_card
 
 
 MAX_INLINE_INPUT_CHARS = 2000
+MAX_SOURCE_CARD_STRING_CHARS = 1200
+MAX_SOURCE_CARD_LIST_ITEMS = 16
+MAX_SOURCE_CARD_DEPTH = 4
 
 
 def create_or_get_inline_thread(
@@ -181,12 +188,87 @@ def extract_inline_client_meta(content: list[dict]) -> dict:
             continue
         source_chip_id = str(part.get("source_chip_id") or "").strip()
         source_chip_set_id = str(part.get("source_chip_set_id") or "").strip()
-        if source_chip_id or source_chip_set_id:
-            return {
-                "source_chip_id": source_chip_id,
-                "source_chip_set_id": source_chip_set_id,
-            }
+        source_card_id = str(part.get("source_card_id") or "").strip()
+        source_card_type = str(part.get("source_card_type") or "").strip()
+        meta = {
+            "source_chip_id": source_chip_id,
+            "source_chip_set_id": source_chip_set_id,
+            "source_card_id": source_card_id,
+            "source_card_type": source_card_type,
+        }
+        return {key: value for key, value in meta.items() if value}
     return {}
+
+
+def _compact_text(value: Any, *, max_chars: int = MAX_SOURCE_CARD_STRING_CHARS) -> str:
+    text = str(value or "")
+    if len(text) <= max_chars:
+        return text
+    return f"{text[:max_chars]}...[truncated]"
+
+
+def _compact_value(value: Any, *, depth: int = 0) -> Any:
+    if depth >= MAX_SOURCE_CARD_DEPTH:
+        if isinstance(value, str):
+            return _compact_text(value, max_chars=240)
+        if isinstance(value, int | float | bool) or value is None:
+            return value
+        return _compact_text(value, max_chars=240)
+    if isinstance(value, str):
+        return _compact_text(value)
+    if isinstance(value, int | float | bool) or value is None:
+        return value
+    if isinstance(value, list):
+        compacted = [_compact_value(item, depth=depth + 1) for item in value[:MAX_SOURCE_CARD_LIST_ITEMS]]
+        if len(value) > MAX_SOURCE_CARD_LIST_ITEMS:
+            compacted.append({"truncated_items": len(value) - MAX_SOURCE_CARD_LIST_ITEMS})
+        return compacted
+    if isinstance(value, dict):
+        return {str(key): _compact_value(item, depth=depth + 1) for key, item in value.items()}
+    return _compact_text(value)
+
+
+def compact_source_card(card: dict) -> dict:
+    payload = card.get("payload") if isinstance(card.get("payload"), dict) else {}
+    compacted = {
+        "type": "card",
+        "card_id": str(card.get("card_id") or ""),
+        "card_type": str(card.get("card_type") or ""),
+        "card_version": str(card.get("card_version") or ""),
+        "state": str(card.get("state") or ""),
+        "payload": _compact_value(payload),
+        "context_truncated": True,
+    }
+    actions = card.get("actions")
+    if isinstance(actions, list):
+        compacted["actions"] = [
+            {
+                "action_id": str(action.get("action_id") or ""),
+                "label": str(action.get("label") or ""),
+            }
+            for action in actions
+            if isinstance(action, dict)
+        ][:MAX_SOURCE_CARD_LIST_ITEMS]
+    return compacted
+
+
+def resolve_source_card_context(db: Session, *, user_id: int, client_meta: dict | None) -> dict | None:
+    source_card_id = str((client_meta or {}).get("source_card_id") or "").strip()
+    if not source_card_id:
+        return None
+    try:
+        card_uuid = UUID(source_card_id)
+    except ValueError:
+        return None
+    try:
+        located = find_owned_card(db, user_id=user_id, card_id=card_uuid)
+    except HTTPException:
+        return None
+    card = located.card
+    expected_type = str((client_meta or {}).get("source_card_type") or "").strip()
+    if expected_type and str(card.get("card_type") or "") != expected_type:
+        return None
+    return compact_source_card(card)
 
 
 def write_user_message(

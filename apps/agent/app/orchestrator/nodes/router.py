@@ -135,6 +135,8 @@ def _router_messages(state: AgentState) -> list[dict]:
                 "When choosing generate_card, include a short chat_message when possible: one sentence "
                 "explaining why this card appears or how to use it next. Keep it grounded in provided data; "
                 "do not invent scores, counts, durations, answers, or hidden card facts. "
+                "When Current card JSON is present, treat it as the active card the user is asking about; "
+                "use only the visible fields in that card and do not infer facts outside it. "
                 "For concept_explanation_card, generator_input only needs point_id; concept_enricher node "
                 "fetches explanation_md and fills remaining fields. Use a concrete point_id already present "
                 "in user_context.current_plan.point_ids when it matches the user's concept request. "

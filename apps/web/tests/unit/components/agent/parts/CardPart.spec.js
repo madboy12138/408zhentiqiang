@@ -369,4 +369,19 @@ describe('CardPart open surface', () => {
 
     expect(document.body.textContent).toContain('我先等你看完')
   })
+
+  it('emits workspace open without creating an overlay in workspace mode', async () => {
+    const openWorkspaceCard = vi.fn()
+    const wrapper = mountCardPart({
+      part: makePlanCard(),
+      workspaceExpandable: true,
+      onOpenWorkspaceCard: openWorkspaceCard
+    })
+
+    await openSummary(wrapper)
+
+    expect(openWorkspaceCard).toHaveBeenCalledWith(makePlanCard())
+    expect(overlay()).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+  })
 })

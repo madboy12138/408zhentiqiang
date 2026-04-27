@@ -174,14 +174,20 @@ async def run_agent_runtime_v2_turn(*, thread_id, user_id: int, user_message_id)
         user_message = next((message for message in messages if message.id == normalized_message_id), None)
         input_text = _message_text(user_message)
         user_context = _context_snapshot(user_message)
+        current_card = user_context.get("source_card") if isinstance(user_context.get("source_card"), dict) else {}
         history = _conversation_history(messages, user_message_id=normalized_message_id)
         requested_card = _requested_card_for_input(db, user_id=int(user_id), input_text=input_text)
 
+    source_card_id = str(current_card.get("card_id") or user_context.get("source_card_id") or "").strip()
+    placeholder_meta = {"prompt_version": "agent_runtime_v2", "agent_runtime": "v2"}
+    if source_card_id:
+        placeholder_meta["source_card_id"] = source_card_id
+        placeholder_meta["source_card_type"] = str(current_card.get("card_type") or user_context.get("source_card_type") or "")
     assistant_message_id = _create_assistant_placeholder(
         thread_id=normalized_thread_id,
         user_id=int(user_id),
         user_message_id=normalized_message_id,
-        prompt_meta={"prompt_version": "agent_runtime_v2", "agent_runtime": "v2"},
+        prompt_meta=placeholder_meta,
     )
     initial_state = {
         "user_id": int(user_id),
@@ -192,10 +198,13 @@ async def run_agent_runtime_v2_turn(*, thread_id, user_id: int, user_message_id)
             "event_type": "user_message",
             "message_id": str(normalized_message_id),
             "text": input_text,
+            **({"source_card_id": source_card_id} if source_card_id else {}),
         },
         "input_text": input_text,
         "conversation_history": history,
         "user_context": user_context,
+        "current_card": current_card,
+        **({"source_card_id": source_card_id} if source_card_id else {}),
         "placeholder_message_id": str(assistant_message_id),
     }
     if isinstance(requested_card, dict):

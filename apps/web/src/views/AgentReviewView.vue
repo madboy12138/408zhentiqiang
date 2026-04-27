@@ -1,8 +1,11 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import CardWorkspacePanel from '../components/agent/cards/_shared/CardWorkspacePanel.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import MessageItem from '../components/agent/MessageItem.vue'
+import { getCardSummary } from '../components/agent/cards/_shared/cardSummary'
+import { resolveCardRenderer } from '../components/agent/cards/registry'
 import { useAgentReviewPage } from '../composables/agent/useAgentReviewPage'
 import { useAgentReviewStore } from '../stores/useAgentReviewStore'
 
@@ -27,6 +30,10 @@ const connectionDetailRef = agentReviewStore.connectionDetail
 const lastEventId = agentReviewStore.lastEventId
 
 const feedRef = ref(null)
+const activeWorkspaceCard = ref(null)
+const activeWorkspaceMessageId = ref('')
+const activeWorkspaceSummary = computed(() => activeWorkspaceCard.value ? getCardSummary(activeWorkspaceCard.value) : null)
+const activeWorkspaceRenderer = computed(() => activeWorkspaceCard.value ? resolveCardRenderer(activeWorkspaceCard.value) : null)
 
 
 const threadLabel = computed(() => {
@@ -43,6 +50,43 @@ async function scrollFeedToBottom() {
 
 function backToHome() {
   void router.push('/agent')
+}
+
+function openWorkspaceCard(payload) {
+  activeWorkspaceCard.value = payload?.card || payload || null
+  activeWorkspaceMessageId.value = String(payload?.messageId || '')
+  void nextTick(() => {
+    if (feedRef.value) feedRef.value.scrollTop = 0
+  })
+}
+
+function closeWorkspaceCard() {
+  const messageId = activeWorkspaceMessageId.value
+  activeWorkspaceCard.value = null
+  activeWorkspaceMessageId.value = ''
+  void nextTick(() => {
+    if (!messageId) return
+    document.getElementById(`review-message-${messageId}`)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    })
+  })
+}
+
+async function askCardInHome(card = activeWorkspaceCard.value) {
+  const cardId = String(card?.card_id || '').trim()
+  const cardType = String(card?.card_type || '').trim()
+  if (typeof window !== 'undefined' && cardId) {
+    window.sessionStorage.setItem('agent:pending-source-card', JSON.stringify(card))
+  }
+  await router.push({
+    name: 'agent',
+    query: {
+      exam: String(route.query.exam || '408'),
+      ...(cardId ? { source_card_id: cardId } : {}),
+      ...(cardType ? { source_card_type: cardType } : {})
+    }
+  })
 }
 
 watch(() => messages.value.length, () => void scrollFeedToBottom())
@@ -89,17 +133,33 @@ onBeforeUnmount(() => {
         <div ref="feedRef" class="message-feed">
           <p v-if="threadErrorText" class="inline-error">{{ threadErrorText }}</p>
 
-          <div v-if="!messages.length" class="empty-state">
+          <CardWorkspacePanel
+            v-if="activeWorkspaceCard && activeWorkspaceRenderer"
+            :card="activeWorkspaceCard"
+            :renderer="activeWorkspaceRenderer"
+            :summary="activeWorkspaceSummary"
+            :submit-action="submitCardAction"
+            :ask-current-card="askCardInHome"
+            @close="closeWorkspaceCard"
+          />
+
+          <div v-else-if="!messages.length" class="empty-state">
             <p class="empty-title">等待复习题</p>
             <p class="empty-body">事件流连接后会回放当前 review thread。</p>
           </div>
 
-          <MessageItem
-            v-for="message in messages"
-            :key="message.id"
-            :message="message"
-            :submit-card-action="submitCardAction"
-          />
+          <template v-else>
+            <MessageItem
+              v-for="message in messages"
+              :id="`review-message-${message.id}`"
+              :key="message.id"
+              :message="message"
+              :submit-card-action="submitCardAction"
+              workspace-expandable
+              :workspace-active-card-id="String(activeWorkspaceCard?.card_id || '')"
+              @open-workspace-card="openWorkspaceCard"
+            />
+          </template>
         </div>
 
         <p class="event-id">最后事件 ID：{{ lastEventId || '--' }}</p>

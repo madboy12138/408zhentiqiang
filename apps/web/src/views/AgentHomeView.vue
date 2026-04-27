@@ -1,10 +1,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import AgentHomeTimelineSidebar from '../components/agent/home/AgentHomeTimelineSidebar.vue'
+import CardWorkspacePanel from '../components/agent/cards/_shared/CardWorkspacePanel.vue'
 import ConnectionStatusPill from '../components/agent/ConnectionStatusPill.vue'
 import MessageItem from '../components/agent/MessageItem.vue'
 import ExamCountdownBadge from '../components/countdown/ExamCountdownBadge.vue'
+import { getCardSummary } from '../components/agent/cards/_shared/cardSummary'
+import { resolveCardRenderer } from '../components/agent/cards/registry'
 import { useAgentHomePage } from '../composables/agent/useAgentHomePage'
 import { useCurrentExamIdentity } from '../composables/useCurrentExamIdentity'
 
@@ -25,7 +28,6 @@ const CARD_META = {
 const COMPLETED_CARD_STATES = new Set(['completed', 'archived', 'cancelled', 'expired'])
 
 const route = useRoute()
-const router = useRouter()
 
 const {
   agentHomeStore,
@@ -60,11 +62,16 @@ const connectionDetailRef = agentHomeStore.connectionDetail
 const hasInProgressTurn = agentHomeStore.hasInProgressTurn
 
 const feedRef = ref(null)
+const composerInputRef = ref(null)
 const composerDraftText = ref('')
 const timelineQuery = ref('')
 const timelineFilterType = ref('all')
 const activeTimelineItemId = ref('')
 const flashMessageId = ref('')
+const activeWorkspaceCardId = ref('')
+const activeWorkspaceMessageId = ref('')
+const pendingWorkspaceCard = ref(null)
+const feedScrollBeforeWorkspace = ref(0)
 let flashTimer = 0
 
 const identityLabel = computed(() => {
@@ -98,7 +105,12 @@ const chatThreadErrorText = computed(() => threadErrorText.value)
 const chatConnectionStatus = computed(() => connectionStatus.value)
 const chatConnectionDetail = computed(() => connectionDetailRef.value)
 const chatLoading = computed(() => threadLoading.value)
-const composerPlaceholder = '问点什么，或拖拽一张卡片进来继续深入...'
+const composerPlaceholder = computed(() => {
+  const title = activeWorkspaceSummary.value?.title
+  return activeWorkspaceCard.value
+    ? `继续问「${title || '这张卡'}」...`
+    : '问点什么，或拖拽一张卡片进来继续深入...'
+})
 const composerDisabled = computed(() => {
   return homeComposerSending.value || hasInProgressTurn.value || threadLoading.value || !isLoggedIn.value
 })
@@ -107,6 +119,53 @@ const homeCancellationRequested = computed(() => {
   return messages.value.some((message) => message.role === 'assistant' && message.status === 'cancelling')
 })
 const chatStatusFallback = '等待工作台事件流'
+
+const activeWorkspaceRecord = computed(() => {
+  const cardId = String(activeWorkspaceCardId.value || '').trim()
+  if (!cardId) return null
+  for (const message of chatMessages.value) {
+    const card = visibleHomeMessageParts(message.parts)
+      .find((part) => part?.type === 'card' && String(part.card_id || '') === cardId)
+    if (card) {
+      return { card, messageId: String(message.id || '') }
+    }
+  }
+  if (pendingWorkspaceCard.value && String(pendingWorkspaceCard.value.card_id || '') === cardId) {
+    return { card: pendingWorkspaceCard.value, messageId: String(activeWorkspaceMessageId.value || '') }
+  }
+  return null
+})
+
+const activeWorkspaceCard = computed(() => activeWorkspaceRecord.value?.card || null)
+const activeWorkspaceRenderer = computed(() => {
+  return activeWorkspaceCard.value ? resolveCardRenderer(activeWorkspaceCard.value) : null
+})
+const activeWorkspaceSummary = computed(() => {
+  return activeWorkspaceCard.value ? getCardSummary(activeWorkspaceCard.value) : null
+})
+const focusedWorkspaceMessages = computed(() => {
+  const cardId = String(activeWorkspaceCard.value?.card_id || '').trim()
+  if (!cardId) return []
+  const focused = []
+  let includeAssistantReply = false
+  for (const message of chatMessages.value) {
+    const sourceCardId = messageSourceCardId(message)
+    if (message.role === 'user') {
+      includeAssistantReply = sourceCardId === cardId
+      if (includeAssistantReply) focused.push(message)
+      continue
+    }
+    if (sourceCardId === cardId || includeAssistantReply) {
+      focused.push(message)
+    }
+  }
+  return focused
+})
+const workspaceComposerContext = computed(() => {
+  const summary = activeWorkspaceSummary.value
+  if (!activeWorkspaceCard.value || !summary) return ''
+  return `正在围绕「${summary.title || '这张卡'}」追问`
+})
 
 const timelineItems = computed(() => {
   const items = []
@@ -320,14 +379,129 @@ function messageDomId(messageId) {
   return `agent-home-message-${String(messageId || '').replace(/[^a-zA-Z0-9_-]/g, '-')}`
 }
 
-function extractThreadId(result) {
+function sourceCardIdFromContext(context) {
+  if (!context || typeof context !== 'object') return ''
   return String(
-    result?.thread_id ||
-      result?.result?.thread_id ||
-      result?.response_result?.thread_id ||
-      result?.id ||
+    context.source_card_id ||
+      context.source_card?.card_id ||
+      context.card?.card_id ||
       ''
   ).trim()
+}
+
+function messageSourceCardId(message) {
+  const meta = message?.meta || {}
+  return String(
+    meta?.client?.source_card_id ||
+      sourceCardIdFromContext(meta?.context_snapshot) ||
+      meta?.source_card_id ||
+      ''
+  ).trim()
+}
+
+function findCardRecord(cardId) {
+  const normalizedCardId = String(cardId || '').trim()
+  if (!normalizedCardId) return null
+  for (const message of chatMessages.value) {
+    const card = visibleHomeMessageParts(message.parts)
+      .find((part) => part?.type === 'card' && String(part.card_id || '') === normalizedCardId)
+    if (card) return { card, messageId: String(message.id || '') }
+  }
+  return null
+}
+
+function readPendingWorkspaceCard(cardId) {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem('agent:pending-source-card')
+    const card = raw ? JSON.parse(raw) : null
+    if (!card || typeof card !== 'object') return null
+    if (String(card.card_id || '') !== String(cardId || '')) return null
+    return card
+  } catch {
+    return null
+  }
+}
+
+function clearPendingWorkspaceCard() {
+  pendingWorkspaceCard.value = null
+  if (typeof window !== 'undefined') {
+    window.sessionStorage.removeItem('agent:pending-source-card')
+  }
+}
+
+async function focusComposerInput() {
+  await nextTick()
+  composerInputRef.value?.focus?.()
+}
+
+async function openWorkspaceCard(payload) {
+  const card = payload?.card || payload
+  const cardId = String(card?.card_id || '').trim()
+  if (!cardId) return
+  const el = feedRef.value
+  if (!activeWorkspaceCardId.value && el) {
+    feedScrollBeforeWorkspace.value = el.scrollTop
+  }
+  activeWorkspaceCardId.value = cardId
+  activeWorkspaceMessageId.value = String(payload?.messageId || activeWorkspaceMessageId.value || '')
+  pendingWorkspaceCard.value = null
+  const item = timelineItems.value.find((entry) => entry.cardId === cardId)
+  if (item) activeTimelineItemId.value = item.id
+  await nextTick()
+  if (feedRef.value) {
+    feedRef.value.scrollTop = 0
+  }
+}
+
+async function openWorkspaceCardFromRoute() {
+  const cardId = String(route.query.source_card_id || route.query.card_id || '').trim()
+  if (!cardId) return
+  const record = findCardRecord(cardId)
+  if (record) {
+    await openWorkspaceCard(record)
+    await focusComposerInput()
+    return
+  }
+  const pending = readPendingWorkspaceCard(cardId)
+  if (pending) {
+    pendingWorkspaceCard.value = pending
+    activeWorkspaceCardId.value = cardId
+    activeWorkspaceMessageId.value = ''
+    await nextTick()
+    if (feedRef.value) feedRef.value.scrollTop = 0
+    await focusComposerInput()
+  }
+}
+
+async function closeWorkspaceCard({ restore = true } = {}) {
+  const messageId = activeWorkspaceMessageId.value
+  activeWorkspaceCardId.value = ''
+  activeWorkspaceMessageId.value = ''
+  clearPendingWorkspaceCard()
+  await nextTick()
+  if (!restore) return
+  const target = messageId ? document.getElementById(messageDomId(messageId)) : null
+  if (target) {
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    flashMessageId.value = messageId
+    window.clearTimeout(flashTimer)
+    flashTimer = window.setTimeout(() => {
+      flashMessageId.value = ''
+    }, 2000)
+    return
+  }
+  if (feedRef.value) {
+    feedRef.value.scrollTop = feedScrollBeforeWorkspace.value
+  }
+}
+
+async function askActiveWorkspaceCard(card = activeWorkspaceCard.value) {
+  const cardId = String(card?.card_id || '').trim()
+  if (cardId && cardId !== activeWorkspaceCardId.value) {
+    await openWorkspaceCard({ card, messageId: activeWorkspaceMessageId.value })
+  }
+  await focusComposerInput()
 }
 
 async function scrollFeedToBottom() {
@@ -339,6 +513,13 @@ async function scrollFeedToBottom() {
 
 async function selectTimelineItem(item) {
   activeTimelineItemId.value = item.id
+  if (item.cardId) {
+    const record = findCardRecord(item.cardId)
+    if (record) {
+      await openWorkspaceCard(record)
+      return
+    }
+  }
   await nextTick()
   const target = document.getElementById(messageDomId(item.messageId))
   if (!target) return
@@ -353,9 +534,13 @@ async function selectTimelineItem(item) {
 async function sendHomeQuestion() {
   if (!canSendHomeQuestion.value) return
   const text = composerDraftText.value.trim()
+  const card = activeWorkspaceCard.value
   composerDraftText.value = ''
   try {
-    await sendHomeComposerText(text)
+    await sendHomeComposerText(text, card ? {
+      sourceCardId: card.card_id,
+      sourceCardType: card.card_type
+    } : {})
     await scrollFeedToBottom()
   } catch {
     composerDraftText.value = text
@@ -365,10 +550,12 @@ async function sendHomeQuestion() {
 async function onChipSelect(chip) {
   const text = String(chip?.value || chip?.label || '').trim()
   if (!text || homeComposerSending.value || !isLoggedIn.value) return
+  const card = activeWorkspaceCard.value
   try {
     await sendHomeComposerText(text, {
       sourceChipId: chip?.id || '',
-      sourceChipSetId: chip?.chip_set_id || ''
+      sourceChipSetId: chip?.chip_set_id || '',
+      ...(card ? { sourceCardId: card.card_id, sourceCardType: card.card_type } : {})
     })
     await scrollFeedToBottom()
   } catch {
@@ -377,19 +564,9 @@ async function onChipSelect(chip) {
 }
 
 async function submitHomeCardAction(action) {
-  const result = await submitCardAction({
+  return await submitCardAction({
     ...action
   })
-  if (action?.actionId === 'ask_agent') {
-    const inlineThreadId = extractThreadId(result)
-    if (inlineThreadId) {
-      await router.push({
-        name: 'agent-inline',
-        params: { threadId: inlineThreadId }
-      })
-    }
-  }
-  return result
 }
 
 function reconnectActiveStream() {
@@ -414,6 +591,25 @@ watch(
     return `${message.id}:${message.text}:${message.status}:${partState}`
   }).join('|'),
   () => void scrollFeedToBottom()
+)
+
+watch(
+  () => [route.query.source_card_id, route.query.card_id, chatMessages.value.length].join(':'),
+  () => void openWorkspaceCardFromRoute(),
+  { immediate: true }
+)
+
+watch(
+  () => activeWorkspaceRecord.value?.messageId || '',
+  (messageId) => {
+    if (!activeWorkspaceCardId.value || !messageId) return
+    if (!activeWorkspaceMessageId.value) {
+      activeWorkspaceMessageId.value = messageId
+    }
+    if (pendingWorkspaceCard.value) {
+      clearPendingWorkspaceCard()
+    }
+  }
 )
 
 watch(
@@ -504,33 +700,73 @@ onBeforeUnmount(() => {
           </div>
         </header>
 
-        <div ref="feedRef" class="chat-feed learn-soft-scroll">
-          <p v-if="chatThreadErrorText" class="inline-error">{{ chatThreadErrorText }}</p>
-          <p v-if="homeCancelErrorText" class="inline-error">{{ homeCancelErrorText }}</p>
+          <div ref="feedRef" class="chat-feed learn-soft-scroll" :data-workspace-focus="Boolean(activeWorkspaceCard)">
+            <p v-if="chatThreadErrorText" class="inline-error">{{ chatThreadErrorText }}</p>
+            <p v-if="homeCancelErrorText" class="inline-error">{{ homeCancelErrorText }}</p>
 
-          <div v-if="!chatMessages.length" class="empty-state">
+          <CardWorkspacePanel
+            v-if="activeWorkspaceCard && activeWorkspaceRenderer"
+            :card="activeWorkspaceCard"
+            :renderer="activeWorkspaceRenderer"
+            :summary="activeWorkspaceSummary"
+            :submit-action="submitHomeCardAction"
+            :start-practice-task="startPracticeTask"
+            :start-review-task="startReviewTask"
+            :ask-current-card="askActiveWorkspaceCard"
+            @close="closeWorkspaceCard"
+          >
+            <div class="workspace-thread">
+              <p v-if="!focusedWorkspaceMessages.length" class="workspace-empty-note">
+                你可以直接在底部输入框继续问这张卡。
+              </p>
+              <MessageItem
+                v-for="message in focusedWorkspaceMessages"
+                :id="`workspace-${messageDomId(message.id)}`"
+                :key="`workspace-${message.id}`"
+                :message="message"
+                :submit-card-action="submitHomeCardAction"
+                :start-practice-task="startPracticeTask"
+                :start-review-task="startReviewTask"
+                workspace-expandable
+                :workspace-active-card-id="activeWorkspaceCardId"
+                @select-chip="onChipSelect"
+                @open-workspace-card="openWorkspaceCard"
+              />
+            </div>
+          </CardWorkspacePanel>
+
+          <div v-else-if="!chatMessages.length" class="empty-state">
             <p class="empty-title">等待首条消息</p>
             <p class="empty-body">
               登录后会自动创建或复用 home thread，并连接事件流。
             </p>
           </div>
 
-          <MessageItem
-            v-for="message in chatMessages"
-            :id="messageDomId(message.id)"
-            :key="message.id"
-            :class="{ flashing: flashMessageId === message.id }"
-            :data-message-id="message.id"
-            :message="message"
-            :submit-card-action="submitHomeCardAction"
-            :start-practice-task="startPracticeTask"
-            :start-review-task="startReviewTask"
-            @select-chip="onChipSelect"
-          />
+          <template v-else>
+            <MessageItem
+              v-for="message in chatMessages"
+              :id="messageDomId(message.id)"
+              :key="message.id"
+              :class="{ flashing: flashMessageId === message.id }"
+              :data-message-id="message.id"
+              :message="message"
+              :submit-card-action="submitHomeCardAction"
+              :start-practice-task="startPracticeTask"
+              :start-review-task="startReviewTask"
+              workspace-expandable
+              :workspace-active-card-id="activeWorkspaceCardId"
+              @select-chip="onChipSelect"
+              @open-workspace-card="openWorkspaceCard"
+            />
+          </template>
         </div>
 
         <form class="home-composer" @submit.prevent="sendHomeQuestion">
           <p v-if="homeComposerErrorText" class="composer-error">{{ homeComposerErrorText }}</p>
+          <div v-if="workspaceComposerContext" class="composer-context">
+            <span>{{ workspaceComposerContext }}</span>
+            <button type="button" @click="closeWorkspaceCard({ restore: false })">退出</button>
+          </div>
           <div class="composer-bar">
             <button type="button" class="composer-icon" tabindex="-1" aria-label="附加卡片">
               <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
@@ -539,6 +775,7 @@ onBeforeUnmount(() => {
             </button>
             <textarea
               v-model="composerDraftText"
+              ref="composerInputRef"
               rows="1"
               aria-label="向 Agent 提问"
               :placeholder="composerPlaceholder"
@@ -723,6 +960,28 @@ onBeforeUnmount(() => {
     linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(250, 247, 240, 0.42) 100%);
 }
 
+.chat-feed[data-workspace-focus='true'] {
+  align-content: stretch;
+  gap: 0;
+}
+
+.workspace-thread {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.workspace-empty-note {
+  margin: 0;
+  padding: 0.82rem 0.9rem;
+  border: 1px dashed var(--agent-line);
+  border-radius: var(--agent-radius-md);
+  background: var(--agent-paper);
+  color: var(--agent-ink-3);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
 .empty-state {
   display: grid;
   gap: 0.25rem;
@@ -770,6 +1029,45 @@ onBeforeUnmount(() => {
   padding: 0.85rem 1.2rem 1rem;
   border-top: 1px solid var(--agent-line);
   background: var(--agent-white);
+}
+
+.composer-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.48rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--agent-plan) 24%, var(--agent-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--agent-plan-bg) 72%, var(--agent-white));
+  color: var(--agent-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.composer-context span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-context button {
+  flex: 0 0 auto;
+  min-height: 1.55rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--agent-line);
+  border-radius: 999px;
+  background: var(--agent-white);
+  color: var(--agent-ink);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.composer-context button:hover {
+  border-color: var(--agent-ink);
 }
 
 .composer-bar {

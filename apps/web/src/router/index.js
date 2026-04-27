@@ -3,7 +3,6 @@ import { createRouter, createWebHistory } from 'vue-router'
 const DEFAULT_AGENT_EXAM = '408'
 
 const AgentHomeView = () => import('../views/AgentHomeView.vue')
-const AgentInlineView = () => import('../views/AgentInlineView.vue')
 const AgentPracticeView = () => import('../views/AgentPracticeView.vue')
 const AgentReviewView = () => import('../views/AgentReviewView.vue')
 
@@ -48,11 +47,13 @@ const routes = [
   {
     path: '/agent/inline/:threadId',
     name: 'agent-inline',
-    component: AgentInlineView,
-    meta: {
-      requiresAuth: true
-    },
-    beforeEnter: withDefaultAgentExam
+    redirect: (to) => ({
+      name: 'agent',
+      query: {
+        ...to.query,
+        exam: String(to.query.exam || DEFAULT_AGENT_EXAM)
+      }
+    })
   },
   {
     path: '/agent/review/:threadId',

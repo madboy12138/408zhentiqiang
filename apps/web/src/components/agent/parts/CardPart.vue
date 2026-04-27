@@ -23,13 +23,26 @@ const props = defineProps({
   startReviewTask: {
     type: Function,
     default: null
+  },
+  workspaceExpandable: {
+    type: Boolean,
+    default: false
+  },
+  workspaceActiveCardId: {
+    type: String,
+    default: ''
   }
 })
+
+const emit = defineEmits(['open-workspace-card'])
 
 const renderer = computed(() => resolveCardRenderer(props.part))
 const summary = computed(() => getCardSummary(props.part))
 const focusHint = computed(() => {
   return String(props.part?.card_type || '') === 'plan_adjustment_card' && props.part?.focus_hint === true
+})
+const isWorkspaceActive = computed(() => {
+  return props.workspaceExpandable && String(props.workspaceActiveCardId || '') === String(props.part?.card_id || '')
 })
 const surfaceOpen = ref(false)
 const {
@@ -49,6 +62,10 @@ watch(
 )
 
 function openSurface() {
+  if (props.workspaceExpandable) {
+    emit('open-workspace-card', props.part)
+    return
+  }
   resetSurfaceMode()
   surfaceOpen.value = true
 }
@@ -60,7 +77,11 @@ function closeSurface() {
 </script>
 
 <template>
-  <div class="card-part-shell" :data-open="surfaceOpen" :data-focus-hint="focusHint">
+  <div
+    class="card-part-shell"
+    :data-open="surfaceOpen || isWorkspaceActive"
+    :data-focus-hint="focusHint"
+  >
     <CardSkeleton v-if="part.state === 'pending'" />
     <div v-else-if="!renderer" class="unsupported-card">
       <p>暂不支持的卡片：{{ part.card_type || 'unknown' }}</p>
@@ -68,7 +89,7 @@ function closeSurface() {
     <template v-else>
       <CardSummaryTile
         :card="part"
-        :expanded="surfaceOpen"
+        :expanded="surfaceOpen || isWorkspaceActive"
         :focus-hint="focusHint"
         @toggle="openSurface"
       />

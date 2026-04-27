@@ -28,6 +28,7 @@ function mountComponent(props) {
 function practiceCard(overrides = {}) {
   return {
     card_id: 'practice-card',
+    card_type: 'question_card',
     state: 'submitted',
     payload: {
       sequence_number: 1,
@@ -56,8 +57,10 @@ describe('PracticeQuestionCard slice 6 ask_agent', () => {
     document.body.innerHTML = ''
   })
 
-  it('shows ask_agent only for submitted cards and navigates to the returned inline thread', async () => {
-    const submitAction = vi.fn().mockResolvedValue({ result: { thread_id: 'inline-thread-1' } })
+  it('shows ask_agent only for submitted cards and routes the question back to Home', async () => {
+    const submitAction = vi.fn().mockResolvedValue({
+      result: { source_card_id: 'practice-card', source_card_type: 'question_card' }
+    })
     const wrapper = mountComponent({
       card: practiceCard(),
       submitAction
@@ -74,7 +77,14 @@ describe('PracticeQuestionCard slice 6 ask_agent', () => {
       actionId: 'ask_agent',
       payload: {}
     })
-    expect(routerPush).toHaveBeenCalledWith('/agent/inline/inline-thread-1')
+    expect(routerPush).toHaveBeenCalledWith({
+      name: 'agent',
+      query: {
+        exam: '408',
+        source_card_id: 'practice-card',
+        source_card_type: 'question_card'
+      }
+    })
     wrapper.unmount()
   })
 

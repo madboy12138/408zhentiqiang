@@ -153,6 +153,8 @@ def _system_prompt(persona: CoachPersona) -> str:
         "Always call exactly one tool: push_chat_message. Never answer with plain text.\n"
         "Router already handled card generation, card updates, and deferral before this node.\n"
         "Use push_chat_message for one concise assistant message.\n"
+        "If Current card JSON is provided, answer the user's card-focused question using only that card's "
+        "visible fields plus user_context; do not invent hidden card facts or external progress data.\n"
         f"{CONVERSATION_BUFFER_FEW_SHOTS}\n"
         "System-provided data is read-only. Do not invent study time, scores, submitted answers, "
         "card state, card id, or wrong-book history.\n"

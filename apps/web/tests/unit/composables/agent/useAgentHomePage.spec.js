@@ -243,7 +243,9 @@ describe('useAgentHomePage review entry', () => {
       text: '讲讲 B+ 树',
       idempotencyKey: 'home-inline-key-1',
       sourceChipId: '',
-      sourceChipSetId: ''
+      sourceChipSetId: '',
+      sourceCardId: '',
+      sourceCardType: ''
     })
     expect(routerPushMock).not.toHaveBeenCalled()
     expect(mounted.exposed.homeComposerErrorText.value).toBe('')
@@ -270,7 +272,9 @@ describe('useAgentHomePage review entry', () => {
       text: '开始 8 题诊断',
       idempotencyKey: 'home-inline-key-1',
       sourceChipId: 'start_diagnostic',
-      sourceChipSetId: 'onboarding_skip_or_diag'
+      sourceChipSetId: 'onboarding_skip_or_diag',
+      sourceCardId: '',
+      sourceCardType: ''
     })
 
     mounted.unmount()

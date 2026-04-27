@@ -10,6 +10,10 @@ const props = defineProps({
   submitAction: {
     type: Function,
     default: null
+  },
+  askCurrentCard: {
+    type: Function,
+    default: null
   }
 })
 
@@ -74,22 +78,33 @@ async function submitAnswer() {
 }
 
 async function askAgent() {
-  if (!props.submitAction || !isSubmitted.value || !askAgentAction.value || askingAgent.value) return
+  if (!isSubmitted.value || !askAgentAction.value || askingAgent.value) return
   askingAgent.value = true
   errorText.value = ''
   try {
+    if (props.askCurrentCard) {
+      await props.askCurrentCard(props.card)
+      return
+    }
+    if (!props.submitAction) return
     const response = await props.submitAction({
       cardId: props.card.card_id,
       actionId: 'ask_agent',
       payload: {}
     })
-    const threadId = String(response?.result?.thread_id || '').trim()
-    if (!threadId) {
-      throw new Error('未返回追问会话')
-    }
-    await router.push(`/agent/inline/${threadId}`)
+    const result = response?.result || response?.response_result || {}
+    const sourceCardId = String(result?.source_card_id || props.card?.card_id || '').trim()
+    const sourceCardType = String(result?.source_card_type || props.card?.card_type || '').trim()
+    await router.push({
+      name: 'agent',
+      query: {
+        exam: '408',
+        ...(sourceCardId ? { source_card_id: sourceCardId } : {}),
+        ...(sourceCardType ? { source_card_type: sourceCardType } : {})
+      }
+    })
   } catch (error) {
-    errorText.value = error?.message || '打开追问失败，请稍后重试'
+    errorText.value = error?.message || '进入工作台失败，请稍后重试'
   } finally {
     askingAgent.value = false
   }

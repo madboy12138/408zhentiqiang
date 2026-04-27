@@ -34,33 +34,25 @@ export function createInlineIdempotencyKey() {
   return bytesToUuid(bytes)
 }
 
-export async function createHomeInlineThread({ parentThreadId }) {
-  const normalizedParentThreadId = String(parentThreadId || '').trim()
-  if (!normalizedParentThreadId) {
-    throw new Error('缺少工作台线程')
-  }
-
-  return requestAgentJson(`/api/v1/threads/${encodeURIComponent(normalizedParentThreadId)}/inline`, {
-    method: 'POST',
-    defaultErrorMessage: '创建 Agent 对话失败，请稍后重试'
-  })
-}
-
 export async function postInlineMessage({
   threadId,
   text,
   idempotencyKey = createInlineIdempotencyKey(),
   sourceChipId = '',
-  sourceChipSetId = ''
+  sourceChipSetId = '',
+  sourceCardId = '',
+  sourceCardType = ''
 }) {
   const normalizedThreadId = String(threadId || '').trim()
   if (!normalizedThreadId) {
-    throw new Error('缺少 inline thread')
+    throw new Error('缺少工作台会话')
   }
 
   const textPart = { type: 'text', text: String(text || '') }
   if (sourceChipId) textPart.source_chip_id = String(sourceChipId)
   if (sourceChipSetId) textPart.source_chip_set_id = String(sourceChipSetId)
+  if (sourceCardId) textPart.source_card_id = String(sourceCardId)
+  if (sourceCardType) textPart.source_card_type = String(sourceCardType)
 
   return requestAgentJson(`/api/v1/threads/${encodeURIComponent(normalizedThreadId)}/messages`, {
     method: 'POST',
@@ -79,7 +71,7 @@ export async function postInlineMessage({
 export async function cancelInlineTurn({ threadId }) {
   const normalizedThreadId = String(threadId || '').trim()
   if (!normalizedThreadId) {
-    throw new Error('缺少 inline thread')
+    throw new Error('缺少工作台会话')
   }
 
   return requestAgentJson(
