@@ -215,7 +215,7 @@ cp apps/agent/.env.example apps/agent/.env
 DATABASE_URL=postgresql+psycopg://<linux 用户名>@127.0.0.1:5432/zhentiqiang
 ```
 
-`apps/agent/.env` 还要填 `DEEPSEEK_API_KEY`，否则 LLM 路径会失败（但 agent 进程仍能起）。
+`apps/agent/.env` 还要填 `LLM_AGENT_DEFAULT_API_KEY` 等 `LLM_AGENT_*` 配置，否则 LLM 路径会失败（但 agent 进程仍能起）。
 
 ### 10.2 跑两条 alembic 链
 

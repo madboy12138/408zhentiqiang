@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.core.config import settings
+from app.core.config import AGENT_ROUTER_TASK, llm_task_model, settings
 from app.orchestrator.state import AgentState, RouteKind
 from app.services import deepseek
 
@@ -210,10 +210,11 @@ async def route_with_llm(state: AgentState) -> RouterDecision:
         messages=_router_messages(state),
         timeout_seconds=int(settings.llm_plan_timeout_seconds),
         temperature=0.0,
-        model=settings.deepseek_router_model,
+        model=llm_task_model(AGENT_ROUTER_TASK),
         tools=ROUTER_TOOL_SCHEMA,
         tool_choice=ROUTER_TOOL_CHOICE,
         response_format=None,
+        task=AGENT_ROUTER_TASK,
     )
     return RouterDecision.model_validate(raw)
 

@@ -4,7 +4,6 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.core.config import settings
 from app.services.deepseek import ToolCall
 from app.services.plan import generate_plan_preview
 from app.services.plan.llm import PLAN_TOOL_NAME
@@ -26,7 +25,6 @@ async def test_generate_plan_preview_uses_natural_week_window(monkeypatch) -> No
         captured.append(kwargs)
         return ToolCall(name=PLAN_TOOL_NAME, arguments=_plan_arguments(date(2026, 4, 20), include_review=True))
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: _context(is_first_plan=False))
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 
@@ -55,7 +53,6 @@ async def test_generate_plan_preview_short_week_repairs_dynamic_min_tasks(monkey
             arguments=_plan_arguments(date(2026, 4, 22), count=5, include_review=False),
         )
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: _context(is_first_plan=True))
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 
@@ -73,7 +70,6 @@ async def test_generate_plan_preview_skips_current_week_when_first_week_too_shor
     async def _fake_request_tool_completion(**_kwargs):
         return ToolCall(name=PLAN_TOOL_NAME, arguments=_plan_arguments(date(2026, 4, 27), include_review=False))
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: _context(is_first_plan=True))
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 
@@ -95,7 +91,6 @@ async def test_generate_plan_preview_cold_start_rejects_review(monkeypatch) -> N
             return ToolCall(name=PLAN_TOOL_NAME, arguments=_plan_arguments(date(2026, 4, 20), include_review=True))
         return ToolCall(name=PLAN_TOOL_NAME, arguments=_plan_arguments(date(2026, 4, 20), include_review=False))
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr(
         "app.services.plan.llm._load_plan_context_sync",
         lambda **_kwargs: _context(is_first_plan=True, exam_year=2030),
@@ -115,7 +110,6 @@ async def test_generate_plan_preview_sequential_primary_subject_rules(monkeypatc
     async def _fake_request_tool_completion(**_kwargs):
         return ToolCall(name=PLAN_TOOL_NAME, arguments=_plan_arguments(date(2026, 4, 20), include_review=True))
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr(
         "app.services.plan.llm._load_plan_context_sync",
         lambda **_kwargs: _context(is_first_plan=False, learning_mode="sequential", primary_subject="DS"),

@@ -4,7 +4,6 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.core.config import settings
 from app.services.deepseek import ToolCall
 from app.services.plan import GeneratedPlanTask, generate_plan_preview
 from app.services.plan.llm import PLAN_TOOL_NAME, PLAN_TOOL_SCHEMA
@@ -20,8 +19,13 @@ _POINT_IDS_BY_SECTION = {
 
 @pytest.mark.asyncio
 async def test_llm_plan_degrades_when_api_key_is_empty(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "deepseek_api_key", "")
+    async def _missing_key(**_kwargs):
+        from app.services.deepseek import DeepSeekError
+
+        raise DeepSeekError("missing_api_key", "LLM_AGENT_GENERATOR_API_KEY 为空")
+
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
+    monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _missing_key)
 
     outcome = await generate_plan_preview(
         user_id=42,
@@ -44,7 +48,6 @@ async def test_llm_plan_repairs_first_validation_error(monkeypatch) -> None:
             return ToolCall(name=PLAN_TOOL_NAME, arguments={"rationale": "计划太短", "tasks": []})
         return ToolCall(name=PLAN_TOOL_NAME, arguments=_valid_plan_arguments())
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 
@@ -76,7 +79,6 @@ async def test_llm_plan_repairs_unknown_point_ids(monkeypatch) -> None:
             return ToolCall(name=PLAN_TOOL_NAME, arguments=invalid_arguments)
         return ToolCall(name=PLAN_TOOL_NAME, arguments=_valid_plan_arguments())
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 
@@ -95,8 +97,7 @@ async def test_llm_plan_repairs_unknown_point_ids(monkeypatch) -> None:
 
 @pytest.mark.asyncio
 async def test_llm_plan_rejects_deepseek_reasoner_for_tool_calling(monkeypatch) -> None:
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
-    monkeypatch.setattr(settings, "deepseek_generator_model", "deepseek-reasoner")
+    monkeypatch.setattr("app.services.plan.llm.llm_task_model", lambda _task: "deepseek-reasoner")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
 
     outcome = await generate_plan_preview(
@@ -107,7 +108,7 @@ async def test_llm_plan_rejects_deepseek_reasoner_for_tool_calling(monkeypatch) 
 
     assert outcome.status == "failed"
     assert outcome.error_code == "model_tool_calling_unsupported"
-    assert outcome.error_message == "当前计划生成模型不支持计划生成，请改用 deepseek-v4-pro 或 deepseek-v4-flash 后重新生成。"
+    assert outcome.error_message == "当前计划生成模型不支持工具调用，请联系管理员检查 LLM 配置。"
     assert outcome.tasks == []
 
 
@@ -118,7 +119,6 @@ async def test_llm_plan_translates_http_400_to_user_message(monkeypatch) -> None
 
         raise DeepSeekError("http_400", "DeepSeek 请求失败（HTTP 400）: deepseek-reasoner does not support this tool_choice")
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 
@@ -126,7 +126,7 @@ async def test_llm_plan_translates_http_400_to_user_message(monkeypatch) -> None
 
     assert outcome.status == "failed"
     assert outcome.error_code == "http_400"
-    assert outcome.error_message == "计划生成模型配置不兼容，请检查 DeepSeek 模型配置后重新生成。"
+    assert outcome.error_message == "计划生成模型配置不兼容，请检查 LLM 模型配置后重新生成。"
     assert "tool_choice" not in outcome.error_message
 
 
@@ -135,7 +135,6 @@ async def test_llm_plan_degrades_after_repair_validation_error(monkeypatch) -> N
     async def _fake_request_tool_completion(**_kwargs):
         return ToolCall(name=PLAN_TOOL_NAME, arguments={"rationale": "计划太短", "tasks": []})
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr("app.services.plan.llm._load_plan_context_sync", lambda **_kwargs: {})
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_request_tool_completion)
 

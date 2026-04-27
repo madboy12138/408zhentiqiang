@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from sqlalchemy import func, select
 
 from app.api.v1 import cards, health, me, onboarding, scheduler, snippet, threads
-from app.core.config import settings
+from app.core.config import AGENT_DEFAULT_TASK, llm_task_model, settings
 from app.db.session import get_db
 from app.models import LearningActivity, Message, Thread, ThreadEvent, WrongBookItem
 from app.services import agent_runtime_service, background_tasks, deepseek, inline_service
@@ -484,7 +484,7 @@ def test_post_inline_message_streams_and_persists_assistant_activity(app_client,
     user_message = next(message for message in messages if message.role == "user")
     assert assistant.content == [{"type": "text", "text": "单链表插入要先定位前驱。"}]
     assert assistant.meta["prompt_version"] == "1.1"
-    assert assistant.meta["model"] == "deepseek-v4-flash"
+    assert assistant.meta["model"] == llm_task_model(AGENT_DEFAULT_TASK)
     assert assistant.meta["context_snapshot_ref"] == str(user_message.id)
     assert assistant.meta["token_usage"] == {"prompt": 3, "completion": 4}
     assert "latency_ms" in assistant.meta

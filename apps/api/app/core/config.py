@@ -1,6 +1,10 @@
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from zhentiqiang_llm import load_llm_settings
+
+
+API_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -37,25 +41,13 @@ class Settings(BaseSettings):
     guide_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "guides")
     question_asset_root: str = str(Path(__file__).resolve().parents[4] / "assets" / "question-assets")
     guide_asset_root: str = str(Path(__file__).resolve().parents[4] / "assets" / "guide-assets")
-    rubric_generation_api_key: str = ""
-    rubric_generation_base_url: str = "https://openrouter.ai/api/v1"
-    rubric_generation_model: str = "google/gemini-2.5-flash"
-    rubric_generation_timeout_seconds: int = 90
-    subjective_grading_api_key: str = ""
-    subjective_grading_base_url: str = "https://api.deepseek.com"
-    subjective_grading_model: str = "deepseek-reasoner"
-    subjective_grading_timeout_seconds: int = 180
-    subjective_ocr_api_key: str = ""
-    subjective_ocr_base_url: str = "https://openrouter.ai/api/v1"
-    subjective_ocr_model: str = "google/gemini-2.5-flash"
-    subjective_ocr_timeout_seconds: int = 90
     admin_seed_enabled: bool = True
     admin_seed_account: str = "admin"
     admin_seed_password: str = "admin123456"
     admin_seed_name: str = "题库管理员"
 
     model_config = SettingsConfigDict(
-        env_file=str(Path(__file__).resolve().parents[2] / ".env"),
+        env_file=str(API_ROOT / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -63,3 +55,8 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+llm_settings = load_llm_settings(env_file=API_ROOT / ".env", dotenv_overrides_env=False)
+
+
+def llm_task_config(task: str):
+    return llm_settings.task_config(task)

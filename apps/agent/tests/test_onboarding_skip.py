@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
-from app.core.config import settings
+from app.core.config import AGENT_DEFAULT_TASK, llm_task_model, settings
 from app.models import PlanGeneration, SelfAssessment, StudyPlan
 from app.services import background_tasks
 from app.services.onboarding_service import derive_onboarding_stage
@@ -88,7 +88,7 @@ def test_skip_to_plan_rejects_when_generation_in_flight(app_client, sqlite_engin
                 user_id=42,
                 diagnostic_test_id=None,
                 status="pending",
-                model=settings.deepseek_model,
+                model=llm_task_model(AGENT_DEFAULT_TASK),
                 prompt_version=settings.llm_plan_prompt_version,
                 started_at=datetime.now(UTC),
             )
@@ -137,7 +137,7 @@ def test_derive_onboarding_stage_detects_skip_via_plan_generation(sqlite_engine)
                 user_id=42,
                 diagnostic_test_id=None,
                 status="pending",
-                model=settings.deepseek_model,
+                model=llm_task_model(AGENT_DEFAULT_TASK),
                 prompt_version=settings.llm_plan_prompt_version,
                 started_at=datetime.now(UTC),
             )

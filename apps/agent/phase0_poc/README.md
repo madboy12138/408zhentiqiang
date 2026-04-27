@@ -22,7 +22,7 @@ pip install langgraph langchain-deepseek langgraph-checkpoint-postgres pydantic 
 需要的环境变量：
 
 ```bash
-export DEEPSEEK_API_KEY=sk-...
+export LLM_AGENT_DEFAULT_API_KEY=sk-...
 export POC_POSTGRES_URL=postgresql://user:pass@localhost:5432/kaoyan_agent_poc
 ```
 
@@ -41,12 +41,12 @@ docker run --name kaoyan-agent-poc-pg \
 # postgresql://poc:poc@localhost:5432/kaoyan_agent_poc
 ```
 
-## 注册 DeepSeek API Key
+## 注册 LLM API Key
 
 1. 访问 https://platform.deepseek.com
 2. 注册账号 → 充值（几块钱够整个 POC）
 3. 在控制台创建 API Key
-4. 导出到环境变量 `DEEPSEEK_API_KEY`
+4. 导出到环境变量 `LLM_AGENT_DEFAULT_API_KEY`
 
 ## 运行
 

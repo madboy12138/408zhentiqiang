@@ -5,9 +5,9 @@ import json
 import re
 from typing import Any
 
-import httpx
+from zhentiqiang_llm import API_SUBJECTIVE_OCR_TASK, LLMError, OpenAICompatibleClient
 
-from app.core.config import settings
+from app.core.config import llm_task_config
 from app.services.service_errors import UpstreamServiceError
 
 
@@ -65,58 +65,25 @@ def call_subjective_ocr_model(
     stem: str,
     exam_context: dict[str, str],
 ) -> dict[str, Any]:
-    if not settings.subjective_ocr_api_key:
-        raise UpstreamServiceError("后端未配置手写作答 OCR 服务，请先设置 SUBJECTIVE_OCR_API_KEY。")
-
     data_url = f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('ascii')}"
-    payload = {
-        "model": settings.subjective_ocr_model,
-        "temperature": 0.0,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": ocr_system_prompt(exam_context)},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": ocr_user_prompt(title, stem, exam_context)},
-                    {"type": "image_url", "image_url": {"url": data_url}},
-                ],
-            },
-        ],
-    }
-    headers = {
-        "Authorization": f"Bearer {settings.subjective_ocr_api_key}",
-        "Content-Type": "application/json",
-    }
+    config = llm_task_config(API_SUBJECTIVE_OCR_TASK)
     try:
-        # OCR 图片请求体较大，当前本地代理链路会偶发直接断开连接；
-        # 这里固定直连上游，避免把代理层的重置误判成 OCR 服务不可用。
-        with httpx.Client(timeout=settings.subjective_ocr_timeout_seconds, trust_env=False) as client:
-            response = client.post(
-                f"{settings.subjective_ocr_base_url.rstrip('/')}/chat/completions",
-                headers=headers,
-                json=payload,
-            )
-    except httpx.HTTPError as exc:
-        raise UpstreamServiceError("手写作答 OCR 服务连接失败，请稍后重试。") from exc
-
-    try:
-        response_payload = response.json() if response.content else {}
-    except ValueError:
-        response_payload = {}
-    if response.status_code >= 400:
-        detail = response_payload.get("error", {}).get("message") or response_payload.get("detail") or "主观题 OCR 识别失败"
-        raise UpstreamServiceError(str(detail))
-
-    raw_text = ""
-    choices = response_payload.get("choices") if isinstance(response_payload, dict) else None
-    if isinstance(choices, list) and choices:
-        raw_text = str(((choices[0] or {}).get("message") or {}).get("content") or "")
-
-    try:
-        parsed = extract_json_object(raw_text)
-    except ValueError as exc:
-        raise UpstreamServiceError(f"手写作答 OCR 返回格式无效：{exc}") from exc
+        parsed = OpenAICompatibleClient(config).request_json_completion_sync(
+            messages=[
+                {"role": "system", "content": ocr_system_prompt(exam_context)},
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": ocr_user_prompt(title, stem, exam_context)},
+                        {"type": "image_url", "image_url": {"url": data_url}},
+                    ],
+                },
+            ],
+            temperature=0.0,
+            response_format={"type": "json_object"},
+        )
+    except LLMError as exc:
+        raise UpstreamServiceError(exc.message) from exc
     return {
         "recognizedText": str(parsed.get("transcribed_text") or "").strip(),
         "warnings": [str(item).strip() for item in (parsed.get("ocr_warnings") or []) if str(item).strip()],

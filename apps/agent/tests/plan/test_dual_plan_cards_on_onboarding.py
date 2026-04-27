@@ -7,7 +7,6 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from app.core.config import settings
 from app.models import Message, PlanGeneration, Thread, ThreadEvent
 from app.services import background_tasks
 from app.services.deepseek import ToolCall
@@ -28,7 +27,6 @@ def test_done_plan_emits_long_term_and_weekly_plan_cards(sqlite_engine, monkeypa
     submitted = []
     thread_id, user_message_id = _insert_home_thread_and_user_message(SessionLocal)
 
-    monkeypatch.setattr(settings, "deepseek_api_key", "test-key")
     monkeypatch.setattr("app.services.onboarding.runner.SessionLocal", SessionLocal)
     monkeypatch.setattr("app.services.plan.orchestrator.SessionLocal", SessionLocal)
     monkeypatch.setattr("app.services.plan.llm.SessionLocal", SessionLocal)

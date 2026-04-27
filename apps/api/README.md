@@ -67,6 +67,8 @@ python scripts/import_questions.py --replace
   - 上传资源根目录，默认 `uploads`
 - `ADMIN_SEED_*`
   - 本地开发默认管理员账号，默认 `admin / admin123456`
+- `LLM_API_*`
+  - 主观题 OCR、AI 判分与 Rubric 生成的 OpenAI-compatible 模型配置
 
 ## 4. 启动开发服务
 

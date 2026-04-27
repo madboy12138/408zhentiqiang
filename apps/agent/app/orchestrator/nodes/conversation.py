@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.core.config import settings
+from app.core.config import AGENT_CONVERSATION_TASK, llm_task_model, settings
 from app.orchestrator.state import AgentState
 from app.services import deepseek
 
@@ -240,7 +240,7 @@ def _tool_update(*, tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]
 
 async def converse_with_llm(state: AgentState) -> dict[str, Any]:
     persona = _load_coach_persona(state)
-    model = settings.deepseek_conversation_model
+    model = llm_task_model(AGENT_CONVERSATION_TASK)
     tool_call = await deepseek.chat_completion_tool(
         messages=_conversation_messages(state, persona=persona),
         timeout_seconds=int(settings.llm_plan_timeout_seconds),
@@ -249,6 +249,7 @@ async def converse_with_llm(state: AgentState) -> dict[str, Any]:
         tools=CONVERSATION_TOOL_SCHEMA,
         tool_choice=CONVERSATION_TOOL_CHOICE,
         thinking=_conversation_thinking(model),
+        task=AGENT_CONVERSATION_TASK,
     )
     update = _tool_update(tool_name=tool_call.name, arguments=tool_call.arguments)
     update["coach_persona"] = persona

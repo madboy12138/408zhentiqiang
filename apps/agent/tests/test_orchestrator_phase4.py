@@ -376,7 +376,7 @@ def test_phase4_graph_mounts_checkpointer():
 
 
 def test_phase4_router_uses_deepseek_flash_tool_schema(monkeypatch):
-    monkeypatch.setattr(router_module.settings, "deepseek_router_model", "deepseek-v4-flash")
+    monkeypatch.setattr(router_module, "llm_task_model", lambda _task: "deepseek-v4-flash")
 
     async def fake_chat_completion_json(**kwargs):
         assert kwargs["model"] == "deepseek-v4-flash"
@@ -401,4 +401,4 @@ def test_phase4_router_llm_error_falls_back_to_chat(monkeypatch):
     result = router_module.router_node({"user_id": 42, "input_text": "你好"})
 
     assert result["route_kind"] == "chat"
-    assert result["route"]["reason"] == "router_llm_error:DeepSeekError"
+    assert result["route"]["reason"] == "router_llm_error:LLMError"

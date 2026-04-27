@@ -6,7 +6,7 @@ from importlib import import_module
 import pytest
 from sqlalchemy import select
 
-from app.core.config import settings
+from app.core.config import AGENT_CONVERSATION_TASK, llm_task_model, settings
 from app.models import Message, Thread
 from app.orchestrator import deferred_queue
 from app.orchestrator.graph import build_agent_graph
@@ -96,11 +96,12 @@ def test_conversation_chat_route_uses_v4_pro_push_tool_schema_and_persists_messa
     async def fake_chat_completion_tool(**kwargs):
         captured.update(kwargs)
         system_prompt = kwargs["messages"][0]["content"]
-        assert kwargs["model"] == settings.deepseek_conversation_model
+        expected_model = llm_task_model(AGENT_CONVERSATION_TASK)
+        assert kwargs["model"] == expected_model
         assert kwargs["tools"] == conversation_module.CONVERSATION_TOOL_SCHEMA
         assert kwargs["tool_choice"] == conversation_module.CONVERSATION_TOOL_CHOICE
         assert kwargs["thinking"] == conversation_module._conversation_thinking(
-            settings.deepseek_conversation_model
+            expected_model
         )
         assert "Coach persona: balanced" in system_prompt
         assert "Always call exactly one tool: push_chat_message" in system_prompt

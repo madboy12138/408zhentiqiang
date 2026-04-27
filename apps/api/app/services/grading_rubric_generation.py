@@ -4,9 +4,9 @@ import json
 import re
 from typing import Any
 
-import httpx
+from zhentiqiang_llm import API_RUBRIC_GENERATION_TASK, LLMError, OpenAICompatibleClient
 
-from app.core.config import settings
+from app.core.config import llm_task_config
 from app.core.rubric_contract import ESSAY_RUBRIC_TEMPLATE_KEY
 from app.db.session import SessionLocal
 from app.services.authoring.rubric_schema import parse_grading_rubric, parse_sub_questions
@@ -437,9 +437,6 @@ def generate_grading_rubric(
     answer: str,
     analysis: str,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], list[str]]:
-    if not settings.rubric_generation_api_key:
-        raise RuntimeError("后端尚未配置 RUBRIC_GENERATION_API_KEY。")
-
     reference_context = build_reference_context(answer, analysis)
     exam_context = build_exam_rubric_context(exam_code=exam_code, section=section, question_type=question_type)
     if not str(stem or "").strip():
@@ -447,38 +444,18 @@ def generate_grading_rubric(
     if not (reference_context["referenceAnswer"] or reference_context["analysis"]):
         raise ValueError("请至少提供参考答案或解析后再生成评分依据。")
 
-    payload = {
-        "model": settings.rubric_generation_model,
-        "temperature": 0.1,
-        "response_format": {"type": "json_object"},
-        "messages": [
-            {"role": "system", "content": generation_system_prompt(exam_context)},
-            {"role": "user", "content": generation_user_prompt(title, stem, reference_context, exam_context)},
-        ],
-    }
-
-    headers = {
-        "Authorization": f"Bearer {settings.rubric_generation_api_key}",
-        "Content-Type": "application/json",
-    }
-    with httpx.Client(timeout=settings.rubric_generation_timeout_seconds) as client:
-        response = client.post(
-            f"{settings.rubric_generation_base_url.rstrip('/')}/chat/completions",
-            headers=headers,
-            json=payload,
+    config = llm_task_config(API_RUBRIC_GENERATION_TASK)
+    try:
+        parsed = OpenAICompatibleClient(config).request_json_completion_sync(
+            messages=[
+                {"role": "system", "content": generation_system_prompt(exam_context)},
+                {"role": "user", "content": generation_user_prompt(title, stem, reference_context, exam_context)},
+            ],
+            temperature=0.1,
+            response_format={"type": "json_object"},
         )
-
-    response_payload = response.json() if response.content else {}
-    if response.status_code >= 400:
-        detail = response_payload.get("error", {}).get("message") or response_payload.get("detail") or "评分依据生成失败"
-        raise RuntimeError(str(detail))
-
-    raw_text = ""
-    choices = response_payload.get("choices") if isinstance(response_payload, dict) else None
-    if isinstance(choices, list) and choices:
-        raw_text = str(((choices[0] or {}).get("message") or {}).get("content") or "")
-
-    parsed = extract_json_object(raw_text)
+    except LLMError as exc:
+        raise RuntimeError(exc.message) from exc
     raw_rubric = parsed.get("gradingRubricDraft") if isinstance(parsed.get("gradingRubricDraft"), dict) else parsed.get("gradingRubric")
     if not isinstance(raw_rubric, dict):
         raw_rubric = parsed if isinstance(parsed, dict) else {}

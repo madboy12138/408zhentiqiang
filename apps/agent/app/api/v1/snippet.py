@@ -7,7 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.core.config import settings
+from app.core.config import AGENT_CONVERSATION_TASK, llm_task_model, settings
 from app.core.errors import api_error
 from app.core.security import CurrentUser, get_current_user
 from app.services import deepseek
@@ -92,7 +92,7 @@ async def post_snippet_question(
     _current_user: CurrentUser = Depends(get_current_user),
 ) -> SnippetQuestionResponse:
     started = time.perf_counter()
-    model = settings.deepseek_conversation_model
+    model = llm_task_model(AGENT_CONVERSATION_TASK)
     try:
         result = await deepseek.chat_completion_json(
             messages=_messages(payload),
@@ -100,6 +100,7 @@ async def post_snippet_question(
             temperature=0.2,
             model=model,
             response_format={"type": "json_object"},
+            task=AGENT_CONVERSATION_TASK,
         )
     except deepseek.DeepSeekError as exc:
         status_code = status.HTTP_504_GATEWAY_TIMEOUT if exc.code in {"timeout", "idle_timeout"} else status.HTTP_502_BAD_GATEWAY

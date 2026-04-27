@@ -3,6 +3,13 @@ from datetime import date
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from zhentiqiang_llm import (
+    AGENT_CONVERSATION_TASK,
+    AGENT_DEFAULT_TASK,
+    AGENT_GENERATOR_TASK,
+    AGENT_ROUTER_TASK,
+    load_llm_settings,
+)
 
 
 AGENT_ROOT = Path(__file__).resolve().parents[2]
@@ -76,13 +83,6 @@ class Settings(BaseSettings):
     secret_key: str = DEFAULT_SECRET_KEY
     jwt_algorithm: str = "HS256"
 
-    deepseek_api_key: str = ""
-    deepseek_base_url: str = "https://openrouter.ai/api"
-    deepseek_model: str = "qwen/qwen-plus-2025-07-28"
-    deepseek_router_model: str = "qwen/qwen-plus-2025-07-28"
-    deepseek_generator_model: str = "qwen/qwen-plus-2025-07-28"
-    deepseek_conversation_model: str = "qwen/qwen-plus-2025-07-28"
-    deepseek_connect_timeout_seconds: int = 10
     llm_plan_timeout_seconds: int = 90
     llm_plan_max_retries: int = 1
     llm_plan_prompt_version: str = "1.0"
@@ -152,12 +152,22 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+llm_settings = load_llm_settings(env_file=AGENT_ROOT / ".env", dotenv_overrides_env=True)
 
 
-def effective_deepseek_model_config() -> dict[str, str]:
-    return {
-        "deepseek_model": settings.deepseek_model,
-        "deepseek_router_model": settings.deepseek_router_model,
-        "deepseek_generator_model": settings.deepseek_generator_model,
-        "deepseek_conversation_model": settings.deepseek_conversation_model,
-    }
+def reload_llm_settings(*, env_file=AGENT_ROOT / ".env", dotenv_overrides_env: bool = True):
+    global llm_settings
+    llm_settings = load_llm_settings(env_file=env_file, dotenv_overrides_env=dotenv_overrides_env)
+    return llm_settings
+
+
+def llm_task_config(task: str):
+    return llm_settings.task_config(task)
+
+
+def llm_task_model(task: str) -> str:
+    return llm_task_config(task).model
+
+
+def effective_llm_task_config() -> dict[str, dict]:
+    return llm_settings.effective_task_config()

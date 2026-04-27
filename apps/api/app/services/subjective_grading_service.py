@@ -6,14 +6,15 @@ import threading
 from collections.abc import Iterable
 from typing import Any
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import ObjectDeletedError, StaleDataError
 
+from zhentiqiang_llm import API_SUBJECTIVE_GRADING_TASK, LLMError, OpenAICompatibleClient
+
 from app.adapters.exam_subjective_attachment_storage import resolve_managed_exam_subjective_attachment_path
-from app.core.config import settings
+from app.core.config import llm_task_config
 from app.core.exam_fields import answer_type_uses_text_submission
 from app.db.session import SessionLocal
 from app.models import ExamSession, ExamSessionAnswer, ExamSessionItem, Question
@@ -173,47 +174,28 @@ def grading_user_prompt(
 
 
 def call_subjective_grading_model(*, question: Question, grading_rubric: dict[str, Any], answer_text: str) -> dict[str, Any]:
-    if not settings.subjective_grading_api_key:
-        raise RuntimeError("后端尚未配置 SUBJECTIVE_GRADING_API_KEY。")
     exam_context = build_exam_grading_context(question=question)
 
-    payload = {
-        "model": settings.subjective_grading_model,
-        "temperature": 0.1,
-        "messages": [
-            {"role": "system", "content": grading_system_prompt(exam_context)},
-            {
-                "role": "user",
-                "content": grading_user_prompt(
-                    question=question,
-                    exam_context=exam_context,
-                    grading_rubric=grading_rubric,
-                    answer_text=answer_text,
-                ),
-            },
-        ],
-    }
-    headers = {
-        "Authorization": f"Bearer {settings.subjective_grading_api_key}",
-        "Content-Type": "application/json",
-    }
-    with httpx.Client(timeout=settings.subjective_grading_timeout_seconds) as client:
-        response = client.post(
-            f"{settings.subjective_grading_base_url.rstrip('/')}/chat/completions",
-            headers=headers,
-            json=payload,
+    config = llm_task_config(API_SUBJECTIVE_GRADING_TASK)
+    try:
+        parsed = OpenAICompatibleClient(config).request_json_completion_sync(
+            messages=[
+                {"role": "system", "content": grading_system_prompt(exam_context)},
+                {
+                    "role": "user",
+                    "content": grading_user_prompt(
+                        question=question,
+                        exam_context=exam_context,
+                        grading_rubric=grading_rubric,
+                        answer_text=answer_text,
+                    ),
+                },
+            ],
+            temperature=0.1,
+            use_json_response_format=False,
         )
-
-    response_payload = response.json() if response.content else {}
-    if response.status_code >= 400:
-        detail = response_payload.get("error", {}).get("message") or response_payload.get("detail") or "主观题判分失败"
-        raise RuntimeError(str(detail))
-
-    raw_text = ""
-    choices = response_payload.get("choices") if isinstance(response_payload, dict) else None
-    if isinstance(choices, list) and choices:
-        raw_text = str(((choices[0] or {}).get("message") or {}).get("content") or "")
-    parsed = extract_json_object(raw_text)
+    except LLMError as exc:
+        raise RuntimeError(exc.message) from exc
     return {
         "parsed": parsed,
     }

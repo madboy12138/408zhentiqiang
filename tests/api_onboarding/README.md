@@ -25,7 +25,7 @@ tests/api_onboarding/
 
 1. **dev stack 已启动**:`node scripts/dev-stack.mjs start` 让 API(8000)与 Agent(8100)都健康
 2. **PostgreSQL 可连**:agent 用 `postgresql+psycopg://postgres:postgres@127.0.0.1:5432/zhentiqiang`,migration 已 apply 到 head
-3. **LLM 配置可用**:`apps/agent/.env` 里 `DEEPSEEK_API_KEY` 是有效的 OpenRouter key,模型默认 `qwen/qwen-plus-2025-07-28`
+3. **LLM 配置可用**:`apps/agent/.env` 里 `LLM_AGENT_DEFAULT_API_KEY` 等 `LLM_AGENT_*` 是有效的 OpenRouter 配置,模型默认 `qwen/qwen-plus-2025-07-28`
 4. **网络对 OpenRouter 可达**:沙箱 / 容器环境下大概率不可达,需要在主机原生 shell 里跑
 
 ## 运行

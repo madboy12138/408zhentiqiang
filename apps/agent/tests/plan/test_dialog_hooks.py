@@ -31,7 +31,7 @@ def test_plan_dialog_hook_uses_generator_model_and_named_tool_choice(monkeypatch
             arguments={"should_speak": True, "message": "可以把跳过的任务放到下周。"},
         )
 
-    monkeypatch.setattr(dialog_hooks.settings, "deepseek_generator_model", "deepseek-v4-pro")
+    monkeypatch.setattr(dialog_hooks, "llm_task_model", lambda _task: "deepseek-v4-pro")
     monkeypatch.setattr(dialog_hooks.deepseek, "request_tool_completion", fake_request_tool_completion)
 
     message = dialog_hooks._generate_hook_message({"scenario": "skipped_current_week_transition"})
@@ -52,7 +52,7 @@ def test_plan_dialog_hook_uses_named_tool_choice_for_v4_flash(monkeypatch) -> No
             arguments={"should_speak": False, "message": ""},
         )
 
-    monkeypatch.setattr(dialog_hooks.settings, "deepseek_generator_model", "deepseek-v4-flash")
+    monkeypatch.setattr(dialog_hooks, "llm_task_model", lambda _task: "deepseek-v4-flash")
     monkeypatch.setattr(dialog_hooks.deepseek, "request_tool_completion", fake_request_tool_completion)
 
     message = dialog_hooks._generate_hook_message({"scenario": "low_practice_score"})

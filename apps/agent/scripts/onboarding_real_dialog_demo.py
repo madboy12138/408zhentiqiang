@@ -22,7 +22,7 @@ AGENT_ROOT = Path(__file__).resolve().parents[1]
 if str(AGENT_ROOT) not in sys.path:
     sys.path.insert(0, str(AGENT_ROOT))
 
-from app.core.config import settings
+from app.core.config import AGENT_DEFAULT_TASK, llm_task_config
 
 from scripts.onboarding_batch_probe import (
     _build_temp_session_factory,
@@ -85,8 +85,8 @@ def _print_message(msg: dict[str, Any]) -> None:
 
 
 async def main() -> int:
-    if not settings.deepseek_api_key:
-        print("DEEPSEEK_API_KEY 未配置，无法跑真实链路", file=sys.stderr)
+    if not llm_task_config(AGENT_DEFAULT_TASK).api_key:
+        print("LLM_AGENT_DEFAULT_API_KEY 未配置，无法跑真实链路", file=sys.stderr)
         return 2
 
     db_path = Path(tempfile.gettempdir()) / f"onboarding-real-demo-{uuid4().hex}.db"

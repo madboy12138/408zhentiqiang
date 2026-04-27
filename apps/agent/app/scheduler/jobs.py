@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.cards.plan_card import PLAN_CARD_DEFAULT_CONFIDENCE, PLAN_CARD_DEFAULT_MODE, PLAN_CARD_DEFAULT_SCOPE
 from app.cards.wrong_book_card import WRONG_BOOK_CARD_TYPE
-from app.core.config import settings
+from app.core.config import AGENT_GENERATOR_TASK, llm_task_model, settings
 from app.db.session import SessionLocal
 from app.generators.retrospective import RetrospectiveInput
 from app.models import (
@@ -539,7 +539,7 @@ def run_plan_expiry_job(
                     user_id=user_id,
                     diagnostic_test_id=None,
                     status="pending",
-                    model=settings.deepseek_generator_model,
+                    model=llm_task_model(AGENT_GENERATOR_TASK),
                     prompt_version=settings.llm_plan_prompt_version,
                     started_at=_utc(resolved_now),
                 )
@@ -627,7 +627,7 @@ def weekly_autopilot_generate(
                     user_id=user_id,
                     diagnostic_test_id=None,
                     status="pending",
-                    model=settings.deepseek_generator_model,
+                    model=llm_task_model(AGENT_GENERATOR_TASK),
                     prompt_version=settings.llm_plan_prompt_version,
                     started_at=_utc(resolved_now),
                     response_json={

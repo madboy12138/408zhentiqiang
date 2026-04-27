@@ -1,0 +1,2 @@
+-e ../../packages/zhentiqiang_llm
+-e .[dev]

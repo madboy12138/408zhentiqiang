@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app.api.v1 import cards, health, me, onboarding, scheduler, snippet, threads
-from app.core.config import effective_deepseek_model_config, settings
+from app.core.config import effective_llm_task_config, settings
 from app.db.bootstrap import load_model_modules
 from app.db.session import SessionLocal, ensure_dev_data
 from app.scheduler.runtime import get_scheduler_service
@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info(
-        "deepseek_model_config_loaded %s",
-        json.dumps(effective_deepseek_model_config(), ensure_ascii=False, sort_keys=True),
+        "llm_task_config_loaded %s",
+        json.dumps(effective_llm_task_config(), ensure_ascii=False, sort_keys=True),
     )
     ensure_dev_data()
     db: Session = SessionLocal()

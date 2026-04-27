@@ -7,18 +7,18 @@ import re
 from typing import Any
 
 STRICTNESS = ("strict", "normal", "loose")
-FIXED_OPENAI_API_KEY_ENV_NAMES = ("SUBJECTIVE_GRADING_DEEPSEEK_API_KEY", "OPENAI_API_KEY")
-GENERATION_OPENROUTER_API_KEY_ENV_NAMES = ("SUBJECTIVE_GRADING_OPENROUTER_API_KEY", "OPENROUTER_API_KEY")
-OCR_OPENROUTER_API_KEY_ENV_NAMES = ("SUBJECTIVE_GRADING_OCR_OPENROUTER_API_KEY", *GENERATION_OPENROUTER_API_KEY_ENV_NAMES)
-FIXED_OPENAI_API_KEY = next((os.getenv(name, "").strip() for name in FIXED_OPENAI_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
-FIXED_OPENAI_BASE_URL = "https://api.deepseek.com"
-DEFAULT_MODEL = "deepseek-reasoner"
-GENERATION_OPENROUTER_API_KEY = next((os.getenv(name, "").strip() for name in GENERATION_OPENROUTER_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
-GENERATION_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-GENERATION_OPENROUTER_MODEL = "google/gemini-3.1-pro-preview"
-OCR_OPENROUTER_API_KEY = next((os.getenv(name, "").strip() for name in OCR_OPENROUTER_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
-OCR_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-OCR_OPENROUTER_MODEL = "google/gemini-2.5-flash"
+GRADING_API_KEY_ENV_NAMES = ("LLM_API_SUBJECTIVE_GRADING_API_KEY",)
+RUBRIC_API_KEY_ENV_NAMES = ("LLM_API_RUBRIC_GENERATION_API_KEY",)
+OCR_API_KEY_ENV_NAMES = ("LLM_API_SUBJECTIVE_OCR_API_KEY",)
+GRADING_API_KEY = next((os.getenv(name, "").strip() for name in GRADING_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
+GRADING_BASE_URL = os.getenv("LLM_API_SUBJECTIVE_GRADING_BASE_URL", "").strip() or "https://api.deepseek.com"
+DEFAULT_MODEL = os.getenv("LLM_API_SUBJECTIVE_GRADING_MODEL", "").strip() or "deepseek-reasoner"
+RUBRIC_API_KEY = next((os.getenv(name, "").strip() for name in RUBRIC_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
+RUBRIC_BASE_URL = os.getenv("LLM_API_RUBRIC_GENERATION_BASE_URL", "").strip() or "https://openrouter.ai/api/v1"
+RUBRIC_MODEL = os.getenv("LLM_API_RUBRIC_GENERATION_MODEL", "").strip() or "google/gemini-3.1-pro-preview"
+OCR_API_KEY = next((os.getenv(name, "").strip() for name in OCR_API_KEY_ENV_NAMES if os.getenv(name, "").strip()), "")
+OCR_BASE_URL = os.getenv("LLM_API_SUBJECTIVE_OCR_BASE_URL", "").strip() or "https://openrouter.ai/api/v1"
+OCR_MODEL = os.getenv("LLM_API_SUBJECTIVE_OCR_MODEL", "").strip() or "google/gemini-2.5-flash"
 DEFAULT_TEMP = 0.1
 STATE_VERSION = 3
 
@@ -373,14 +373,14 @@ def ocr_user_prompt(title: str, stem: str) -> str:
 def call_ocr_model(image_bytes: bytes, mime_type: str, title: str, stem: str) -> tuple[dict[str, Any], dict[str, Any]]:
     from openai import OpenAI
 
-    api_key = require_api_key(OCR_OPENROUTER_API_KEY, OCR_OPENROUTER_API_KEY_ENV_NAMES, "OCR OpenRouter")
+    api_key = require_api_key(OCR_API_KEY, OCR_API_KEY_ENV_NAMES, "OCR OpenRouter")
     data_url = f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('ascii')}"
     client = OpenAI(
         api_key=api_key,
-        base_url=OCR_OPENROUTER_BASE_URL,
+        base_url=OCR_BASE_URL,
     )
     resp = client.chat.completions.create(
-        model=OCR_OPENROUTER_MODEL,
+        model=OCR_MODEL,
         temperature=0.0,
         response_format={"type": "json_object"},
         messages=[
@@ -409,8 +409,8 @@ def call_ocr_model(image_bytes: bytes, mime_type: str, title: str, stem: str) ->
         "parsed_json": parsed,
         "raw_response_text": raw,
         "request_id": getattr(resp, "_request_id", None),
-        "model": OCR_OPENROUTER_MODEL,
-        "base_url": OCR_OPENROUTER_BASE_URL,
+        "model": OCR_MODEL,
+        "base_url": OCR_BASE_URL,
     }
     return result, debug
 
@@ -577,13 +577,13 @@ def review_user_prompt(title: str, stem: str, ref: str, subqs: list[dict[str, An
 def generate_scoring_rules(temp: float, title: str, stem: str, ref: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     from openai import OpenAI
 
-    api_key = require_api_key(GENERATION_OPENROUTER_API_KEY, GENERATION_OPENROUTER_API_KEY_ENV_NAMES, "generation OpenRouter")
+    api_key = require_api_key(RUBRIC_API_KEY, RUBRIC_API_KEY_ENV_NAMES, "generation OpenRouter")
     client = OpenAI(
         api_key=api_key,
-        base_url=GENERATION_OPENROUTER_BASE_URL,
+        base_url=RUBRIC_BASE_URL,
     )
     resp = client.chat.completions.create(
-        model=GENERATION_OPENROUTER_MODEL,
+        model=RUBRIC_MODEL,
         temperature=temp,
         response_format={"type": "json_object"},
         messages=[
@@ -603,8 +603,8 @@ def generate_scoring_rules(temp: float, title: str, stem: str, ref: str) -> tupl
         "parsed_json": parsed,
         "raw_response_text": raw,
         "request_id": getattr(resp, "_request_id", None),
-        "model": GENERATION_OPENROUTER_MODEL,
-        "base_url": GENERATION_OPENROUTER_BASE_URL,
+        "model": RUBRIC_MODEL,
+        "base_url": RUBRIC_BASE_URL,
         "warnings": warnings,
         "summary": {
             "sub_question_count": len(generated_subqs),
@@ -749,19 +749,19 @@ def main() -> None:
             st.session_state["last_debug"] = None
             st.session_state["last_generation_debug"] = None
             st.rerun()
-        api_key = FIXED_OPENAI_API_KEY
-        base_url = FIXED_OPENAI_BASE_URL
+        api_key = GRADING_API_KEY
+        base_url = GRADING_BASE_URL
         st.session_state["model_name"] = DEFAULT_MODEL
-        st.text_input("OPENAI_API_KEY", value=api_key, type="password", disabled=True)
-        st.text_input("OPENAI_BASE_URL", value=base_url, disabled=True)
+        st.text_input("LLM_API_SUBJECTIVE_GRADING_API_KEY", value=api_key, type="password", disabled=True)
+        st.text_input("LLM_API_SUBJECTIVE_GRADING_BASE_URL", value=base_url, disabled=True)
         st.text_input("模型名", value=st.session_state["model_name"], disabled=True)
         st.caption("正式判分与一致性复核固定使用 DeepSeek。")
         st.caption("密钥从环境变量读取，不再在仓库中保存。")
-        st.caption(f"DeepSeek：{' / '.join(FIXED_OPENAI_API_KEY_ENV_NAMES)}")
-        st.caption(f"规则生成：{' / '.join(GENERATION_OPENROUTER_API_KEY_ENV_NAMES)}")
-        st.caption(f"OCR：{' / '.join(OCR_OPENROUTER_API_KEY_ENV_NAMES)}")
-        st.caption(f"评分规则草稿自动生成固定使用 OpenRouter：{GENERATION_OPENROUTER_MODEL}")
-        st.caption(f"手写作答 OCR 固定使用 OpenRouter：{OCR_OPENROUTER_MODEL}")
+        st.caption(f"DeepSeek：{' / '.join(GRADING_API_KEY_ENV_NAMES)}")
+        st.caption(f"规则生成：{' / '.join(RUBRIC_API_KEY_ENV_NAMES)}")
+        st.caption(f"OCR：{' / '.join(OCR_API_KEY_ENV_NAMES)}")
+        st.caption(f"评分规则草稿自动生成固定使用 OpenRouter：{RUBRIC_MODEL}")
+        st.caption(f"手写作答 OCR 固定使用 OpenRouter：{OCR_MODEL}")
         st.session_state["temperature"] = st.slider("temperature", 0.0, 1.0, float(st.session_state.get("temperature", DEFAULT_TEMP)), 0.05)
         st.code("streamlit run subjective_grading_demo.py", language="bash")
 
@@ -944,7 +944,7 @@ def main() -> None:
                 st.session_state["last_debug"] = {"parsed_json": out, "precheck_hints": precheck(subqs, student), "raw_response_text": "", "request_id": None}
                 st.rerun()
             if not api_key:
-                st.error(f"未检测到 OPENAI_API_KEY，请先设置环境变量：{', '.join(FIXED_OPENAI_API_KEY_ENV_NAMES)}。")
+                st.error(f"未检测到 LLM_API_SUBJECTIVE_GRADING_API_KEY，请先设置环境变量：{', '.join(GRADING_API_KEY_ENV_NAMES)}。")
             else:
                 with st.spinner("正在按小问切分并判分..."):
                     try:

@@ -23,7 +23,7 @@
 cd apps/agent
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8100
 ```
 
@@ -39,7 +39,7 @@ npm run test:agent
 
 `npm run dev:agent:start` 会在前台以固定端口 `8100` 启动 Agent；`npm run dev:agent:logs` 会后台启动并写入 `artifacts/logs/agent-8100.*.log`。
 
-`apps/agent/.env` 的值优先级高于当前 shell 环境变量；本地更新 `DEEPSEEK_API_KEY` 后需重启 Agent 进程。
+`apps/agent/.env` 的值优先级高于当前 shell 环境变量；本地更新 `LLM_AGENT_*` 后需重启 Agent 进程。
 
 ## 本地脚本
 

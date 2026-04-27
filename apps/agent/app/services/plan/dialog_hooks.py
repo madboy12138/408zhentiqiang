@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import AGENT_GENERATOR_TASK, llm_task_model, settings
 from app.core.time import now_utc
 from app.models import Message, PlanTask, StudyPlan, Thread, UserProfile
 from app.prompts import load_prompt
@@ -207,7 +207,7 @@ def _build_messages(*, prompt_body: str, payload: dict) -> list[dict]:
 
 async def _request_hook_message_async(payload: dict) -> str | None:
     prompt_meta, prompt_body = load_prompt("plan_dialog_hooks.md")
-    model = settings.deepseek_generator_model
+    model = llm_task_model(AGENT_GENERATOR_TASK)
     tool_call = await deepseek.request_tool_completion(
         messages=_build_messages(prompt_body=prompt_body, payload={**payload, "prompt_version": prompt_meta.get("version")}),
         tools=[_HOOK_TOOL],
@@ -217,6 +217,7 @@ async def _request_hook_message_async(payload: dict) -> str | None:
         model=model,
         tool_choice=HOOK_TOOL_CHOICE,
         thinking=HOOK_THINKING_DISABLED,
+        task=AGENT_GENERATOR_TASK,
     )
     if tool_call.name != HOOK_TOOL_NAME:
         return None

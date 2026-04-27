@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.core.config import AGENT_CONVERSATION_TASK, llm_task_model
 from app.api.v1 import snippet as snippet_module
 from app.services import deepseek
 from tests.helpers import auth_headers
@@ -51,9 +52,10 @@ def test_snippet_question_calls_deepseek_and_returns_answer(app_client, monkeypa
     assert response.status_code == 200
     body = response.json()
     assert body["answer_md"].startswith("这段强调")
-    assert body["model"] == snippet_module.settings.deepseek_conversation_model
+    expected_model = llm_task_model(AGENT_CONVERSATION_TASK)
+    assert body["model"] == expected_model
     assert isinstance(body["latency_ms"], int)
-    assert captured["model"] == snippet_module.settings.deepseek_conversation_model
+    assert captured["model"] == expected_model
     user_content = captured["messages"][1]["content"]
     assert "x" * snippet_module.SELECTION_TEXT_MAX_CHARS in user_content
     assert "x" * (snippet_module.SELECTION_TEXT_MAX_CHARS + 1) not in user_content

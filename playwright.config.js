@@ -37,15 +37,16 @@ const webPort = new URL(webBaseUrl).port
 const adminPort = new URL(adminBaseUrl).port
 const aiMockPort = new URL(aiMockBaseUrl).port
 const aiMockEnv = {
-  SUBJECTIVE_OCR_API_KEY: 'e2e-dummy-key',
-  SUBJECTIVE_OCR_BASE_URL: aiMockBaseUrl,
-  SUBJECTIVE_OCR_MODEL: 'e2e-ai-mock',
-  SUBJECTIVE_GRADING_API_KEY: 'e2e-dummy-key',
-  SUBJECTIVE_GRADING_BASE_URL: aiMockBaseUrl,
-  SUBJECTIVE_GRADING_MODEL: 'e2e-ai-mock',
-  RUBRIC_GENERATION_API_KEY: 'e2e-dummy-key',
-  RUBRIC_GENERATION_BASE_URL: aiMockBaseUrl,
-  RUBRIC_GENERATION_MODEL: 'e2e-ai-mock'
+  LLM_API_SUBJECTIVE_OCR_API_KEY: 'e2e-dummy-key',
+  LLM_API_SUBJECTIVE_OCR_BASE_URL: aiMockBaseUrl,
+  LLM_API_SUBJECTIVE_OCR_MODEL: 'e2e-ai-mock',
+  LLM_API_SUBJECTIVE_OCR_TRUST_ENV: 'false',
+  LLM_API_SUBJECTIVE_GRADING_API_KEY: 'e2e-dummy-key',
+  LLM_API_SUBJECTIVE_GRADING_BASE_URL: aiMockBaseUrl,
+  LLM_API_SUBJECTIVE_GRADING_MODEL: 'e2e-ai-mock',
+  LLM_API_RUBRIC_GENERATION_API_KEY: 'e2e-dummy-key',
+  LLM_API_RUBRIC_GENERATION_BASE_URL: aiMockBaseUrl,
+  LLM_API_RUBRIC_GENERATION_MODEL: 'e2e-ai-mock'
 }
 const desktopBrowserUse = resolveDesktopBrowserUse({ label: 'root-playwright' })
 

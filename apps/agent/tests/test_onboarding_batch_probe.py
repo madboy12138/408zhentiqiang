@@ -40,7 +40,7 @@ def test_redact_secrets_masks_openrouter_key_shape() -> None:
 
 
 def test_configure_openrouter_requires_env_key(monkeypatch, tmp_path) -> None:
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_AGENT_DEFAULT_API_KEY", raising=False)
     config = probe.BatchConfig(
         case_count=1,
         seed=408,
@@ -55,7 +55,7 @@ def test_configure_openrouter_requires_env_key(monkeypatch, tmp_path) -> None:
         plan_timeout_seconds=90,
     )
 
-    with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY"):
+    with pytest.raises(RuntimeError, match="LLM_AGENT_DEFAULT_API_KEY"):
         probe.configure_openrouter(config)
 
 

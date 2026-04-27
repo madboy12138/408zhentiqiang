@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import select
 
-from app.core.config import settings
+from app.core.config import AGENT_DEFAULT_TASK, llm_task_config, settings
 from app.models import DailyRetrospective, Message, PlanAdjustmentCandidate, StudyPlan, Thread, UserProfile
 from app.orchestrator.graph import build_agent_graph
 from app.orchestrator.nodes.conversation import converse_with_llm
@@ -45,8 +45,8 @@ class _NoImmersionState:
 def _require_live_llm() -> None:
     if os.environ.get("RUN_LIVE_LLM") != "1":
         pytest.skip("set RUN_LIVE_LLM=1 to run live LLM smoke tests")
-    if not settings.deepseek_api_key.strip():
-        pytest.skip("DEEPSEEK_API_KEY is required for live LLM smoke tests")
+    if not llm_task_config(AGENT_DEFAULT_TASK).api_key.strip():
+        pytest.skip("LLM_AGENT_DEFAULT_API_KEY is required for live LLM smoke tests")
 
 
 def _patch_graph_runtime(monkeypatch, SessionLocal) -> None:

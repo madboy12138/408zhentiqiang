@@ -15,7 +15,7 @@ from app.cards.plan_card import (
     PLAN_CARD_DEFAULT_SCOPE,
 )
 from app.cards.self_assessment import SECTIONS, SELF_ASSESSMENT_EXAM_CODE
-from app.core.config import settings
+from app.core.config import AGENT_GENERATOR_TASK, llm_task_model, settings
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.db.session import SessionLocal
@@ -81,7 +81,7 @@ def create_pending_plan_card(
         diagnostic_test_id=UUID(str(diagnostic_test_id)) if diagnostic_test_id else None,
         status="pending",
         mode=mode,
-        model=settings.deepseek_generator_model,
+        model=llm_task_model(AGENT_GENERATOR_TASK),
         prompt_version=settings.llm_plan_prompt_version,
         started_at=now_utc(),
     )
@@ -835,7 +835,7 @@ def regenerate_plan(db: Session, *, user_id: int, diagnostic_test_id: str) -> Pl
         diagnostic_test_id=UUID(str(diagnostic_test_id)),
         status="pending",
         mode="weekly",
-        model=settings.deepseek_generator_model,
+        model=llm_task_model(AGENT_GENERATOR_TASK),
         prompt_version=settings.llm_plan_prompt_version,
         started_at=now_utc(),
     )

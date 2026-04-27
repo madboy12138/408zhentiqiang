@@ -8,7 +8,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import AGENT_DEFAULT_TASK, llm_task_model, settings
 from app.core.time import now_utc
 from app.models import ConceptExplanation
 from app.services import deepseek
@@ -24,6 +24,7 @@ def _run_json_completion(messages: list[dict], *, timeout_seconds: int) -> dict:
             messages=messages,
             timeout_seconds=timeout_seconds,
             temperature=0.2,
+            task=AGENT_DEFAULT_TASK,
         )
     )
 
@@ -50,7 +51,7 @@ def generate_concept_explanation_via_llm(*, point: SyllabusPoint) -> str:
     )
     explanation_md = str(raw.get("explanation_md") or "").strip()
     if not explanation_md:
-        raise deepseek.DeepSeekError("invalid_json", "DeepSeek 未返回 explanation_md")
+        raise deepseek.DeepSeekError("invalid_json", "LLM 未返回 explanation_md")
     return explanation_md
 
 
@@ -62,7 +63,7 @@ def _build_explanation(*, point: SyllabusPoint, explanation_md: str, is_shared: 
         subject=point["subject"],
         chapter=point["chapter"],
         explanation_md=explanation_md,
-        model=settings.deepseek_model,
+        model=llm_task_model(AGENT_DEFAULT_TASK),
         prompt_version=CONCEPT_PROMPT_VERSION,
         is_shared=is_shared,
         generated_at=now_utc(),

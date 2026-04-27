@@ -26,13 +26,22 @@ REPO_ROOT = AGENT_ROOT.parents[1]
 if str(AGENT_ROOT) not in sys.path:
     sys.path.insert(0, str(AGENT_ROOT))
 
-from app.core.config import settings
+from app.core.config import (
+    AGENT_CONVERSATION_TASK,
+    AGENT_DEFAULT_TASK,
+    AGENT_GENERATOR_TASK,
+    AGENT_ROUTER_TASK,
+    llm_task_model,
+    reload_llm_settings,
+    settings,
+)
 from app.db.base import Base
 from app.db.bootstrap import load_model_modules
 from app.models import Message, PlanGeneration, PlanTask, SelfAssessment, StudyPlan, Thread, UserProfile
 from app.services import background_tasks, deepseek
 from app.services.thread_service import create_or_get_thread, ensure_initial_home_messages
 from app.services.inline.thread_io import write_user_message
+from zhentiqiang_llm import task_env_prefix
 from app.services.onboarding.state import load_state
 from app.services.onboarding_service import derive_onboarding_stage
 
@@ -283,18 +292,19 @@ def generate_cases(count: int = DEFAULT_CASE_COUNT, seed: int = DEFAULT_SEED) ->
 def configure_openrouter(config: BatchConfig, *, require_api_key: bool = True) -> None:
     from app.services.plan import llm as plan_llm
 
-    api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    api_key_env_name = "LLM_AGENT_DEFAULT_API_KEY"
+    api_key = os.environ.get(api_key_env_name, "").strip()
     if require_api_key and not api_key:
-        raise RuntimeError("OPENROUTER_API_KEY is required")
+        raise RuntimeError(f"{api_key_env_name} is required")
 
-    settings.deepseek_api_key = api_key
-    settings.deepseek_base_url = config.base_url.rstrip("/")
-    settings.deepseek_model = config.model
-    settings.deepseek_router_model = config.model
-    settings.deepseek_generator_model = config.model
-    settings.deepseek_conversation_model = config.model
+    for task in (AGENT_DEFAULT_TASK, AGENT_ROUTER_TASK, AGENT_GENERATOR_TASK, AGENT_CONVERSATION_TASK):
+        prefix = task_env_prefix(task)
+        os.environ[f"{prefix}_API_KEY"] = api_key
+        os.environ[f"{prefix}_BASE_URL"] = config.base_url.rstrip("/")
+        os.environ[f"{prefix}_MODEL"] = config.model
     settings.onboarding_dialog_llm_timeout_seconds = config.onboarding_timeout_seconds
     settings.llm_plan_timeout_seconds = config.plan_timeout_seconds
+    reload_llm_settings(env_file=None, dotenv_overrides_env=False)
     plan_llm.PLAN_THINKING_DISABLED = None
 
 
@@ -331,7 +341,8 @@ async def preflight_openrouter() -> dict[str, Any]:
         tool_choice={"type": "function", "function": {"name": "submit_probe"}},
         timeout_seconds=20,
         temperature=0,
-        model=settings.deepseek_generator_model,
+        model=llm_task_model(AGENT_GENERATOR_TASK),
+        task=AGENT_GENERATOR_TASK,
     )
     return {
         "status": "passed",

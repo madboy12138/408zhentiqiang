@@ -530,19 +530,19 @@ async function commandDoctor() {
         : '<unset>'
     }`
   )
-  const agentDotenvDeepseekApiKey = readDotenvValue(path.join(agentDir, '.env'), 'DEEPSEEK_API_KEY')
-  const shellDeepseekApiKey = String(process.env.DEEPSEEK_API_KEY || '').trim()
-  console.log(`[doctor] shell DEEPSEEK_API_KEY: ${formatSecretFingerprint(shellDeepseekApiKey)}`)
-  console.log(`[doctor] apps/agent/.env DEEPSEEK_API_KEY: ${formatSecretFingerprint(agentDotenvDeepseekApiKey)}`)
-  if (agentDotenvDeepseekApiKey) {
-    console.log('[doctor] Agent DeepSeek key 来源: apps/agent/.env')
-    if (shellDeepseekApiKey && shellDeepseekApiKey !== agentDotenvDeepseekApiKey) {
-      console.log('[doctor] DeepSeek key 提示: apps/agent/.env 将覆盖 shell DEEPSEEK_API_KEY')
+  const agentDotenvDefaultApiKey = readDotenvValue(path.join(agentDir, '.env'), 'LLM_AGENT_DEFAULT_API_KEY')
+  const shellDefaultApiKey = String(process.env.LLM_AGENT_DEFAULT_API_KEY || '').trim()
+  console.log(`[doctor] shell LLM_AGENT_DEFAULT_API_KEY: ${formatSecretFingerprint(shellDefaultApiKey)}`)
+  console.log(`[doctor] apps/agent/.env LLM_AGENT_DEFAULT_API_KEY: ${formatSecretFingerprint(agentDotenvDefaultApiKey)}`)
+  if (agentDotenvDefaultApiKey) {
+    console.log('[doctor] Agent LLM default key 来源: apps/agent/.env')
+    if (shellDefaultApiKey && shellDefaultApiKey !== agentDotenvDefaultApiKey) {
+      console.log('[doctor] LLM key 提示: apps/agent/.env 将覆盖 shell LLM_AGENT_DEFAULT_API_KEY')
     }
-  } else if (shellDeepseekApiKey) {
-    console.log('[doctor] Agent DeepSeek key 来源: shell DEEPSEEK_API_KEY')
+  } else if (shellDefaultApiKey) {
+    console.log('[doctor] Agent LLM default key 来源: shell LLM_AGENT_DEFAULT_API_KEY')
   } else {
-    console.log('[doctor] Agent DeepSeek key 来源: <unset>')
+    console.log('[doctor] Agent LLM default key 来源: <unset>')
   }
 
   for (const { service, runtime } of runtimeStatuses) {

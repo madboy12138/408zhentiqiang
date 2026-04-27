@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -15,7 +16,13 @@ from uuid import uuid4
 from sqlalchemy import create_engine, delete, event, func, inspect, select, text
 from sqlalchemy.orm import sessionmaker
 
-from app.core.config import settings
+from app.core.config import (
+    AGENT_CONVERSATION_TASK,
+    llm_task_model,
+    reload_llm_settings,
+    settings,
+)
+from zhentiqiang_llm import task_env_prefix
 from app.db.base import Base
 from app.db.bootstrap import load_model_modules
 from app.db.session import build_sync_database_url
@@ -363,7 +370,7 @@ def run_load(
             engine, SessionLocal = _build_temp_session_factory(db_path)
         _patch_runtime(SessionLocal)
         thread_ids, seeded_user_ids = _seed_users(SessionLocal, users=users, run_id=run_id)
-        active_conversation_model = conversation_model or settings.deepseek_conversation_model
+        active_conversation_model = conversation_model or llm_task_model(AGENT_CONVERSATION_TASK)
         scenarios = []
         if llm_calls:
             rounds = max(1, min(int(conversation_rounds or 1), 5))
@@ -438,7 +445,8 @@ def main() -> int:
 
     users = max(1, min(int(args.users or 50), 200))
     if args.conversation_model:
-        settings.deepseek_conversation_model = str(args.conversation_model)
+        os.environ[f"{task_env_prefix(AGENT_CONVERSATION_TASK)}_MODEL"] = str(args.conversation_model)
+        reload_llm_settings(env_file=None, dotenv_overrides_env=False)
     database_url = args.database_url or (settings.database_url if args.llm_calls else None)
     report = run_load(
         users=users,

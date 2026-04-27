@@ -10,7 +10,7 @@ from fastapi import status
 from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core.config import AGENT_DEFAULT_TASK, llm_task_model, settings
 from app.core.errors import api_error
 from app.core.time import now_utc
 from app.db.session import SessionLocal
@@ -319,7 +319,7 @@ def _create_assistant_placeholder(*, thread_id, user_id: int, user_message_id, p
             content=[],
             meta={
                 **prompt_meta,
-                "model": settings.deepseek_model,
+                "model": llm_task_model(AGENT_DEFAULT_TASK),
                 "context_snapshot_ref": str(user_message_id),
             },
         )

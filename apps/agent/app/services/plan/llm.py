@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from sqlalchemy import select
 
 from app.cards.self_assessment import SECTIONS
-from app.core.config import settings
+from app.core.config import AGENT_GENERATOR_TASK, llm_task_model, settings
 from app.core.time import now_utc
 from app.db.session import SessionLocal
 from app.models import DiagnosticTest, SelfAssessment, StudyPlan, UserKnowledgeState, UserProfile
@@ -33,7 +33,7 @@ PLAN_TOOL_CHOICE = {"type": "function", "function": {"name": PLAN_TOOL_NAME}}
 LONG_TERM_OUTLINE_TOOL_CHOICE = {"type": "function", "function": {"name": LONG_TERM_OUTLINE_TOOL_NAME}}
 PLAN_THINKING_DISABLED = {"type": "disabled"}
 PLAN_USER_MESSAGES = {
-    "http_400": "计划生成模型配置不兼容，请检查 DeepSeek 模型配置后重新生成。",
+    "http_400": "计划生成模型配置不兼容，请检查 LLM 模型配置后重新生成。",
     "timeout": "计划生成超时，请稍后重新生成。",
     "missing_tool_call": "计划生成结果不完整，请点击重新生成。",
     "model_tool_calling_unsupported": "当前计划生成模型不支持工具调用，请联系管理员检查 LLM 配置。",
@@ -634,18 +634,18 @@ def _validate_plan_application_rules(
 
 def _validated_tool_arguments(tool_call: ToolCall) -> dict:
     if tool_call.name != PLAN_TOOL_NAME:
-        raise DeepSeekError("unexpected_tool_call", "DeepSeek 返回了不支持的计划生成 tool_call")
+        raise DeepSeekError("unexpected_tool_call", "LLM 返回了不支持的计划生成 tool_call")
     return tool_call.arguments
 
 
 def _validated_long_term_outline_tool_arguments(tool_call: ToolCall) -> dict:
     if tool_call.name != LONG_TERM_OUTLINE_TOOL_NAME:
-        raise DeepSeekError("unexpected_tool_call", "DeepSeek 返回了不支持的长期计划 tool_call")
+        raise DeepSeekError("unexpected_tool_call", "LLM 返回了不支持的长期计划 tool_call")
     return tool_call.arguments
 
 
 async def _request_plan_tool(messages: list[dict], *, max_retries: int | None = None) -> dict:
-    model = settings.deepseek_generator_model
+    model = llm_task_model(AGENT_GENERATOR_TASK)
     effective_max_retries = max_retries
     if effective_max_retries is None:
         effective_max_retries = max(1, int(settings.llm_plan_max_retries))
@@ -658,12 +658,13 @@ async def _request_plan_tool(messages: list[dict], *, max_retries: int | None = 
         model=model,
         tool_choice=PLAN_TOOL_CHOICE,
         thinking=PLAN_THINKING_DISABLED,
+        task=AGENT_GENERATOR_TASK,
     )
     return _validated_tool_arguments(tool_call)
 
 
 async def _request_long_term_outline_tool(messages: list[dict], *, max_retries: int | None = None) -> dict:
-    model = settings.deepseek_generator_model
+    model = llm_task_model(AGENT_GENERATOR_TASK)
     effective_max_retries = max_retries
     if effective_max_retries is None:
         effective_max_retries = max(1, int(settings.llm_plan_max_retries))
@@ -676,6 +677,7 @@ async def _request_long_term_outline_tool(messages: list[dict], *, max_retries: 
         model=model,
         tool_choice=LONG_TERM_OUTLINE_TOOL_CHOICE,
         thinking=PLAN_THINKING_DISABLED,
+        task=AGENT_GENERATOR_TASK,
     )
     return _validated_long_term_outline_tool_arguments(tool_call)
 
@@ -745,7 +747,7 @@ async def generate_long_term_outline_preview(
     phase_windows = _long_term_phase_windows(valid_from=start_date, exam_date=exam_date)
     request_json = {
         "prompt_version": prompt_meta.get("version") or settings.llm_plan_prompt_version,
-        "model": settings.deepseek_generator_model,
+        "model": llm_task_model(AGENT_GENERATOR_TASK),
         "tool_calling": True,
         "thinking": PLAN_THINKING_DISABLED,
         "valid_from": start_date.isoformat(),
@@ -811,7 +813,7 @@ async def generate_plan_preview(
     context["plan_rules"]["skipped_current_week"] = week_window.skipped_current_week
     request_json = {
         "prompt_version": prompt_meta.get("version") or settings.llm_plan_prompt_version,
-        "model": settings.deepseek_generator_model,
+        "model": llm_task_model(AGENT_GENERATOR_TASK),
         "tool_calling": True,
         "thinking": PLAN_THINKING_DISABLED,
         "valid_from": week_window.valid_from.isoformat(),

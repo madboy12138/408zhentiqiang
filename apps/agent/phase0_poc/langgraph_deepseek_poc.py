@@ -14,7 +14,7 @@ Phase 0 POC: LangGraph + DeepSeek V4 + PostgresSaver
 - Conversation = deepseek-v4-pro（主对话，thinking 可选）
 
 使用：
-    export DEEPSEEK_API_KEY=sk-...
+    export LLM_AGENT_DEFAULT_API_KEY=sk-...
     export POC_POSTGRES_URL=postgresql://user:pass@localhost:5432/kaoyan_agent_poc
 
     pip install langgraph langchain-deepseek langgraph-checkpoint-postgres pydantic "psycopg[binary]"
@@ -35,6 +35,8 @@ from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.postgres import PostgresSaver
 from langchain_deepseek import ChatDeepSeek
 from pydantic import BaseModel
+
+LLM_API_KEY_ENV = "LLM_AGENT_DEFAULT_API_KEY"
 
 
 # ---------------------------------------------------------------
@@ -205,9 +207,11 @@ def smoke_deepseek():
 # ---------------------------------------------------------------
 
 def main():
-    if not os.getenv("DEEPSEEK_API_KEY"):
-        print("❌ DEEPSEEK_API_KEY 未设置", file=sys.stderr)
+    api_key = os.getenv(LLM_API_KEY_ENV)
+    if not api_key:
+        print(f"❌ {LLM_API_KEY_ENV} 未设置", file=sys.stderr)
         sys.exit(1)
+    os.environ["DEEPSEEK_API_KEY"] = api_key
 
     postgres_url = os.getenv("POC_POSTGRES_URL")
     if not postgres_url:
@@ -291,7 +295,7 @@ if __name__ == "__main__":
 #     return ChatOpenAI(
 #         model="deepseek-v4-flash",
 #         base_url="https://api.deepseek.com",
-#         api_key=os.environ["DEEPSEEK_API_KEY"],
+#         api_key=os.environ["LLM_AGENT_DEFAULT_API_KEY"],
 #         temperature=0,
 #         max_tokens=50,
 #     )

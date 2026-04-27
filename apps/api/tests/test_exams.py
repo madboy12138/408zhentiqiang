@@ -34,7 +34,6 @@ class ExamsApiTestCase(unittest.TestCase):
         self.temp_upload_dir = tempfile.TemporaryDirectory(prefix="exam-upload-tests-")
         self.original_upload_root = settings.upload_root
         self.original_exam_subjective_upload_dir = settings.exam_subjective_upload_dir
-        self.original_subjective_ocr_api_key = settings.subjective_ocr_api_key
         self.original_subjective_session_local = subjective_grading_service.SessionLocal
         settings.upload_root = self.temp_upload_dir.name
         settings.exam_subjective_upload_dir = "subjective-ocr"
@@ -70,7 +69,6 @@ class ExamsApiTestCase(unittest.TestCase):
         self.engine.dispose()
         settings.upload_root = self.original_upload_root
         settings.exam_subjective_upload_dir = self.original_exam_subjective_upload_dir
-        settings.subjective_ocr_api_key = self.original_subjective_ocr_api_key
         subjective_grading_service.SessionLocal = self.original_subjective_session_local
         self.temp_upload_dir.cleanup()
         if os.path.exists(self.temp_db.name):
@@ -931,8 +929,6 @@ class ExamsApiTestCase(unittest.TestCase):
             headers=headers,
         )
         session_id = create_response.json()["session"]["id"]
-        settings.subjective_ocr_api_key = ""
-
         response = self.client.post(
             f"{settings.api_v1_prefix}/exams/sessions/{session_id}/answers/q_exam_subjective_41/image",
             files={"file": ("answer.png", b"\x89PNG\r\n\x1a\nmock", "image/png")},
