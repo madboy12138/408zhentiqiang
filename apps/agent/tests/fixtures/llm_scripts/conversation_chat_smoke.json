@@ -1,0 +1,38 @@
+{
+  "name": "conversation_chat_smoke",
+  "description": "Minimal replay script for a router decision followed by a chat tool call.",
+  "steps": [
+    {
+      "id": "route-user-message",
+      "method": "chat_completion_json",
+      "expect": {
+        "last_message_contains": "今天不想写题",
+        "tools_include": ["route_request"]
+      },
+      "response": {
+        "json": {
+          "route_kind": "chat",
+          "target_card_type": null,
+          "generator_input": {},
+          "reason": "user_prefers_light_practice"
+        }
+      }
+    },
+    {
+      "id": "push-chat-message",
+      "method": "chat_completion_tool",
+      "expect": {
+        "tools_include": ["push_chat_message"]
+      },
+      "response": {
+        "tool_call": {
+          "id": "call-scripted-chat-1",
+          "name": "push_chat_message",
+          "arguments": {
+            "chat_message": "可以，今天先降强度，做一组轻量复习。"
+          }
+        }
+      }
+    }
+  ]
+}
