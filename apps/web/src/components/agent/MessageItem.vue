@@ -57,7 +57,7 @@ const emit = defineEmits(['select-chip', 'close-followup'])
               v-if="message.role === 'user' && block.part.type === 'text'"
               class="user-text"
             >{{ block.part.text }}</pre>
-            <MarkdownPart v-else-if="block.part.type === 'text'" :text="block.part.text" />
+            <MarkdownPart v-else-if="block.part.type === 'text'" :text="block.part.displayText ?? block.part.text" />
             <ChipsPart
               v-else-if="block.part.type === 'chips'"
               :part="block.part"

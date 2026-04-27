@@ -1,6 +1,33 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAgentInlineStore } from '../../../src/stores/useAgentInlineStore.js'
+
+function installManualAnimationFrame() {
+  const callbacks = []
+  let now = 0
+  vi.stubGlobal(
+    'requestAnimationFrame',
+    vi.fn((callback) => {
+      callbacks.push(callback)
+      return callbacks.length
+    })
+  )
+  vi.stubGlobal(
+    'cancelAnimationFrame',
+    vi.fn((id) => {
+      callbacks[id - 1] = null
+    })
+  )
+  return {
+    step(elapsedMs = 16) {
+      now += elapsedMs
+      const callback = callbacks.shift()
+      if (typeof callback === 'function') {
+        callback(now)
+      }
+    }
+  }
+}
 
 describe('useAgentInlineStore', () => {
   let store
@@ -11,6 +38,7 @@ describe('useAgentInlineStore', () => {
   })
 
   it('merges text deltas, appends followup actions, and finishes the active assistant message', () => {
+    const raf = installManualAnimationFrame()
     store.handleStreamEvent(
       'message.start',
       {
@@ -76,6 +104,10 @@ describe('useAgentInlineStore', () => {
         actions: [{ action_id: 'copy_answer', label: '复制回答', enabled: true }]
       }
     ])
+    expect(store.messages.value[0].parts[0].displayText).toBe('')
+    raf.step()
+    raf.step(1000)
+    expect(store.messages.value[0].parts[0].displayText).toBe('先找到前驱结点')
   })
 
   it('stores chips deltas on inline messages', () => {
@@ -151,7 +183,7 @@ describe('useAgentInlineStore', () => {
       message_id: 'assistant-tool',
       index: 1,
       type: 'text',
-      text_delta: '今天有 2 项计划。'
+      text: '今天有 2 项计划。'
     })
 
     expect(store.messages.value[0].parts).toEqual([
@@ -241,6 +273,7 @@ describe('useAgentInlineStore', () => {
   })
 
   it('marks the assistant message cancelled when message.end carries user_cancelled', () => {
+    installManualAnimationFrame()
     store.handleStreamEvent('message.start', { message_id: 'assistant-cancel', role: 'assistant' }, { eventId: '1' })
     store.handleStreamEvent('content.delta', {
       message_id: 'assistant-cancel',
@@ -258,6 +291,7 @@ describe('useAgentInlineStore', () => {
 
     expect(store.messages.value[0].status).toBe('cancelled')
     expect(store.messages.value[0].stopReason).toBe('user_cancelled')
+    expect(store.messages.value[0].parts[0].displayText).toBe('部分回答')
     expect(store.activeMessageId.value).toBe('')
     expect(store.hasInProgressTurn.value).toBe(false)
   })

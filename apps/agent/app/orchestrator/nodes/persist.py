@@ -18,6 +18,7 @@ from app.services.thread_events import (
     emit_assistant_message,
     find_owned_card,
     patch_message_card,
+    with_card_intro_text,
 )
 
 
@@ -110,6 +111,7 @@ def _patch_placeholder_message(
     if message.thread_id != thread.id or int(message.user_id) != int(user_id) or message.role != "assistant":
         raise api_error(status.HTTP_409_CONFLICT, "message_mismatch", "占位消息不属于当前会话")
 
+    content = with_card_intro_text(content)
     validate_message_content(content)
     message.content = content
     events: list[StreamEvent] = []

@@ -1,6 +1,25 @@
 import { computed, ref } from 'vue'
+import * as typewriter from './_typewriter.js'
 
 const DEFERRED_NOTIFICATION_LIMIT = 20
+
+function setPartDisplayText(part, text) {
+  if (!part) return
+  Object.defineProperty(part, 'displayText', {
+    value: String(text ?? ''),
+    writable: true,
+    configurable: true,
+    enumerable: false
+  })
+}
+
+function flushMessageTextParts(message) {
+  for (const part of message?.parts || []) {
+    if (part?.type === 'text') {
+      typewriter.flushImmediately(part)
+    }
+  }
+}
 
 export function createThreadState() {
   const thread = ref(null)
@@ -186,7 +205,8 @@ export function createThreadState() {
     const message = ensureMessage(messageId)
     if (!message) return
 
-    const deltaText = String(payload?.text_delta ?? payload?.text ?? '')
+    const hasTextDelta = payload?.text_delta !== undefined && payload?.text_delta !== null
+    const deltaText = String(hasTextDelta ? payload.text_delta : payload?.text ?? '')
     if (!deltaText) return
 
     message.text += deltaText
@@ -194,12 +214,19 @@ export function createThreadState() {
     const existingPart = message.parts[partIndex]
     if (existingPart?.type === 'text') {
       existingPart.text += deltaText
+      if (!hasTextDelta) {
+        setPartDisplayText(existingPart, existingPart.text)
+      }
+      typewriter.register({ part: existingPart, message })
       return
     }
-    message.parts.splice(partIndex, 0, {
+    const part = {
       type: 'text',
       text: deltaText
-    })
+    }
+    setPartDisplayText(part, hasTextDelta ? '' : deltaText)
+    message.parts.splice(partIndex, 0, part)
+    typewriter.register({ part, message })
   }
 
   function appendFollowupActions(payload = {}) {
@@ -387,8 +414,11 @@ export function createThreadState() {
     if (!message) return
 
     const stopReason = String(payload?.stop_reason || 'complete')
-    message.status = stopReason === 'user_cancelled' ? 'cancelled' : 'done'
     message.stopReason = stopReason
+    message.status = stopReason === 'user_cancelled' ? 'cancelled' : 'done'
+    if (stopReason !== 'complete') {
+      flushMessageTextParts(message)
+    }
     if (payload?.finished_at !== undefined) {
       message.finishedAt = String(payload.finished_at || '')
     }

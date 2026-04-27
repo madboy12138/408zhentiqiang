@@ -36,7 +36,7 @@ from app.services.review_service import (
     maybe_sync_wrong_book_card_on_home,
 )
 from app.services.retrospective_service import try_build_daily_retrospective
-from app.services.thread_events import build_chips_part
+from app.services.thread_events import build_chips_part, with_card_intro_text
 from app.services.onboarding_dialog_service import ONBOARDING_CHIP_SETS
 
 
@@ -260,12 +260,13 @@ def _build_message_events(*, message_id: str, role: str, content: list[dict]) ->
         elif part_type == "chips":
             events.append(("content.delta", {"index": index, "type": "chips", "chips": part}))
         else:
-            events.append(("content.delta", {"index": index, "type": "text", "text": str(part.get("text") or "")}))
+            events.append(("content.delta", {"index": index, "type": "text", "text_delta": str(part.get("text") or "")}))
     events.append(("message.end", {"message_id": message_id, "stop_reason": "complete"}))
     return events
 
 
 def _emit_assistant_message(db: Session, *, thread: Thread, content: list[dict]) -> list[StreamEvent]:
+    content = with_card_intro_text(content)
     validate_message_content(content)
     message_id = uuid4()
     message = Message(

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.services.thread_events import build_chips_part, build_message_events
+from app.services.thread_events import build_chips_part, build_message_events, with_card_intro_text
 
 
 def _sample_suggestions() -> list[dict]:
@@ -33,6 +33,11 @@ def test_build_message_events_emits_chips_delta() -> None:
     event_names = [name for name, _ in events]
     assert event_names == ["message.start", "content.delta", "content.delta", "message.end"]
 
+    text_delta = events[1][1]
+    assert text_delta["type"] == "text"
+    assert text_delta["text_delta"] == "你好"
+    assert "text" not in text_delta
+
     chips_delta = events[2][1]
     assert chips_delta["type"] == "chips"
     assert chips_delta["index"] == 1
@@ -48,4 +53,23 @@ def test_build_message_events_falls_back_to_text_for_unknown_parts() -> None:
     )
     delta = events[1][1]
     assert delta["type"] == "text"
-    assert delta["text"] == "fallback"
+    assert delta["text_delta"] == "fallback"
+    assert "text" not in delta
+
+
+def test_with_card_intro_text_adds_intro_for_card_only_content() -> None:
+    card = {"type": "card", "card_id": "plan-card-1", "card_type": "plan_card"}
+
+    content = with_card_intro_text([card])
+
+    assert content == [
+        {"type": "text", "text": "我把学习计划整理成卡片了，你可以先看安排，再决定下一步。"},
+        card,
+    ]
+
+
+def test_with_card_intro_text_keeps_existing_text_for_card_content() -> None:
+    text = {"type": "text", "text": "先看这张计划卡。"}
+    card = {"type": "card", "card_id": "plan-card-1", "card_type": "plan_card"}
+
+    assert with_card_intro_text([text, card]) == [text, card]

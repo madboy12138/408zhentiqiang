@@ -132,6 +132,9 @@ def _router_messages(state: AgentState) -> list[dict]:
                 "scores, answers, wrong-book counts, or card payload content. "
                 "generator_input must match the target's required field set exactly at the top level. "
                 "Do NOT wrap fields under any sub-key. "
+                "When choosing generate_card, include a short chat_message when possible: one sentence "
+                "explaining why this card appears or how to use it next. Keep it grounded in provided data; "
+                "do not invent scores, counts, durations, answers, or hidden card facts. "
                 "For concept_explanation_card, generator_input only needs point_id; concept_enricher node "
                 "fetches explanation_md and fills remaining fields. Use a concrete point_id already present "
                 "in user_context.current_plan.point_ids when it matches the user's concept request. "
@@ -193,6 +196,7 @@ def _decision_from_state(state: AgentState) -> RouterDecision | None:
             target_card_type=str(state["target_card_type"]),
             target_card_state=state.get("target_card_state"),
             generator_input=state.get("generator_input") or {},
+            chat_message=str(state["chat_message"]) if state.get("chat_message") else None,
         )
     if state.get("card_patch"):
         return RouterDecision(route_kind="update_existing_card", card_id=state.get("card_id"))

@@ -300,7 +300,69 @@ def test_phase4_proactive_retrospective_generates_card(sqlite_engine, monkeypatc
     assert card["state"] == "active"
     assert card["payload"]["segments"]["header"]["total_minutes"] == 90
     assert card["payload"]["agent_summary"]["suggestion"] == "明天先复习错题。"
+    content_delta_payloads = [
+        event["payload"]
+        for event in result["persisted_events"]
+        if event["event_name"] == "content.delta"
+    ]
+    assert content_delta_payloads[0]["type"] == "text"
+    assert content_delta_payloads[0]["text_delta"] == "今天的复盘我整理好了，先看这张总结卡。"
+    assert content_delta_payloads[1]["type"] == "card"
+    with SessionLocal() as db:
+        message = db.scalar(select(Message).where(Message.thread_id == UUID(thread_id), Message.role == "assistant"))
+    assert message.content[0] == {"type": "text", "text": "今天的复盘我整理好了，先看这张总结卡。"}
+    assert message.content[1]["card_type"] == "daily_retrospective"
     assert result["persisted_events"][-1]["event_name"] == "message.end"
+
+
+def test_phase4_generate_card_keeps_router_chat_message_before_card(sqlite_engine, monkeypatch):
+    _, SessionLocal = sqlite_engine
+    _patch_persist_session(monkeypatch, SessionLocal)
+    thread_id = _create_home_thread(SessionLocal)
+
+    result = build_agent_graph().invoke(
+        {
+            "user_id": 42,
+            "thread_id": thread_id,
+            "source": "user",
+            "route": {
+                "route_kind": "generate_card",
+                "target_card_type": "plan_card",
+                "chat_message": "我按当前节奏整理了一张计划卡，先看安排。",
+                "generator_input": {
+                    "kind": "card",
+                    "plan_id": "phase4-router-plan",
+                    "valid_from": "2026-04-24",
+                    "valid_to": "2026-05-07",
+                    "rationale": "按当前节奏先补数据结构。",
+                    "tasks": [
+                        {
+                            "id": "task-router-1",
+                            "date": "2026-04-24",
+                            "section": "DS",
+                            "task_type": "practice",
+                            "title": "线性表基础训练",
+                            "estimated_minutes": 45,
+                            "point_ids": ["408-DS-2-1"],
+                        }
+                    ],
+                },
+            },
+        }
+    )
+
+    content_delta_payloads = [
+        event["payload"]
+        for event in result["persisted_events"]
+        if event["event_name"] == "content.delta"
+    ]
+    assert content_delta_payloads[0]["type"] == "text"
+    assert content_delta_payloads[0]["text_delta"] == "我按当前节奏整理了一张计划卡，先看安排。"
+    assert content_delta_payloads[1]["type"] == "card"
+    with SessionLocal() as db:
+        message = db.scalar(select(Message).where(Message.thread_id == UUID(thread_id), Message.role == "assistant"))
+    assert message.content[0] == {"type": "text", "text": "我按当前节奏整理了一张计划卡，先看安排。"}
+    assert message.content[1]["card_type"] == "plan_card"
 
 
 def test_phase4_graph_mounts_checkpointer():
@@ -314,6 +376,8 @@ def test_phase4_graph_mounts_checkpointer():
 
 
 def test_phase4_router_uses_deepseek_flash_tool_schema(monkeypatch):
+    monkeypatch.setattr(router_module.settings, "deepseek_router_model", "deepseek-v4-flash")
+
     async def fake_chat_completion_json(**kwargs):
         assert kwargs["model"] == "deepseek-v4-flash"
         assert kwargs["tools"] == router_module.ROUTER_TOOL_SCHEMA

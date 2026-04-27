@@ -1,4 +1,31 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+function installManualAnimationFrame() {
+  const callbacks = []
+  let now = 0
+  vi.stubGlobal(
+    'requestAnimationFrame',
+    vi.fn((callback) => {
+      callbacks.push(callback)
+      return callbacks.length
+    })
+  )
+  vi.stubGlobal(
+    'cancelAnimationFrame',
+    vi.fn((id) => {
+      callbacks[id - 1] = null
+    })
+  )
+  return {
+    step(elapsedMs = 16) {
+      now += elapsedMs
+      const callback = callbacks.shift()
+      if (typeof callback === 'function') {
+        callback(now)
+      }
+    }
+  }
+}
 
 describe('useAgentHomeStore', () => {
   let store
@@ -85,6 +112,31 @@ describe('useAgentHomeStore', () => {
         ]
       }
     ])
+  })
+
+  it('keeps complete assistant text in the typewriter queue after message.end', () => {
+    const raf = installManualAnimationFrame()
+    store.handleStreamEvent('message.start', { message_id: 'message-typewriter', role: 'assistant' }, { eventId: '1' })
+    store.handleStreamEvent(
+      'content.delta',
+      { index: 0, type: 'text', text_delta: '欢迎继续学习数据结构' },
+      { eventId: '2' }
+    )
+    const part = store.messages.value[0].parts[0]
+
+    expect(part.text).toBe('欢迎继续学习数据结构')
+    expect(part.displayText).toBe('')
+
+    store.handleStreamEvent('message.end', { message_id: 'message-typewriter', stop_reason: 'complete' }, { eventId: '3' })
+
+    expect(store.messages.value[0].status).toBe('done')
+    expect(part.displayText).toBe('')
+
+    raf.step()
+    expect(part.displayText).toBe('')
+
+    raf.step(1000)
+    expect(part.displayText).toBe(part.text)
   })
 
   it('applies card.update patches to an existing card part', () => {

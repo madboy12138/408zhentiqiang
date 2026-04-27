@@ -26,10 +26,45 @@ class StreamEvent:
     payload: dict
 
 
+CARD_INTRO_FALLBACK_BY_TYPE = {
+    "plan_card": "我把学习计划整理成卡片了，你可以先看安排，再决定下一步。",
+    "question_card": "下一题我放在下面了，先看题干，再决定怎么下手。",
+    "practice_question": "下一题我放在下面了，先看题干，再决定怎么下手。",
+    "review_question": "下一题我放在下面了，先看题干，再决定怎么下手。",
+    "diagnostic_test": "先用这组诊断题摸一下当前薄弱点。",
+    "session_summary": "这轮结果我整理成卡片了，先看关键反馈。",
+    "practice_summary": "这轮结果我整理成卡片了，先看关键反馈。",
+    "review_summary": "这轮结果我整理成卡片了，先看关键反馈。",
+    "concept_explanation_card": "我把这个知识点整理成卡片了，先看核心解释。",
+    "wrong_book_card": "这是错题复习入口，先看今天最值得处理的部分。",
+    "plan_adjustment_card": "我发现计划里有可以微调的地方，放在下面这张卡里。",
+    "daily_retrospective": "今天的复盘我整理好了，先看这张总结卡。",
+    "self_assessment": "先用这张卡快速标一下你的基础情况。",
+}
+CARD_INTRO_FALLBACK_DEFAULT = "我把相关内容整理成卡片了，先看下面这一组。"
+
+
 def iter_card_parts(message: Message):
     for part in message.content or []:
         if isinstance(part, dict) and part.get("type") == "card":
             yield part
+
+
+def card_intro_text_for_content(content: list[dict]) -> str:
+    cards = [part for part in content if isinstance(part, dict) and part.get("type") == "card"]
+    if len(cards) != 1:
+        return CARD_INTRO_FALLBACK_DEFAULT
+    card_type = str(cards[0].get("card_type") or "")
+    return CARD_INTRO_FALLBACK_BY_TYPE.get(card_type, CARD_INTRO_FALLBACK_DEFAULT)
+
+
+def with_card_intro_text(content: list[dict]) -> list[dict]:
+    parts = list(content or [])
+    has_card = any(isinstance(part, dict) and part.get("type") == "card" for part in parts)
+    has_text = any(isinstance(part, dict) and part.get("type") == "text" for part in parts)
+    if not has_card or has_text:
+        return parts
+    return [{"type": "text", "text": card_intro_text_for_content(parts)}, *parts]
 
 
 def build_message_events(*, message_id: str, role: str, content: list[dict]) -> list[tuple[str, dict]]:
@@ -41,7 +76,7 @@ def build_message_events(*, message_id: str, role: str, content: list[dict]) -> 
         elif part_type == "chips":
             events.append(("content.delta", {"index": index, "type": "chips", "chips": part}))
         else:
-            events.append(("content.delta", {"index": index, "type": "text", "text": str(part.get("text") or "")}))
+            events.append(("content.delta", {"index": index, "type": "text", "text_delta": str(part.get("text") or "")}))
     events.append(("message.end", {"message_id": message_id, "stop_reason": "complete"}))
     return events
 
@@ -60,6 +95,7 @@ def emit_assistant_message(
     content: list[dict],
     meta: dict | None = None,
 ) -> list[StreamEvent]:
+    content = with_card_intro_text(content)
     validate_message_content(content)
     message_id = uuid4()
     message = Message(
