@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import DailyRetrospectiveCard from '../../../../../src/components/agent/cards/DailyRetrospectiveCard.vue'
 import ConceptExplanationCard from '../../../../../src/components/agent/cards/ConceptExplanationCard.vue'
+import PlanAdjustmentCard from '../../../../../src/components/agent/cards/PlanAdjustmentCard.vue'
 import QuestionCard from '../../../../../src/components/agent/cards/QuestionCard.vue'
 import SessionSummaryCard from '../../../../../src/components/agent/cards/SessionSummaryCard.vue'
 import {
@@ -26,6 +27,15 @@ describe('agent card registry', () => {
         card_version: '1.0'
       })
     ).toBe(DailyRetrospectiveCard)
+  })
+
+  it('resolves the plan adjustment card renderer', () => {
+    expect(
+      resolveCardRenderer({
+        card_type: 'plan_adjustment_card',
+        card_version: '1.0'
+      })
+    ).toBe(PlanAdjustmentCard)
   })
 
   it('resolves the question_card dispatcher (v2.3 merged type)', () => {
@@ -55,11 +65,12 @@ describe('agent card registry', () => {
     ).toBeNull()
   })
 
-  it('keeps the runtime registry to the 12 current card types', () => {
+  it('keeps the runtime registry to the 13 current card types', () => {
     expect(listRegisteredCardTypes()).toEqual([
       'concept_explanation_card',
       'daily_retrospective',
       'diagnostic_test',
+      'plan_adjustment_card',
       'plan_card',
       'practice_question',
       'practice_summary',

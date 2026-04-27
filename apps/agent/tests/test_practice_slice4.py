@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import func, select
 
+from app.cards.plan_adjustment import PLAN_ADJUSTMENT_CARD_TYPE
 from app.cards.plan_card import PLAN_CARD_TYPE
 from app.models import (
     LearningActivity,
@@ -396,6 +397,7 @@ def test_low_practice_summary_suggests_review_and_keeps_hook(app_client, sqlite_
 
     summary_card = _latest_card(SessionLocal, card_type="session_summary")
     plan_card = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
+    plan_adjustment_card = _latest_card(SessionLocal, card_type=PLAN_ADJUSTMENT_CARD_TYPE)
     with SessionLocal() as db:
         messages = db.scalars(select(Message).where(Message.user_id == 42).order_by(Message.created_at.asc())).all()
         text_parts = [
@@ -407,6 +409,10 @@ def test_low_practice_summary_suggests_review_and_keeps_hook(app_client, sqlite_
 
     assert summary_card["payload"]["correct"] == 0
     assert summary_card["payload"]["next_suggestion"] == "建议先复盘「线性表 10 题练习」里的错题，再安排一次同主题复习。"
+    assert summary_card["payload"]["review_task_candidate"]["candidate_id"] == (
+        plan_adjustment_card["payload"]["candidates"][0]["candidate_id"]
+    )
+    assert plan_adjustment_card["payload"]["pending_count"] == 1
     assert "HOOK:low_practice_score:learning_activity_created" in text_parts
     assert plan_card["payload"]["tasks"][0]["completed"] is True
 
@@ -460,8 +466,11 @@ def test_low_practice_review_suggestion_can_be_adopted_and_started(app_client, s
     review_task_id = adopt_response.json()["result"]["plan_task_id"]
     patched_summary = _latest_card(SessionLocal, card_type="session_summary")
     patched_plan = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
+    patched_adjustment_card = _latest_card(SessionLocal, card_type=PLAN_ADJUSTMENT_CARD_TYPE)
     assert [action["action_id"] for action in patched_summary["actions"]] == ["back_to_home"]
     assert patched_summary["payload"]["review_task_candidate"] is None
+    assert patched_adjustment_card["state"] == "completed"
+    assert patched_adjustment_card["payload"]["candidates"] == []
     assert any(task["id"] == review_task_id and task["task_type"] == "review" for task in patched_plan["payload"]["tasks"])
 
     review_response = app_client.post(

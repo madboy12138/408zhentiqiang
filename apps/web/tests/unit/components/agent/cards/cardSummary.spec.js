@@ -228,6 +228,43 @@ describe('cardSummary.getCardSummary', () => {
     })
   })
 
+  describe('plan_adjustment_card', () => {
+    it('shows pending count and first candidate in summary metadata', () => {
+      const summary = getCardSummary({
+        card_type: 'plan_adjustment_card',
+        state: 'active',
+        payload: {
+          pending_count: 2,
+          candidates: [
+            {
+              title: '复习：线性表练习',
+              target_date: '2026-04-28'
+            }
+          ]
+        }
+      })
+      expect(summary.kicker).toBe('建议')
+      expect(summary.tone).toBe('plan')
+      expect(summary.title).toBe('待确认计划建议')
+      expect(summary.subtitle).toBe('2 项待确认 · 复习：线性表练习 · 2026-04-28')
+      expect(summary.durationLabel).toBe('2 项')
+      expect(summary.ctaLabel).toBe('查看建议')
+    })
+
+    it('uses neutral CTA for completed empty center', () => {
+      const summary = getCardSummary({
+        card_type: 'plan_adjustment_card',
+        state: 'completed',
+        payload: {
+          pending_count: 0,
+          candidates: []
+        }
+      })
+      expect(summary.subtitle).toBe('暂无待确认建议')
+      expect(summary.ctaTone).toBe('neutral')
+    })
+  })
+
   describe('practice_question / review_question (transitional)', () => {
     it('shows N/M progress + section subtitle', () => {
       const summary = getCardSummary({

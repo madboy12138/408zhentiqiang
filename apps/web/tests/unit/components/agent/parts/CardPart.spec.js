@@ -86,6 +86,35 @@ function makeWrongBookCard() {
   }
 }
 
+function makePlanAdjustmentCard() {
+  return {
+    card_id: 'plan-adjustment-card',
+    card_type: 'plan_adjustment_card',
+    card_version: '1',
+    state: 'active',
+    payload: {
+      pending_count: 1,
+      candidates: [
+        {
+          candidate_id: 'candidate-1',
+          kind: 'review_task',
+          source: 'plan_policy_low_practice_score',
+          title: '复习：线性表练习',
+          target_date: '2026-04-28',
+          question_uids: ['q-1'],
+          point_ids: ['408-DS-P1'],
+          next_suggestion: '建议复盘本次错题。'
+        }
+      ],
+      updated_at: '2026-04-27T10:00:00+08:00'
+    },
+    actions: [
+      { action_id: 'adopt_plan_candidate', label: '加入计划', handler: 'server' },
+      { action_id: 'dismiss_plan_candidate', label: '忽略', handler: 'server' }
+    ]
+  }
+}
+
 function makeQuestionCard() {
   return {
     card_id: 'question-card',
@@ -188,6 +217,28 @@ describe('CardPart open surface', () => {
       cardId: 'wrong-book-card',
       actionId: 'start_review',
       payload: {}
+    })
+  })
+
+  it('opens plan adjustment cards in canvas and keeps candidate actions', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountCardPart({
+      part: makePlanAdjustmentCard(),
+      submitAction
+    })
+
+    await openSummary(wrapper)
+    expect(surface().dataset.mode).toBe('canvas')
+
+    document.body.querySelector('.plan-adjustment-card .primary-btn').click()
+    await flushUi()
+
+    expect(submitAction).toHaveBeenCalledWith({
+      cardId: 'plan-adjustment-card',
+      actionId: 'adopt_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-1'
+      }
     })
   })
 

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.cards.session_summary import SESSION_SUMMARY_CARD_TYPE
 from app.core.config import settings
 from app.services.handlers.base import CardActionContext, CardActionHandler, HandlerResult
+from app.services.plan.adjustment_center import sync_plan_adjustment_card_on_home
 from app.services.plan.review_suggestions import adopt_review_suggestion
 
 
@@ -22,6 +23,9 @@ class SessionSummaryAdoptReviewSuggestionHandler(CardActionHandler):
         follow_up_patches = []
         if result.get("plan_card_patch"):
             follow_up_patches.append(("plan_card", result["plan_card_patch"]))
+        adjustment_patch = sync_plan_adjustment_card_on_home(db, user_id=context.user_id)
+        if adjustment_patch:
+            follow_up_patches.append(("plan_adjustment_card", adjustment_patch))
         return HandlerResult(
             response_result={
                 "plan_task_id": result["plan_task_id"],

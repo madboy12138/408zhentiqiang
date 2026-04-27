@@ -81,6 +81,22 @@ VALID_BASE_PAYLOADS: dict[str, dict] = {
         "total_open_count": 12,
         "recent_added_count": 2,
     },
+    "plan_adjustment_card": {
+        "pending_count": 1,
+        "candidates": [
+            {
+                "candidate_id": str(uuid4()),
+                "kind": "review_task",
+                "source": "plan_policy_low_practice_score",
+                "title": "复习：线性表练习",
+                "target_date": "2026-04-25",
+                "point_ids": ["408-DS-P1"],
+                "question_uids": ["q-1"],
+                "next_suggestion": "建议复盘本次错题。",
+            }
+        ],
+        "updated_at": "2026-04-24T10:00:00+00:00",
+    },
     "daily_retrospective": {
         "retrospective_id": str(uuid4()),
         "local_date": "2026-04-24",

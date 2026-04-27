@@ -15,6 +15,10 @@ from app.services.handlers.plan_card import (
     PlanCardRolloverDecisionHandler,
     PlanCardTaskStatusHandler,
 )
+from app.services.handlers.plan_adjustment_card import (
+    PlanAdjustmentAdoptCandidateHandler,
+    PlanAdjustmentDismissCandidateHandler,
+)
 from app.services.handlers.question_card import QuestionCardAskAgentHandler, QuestionCardSubmitHandler
 from app.services.handlers.self_assessment import SelfAssessmentSubmitHandler
 from app.services.handlers.session_summary import SessionSummaryAdoptReviewSuggestionHandler
@@ -41,6 +45,8 @@ register(PlanCardAdoptHandler())
 register(PlanCardRegenerateHandler())
 register(PlanCardTaskStatusHandler())
 register(PlanCardRolloverDecisionHandler())
+register(PlanAdjustmentAdoptCandidateHandler())
+register(PlanAdjustmentDismissCandidateHandler())
 register(WrongBookCardStartReviewHandler())
 register(DailyRetrospectiveAddReflectionHandler())
 register(DailyRetrospectiveSkipNextPlanHandler())

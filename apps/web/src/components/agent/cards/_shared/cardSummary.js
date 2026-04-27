@@ -9,6 +9,7 @@ const TYPE_META = {
   practice_summary: { kicker: '总结', tone: 'test', ctaLabel: '查看总结', ctaTone: 'primary' },
   review_summary: { kicker: '总结', tone: 'wrong', ctaLabel: '查看总结', ctaTone: 'primary' },
   wrong_book_card: { kicker: '错题', tone: 'wrong', ctaLabel: '查看错题', ctaTone: 'primary' },
+  plan_adjustment_card: { kicker: '建议', tone: 'plan', ctaLabel: '查看建议', ctaTone: 'primary' },
   daily_retrospective: { kicker: '复盘', tone: 'review', ctaLabel: '查看复盘', ctaTone: 'primary' },
   concept_explanation_card: { kicker: '讲解', tone: 'reading', ctaLabel: '查看讲解', ctaTone: 'primary' }
 }
@@ -41,6 +42,7 @@ const FALLBACK_TITLES = {
   review_summary: '复习总结',
   session_summary: '会话总结',
   wrong_book_card: '错题提醒',
+  plan_adjustment_card: '待确认计划建议',
   daily_retrospective: '今日复盘',
   concept_explanation_card: '概念解释'
 }
@@ -187,6 +189,17 @@ function resolveWrongBookSubtitle(card) {
   return `今日到期 ${due} / 总量 ${total}`
 }
 
+function resolvePlanAdjustmentSubtitle(card) {
+  const payload = card?.payload || {}
+  const count = Number(payload.pending_count || 0)
+  if (count <= 0) return '暂无待确认建议'
+  const candidates = Array.isArray(payload.candidates) ? payload.candidates : []
+  const first = candidates[0] || {}
+  const title = firstText(first.title)
+  const date = firstText(first.target_date)
+  return truncate([`${count} 项待确认`, title, date].filter(Boolean).join(' · '), 48)
+}
+
 function resolveQuestionSubtitle(card) {
   const payload = card?.payload || {}
   const sequence = Number(payload.sequence_number || 0)
@@ -237,6 +250,7 @@ function resolveSubtitle(card) {
   if (cardType === 'concept_explanation_card') return resolveConceptSubtitle(card)
   if (cardType === 'daily_retrospective') return resolveRetrospectiveSubtitle(card)
   if (cardType === 'wrong_book_card') return resolveWrongBookSubtitle(card)
+  if (cardType === 'plan_adjustment_card') return resolvePlanAdjustmentSubtitle(card)
   if (cardType === 'practice_question' || cardType === 'review_question' || cardType === 'question_card') {
     return resolveQuestionSubtitle(card)
   }
@@ -289,6 +303,11 @@ function resolveDurationLabel(card) {
     if (due > 0) return `今日 ${due}`
     const total = Number(payload.total_open_count || 0)
     if (total > 0) return `${total} 题`
+    return ''
+  }
+  if (cardType === 'plan_adjustment_card') {
+    const count = Number(payload.pending_count || 0)
+    if (count > 0) return `${count} 项`
     return ''
   }
   if (cardType === 'practice_question' || cardType === 'review_question' || cardType === 'question_card') {
@@ -379,6 +398,13 @@ function resolveMeta(card) {
     if (state === 'pending') return { ...base, ctaLabel: '生成中…', ctaTone: 'neutral' }
     if (Boolean(card?.payload?.summary_error) || state === 'error') {
       return { ...base, ctaLabel: '重试生成', ctaTone: 'warning' }
+    }
+    return base
+  }
+  if (cardType === 'plan_adjustment_card') {
+    const count = Number(card?.payload?.pending_count || 0)
+    if (count <= 0 || String(card?.state || '') === 'completed') {
+      return { ...base, ctaLabel: '查看建议', ctaTone: 'neutral' }
     }
     return base
   }

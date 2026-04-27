@@ -4,6 +4,7 @@ export const SURFACE_MODES = Object.freeze(['canvas', 'immersive', 'modal'])
 
 const CANVAS_CARD_TYPES = new Set([
   'plan_card',
+  'plan_adjustment_card',
   'session_summary',
   'practice_summary',
   'review_summary',

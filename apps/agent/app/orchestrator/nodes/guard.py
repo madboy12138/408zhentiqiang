@@ -77,6 +77,20 @@ class WrongBookCardPayload(_PayloadModel):
         return self
 
 
+class PlanAdjustmentCardPayload(_PayloadModel):
+    pending_count: int
+    candidates: list[dict]
+    updated_at: str
+
+    @model_validator(mode="after")
+    def pending_count_must_match_candidates(self) -> "PlanAdjustmentCardPayload":
+        if self.pending_count < 0:
+            raise ValueError("pending_count must be non-negative")
+        if self.pending_count != len(self.candidates):
+            raise ValueError("pending_count must equal candidates length")
+        return self
+
+
 class DailyRetrospectivePayload(_PayloadModel):
     retrospective_id: str
     local_date: str
@@ -182,6 +196,13 @@ SYSTEM_FIELD_DENY_LIST: dict[str, frozenset[str]] = {
             "recent_added_count",
         }
     ),
+    "plan_adjustment_card": frozenset(
+        {
+            "pending_count",
+            "candidates",
+            "updated_at",
+        }
+    ),
     "daily_retrospective": frozenset(
         {
             "retrospective_id",
@@ -210,6 +231,7 @@ PAYLOAD_MODELS: dict[str, type[_PayloadModel]] = {
     "review_summary": SessionSummaryPayload,
     "concept_explanation_card": ConceptExplanationCardPayload,
     "wrong_book_card": WrongBookCardPayload,
+    "plan_adjustment_card": PlanAdjustmentCardPayload,
     "daily_retrospective": DailyRetrospectivePayload,
     "self_assessment": SelfAssessmentPayload,
     "diagnostic_test": DiagnosticTestPayload,
@@ -273,6 +295,14 @@ PAYLOAD_JSON_SCHEMAS: dict[str, dict] = {
         {
             "due_today_count": {"type": "integer", "minimum": 0},
             "total_open_count": {"type": "integer", "minimum": 0},
+        },
+    ),
+    "plan_adjustment_card": _object_schema(
+        ["pending_count", "candidates", "updated_at"],
+        {
+            "pending_count": {"type": "integer", "minimum": 0},
+            "candidates": {"type": "array"},
+            "updated_at": {"type": "string", "minLength": 1},
         },
     ),
     "daily_retrospective": _object_schema(

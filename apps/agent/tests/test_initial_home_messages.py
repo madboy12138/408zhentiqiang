@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import select
 
+from app.cards.plan_adjustment import PLAN_ADJUSTMENT_CARD_TYPE
 from app.cards.self_assessment import SELF_ASSESSMENT_EXAM_CODE
-from app.models import SelfAssessment, Thread, UserProfile
+from app.models import SelfAssessment, StudyPlan, Thread, UserProfile
+from app.services.plan.candidates import upsert_review_task_candidate
 from tests.helpers import create_home_thread, create_thread_with_initial_stream, find_first_card, read_thread_stream
 
 
@@ -72,3 +74,35 @@ def test_initial_home_messages_do_not_repeat_after_backend_restart_like_reconnec
 
     assert "欢迎使用 408 备考 Agent" in first_stream
     assert reconnect_stream == ""
+
+
+def test_completed_home_initial_stream_syncs_plan_adjustment_card(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    target_date = date(2026, 4, 28)
+    with SessionLocal() as db:
+        db.add(
+            StudyPlan(
+                user_id=42,
+                valid_from=target_date - timedelta(days=3),
+                valid_to=target_date + timedelta(days=7),
+                is_active=True,
+            )
+        )
+        upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-home-center",
+                "target_date": target_date.isoformat(),
+                "question_uids": ["q-home-center"],
+                "wrong_question_uids": ["q-home-center"],
+                "title": "复习：线性表练习",
+            },
+        )
+        db.commit()
+
+    thread = create_home_thread(app_client)
+    stream_text = read_thread_stream(app_client, thread_id=thread["id"])
+
+    assert f'"card_type":"{PLAN_ADJUSTMENT_CARD_TYPE}"' in stream_text
+    assert "复习：线性表练习" in stream_text

@@ -325,6 +325,11 @@ def _finish_session(
     )
     if wrong_book_patch:
         patches.append(("wrong_book_card", wrong_book_patch))
+    from app.services.plan.adjustment_center import sync_plan_adjustment_card_on_home
+
+    adjustment_patch = sync_plan_adjustment_card_on_home(db, user_id=user_id)
+    if adjustment_patch:
+        patches.append(("plan_adjustment_card", adjustment_patch))
     return summary_card, policy_execution.follow_up_messages, patches, plan_task_title
 
 

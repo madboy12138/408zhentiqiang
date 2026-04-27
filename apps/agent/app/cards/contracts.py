@@ -10,12 +10,13 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 CoachPersona = Literal["gentle", "sparring", "balanced"]
 
 CardType = Literal[
-    # Active card types (12)
+    # Active card types (13)
     "plan_card",
     "question_card",
     "session_summary",
     "concept_explanation_card",
     "wrong_book_card",
+    "plan_adjustment_card",
     "daily_retrospective",
     "self_assessment",
     "diagnostic_test",
@@ -40,6 +41,7 @@ CONCEPT_EXPLANATION_ACTIONS = frozenset(
     {"annotate", "append", "mark_understood", "request_redo", "dismiss", "mark_helpful", "practice_with_concept"}
 )
 WRONG_BOOK_ACTIONS = frozenset({"start_review", "remove_permanently", "dismiss"})
+PLAN_ADJUSTMENT_ACTIONS = frozenset({"adopt_plan_candidate", "dismiss_plan_candidate"})
 DAILY_RETROSPECTIVE_ACTIONS = frozenset(
     {
         "acknowledge",
@@ -61,6 +63,7 @@ CARD_ACTION_WHITELIST: dict[str, frozenset[str]] = {
     "session_summary": SESSION_SUMMARY_ACTIONS,
     "concept_explanation_card": CONCEPT_EXPLANATION_ACTIONS,
     "wrong_book_card": WRONG_BOOK_ACTIONS,
+    "plan_adjustment_card": PLAN_ADJUSTMENT_ACTIONS,
     "daily_retrospective": DAILY_RETROSPECTIVE_ACTIONS,
     "self_assessment": SELF_ASSESSMENT_ACTIONS,
     "diagnostic_test": DIAGNOSTIC_TEST_ACTIONS,

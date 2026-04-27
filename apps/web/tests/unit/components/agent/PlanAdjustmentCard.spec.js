@@ -1,0 +1,108 @@
+import { createApp, nextTick } from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import PlanAdjustmentCard from '../../../../src/components/agent/cards/PlanAdjustmentCard.vue'
+
+function mountComponent(props) {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const app = createApp(PlanAdjustmentCard, props)
+  app.mount(host)
+  return {
+    host,
+    unmount() {
+      app.unmount()
+      host.remove()
+    }
+  }
+}
+
+function planAdjustmentCard(overrides = {}) {
+  return {
+    card_id: 'plan-adjustment-card',
+    state: 'active',
+    payload: {
+      pending_count: 1,
+      candidates: [
+        {
+          candidate_id: 'candidate-1',
+          kind: 'review_task',
+          source: 'plan_policy_low_practice_score',
+          title: '复习：线性表练习',
+          target_date: '2026-04-28',
+          question_uids: ['q-1', 'q-2'],
+          point_ids: ['408-DS-P1'],
+          next_suggestion: '建议复盘本次错题。'
+        }
+      ],
+      updated_at: '2026-04-27T10:00:00+08:00'
+    },
+    actions: [
+      { action_id: 'adopt_plan_candidate', label: '加入计划', handler: 'server' },
+      { action_id: 'dismiss_plan_candidate', label: '忽略', handler: 'server' }
+    ],
+    ...overrides
+  }
+}
+
+describe('PlanAdjustmentCard', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('renders pending candidates and submits both actions', async () => {
+    const submitAction = vi.fn().mockResolvedValue({ status: 'ok' })
+    const wrapper = mountComponent({
+      card: planAdjustmentCard(),
+      submitAction
+    })
+
+    expect(wrapper.host.textContent).toContain('待确认计划建议')
+    expect(wrapper.host.textContent).toContain('复习：线性表练习')
+    expect(wrapper.host.textContent).toContain('建议复盘本次错题。')
+    expect(wrapper.host.textContent).toContain('2 道错题')
+
+    const buttons = Array.from(wrapper.host.querySelectorAll('button'))
+    buttons.find((button) => button.textContent.includes('加入计划')).click()
+    await nextTick()
+    await Promise.resolve()
+
+    buttons.find((button) => button.textContent.includes('忽略')).click()
+    await nextTick()
+    await Promise.resolve()
+
+    expect(submitAction).toHaveBeenNthCalledWith(1, {
+      cardId: 'plan-adjustment-card',
+      actionId: 'adopt_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-1'
+      }
+    })
+    expect(submitAction).toHaveBeenNthCalledWith(2, {
+      cardId: 'plan-adjustment-card',
+      actionId: 'dismiss_plan_candidate',
+      payload: {
+        candidate_id: 'candidate-1'
+      }
+    })
+    wrapper.unmount()
+  })
+
+  it('renders completed empty state without actions', () => {
+    const wrapper = mountComponent({
+      card: planAdjustmentCard({
+        state: 'completed',
+        payload: {
+          pending_count: 0,
+          candidates: [],
+          updated_at: '2026-04-27T10:00:00+08:00'
+        },
+        actions: []
+      })
+    })
+
+    expect(wrapper.host.textContent).toContain('暂无待确认计划建议')
+    expect(wrapper.host.querySelector('button')).toBeNull()
+    wrapper.unmount()
+  })
+})

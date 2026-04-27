@@ -7,6 +7,11 @@ from app.cards.daily_retrospective import (
     EmptyDailyRetrospectiveActionPayload,
 )
 from app.cards.plan_card import PLAN_CARD_TYPE, EmptyPlanActionPayload
+from app.cards.plan_adjustment import (
+    PLAN_ADJUSTMENT_CARD_TYPE,
+    PLAN_ADJUSTMENT_CARD_VERSION,
+    PlanAdjustmentCandidateActionPayload,
+)
 from app.cards.practice_question import PRACTICE_QUESTION_CARD_TYPE, PracticeQuestionSubmitPayload
 from app.cards.practice_summary import PRACTICE_SUMMARY_CARD_TYPE
 from app.cards.question_card import (
@@ -36,6 +41,9 @@ __all__ = [
     "EmptyPlanActionPayload",
     "EmptyDailyRetrospectiveActionPayload",
     "PLAN_CARD_TYPE",
+    "PLAN_ADJUSTMENT_CARD_TYPE",
+    "PLAN_ADJUSTMENT_CARD_VERSION",
+    "PlanAdjustmentCandidateActionPayload",
     "PRACTICE_QUESTION_CARD_TYPE",
     "PRACTICE_SUMMARY_CARD_TYPE",
     "PracticeQuestionSubmitPayload",

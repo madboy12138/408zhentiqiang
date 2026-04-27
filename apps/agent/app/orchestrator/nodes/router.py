@@ -125,7 +125,7 @@ def _router_messages(state: AgentState) -> list[dict]:
                 "User context JSON:\n"
                 f"{_json_dumps(user_context)}\n\n"
                 "Available target card types: plan_card, question_card, diagnostic_test, "
-                "session_summary, concept_explanation_card, wrong_book_card, "
+                "session_summary, concept_explanation_card, wrong_book_card, plan_adjustment_card, "
                 "daily_retrospective, self_assessment."
             ),
         },

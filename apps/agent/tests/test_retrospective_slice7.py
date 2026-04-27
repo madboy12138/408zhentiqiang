@@ -8,6 +8,8 @@ from uuid import UUID
 from sqlalchemy import func, select
 
 from app.cards.daily_retrospective import DAILY_RETROSPECTIVE_CARD_TYPE
+from app.cards.plan_adjustment import PLAN_ADJUSTMENT_CARD_TYPE
+from app.cards.plan_card import PLAN_CARD_TYPE
 from app.models import (
     DailyRetrospective,
     LearningActivity,
@@ -19,12 +21,14 @@ from app.models import (
     ThreadEvent,
     UserKnowledgeState,
 )
+from app.services.plan import build_plan_card_from_plan
+from app.services.plan.adjustment_center import sync_plan_adjustment_card_on_home
 from app.services.retrospective_service import (
     _next_day_plan_context,
     build_daily_retrospective_card,
     try_build_daily_retrospective,
 )
-from app.services.plan.candidates import upsert_review_task_candidate
+from app.services.plan.candidates import dismiss_plan_candidate, upsert_review_task_candidate
 from app.services.thread_events import emit_assistant_message
 from tests.helpers import create_home_thread, find_first_card, post_card_action, read_thread_stream
 
@@ -103,12 +107,14 @@ def _emit_retrospective_card(SessionLocal, *, home_thread_id: str, row_id: str) 
         return card
 
 
-def _latest_card(SessionLocal, *, card_type: str = DAILY_RETROSPECTIVE_CARD_TYPE) -> dict:
+def _latest_card(SessionLocal, *, card_type: str = DAILY_RETROSPECTIVE_CARD_TYPE, state: str | None = None) -> dict:
     with SessionLocal() as db:
         messages = db.scalars(select(Message).where(Message.user_id == 42).order_by(Message.created_at.desc())).all()
         for message in messages:
             for part in reversed(message.content or []):
                 if isinstance(part, dict) and part.get("card_type") == card_type:
+                    if state is not None and part.get("state") != state:
+                        continue
                     return part
     raise AssertionError("card not found")
 
@@ -429,6 +435,133 @@ def test_retrospective_card_shows_pending_plan_candidates(app_client, sqlite_eng
     assert card["payload"]["plan_adjustment_candidates"][0]["candidate_id"] == candidate_id
     assert "adopt_plan_candidate" in [action["action_id"] for action in card["actions"]]
     assert "dismiss_plan_candidate" in [action["action_id"] for action in card["actions"]]
+
+
+def test_plan_adjustment_center_sync_emits_patches_and_completes(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    create_home_thread(app_client)
+    with SessionLocal() as db:
+        candidate = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-center-sync",
+                "section": "DS",
+                "target_date": (TODAY + timedelta(days=1)).isoformat(),
+                "question_uids": ["q-center-sync"],
+                "wrong_question_uids": ["q-center-sync"],
+                "point_ids": ["408-DS-P1"],
+                "title": "复习：线性表练习",
+                "next_suggestion": "建议复盘本次错题。",
+            },
+        )
+        sync_plan_adjustment_card_on_home(db, user_id=42, apply_existing_patch=True)
+        sync_plan_adjustment_card_on_home(db, user_id=42, apply_existing_patch=True)
+        card_count = sum(
+            1
+            for message in db.scalars(select(Message).where(Message.user_id == 42)).all()
+            for part in (message.content or [])
+            if isinstance(part, dict) and part.get("card_type") == PLAN_ADJUSTMENT_CARD_TYPE
+        )
+        dismiss_plan_candidate(db, user_id=42, candidate_id=str(candidate.id))
+        sync_plan_adjustment_card_on_home(db, user_id=42, apply_existing_patch=True)
+        db.commit()
+
+    card = _latest_card(SessionLocal, card_type=PLAN_ADJUSTMENT_CARD_TYPE)
+    assert card_count == 1
+    assert card["state"] == "completed"
+    assert card["payload"]["pending_count"] == 0
+    assert card["payload"]["candidates"] == []
+
+
+def test_plan_adjustment_center_actions_adopt_and_dismiss_candidates(app_client, sqlite_engine) -> None:
+    _, SessionLocal = sqlite_engine
+    thread = create_home_thread(app_client)
+    with SessionLocal() as db:
+        plan = _seed_active_plan(db)
+        base_task = PlanTask(
+            plan_id=plan.id,
+            user_id=42,
+            date=TODAY,
+            section="DS",
+            task_type="practice",
+            task_source="auto",
+            point_ids=["408-DS-P1"],
+            estimated_minutes=30,
+            title="线性表练习",
+            sort_order=1,
+        )
+        db.add(base_task)
+        adopt_candidate = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-center-adopt",
+                "section": "DS",
+                "target_date": (TODAY + timedelta(days=1)).isoformat(),
+                "question_uids": ["q-center-adopt"],
+                "wrong_question_uids": ["q-center-adopt"],
+                "point_ids": ["408-DS-P1"],
+                "title": "复习：线性表练习",
+            },
+        )
+        dismiss_candidate = upsert_review_task_candidate(
+            db,
+            user_id=42,
+            payload={
+                "session_id": "practice-center-dismiss",
+                "section": "OS",
+                "target_date": (TODAY + timedelta(days=1)).isoformat(),
+                "question_uids": ["q-center-dismiss"],
+                "wrong_question_uids": ["q-center-dismiss"],
+                "point_ids": ["408-OS-P1"],
+                "title": "复习：进程练习",
+            },
+        )
+        home = db.scalar(select(Thread).where(Thread.id == UUID(str(thread["id"]))))
+        emit_assistant_message(db, thread=home, content=[build_plan_card_from_plan(plan, [base_task])])
+        sync_plan_adjustment_card_on_home(db, user_id=42, apply_existing_patch=True)
+        db.commit()
+        adopt_candidate_id = str(adopt_candidate.id)
+        dismiss_candidate_id = str(dismiss_candidate.id)
+
+    center_card = _latest_card(SessionLocal, card_type=PLAN_ADJUSTMENT_CARD_TYPE, state="active")
+    adopt_response = post_card_action(
+        app_client,
+        card_id=center_card["card_id"],
+        action_id="adopt_plan_candidate",
+        payload={"candidate_id": adopt_candidate_id},
+    )
+    assert adopt_response.status_code == 200
+    center_card = _latest_card(SessionLocal, card_type=PLAN_ADJUSTMENT_CARD_TYPE)
+    assert [item["candidate_id"] for item in center_card["payload"]["candidates"]] == [dismiss_candidate_id]
+    plan_card = _latest_card(SessionLocal, card_type=PLAN_CARD_TYPE)
+    assert any(
+        task["task_type"] == "review" and task["title"] == "复习：线性表练习"
+        for task in plan_card["payload"]["tasks"]
+    )
+
+    dismiss_response = post_card_action(
+        app_client,
+        card_id=center_card["card_id"],
+        action_id="dismiss_plan_candidate",
+        payload={"candidate_id": dismiss_candidate_id},
+    )
+    assert dismiss_response.status_code == 200
+    center_card = _latest_card(SessionLocal, card_type=PLAN_ADJUSTMENT_CARD_TYPE)
+    assert center_card["state"] == "completed"
+    assert center_card["actions"] == []
+
+    with SessionLocal() as db:
+        adopted = db.scalar(select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.id == UUID(adopt_candidate_id)))
+        dismissed = db.scalar(
+            select(PlanAdjustmentCandidate).where(PlanAdjustmentCandidate.id == UUID(dismiss_candidate_id))
+        )
+        task = db.scalar(select(PlanTask).where(PlanTask.source == "plan_policy_low_practice_score"))
+
+    assert adopted.status == "adopted"
+    assert dismissed.status == "dismissed"
+    assert task.ref_json["candidate_id"] == adopt_candidate_id
 
 
 def test_retrospective_adopts_and_dismisses_plan_candidates(app_client, sqlite_engine) -> None:
