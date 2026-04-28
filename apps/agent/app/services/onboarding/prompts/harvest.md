@@ -27,7 +27,7 @@ version: "v1.0"
 }
 
 字段和值：
-- sections.DS / sections.CO / sections.OS / sections.CN: none / basic / intermediate / advanced
+- sections.DS / sections.CO / sections.OS / sections.CN: 必须是 none / basic / intermediate / advanced 之一，禁止使用 weak、low、beginner_plus、intermediate_low、below_intermediate、middle 等其它词；用户说"较弱/弱/薄弱/中等偏下/偏下" → basic；说"中等/还行/有印象/中等偏上/中上" → intermediate；说"零基础/没碰/完全不会" → none；说"熟练/拿手/很熟" → advanced
 - daily_minutes_weekday / daily_minutes_weekend: 分钟数整数
 - learning_mode: sequential / parallel
 - primary_subject: DS / CO / OS / CN

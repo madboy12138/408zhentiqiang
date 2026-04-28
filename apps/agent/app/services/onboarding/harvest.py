@@ -91,9 +91,15 @@ async def call_harvest_llm(
             task=AGENT_HARVEST_TASK,
         )
     except deepseek.DeepSeekError as exc:
-        logger.warning("onboarding harvest LLM failed: %s", exc)
+        logger.warning("[onboarding] harvest fallback=llm_error err=%s", exc)
         return []
-    return _parse_harvest_payload(raw)
+    slots = _parse_harvest_payload(raw)
+    logger.warning(
+        "[onboarding] harvest ok slots=%d fields=%s",
+        len(slots),
+        [f"{slot.field}:{slot.commit_policy}" for slot in slots],
+    )
+    return slots
 
 
 def deterministic_section_slots(user_text: str) -> list[CandidateSlot]:

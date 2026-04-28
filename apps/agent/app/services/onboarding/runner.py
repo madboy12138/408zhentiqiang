@@ -38,6 +38,7 @@ from app.services.onboarding.state import (
     PLAN_REQUIRED_FACT_SOURCES,
     OnboardingState,
     derive_stage_hint,
+    is_ready_for_initial_plan,
     load_state,
     persist_meta,
 )
@@ -188,6 +189,17 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
         last_round_progress=last_round_progress,
         user_intent=master.user_intent,
         latest_user_text=user_text,
+    )
+    logger.warning(
+        "[onboarding] policy decision=%s focus=%s avoid=%s intent=%s ready_plan=%s pending=%s last_topic=%s streak=%s",
+        decision.next_action,
+        decision.focus_topic,
+        decision.avoid_topics,
+        master.user_intent,
+        is_ready_for_initial_plan(next_state),
+        list(next_state.pending_proposals.keys()),
+        dialogue_meta.get("last_assistant_topic"),
+        dialogue_meta.get("no_progress_streak"),
     )
     profile_beliefs = {**state.beliefs, **guard_result.belief_updates}
     next_dialogue_meta = _updated_dialogue_meta(

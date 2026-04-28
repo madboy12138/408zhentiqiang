@@ -107,13 +107,24 @@ async def call_master_llm(
             temperature=0.6,
         )
     except deepseek.DeepSeekError as exc:
-        logger.warning("onboarding master LLM failed: %s", exc)
+        logger.warning("[onboarding] master fallback=llm_error decision=%s err=%s", decision.next_action, exc)
         return MasterResult(reply=fallback_reply_for_state(decision), fallback_used=True)
 
     result = _parse_master_payload(raw)
     violation = _reply_quality_violation(result.reply, recent_turns, result.last_question_topic, dialogue_meta)
     if not result.reply or violation:
         fallback_decision = _fallback_decision(decision, violation)
+        reason = "empty_reply" if not result.reply else f"quality:{violation}"
+        logger.warning(
+            "[onboarding] master fallback=%s decision=%s->%s intent=%s topic=%s reply_len=%d raw_keys=%s",
+            reason,
+            decision.next_action,
+            fallback_decision.next_action,
+            result.user_intent,
+            result.last_question_topic,
+            len(result.reply or ""),
+            sorted(raw.keys()) if isinstance(raw, dict) else type(raw).__name__,
+        )
         return MasterResult(
             reply=fallback_reply_for_state(fallback_decision),
             signals=result.signals,
@@ -121,6 +132,14 @@ async def call_master_llm(
             last_question_topic=None if violation == "repeated_topic" else result.last_question_topic,
             fallback_used=True,
         )
+    logger.warning(
+        "[onboarding] master ok decision=%s intent=%s topic=%s reply_len=%d signals=%s",
+        decision.next_action,
+        result.user_intent,
+        result.last_question_topic,
+        len(result.reply),
+        {bucket: len(items) for bucket, items in result.signals.items()},
+    )
     return result
 
 

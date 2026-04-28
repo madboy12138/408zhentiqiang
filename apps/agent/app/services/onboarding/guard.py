@@ -6,10 +6,13 @@ pending proposal 或丢弃，并维护 pending proposal 的 2 轮 TTL。
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 from app.cards.self_assessment import SECTIONS
 from app.services.onboarding.aliases import normalize_level, normalize_section
@@ -141,6 +144,14 @@ def apply_guard(
         result.discarded.append(_discard(slot, "unknown_policy"))
 
     result.pending_proposals = pending
+    logger.warning(
+        "[onboarding] guard committed_sections=%s committed_profile=%s pending=%s discarded=%s consumed_pending=%s",
+        result.committed_sections,
+        result.committed_profile,
+        list(pending.keys()),
+        [(d.get("field"), d.get("reason")) for d in result.discarded],
+        list(result.consumed_pending.keys()),
+    )
     return result
 
 
@@ -162,10 +173,18 @@ def _normalize_slots(
     for slot in candidate_slots:
         normalized_slot = _normalize_slot(slot, today=today)
         if normalized_slot is None:
+            field_v = getattr(slot, "field", None)
+            value_v = getattr(slot, "value", None)
+            logger.warning(
+                "[onboarding] guard normalize_reject field=%s value=%r evidence_span=%r",
+                field_v,
+                value_v,
+                getattr(slot, "evidence_span", None),
+            )
             discarded.append(
                 {
-                    "field": getattr(slot, "field", None),
-                    "value": getattr(slot, "value", None),
+                    "field": field_v,
+                    "value": value_v,
                     "reason": "invalid_field_or_value",
                 }
             )
