@@ -42,6 +42,7 @@ testpaths = ["tests"]
 addopts = ["-m", "not dialogue_eval and not live_llm"]
 markers = [
   "dialogue_eval: optional subjective ConversationAgent golden review",
+  "integration: tests that exercise multiple services, DB state, or long-running workflows",
   "live_llm: optional live DeepSeek smoke tests"
 ]
 

@@ -31,6 +31,7 @@ from app.core.config import (
     AGENT_DEFAULT_TASK,
     AGENT_GENERATOR_TASK,
     AGENT_ROUTER_TASK,
+    llm_task_config,
     llm_task_model,
     reload_llm_settings,
     settings,
@@ -47,7 +48,7 @@ from app.services.onboarding_service import derive_onboarding_stage
 
 
 DEFAULT_MODEL = "qwen/qwen3-coder-30b-a3b-instruct"
-DEFAULT_BASE_URL = "https://openrouter.ai/api"
+DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_SEED = 408
 DEFAULT_CASE_COUNT = 30
 OUTPUT_ROOT = REPO_ROOT / "output" / "onboarding-batch"
@@ -293,7 +294,7 @@ def configure_openrouter(config: BatchConfig, *, require_api_key: bool = True) -
     from app.services.plan import llm as plan_llm
 
     api_key_env_name = "LLM_AGENT_DEFAULT_API_KEY"
-    api_key = os.environ.get(api_key_env_name, "").strip()
+    api_key = os.environ.get(api_key_env_name, "").strip() or llm_task_config(AGENT_DEFAULT_TASK).api_key.strip()
     if require_api_key and not api_key:
         raise RuntimeError(f"{api_key_env_name} is required")
 

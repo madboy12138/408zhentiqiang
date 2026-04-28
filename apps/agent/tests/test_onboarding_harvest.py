@@ -32,7 +32,6 @@ async def test_call_harvest_llm_uses_dedicated_harvest_task(monkeypatch) -> None
     await call_harvest_llm(
         OnboardingState(),
         user_utterances=["工作日每天 3 小时，周末 6 小时。"],
-        signals={"mentioned": [], "implied": [], "stated": []},
         time_context=build_time_context(),
     )
 
@@ -59,7 +58,6 @@ async def test_call_harvest_llm_includes_time_context(monkeypatch) -> None:
     await call_harvest_llm(
         OnboardingState(),
         user_utterances=["明年考试"],
-        signals={"mentioned": [], "implied": [], "stated": []},
         time_context=time_context,
     )
 

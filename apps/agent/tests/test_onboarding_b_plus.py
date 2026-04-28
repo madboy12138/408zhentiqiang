@@ -68,18 +68,15 @@ async def test_master_fallback_does_not_leak_gap_hint_when_llm_key_missing(sqlit
     _, SessionLocal = sqlite_engine
     thread_id = _create_thread(SessionLocal)
 
-    async def fake_chat_completion_json(*, messages, **_kwargs):
-        payload = json.loads(messages[-1]["content"])
-        if "next_action" in payload:
-            raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
-        return {"candidate_slots": []}
-
     await _run_turn_with_completion(
         SessionLocal,
         monkeypatch,
         thread_id=thread_id,
         text="先聊聊我的情况",
-        fake_chat_completion_json=fake_chat_completion_json,
+        fake_tool_completion=_make_fake_tool_completion(
+            scripted_slots=None,
+            master_raises=True,
+        ),
     )
 
     with SessionLocal() as db:
@@ -94,15 +91,16 @@ async def test_all_weak_sections_commit_with_deterministic_fallback(sqlite_engin
     _, SessionLocal = sqlite_engine
     thread_id = _create_thread(SessionLocal)
 
-    async def failing_chat_completion_json(**_kwargs):
-        raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
-
     await _run_turn_with_completion(
         SessionLocal,
         monkeypatch,
         thread_id=thread_id,
         text="我是跨考生，这四门科目都挺弱的",
-        fake_chat_completion_json=failing_chat_completion_json,
+        fake_tool_completion=_make_fake_tool_completion(
+            scripted_slots=None,
+            master_raises=True,
+            harvest_raises=True,
+        ),
     )
 
     with SessionLocal() as db:
@@ -122,15 +120,16 @@ async def test_all_zero_sections_commit_with_deterministic_fallback(sqlite_engin
     _, SessionLocal = sqlite_engine
     thread_id = _create_thread(SessionLocal)
 
-    async def failing_chat_completion_json(**_kwargs):
-        raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
-
     await _run_turn_with_completion(
         SessionLocal,
         monkeypatch,
         thread_id=thread_id,
         text="四科都零基础",
-        fake_chat_completion_json=failing_chat_completion_json,
+        fake_tool_completion=_make_fake_tool_completion(
+            scripted_slots=None,
+            master_raises=True,
+            harvest_raises=True,
+        ),
     )
 
     with SessionLocal() as db:
@@ -420,22 +419,24 @@ async def _run_scripted_turn(
     text: str,
     master_reply: str,
     candidate_slots: list[dict],
+    master_action: str = "answer_only",
+    master_focus_topic: str | None = None,
+    master_target_field: str | None = None,
+    master_user_intent: str = "give_info",
 ) -> None:
-    async def fake_chat_completion_json(*, messages, **_kwargs):
-        return {
-            "reply": master_reply,
-            "user_intent": "give_info",
-            "last_question_topic": None,
-            "signals": {"mentioned": [], "implied": [], "stated": []},
-        }
-
     await _run_turn_with_completion(
         SessionLocal,
         monkeypatch,
         thread_id=thread_id,
         text=text,
-        fake_chat_completion_json=fake_chat_completion_json,
-        scripted_candidate_slots=candidate_slots,
+        fake_tool_completion=_make_fake_tool_completion(
+            scripted_slots=candidate_slots,
+            master_action=master_action,
+            master_reply=master_reply,
+            master_focus_topic=master_focus_topic,
+            master_target_field=master_target_field,
+            master_user_intent=master_user_intent,
+        ),
     )
 
 
@@ -445,15 +446,10 @@ async def _run_turn_with_completion(
     *,
     thread_id: UUID,
     text: str,
-    fake_chat_completion_json,
-    scripted_candidate_slots: list[dict] | None = None,
+    fake_tool_completion,
 ) -> None:
     monkeypatch.setattr("app.services.onboarding.runner.SessionLocal", SessionLocal)
-    monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
-    monkeypatch.setattr(
-        "app.services.deepseek.request_tool_completion",
-        _make_fake_tool_completion(scripted_candidate_slots, fake_chat_completion_json),
-    )
+    monkeypatch.setattr("app.services.deepseek.request_tool_completion", fake_tool_completion)
 
     with SessionLocal() as db:
         message = Message(
@@ -469,16 +465,46 @@ async def _run_turn_with_completion(
     await run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id)
 
 
-def _make_fake_tool_completion(scripted_slots: list[dict] | None, fallback_chat):
+def _make_fake_tool_completion(
+    *,
+    scripted_slots: list[dict] | None,
+    master_action: str = "answer_only",
+    master_reply: str = "明白。",
+    master_focus_topic: str | None = None,
+    master_target_field: str | None = None,
+    master_user_intent: str = "casual",
+    master_raises: bool = False,
+    harvest_raises: bool = False,
+):
     from app.services.deepseek import ToolCall
 
     async def _fake(*, messages, tools, **_kwargs):
+        tool_name = ""
+        if tools and isinstance(tools, list):
+            tool_name = tools[0].get("function", {}).get("name") or ""
+
+        if tool_name == "decide_and_reply":
+            if master_raises:
+                raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
+            args: dict = {
+                "next_action": master_action,
+                "reply_text": master_reply,
+                "user_intent": master_user_intent,
+            }
+            if master_focus_topic:
+                args["focus_topic"] = master_focus_topic
+            if master_target_field:
+                args["target_field"] = master_target_field
+            return ToolCall(name="decide_and_reply", arguments=args)
+
+        # default: harvest
+        if harvest_raises:
+            raise deepseek.DeepSeekError("missing_api_key", "LLM_AGENT_DEFAULT_API_KEY 为空")
         if scripted_slots is None:
-            try:
-                await fallback_chat(messages=messages)
-            except deepseek.DeepSeekError:
-                pass
-            return ToolCall(name="record_onboarding_signals", arguments={"section_levels": [], "profile_facts": []})
+            return ToolCall(
+                name="record_onboarding_signals",
+                arguments={"section_levels": [], "profile_facts": []},
+            )
         section_levels: list[dict] = []
         profile_facts: list[dict] = []
         for slot in scripted_slots:

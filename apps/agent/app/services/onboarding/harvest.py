@@ -1,8 +1,11 @@
 """Layer 2: Harvest LLM.
 
-Harvest 只做严格候选槽位抽取。它可以利用 Master 的 implied 信号，但不写库。
+Harvest 只做严格候选槽位抽取，不写库。
 通过 OpenAI tool calling 的 JSON Schema enum 强约束 LLM 输出，避免 LLM
 自创 weak / intermediate_low / below_intermediate 等非法枚举词。
+
+新链路把 master 移到 harvest 之后，因此这里只看 user_utterances + 当前
+picture_state，不再依赖 master 提供的 implied signals 提示。
 """
 
 from __future__ import annotations
@@ -16,7 +19,6 @@ from typing import Any
 from app.cards.self_assessment import SECTIONS
 from app.core.config import AGENT_HARVEST_TASK, settings
 from app.services import deepseek
-from app.services.onboarding.master import PictureSignal, serialize_signals
 from app.services.onboarding.prompt_loader import load_prompt
 from app.services.onboarding.state import OnboardingState
 
@@ -133,12 +135,10 @@ def _build_messages(
     state: OnboardingState,
     *,
     user_utterances: list[str],
-    signals: dict[str, list[PictureSignal]],
     time_context: dict[str, Any],
 ) -> list[dict[str, str]]:
     payload = {
         "user_utterances": user_utterances[-2:],
-        "signals": serialize_signals(signals),
         "picture_state": state.to_picture_dict(),
         "time_context": time_context,
     }
@@ -152,13 +152,11 @@ async def call_harvest_llm(
     state: OnboardingState,
     *,
     user_utterances: list[str],
-    signals: dict[str, list[PictureSignal]],
     time_context: dict[str, Any],
 ) -> list[CandidateSlot]:
     messages = _build_messages(
         state,
         user_utterances=user_utterances,
-        signals=signals,
         time_context=time_context,
     )
     try:

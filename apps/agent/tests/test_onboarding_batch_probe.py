@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -41,6 +42,11 @@ def test_redact_secrets_masks_openrouter_key_shape() -> None:
 
 def test_configure_openrouter_requires_env_key(monkeypatch, tmp_path) -> None:
     monkeypatch.delenv("LLM_AGENT_DEFAULT_API_KEY", raising=False)
+    monkeypatch.setattr(
+        probe,
+        "llm_task_config",
+        lambda _task: SimpleNamespace(api_key=""),
+    )
     config = probe.BatchConfig(
         case_count=1,
         seed=408,
@@ -60,18 +66,24 @@ def test_configure_openrouter_requires_env_key(monkeypatch, tmp_path) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.integration
 async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypatch) -> None:
     _, SessionLocal = sqlite_engine
     probe.patch_session_factory(SessionLocal)
 
-    async def fake_chat_completion_json(*, messages, **_kwargs):
-        return {
-            "reply": "好的，正在为你生成计划。",
-            "signals": {"mentioned": [], "implied": [], "stated": []},
-            "user_intent": "ask_for_plan",
-        }
-
     async def fake_onboarding_harvest_tool_completion(*, messages, tools=None, **_kwargs):
+        tool_name = ""
+        if tools and isinstance(tools, list):
+            tool_name = (tools[0].get("function") or {}).get("name") or ""
+        if tool_name == "decide_and_reply":
+            return ToolCall(
+                name="decide_and_reply",
+                arguments={
+                    "next_action": "generate_initial_plan",
+                    "reply_text": "好的，正在为你生成计划。",
+                    "user_intent": "ask_for_plan",
+                },
+            )
         evidence_span = case.turns[0]
         return ToolCall(
             name="record_onboarding_signals",
@@ -151,7 +163,6 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
             )
         return ToolCall(name="submit_plan", arguments={"rationale": "先补基础。", "tasks": tasks})
 
-    monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
     monkeypatch.setattr("app.services.deepseek.request_tool_completion", fake_onboarding_harvest_tool_completion)
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", fake_request_tool_completion)
 

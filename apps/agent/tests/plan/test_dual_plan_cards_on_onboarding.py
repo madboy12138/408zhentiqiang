@@ -32,7 +32,6 @@ def test_done_plan_emits_long_term_and_weekly_plan_cards(sqlite_engine, monkeypa
     monkeypatch.setattr("app.services.plan.llm.SessionLocal", SessionLocal)
     monkeypatch.setattr("app.services.plan.llm.now_utc", lambda: datetime(2026, 4, 27, 2, 0, tzinfo=UTC))
     monkeypatch.setattr(background_tasks, "submit", lambda factory: submitted.append(factory))
-    monkeypatch.setattr("app.services.deepseek.chat_completion_json", _fake_onboarding_json)
     monkeypatch.setattr("app.services.deepseek.request_tool_completion", _fake_onboarding_harvest_tool_completion)
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_plan_tool_completion)
 
@@ -98,19 +97,19 @@ def _thread_sse_text(SessionLocal, *, thread_id: UUID) -> str:
         )
 
 
-async def _fake_onboarding_json(*, messages, **_kwargs):
-    return {
-        "reply": "好的，正在同时生成全局路径和本周计划。",
-        "user_intent": "ask_for_plan",
-        "last_question_topic": "action",
-        "signals": {"mentioned": [], "implied": [], "stated": []},
-    }
-
-
 async def _fake_onboarding_harvest_tool_completion(*, messages, tools, **_kwargs):
-    user_text = (
-        "我 2027 年考 408，四科基础一般，工作日 2 小时，周末 4 小时，直接生成计划。"
-    )
+    tool_name = ""
+    if tools and isinstance(tools, list):
+        tool_name = (tools[0].get("function") or {}).get("name") or ""
+    if tool_name == "decide_and_reply":
+        return ToolCall(
+            name="decide_and_reply",
+            arguments={
+                "next_action": "generate_initial_plan",
+                "reply_text": "好的，正在同时生成全局路径和本周计划。",
+                "user_intent": "ask_for_plan",
+            },
+        )
     return ToolCall(
         name="record_onboarding_signals",
         arguments={

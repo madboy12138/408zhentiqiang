@@ -1,12 +1,13 @@
 """Picture Model onboarding runner.
 
-流程：
+新链路：
   load_state
-    -> Master LLM: 自然回复 + signals
     -> Harvest LLM: candidate_slots
     -> Guard: 提交/待确认/丢弃
+    -> Master LLM (tool-calling): 选 action + 写 reply 一次完成
+    -> 后置 guardrail：master 误选时降级到 answer_only / generate_assumption_plan
     -> persist
-    -> emit reply
+    -> emit reply + 触发下游 plan / diagnostic
 """
 
 from __future__ import annotations
@@ -33,8 +34,12 @@ from app.services.onboarding.harvest import (
     deterministic_profile_slots,
     deterministic_section_slots,
 )
-from app.services.onboarding.master import call_master_llm, fallback_reply_for_state
-from app.services.onboarding.policy import CoachingDecision, decide_next_action
+from app.services.onboarding.master import (
+    FOCUS_TOPICS,
+    MasterResult,
+    call_master_llm,
+    fallback_reply_for_action,
+)
 from app.services.onboarding.state import (
     PLAN_REQUIRED_FACT_SOURCES,
     OnboardingState,
@@ -150,25 +155,11 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
     today = today_shanghai()
     time_context = build_time_context(today)
     dialogue_meta = dict(state.dialogue_meta)
-    pre_decision = decide_next_action(
-        state,
-        dialogue_meta=dialogue_meta,
-        user_intent="casual",
-        latest_user_text=user_text,
-    )
-
-    master = await call_master_llm(
-        state,
-        recent_turns=recent_turns,
-        time_context=time_context,
-        decision=pre_decision,
-        dialogue_meta=dialogue_meta,
-    )
     recent_user_utterances = _recent_user_utterances(recent_turns, limit=2)
+
     candidate_slots = await call_harvest_llm(
         state,
         user_utterances=recent_user_utterances,
-        signals=master.signals,
         time_context=time_context,
     )
     candidate_slots = _merge_candidate_slots(
@@ -184,34 +175,50 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
     )
     next_state = _state_after_guard(state, guard_result)
     last_round_progress = _last_round_progress_by_topic(guard_result)
-    decision = decide_next_action(
+    plan_ready = is_ready_for_initial_plan(next_state)
+    pending_field = next(iter(next_state.pending_proposals), None)
+    avoid_topics = _avoid_topics(dialogue_meta, last_round_progress)
+
+    master = await call_master_llm(
         next_state,
+        recent_turns=recent_turns,
+        time_context=time_context,
+        dialogue_meta=dialogue_meta,
+        avoid_topics=avoid_topics,
+        pending_field=pending_field,
+        plan_ready=plan_ready,
+    )
+    final_action, final_reply, final_last_topic = _enforce_action_guardrails(
+        master,
+        next_state=next_state,
         dialogue_meta=dialogue_meta,
         last_round_progress=last_round_progress,
-        user_intent=master.user_intent,
+        plan_ready=plan_ready,
+        pending_field=pending_field,
+        avoid_topics=avoid_topics,
         latest_user_text=user_text,
     )
     logger.warning(
-        "[onboarding] policy decision=%s focus=%s avoid=%s intent=%s ready_plan=%s pending=%s last_topic=%s streak=%s",
-        decision.next_action,
-        decision.focus_topic,
-        decision.avoid_topics,
-        master.user_intent,
-        is_ready_for_initial_plan(next_state),
+        "[onboarding] master->action master=%s final=%s focus=%s avoid=%s ready_plan=%s pending=%s streak=%s",
+        master.next_action,
+        final_action,
+        master.focus_topic,
+        avoid_topics,
+        plan_ready,
         list(next_state.pending_proposals.keys()),
-        dialogue_meta.get("last_assistant_topic"),
         dialogue_meta.get("no_progress_streak"),
     )
-    if decision.next_action == "generate_assumption_plan":
+
+    if final_action == "generate_assumption_plan":
         _inject_assumption_defaults(guard_result, state=next_state, today=today)
         next_state = _state_after_guard(state, guard_result)
+
     profile_beliefs = {**state.beliefs, **guard_result.belief_updates}
     next_dialogue_meta = _updated_dialogue_meta(
         current=dialogue_meta,
         previous_state=state,
         guard_result=guard_result,
-        decision=decision,
-        last_question_topic=master.last_question_topic,
+        last_question_topic=final_last_topic,
     )
 
     post_commit = None
@@ -235,9 +242,8 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                 dialogue_meta=next_dialogue_meta,
             )
 
-            reply_text = _reply_for_decision(master_reply=master.reply, master_fallback_used=master.fallback_used, decision=decision)
             emit_assistant_message(
-                db, thread=thread, content=[{"type": "text", "text": reply_text}]
+                db, thread=thread, content=[{"type": "text", "text": final_reply}]
             )
 
             if exam_year_change is not None:
@@ -249,7 +255,7 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                     new_exam_year=exam_year_change["new_exam_year"],
                 )
 
-            if decision.next_action in {"generate_initial_plan", "generate_assumption_plan"}:
+            if final_action in {"generate_initial_plan", "generate_assumption_plan"}:
                 try:
                     plan_cards = ensure_skip_to_plan_cards(db, user_id=user_id)
 
@@ -267,7 +273,7 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                         thread=thread,
                         content=[{"type": "text", "text": _skip_error_reply(exc)}],
                     )
-            elif decision.next_action == "suggest_diagnostic":
+            elif final_action == "suggest_diagnostic":
                 emit_assistant_message(
                     db, thread=thread, content=[build_diagnostic_card(db, user_id=user_id)]
                 )
@@ -279,6 +285,82 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
 
     if post_commit is not None:
         post_commit()
+
+
+def _avoid_topics(dialogue_meta: dict, last_round_progress: dict[str, bool] | None) -> list[str]:
+    if last_round_progress is None:
+        return []
+    last_topic = str(dialogue_meta.get("last_assistant_topic") or "").strip()
+    if last_topic in FOCUS_TOPICS and not bool(last_round_progress.get(last_topic)):
+        return [last_topic]
+    return []
+
+
+def _enforce_action_guardrails(
+    master: MasterResult,
+    *,
+    next_state: OnboardingState,
+    dialogue_meta: dict,
+    last_round_progress: dict[str, bool],
+    plan_ready: bool,
+    pending_field: str | None,
+    avoid_topics: list[str],
+    latest_user_text: str,
+) -> tuple[str, str, str | None]:
+    """Master 选 action 的最后兜底校验。
+
+    1) Master LLM 整体失败（fallback_used）→ 退回 deterministic policy，使用模板回复
+    2) 状态不足却调 generate_initial_plan → 降级 generate_assumption_plan
+    3) 状态不足却调 suggest_diagnostic → answer_only
+    4) ask_light_question 选了 avoid_topics 里的话题或没填 focus → answer_only
+    5) confirm_pending 但没有 pending_field → answer_only
+    其它情况尊重 LLM 选择，使用其自然语言 reply。
+    """
+
+    if master.fallback_used:
+        # Master LLM 调用整体失败，退回 deterministic policy 选 action + 模板回复
+        from app.services.onboarding.policy import decide_next_action
+
+        decision = decide_next_action(
+            next_state,
+            dialogue_meta=dialogue_meta,
+            last_round_progress=last_round_progress,
+            user_intent="casual",
+            latest_user_text=latest_user_text,
+        )
+        last_topic = decision.focus_topic if decision.next_action == "ask_light_question" else None
+        return (
+            decision.next_action,
+            fallback_reply_for_action(decision.next_action, decision.focus_topic),
+            last_topic,
+        )
+
+    action = master.next_action
+    reply = master.reply
+    last_topic = master.last_question_topic
+
+    # Streak 兜底：用户长时间不给信息时，policy 认为应当 generate_assumption_plan，
+    # 即使 master 选了别的也强制降级（否则会出现"用户拒答 → master 还在追问"的死循环）。
+    streak = int(dialogue_meta.get("no_progress_streak") or 0)
+    streak_forces_assumption = (
+        streak >= 1
+        and not plan_ready
+        and action not in {"generate_initial_plan", "generate_assumption_plan"}
+    )
+    if streak_forces_assumption:
+        return "generate_assumption_plan", fallback_reply_for_action("generate_assumption_plan"), None
+
+    if action == "generate_initial_plan" and not plan_ready:
+        return "generate_assumption_plan", fallback_reply_for_action("generate_assumption_plan"), None
+    if action == "suggest_diagnostic" and not plan_ready:
+        return "answer_only", fallback_reply_for_action("answer_only"), None
+    if action == "ask_light_question":
+        if not master.focus_topic or master.focus_topic in avoid_topics:
+            return "answer_only", fallback_reply_for_action("answer_only"), None
+    if action == "confirm_pending" and not pending_field:
+        return "answer_only", fallback_reply_for_action("answer_only"), None
+
+    return action, reply, last_topic
 
 
 def _merge_candidate_slots(
@@ -309,19 +391,6 @@ def _state_after_guard(state: OnboardingState, result: GuardResult) -> Onboardin
     )
     next_state.current_stage = derive_stage_hint(next_state)
     return next_state
-
-
-def _reply_for_decision(
-    *,
-    master_reply: str,
-    master_fallback_used: bool,
-    decision: CoachingDecision,
-) -> str:
-    if decision.next_action in {"generate_initial_plan", "generate_assumption_plan", "suggest_diagnostic"}:
-        return fallback_reply_for_state(decision)
-    if master_fallback_used:
-        return fallback_reply_for_state(decision)
-    return master_reply
 
 
 def _inject_assumption_defaults(
@@ -381,7 +450,6 @@ def _updated_dialogue_meta(
     current: dict,
     previous_state: OnboardingState,
     guard_result: GuardResult,
-    decision: CoachingDecision,
     last_question_topic: str | None,
 ) -> dict:
     if _guard_made_progress(previous_state, guard_result):

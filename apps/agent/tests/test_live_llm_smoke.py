@@ -19,7 +19,6 @@ from app.services.home_context_service import build_home_context_snapshot
 from app.services.onboarding import run_onboarding_turn
 from app.services.onboarding.harvest import call_harvest_llm
 from app.services.onboarding.master import call_master_llm
-from app.services.onboarding.policy import decide_next_action
 from app.services.onboarding.stage import OnboardingStage
 from app.services.onboarding.state import OnboardingState, load_state
 from app.services.onboarding.time_context import build_time_context
@@ -382,25 +381,20 @@ async def test_live_onboarding_master_and_harvest_smoke(monkeypatch) -> None:
     user_text = "我 2027 考研，数据结构一般，操作系统比较弱，工作日每天两小时，周末三小时。"
     time_context = build_time_context(date(2026, 4, 27))
     recent_turns = [{"role": "user", "content": user_text}]
-    decision = decide_next_action(
-        state,
-        dialogue_meta=state.dialogue_meta,
-        user_intent="casual",
-        latest_user_text=user_text,
-    )
 
+    slots = await call_harvest_llm(
+        state,
+        user_utterances=[user_text],
+        time_context=time_context,
+    )
     master = await call_master_llm(
         state,
         recent_turns=recent_turns,
         time_context=time_context,
-        decision=decision,
         dialogue_meta=state.dialogue_meta,
-    )
-    slots = await call_harvest_llm(
-        state,
-        user_utterances=[user_text],
-        signals=master.signals,
-        time_context=time_context,
+        avoid_topics=[],
+        pending_field=None,
+        plan_ready=False,
     )
 
     assert master.reply.strip()
