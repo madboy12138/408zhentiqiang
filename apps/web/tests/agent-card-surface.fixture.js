@@ -228,12 +228,12 @@ export async function setupAgentCardSurface(page, options = {}) {
 
 export async function openSurfaceCard(page, title) {
   await page.locator('.card-summary-tile').filter({ hasText: title }).first().click()
-  await expect(page.locator('.card-open-surface')).toBeVisible()
+  await expect(page.locator('.card-workspace-panel')).toBeVisible()
 }
 
 export async function closeSurface(page) {
-  await page.getByRole('button', { name: '关闭卡片' }).click()
-  await expect(page.locator('.card-open-surface')).toHaveCount(0)
+  await page.getByRole('button', { name: '关闭卡片详情' }).click()
+  await expect(page.locator('.card-workspace-panel')).toHaveCount(0)
 }
 
 export async function selectTextInside(page, selector) {

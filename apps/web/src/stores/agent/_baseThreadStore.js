@@ -226,7 +226,7 @@ export function createThreadState() {
     }
     setPartDisplayText(part, hasTextDelta ? '' : deltaText)
     message.parts.splice(partIndex, 0, part)
-    typewriter.register({ part, message })
+    typewriter.register({ part: message.parts[partIndex] || part, message })
   }
 
   function appendFollowupActions(payload = {}) {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, watch } from 'vue'
 
 function installManualAnimationFrame() {
   const callbacks = []
@@ -137,6 +138,30 @@ describe('useAgentHomeStore', () => {
 
     raf.step(1000)
     expect(part.displayText).toBe(part.text)
+  })
+
+  it('updates text_delta display text through Vue reactivity', async () => {
+    const raf = installManualAnimationFrame()
+    store.handleStreamEvent('message.start', { message_id: 'message-reactive-typewriter', role: 'assistant' }, { eventId: '1' })
+    store.handleStreamEvent(
+      'content.delta',
+      { index: 0, type: 'text', text_delta: '欢迎使用 408 备考 Agent' },
+      { eventId: '2' }
+    )
+
+    const seen = []
+    const stop = watch(
+      () => store.messages.value[0]?.parts[0]?.displayText,
+      (value) => seen.push(value)
+    )
+
+    raf.step()
+    raf.step(1000)
+    await nextTick()
+    stop()
+
+    expect(store.messages.value[0].parts[0].displayText).toBe('欢迎使用 408 备考 Agent')
+    expect(seen).toContain('欢迎使用 408 备考 Agent')
   })
 
   it('applies card.update patches to an existing card part', () => {

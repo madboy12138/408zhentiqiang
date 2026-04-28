@@ -43,9 +43,11 @@ const aiMockEnv = {
   LLM_API_SUBJECTIVE_GRADING_API_KEY: 'e2e-dummy-key',
   LLM_API_SUBJECTIVE_GRADING_BASE_URL: aiMockBaseUrl,
   LLM_API_SUBJECTIVE_GRADING_MODEL: 'e2e-ai-mock',
+  LLM_API_SUBJECTIVE_GRADING_TRUST_ENV: 'false',
   LLM_API_RUBRIC_GENERATION_API_KEY: 'e2e-dummy-key',
   LLM_API_RUBRIC_GENERATION_BASE_URL: aiMockBaseUrl,
-  LLM_API_RUBRIC_GENERATION_MODEL: 'e2e-ai-mock'
+  LLM_API_RUBRIC_GENERATION_MODEL: 'e2e-ai-mock',
+  LLM_API_RUBRIC_GENERATION_TRUST_ENV: 'false'
 }
 const desktopBrowserUse = resolveDesktopBrowserUse({ label: 'admin-playwright' })
 
