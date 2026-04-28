@@ -30,7 +30,7 @@ def test_ask_for_plan_with_missing_low_risk_field_still_generates_initial_plan()
     assert decision.next_action == "generate_initial_plan"
 
 
-def test_ask_for_plan_missing_exam_year_keeps_collecting_or_answers_only() -> None:
+def test_ask_for_plan_missing_exam_year_falls_back_to_assumption_plan() -> None:
     state = _ready_state()
     state.beliefs.pop("exam_year")
 
@@ -41,8 +41,9 @@ def test_ask_for_plan_missing_exam_year_keeps_collecting_or_answers_only() -> No
         latest_user_text="直接生成计划",
     )
 
-    assert decision.next_action == "ask_light_question"
-    assert decision.focus_topic == "year"
+    # 用户明确要计划但 ready_for_plan 不满足 → 直接走 assumption_plan，
+    # 由 runner 注入兜底 belief，避免反复追问把用户卡住。
+    assert decision.next_action == "generate_assumption_plan"
 
 
 def test_pending_proposals_confirm_first() -> None:
@@ -112,7 +113,7 @@ def test_no_progress_streak_answers_or_generates_by_readiness() -> None:
         latest_user_text="再说",
     )
 
-    assert not_ready.next_action == "answer_only"
+    assert not_ready.next_action == "generate_assumption_plan"
     assert ready.next_action == "generate_initial_plan"
 
 

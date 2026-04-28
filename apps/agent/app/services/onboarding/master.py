@@ -187,6 +187,12 @@ def _parse_signal_items(items: Any) -> list[PictureSignal]:
 def fallback_reply_for_state(decision: CoachingDecision) -> str:
     if decision.next_action == "generate_initial_plan":
         return "好的，先按你给的信息生成初版计划。"
+    if decision.next_action == "generate_assumption_plan":
+        return (
+            "看起来现在不太方便给我具体信息，那我先按一组保守假设给你出一版计划："
+            "四科都按 basic 起步、按一门一门攻、先主攻数据结构。等你后面有更具体的"
+            "情况随时告诉我，我会帮你重新调整。"
+        )
     if decision.next_action == "suggest_diagnostic":
         return "可以，先做一组 8 题诊断。"
     if decision.next_action == "confirm_pending":

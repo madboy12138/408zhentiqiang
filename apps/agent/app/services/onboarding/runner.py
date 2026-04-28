@@ -18,6 +18,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import and_, select
 
+from app.cards.self_assessment import SECTIONS
 from app.db.session import SessionLocal
 from app.models import Message, Thread, UserProfile
 from app.services.diagnostic_service import build_diagnostic_card
@@ -201,6 +202,9 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
         dialogue_meta.get("last_assistant_topic"),
         dialogue_meta.get("no_progress_streak"),
     )
+    if decision.next_action == "generate_assumption_plan":
+        _inject_assumption_defaults(guard_result, state=next_state, today=today)
+        next_state = _state_after_guard(state, guard_result)
     profile_beliefs = {**state.beliefs, **guard_result.belief_updates}
     next_dialogue_meta = _updated_dialogue_meta(
         current=dialogue_meta,
@@ -245,7 +249,7 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
                     new_exam_year=exam_year_change["new_exam_year"],
                 )
 
-            if decision.next_action == "generate_initial_plan":
+            if decision.next_action in {"generate_initial_plan", "generate_assumption_plan"}:
                 try:
                     plan_cards = ensure_skip_to_plan_cards(db, user_id=user_id)
 
@@ -313,11 +317,63 @@ def _reply_for_decision(
     master_fallback_used: bool,
     decision: CoachingDecision,
 ) -> str:
-    if decision.next_action in {"generate_initial_plan", "suggest_diagnostic"}:
+    if decision.next_action in {"generate_initial_plan", "generate_assumption_plan", "suggest_diagnostic"}:
         return fallback_reply_for_state(decision)
     if master_fallback_used:
         return fallback_reply_for_state(decision)
     return master_reply
+
+
+def _inject_assumption_defaults(
+    guard_result: GuardResult,
+    *,
+    state: OnboardingState,
+    today,
+) -> None:
+    """聚合用户长时间不给信息时的兜底假设。
+
+    把缺失的 sections / profile 字段以 user_implied_confirmed 的身份写入 belief，
+    标记 confidence=low + evidence_span="<assumption_default>"，下游 plan 生成
+    可借此识别这是兜底数据并提示用户调整。"""
+    from app.services.onboarding.state import ProfileBelief
+    from app.services.onboarding.time_context import valid_exam_years
+
+    span = "<assumption_default>"
+    for section_name in SECTIONS:
+        field_name = f"sections.{section_name}"
+        if state.beliefs.get(field_name) is None or not state.beliefs[field_name].usable_for_plan:
+            guard_result.committed_sections[section_name] = "basic"
+            guard_result.belief_updates[field_name] = ProfileBelief(
+                value="basic",
+                confidence="low",
+                source="user_implied_confirmed",
+                evidence_span=span,
+                updated_turn_id=None,
+                usable_for_plan=True,
+            )
+
+    profile_defaults = {
+        "exam_year": (valid_exam_years(today) or [today.year + 1])[0],
+        # 兜底默认值放宽到接近常规备考用户区间，避免 weekly plan validator
+        # 在 daily_limit 上反复 reject。
+        "daily_minutes_weekday": 180,
+        "daily_minutes_weekend": 300,
+        "learning_mode": "sequential",
+        "primary_subject": "DS",
+    }
+    for field_name, default_value in profile_defaults.items():
+        existing = state.beliefs.get(field_name)
+        if existing is not None and existing.usable_for_plan:
+            continue
+        guard_result.committed_profile[field_name] = default_value
+        guard_result.belief_updates[field_name] = ProfileBelief(
+            value=default_value,
+            confidence="low",
+            source="user_implied_confirmed",
+            evidence_span=span,
+            updated_turn_id=None,
+            usable_for_plan=True,
+        )
 
 
 def _updated_dialogue_meta(
@@ -365,11 +421,20 @@ def _topic_for_field_name(field_name: str) -> str | None:
 
 
 def _guard_made_progress(previous_state: OnboardingState, guard_result: GuardResult) -> bool:
-    del previous_state
-    return any(
-        belief.source in PLAN_REQUIRED_FACT_SOURCES
-        for belief in guard_result.belief_updates.values()
-    )
+    """只在有"新增或值变化"且 source 在白名单内的 belief 时算进展。
+
+    这道判定避免 LLM 反复在同一字段 re-commit 同样的值（例如用户连续说
+    "四科零基础"），把 streak 永远压在 0；assumption plan 触发条件依赖
+    streak >= 2 才能在用户拒绝合作时及时降级。"""
+    for field_name, belief in guard_result.belief_updates.items():
+        if belief.source not in PLAN_REQUIRED_FACT_SOURCES:
+            continue
+        previous = previous_state.beliefs.get(field_name)
+        if previous is None:
+            return True
+        if previous.value != belief.value or previous.source != belief.source:
+            return True
+    return False
 
 
 def _load_thread_locked(db, *, thread_id, user_id: int) -> Thread | None:

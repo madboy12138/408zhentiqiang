@@ -405,7 +405,9 @@ async def test_pending_expires_after_two_turns_without_confirmation(sqlite_engin
     )
 
     with SessionLocal() as db:
-        assert _assessments(db) == {}
+        # 第三轮 streak=2 触发 generate_assumption_plan，guard 注入兜底
+        # 默认值；pending pool 仍按 TTL 已经清空。
+        assert _assessments(db) == {"DS": "basic", "CO": "basic", "OS": "basic", "CN": "basic"}
         profile = db.get(UserProfile, 42)
         assert profile.onboarding_meta["pending_proposals"] == {}
 

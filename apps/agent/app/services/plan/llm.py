@@ -699,21 +699,41 @@ def _parse_and_validate_long_term_outline_arguments(
 
 
 async def _parse_with_repair(messages: list[dict], *, context: dict, min_tasks: int) -> tuple[GeneratedPlan, dict]:
+    """Generate weekly plan with up to two repair rounds.
+
+    LLM 输出 weekly plan 在 daily_limit / review 等约束上偶发不稳定；
+    多给一次 repair 机会能显著降低 plan_validation_failed 兜底比例，
+    走 walkthrough 时主路径更稳。"""
+
     raw = await _request_plan_tool(messages)
     try:
         return _parse_and_validate_arguments(raw, context=context, min_tasks=min_tasks), raw
-    except (ValidationError, PlanApplicationValidationError) as exc:
+    except (ValidationError, PlanApplicationValidationError) as first_error:
         repair_messages = build_repair_messages(
             messages=messages,
             invalid_arguments=raw,
-            validation_error=exc,
+            validation_error=first_error,
         )
-        repaired_raw = await _request_plan_tool(repair_messages)
-        return _parse_and_validate_arguments(repaired_raw, context=context, min_tasks=min_tasks), {
+    repair1_raw = await _request_plan_tool(repair_messages)
+    try:
+        return _parse_and_validate_arguments(repair1_raw, context=context, min_tasks=min_tasks), {
             "initial": raw,
-            "repair": repaired_raw,
+            "repair": repair1_raw,
             "repaired": True,
         }
+    except (ValidationError, PlanApplicationValidationError) as second_error:
+        repair_messages2 = build_repair_messages(
+            messages=messages,
+            invalid_arguments=repair1_raw,
+            validation_error=second_error,
+        )
+    repair2_raw = await _request_plan_tool(repair_messages2)
+    return _parse_and_validate_arguments(repair2_raw, context=context, min_tasks=min_tasks), {
+        "initial": raw,
+        "repair": repair1_raw,
+        "repair2": repair2_raw,
+        "repaired": True,
+    }
 
 
 def _resolve_exam_year(context: dict, exam_year: int | None) -> int:

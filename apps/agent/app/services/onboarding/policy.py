@@ -20,8 +20,10 @@ NEXT_ACTIONS = {
     "ask_light_question",
     "confirm_pending",
     "generate_initial_plan",
+    "generate_assumption_plan",
     "suggest_diagnostic",
 }
+ASSUMPTION_STREAK_THRESHOLD = 1
 FOCUS_TOPICS = {"sections", "time", "mode", "primary", "year", "action"}
 USER_INTENTS = {"ask_for_plan", "ask_for_diagnostic", "give_info", "deny", "casual"}
 
@@ -49,8 +51,10 @@ def decide_next_action(
     avoid_topics = _avoid_topics(meta, last_round_progress)
     intent = user_intent if user_intent in USER_INTENTS else "casual"
 
-    if intent == "ask_for_plan" and _ready_for_requested_action(state):
-        return _decision("generate_initial_plan", None, avoid_topics)
+    if intent == "ask_for_plan":
+        if _ready_for_requested_action(state):
+            return _decision("generate_initial_plan", None, avoid_topics)
+        return _decision("generate_assumption_plan", None, avoid_topics)
 
     if intent == "ask_for_diagnostic" and _ready_for_requested_action(state):
         return _decision("suggest_diagnostic", None, avoid_topics)
@@ -62,10 +66,11 @@ def decide_next_action(
             avoid_topics,
         )
 
-    if int(meta.get("no_progress_streak") or 0) >= 2:
-        if _ready_for_requested_action(state):
-            return _decision("generate_initial_plan", None, avoid_topics)
-        return _decision("answer_only", None, avoid_topics)
+    streak = int(meta.get("no_progress_streak") or 0)
+    if streak >= ASSUMPTION_STREAK_THRESHOLD and not _ready_for_requested_action(state):
+        return _decision("generate_assumption_plan", None, avoid_topics)
+    if streak >= ASSUMPTION_STREAK_THRESHOLD and _ready_for_requested_action(state):
+        return _decision("generate_initial_plan", None, avoid_topics)
 
     if intent == "deny":
         return _decision("answer_only", None, avoid_topics)
@@ -161,6 +166,8 @@ def _decision(next_action: str, focus_topic: str | None, avoid_topics: list[str]
 def _conversation_goal(next_action: str, focus_topic: str | None) -> str:
     if next_action == "generate_initial_plan":
         return "正面回应用户要计划的请求，说明将基于已有信息生成初版计划。"
+    if next_action == "generate_assumption_plan":
+        return "用户长时间没给关键信息，先按一组保守假设生成兜底计划，明确告诉用户这是假设、随时可调整。"
     if next_action == "suggest_diagnostic":
         return "正面回应用户要诊断的请求，说明先开始一组 8 题诊断。"
     if next_action == "confirm_pending":
