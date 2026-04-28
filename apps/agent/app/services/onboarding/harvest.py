@@ -1,6 +1,8 @@
 """Layer 2: Harvest LLM.
 
 Harvest 只做严格候选槽位抽取。它可以利用 Master 的 implied 信号，但不写库。
+通过 OpenAI tool calling 的 JSON Schema enum 强约束 LLM 输出，避免 LLM
+自创 weak / intermediate_low / below_intermediate 等非法枚举词。
 """
 
 from __future__ import annotations
@@ -34,6 +36,82 @@ class CandidateSlot:
 _PROMPT_BODY: str | None = None
 _CONFIDENCE = {"high", "medium", "low"}
 _POLICIES = {"commit_now", "confirm_first", "default_allowed", "do_not_commit"}
+_LEVEL_ENUM = ["none", "basic", "intermediate", "advanced"]
+_HARVEST_TOOL_NAME = "record_onboarding_signals"
+_HARVEST_TOOL: dict[str, Any] = {
+    "type": "function",
+    "function": {
+        "name": _HARVEST_TOOL_NAME,
+        "description": (
+            "记录用户最近一两轮对话里给出的 408 备考画像信号。所有 section 等级"
+            "必须落在 enum 内，禁用 weak / intermediate_low / below_intermediate "
+            "等其它词。每个 slot 的 evidence_span 必须是用户原话的连续片段。"
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "section_levels": {
+                    "type": "array",
+                    "description": "DS / CO / OS / CN 四科自评等级；同一科只能出现一次",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "section": {"type": "string", "enum": list(SECTIONS)},
+                            "level": {"type": "string", "enum": _LEVEL_ENUM},
+                            "evidence_span": {"type": "string"},
+                            "commit_policy": {"type": "string", "enum": list(_POLICIES)},
+                            "confidence": {"type": "string", "enum": list(_CONFIDENCE)},
+                        },
+                        "required": [
+                            "section",
+                            "level",
+                            "evidence_span",
+                            "commit_policy",
+                            "confidence",
+                        ],
+                    },
+                },
+                "profile_facts": {
+                    "type": "array",
+                    "description": "用户级别的 profile 字段；同一字段只能出现一次",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "field": {
+                                "type": "string",
+                                "enum": [
+                                    "exam_year",
+                                    "daily_minutes_weekday",
+                                    "daily_minutes_weekend",
+                                    "learning_mode",
+                                    "primary_subject",
+                                ],
+                            },
+                            "value": {
+                                "description": (
+                                    "exam_year / daily_minutes_* 用整数；"
+                                    "learning_mode 用 sequential / parallel；"
+                                    "primary_subject 用 DS / CO / OS / CN"
+                                ),
+                            },
+                            "evidence_span": {"type": "string"},
+                            "commit_policy": {"type": "string", "enum": list(_POLICIES)},
+                            "confidence": {"type": "string", "enum": list(_CONFIDENCE)},
+                        },
+                        "required": [
+                            "field",
+                            "value",
+                            "evidence_span",
+                            "commit_policy",
+                            "confidence",
+                        ],
+                    },
+                },
+            },
+            "required": ["section_levels", "profile_facts"],
+        },
+    },
+}
 _EXPLICIT_ALL_SECTIONS_RE = re.compile(r"(全都|全部|四科|四门|各科|每科)")
 _PLAIN_ALL_RE = re.compile(r"都")
 _BASIC_RE = re.compile(r"(挺弱|薄弱|基础差|基础弱|比较弱|很弱|都弱|基础薄|不太会|较弱)")
@@ -84,8 +162,13 @@ async def call_harvest_llm(
         time_context=time_context,
     )
     try:
-        raw = await deepseek.chat_completion_json(
+        tool_call = await deepseek.request_tool_completion(
             messages=messages,
+            tools=[_HARVEST_TOOL],
+            tool_choice={
+                "type": "function",
+                "function": {"name": _HARVEST_TOOL_NAME},
+            },
             timeout_seconds=settings.onboarding_dialog_llm_timeout_seconds,
             temperature=0.0,
             task=AGENT_HARVEST_TASK,
@@ -93,7 +176,7 @@ async def call_harvest_llm(
     except deepseek.DeepSeekError as exc:
         logger.warning("[onboarding] harvest fallback=llm_error err=%s", exc)
         return []
-    slots = _parse_harvest_payload(raw)
+    slots = _slots_from_tool_arguments(tool_call.arguments)
     logger.warning(
         "[onboarding] harvest ok slots=%d fields=%s",
         len(slots),
@@ -165,36 +248,59 @@ def deterministic_profile_slots(user_text: str) -> list[CandidateSlot]:
     return slots
 
 
-def _parse_harvest_payload(raw: Any) -> list[CandidateSlot]:
-    if isinstance(raw, list):
-        items = raw
-    elif isinstance(raw, dict):
-        items = raw.get("candidate_slots")
-    else:
+def _slots_from_tool_arguments(arguments: Any) -> list[CandidateSlot]:
+    if not isinstance(arguments, dict):
         return []
-    if not isinstance(items, list):
-        return []
-
     slots: list[CandidateSlot] = []
-    for item in items:
+    for item in arguments.get("section_levels") or []:
+        if not isinstance(item, dict):
+            continue
+        section = str(item.get("section") or "").strip()
+        level = str(item.get("level") or "").strip()
+        if not section or not level:
+            continue
+        slots.append(_make_slot(
+            field=f"sections.{section}",
+            value=level,
+            confidence=item.get("confidence"),
+            evidence_span=item.get("evidence_span"),
+            commit_policy=item.get("commit_policy"),
+        ))
+    for item in arguments.get("profile_facts") or []:
         if not isinstance(item, dict):
             continue
         field_name = str(item.get("field") or "").strip()
         if not field_name:
             continue
-        confidence = str(item.get("confidence") or "low").strip()
-        policy = str(item.get("commit_policy") or "do_not_commit").strip()
-        slots.append(
-            CandidateSlot(
-                field=field_name,
-                value=item.get("value"),
-                confidence=confidence if confidence in _CONFIDENCE else "low",
-                evidence=str(item.get("evidence") or "").strip(),
-                evidence_span=str(item.get("evidence_span") or "").strip(),
-                commit_policy=policy if policy in _POLICIES else "do_not_commit",
-            )
-        )
+        slots.append(_make_slot(
+            field=field_name,
+            value=item.get("value"),
+            confidence=item.get("confidence"),
+            evidence_span=item.get("evidence_span"),
+            commit_policy=item.get("commit_policy"),
+        ))
     return slots
+
+
+def _make_slot(
+    *,
+    field: str,
+    value: Any,
+    confidence: Any,
+    evidence_span: Any,
+    commit_policy: Any,
+) -> CandidateSlot:
+    confidence_str = str(confidence or "low").strip()
+    policy_str = str(commit_policy or "do_not_commit").strip()
+    span_str = str(evidence_span or "").strip()
+    return CandidateSlot(
+        field=field,
+        value=value,
+        confidence=confidence_str if confidence_str in _CONFIDENCE else "low",
+        evidence=span_str,
+        evidence_span=span_str,
+        commit_policy=policy_str if policy_str in _POLICIES else "do_not_commit",
+    )
 
 
 def _compact(text: str) -> str:

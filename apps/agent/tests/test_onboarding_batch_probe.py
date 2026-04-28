@@ -65,29 +65,32 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
     probe.patch_session_factory(SessionLocal)
 
     async def fake_chat_completion_json(*, messages, **_kwargs):
-        payload = json.loads(messages[-1]["content"])
-        if "next_action" in payload or "gap_hint" in payload:
-            return {
-                "reply": "好的，正在为你生成计划。",
-                "signals": {"mentioned": [], "implied": [], "stated": []},
-                "user_intent": "ask_for_plan",
-            }
-        if "signals" in payload:
-            evidence_span = case.turns[0]
-            return {
-                "candidate_slots": [
-                    {"field": "sections.DS", "value": "basic", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                    {"field": "sections.CO", "value": "basic", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                    {"field": "sections.OS", "value": "basic", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                    {"field": "sections.CN", "value": "basic", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                    {"field": "daily_minutes_weekday", "value": 90, "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                    {"field": "daily_minutes_weekend", "value": 180, "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                    {"field": "learning_mode", "value": "sequential", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                    {"field": "primary_subject", "value": "DS", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                    {"field": "exam_year", "value": 2027, "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
-                ]
-            }
-        return {"reply": "好的，正在为你生成计划。"}
+        return {
+            "reply": "好的，正在为你生成计划。",
+            "signals": {"mentioned": [], "implied": [], "stated": []},
+            "user_intent": "ask_for_plan",
+        }
+
+    async def fake_onboarding_harvest_tool_completion(*, messages, tools=None, **_kwargs):
+        evidence_span = case.turns[0]
+        return ToolCall(
+            name="record_onboarding_signals",
+            arguments={
+                "section_levels": [
+                    {"section": "DS", "level": "basic", "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                    {"section": "CO", "level": "basic", "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                    {"section": "OS", "level": "basic", "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                    {"section": "CN", "level": "basic", "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                ],
+                "profile_facts": [
+                    {"field": "daily_minutes_weekday", "value": 90, "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                    {"field": "daily_minutes_weekend", "value": 180, "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                    {"field": "learning_mode", "value": "sequential", "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                    {"field": "primary_subject", "value": "DS", "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                    {"field": "exam_year", "value": 2027, "evidence_span": evidence_span, "commit_policy": "commit_now", "confidence": "high"},
+                ],
+            },
+        )
 
     async def fake_request_tool_completion(*, messages, tools=None, **_kwargs):
         payload = json.loads(messages[-1]["content"])
@@ -149,6 +152,7 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
         return ToolCall(name="submit_plan", arguments={"rationale": "先补基础。", "tasks": tasks})
 
     monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
+    monkeypatch.setattr("app.services.deepseek.request_tool_completion", fake_onboarding_harvest_tool_completion)
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", fake_request_tool_completion)
 
     case = probe.OnboardingCase(

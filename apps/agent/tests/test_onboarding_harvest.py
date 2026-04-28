@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.config import AGENT_HARVEST_TASK
+from app.services.deepseek import ToolCall
 from app.services.onboarding.harvest import (
     call_harvest_llm,
     deterministic_profile_slots,
@@ -16,11 +17,17 @@ from app.services.onboarding.time_context import build_time_context
 async def test_call_harvest_llm_uses_dedicated_harvest_task(monkeypatch) -> None:
     captured = {}
 
-    async def fake_chat_completion_json(**kwargs):
+    async def fake_request_tool_completion(**kwargs):
         captured.update(kwargs)
-        return {"candidate_slots": []}
+        return ToolCall(
+            name="record_onboarding_signals",
+            arguments={"section_levels": [], "profile_facts": []},
+        )
 
-    monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
+    monkeypatch.setattr(
+        "app.services.deepseek.request_tool_completion",
+        fake_request_tool_completion,
+    )
 
     await call_harvest_llm(
         OnboardingState(),
@@ -36,11 +43,17 @@ async def test_call_harvest_llm_uses_dedicated_harvest_task(monkeypatch) -> None
 async def test_call_harvest_llm_includes_time_context(monkeypatch) -> None:
     captured = {}
 
-    async def fake_chat_completion_json(**kwargs):
+    async def fake_request_tool_completion(**kwargs):
         captured.update(kwargs)
-        return {"candidate_slots": []}
+        return ToolCall(
+            name="record_onboarding_signals",
+            arguments={"section_levels": [], "profile_facts": []},
+        )
 
-    monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
+    monkeypatch.setattr(
+        "app.services.deepseek.request_tool_completion",
+        fake_request_tool_completion,
+    )
     time_context = {"today": "2026-04-27", "valid_exam_years": [2027, 2028]}
 
     await call_harvest_llm(

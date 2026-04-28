@@ -420,15 +420,12 @@ async def _run_scripted_turn(
     candidate_slots: list[dict],
 ) -> None:
     async def fake_chat_completion_json(*, messages, **_kwargs):
-        payload = json.loads(messages[-1]["content"])
-        if "next_action" in payload:
-            return {
-                "reply": master_reply,
-                "user_intent": "give_info",
-                "last_question_topic": None,
-                "signals": {"mentioned": [], "implied": [], "stated": []},
-            }
-        return {"candidate_slots": candidate_slots}
+        return {
+            "reply": master_reply,
+            "user_intent": "give_info",
+            "last_question_topic": None,
+            "signals": {"mentioned": [], "implied": [], "stated": []},
+        }
 
     await _run_turn_with_completion(
         SessionLocal,
@@ -436,6 +433,7 @@ async def _run_scripted_turn(
         thread_id=thread_id,
         text=text,
         fake_chat_completion_json=fake_chat_completion_json,
+        scripted_candidate_slots=candidate_slots,
     )
 
 
@@ -446,9 +444,14 @@ async def _run_turn_with_completion(
     thread_id: UUID,
     text: str,
     fake_chat_completion_json,
+    scripted_candidate_slots: list[dict] | None = None,
 ) -> None:
     monkeypatch.setattr("app.services.onboarding.runner.SessionLocal", SessionLocal)
     monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
+    monkeypatch.setattr(
+        "app.services.deepseek.request_tool_completion",
+        _make_fake_tool_completion(scripted_candidate_slots, fake_chat_completion_json),
+    )
 
     with SessionLocal() as db:
         message = Message(
@@ -462,6 +465,45 @@ async def _run_turn_with_completion(
         message_id = message.id
 
     await run_onboarding_turn(thread_id=thread_id, user_id=42, user_message_id=message_id)
+
+
+def _make_fake_tool_completion(scripted_slots: list[dict] | None, fallback_chat):
+    from app.services.deepseek import ToolCall
+
+    async def _fake(*, messages, tools, **_kwargs):
+        if scripted_slots is None:
+            try:
+                await fallback_chat(messages=messages)
+            except deepseek.DeepSeekError:
+                pass
+            return ToolCall(name="record_onboarding_signals", arguments={"section_levels": [], "profile_facts": []})
+        section_levels: list[dict] = []
+        profile_facts: list[dict] = []
+        for slot in scripted_slots:
+            field_name = str(slot.get("field") or "")
+            shared = {
+                "evidence_span": slot.get("evidence_span") or slot.get("evidence") or "",
+                "commit_policy": slot.get("commit_policy") or "do_not_commit",
+                "confidence": slot.get("confidence") or "medium",
+            }
+            if field_name.startswith("sections."):
+                section_levels.append({
+                    "section": field_name.split(".", 1)[1],
+                    "level": slot.get("value"),
+                    **shared,
+                })
+            else:
+                profile_facts.append({
+                    "field": field_name,
+                    "value": slot.get("value"),
+                    **shared,
+                })
+        return ToolCall(
+            name="record_onboarding_signals",
+            arguments={"section_levels": section_levels, "profile_facts": profile_facts},
+        )
+
+    return _fake
 
 
 def _create_thread(SessionLocal) -> UUID:

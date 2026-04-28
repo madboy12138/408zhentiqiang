@@ -33,6 +33,7 @@ def test_done_plan_emits_long_term_and_weekly_plan_cards(sqlite_engine, monkeypa
     monkeypatch.setattr("app.services.plan.llm.now_utc", lambda: datetime(2026, 4, 27, 2, 0, tzinfo=UTC))
     monkeypatch.setattr(background_tasks, "submit", lambda factory: submitted.append(factory))
     monkeypatch.setattr("app.services.deepseek.chat_completion_json", _fake_onboarding_json)
+    monkeypatch.setattr("app.services.deepseek.request_tool_completion", _fake_onboarding_harvest_tool_completion)
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", _fake_plan_tool_completion)
 
     asyncio.run(
@@ -98,32 +99,36 @@ def _thread_sse_text(SessionLocal, *, thread_id: UUID) -> str:
 
 
 async def _fake_onboarding_json(*, messages, **_kwargs):
-    payload = json.loads(messages[-1]["content"])
+    return {
+        "reply": "好的，正在同时生成全局路径和本周计划。",
+        "user_intent": "ask_for_plan",
+        "last_question_topic": "action",
+        "signals": {"mentioned": [], "implied": [], "stated": []},
+    }
+
+
+async def _fake_onboarding_harvest_tool_completion(*, messages, tools, **_kwargs):
     user_text = (
         "我 2027 年考 408，四科基础一般，工作日 2 小时，周末 4 小时，直接生成计划。"
     )
-    if "next_action" in payload:
-        return {
-            "reply": "好的，正在同时生成全局路径和本周计划。",
-            "user_intent": "ask_for_plan",
-            "last_question_topic": "action",
-            "signals": {"mentioned": [], "implied": [], "stated": []},
-        }
-    if "signals" in payload:
-        return {
-            "candidate_slots": [
-                {"field": "sections.DS", "value": "basic", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
-                {"field": "sections.CO", "value": "basic", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
-                {"field": "sections.OS", "value": "basic", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
-                {"field": "sections.CN", "value": "basic", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
-                {"field": "daily_minutes_weekday", "value": 120, "confidence": "high", "evidence": user_text, "evidence_span": "工作日 2 小时", "commit_policy": "commit_now"},
-                {"field": "daily_minutes_weekend", "value": 240, "confidence": "high", "evidence": user_text, "evidence_span": "周末 4 小时", "commit_policy": "commit_now"},
-                {"field": "learning_mode", "value": "sequential", "confidence": "high", "evidence": user_text, "evidence_span": "直接生成计划", "commit_policy": "commit_now"},
-                {"field": "primary_subject", "value": "DS", "confidence": "high", "evidence": user_text, "evidence_span": "四科基础一般", "commit_policy": "commit_now"},
-                {"field": "exam_year", "value": 2027, "confidence": "high", "evidence": user_text, "evidence_span": "2027 年", "commit_policy": "commit_now"},
+    return ToolCall(
+        name="record_onboarding_signals",
+        arguments={
+            "section_levels": [
+                {"section": "DS", "level": "basic", "evidence_span": "四科基础一般", "commit_policy": "commit_now", "confidence": "high"},
+                {"section": "CO", "level": "basic", "evidence_span": "四科基础一般", "commit_policy": "commit_now", "confidence": "high"},
+                {"section": "OS", "level": "basic", "evidence_span": "四科基础一般", "commit_policy": "commit_now", "confidence": "high"},
+                {"section": "CN", "level": "basic", "evidence_span": "四科基础一般", "commit_policy": "commit_now", "confidence": "high"},
             ],
-        }
-    return {"reply": "好的，正在同时生成全局路径和本周计划。"}
+            "profile_facts": [
+                {"field": "daily_minutes_weekday", "value": 120, "evidence_span": "工作日 2 小时", "commit_policy": "commit_now", "confidence": "high"},
+                {"field": "daily_minutes_weekend", "value": 240, "evidence_span": "周末 4 小时", "commit_policy": "commit_now", "confidence": "high"},
+                {"field": "learning_mode", "value": "sequential", "evidence_span": "直接生成计划", "commit_policy": "commit_now", "confidence": "high"},
+                {"field": "primary_subject", "value": "DS", "evidence_span": "四科基础一般", "commit_policy": "commit_now", "confidence": "high"},
+                {"field": "exam_year", "value": 2027, "evidence_span": "2027 年", "commit_policy": "commit_now", "confidence": "high"},
+            ],
+        },
+    )
 
 
 async def _fake_plan_tool_completion(*, messages, tools, **_kwargs):
