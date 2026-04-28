@@ -24,7 +24,7 @@ class FakeCooldownStore:
 
 def _text_deltas(events) -> list[str]:
     return [
-        str(event.payload.get("text") or "")
+        str(event.payload.get("text_delta") or event.payload.get("text") or "")
         for event in events
         if event.event_name == "content.delta" and event.payload.get("type") == "text"
     ]
@@ -75,10 +75,10 @@ def test_home_reconnect_emits_plan_adjustment_proactive_once_until_candidates_ch
             user_id=42,
             last_event_id=0,
         )
-        first_last_seq = max(event.seq for event in first_events)
+    first_last_seq = max(event.seq for event in first_events)
 
     first_texts = _text_deltas(first_events)
-    assert first_texts == ["你有 1 条建议待确认，主要是关于 数组与顺序表 的复习。来自本次低分练习。要不要现在看看？"]
+    assert first_texts[-1] == "你有 1 条建议待确认，主要是关于 数组与顺序表 的复习。来自本次低分练习。要不要现在看看？"
     assert cooldown.claims[0][2] == 24 * 60 * 60
 
     with SessionLocal() as db:

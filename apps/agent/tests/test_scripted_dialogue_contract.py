@@ -134,7 +134,8 @@ def test_scripted_llm_drives_multi_turn_chat_then_wrong_book_card(sqlite_engine,
 
     wrong_book_cards = _cards(SessionLocal, thread_id=thread_id, card_type="wrong_book_card")
     assert _assistant_text_messages(SessionLocal, thread_id=thread_id) == [
-        "可以，今天先降强度。我们只复盘一道错题，做完就收。"
+        "可以，今天先降强度。我们只复盘一道错题，做完就收。",
+        "这是错题复习入口，先看今天最值得处理的部分。",
     ]
     assert len(wrong_book_cards) == 1
     assert wrong_book_cards[0]["state"] == "active"

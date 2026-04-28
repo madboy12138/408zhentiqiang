@@ -134,7 +134,7 @@ def _home_text_messages(SessionLocal, *, home_thread_id: str) -> list[str]:
             .order_by(ThreadEvent.seq.asc())
         ).all()
         return [
-            str(event.payload.get("text") or "")
+            str(event.payload.get("text_delta") or event.payload.get("text") or "")
             for event in events
             if isinstance(event.payload, dict) and event.payload.get("type") == "text"
         ]

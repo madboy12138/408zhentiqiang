@@ -81,4 +81,4 @@ def test_sqlite_schema_translate_can_create_tables(tmp_path: Path) -> None:
 def test_agent_alembic_head_is_plan_adjustment_candidate_groups() -> None:
     versions_dir = Path(__file__).resolve().parents[1] / "alembic" / "versions"
     revisions = sorted(path.stem for path in versions_dir.glob("*.py"))
-    assert revisions[-1] == "0016_candidate_groups"
+    assert revisions[-1] == "0017_plan_generation_mode"

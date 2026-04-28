@@ -190,7 +190,7 @@
       "valid_from": "2026-04-24",
       "valid_to": "2026-05-07",
       "is_active": false,
-      "mode": "long_term",
+      "mode": "mid_term",
       "scope": "user",
       "confidence_level": "medium",
       "rationale": "四科均衡安排。",
@@ -223,7 +223,7 @@
     },
     "expect": {
       "state": "active",
-      "mode": "long_term",
+      "mode": "mid_term",
       "task_count": 2,
       "second_task_title": "网络层概念"
     }
