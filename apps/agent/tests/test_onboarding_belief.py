@@ -115,7 +115,7 @@ def test_guard_writes_belief_sources_for_default_implied_and_confirmed() -> None
                 value=120,
                 confidence="medium",
                 evidence="你帮我定吧",
-                evidence_span="",
+                evidence_span="你帮我定吧",
                 commit_policy="default_allowed",
             )
         ],
@@ -132,7 +132,7 @@ def test_guard_writes_belief_sources_for_default_implied_and_confirmed() -> None
                 value="intermediate",
                 confidence="medium",
                 evidence="本科成绩不错",
-                evidence_span="",
+                evidence_span="本科成绩都不错",
                 commit_policy="confirm_first",
             )
         ],
@@ -152,6 +152,59 @@ def test_guard_writes_belief_sources_for_default_implied_and_confirmed() -> None
     )
     assert confirmed_result.belief_updates["sections.DS"].source == "user_implied_confirmed"
     assert confirmed_result.belief_updates["sections.DS"].evidence_span == "对"
+
+
+def test_guard_discards_slots_without_recent_evidence_span() -> None:
+    result = apply_guard(
+        OnboardingState(),
+        [
+            CandidateSlot(
+                field="sections.DS",
+                value="intermediate",
+                confidence="medium",
+                evidence="本科成绩不错",
+                evidence_span="本科成绩不错",
+                commit_policy="confirm_first",
+            ),
+            CandidateSlot(
+                field="daily_minutes_weekday",
+                value=120,
+                confidence="medium",
+                evidence="默认时间",
+                evidence_span="默认时间",
+                commit_policy="default_allowed",
+            ),
+        ],
+        latest_user_text="嗯嗯",
+        recent_user_utterances=["我再想想", "嗯嗯"],
+        today=date(2026, 4, 27),
+    )
+
+    assert result.pending_proposals == {}
+    assert result.belief_updates == {}
+    assert {item["reason"] for item in result.discarded} == {"evidence_not_in_recent_dialogue"}
+
+
+def test_confirm_first_can_use_evidence_from_previous_recent_user_turn() -> None:
+    result = apply_guard(
+        OnboardingState(),
+        [
+            CandidateSlot(
+                field="sections.DS",
+                value="intermediate",
+                confidence="medium",
+                evidence="本科成绩不错",
+                evidence_span="本科成绩都不错",
+                commit_policy="confirm_first",
+            )
+        ],
+        latest_user_text="这句话怎么理解？",
+        recent_user_utterances=["我各科本科成绩都不错", "这句话怎么理解？"],
+        today=date(2026, 4, 27),
+    )
+
+    assert set(result.pending_proposals) == {"sections.DS"}
+    assert result.belief_updates["sections.DS"].source == "user_implied"
 
 
 def _all_beliefs(*, source: str) -> dict[str, ProfileBelief]:

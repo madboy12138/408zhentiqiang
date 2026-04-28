@@ -75,6 +75,7 @@ def apply_guard(
     candidate_slots: list[CandidateSlot],
     *,
     latest_user_text: str,
+    recent_user_utterances: list[str] | None = None,
     today: date | None = None,
 ) -> GuardResult:
     today = today or today_shanghai()
@@ -83,6 +84,7 @@ def apply_guard(
 
     result = GuardResult(discarded=discarded)
     latest = str(latest_user_text or "").strip()
+    recent_text = _merged_recent_user_text(recent_user_utterances, latest_user_text=latest)
     affirmative = _is_affirmation(latest)
     denied = _is_denial(latest)
     conflicting_fields = _conflicting_pending_fields(pending, slots)
@@ -100,6 +102,10 @@ def apply_guard(
         pending = _age_pending_pool(pending)
 
     for slot in slots:
+        if not _evidence_span_in_recent_dialogue(slot.evidence_span, recent_text):
+            result.discarded.append(_discard(slot, "evidence_not_in_recent_dialogue"))
+            continue
+
         if slot.field in pending and pending[slot.field].get("value") != slot.value:
             pending.pop(slot.field, None)
 
@@ -370,11 +376,44 @@ def _is_denial(text: str) -> bool:
 
 
 def _evidence_span_in_latest(span: str, latest_user_text: str) -> bool:
-    if not span.strip() or not latest_user_text.strip():
+    return _evidence_span_grounded_in_text(span, latest_user_text)
+
+
+def _evidence_span_in_recent_dialogue(span: str, recent_user_text: str) -> bool:
+    return _evidence_span_grounded_in_text(span, recent_user_text)
+
+
+def _evidence_span_in_text(span: str, text: str) -> bool:
+    if not span.strip() or not text.strip():
         return False
-    compact_latest = _compact(latest_user_text)
+    compact_latest = _compact(text)
     compact_span = _compact(span)
     return bool(compact_span and compact_span in compact_latest)
+
+
+def _evidence_span_grounded_in_text(span: str, text: str) -> bool:
+    if not span.strip() or not text.strip():
+        return False
+    compact_text = _compact(text)
+    compact_span = _compact(span)
+    if not compact_span or not compact_text:
+        return False
+    if compact_span in compact_text:
+        return True
+    for run in re.findall(r"[一-鿿]{2,}", compact_span):
+        if run in compact_text:
+            return True
+    return False
+
+
+def _merged_recent_user_text(
+    recent_user_utterances: list[str] | None,
+    *,
+    latest_user_text: str,
+) -> str:
+    if recent_user_utterances is None:
+        return latest_user_text
+    return "\n".join(str(item or "") for item in recent_user_utterances[-2:])
 
 
 def _compact(text: str) -> str:
@@ -422,4 +461,3 @@ def _state_with_belief_updates(state: OnboardingState, result: GuardResult) -> O
         beliefs={**state.beliefs, **result.belief_updates},
     )
     return next_state
-

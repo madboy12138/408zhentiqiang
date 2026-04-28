@@ -6,6 +6,8 @@ import pytest
 
 from app.services.onboarding.master import call_master_llm
 from app.services.onboarding.policy import CoachingDecision, decide_next_action
+from app.services.onboarding.guard import GuardResult
+from app.services.onboarding.runner import _updated_dialogue_meta
 from app.services.onboarding.state import OnboardingState, ProfileBelief
 
 
@@ -91,13 +93,14 @@ def test_avoid_topics_are_not_selected_by_policy() -> None:
                 "learning_mode": _belief("parallel", source="system_default"),
             }
         ),
-        dialogue_meta={"recent_focus_count": {"sections": 2, "year": 2}},
+        dialogue_meta={"last_assistant_topic": "sections"},
+        last_round_progress={},
         user_intent="casual",
         latest_user_text="继续",
     )
 
-    assert decision.focus_topic == "time"
-    assert set(decision.avoid_topics) == {"sections", "year"}
+    assert decision.focus_topic == "year"
+    assert decision.avoid_topics == ["sections"]
 
 
 def test_master_payload_carries_previous_topic_for_prompt_guidance() -> None:
@@ -113,6 +116,52 @@ def test_master_payload_carries_previous_topic_for_prompt_guidance() -> None:
 
     payload = json.loads(messages[-1]["content"])
     assert payload["previous_topic"] == "sections"
+
+
+def test_no_progress_streak_only_counts_plan_required_fact_sources() -> None:
+    previous_state = OnboardingState()
+    decision = _decision("answer_only", None)
+
+    default_meta = _updated_dialogue_meta(
+        current={"no_progress_streak": 1},
+        previous_state=previous_state,
+        guard_result=GuardResult(
+            committed_profile={"daily_minutes_weekday": 120},
+            belief_updates={
+                "daily_minutes_weekday": _belief(120, source="system_default"),
+            },
+        ),
+        decision=decision,
+        last_question_topic=None,
+    )
+    pending_meta = _updated_dialogue_meta(
+        current={"no_progress_streak": 1},
+        previous_state=previous_state,
+        guard_result=GuardResult(
+            pending_proposals={"sections.DS": {"value": "basic"}},
+            belief_updates={
+                "sections.DS": _belief("basic", source="user_implied", usable_for_plan=False),
+            },
+        ),
+        decision=decision,
+        last_question_topic=None,
+    )
+    explicit_meta = _updated_dialogue_meta(
+        current={"no_progress_streak": 1},
+        previous_state=previous_state,
+        guard_result=GuardResult(
+            committed_profile={"exam_year": 2027},
+            belief_updates={
+                "exam_year": _belief(2027, source="user_explicit"),
+            },
+        ),
+        decision=decision,
+        last_question_topic=None,
+    )
+
+    assert default_meta["no_progress_streak"] == 2
+    assert pending_meta["no_progress_streak"] == 2
+    assert explicit_meta["no_progress_streak"] == 0
 
 
 def _decision(next_action: str, focus_topic: str | None) -> CoachingDecision:

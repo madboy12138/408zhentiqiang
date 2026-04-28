@@ -38,6 +38,7 @@ def decide_next_action(
     state: OnboardingState,
     *,
     dialogue_meta: dict[str, Any] | None,
+    last_round_progress: dict[str, bool] | None = None,
     user_intent: str,
     latest_user_text: str,
 ) -> CoachingDecision:
@@ -45,7 +46,7 @@ def decide_next_action(
 
     del latest_user_text
     meta = parse_dialogue_meta(dialogue_meta)
-    avoid_topics = _avoid_topics(meta)
+    avoid_topics = _avoid_topics(meta, last_round_progress)
     intent = user_intent if user_intent in USER_INTENTS else "casual"
 
     if intent == "ask_for_plan" and _ready_for_requested_action(state):
@@ -79,16 +80,13 @@ def decide_next_action(
     return _decision("answer_only", None, avoid_topics)
 
 
-def _avoid_topics(meta: dict[str, Any]) -> list[str]:
-    recent = meta.get("recent_focus_count")
-    if not isinstance(recent, dict):
+def _avoid_topics(meta: dict[str, Any], last_round_progress: dict[str, bool] | None) -> list[str]:
+    if last_round_progress is None:
         return []
-    topics = [
-        topic
-        for topic, count in recent.items()
-        if topic in FOCUS_TOPICS and _coerce_int(count) >= 2
-    ]
-    return sorted(topics)
+    last_topic = str(meta.get("last_assistant_topic") or "").strip()
+    if last_topic in FOCUS_TOPICS and not bool(last_round_progress.get(last_topic)):
+        return [last_topic]
+    return []
 
 
 def _ready_for_requested_action(state: OnboardingState) -> bool:
@@ -180,10 +178,3 @@ def _conversation_goal(next_action: str, focus_topic: str | None) -> str:
         }.get(focus_topic or "", "下一步信息")
         return f"自然回应后，只补一个关于{topic_goal}的轻问题。"
     return "正面回应用户这一轮内容。"
-
-
-def _coerce_int(value: Any) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return 0

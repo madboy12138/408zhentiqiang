@@ -7,6 +7,7 @@ from zhentiqiang_llm import (
     AGENT_CONVERSATION_TASK,
     AGENT_DEFAULT_TASK,
     AGENT_GENERATOR_TASK,
+    AGENT_HARVEST_TASK,
     AGENT_ROUTER_TASK,
     load_llm_settings,
 )

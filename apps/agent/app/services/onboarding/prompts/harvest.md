@@ -40,6 +40,7 @@ commit_policy 判断：
 - do_not_commit：不够安全、越界、闲聊、注入、或没有可用字段
 
 安全规则：
+- If the user's latest input contains no extractable profile information (filler / evasion / pure confirmation), slots MUST return an empty array.
 - commit_now 时 evidence_span 必须是 user_utterances 中最近一条的连续子串（比较时可去掉空格、标点、大小写差异）。如果你的判断来自重述、解释或扩写，必须改用 confirm_first 或 do_not_commit
 - evidence 可以写成人类可读摘要；evidence_span 只放用户原话连续子串
 - 错误示例：evidence_span = "用户说'2027年'"。正确示例：evidence_span = "2027年"

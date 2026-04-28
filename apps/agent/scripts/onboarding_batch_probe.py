@@ -309,7 +309,14 @@ def configure_openrouter(config: BatchConfig, *, require_api_key: bool = True) -
 
 
 async def preflight_openrouter() -> dict[str, Any]:
+    from app.core.config import llm_task_config
+
     started = time.perf_counter()
+    harvest_task = "agent.harvest"
+    harvest_config = llm_task_config(harvest_task)
+    if not harvest_config.api_key.strip():
+        raise RuntimeError("LLM_AGENT_HARVEST_API_KEY or LLM_AGENT_DEFAULT_API_KEY is required")
+
     json_result = await deepseek.chat_completion_json(
         messages=[
             {"role": "system", "content": "Return strict JSON only."},
@@ -344,10 +351,20 @@ async def preflight_openrouter() -> dict[str, Any]:
         model=llm_task_model(AGENT_GENERATOR_TASK),
         task=AGENT_GENERATOR_TASK,
     )
+    harvest_json_result = await deepseek.chat_completion_json(
+        messages=[
+            {"role": "system", "content": "Return strict JSON only."},
+            {"role": "user", "content": 'Return {"candidate_slots": []}.'},
+        ],
+        timeout_seconds=20,
+        temperature=0,
+        task=harvest_task,
+    )
     return {
         "status": "passed",
         "duration_ms": int((time.perf_counter() - started) * 1000),
         "json_ok": bool(json_result.get("ok")),
+        "harvest_json_ok": isinstance(harvest_json_result.get("candidate_slots"), list),
         "tool_name": tool_call.name,
         "tool_args": tool_call.arguments,
     }

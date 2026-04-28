@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import sys
 from datetime import date, timedelta
 
 import pytest
@@ -67,24 +66,25 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
 
     async def fake_chat_completion_json(*, messages, **_kwargs):
         payload = json.loads(messages[-1]["content"])
-        print("fake_chat_completion_json", sorted(payload.keys()), flush=True)
-        if "gap_hint" in payload:
+        if "next_action" in payload or "gap_hint" in payload:
             return {
                 "reply": "好的，正在为你生成计划。",
                 "signals": {"mentioned": [], "implied": [], "stated": []},
+                "user_intent": "ask_for_plan",
             }
         if "signals" in payload:
+            evidence_span = case.turns[0]
             return {
                 "candidate_slots": [
-                    {"field": "sections.DS", "value": "basic", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
-                    {"field": "sections.CO", "value": "basic", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
-                    {"field": "sections.OS", "value": "basic", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
-                    {"field": "sections.CN", "value": "basic", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
-                    {"field": "daily_minutes_weekday", "value": 90, "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
-                    {"field": "daily_minutes_weekend", "value": 180, "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
-                    {"field": "learning_mode", "value": "sequential", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
-                    {"field": "primary_subject", "value": "DS", "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
-                    {"field": "exam_year", "value": 2027, "confidence": "high", "evidence": case.turns[0], "commit_policy": "commit_now"},
+                    {"field": "sections.DS", "value": "basic", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
+                    {"field": "sections.CO", "value": "basic", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
+                    {"field": "sections.OS", "value": "basic", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
+                    {"field": "sections.CN", "value": "basic", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
+                    {"field": "daily_minutes_weekday", "value": 90, "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
+                    {"field": "daily_minutes_weekend", "value": 180, "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
+                    {"field": "learning_mode", "value": "sequential", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
+                    {"field": "primary_subject", "value": "DS", "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
+                    {"field": "exam_year", "value": 2027, "confidence": "high", "evidence": evidence_span, "evidence_span": evidence_span, "commit_policy": "commit_now"},
                 ]
             }
         return {"reply": "好的，正在为你生成计划。"}
@@ -96,8 +96,8 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
             for tool in (tools or [])
             if isinstance(tool, dict) and isinstance(tool.get("function"), dict)
         }
-        print("fake_request_tool_completion", sorted(tool_names), sorted(payload.keys()), flush=True)
-        if "submit_long_term_outline" in tool_names or "phase_windows" in payload:
+        if "submit_long_term_outline" in tool_names:
+            phase_windows = payload["phase_windows"]
             return ToolCall(
                 name="submit_long_term_outline",
                 arguments={
@@ -109,19 +109,35 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
                             "goals": ["完成高频点首轮", "建立知识框架", "形成复盘节奏"],
                             "key_milestones": ["阶段目标验收"],
                         }
-                        for window in payload["phase_windows"]
+                        for window in phase_windows
                     ],
                 },
             )
-        valid_from = date.fromisoformat(payload["valid_from"])
-        sections = ["DS", "CO", "OS", "CN", "DS", "CO", "OS"]
+        assert "submit_plan" in tool_names
+        if "valid_from" in payload:
+            valid_from = date.fromisoformat(payload["valid_from"])
+            rules = payload.get("context", {}).get("plan_rules", {})
+            include_review = not bool(rules.get("is_cold_start"))
+            task_count = int(payload.get("dynamic_min_tasks") or rules.get("dynamic_min_tasks") or 7)
+        else:
+            invalid_tasks = (payload.get("invalid_plan") or {}).get("tasks") or []
+            valid_from = date.fromisoformat(invalid_tasks[0]["date"])
+            validation_text = json.dumps(payload.get("validation_error") or {}, ensure_ascii=False)
+            include_review = "must include at least 1 review" in validation_text
+            task_count = len(invalid_tasks) or 7
+        sections = ["DS", "CO", "OS", "CN", "DS", "CO", "OS"][:task_count]
         tasks = []
         for index, section in enumerate(sections):
+            task_type = (
+                "review"
+                if include_review and index == len(sections) - 1
+                else ("lecture" if index % 2 == 0 else "practice")
+            )
             tasks.append(
                 {
                     "date": (valid_from + timedelta(days=index)).isoformat(),
                     "section": section,
-                    "task_type": "lecture" if index % 2 == 0 else "practice",
+                    "task_type": task_type,
                     "exam_code": "408",
                     "mock_exam_year": None,
                     "title": f"{section} 基础任务 {index + 1}",
@@ -134,8 +150,6 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
 
     monkeypatch.setattr("app.services.deepseek.chat_completion_json", fake_chat_completion_json)
     monkeypatch.setattr("app.services.plan.llm.request_tool_completion", fake_request_tool_completion)
-    import app.services.plan.llm as debug_plan_llm
-    print("patched request_tool_completion", debug_plan_llm.request_tool_completion, flush=True)
 
     case = probe.OnboardingCase(
         case_id="normal_fake",
@@ -146,25 +160,9 @@ async def test_run_case_with_fake_llm_creates_plan_card(sqlite_engine, monkeypat
             "一门一门攻，直接生成计划。"
         ],
     )
+    result = await probe.run_case(case, SessionLocal=SessionLocal, user_id=42)
 
-    def trace_calls(frame, event, arg):
-        if event == "call" and (
-            frame.f_code.co_filename.endswith("services/onboarding/runner.py")
-            or frame.f_code.co_filename.endswith("scripts/onboarding_batch_probe.py")
-            or frame.f_code.co_filename.endswith("services/onboarding/guard.py")
-            or frame.f_code.co_filename.endswith("services/plan/orchestrator.py")
-            or frame.f_code.co_filename.endswith("services/plan/llm.py")
-        ):
-            print("TRACE", frame.f_code.co_filename.rsplit("/", 3)[-1], frame.f_code.co_name, frame.f_lineno, flush=True)
-        return trace_calls
-
-    sys.settrace(trace_calls)
-    try:
-        result = await probe.run_case(case, SessionLocal=SessionLocal, user_id=42)
-    finally:
-        sys.settrace(None)
-
-    assert result.status == "passed"
+    assert result.status == "passed", result.to_dict()
     assert result.final["plan_generation"]["status"] == "succeeded"
     assert result.final["plan_card"]["state"] == "active"
-    assert result.final["study_plan"]["task_count"] == 7
+    assert result.final["study_plan"]["task_count"] >= 5

@@ -39,7 +39,6 @@ DIALOGUE_TOPICS = {"sections", "time", "mode", "primary", "year", "action"}
 
 def default_dialogue_meta() -> dict[str, Any]:
     return {
-        "recent_focus_count": {},
         "no_progress_streak": 0,
         "last_assistant_topic": None,
     }
@@ -266,18 +265,6 @@ def parse_dialogue_meta(raw: Any) -> dict[str, Any]:
         return meta
 
     try:
-        recent_raw = raw.get("recent_focus_count")
-        if isinstance(recent_raw, dict):
-            recent: dict[str, int] = {}
-            for topic, count in recent_raw.items():
-                topic_key = str(topic or "").strip()
-                if topic_key not in DIALOGUE_TOPICS:
-                    continue
-                value = int(count)
-                if value > 0:
-                    recent[topic_key] = value
-            meta["recent_focus_count"] = recent
-
         streak = int(raw.get("no_progress_streak") or 0)
         meta["no_progress_streak"] = max(0, streak)
 

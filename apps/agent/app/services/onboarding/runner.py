@@ -34,7 +34,13 @@ from app.services.onboarding.harvest import (
 )
 from app.services.onboarding.master import call_master_llm, fallback_reply_for_state
 from app.services.onboarding.policy import CoachingDecision, decide_next_action
-from app.services.onboarding.state import OnboardingState, derive_stage_hint, load_state, persist_meta
+from app.services.onboarding.state import (
+    PLAN_REQUIRED_FACT_SOURCES,
+    OnboardingState,
+    derive_stage_hint,
+    load_state,
+    persist_meta,
+)
 from app.services.onboarding.time_context import build_time_context, today_shanghai
 from app.services.plan import ensure_skip_to_plan_cards, submit_plan_card_generations
 from app.services.plan.dialog_hooks import emit_exam_year_changed_hook
@@ -156,9 +162,10 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
         decision=pre_decision,
         dialogue_meta=dialogue_meta,
     )
+    recent_user_utterances = _recent_user_utterances(recent_turns, limit=2)
     candidate_slots = await call_harvest_llm(
         state,
-        user_utterances=_recent_user_utterances(recent_turns, limit=2),
+        user_utterances=recent_user_utterances,
         signals=master.signals,
         time_context=time_context,
     )
@@ -170,12 +177,15 @@ async def _run_onboarding_turn_impl(*, thread_id, user_id: int, user_message_id)
         state,
         candidate_slots,
         latest_user_text=user_text,
+        recent_user_utterances=recent_user_utterances,
         today=today,
     )
     next_state = _state_after_guard(state, guard_result)
+    last_round_progress = _last_round_progress_by_topic(guard_result)
     decision = decide_next_action(
         next_state,
         dialogue_meta=dialogue_meta,
+        last_round_progress=last_round_progress,
         user_intent=master.user_intent,
         latest_user_text=user_text,
     )
@@ -306,38 +316,48 @@ def _updated_dialogue_meta(
     decision: CoachingDecision,
     last_question_topic: str | None,
 ) -> dict:
-    recent_raw = current.get("recent_focus_count") if isinstance(current, dict) else {}
-    recent = dict(recent_raw) if isinstance(recent_raw, dict) else {}
-    if decision.next_action == "ask_light_question" and decision.focus_topic:
-        recent[decision.focus_topic] = int(recent.get(decision.focus_topic) or 0) + 1
-
     if _guard_made_progress(previous_state, guard_result):
         no_progress_streak = 0
     else:
         no_progress_streak = int(current.get("no_progress_streak") or 0) + 1
 
     return {
-        "recent_focus_count": recent,
         "no_progress_streak": no_progress_streak,
         "last_assistant_topic": last_question_topic,
     }
 
 
+def _last_round_progress_by_topic(guard_result: GuardResult) -> dict[str, bool]:
+    progress: dict[str, bool] = {}
+    for field_name, belief in guard_result.belief_updates.items():
+        if belief.source == "system_default":
+            continue
+        topic = _topic_for_field_name(field_name)
+        if topic is not None:
+            progress[topic] = True
+    return progress
+
+
+def _topic_for_field_name(field_name: str) -> str | None:
+    if field_name.startswith("sections."):
+        return "sections"
+    if field_name in {"daily_minutes_weekday", "daily_minutes_weekend"}:
+        return "time"
+    if field_name == "learning_mode":
+        return "mode"
+    if field_name == "primary_subject":
+        return "primary"
+    if field_name == "exam_year":
+        return "year"
+    return None
+
+
 def _guard_made_progress(previous_state: OnboardingState, guard_result: GuardResult) -> bool:
-    if guard_result.has_commits():
-        return True
-    return _has_new_pending(previous_state.pending_proposals, guard_result.pending_proposals)
-
-
-def _has_new_pending(
-    previous_pending: dict[str, dict],
-    next_pending: dict[str, dict],
-) -> bool:
-    for field_name, proposal in next_pending.items():
-        previous = previous_pending.get(field_name)
-        if previous is None or previous.get("value") != proposal.get("value"):
-            return True
-    return False
+    del previous_state
+    return any(
+        belief.source in PLAN_REQUIRED_FACT_SOURCES
+        for belief in guard_result.belief_updates.values()
+    )
 
 
 def _load_thread_locked(db, *, thread_id, user_id: int) -> Thread | None:

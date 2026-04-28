@@ -66,12 +66,13 @@ def test_pending_proposals_confirm_first() -> None:
     assert decision.focus_topic == "time"
 
 
-def test_avoid_topics_skips_over_repeated_focus() -> None:
+def test_avoid_topics_skips_last_assistant_topic_without_progress() -> None:
     state = _empty_state_with_year_missing_too()
 
     decision = decide_next_action(
         state,
-        dialogue_meta={"recent_focus_count": {"sections": 2}},
+        dialogue_meta={"last_assistant_topic": "sections"},
+        last_round_progress={},
         user_intent="casual",
         latest_user_text="继续",
     )
@@ -79,6 +80,22 @@ def test_avoid_topics_skips_over_repeated_focus() -> None:
     assert decision.next_action == "ask_light_question"
     assert decision.focus_topic == "year"
     assert decision.avoid_topics == ["sections"]
+
+
+def test_avoid_topics_allows_last_assistant_topic_after_progress() -> None:
+    state = _empty_state_with_year_missing_too()
+
+    decision = decide_next_action(
+        state,
+        dialogue_meta={"last_assistant_topic": "sections"},
+        last_round_progress={"sections": True},
+        user_intent="casual",
+        latest_user_text="DS 基础一般",
+    )
+
+    assert decision.next_action == "ask_light_question"
+    assert decision.focus_topic == "sections"
+    assert decision.avoid_topics == []
 
 
 def test_no_progress_streak_answers_or_generates_by_readiness() -> None:

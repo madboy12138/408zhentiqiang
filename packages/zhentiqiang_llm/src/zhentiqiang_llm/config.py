@@ -10,6 +10,7 @@ AGENT_DEFAULT_TASK = "agent.default"
 AGENT_ROUTER_TASK = "agent.router"
 AGENT_GENERATOR_TASK = "agent.generator"
 AGENT_CONVERSATION_TASK = "agent.conversation"
+AGENT_HARVEST_TASK = "agent.harvest"
 API_RUBRIC_GENERATION_TASK = "api.rubric_generation"
 API_SUBJECTIVE_GRADING_TASK = "api.subjective_grading"
 API_SUBJECTIVE_OCR_TASK = "api.subjective_ocr"
@@ -19,6 +20,7 @@ TASK_ENV_PREFIXES: dict[str, str] = {
     AGENT_ROUTER_TASK: "LLM_AGENT_ROUTER",
     AGENT_GENERATOR_TASK: "LLM_AGENT_GENERATOR",
     AGENT_CONVERSATION_TASK: "LLM_AGENT_CONVERSATION",
+    AGENT_HARVEST_TASK: "LLM_AGENT_HARVEST",
     API_RUBRIC_GENERATION_TASK: "LLM_API_RUBRIC_GENERATION",
     API_SUBJECTIVE_GRADING_TASK: "LLM_API_SUBJECTIVE_GRADING",
     API_SUBJECTIVE_OCR_TASK: "LLM_API_SUBJECTIVE_OCR",
@@ -119,6 +121,14 @@ def _default_task_configs() -> dict[str, LLMTaskConfig]:
             base_url=default_agent_base_url,
             model=default_agent_model,
             timeout_seconds=120,
+            connect_timeout_seconds=10,
+        ),
+        AGENT_HARVEST_TASK: LLMTaskConfig(
+            task=AGENT_HARVEST_TASK,
+            api_key="",
+            base_url=default_agent_base_url,
+            model="qwen/qwen-max",
+            timeout_seconds=90,
             connect_timeout_seconds=10,
         ),
         API_RUBRIC_GENERATION_TASK: LLMTaskConfig(
@@ -230,6 +240,18 @@ def _apply_task_env(config: LLMTaskConfig, source: Mapping[str, str]) -> LLMTask
     return next_config
 
 
+def _apply_agent_default_fallbacks(tasks: dict[str, LLMTaskConfig]) -> dict[str, LLMTaskConfig]:
+    default_config = tasks.get(AGENT_DEFAULT_TASK)
+    harvest_config = tasks.get(AGENT_HARVEST_TASK)
+    if default_config is not None and harvest_config is not None and not harvest_config.api_key.strip():
+        tasks[AGENT_HARVEST_TASK] = replace(
+            harvest_config,
+            api_key=default_config.api_key,
+            base_url=default_config.base_url,
+        )
+    return tasks
+
+
 def load_llm_settings(
     *,
     env_file: str | Path | None = None,
@@ -240,4 +262,5 @@ def load_llm_settings(
         task: _apply_task_env(config, source)
         for task, config in _default_task_configs().items()
     }
+    tasks = _apply_agent_default_fallbacks(tasks)
     return LLMSettings(tasks=tasks)
