@@ -4,7 +4,12 @@ import { useMockExamGlobalOverview } from '../../../src/composables/useMockExamG
 describe('useMockExamGlobalOverview', () => {
   it('builds the global overview panel from exam and learning stats', () => {
     const examStatsPayload = ref({
-      years: [{ year: 2026 }, { year: 2024 }, { year: 2020 }, { year: 2019 }]
+      years: [
+        { year: 2026, submittedCount: 2 },
+        { year: 2024, submittedCount: 1 },
+        { year: 2020, submittedCount: 3 },
+        { year: 2019, submittedCount: 1 }
+      ]
     })
     const overviewStatsPayload = ref({
       overview: {
@@ -68,7 +73,7 @@ describe('useMockExamGlobalOverview', () => {
 
   it('degrades gracefully when learning stats fail but exam stats still exist', () => {
     const { globalOverviewPanel } = useMockExamGlobalOverview({
-      examStatsPayload: ref({ years: [{ year: 2026 }] }),
+      examStatsPayload: ref({ years: [{ year: 2026, submittedCount: 1 }] }),
       overviewStatsPayload: ref(null),
       questionYears: ref([2026, 2025, 2024])
     })

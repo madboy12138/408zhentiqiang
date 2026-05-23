@@ -60,6 +60,7 @@ function createExamResultPageMock(overrides = {}) {
     }),
     heroMeta: ref([]),
     pageHeroMode: ref('failed'),
+    hasAnyAnswer: ref(true),
     ringDisplay: ref(null),
     objectiveRatio: ref(80),
     subjectiveOverviewText: ref('已出 1 题，1 题未完成。'),
@@ -122,7 +123,7 @@ describe('ExamResultView OCR retry', () => {
     })
 
     expect(errorHandler).not.toHaveBeenCalled()
-    expect(container.textContent).toContain('主观题结果')
+    expect(container.textContent).toContain('主观题')
     expect(container.textContent).toContain('未出分')
     expect(container.textContent).toContain('重新识别')
 

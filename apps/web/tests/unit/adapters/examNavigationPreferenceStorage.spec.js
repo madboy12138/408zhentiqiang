@@ -17,11 +17,13 @@ describe('examNavigationPreferenceStorage', () => {
 
     expect(readExamNavigationPreferences('guest')).toEqual({
       favoriteExamCodes: ['408'],
-      recentExamCodes: ['396']
+      recentExamCodes: ['396'],
+      lastVisitedQuestion: null
     })
     expect(readExamNavigationPreferences('tester')).toEqual({
       favoriteExamCodes: ['199'],
-      recentExamCodes: []
+      recentExamCodes: [],
+      lastVisitedQuestion: null
     })
   })
 
@@ -33,7 +35,8 @@ describe('examNavigationPreferenceStorage', () => {
 
     expect(readExamNavigationPreferences('guest')).toEqual({
       favoriteExamCodes: [],
-      recentExamCodes: ['408', '396']
+      recentExamCodes: ['408', '396'],
+      lastVisitedQuestion: null
     })
   })
 
@@ -45,11 +48,13 @@ describe('examNavigationPreferenceStorage', () => {
 
     expect(readExamNavigationPreferences('guest')).toEqual({
       favoriteExamCodes: [],
-      recentExamCodes: []
+      recentExamCodes: [],
+      lastVisitedQuestion: null
     })
     expect(readExamNavigationPreferences('tester')).toEqual({
       favoriteExamCodes: ['396'],
-      recentExamCodes: []
+      recentExamCodes: [],
+      lastVisitedQuestion: null
     })
   })
 })

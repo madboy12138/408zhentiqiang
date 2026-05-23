@@ -76,8 +76,7 @@ describe('resolveExamSwitchSelectionTarget', () => {
           exam: '408',
           section: 'cn',
           chapter: 'cn-chapter-3',
-          point: 'CN-3-2',
-          mode: 'practice'
+          point: 'CN-3-2'
         }
       })
     ).toEqual({
@@ -86,8 +85,7 @@ describe('resolveExamSwitchSelectionTarget', () => {
         exam: '408',
         section: 'cn',
         chapter: 'cn-chapter-3',
-        point: 'CN-3-2',
-        mode: 'practice'
+        point: 'CN-3-2'
       }
     })
   })
@@ -125,15 +123,14 @@ describe('resolveExamSwitchSelectionTarget', () => {
     })
 
     expect(
-      resolveExamSwitchNavigationLocation('/practice?exam=408&section=cn&chapter=cn-chapter-3&point=CN-3-2&mode=practice', '408')
+      resolveExamSwitchNavigationLocation('/practice?exam=408&section=cn&chapter=cn-chapter-3&point=CN-3-2', '408')
     ).toEqual({
       path: '/practice',
       query: {
         exam: '408',
         section: 'cn',
         chapter: 'cn-chapter-3',
-        point: 'CN-3-2',
-        mode: 'practice'
+        point: 'CN-3-2'
       }
     })
 

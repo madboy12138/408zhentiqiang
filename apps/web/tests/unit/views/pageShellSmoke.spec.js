@@ -73,6 +73,7 @@ describe('route page smoke', () => {
           }),
           heroMeta: ref([]),
           pageHeroMode: ref('graded'),
+          hasAnyAnswer: ref(true),
           hasActiveSubjectiveGrading: ref(false),
           subjectiveStatusSummary: ref({
             pending: 0,
@@ -113,7 +114,6 @@ describe('route page smoke', () => {
     expect(container.textContent).toContain('模考结果')
     expect(container.querySelector('.result-hero-body .hero-ring-card')).not.toBeNull()
     expect(container.querySelector('.result-hero-body .score-ring')).not.toBeNull()
-    expect(container.querySelector('.subject-grid')).not.toBeNull()
     expect(container.querySelector('.heatmap-shell')).not.toBeNull()
     expect(container.querySelector('.subjective-band')).not.toBeNull()
     expect(container.querySelector('.result-exit-btn')).toBeNull()

@@ -138,7 +138,7 @@ describe('MockExamView special practice entry', () => {
 
     expect(container.querySelector('.special-practice-entry')).not.toBeNull()
     expect(container.textContent).toContain('专项训练')
-    expect(container.textContent).toContain('在当前科目空间内继续按章节、考点和关键词刷题')
+    expect(container.textContent).toContain('按章节 / 考点 / 关键词刷题，可作为模考之外的日常训练')
     expect(container.textContent).not.toContain('在 408 科目空间内继续')
 
     container.querySelector('.special-practice-action')?.dispatchEvent(new MouseEvent('click'))

@@ -290,7 +290,8 @@ describe('useAppChromeState', () => {
     expect(chrome.showCurrentExamEntry.value).toBe(true)
     expect(JSON.parse(window.localStorage.getItem('exam.navigation-preferences.v1:tester'))).toEqual({
       favoriteExamCodes: [],
-      recentExamCodes: ['396']
+      recentExamCodes: ['396'],
+      lastVisitedQuestion: null
     })
 
     routeState.current.name = 'mock-exam-result'
@@ -363,8 +364,7 @@ describe('useAppChromeState', () => {
       path: '/practice',
       query: {
         exam: '408',
-        section: 'cn',
-        mode: 'practice'
+        section: 'cn'
       }
     })
   })
