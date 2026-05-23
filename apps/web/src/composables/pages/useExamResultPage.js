@@ -77,6 +77,18 @@ export function useExamResultPage(sessionIdRef) {
     return 'processing'
   })
 
+  // 用户是否真的作答过任何一题。客观题看 selectedOption，主观题看文本或图片附件。
+  const hasAnyAnswer = computed(() => {
+    const objectiveItems = result.value?.objectiveItems || []
+    const subjectiveItems = result.value?.subjectiveItems || []
+    const objectiveAnswered = objectiveItems.some((item) => Boolean(String(item?.selectedOption || '').trim()))
+    if (objectiveAnswered) return true
+    return subjectiveItems.some((item) => {
+      if (String(item?.subjectiveAnswer || '').trim()) return true
+      return Boolean(item?.subjectiveAnswerAttachment?.url)
+    })
+  })
+
   const heroState = computed(() => {
     const breakdown = scoreBreakdown.value
     const session = result.value?.session
@@ -178,12 +190,12 @@ export function useExamResultPage(sessionIdRef) {
 
   function buildArchiveSummary(item, ratio) {
     const summary = String(item?.gradingSummary || '').trim()
-    const error = String(item?.gradingError || '').trim()
     const extracted = pickShortSummaryPhrase(summary)
 
     if (item?.gradingStatus === 'processing') return '批改中'
     if (item?.gradingStatus === 'pending') return '待批改'
-    if (item?.gradingStatus === 'failed') return error || '未出分'
+    // failed 状态下保持与 diagnosisTag 一致，避免在卡片下方暴露 gradingError 这种后端 code。
+    if (item?.gradingStatus === 'failed') return '未出分'
     if (extracted) return extracted
     if (ratio >= 0.8) return '稳定'
     if (ratio >= 0.5) return '可提升'
@@ -398,6 +410,7 @@ export function useExamResultPage(sessionIdRef) {
   return {
     errorText,
     hasActiveSubjectiveGrading,
+    hasAnyAnswer,
     heroMeta,
     heroState,
     loading,

@@ -22,6 +22,7 @@ const {
   heroState,
   heroMeta,
   pageHeroMode,
+  hasAnyAnswer,
   objectiveRatio,
   subjectiveOverviewText,
   durationSummaryText,
@@ -159,46 +160,32 @@ const subjectGridColumnCount = computed(() => {
         </section>
       </section>
 
-      <section class="result-panel">
-        <div class="section-head">
-          <div class="section-title-group">
-            <span class="section-badge">分科总体表现</span>
-            <h3>分科表现</h3>
-          </div>
-        </div>
-        <div class="subject-grid" :style="{ '--subject-columns': subjectGridColumnCount }">
-          <article v-for="subject in subjectCards" :key="subject.subject" class="subject-card">
-            <div class="subject-card-top">
-              <strong>{{ subject.label || subject.subject }}</strong>
-              <span>{{ subject.progress }}%</span>
-            </div>
-            <p>答对 {{ subject.correct }} / 已答 {{ subject.submitted }} / 总题 {{ subject.total }}</p>
-            <div class="subject-progress" aria-hidden="true">
-              <span :style="{ width: `${subject.progress}%` }"></span>
-            </div>
-          </article>
-        </div>
+      <section v-if="!hasAnyAnswer" class="result-empty-tip" aria-live="polite">
+        <span class="result-empty-text">本次模考未作答任何题目。可重新开考或查看完整试卷解析。</span>
       </section>
 
-      <section class="result-section objective-detail-section">
+      <section v-if="hasAnyAnswer" class="result-panel">
+        <div class="section-head">
+          <h3 class="section-title">分科表现</h3>
+        </div>
+        <ul class="subject-list">
+          <li v-for="subject in subjectCards" :key="subject.subject" class="subject-row">
+            <strong class="subject-row-name">{{ subject.label || subject.subject }}</strong>
+            <span class="subject-row-meta">{{ subject.correct }}/{{ subject.total }}</span>
+            <span class="subject-row-bar" aria-hidden="true">
+              <span :style="{ width: `${subject.progress}%` }"></span>
+            </span>
+            <span class="subject-row-percent">{{ subject.progress }}%</span>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="hasAnyAnswer" class="result-section objective-detail-section">
         <div class="section-head detail-head">
-          <div class="section-title-group">
-            <span class="section-badge">客观题详情</span>
-            <h3>即时判分题结果</h3>
-          </div>
-          <div class="detail-summary objective-detail-summary">
-            <div class="detail-summary-pair">
-              <small>正确率</small>
-              <strong>{{ `${result.summary.objectiveAccuracy}%` }}</strong>
-            </div>
-            <div class="detail-summary-pair">
-              <small>得分</small>
-              <strong>{{ `${result.session.objectiveScore}/${result.session.objectiveTotalScore}` }}</strong>
-            </div>
-            <div class="detail-summary-progress" aria-hidden="true">
-              <span :style="{ width: `${objectiveRatio}%` }"></span>
-            </div>
-          </div>
+          <h3 class="section-title">
+            客观题
+            <span class="section-title-meta">{{ `${result.session.objectiveScore}/${result.session.objectiveTotalScore}` }} · 正确率 {{ `${result.summary.objectiveAccuracy}%` }}</span>
+          </h3>
         </div>
         <div class="heatmap-shell objective-shell">
           <div class="heatmap-block-head">
@@ -227,22 +214,12 @@ const subjectGridColumnCount = computed(() => {
         </div>
       </section>
 
-      <section class="result-section subjective-archive-section">
+      <section v-if="hasAnyAnswer" class="result-section subjective-archive-section">
         <div class="section-head detail-head">
-          <div class="section-title-group">
-            <span class="section-badge">主观题详情</span>
-            <h3>主观题结果</h3>
-          </div>
-          <div class="detail-summary subjective-detail-summary">
-            <div class="detail-summary-pair">
-              <small>得分</small>
-              <strong>{{ `${result.session.subjectiveAwardedScore}/${result.session.subjectiveTotalScore}` }}</strong>
-            </div>
-            <p class="detail-summary-note">
-              <span class="track-overview-dot" aria-hidden="true"></span>
-              {{ subjectiveOverviewText }}
-            </p>
-          </div>
+          <h3 class="section-title">
+            主观题
+            <span class="section-title-meta">{{ `${result.session.subjectiveAwardedScore}/${result.session.subjectiveTotalScore}` }} · {{ subjectiveOverviewText }}</span>
+          </h3>
         </div>
         <p v-if="retryOcrErrorText" class="error-text">{{ retryOcrErrorText }}</p>
         <div class="subjective-band">
@@ -752,7 +729,8 @@ const subjectGridColumnCount = computed(() => {
   gap: 0.5rem;
 }
 
-.section-title-group h3 {
+.section-title-group h3,
+.section-title {
   margin: 0;
   font-size: 1.45rem;
   line-height: 1.2;
@@ -760,6 +738,17 @@ const subjectGridColumnCount = computed(() => {
   color: var(--text-main);
   letter-spacing: 0;
   text-transform: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.section-title-meta {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0;
 }
 
 .section-description {
@@ -867,56 +856,83 @@ const subjectGridColumnCount = computed(() => {
   background: var(--card-accent);
 }
 
-.subject-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--subject-columns, 3), minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.subject-card {
-  padding: 1.8rem 1.6rem;
+.result-empty-tip {
+  padding: 1rem 1.25rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 250, 252, 0.7) 100%);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+  background: rgba(248, 250, 252, 0.74);
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.subject-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
-  gap: 1.2rem;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  gap: 0.5rem;
 }
 
-.subject-card:hover {
-  background: #ffffff;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
-  transform: translateY(-2px);
-}
-
-.subject-card-top {
-  display: flex;
-  justify-content: space-between;
+.subject-row {
+  display: grid;
+  grid-template-columns: 120px 80px 1fr 56px;
   align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(226, 232, 240, 0.72);
 }
 
-.subject-card-top strong {
-  font-size: 1.15rem;
-  font-weight: 800;
+.subject-row-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-main);
 }
 
-.subject-card-top span {
-  font-weight: 800;
-  color: var(--card-accent);
+.subject-row-meta {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.subject-progress {
-  height: 5px;
+.subject-row-bar {
+  display: block;
+  height: 4px;
   background: rgba(226, 232, 240, 0.85);
   border-radius: 999px;
   overflow: hidden;
 }
 
-.subject-progress span {
+.subject-row-bar > span {
   display: block;
   height: 100%;
   background: var(--card-accent);
+}
+
+.subject-row-percent {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--card-accent);
+}
+
+@media (max-width: 720px) {
+  .subject-row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      'name percent'
+      'meta meta'
+      'bar bar';
+    gap: 0.4rem 0.8rem;
+  }
+
+  .subject-row-name { grid-area: name; }
+  .subject-row-meta { grid-area: meta; }
+  .subject-row-bar  { grid-area: bar; }
+  .subject-row-percent { grid-area: percent; }
 }
 
 .heatmap-shell,

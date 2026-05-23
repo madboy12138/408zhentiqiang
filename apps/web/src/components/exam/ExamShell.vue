@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useMarkdownRuntime } from '../../composables/useMarkdownRuntime'
 import {
   getQuestionExamComponent,
@@ -200,14 +200,22 @@ function confirmAbandon() {
   emit('abandon')
 }
 
+const questionPanelRef = ref(null)
+
 onMounted(() => {
   ensureMarkdownRuntime()
 })
 
 watch(
   () => props.currentQuestion?.questionUid,
-  () => {
+  async () => {
     ensureMarkdownRuntime()
+    // 切题后让题目滚到顶。题目区跟随整页滚动，所以滚 window 而不是内部容器。
+    await nextTick()
+    if (typeof window !== 'undefined' && questionPanelRef.value) {
+      const target = Math.max(0, questionPanelRef.value.getBoundingClientRect().top + window.scrollY - 16)
+      window.scrollTo({ top: target, behavior: 'auto' })
+    }
   }
 )
 </script>
@@ -240,7 +248,7 @@ watch(
           <button type="button" class="submit-side-btn" @click="openSubmitDialog()">立即交卷</button>
         </div>
       </aside>
-<section v-if="currentQuestion" class="exam-question-panel">
+<section v-if="currentQuestion" ref="questionPanelRef" class="exam-question-panel">
         <header class="exam-card-header">
           <div class="exam-card-header-main">
             <div class="exam-card-header-row">
@@ -395,9 +403,6 @@ watch(
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 40px);
-  max-height: calc(100vh - 40px);
-  overflow: hidden;
   border: 1px solid #eaecef;
   border-radius: 8px;
   background: #ffffff;
@@ -540,7 +545,6 @@ watch(
 .exam-question-scroll {
   flex: 1;
   padding: 24px;
-  overflow: auto;
 }
 
 .exam-question-inner {
