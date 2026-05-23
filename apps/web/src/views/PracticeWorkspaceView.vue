@@ -5,6 +5,7 @@ import QuestionDrawer from '../components/QuestionDrawer.vue'
 import { useAuth } from '../composables/useAuth'
 import { useBoardActions } from '../composables/useBoardActions'
 import { useBoardUiState } from '../composables/useBoardUiState'
+import { useExamNavigationPreferences } from '../composables/useExamNavigationPreferences'
 import { useQuestionBankLoader } from '../composables/useQuestionBankLoader'
 import { useQuestionBoardSelectors } from '../composables/useQuestionBoardSelectors'
 import { getLearningSectionConfig } from '../constants/subjectConfig'
@@ -97,9 +98,19 @@ const selectedOption = computed(() => {
   if (!selectedQuestion.value) return ''
   return practiceBridge.selectedOptionFor(selectedQuestion.value)
 })
-const currentUserName = computed(() => auth.userName.value)
-const currentUserAvatar = computed(() => auth.userAvatar.value)
 const isLoggedIn = computed(() => auth.isLoggedIn.value)
+const navigationScopeKey = computed(() => String(auth.userAccount.value || 'guest').trim() || 'guest')
+const { recordLastVisited } = useExamNavigationPreferences(navigationScopeKey)
+
+watch(selectedQuestion, (next) => {
+  if (!next || !auth.isLoggedIn.value) return
+  recordLastVisited({
+    examCode: next.examCode || selectedExamCode.value,
+    year: Number(next.year || selectedQuestionYear.value || 0),
+    questionId: Number(next.id || 0),
+    questionUid: String(next.questionUid || '')
+  })
+})
 const currentSubmitted = computed(() => {
   if (!selectedQuestion.value) return false
   return practiceBridge.submittedFor(selectedQuestion.value)
@@ -188,8 +199,6 @@ function handleRetrySubmit() {
       :current-id="selectedQuestion?.id || null"
       :current-question-uid="selectedQuestionUid"
       :current-year="selectedQuestionYear"
-      :current-user-name="currentUserName"
-      :current-user-avatar="currentUserAvatar"
       :id-list="specialDrawerEntries"
       :selected-option="selectedOption"
       :submitted="currentSubmitted"

@@ -17,7 +17,7 @@
 - `content`
   - 题目 Markdown 源
 - `assets`
-  - 题图与讲解资源
+  - 题图与上传资源
 - `docs`
   - 正式说明文档
 - `artifacts`

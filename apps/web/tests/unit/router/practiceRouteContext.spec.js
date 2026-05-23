@@ -5,7 +5,6 @@ import {
   isPracticeRoute,
   isSamePracticeTarget,
   isSpecialPracticeExamEnabled,
-  normalizePracticeMode,
   normalizePracticeRouteSelection,
   normalizePracticeSubject,
   readPracticeRouteSelection
@@ -31,8 +30,6 @@ describe('practiceRouteContext', () => {
     expect(normalizePracticeSubject('cn', '408')).toBe('cn')
     expect(normalizePracticeSubject('oops', '408')).toBe('ds')
     expect(normalizePracticeSubject('logic', '396')).toBe('')
-    expect(normalizePracticeMode('practice')).toBe('practice')
-    expect(normalizePracticeMode('oops')).toBe('guide')
 
     expect(readPracticeRouteSelection({ exam: '408' })).toEqual({
       examCode: '408',
@@ -40,8 +37,7 @@ describe('practiceRouteContext', () => {
       section: 'ds',
       subject: 'ds',
       chapter: 'all',
-      point: 'all',
-      mode: 'guide'
+      point: 'all'
     })
 
     expect(buildPracticeQuery({ examCode: '408' })).toEqual({
@@ -62,8 +58,7 @@ describe('practiceRouteContext', () => {
           examCode: '408',
           subject: 'cn',
           chapter: 'cn-chapter-3',
-          point: 'CN-3-2',
-          mode: 'practice'
+          point: 'CN-3-2'
         },
         sampleTree
       )
@@ -73,8 +68,7 @@ describe('practiceRouteContext', () => {
         exam: '408',
         section: 'cn',
         chapter: 'cn-chapter-3',
-        point: 'CN-3-2',
-        mode: 'practice'
+        point: 'CN-3-2'
       }
     })
 
@@ -84,8 +78,7 @@ describe('practiceRouteContext', () => {
           exam: '408',
           subject: 'cn',
           chapter: 'cn-chapter-3',
-          point: 'DS-4-2',
-          mode: 'practice'
+          point: 'DS-4-2'
         },
         sampleTree
       )
@@ -95,8 +88,7 @@ describe('practiceRouteContext', () => {
       section: 'cn',
       subject: 'cn',
       chapter: 'cn-chapter-3',
-      point: 'all',
-      mode: 'practice'
+      point: 'all'
     })
 
     expect(
@@ -105,8 +97,7 @@ describe('practiceRouteContext', () => {
           exam: '408',
           subject: 'cn',
           chapter: 'missing',
-          point: 'CN-3-2',
-          mode: 'practice'
+          point: 'CN-3-2'
         },
         sampleTree
       )
@@ -116,8 +107,7 @@ describe('practiceRouteContext', () => {
       section: 'cn',
       subject: 'cn',
       chapter: 'all',
-      point: 'all',
-      mode: 'practice'
+      point: 'all'
     })
   })
 
@@ -133,16 +123,14 @@ describe('practiceRouteContext', () => {
             exam: '408',
             section: 'cn',
             chapter: 'cn-chapter-3',
-            point: 'CN-3-2',
-            mode: 'practice'
+            point: 'CN-3-2'
           }
         },
         buildPracticeLocation({
           examCode: '408',
           subject: 'cn',
           chapter: 'cn-chapter-3',
-          point: 'CN-3-2',
-          mode: 'practice'
+          point: 'CN-3-2'
         })
       )
     ).toBe(true)
@@ -155,16 +143,14 @@ describe('practiceRouteContext', () => {
             exam: '408',
             section: 'cn',
             chapter: 'cn-chapter-3',
-            point: 'CN-3-1',
-            mode: 'practice'
+            point: 'CN-3-1'
           }
         },
         buildPracticeLocation({
           examCode: '408',
           subject: 'cn',
           chapter: 'cn-chapter-3',
-          point: 'CN-3-2',
-          mode: 'practice'
+          point: 'CN-3-2'
         })
       )
     ).toBe(false)

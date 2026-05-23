@@ -13,7 +13,7 @@ const SUBJECT_LABEL_MAP = {
 }
 
 function relationCountTotal(summary) {
-  return Number(summary?.commentCount || 0) + Number(summary?.tagCount || 0) + Number(summary?.wrongBookCount || 0) + Number(summary?.submissionCount || 0)
+  return Number(summary?.tagCount || 0) + Number(summary?.wrongBookCount || 0) + Number(summary?.submissionCount || 0)
 }
 
 function createRunStamp() {

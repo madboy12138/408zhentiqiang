@@ -64,8 +64,6 @@ export function useSpecialPracticeTreeSelectors({
     return pool
   })
 
-  const guideChapters = computed(() => filteredTree.value?.chapters || [])
-
   const currentPanelTitle = computed(() => {
     if (selectedPoint.value?.name) return selectedPoint.value.name
     if (selectedChapter.value) return `${selectedChapter.value.shortName || selectedChapter.value.name} · 全部考点`
@@ -101,7 +99,6 @@ export function useSpecialPracticeTreeSelectors({
     selectedChapter,
     selectedPoint,
     selectedQuestions,
-    guideChapters,
     currentPanelTitle,
     groupedSelectedQuestions,
     drawerEntries,

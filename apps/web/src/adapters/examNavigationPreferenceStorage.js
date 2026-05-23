@@ -29,10 +29,29 @@ function buildStorageKey(scopeKey = '') {
   return normalizedScopeKey ? `${STORAGE_KEY}:${normalizedScopeKey}` : STORAGE_KEY
 }
 
+function normalizeLastVisitedQuestion(value) {
+  if (!value || typeof value !== 'object') return null
+  const examCode = normalizeExamCode(value.examCode)
+  const year = Number(value.year || 0)
+  const questionId = Number(value.questionId || 0)
+  if (!examCode || !Number.isFinite(year) || year <= 0 || !Number.isFinite(questionId) || questionId <= 0) {
+    return null
+  }
+  const visitedAt = Number(value.visitedAt || 0)
+  return {
+    examCode,
+    year,
+    questionId,
+    questionUid: String(value.questionUid || '').trim(),
+    visitedAt: Number.isFinite(visitedAt) && visitedAt > 0 ? visitedAt : Date.now()
+  }
+}
+
 function normalizeSnapshot(snapshot) {
   return {
     favoriteExamCodes: normalizeExamCodeList(snapshot?.favoriteExamCodes),
-    recentExamCodes: normalizeExamCodeList(snapshot?.recentExamCodes)
+    recentExamCodes: normalizeExamCodeList(snapshot?.recentExamCodes),
+    lastVisitedQuestion: normalizeLastVisitedQuestion(snapshot?.lastVisitedQuestion)
   }
 }
 
@@ -59,7 +78,7 @@ function writeSnapshotMap(scopeKey = '', snapshot = {}) {
 
   const normalized = normalizeSnapshot(snapshot)
   try {
-    if (!normalized.favoriteExamCodes.length && !normalized.recentExamCodes.length) {
+    if (!normalized.favoriteExamCodes.length && !normalized.recentExamCodes.length && !normalized.lastVisitedQuestion) {
       storage.removeItem(buildStorageKey(scopeKey))
       return normalized
     }
@@ -122,6 +141,20 @@ export function recordRecentExam(scopeKey = '', examCode = '', options = {}) {
   return writeSnapshotMap(scopeKey, {
     ...snapshot,
     recentExamCodes
+  })
+}
+
+export function recordLastVisitedQuestion(scopeKey = '', question = {}) {
+  const normalizedQuestion = normalizeLastVisitedQuestion({
+    ...question,
+    visitedAt: Date.now()
+  })
+  if (!normalizedQuestion) return readSnapshotMap(scopeKey)
+
+  const snapshot = readSnapshotMap(scopeKey)
+  return writeSnapshotMap(scopeKey, {
+    ...snapshot,
+    lastVisitedQuestion: normalizedQuestion
   })
 }
 

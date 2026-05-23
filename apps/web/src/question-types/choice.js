@@ -4,7 +4,6 @@ import { resolveExamReviewOutcome } from '../utils/examReviewOutcome'
 export const choiceQuestionType = {
   type: 'choice',
   label: '选择题',
-  guideStatIcon: 'choice',
   specialPracticeGroup: 'choice',
   answerCardSection: 'objective',
   answerInputMode: 'selection',

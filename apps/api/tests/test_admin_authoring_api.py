@@ -180,7 +180,6 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(payload["total"], 1)
         self.assertEqual(payload["items"][0]["questionUid"], "q_admin_authoring_1")
         self.assertEqual(payload["items"][0]["relationSummary"], {
-            "commentCount": 0,
             "tagCount": 0,
             "wrongBookCount": 0,
             "submissionCount": 0,
@@ -227,7 +226,6 @@ class AdminAuthoringApiTestCase(unittest.TestCase):
         self.assertEqual(payload["question"]["questionUid"], "q_admin_authoring_1")
         self.assertEqual(payload["question"]["questionId"], 8)
         self.assertEqual(payload["relationSummary"], {
-            "commentCount": 0,
             "tagCount": 0,
             "wrongBookCount": 0,
             "submissionCount": 0,

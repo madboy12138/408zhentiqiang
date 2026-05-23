@@ -68,7 +68,7 @@ export function createMarkdownRenderer({ resolveApiBaseUrl } = {}) {
   }
 
   function sanitize(html) {
-    // Markdown 渲染最终都要走白名单清洗，避免题库内容和评论渲染引入可执行片段。
+    // Markdown 渲染最终都要走白名单清洗，避免题库内容引入可执行片段。
     return DOMPurify.sanitize(html, {
       USE_PROFILES: {
         html: true,

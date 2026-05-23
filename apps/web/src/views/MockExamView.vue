@@ -149,14 +149,14 @@ async function openSpecialPractice() {
 
         <MockExamOverviewPanel :global-overview-panel="globalOverviewPanel" />
 
-        <section v-if="showSpecialPracticeEntry" class="special-practice-entry learn-glass-panel">
+        <section v-if="showSpecialPracticeEntry" class="special-practice-entry" aria-label="专项训练入口">
           <div class="special-practice-copy">
             <span class="special-practice-eyebrow">专项训练</span>
-            <h3>按知识点讲解与练题矩阵继续学</h3>
-            <p>在当前科目空间内继续按章节、考点和关键词刷题，题目抽屉、作答状态与错题中心会保持联动。</p>
+            <span class="special-practice-text">按章节 / 考点 / 关键词刷题，可作为模考之外的日常训练</span>
           </div>
-          <button type="button" class="learn-btn learn-btn-primary special-practice-action" @click="openSpecialPractice">
-            进入专项训练
+          <button type="button" class="special-practice-action" @click="openSpecialPractice">
+            进入练题矩阵
+            <span aria-hidden="true">→</span>
           </button>
         </section>
 
@@ -242,48 +242,59 @@ async function openSpecialPractice() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 24px 28px;
-  border-radius: 18px;
+  gap: 16px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: rgba(248, 250, 252, 0.74);
+  border: 1px dashed rgba(148, 163, 184, 0.45);
 }
 
 .special-practice-copy {
-  display: grid;
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
 .special-practice-eyebrow {
   display: inline-flex;
-  width: fit-content;
   align-items: center;
-  min-height: 26px;
-  padding: 0 12px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(59, 130, 246, 0.1);
-  color: var(--card-accent-strong, #2563eb);
-  font-size: 0.75rem;
-  font-weight: 800;
+  background: rgba(148, 163, 184, 0.18);
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-.special-practice-copy h3 {
-  margin: 0;
-  color: var(--text-main, #0f172a);
-  font-size: 1.2rem;
-  font-weight: 800;
-}
-
-.special-practice-copy p {
-  margin: 0;
+.special-practice-text {
   color: var(--text-muted, #64748b);
-  line-height: 1.7;
+  font-size: 0.82rem;
+  line-height: 1.5;
 }
 
 .special-practice-action {
   flex: 0 0 auto;
-  min-height: 46px;
-  padding: 0 22px;
-  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: transparent;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.special-practice-action:hover {
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--learn-primary-strong, #2563eb);
+  border-color: var(--learn-primary-strong, #2563eb);
 }
 
 .campaign-main {

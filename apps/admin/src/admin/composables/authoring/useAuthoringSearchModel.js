@@ -7,7 +7,6 @@ import {
 
 function createEmptyRelationSummary() {
   return {
-    commentCount: 0,
     tagCount: 0,
     wrongBookCount: 0,
     submissionCount: 0

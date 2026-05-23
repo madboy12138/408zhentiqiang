@@ -21,7 +21,7 @@ export function useMockExamGlobalOverview({
   const totalYearCount = computed(() => normalizeYears(unref(questionYears)).length)
   const coveredYearCount = computed(() => {
     const years = Array.isArray(unref(examStatsPayload)?.years) ? unref(examStatsPayload).years : []
-    return years.length
+    return years.filter((year) => Number(year?.submittedCount || 0) > 0).length
   })
 
   const weakestSubject = computed(() => {

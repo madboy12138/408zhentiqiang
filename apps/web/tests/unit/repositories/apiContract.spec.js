@@ -6,7 +6,6 @@ vi.mock('../../../src/services/apiClient', () => ({
 
 import { requestJson } from '../../../src/services/apiClient'
 import { submitAnswerRecord } from '../../../src/repositories/answerRepository'
-import { fetchComments } from '../../../src/repositories/commentsRepository'
 import { retryExamSubjectiveAnswerOcr, saveExamAnswer, uploadExamSubjectiveAnswerImage } from '../../../src/repositories/examRepository'
 
 describe('repository API contracts', () => {
@@ -35,17 +34,6 @@ describe('repository API contracts', () => {
         }
       })
     )
-  })
-
-  it('fetches comments with a camelCase query parameter', async () => {
-    requestJson.mockResolvedValue({ items: [] })
-
-    await fetchComments({ questionUid: 'q-comments' })
-
-    const [, options] = requestJson.mock.calls[0]
-    expect(options.auth).toBe(true)
-    expect(options.query).toBeInstanceOf(URLSearchParams)
-    expect(options.query.toString()).toBe('questionUid=q-comments')
   })
 
   it('saves exam subjective answers with explicit answer mode', async () => {

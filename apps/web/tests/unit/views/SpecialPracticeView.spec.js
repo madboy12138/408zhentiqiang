@@ -9,46 +9,24 @@ vi.mock('../../../src/composables/pages/useSpecialPracticePage.js', () => ({
       selectedPointId: ref('all'),
       keyword: ref(''),
       expandedChapterMap: ref({}),
-      subjectNameMap: { ds: '数据结构' },
-      currentTree: ref({
-        chapters: []
-      }),
       filteredTree: {
         chapters: []
       },
-      selectedChapter: null,
-      selectedPoint: null,
       selectedQuestions: [],
-      guideChapters: [],
-      currentGuideState: {
-        guide: null,
-        resolvedKind: 'empty',
-        hasExactMatch: false,
-        requestState: 'idle',
-        errorText: ''
-      },
       currentPanelTitle: computed(() => '数据结构专项'),
       groupedSelectedQuestions: [],
       pointStats: {},
       highlightKeyword: (value) => value,
       clearKeyword() {},
       pointProgressText: () => '0/0',
-      contentMode: ref('practice'),
       isMobileLayout: ref(false),
       isSidebarOpen: ref(false),
-      panelTransitionName: computed(() => 'panel-slide-right'),
       openSidebarDrawer() {},
       closeSidebarDrawer() {},
-      showGuide() {},
-      showPractice() {},
-      showNotes() {},
       pickSubject() {},
       chooseChapter() {},
       handleChapterClick() {},
       choosePoint() {},
-      choosePointByPointId() {
-        return false
-      },
       toggleChapter() {}
     }
   }

@@ -8,7 +8,6 @@ function normalizeGradingStatus(item = {}) {
 export const subjectiveQuestionType = {
   type: 'subjective',
   label: '主观题',
-  guideStatIcon: 'note',
   specialPracticeGroup: 'subjective',
   answerCardSection: 'subjective',
   answerInputMode: 'text',

@@ -1,13 +1,6 @@
 <script setup>
-import { computed, defineAsyncComponent, provide, ref } from 'vue'
-import { useRoute } from 'vue-router'
-import KnowledgeGuidePanel from '../components/special-practice/KnowledgeGuidePanel.vue'
-import NoteSearchHits from '../components/special-practice/NoteSearchHits.vue'
-import { normalizeExamCode } from '../router/examRouteContext'
 import { useSpecialPracticePage } from '../composables/pages/useSpecialPracticePage'
 import { getQuestionStatusToneClass } from '../utils/questionStatus'
-
-const MyNotesPanel = defineAsyncComponent(() => import('../components/special-practice/MyNotesPanel.vue'))
 
 const props = defineProps({
   subjectConfig: {
@@ -40,84 +33,24 @@ const {
   selectedPointId,
   keyword,
   expandedChapterMap,
-  subjectNameMap,
-  currentTree,
   filteredTree,
-  selectedChapter,
-  selectedPoint,
   selectedQuestions,
-  guideChapters,
-  currentGuideState,
   currentPanelTitle,
   groupedSelectedQuestions,
   pointStats,
   highlightKeyword,
   clearKeyword,
   pointProgressText,
-  contentMode,
   isMobileLayout,
   isSidebarOpen,
-  panelTransitionName,
   openSidebarDrawer,
   closeSidebarDrawer,
-  showGuide,
-  showPractice,
-  showNotes,
   pickSubject,
   chooseChapter,
   handleChapterClick,
   choosePoint,
-  choosePointByPointId,
   toggleChapter
 } = useSpecialPracticePage(props, emit)
-
-const route = useRoute()
-const currentExamCode = computed(() => normalizeExamCode(route?.query?.exam) || '408')
-
-const notesPanelRef = ref(null)
-
-const activePointId = computed(() => {
-  // pointId 以 "全部" 为空；只有在选了具体考点时才拉笔记。
-  return selectedPoint.value?.pointId || ''
-})
-
-const activePointTitle = computed(() => selectedPoint.value?.name || '')
-
-provide('noteSink', {
-  async appendPlainSnippet(snippet) {
-    showNotes()
-    await nextFrame()
-    await notesPanelRef.value?.appendPlainSnippet?.(snippet)
-  }
-})
-
-function nextFrame() {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => resolve())
-  })
-}
-
-function resolvePointTitleFromTree(pointIdCode) {
-  const tree = currentTree.value
-  if (!tree || !pointIdCode) return ''
-  for (const chapter of tree.chapters || []) {
-    for (const point of chapter.points || []) {
-      if (point.pointId === pointIdCode) return point.name || ''
-    }
-  }
-  return ''
-}
-
-async function handleNoteHitPick({ pointId: hitPointId }) {
-  const matched = choosePointByPointId(hitPointId)
-  if (!matched) {
-    clearKeyword()
-    showNotes()
-    return
-  }
-  clearKeyword()
-  showNotes()
-}
 </script>
 
 <template>
@@ -126,7 +59,7 @@ async function handleNoteHitPick({ pointId: hitPointId }) {
       <div class="header-main">
         <span class="learn-eyebrow">专项训练</span>
         <h1 class="header-title">按学科拆解考点，连续推进刷题节奏</h1>
-        <p class="header-desc">从知识点讲解切到练题矩阵，围绕章节、考点与关键词快速定位你的薄弱点。</p>
+        <p class="header-desc">按章节、考点与关键词快速定位薄弱点，进入练题矩阵推进刷题节奏。</p>
       </div>
 
       <div class="subject-tabs">
@@ -168,13 +101,6 @@ async function handleNoteHitPick({ pointId: hitPointId }) {
           <button class="nav-item-all" :class="{ active: selectedChapterId === 'all' }" @click="chooseChapter('all')">
             <span class="nav-text">全部考点</span>
           </button>
-
-          <NoteSearchHits
-            :exam-code="currentExamCode"
-            :keyword="keyword"
-            :point-title-lookup="resolvePointTitleFromTree"
-            @pick="handleNoteHitPick"
-          />
 
           <div v-if="filteredTree" class="tree-container">
             <div v-for="chapter in filteredTree.chapters" :key="chapter.id" class="tree-chapter">
@@ -236,86 +162,51 @@ async function handleNoteHitPick({ pointId: hitPointId }) {
             </button>
             <h2 class="section-title">{{ currentPanelTitle }}</h2>
           </div>
-          
-          <div class="header-right">
-            <div class="mode-segment">
-              <button type="button" :class="{ active: contentMode === 'guide' }" @click="showGuide">知识点讲解</button>
-              <button type="button" :class="{ active: contentMode === 'practice' }" @click="showPractice">练题矩阵</button>
-              <button type="button" :class="{ active: contentMode === 'notes' }" @click="showNotes">我的笔记</button>
-            </div>
-          </div>
         </header>
 
         <div class="main-body learn-soft-scroll">
-          <Transition :name="panelTransitionName" mode="out-in">
-            <KnowledgeGuidePanel
-              v-if="contentMode === 'guide'"
-              :key="`guide-${currentSubject}-${selectedChapterId}-${selectedPointId}`"
-              :subject-name="subjectNameMap[currentSubject] || currentSubject"
-              :chapters="guideChapters"
-              :chapter="selectedChapter"
-              :point="selectedPoint"
-              :related-questions="selectedQuestions"
-              :guide="currentGuideState.guide"
-              :resolved-kind="currentGuideState.resolvedKind"
-              :has-exact-match="currentGuideState.hasExactMatch"
-              :guide-loading="currentGuideState.requestState === 'loading'"
-              :guide-error="currentGuideState.errorText"
-              @open-practice="showPractice"
-            />
-
-            <MyNotesPanel
-              v-else-if="contentMode === 'notes'"
-              ref="notesPanelRef"
-              :key="`notes-${currentSubject}-${activePointId || 'none'}`"
-              :exam-code="currentExamCode"
-              :point-id="activePointId"
-              :point-title="activePointTitle"
-            />
-
-            <div v-else-if="selectedQuestions.length > 0" :key="`${currentSubject}-${selectedChapterId}-${selectedPointId}`" class="question-matrix">
-              <div
-                v-for="typeGroup in groupedSelectedQuestions"
-                :key="typeGroup.key"
-                class="matrix-group"
-              >
-                <div class="group-divider">
-                  <div class="divider-info">
-                    <span class="divider-title">
-                      {{ typeGroup.rangeLabel ? `${typeGroup.label}（${typeGroup.rangeLabel}）` : typeGroup.label }}
-                    </span>
-                    <span class="divider-desc">{{ typeGroup.description }}</span>
-                  </div>
-                  <span class="divider-count">{{ typeGroup.questions.length }} 题</span>
+          <div v-if="selectedQuestions.length > 0" class="question-matrix">
+            <div
+              v-for="typeGroup in groupedSelectedQuestions"
+              :key="typeGroup.key"
+              class="matrix-group"
+            >
+              <div class="group-divider">
+                <div class="divider-info">
+                  <span class="divider-title">
+                    {{ typeGroup.rangeLabel ? `${typeGroup.label}（${typeGroup.rangeLabel}）` : typeGroup.label }}
+                  </span>
+                  <span class="divider-desc">{{ typeGroup.description }}</span>
                 </div>
-                
-                <div class="matrix-grid">
-                  <button
-                    v-for="question in typeGroup.questions"
-                    :key="question.key"
-                    class="question-card"
-                    :class="[
-                      getQuestionStatusToneClass(question.status, 'tone'),
-                      { 'is-selected': selectedQuestionUid === question.questionUid && activeQuestionYear === question.year },
-                      Number(question.year) >= 2020 ? 'is-recent' : 'is-classic'
-                    ]"
-                    :title="`${question.year}年真题 · 第 ${question.id} 题`"
-                    @click="emit('select', { ...question, mode: 'practice', sourceWorkspace: 'practice' })"
-                  >
-                    <span class="q-badge">{{ String(question.year).slice(-2) }}</span>
-                    <span class="q-number">{{ question.id }}</span>
-                  </button>
-                </div>
+                <span class="divider-count">{{ typeGroup.questions.length }} 题</span>
+              </div>
+
+              <div class="matrix-grid">
+                <button
+                  v-for="question in typeGroup.questions"
+                  :key="question.key"
+                  class="question-card"
+                  :class="[
+                    getQuestionStatusToneClass(question.status, 'tone'),
+                    { 'is-selected': selectedQuestionUid === question.questionUid && activeQuestionYear === question.year },
+                    Number(question.year) >= 2020 ? 'is-recent' : 'is-classic'
+                  ]"
+                  :title="`${question.year}年真题 · 第 ${question.id} 题`"
+                  @click="emit('select', { ...question, sourceWorkspace: 'practice' })"
+                >
+                  <span class="q-badge">{{ String(question.year).slice(-2) }}</span>
+                  <span class="q-number">{{ question.id }}</span>
+                </button>
               </div>
             </div>
-            
-            <div v-else key="empty" class="empty-state learn-inline-state">
-              <div class="empty-content">
-                <svg viewBox="0 0 24 24" width="48" height="48" stroke="currentColor" stroke-width="1.5" fill="none" class="empty-icon" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
-                <p>{{ emptyText }}</p>
-              </div>
+          </div>
+
+          <div v-else class="empty-state learn-inline-state">
+            <div class="empty-content">
+              <svg viewBox="0 0 24 24" width="48" height="48" stroke="currentColor" stroke-width="1.5" fill="none" class="empty-icon" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+              <p>{{ emptyText }}</p>
             </div>
-          </Transition>
+          </div>
         </div>
       </section>
     </div>

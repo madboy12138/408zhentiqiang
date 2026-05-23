@@ -2,9 +2,6 @@ import { readAdminAuthSession } from '../adapters/adminAuthSessionStorage'
 import { clearPendingAdminAuthRedirect, setPendingAdminAuthRedirect } from './adminAuthRedirect'
 import {
   ADMIN_AUTHORING_PATH,
-  ADMIN_AUTHORING_ROUTE_NAME,
-  ADMIN_GUIDES_PATH,
-  ADMIN_GUIDES_ROUTE_NAME,
   ADMIN_LOGIN_PATH,
   isRecoverableAdminPath
 } from './adminRoutePaths'
@@ -15,12 +12,6 @@ export function hasAdminSession() {
 
 export function resolveAdminEntryPath() {
   return hasAdminSession() ? ADMIN_AUTHORING_PATH : ADMIN_LOGIN_PATH
-}
-
-export function resolveAdminNavMode(route) {
-  if (route?.name === ADMIN_AUTHORING_ROUTE_NAME) return 'authoring'
-  if (route?.name === ADMIN_GUIDES_ROUTE_NAME) return 'guides'
-  return ''
 }
 
 export function handleAdminAuthGuard(to) {

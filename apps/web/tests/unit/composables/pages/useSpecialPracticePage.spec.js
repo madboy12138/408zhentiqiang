@@ -6,26 +6,12 @@ const routeState = vi.hoisted(() => ({
   current: null
 }))
 const routerReplaceMock = vi.hoisted(() => vi.fn())
-const knowledgeGuideStoreMock = vi.hoisted(() => ({
-  ensureGuide: vi.fn().mockResolvedValue(null),
-  getGuideState: vi.fn(() => ({
-    guide: null,
-    resolvedKind: 'empty',
-    hasExactMatch: false,
-    requestState: 'idle',
-    errorText: ''
-  }))
-}))
 
 vi.mock('vue-router', () => ({
   useRoute: () => routeState.current,
   useRouter: () => ({
     replace: routerReplaceMock
   })
-}))
-
-vi.mock('../../../../src/stores/useKnowledgeGuideStore.js', () => ({
-  useKnowledgeGuideStore: () => knowledgeGuideStoreMock
 }))
 
 const subjectConfig = [
@@ -108,8 +94,6 @@ async function mountSpecialPracticePage(query = {}) {
 describe('useSpecialPracticePage route sync', () => {
   beforeEach(() => {
     routerReplaceMock.mockReset()
-    knowledgeGuideStoreMock.ensureGuide.mockClear()
-    knowledgeGuideStoreMock.getGuideState.mockClear()
   })
 
   afterEach(() => {
@@ -122,14 +106,12 @@ describe('useSpecialPracticePage route sync', () => {
       exam: '408',
       section: 'cn',
       chapter: cnChapter.id,
-      point: cnPoint.id,
-      mode: 'practice'
+      point: cnPoint.id
     })
 
     expect(mounted.exposed.currentSubject.value).toBe('cn')
     expect(mounted.exposed.selectedChapterId.value).toBe(cnChapter.id)
     expect(mounted.exposed.selectedPointId.value).toBe(cnPoint.id)
-    expect(mounted.exposed.contentMode.value).toBe('practice')
     expect(mounted.exposed.expandedChapterMap.value[cnChapter.id]).toBe(true)
     expect(routerReplaceMock).not.toHaveBeenCalled()
 
@@ -137,15 +119,13 @@ describe('useSpecialPracticePage route sync', () => {
       exam: '408',
       section: 'ds',
       chapter: dsChapter.id,
-      point: dsPoint.id,
-      mode: 'guide'
+      point: dsPoint.id
     }
     await flushRouteSync()
 
     expect(mounted.exposed.currentSubject.value).toBe('ds')
     expect(mounted.exposed.selectedChapterId.value).toBe(dsChapter.id)
     expect(mounted.exposed.selectedPointId.value).toBe(dsPoint.id)
-    expect(mounted.exposed.contentMode.value).toBe('guide')
     expect(mounted.exposed.expandedChapterMap.value[dsChapter.id]).toBe(true)
 
     mounted.unmount()
@@ -156,21 +136,18 @@ describe('useSpecialPracticePage route sync', () => {
       exam: '408',
       section: 'cn',
       chapter: 'missing',
-      point: cnPoint.id,
-      mode: 'practice'
+      point: cnPoint.id
     })
 
     expect(mounted.exposed.currentSubject.value).toBe('cn')
     expect(mounted.exposed.selectedChapterId.value).toBe('all')
     expect(mounted.exposed.selectedPointId.value).toBe('all')
-    expect(mounted.exposed.contentMode.value).toBe('practice')
     expect(mounted.exposed.expandedChapterMap.value.missing).toBeUndefined()
     expect(routerReplaceMock).toHaveBeenCalledWith({
       path: '/practice',
       query: {
         exam: '408',
-        section: 'cn',
-        mode: 'practice'
+        section: 'cn'
       }
     })
 
@@ -185,8 +162,6 @@ describe('useSpecialPracticePage route sync', () => {
     await flushRouteSync()
     mounted.exposed.choosePoint(cnChapter.id, cnPoint.id)
     await flushRouteSync()
-    mounted.exposed.showPractice()
-    await flushRouteSync()
 
     expect(routerReplaceMock).toHaveBeenLastCalledWith({
       path: '/practice',
@@ -194,39 +169,7 @@ describe('useSpecialPracticePage route sync', () => {
         exam: '408',
         section: 'cn',
         chapter: cnChapter.id,
-        point: cnPoint.id,
-        mode: 'practice'
-      }
-    })
-
-    mounted.unmount()
-  })
-
-  it('resolves a note hit pointId across subjects and updates the route selection', async () => {
-    const mounted = await mountSpecialPracticePage({
-      exam: '408',
-      section: 'cn',
-      chapter: cnChapter.id,
-      point: cnPoint.id,
-      mode: 'practice'
-    })
-    routerReplaceMock.mockClear()
-
-    const matched = mounted.exposed.choosePointByPointId(dsPoint.id)
-    await flushRouteSync()
-
-    expect(matched).toBe(true)
-    expect(mounted.exposed.currentSubject.value).toBe('ds')
-    expect(mounted.exposed.selectedChapterId.value).toBe(dsChapter.id)
-    expect(mounted.exposed.selectedPointId.value).toBe(dsPoint.id)
-    expect(mounted.exposed.contentMode.value).toBe('practice')
-    expect(routerReplaceMock).toHaveBeenLastCalledWith({
-      path: '/practice',
-      query: {
-        exam: '408',
-        chapter: dsChapter.id,
-        point: dsPoint.id,
-        mode: 'practice'
+        point: cnPoint.id
       }
     })
 
@@ -245,8 +188,7 @@ describe('useSpecialPracticePage route sync', () => {
     routeState.current.query = {
       exam: '408',
       section: 'ds',
-      chapter: dsChapter.id,
-      mode: 'guide'
+      chapter: dsChapter.id
     }
     await flushRouteSync()
 

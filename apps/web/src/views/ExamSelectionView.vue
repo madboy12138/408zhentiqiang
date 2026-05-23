@@ -36,7 +36,7 @@ const locatedExamCode = ref('')
 const searchTerm = ref('')
 const redirectTarget = computed(() => resolveExamSelectionRedirectTarget(route.query))
 const navigationScopeKey = computed(() => String(userAccount.value || 'guest').trim() || 'guest')
-const { favoriteExamCodes, toggleFavorite } = useExamNavigationPreferences(navigationScopeKey)
+const { favoriteExamCodes, lastVisitedQuestion, toggleFavorite } = useExamNavigationPreferences(navigationScopeKey)
 const isFavoriteEnabled = computed(() => isLoggedIn.value)
 const visibleFavoriteExamCodes = computed(() => (isFavoriteEnabled.value ? favoriteExamCodes.value : []))
 const activeDisplayTab = ref(visibleFavoriteExamCodes.value.length ? 'favorite' : 'major')
@@ -89,16 +89,38 @@ const activeDisplayExams = computed(() => {
 })
 const examPanelEyebrow = computed(() => (activeDisplayTab.value === 'favorite' ? '常用科目' : '考试列表'))
 const examPanelTip = computed(() => '')
+const hasLastVisited = computed(() => isLoggedIn.value && Boolean(lastVisitedQuestion.value))
+const lastVisitedExam = computed(() => {
+  if (!hasLastVisited.value) return null
+  return examMap.value.get(lastVisitedQuestion.value.examCode) || null
+})
+const lastVisitedTitle = computed(() => {
+  const item = lastVisitedQuestion.value
+  if (!item) return ''
+  const examLabel = lastVisitedExam.value?.cardTitle || item.examCode
+  return `${examLabel} · ${item.year} 年 第 ${item.questionId} 题`
+})
+
+function handleResumeLastVisited() {
+  const item = lastVisitedQuestion.value
+  if (!item) return
+  const query = { exam: item.examCode, year: item.year }
+  if (item.questionUid) query.question = item.questionUid
+  router.replace({ path: '/practice', query })
+}
+
 const emptyState = computed(() => {
   if (activeDisplayTab.value === 'favorite') {
     if (!isFavoriteEnabled.value) {
       return {
-        title: '登录后可收藏科目'
+        title: '登录后可收藏科目',
+        description: '登录后，点击科目卡片右上角 ☆ 即可加入这里。'
       }
     }
 
     return {
-      title: '暂无常用科目'
+      title: '暂无常用科目',
+      description: '点击科目卡片右上角 ☆ 即可加入这里，常用科目会优先展示。'
     }
   }
 
@@ -291,6 +313,17 @@ onBeforeUnmount(() => {
           </div>
           </header>
 
+        <button
+          v-if="hasLastVisited"
+          type="button"
+          class="resume-card"
+          @click="handleResumeLastVisited"
+        >
+          <span class="resume-eyebrow">继续上次</span>
+          <span class="resume-label">{{ lastVisitedTitle }}</span>
+          <span class="resume-action">回到这道题 →</span>
+        </button>
+
         <div v-if="activeDisplayExams.length" class="welcome-grid-cards">
           <article
             v-for="exam in activeDisplayExams"
@@ -361,6 +394,59 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.resume-card {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(239, 246, 255, 0.92) 0%, rgba(219, 234, 254, 0.78) 100%);
+  border: 1px solid rgba(59, 130, 246, 0.28);
+  color: #1e40af;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-align: left;
+  font: inherit;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.12);
+}
+
+.resume-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(37, 99, 235, 0.55);
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.18);
+}
+
+.resume-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.resume-label {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #0f172a;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-action {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+
 .welcome-view {
   position: relative;
   min-height: 100vh;

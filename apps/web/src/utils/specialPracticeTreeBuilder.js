@@ -264,6 +264,6 @@ export function buildSpecialPracticePointStats(tree, questionMap) {
 
 export function formatSpecialPracticePointProgress(stat) {
   if (!stat) return '0 题'
-  if (stat.total === 0) return '讲解待配题'
+  if (stat.total === 0) return '暂无题目'
   return `${stat.done}/${stat.total}`
 }

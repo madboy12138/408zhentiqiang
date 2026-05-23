@@ -1,9 +1,8 @@
 """错题聚合服务。
 
-按 `pointId` 为单位聚合当前用户在指定考试下的错题，供讲解面板下方展示使用。
+按 `pointId` 为单位聚合当前用户在指定考试下的错题。
 
-实现现状（与 `docs/strategy/训练中心讲解与可编辑笔记改造方案.md` §6.3 对齐）：
-IA Phase 3 之前，`wrong_book_items` 没有 `point_id` 字段，因此在 Python 侧按
+实现现状：`wrong_book_items` 没有 `point_id` 字段，因此在 Python 侧按
 `questions.point_ids`（JSON 数组）做 membership 过滤。数据规模可控时足以使用。
 """
 

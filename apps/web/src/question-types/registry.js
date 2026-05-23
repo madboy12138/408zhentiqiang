@@ -13,7 +13,6 @@ const registry = {
 const unsupportedQuestionType = {
   type: 'unsupported',
   label: '未支持题型',
-  guideStatIcon: 'note',
   specialPracticeGroup: 'unsupported',
   answerCardSection: 'subjective',
   answerInputMode: 'unsupported',

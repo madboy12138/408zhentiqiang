@@ -49,7 +49,6 @@ function buildAcceptedAnswers(item = {}) {
 export const blankQuestionType = {
   type: 'blank',
   label: '填空题',
-  guideStatIcon: 'choice',
   specialPracticeGroup: 'blank',
   answerCardSection: 'objective',
   answerInputMode: 'formula',

@@ -27,16 +27,12 @@ class Settings(BaseSettings):
     exam_subjective_upload_dir: str = "exam-subjective-answers"
     exam_subjective_upload_max_bytes: int = 5 * 1024 * 1024
     question_asset_upload_max_bytes: int = 5 * 1024 * 1024
-    user_note_upload_dir: str = "user-notes"
-    user_note_upload_max_bytes: int = 5 * 1024 * 1024
     exam_config_path: str = str(Path(__file__).resolve().parents[4] / "config" / "exams" / "core.json")
     syllabus_config_path: str = str(Path(__file__).resolve().parents[4] / "config" / "question-bank" / "syllabus.json")
     question_taxonomy_path: str = str(Path(__file__).resolve().parents[4] / "config" / "domain" / "question_taxonomy.json")
     rubric_contract_path: str = str(Path(__file__).resolve().parents[4] / "config" / "domain" / "rubric_contract.json")
     question_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "questions")
-    guide_content_root: str = str(Path(__file__).resolve().parents[4] / "content" / "guides")
     question_asset_root: str = str(Path(__file__).resolve().parents[4] / "assets" / "question-assets")
-    guide_asset_root: str = str(Path(__file__).resolve().parents[4] / "assets" / "guide-assets")
     rubric_generation_api_key: str = ""
     rubric_generation_base_url: str = "https://openrouter.ai/api/v1"
     rubric_generation_model: str = "google/gemini-2.5-flash"

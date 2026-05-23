@@ -3,7 +3,6 @@ from app.db.base import Base
 
 def load_model_modules() -> None:
     from app.models import (  # noqa: F401
-        comment,
         exam_question_type_binding,
         exam_session,
         question,

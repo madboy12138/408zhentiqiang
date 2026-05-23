@@ -6,7 +6,6 @@ import { questionUsesFormulaSubmission, questionUsesOptionSelection, questionUse
 
 export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
   const starPop = ref(false)
-  const activeTab = ref('content')
   const subjectiveDraftText = ref('')
   const SUBJECTIVE_MAX_LENGTH = 5000
 
@@ -24,14 +23,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     if (!props.isLoggedIn) return '登录后作答'
     return usesTextSubmission.value && !usesFormulaSubmission.value ? '提交作答' : '提交答案'
   })
-  const canOpenDiscussion = computed(() => {
-    if (!props.isLoggedIn) return false
-    if (isSubmitted.value) return true
-    if (Number(props.submissionMeta?.attemptCount || 0) > 0) return true
-    return String(props.subjectiveAnswer || '').trim().length > 0
-  })
-  const contentPanelId = computed(() => `question-tabpanel-content-${props.question?.questionUid || props.question?.id || 'empty'}`)
-  const discussionPanelId = computed(() => `question-tabpanel-discussion-${props.question?.questionUid || props.question?.id || 'empty'}`)
   const normalizedSubjectiveAnswer = computed(() => String(props.subjectiveAnswer || ''))
   const subjectiveCharacterCount = computed(() => subjectiveDraftText.value.length)
   const latestSubmissionAttemptCount = computed(() => Math.max(Number(props.submissionMeta?.attemptCount || 0), 0))
@@ -133,14 +124,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     emit('toggle-analysis')
   }
 
-  function switchTab(nextTab) {
-    if (nextTab === 'discussion' && canOpenDiscussion.value) {
-      activeTab.value = 'discussion'
-      return
-    }
-    activeTab.value = 'content'
-  }
-
   function syncSubjectiveDraftFromProps() {
     if (!usesTextSubmission.value) {
       subjectiveDraftText.value = ''
@@ -167,8 +150,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     () => [props.question?.questionUid, props.mode],
     () => {
       if (!props.question) return
-      // 切题或模式变化时重置局部 UI，但不主动清空外层保存的作答结果。
-      activeTab.value = 'content'
       syncSubjectiveDraftFromProps()
     },
     { immediate: true }
@@ -186,18 +167,7 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     () => props.isOpen,
     (open) => {
       if (!open) return
-      activeTab.value = 'content'
-      // 抽屉真正打开时再确保 Markdown 运行时就绪，避免无谓初始化开销。
       ensureMarkdownRuntime()
-    },
-    { immediate: true }
-  )
-
-  watch(
-    canOpenDiscussion,
-    (enabled) => {
-      if (enabled) return
-      activeTab.value = 'content'
     },
     { immediate: true }
   )
@@ -213,10 +183,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     explanationToggleText,
     explanationPanelId,
     submitActionText,
-    activeTab,
-    canOpenDiscussion,
-    contentPanelId,
-    discussionPanelId,
     subjectiveDraftText,
     normalizedSubjectiveAnswer,
     subjectiveCharacterCount,
@@ -228,7 +194,6 @@ export function useQuestionDrawerState(props, emit, { ensureMarkdownRuntime }) {
     chooseOption,
     handleSubmit,
     handleSubjectiveInput,
-    toggleExplanation,
-    switchTab
+    toggleExplanation
   }
 }

@@ -24,7 +24,7 @@ async function submitLogin() {
     <section class="login-card">
       <p class="kicker">管理入口</p>
       <h1>管理员登录</h1>
-      <p class="muted">登录后可进入录题与讲解管理。</p>
+      <p class="muted">登录后可进入录题管理。</p>
 
       <form class="login-form" @submit.prevent="submitLogin">
         <label>

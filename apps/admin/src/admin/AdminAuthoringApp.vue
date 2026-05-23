@@ -89,7 +89,6 @@ onMounted(async () => {
                     </span>
                   </div>
                   <div class="meta-row compact">
-                    <span>评论 {{ item.relationSummary?.commentCount || 0 }}</span>
                     <span>标签 {{ item.relationSummary?.tagCount || 0 }}</span>
                     <span>错题 {{ item.relationSummary?.wrongBookCount || 0 }}</span>
                     <span>作答 {{ item.relationSummary?.submissionCount || 0 }}</span>

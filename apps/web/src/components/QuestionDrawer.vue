@@ -3,8 +3,7 @@
  * QuestionDrawer
  * 题目详情抽屉，负责题干展示、作答、解析与题间导航。
  */
-import { computed, inject, ref, watch } from 'vue'
-import { useAnalysisSelectionBubble } from '../composables/notes/useAnalysisSelectionBubble'
+import { computed } from 'vue'
 import { useMarkdownRuntime } from '../composables/useMarkdownRuntime'
 import { useQuestionDrawerNav } from '../composables/useQuestionDrawerNav'
 import { useQuestionDrawerState } from '../composables/useQuestionDrawerState'
@@ -19,7 +18,6 @@ import QuestionDrawerBlankPanel from './question-drawer/QuestionDrawerBlankPanel
 import QuestionDrawerChoicePanel from './question-drawer/QuestionDrawerChoicePanel.vue'
 import QuestionDrawerHeader from './question-drawer/QuestionDrawerHeader.vue'
 import QuestionDrawerSubjectivePanel from './question-drawer/QuestionDrawerSubjectivePanel.vue'
-import QuestionComments from './QuestionComments.vue'
 
 const props = defineProps({
   question: {
@@ -45,14 +43,6 @@ const props = defineProps({
   currentYear: {
     type: Number,
     default: null
-  },
-  currentUserName: {
-    type: String,
-    default: ''
-  },
-  currentUserAvatar: {
-    type: String,
-    default: ''
   },
   idList: {
     type: Array,
@@ -150,10 +140,6 @@ const {
   explanationToggleText,
   explanationPanelId,
   submitActionText,
-  activeTab,
-  canOpenDiscussion,
-  contentPanelId,
-  discussionPanelId,
   subjectiveDraftText,
   normalizedSubjectiveAnswer,
   subjectiveCharacterCount,
@@ -165,46 +151,8 @@ const {
   chooseOption,
   handleSubmit,
   handleSubjectiveInput,
-  toggleExplanation,
-  switchTab
+  toggleExplanation
 } = useQuestionDrawerState(props, emit, { ensureMarkdownRuntime })
-
-const analysisRef = ref(null)
-const noteSink = inject('noteSink', null)
-const selectionBubbleEnabled = computed(() => Boolean(noteSink) && Boolean(props.question) && isSubmitted.value && showExplanation.value)
-const { bubble: selectionBubble, hide: hideSelectionBubble } = useAnalysisSelectionBubble(analysisRef, { enabled: selectionBubbleEnabled })
-
-watch(
-  () => props.isOpen,
-  (open) => {
-    if (!open) hideSelectionBubble()
-  }
-)
-
-function buildSelectionFooter() {
-  const year = props.question?.year || props.currentYear || ''
-  const qid = props.question?.questionId || props.currentId || ''
-  if (year && qid) return `${year} 年真题 第 ${qid} 题`
-  if (year) return `${year} 年真题`
-  if (qid) return `第 ${qid} 题`
-  return '练题摘录'
-}
-
-function buildSelectionSnippet(text) {
-  const footer = buildSelectionFooter()
-  const quoted = String(text || '')
-    .split(/\r?\n/)
-    .map((line) => `> ${line}`)
-    .join('\n')
-  return `${quoted}\n>\n> —— ${footer}`
-}
-
-async function handleAddPlain() {
-  if (!noteSink || !selectionBubble.text) return
-  const snippet = buildSelectionSnippet(selectionBubble.text)
-  await noteSink.appendPlainSnippet?.(snippet)
-  hideSelectionBubble()
-}
 
 const practicePanelComponent = computed(() => {
   // 题型注册表决定当前抽屉实际渲染哪块作答面板，组件本身不写题型分支细节。
@@ -295,38 +243,10 @@ const practicePanelListeners = computed(() => {
     />
 
     <div class="drawer-body" v-if="question">
-      <div v-if="canOpenDiscussion" class="drawer-tabbar" role="tablist" aria-label="题目详情分区">
-        <button
-          type="button"
-          class="drawer-tab learn-btn learn-btn-secondary"
-          :class="{ active: activeTab === 'content' }"
-          role="tab"
-          :aria-selected="activeTab === 'content'"
-          :aria-controls="contentPanelId"
-          @click="switchTab('content')"
-        >
-          题目
-        </button>
-        <button
-          type="button"
-          class="drawer-tab learn-btn learn-btn-secondary"
-          :class="{ active: activeTab === 'discussion' }"
-          role="tab"
-          :aria-selected="activeTab === 'discussion'"
-          :aria-controls="discussionPanelId"
-          @click="switchTab('discussion')"
-        >
-          讨论
-        </button>
-      </div>
-
       <Transition name="question-switch" mode="out-in">
         <section
-          v-if="activeTab === 'content'"
-          :id="contentPanelId"
           :key="`${localCurrentKey}-content`"
           class="question-panel"
-          role="tabpanel"
         >
           <div class="stem markdown-content" v-html="renderMarkdown(question.stem)"></div>
 
@@ -396,7 +316,7 @@ const practicePanelListeners = computed(() => {
 
           <div v-if="isSubmitted && showExplanation" :id="explanationPanelId" class="analysis">
             <h3>解析</h3>
-            <div ref="analysisRef" class="markdown-content" v-html="renderMarkdown(question.analysis)"></div>
+            <div class="markdown-content" v-html="renderMarkdown(question.analysis)"></div>
           </div>
 
           <div v-if="!isLoggedIn" class="guest-lock-card">
@@ -406,22 +326,6 @@ const practicePanelListeners = computed(() => {
             </div>
             <button class="guest-login-btn" @click="emit('require-login')">立即登录</button>
           </div>
-        </section>
-
-        <section
-          v-else
-          :id="discussionPanelId"
-          :key="`${localCurrentKey}-discussion`"
-          class="discussion-panel"
-          role="tabpanel"
-        >
-          <QuestionComments
-            class="drawer-comments drawer-comments-tab"
-            :exam-code="question.examCode"
-            :question-uid="question.questionUid"
-            :current-user-name="currentUserName"
-            :current-user-avatar="currentUserAvatar"
-          />
         </section>
       </Transition>
 
@@ -439,22 +343,6 @@ const practicePanelListeners = computed(() => {
     </div>
 
     <div class="drawer-body empty" v-else>请选择题目。</div>
-
-    <div
-      v-if="selectionBubble.visible"
-      class="selection-bubble"
-      data-selection-bubble
-      :style="{ left: `${selectionBubble.x}px`, top: `${selectionBubble.y}px` }"
-      @mousedown.prevent.stop
-    >
-      <button
-        type="button"
-        class="selection-bubble-btn"
-        @click="handleAddPlain"
-      >
-        加入笔记
-      </button>
-    </div>
   </aside>
 </template>
 
@@ -470,7 +358,6 @@ const practicePanelListeners = computed(() => {
 .drawer {
   --drawer-body-padding: 2rem;
   --drawer-bottom-bar-height: 80px;
-  --drawer-comments-clearance: 120px;
   position: fixed;
   top: 0;
   right: 0;
@@ -494,61 +381,13 @@ const practicePanelListeners = computed(() => {
   flex: 1;
   padding: var(--drawer-body-padding);
   overflow: auto;
-  padding-bottom: calc(var(--drawer-bottom-bar-height) + var(--drawer-comments-clearance));
-}
-
-.drawer-tabbar {
-  position: sticky;
-  top: calc(-1 * var(--drawer-body-padding));
-  z-index: 10;
-  margin: calc(-1 * var(--drawer-body-padding)) calc(-1 * var(--drawer-body-padding)) 1.5rem;
-  padding: 1rem var(--drawer-body-padding);
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--learn-line-soft);
-  display: flex;
-  gap: 0.5rem;
-}
-
-.drawer-tab {
-  padding: 0.5rem 1rem;
-  border: none;
-  background: transparent;
-  color: var(--learn-text-body);
-  font-size: 0.875rem;
-  font-weight: 500;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.drawer-tab:hover {
-  background: var(--learn-hover-bg, #f1f5f9);
-}
-
-.drawer-tab.active {
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-weight: 600;
+  padding-bottom: calc(var(--drawer-bottom-bar-height) + 1rem);
 }
 
 .question-panel {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-}
-
-.discussion-panel {
-  min-height: 0;
-}
-
-.drawer-comments {
-  margin-top: 1rem;
-  margin-bottom: calc(var(--drawer-bottom-bar-height) + 0.85rem);
-}
-
-.drawer-comments-tab {
-  margin-top: 0;
 }
 
 .stem {
@@ -767,11 +606,6 @@ const practicePanelListeners = computed(() => {
 
 @media (max-width: 640px) {
   .drawer-body { padding: 1.25rem; }
-  .drawer-tabbar {
-    margin: -1.25rem -1.25rem 1.25rem;
-    padding: 0.75rem 1.25rem;
-    top: -1.25rem;
-  }
   .guest-lock-card {
     flex-direction: column;
     align-items: flex-start;
@@ -784,34 +618,5 @@ const practicePanelListeners = computed(() => {
   .drawer {
     width: 45vw;
   }
-}
-
-.selection-bubble {
-  position: fixed;
-  transform: translate(-50%, -100%);
-  display: inline-flex;
-  align-items: stretch;
-  background: #0f172a;
-  color: #ffffff;
-  border-radius: 12px;
-  padding: 0;
-  box-shadow: 0 10px 32px rgba(15, 23, 42, 0.28);
-  z-index: 60;
-  overflow: hidden;
-}
-
-.selection-bubble-btn {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  padding: 0.4rem 0.85rem;
-  font-size: 0.84rem;
-  line-height: 1;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.selection-bubble-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
 }
 </style>

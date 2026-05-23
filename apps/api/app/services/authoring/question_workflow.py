@@ -3,7 +3,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import Comment, Question, UserAnswerSubmission, UserQuestionTag, WrongBookItem
+from app.models import Question, UserAnswerSubmission, UserQuestionTag, WrongBookItem
 from app.services.service_errors import NotFoundError
 
 from .draft_transform import validate_and_transform_file, validate_and_transform_payload
@@ -18,7 +18,6 @@ from .question_record import build_question_row_from_model, serialize_question_r
 
 def build_empty_relation_summary() -> dict:
     return {
-        "commentCount": 0,
         "tagCount": 0,
         "wrongBookCount": 0,
         "submissionCount": 0,
@@ -52,7 +51,6 @@ def build_relation_counts(db: Session, question_uids: list[str]) -> dict[str, di
         return {}
 
     datasets = [
-        ("commentCount", Comment),
         ("tagCount", UserQuestionTag),
         ("wrongBookCount", WrongBookItem),
         ("submissionCount", UserAnswerSubmission),

@@ -3,7 +3,7 @@
  * QuestionDrawerHeader
  * 抽屉顶部栏，负责题号、错题星标、结果态展示与关闭动作。
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { getQuestionStatusLabel, getQuestionStatusToneClass } from '../../utils/questionStatus'
 const props = defineProps({
   question: {
@@ -58,6 +58,34 @@ const wrongToggleTitle = computed(() => {
   if (props.wrongBookError) return props.wrongBookError
   return wrongToggleLabel.value
 })
+
+const feedbackText = ref('')
+let feedbackTimer = 0
+function flashFeedback(text) {
+  feedbackText.value = text
+  if (feedbackTimer) window.clearTimeout(feedbackTimer)
+  feedbackTimer = window.setTimeout(() => {
+    feedbackText.value = ''
+    feedbackTimer = 0
+  }, 1600)
+}
+
+// 错题状态翻转后给一个短暂提示，避免用户点完按钮没感知。
+watch(
+  () => props.isWrongCollected,
+  (next, prev) => {
+    if (prev === undefined || next === prev) return
+    if (props.wrongBookSaving) return
+    flashFeedback(next ? '已加入错题中心' : '已移出错题中心')
+  }
+)
+
+watch(
+  () => props.wrongBookError,
+  (next) => {
+    if (next) flashFeedback(next)
+  }
+)
 </script>
 
 <template>
@@ -67,6 +95,9 @@ const wrongToggleTitle = computed(() => {
     </div>
     <div class="head-tools" v-if="question">
       <span class="status-badge" :class="statusToneClass">{{ statusLabel }}</span>
+      <Transition name="wrong-feedback">
+        <span v-if="feedbackText" class="wrong-feedback-pill" role="status" aria-live="polite">{{ feedbackText }}</span>
+      </Transition>
       <button
         class="collect-star wrong-toggle-btn"
         :class="{ active: isWrongCollected, pop: starPop, locked: !isLoggedIn, error: Boolean(wrongBookError) }"
@@ -187,6 +218,35 @@ const wrongToggleTitle = computed(() => {
   display: flex;
   align-items: center;
   gap: 0.45rem;
+}
+
+.wrong-feedback-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(220, 252, 231, 0.96) 0%, rgba(187, 247, 208, 0.92) 100%);
+  border: 1px solid rgba(34, 197, 94, 0.32);
+  color: #15803d;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.1;
+  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.16);
+}
+
+.wrong-feedback-enter-active,
+.wrong-feedback-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.wrong-feedback-enter-from {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.wrong-feedback-leave-to {
+  opacity: 0;
+  transform: translateY(2px);
 }
 
 .status-badge {

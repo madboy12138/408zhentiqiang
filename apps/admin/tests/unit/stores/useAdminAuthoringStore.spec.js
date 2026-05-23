@@ -116,7 +116,7 @@ describe('useAdminAuthoringPage', () => {
           score: 2,
           title: '复杂度判断',
           sourceSummary: { syncStatus: 'synced' },
-          relationSummary: { commentCount: 1, tagCount: 2, wrongBookCount: 3, submissionCount: 4 }
+          relationSummary: { tagCount: 2, wrongBookCount: 3, submissionCount: 4 }
         }
       ]
     })
@@ -150,7 +150,6 @@ describe('useAdminAuthoringPage', () => {
         hasDatabase: true
       },
       relationSummary: {
-        commentCount: 1,
         tagCount: 2,
         wrongBookCount: 3,
         submissionCount: 4
