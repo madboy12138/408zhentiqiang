@@ -156,28 +156,25 @@ const subjectGridColumnCount = computed(() => {
                 <span class="legend-line subjective">{{ ringDisplay?.subjectiveLabel || '主观题' }}</span>
               </div>
             </div>
+            <div v-if="hasAnyAnswer && subjectCards.length" class="hero-subject-panel">
+              <h4 class="hero-subject-title">分科表现</h4>
+              <ul class="subject-list">
+                <li v-for="subject in subjectCards" :key="subject.subject" class="subject-row">
+                  <strong class="subject-row-name">{{ subject.label || subject.subject }}</strong>
+                  <span class="subject-row-meta">{{ subject.correct }}/{{ subject.total }}</span>
+                  <span class="subject-row-bar" aria-hidden="true">
+                    <span :style="{ width: `${subject.progress}%` }"></span>
+                  </span>
+                  <span class="subject-row-percent">{{ subject.progress }}%</span>
+                </li>
+              </ul>
+            </div>
           </div>
         </section>
       </section>
 
       <section v-if="!hasAnyAnswer" class="result-empty-tip" aria-live="polite">
         <span class="result-empty-text">本次模考未作答任何题目。可重新开考或查看完整试卷解析。</span>
-      </section>
-
-      <section v-if="hasAnyAnswer" class="result-panel">
-        <div class="section-head">
-          <h3 class="section-title">分科表现</h3>
-        </div>
-        <ul class="subject-list">
-          <li v-for="subject in subjectCards" :key="subject.subject" class="subject-row">
-            <strong class="subject-row-name">{{ subject.label || subject.subject }}</strong>
-            <span class="subject-row-meta">{{ subject.correct }}/{{ subject.total }}</span>
-            <span class="subject-row-bar" aria-hidden="true">
-              <span :style="{ width: `${subject.progress}%` }"></span>
-            </span>
-            <span class="subject-row-percent">{{ subject.progress }}%</span>
-          </li>
-        </ul>
       </section>
 
       <section v-if="hasAnyAnswer" class="result-section objective-detail-section">
@@ -430,9 +427,20 @@ const subjectGridColumnCount = computed(() => {
   box-shadow: none;
 }
 
+.result-hero-body {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  align-items: start;
+}
+
 .processing-hero-card {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+}
+
+@media (max-width: 960px) {
+  .result-hero-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .hero-score-main,
@@ -867,35 +875,53 @@ const subjectGridColumnCount = computed(() => {
   text-align: center;
 }
 
+.hero-subject-panel {
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(226, 232, 240, 0.72);
+  display: grid;
+  gap: 0.6rem;
+}
+
+.hero-subject-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
 .subject-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: 0.4rem;
 }
 
 .subject-row {
   display: grid;
-  grid-template-columns: 120px 80px 1fr 56px;
+  grid-template-columns: minmax(64px, auto) minmax(48px, auto) 1fr 44px;
   align-items: center;
-  gap: 1rem;
-  padding: 0.65rem 1rem;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(226, 232, 240, 0.72);
+  gap: 0.6rem;
+  padding: 0.25rem 0;
 }
 
 .subject-row-name {
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .subject-row-meta {
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .subject-row-bar {
